@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider, useChartStable } from '@/components/charts/chart-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import { LANGUAGES, type Language } from '@/lib/languages'
 import { speak } from '@/test/speak'
 import { inZone } from '@/test/timezone'
 import { AreaChart } from './area-chart'
@@ -126,7 +127,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
   ] as const
 
   it.each(
-    (['en', 'ru'] as const).flatMap(language =>
+    (Object.keys(LANGUAGES) as Language[]).flatMap(language =>
       GRANULARITIES.flatMap(([name, g]) =>
         FIXTURES.map(([when, at]) => [`${name} in ${when}`, language, g, at] as const),
       ),
@@ -146,6 +147,12 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     const label = formatTooltipDate(new Date(Date.UTC(THIS_YEAR - 1, 11, 15)), Granularity.DAY, 'UTC')
     expect(label.split(' ')).toHaveLength(2)
     expect(label.replaceAll('\u00a0', ' ')).toBe(`Dec 15, ${THIS_YEAR - 1}`)
+  })
+
+  // Chinese prints a year on its own as 2026年.
+  it('leaves this year out of a week in a language that writes a word after it', () => {
+    speak('zh')
+    expect(formatTooltipDate(AT, Granularity.WEEK, 'UTC')).toBe('6月21日\u00a0–\u00a06月27日')
   })
 
   // Auckland springs forward on Sep 28 2025, mid-week for a Monday-anchored UTC bucket: counting

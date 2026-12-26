@@ -41,3 +41,9 @@ it('writes it in the app’s language, or in English where the map has no such n
   expect(labelsOf(BERLIN)).toEqual(['Берлин'])
   expect(labelsOf({ name: '東京', 'name:en': 'Tokyo' })).toEqual(['Tokyo'])
 })
+
+it('writes it in Simplified Chinese, of the two the map has', () => {
+  speak('zh')
+  const names = { name: 'Москва', 'name:en': 'Moscow', 'name:zh-Hans': '莫斯科', 'name:zh-Hant': '莫斯科市' }
+  expect(labelsOf(names)).toEqual(['莫斯科'])
+})

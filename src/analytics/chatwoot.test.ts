@@ -18,8 +18,12 @@ const openIn = async (locale: string) => {
   return window.chatwootSettings
 }
 
-it('opens the chat in the language of the app', async () => {
-  expect(await openIn('ru')).toMatchObject({ locale: 'ru' })
+it.each([
+  ['pt', 'pt_BR'],
+  ['ru', 'ru'],
+  ['zh', 'zh_CN'],
+])('opens the chat in the language of the app, %s, under its own name for it', async (language, locale) => {
+  expect(await openIn(language)).toMatchObject({ locale })
 })
 
 it('leaves the chat in the language of our own account in English', async () => {

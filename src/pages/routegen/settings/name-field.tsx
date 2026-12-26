@@ -7,6 +7,7 @@ import BusyLabel from '@/components/busy-label'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { isComposing } from '@/lib/composing'
 import { toastRPCError } from '@/lib/rpc-error'
 import { Saved, useSaved } from './saved'
 
@@ -56,7 +57,7 @@ export const NameField = ({
             readOnly={isSubmitting}
             aria-invalid={!!errors.name}
             onKeyDown={e => {
-              if (e.key === 'Escape' && !isSubmitting) form.reset()
+              if (e.key === 'Escape' && !isSubmitting && !isComposing(e)) form.reset()
             }}
           />
           {isDirty && (

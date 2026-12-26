@@ -108,7 +108,7 @@ it.each([
   ['a Percent (0 to 100)', Format.PERCENT_OF_HUNDRED, 7, '7'],
   ['a plain', Format.NUMBER, 1200.5, '1200.5'],
 ])('types %s goal as its axis prints it', (_, kind, stored, typed) => {
-  expect(String(typedGoal(stored, { kind }))).toBe(typed)
+  expect(typedGoal(stored, { kind })).toBe(typed)
   expect(parseGoal(typed, { kind })).toBeCloseTo(stored, 12)
 })
 
@@ -119,6 +119,9 @@ it.each([
   ['12,5', 12.5],
   ['0,125', 0.125],
   ['1 500,25', 1500.25],
+  ['１，５００．５', 1500.5],
+  ['1.500', 1.5],
+  ['1.500,25', 1500.25],
 ])('reads a goal typed as %s', (typed, value) => {
   expect(parseGoal(typed, undefined)).toBe(value)
 })
@@ -133,6 +136,27 @@ it.each([
 ])('reads a goal typed as %s in Russian', (typed, value) => {
   speak('ru')
   expect(parseGoal(typed, undefined)).toBe(value)
+})
+
+// Its axis groups thousands with a dot.
+it.each([
+  ['1.500', 1500],
+  ['1.500.000', 1_500_000],
+  ['1.500,25', 1500.25],
+  ['1,5', 1.5],
+  ['1,500', 1.5],
+  ['12.5', 12.5],
+  ['0.125', 0.125],
+])('reads a goal typed as %s in Portuguese', (typed, value) => {
+  speak('pt')
+  expect(parseGoal(typed, undefined)).toBe(value)
+})
+
+// Shown as 1.125, it would be read back as 1125 once someone edited it.
+it('shows a goal with the decimal mark of the language', () => {
+  speak('pt')
+  expect(typedGoal(1.125, undefined)).toBe('1,125')
+  expect(typedGoal(1500, undefined)).toBe('1500')
 })
 
 const ends = (granularity: Granularity, now: string, dates: string[], timeZone = 'UTC', to?: string) => {

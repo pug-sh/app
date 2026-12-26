@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { formatEvents } from '@/lib/billing'
-import { listParts } from '@/lib/intl'
+import { listParts, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { formatDateTime } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -227,7 +227,8 @@ const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean;
       )}
       {bySdk.length > 0 && (
         <p className="mt-3">
-          <Trans>The browser SDK sends {names} by itself, unless its settings say otherwise.</Trans>{' '}
+          <Trans>The browser SDK sends {names} by itself, unless its settings say otherwise.</Trans>
+          {sentenceGap()}
           <Docs href={AUTO_TRACKING_URL}>
             <Trans>Auto-tracking</Trans>
           </Docs>
@@ -386,14 +387,19 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
           <span>{text}</span>
           {lastSeen && (
             <>
-              {' '}
+              {sentenceGap()}
               <LastSeen date={lastSeen} now={now} />
             </>
           )}
-          {kind === EMAIL_ADDRESSES && mark === 'look' && <> {howToKeepOut}</>}
+          {kind === EMAIL_ADDRESSES && mark === 'look' && (
+            <>
+              {sentenceGap()}
+              {howToKeepOut}
+            </>
+          )}
           {mark === 'unknown' && (
             <>
-              {' '}
+              {sentenceGap()}
               <Button
                 variant="link"
                 disabled={checking}
@@ -420,14 +426,18 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
         {places && mark === 'warn' && (
           <p className="mt-3">
             {ADVICE.filter(([place]) => places.some(p => p.kind === place && p.external > 0)).map(([place, advice]) => (
-              <Fragment key={place}>{advice} </Fragment>
+              <Fragment key={place}>
+                {advice}
+                {sentenceGap()}
+              </Fragment>
             ))}
             {howToKeepOut}
           </p>
         )}
         {kind === CLOCKS_AHEAD && (mark === 'warn' || mark === 'look') && (
           <p className="mt-2">
-            <Trans>If a server sends them, its clock must be right and its times in UTC or with an offset.</Trans>{' '}
+            <Trans>If a server sends them, its clock must be right and its times in UTC or with an offset.</Trans>
+            {sentenceGap()}
             <Docs href={EVENTS_API_URL}>
               <Trans>Events API</Trans>
             </Docs>

@@ -50,6 +50,21 @@ const withoutMarks = (text: string): string =>
     return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
   })
 
+// A mark that can pair up with one outside the name, and then neither of them shows. A star or an underscore can't where
+// it stands between two letters or digits.
+const HALF = /~~|\[[^\]]*$|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/u
+
+// A name as a note has to have it to show it as it came: on one line, and between code marks where it would read as
+// Markdown. Those can hold no backtick.
+export const verbatim = (name: string) => {
+  const line = name
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replaceAll('`', "'")
+    .trim()
+  const isPlain = withoutMarks(line) === line && !HALF.test(line) && line.search(BLOCKS) === -1
+  return isPlain ? line : `\`${line}\``
+}
+
 // An address with whatever the server doesn't take in one escaped: an address bar keeps the likes of ?filter[plan]=pro.
 export const toUri = (address: string) =>
   encodeURI(address.trim())

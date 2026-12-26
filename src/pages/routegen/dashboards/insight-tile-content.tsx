@@ -27,6 +27,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
+import { PartLinksProvider } from '../insights/charts/part-links'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
@@ -116,6 +117,7 @@ export const DashboardInsightContent = ({
   refreshes,
   onAnswerAge,
   onShown,
+  editing = false,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -154,6 +156,8 @@ export const DashboardInsightContent = ({
   onAnswerAge?: (age: AnswerAge | undefined) => void
   // Gets undefined while no answer is up, as after a failure.
   onShown?: (shown: ShownAnswer | undefined) => void
+  // Its board is, so nothing in the chart leads away from it.
+  editing?: boolean
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -377,33 +381,35 @@ export const DashboardInsightContent = ({
       figure={noteFigure}
       onZoom={zoomPage}
     >
-      <InsightTileView
-        tile={tile}
-        viewMode={viewMode}
-        spec={shownSpec}
-        tileSpec={query?.spec}
-        answersTileSpec={answered}
-        result={data?.result ?? { case: undefined, value: undefined }}
-        granularity={drawnGranularity}
-        fillRange={data?.fillRange}
-        coveredRange={data?.coveredRange}
-        error={error}
-        limitReason={limitReason}
-        pending={runs && data === undefined && error === null}
-        onRetry={retry}
-        compare={compare}
-        comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
-        compact={compact}
-        kpiMetadata={kpiMetadata}
-        lightMetrics={lightMetrics}
-        hideSummary={hideSummary}
-        seriesLabel={seriesLabel}
-        seriesColor={seriesColor}
-        onComparisonCaption={onComparisonCaption}
-        usualHours={usualShown?.hours}
-        onBandDrawn={onBandDrawn}
-        emptyQualifier={emptyQualifier}
-      />
+      <PartLinksProvider spec={editing ? undefined : noteChart} range={data?.range}>
+        <InsightTileView
+          tile={tile}
+          viewMode={viewMode}
+          spec={shownSpec}
+          tileSpec={query?.spec}
+          answersTileSpec={answered}
+          result={data?.result ?? { case: undefined, value: undefined }}
+          granularity={drawnGranularity}
+          fillRange={data?.fillRange}
+          coveredRange={data?.coveredRange}
+          error={error}
+          limitReason={limitReason}
+          pending={runs && data === undefined && error === null}
+          onRetry={retry}
+          compare={compare}
+          comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
+          compact={compact}
+          kpiMetadata={kpiMetadata}
+          lightMetrics={lightMetrics}
+          hideSummary={hideSummary}
+          seriesLabel={seriesLabel}
+          seriesColor={seriesColor}
+          onComparisonCaption={onComparisonCaption}
+          usualHours={usualShown?.hours}
+          onBandDrawn={onBandDrawn}
+          emptyQualifier={emptyQualifier}
+        />
+      </PartLinksProvider>
     </AnnotationsProvider>
   )
 }

@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { FetchStatus } from '@/data/theme.atoms'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { IssueList } from '@/pages/routegen/settings/theme-issues'
 import type { ModeChoice } from '@/pages/routegen/settings/theme-target'
@@ -78,7 +79,8 @@ export const FetchStatusLine = ({ status, onRetry }: { status: FetchStatus; onRe
   return (
     <div className="mt-1 space-y-1">
       <p className="text-xs text-negative">
-        <span>{reason}</span>{' '}
+        <span>{reason}</span>
+        {sentenceGap()}
         {onRetry && (
           <button type="button" onClick={onRetry} className="text-link hover:underline underline-offset-4">
             <Trans>Try again</Trans>

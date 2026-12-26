@@ -12,8 +12,12 @@ export const compactNumber = (n: number | bigint) => {
 }
 
 /** The number that chooses the plural beside a printed count: one shortened to `1.2K` is read as 1,200. */
-export const countRead = (count: number, printed: string) =>
-  printed === formatCount(count) ? count : Math.round(count / 100) * 100
+export const countRead = (count: number, printed: string) => {
+  if (printed === formatCount(count)) return count
+  // Portuguese has a form for whole millions, and `1,2 mi` takes it too.
+  const unit = count < 1_000_000 ? 100 : 1_000_000
+  return Math.round(count / unit) * unit
+}
 
 // Money in its currency's own sign (`$49.99`, `€74.00`). A currency Intl can't format (it takes three-letter codes only)
 // is printed beside the number instead.

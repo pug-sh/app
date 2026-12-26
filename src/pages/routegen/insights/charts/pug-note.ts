@@ -22,7 +22,7 @@ import {
   TrafficSourceOutcomeSchema,
   type WebsiteRelease,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { formatList } from '@/lib/intl'
+import { formatList, nameComma, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { propertyValueLabel } from '@/lib/property-values'
 import { fmtDay, fmtInZone } from './helpers'
@@ -152,7 +152,7 @@ const trafficSource = (source: TrafficSourceDetails): PugNote | undefined => {
   // With visitors and neither goals nor next steps, it counted something that this build has no words for.
   if (count === 0 || (counted && !hasGoals && !guessed(outcome))) return undefined
 
-  const from = [campaign?.utmSource, campaign?.utmMedium].filter(Boolean).join(', ')
+  const from = [campaign?.utmSource, campaign?.utmMedium].filter(Boolean).join(nameComma())
   return {
     title: plural(count, { one: `# visitor from ${domain}`, other: `# visitors from ${domain}` }),
     rows: () => [
@@ -201,7 +201,11 @@ const burst = (details: BurstDetails): PugNote | undefined => {
     title: plural(all, { one: '# new visitor, likely automated', other: '# new visitors, likely automated' }),
     rows: () => [
       { label: t`Usual`, value: usual() },
-      { label: t`Setup`, value: [details.os, browser, details.screenSize].filter(Boolean).join(', '), translate: 'no' },
+      {
+        label: t`Setup`,
+        value: [details.os, browser, details.screenSize].filter(Boolean).join(nameComma()),
+        translate: 'no',
+      },
       { label: t`Site`, value: details.hostname, translate: 'no' },
       { label: t`Referrer`, value: referrer() },
       { label: t`Pages`, value: pages() },
@@ -366,7 +370,7 @@ const bestDay = (best: BestDay): PugNote | undefined => {
         value: onDay(best.previousBestDayVisitorCount, best.previousBestDayStartTime, timeZone),
       },
     ],
-    closing: closing.filter(Boolean).join(' ') || undefined,
+    closing: closing.filter(Boolean).join(sentenceGap()) || undefined,
   }
 }
 

@@ -3,6 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { z } from 'zod'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { nameComma } from '@/lib/intl'
 import { propertyValueLabel } from '@/lib/property-values'
 
 // Validates a filter arriving from outside the app (a shared URL, a stored tile spec). The payload
@@ -55,6 +56,10 @@ export const FILTER_OPERATORS: readonly {
   { value: FilterOperator.NOT_BETWEEN, label: msg`not between`, symbol: '↮', arity: 'range' },
 ]
 
+// Where an event's property comes from, by its name: pug's own begin with a "$".
+export const propertySource = (property: string) =>
+  property.startsWith('$') ? PropertySource.AUTO : PropertySource.CUSTOM
+
 export const createFilter = (
   property: string,
   source: PropertySource,
@@ -86,7 +91,8 @@ export const createFilter = (
 }
 
 export const filterValueLabel = (filter: ActiveFilter) => {
-  if (filter.kind === 'multi') return filter.values.map(value => propertyValueLabel(filter.property, value)).join(', ')
+  if (filter.kind === 'multi')
+    return filter.values.map(value => propertyValueLabel(filter.property, value)).join(nameComma())
   if (filter.kind === 'range') return `${filter.min} – ${filter.max}`
   if (filter.kind === 'single') return propertyValueLabel(filter.property, filter.value)
   return null

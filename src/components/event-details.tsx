@@ -35,7 +35,7 @@ export const EventDetails = ({ event, actions }: { event: ActivityEvent; actions
 
   return (
     <div className="space-y-2" onClick={e => e.stopPropagation()}>
-      <div className="flex items-center gap-1">
+      <div className="flex items-start gap-1 print:hidden">
         <Toggle size="sm" pressed={jsonMode} onPressedChange={setJsonMode}>
           <Braces className="w-3.5 h-3.5" />
         </Toggle>
@@ -48,7 +48,8 @@ export const EventDetails = ({ event, actions }: { event: ActivityEvent; actions
         >
           {copied ? <Check className="w-3.5 h-3.5 text-positive" /> : <Copy className="w-3.5 h-3.5" />}
         </Button>
-        {actions && <div className="ml-2 flex flex-wrap gap-x-4">{actions}</div>}
+        {/* Level with the buttons, also where a narrow window puts them on two lines. */}
+        {actions && <div className="mt-0.5 ml-2 flex flex-wrap gap-x-4">{actions}</div>}
       </div>
       {jsonMode ? (
         <pre

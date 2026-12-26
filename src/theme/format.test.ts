@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { speak } from '@/test/speak'
 import { parseColor } from '../lib/color/parse'
 import { authoringSchema, MAX_THEME_BYTES, type ParseResult, parseThemeObject, parseThemeText } from './format'
 
@@ -405,6 +406,12 @@ describe('style and bright', () => {
       '"stats" must be plain, lines or filled, so it was ignored',
       '"line" must be a number from 1 to 4, so it was ignored',
     ])
+  })
+
+  it('puts the comma of the language between the choices', () => {
+    speak('zh')
+    const { issues } = parseThemeObject(file({ style: { stats: 'loud' } }))
+    expect(issues.map(i => i.message)).toEqual(['"stats" 必须是 plain、lines 或 filled，已忽略'])
   })
 
   it('suggests the setting a misspelt one was meant to be', () => {

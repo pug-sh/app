@@ -11,6 +11,150 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 - These stay in English: Pug, product and company names, SDK, SSO, DNS, CSP, MCP, KPI, URL, UTM, JSON, Markdown, code, and the names of keys such as Esc and Delete.
 - No em dash.
 
+## Portuguese
+
+Brazilian. A browser set to European Portuguese opens the app in it too.
+
+### Style
+
+- Leave the pronoun out where the sentence reads well without it, else “você”.
+- A button is an infinitive: Salvar. A step to take, in a sentence, is an imperative: Escolha um período. Something under way is a gerund with “…”: Carregando…. The name a screen reader gives a loading block is the same without “…”: Carregando eventos.
+- An error starts with “Não foi possível”. An empty state says what isn't there: Nenhuma nota ainda.
+- No word tells the gender of the reader or of a visitor: “Você entrou como {account}”, never “conectado”.
+- A name or value is dropped in as it is, so nothing beside it may agree with it. Put a noun before it (o painel “{name}”), or put it after a colon (Tema instalado: {name}).
+- In a `plural`, write one, many and other. `one` also covers 0 and 1,5, so it always shows the number: `#`, or the value the English shows. For exactly one, use `=1`. `many` is a whole number of millions, and takes “de”: 1.000.000 de eventos.
+- Only the first word of a title takes a capital: Visão geral. Months and weekdays take none.
+- “ ” for quotes. Straight quotes only around a key of a JSON file, as it is written there.
+- An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
+- A no-break space (U+00A0) goes before a unit, and none before %: 5 min, 12%.
+- A date without a year ends in a full stop (26 de dez.), so no sentence ends in one.
+- A decimal is written with a comma, and a dot marks thousands.
+
+### Words
+
+| English | Portuguese | Note |
+| --- | --- | --- |
+| event | evento | |
+| property | propriedade | |
+| Overview | Visão geral | |
+| Live | Tempo real | the page |
+| Insights, insight | Análises, análise | the page, and one chart with its query |
+| chart | gráfico | |
+| dashboard | painel | |
+| tile | bloco | |
+| line, area, bar, pie | linhas, áreas, barras, pizza | the charts |
+| Profiles, profile | Perfis, perfil | |
+| Notes, note | Notas, nota | |
+| Members, member | Membros, membro | |
+| Viewer, Member, Admin | Leitor, Membro, Administrador | the roles |
+| role | função | |
+| Settings | Configurações | |
+| Appearance | Aparência | |
+| trends | tendências | |
+| funnel | funil | |
+| retention | retenção | |
+| cohort | coorte | feminine |
+| user flow, flow | fluxo de usuários, fluxo | |
+| ranking, Top K | ranking | |
+| breakdown, break down by | detalhamento, detalhar por | |
+| granularity | granularidade | |
+| time range, window, span | período | |
+| prior period | período anterior | |
+| measure, metric, aggregation | métrica | |
+| total events, unique users | total de eventos, usuários únicos | the measures |
+| average, sum, max, min | média, soma, máximo, mínimo | |
+| conversion | conversão | “taxa de conversão” in a sentence |
+| completed, drop-off | concluíram, abandono | in a funnel |
+| step | etapa | of a funnel or a flow. A next step is “próximo passo” |
+| session | sessão | a visit |
+| visitor | visitante | |
+| user | usuário | |
+| people | pessoas | |
+| trait | atributo | what an app says about its user |
+| first seen, last seen | primeira visita, última visita | of a person. An event or an address is “último registro” |
+| anonymous | anônimo | |
+| OS | SO | |
+| cookieless | sem cookies | |
+| bot | bot | |
+| crawler | crawler | never “rastreador”, which is also a tracker |
+| request | solicitação | |
+| automated traffic | tráfego automatizado | |
+| AI | IA | assistente de IA, crawler de IA |
+| AI answers, AI training, SEO tools | Respostas IA, Treino de IA, SEO | what a crawler is for, where there is little room |
+| visits from AI | visitas via IA | |
+| referrer | referenciador | |
+| source, medium, campaign | origem, mídia, campanha | |
+| channel | canal | |
+| pageviews, screen views | visualizações de página, visualizações de tela | “visualizações” where there is little room |
+| screen | tela | |
+| journey, timeline | jornada, linha do tempo | |
+| landing page | página de destino | |
+| entry, exit | entrada, saída | the pages a session starts and ends on |
+| bounce rate | taxa de rejeição | |
+| visit duration | tempo de visita | |
+| pages / session, screens / session | páginas/sessão, telas/sessão | |
+| top 10 | top 10 | |
+| goal | objetivo | what the team wants visitors to do |
+| target line, target | linha de meta, meta | |
+| analysis | cálculos | the chart options, since “análise” is an insight |
+| rolling average | média móvel | |
+| running total | total acumulado | |
+| usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
+| not seen, not counted | não detectado, não contado | |
+| to look at | a conferir | |
+| surge | pico | |
+| next step | próximo passo | |
+| what worked, what went wrong | o que funcionou, o que deu errado | |
+| new content | novo conteúdo | |
+| release, incident, experiment, audience | lançamento, incidente, experimento, audiência | the kinds of note |
+| start, end | início, término | of a note. One without an end is “em curso” |
+| share | participação | of a whole. “% do total” over a column, “porcentagem” in a sentence. The button is “Compartilhar” |
+| organization, org | organização | |
+| workspace | espaço de trabalho | |
+| invite, invitation | convite | |
+| account | conta | |
+| Sign in, Sign out, Sign up | Entrar, Sair, Criar conta | |
+| API key | chave de API | |
+| public key, private key | chave pública, chave privada | |
+| identity provider | provedor de identidade | |
+| SSO connection, sign in through SSO | conexão SSO, entrar com SSO | |
+| issuer, client secret | emissor, segredo do cliente | |
+| domain | domínio | |
+| auto-join, Require SSO | entrada automática, exigir SSO | |
+| plan | plano | the Usage & billing tab is “Uso e cobrança” |
+| free allowance | cota gratuita | “Cota” in the sidebar |
+| usage | uso | |
+| billing period, billing portal | período de cobrança, portal de cobrança | |
+| tier | faixa | |
+| invoice, payment provider | fatura, provedor de pagamentos | |
+| trial | período de teste | |
+| theme | tema | |
+| light, dark | claro, escuro | |
+| project default | tema padrão do projeto | the theme |
+| variant, version | versão | of a theme |
+| contrast, colour vision | contraste, visão de cores | |
+| accent colour | cor de destaque | |
+| colourblind-safe | para daltonismo | |
+| tracking | coleta de dados | collecting events, and the Tracking health tab. Consent to it is “rastreamento” |
+| reporting timezone | fuso horário dos relatórios | |
+| email | e-mail | |
+| link by email | link por e-mail | |
+| filter | filtro, filtrar | |
+| is set, is not set | tem valor, não tem valor | in a filter |
+| edits | alterações | |
+| Discard | Descartar | |
+| Undo, Redo | Desfazer, Refazer | |
+| Retry, Try again | Tentar novamente | “Tente novamente.” in a sentence |
+| Dismiss | Dispensar | |
+| Copy, Duplicate | Copiar, Duplicar | |
+| Revoke | Revogar | |
+| pending | pendente | |
+| live demo | demonstração | |
+| activity | atividade | |
+| URL, thread | a URL, a thread | feminine |
+| direct message, broadcast | conversa direta, transmissão | the kinds of chat |
+| foreground, background | primeiro plano, segundo plano | of an app |
+
 ## Russian
 
 ### Style
@@ -113,3 +257,141 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 | Dismiss | Скрыть | |
 | Duplicate | Создать копию | |
 | Revoke | Отозвать | |
+
+## Chinese
+
+Simplified. A browser set to Traditional Chinese doesn't open the app in it by itself (`lib/language.ts`).
+
+### Style
+
+- Leave the pronoun out where the sentence reads well without it, else «你».
+- A button is a short verb: 保存. Something under way is 正在 with «…»: 正在加载…. The name a screen reader gives a loading block is the same without «…»: 正在加载事件.
+- An error starts with 无法: 无法加载图表. Try again, in a sentence, is 请重试. An empty state is 暂无…, and where nothing matches 没有找到… or 没有符合…的….
+- Full-width punctuation, ，。：；？！（）, with no space beside it. A list is joined with 、. A full stop only where the English has one.
+- “ ” around a name someone gave and around a button or page of the app: 删除“{name}”？ Straight quotes only around a key of a JSON file, as it is written there.
+- A space between Chinese and a Latin word or a value that is one: API 密钥, {domain} 的账号. None beside a number, a date or a value in Chinese, since the browser writes its own without: 7天, {count}个事件, 12月20日.
+- One «…», as in English. An en dash between the two ends of a range: {from} – {to}.
+- How often stands after a bare number: 275/天. With a measure word it goes first: 每天5位. “5 or more” is 5个以上.
+- A plural has only `other`, and any `=0` or `=1` the English has. The number takes a measure word: 个事件, 次会话, 位访客, 位用户, 名成员, 条备注, 张卡片. People are 人: 5人.
+- An event is 个 as a thing on a list, and what someone did is 次: 3次浏览.
+
+### Words
+
+| English | Chinese | Note |
+| --- | --- | --- |
+| event | 事件 | |
+| property | 属性 | |
+| Overview | 概览 | |
+| Live | 实时 | the page |
+| Insights, insight | 分析 | the page, and one chart with its query |
+| chart | 图表 | |
+| dashboard | 看板 | |
+| tile | 卡片 | |
+| line, area, bar, pie | 折线图, 面积图, 柱状图, 饼图 | the charts |
+| Profiles, profile | 用户档案 | 档案 where there is little room |
+| Notes, note | 备注 | |
+| Members, member | 成员 | |
+| Viewer, Member, Admin | 查看者, 成员, 管理员 | the roles |
+| Settings | 设置 | |
+| Appearance | 外观 | |
+| trends | 趋势 | |
+| funnel | 漏斗 | |
+| retention | 留存 | |
+| cohort | 同期群 | |
+| user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
+| ranking, Top K | 排行 | |
+| breakdown | 细分 | |
+| granularity | 粒度 | |
+| time range, window, span | 时间范围 | one that is measured is 时段 |
+| prior period | 上一周期 | |
+| measure, metric, aggregation | 指标 | |
+| total events, unique users | 事件总数, 独立用户 | the measures |
+| average, sum, max, min | 平均值, 总和, 最大值, 最小值 | |
+| conversion | 转化 | 转化率 beside a percentage |
+| completed, drop-off | 完成, 流失 | in a funnel |
+| session | 会话 | a visit. A signed-in session is 登录 |
+| visitor | 访客 | |
+| user | 用户 | |
+| people | 人 | |
+| trait | 属性 | what an app says about its user is 用户属性 |
+| first seen, last seen | 首次访问, 最近访问 | of a person. An event or an address is 最近出现 |
+| anonymous | 匿名 | |
+| cookieless | 无 Cookie | |
+| bot | 机器人 | |
+| crawler | 爬虫 | it 抓取 a site, never 读取 |
+| automated traffic | 自动化流量 | |
+| AI | AI | |
+| referrer | 引荐来源 | |
+| source, medium, campaign | 来源, 媒介, 营销活动 | |
+| channel | 渠道 | |
+| pageviews, screen views | 浏览量 | after a number: 3次浏览 |
+| screen | 屏幕 | of an app |
+| landing page | 着陆页 | |
+| entry, exit | 入口, 出口 | the pages a session starts and ends on |
+| deep link | 深度链接 | |
+| bounce rate | 跳出率 | |
+| visit duration | 访问时长 | |
+| country, region | 国家/地区, 省/州 | |
+| top 10 | 前10 | |
+| target line, target | 目标线, 目标值 | |
+| goal | 转化目标 | what the team wants visitors to do. Never 目标 alone, which is a target |
+| average per user | 人均次数 | the measure |
+| rolling average | 移动平均 | |
+| running total | 累计 | |
+| usual, usually, unusual | 平常, 平常, 异常 | |
+| surge | 激增 | a note about one is 流量激增备注 |
+| next step | 下一步 | took one is 采取了下一步行动 |
+| what worked, what went wrong | 哪些奏效了, 出了什么问题 | |
+| not seen, not counted | 未检测到, 未统计 | |
+| new content | 新内容 | |
+| release, incident, experiment | 发布, 故障, 实验 | the kinds of note |
+| share | 占比 | of a whole. The button is 分享 |
+| organization, org | 组织 | leaving one is 退出组织 |
+| workspace | 工作区 | |
+| invite, invitation | 邀请 | |
+| account | 账号 | |
+| Sign in, Sign out, Sign up | 登录, 退出登录, 注册 | |
+| API key | API 密钥 | |
+| public key, private key | 公开密钥, 私有密钥 | |
+| identity provider | 身份提供商 | |
+| issuer, client secret | 颁发者, 客户端密钥 | |
+| domain | 域名 | |
+| auto-join, Require SSO | 自动加入, 强制使用 SSO | |
+| plan | 套餐 | |
+| free allowance | 免费额度 | |
+| usage | 用量 | the Usage & billing tab is 用量与账单 |
+| billing period | 计费周期 | |
+| billing portal | 账单门户 | |
+| tier | 阶梯 | |
+| invoice, payment provider | 账单, 支付服务商 | |
+| trial | 试用 | |
+| theme | 主题 | |
+| light, dark | 浅色, 深色 | |
+| project default | 项目默认主题 | the theme |
+| variant, version | 版本 | of a theme |
+| contrast, colour vision | 对比度, 色觉 | |
+| accent colour | 强调色 | |
+| colourblind-safe | 色盲友好 | |
+| tracking | 数据采集 | collecting events. The Tracking health tab is 数据采集状况. Consent to it is 跟踪 |
+| Web, Script | Web, Script | the platforms an SDK is for |
+| server | 服务器 | as a platform and in “server SDK” 服务端 |
+| reporting timezone | 报告时区 | |
+| email | 邮箱 | the label and an address. A message is 邮件 |
+| link by email | 邮件链接 | |
+| filter | 筛选, 筛选条件 | the verb, one of them |
+| edits | 修改 | |
+| Discard | 放弃 | |
+| Undo, Redo | 撤销, 重做 | |
+| Retry, Try again | 重试 | 请重试 in a sentence |
+| Dismiss | 忽略 | |
+| Copy | 复制 | |
+| Duplicate | 创建副本 | |
+| Revoke | 撤销 | an invite or a key |
+| emoji | 表情符号 | |
+| pending | 待接受, 待验证 | an invite, a domain |
+| live demo | 在线演示 | |
+| support | 客服 | the people |
+| activity | 活跃情况 | the heading. One thing someone did is 活动 |
+| conversation | 对话 | in a chat |
+| pathname | 页面路径 | |
+| big number | 指标卡 | the tile |

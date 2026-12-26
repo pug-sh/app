@@ -115,4 +115,6 @@ it('gives a name beside a longer value a wider track', () => {
   expect(named(49_712)).toEqual(['$49.7K', '8rem'])
   speak('ru')
   expect(named(49_712)).toEqual(['49,7\u00a0тыс.\u00a0$', '9.5rem'])
+  speak('zh')
+  expect(named(123_456)).toEqual(['US$12.3万', '8.5rem'])
 })

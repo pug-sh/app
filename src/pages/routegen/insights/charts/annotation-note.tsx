@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro'
 import { type CSSProperties, Fragment, type ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
+import { nameComma, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
@@ -211,19 +212,20 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
   return (
     <p className="not-first:mt-1.5">
       <span className="text-muted-foreground">
-        <Trans>During:</Trans>{' '}
+        <Trans>During:</Trans>
+        {sentenceGap()}
       </span>
       {named.map((note, i) => (
         <Fragment key={note.id}>
-          {i > 0 ? ' ' : null}
+          {i > 0 ? sentenceGap() : null}
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span
             translate={translateOf(note)}
-            className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}
+            className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3.5rem)]')}
           >
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
             <TitleText note={note} />
-            {i < named.length - 1 ? ',' : null}
+            {i < named.length - 1 ? nameComma().trimEnd() : null}
           </span>
         </Fragment>
       ))}

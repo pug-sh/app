@@ -5,6 +5,7 @@ import {
   type TrafficSourceOutcome,
   TrafficSourceOutcomeSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { nameComma } from '@/lib/intl'
 import { type Done, goalsIn, goalsOf, rankBy, type Wanted, type Worked } from './worked'
 
 // A site that sent far more visitors than usual, and how many of them took a next step within a day of arriving.
@@ -17,7 +18,7 @@ export interface Surge extends Worked, Done {
 const aboutOf = ({ campaign, landingPage }: TrafficSourceDetails) => {
   if (campaign?.utmCampaign) {
     const { utmCampaign, utmSource, utmMedium } = campaign
-    const from = [utmSource, utmMedium].filter(Boolean).join(', ')
+    const from = [utmSource, utmMedium].filter(Boolean).join(nameComma())
     return from ? `${utmCampaign} (${from})` : utmCampaign
   }
   const path = landingPage?.path ?? ''
@@ -60,5 +61,5 @@ export const surgesOf = (notes: Annotation[], ...wanted: Wanted) => {
   const { goals, by } = goalsIn(surges, wanted)
   // Where pug never saw a next step, none of a surge's visitors taking one says nothing about it.
   const told = steps ? surges : surges.map(surge => ({ ...surge, did: undefined }))
-  return { surges: rankBy(told, by), goals, by, steps }
+  return { surges: rankBy(told, by), goals, by: by?.id, steps }
 }

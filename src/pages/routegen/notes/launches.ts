@@ -28,5 +28,5 @@ export const launchesOf = (notes: Annotation[], ...wanted: Wanted) => {
     note.details.case === 'contentLaunch' ? [launchOf(note, note.details.value)] : [],
   )
   const { goals, by } = goalsIn(launches, wanted)
-  return { launches: rankBy(launches, by), goals, by }
+  return { launches: rankBy(launches, by), goals, by: by?.id }
 }

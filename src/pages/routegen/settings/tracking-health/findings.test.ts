@@ -7,6 +7,7 @@ import {
   TrackingCheckSchema,
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
+import { speak } from '@/test/speak'
 import {
   answer,
   at,
@@ -285,6 +286,12 @@ describe('what a check says', () => {
   it("never counts fewer than no addresses of the site's own", () => {
     const place = { kind: URL, addressCount: 60_000n, externalAddressCount: 60_400n }
     expect(one(emailCheck(WARN, place))?.places?.[0]).toMatchObject({ external: 60_400, own: 0 })
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', () => {
+    speak('zh')
+    const both = clocksCheck(INFO, 196n, { checkedEventCount: 80_000n, futureEventCount: 16n })
+    expect(one(both)?.text).toMatch(/。[^\s。]+。$/)
   })
 })
 

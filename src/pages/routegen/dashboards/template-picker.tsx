@@ -4,6 +4,7 @@ import { type LucideIcon, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { nameComma } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
@@ -90,7 +91,7 @@ export const DashboardTemplatePicker = ({
             onClick={() => onSelect(template)}
           >
             <span className="mt-1.5 block text-muted-foreground text-xs">
-              {tiles.map(tile => tile.displayName).join(', ')}
+              {tiles.map(tile => tile.displayName).join(nameComma())}
             </span>
           </TemplateOption>
         ))}

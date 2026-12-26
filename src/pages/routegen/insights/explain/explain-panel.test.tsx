@@ -730,6 +730,41 @@ describe('a chart of several events', () => {
   })
 })
 
+describe('saving the answer as a note', () => {
+  const button = () => within(panel()).queryByRole('button', { name: 'Save as note' })
+
+  it('hands on a note over the time it is about', async () => {
+    const onSaveNote = vi.fn()
+    answer()
+    show({ onSaveNote })
+    await says('More than usual: 210 visitors.')
+    press('Save as note')
+    expect(onSaveNote).toHaveBeenCalledOnce()
+    expect(onSaveNote.mock.calls[0][0]).toMatchObject({ ...day(18), chartQuery: CHART.chartQuery })
+    expect(onSaveNote.mock.calls[0][0].text).toMatch(/^\nMore visitors than usual: 210\n/)
+  })
+
+  it.each<[string, () => unknown, string]>([
+    ['nothing is unusual', () => answer({ count: 93, usual: true }), 'Nothing unusual: 93 visitors.'],
+    [
+      'there is nothing to compare with',
+      () => answer({ weeks: [leftOut.noDataYet, leftOut.noDataYet] }),
+      'Nothing to compare with: 210 visitors.',
+    ],
+    [
+      'there is no answer',
+      () => findings.explain.mockRejectedValue(refusedBecause('FINDING_TOO_LARGE', Code.ResourceExhausted)),
+      'Too many events to compare here. Pick a shorter span.',
+    ],
+  ])('is not offered where %s, nor before', async (_name, given, said) => {
+    given()
+    show({ onSaveNote: vi.fn() })
+    expect(button()).toBeNull()
+    await says(said)
+    expect(button()).toBeNull()
+  })
+})
+
 describe('no answer', () => {
   const COULD_NOT = 'Couldn’t compare it with earlier weeks.'
   const refuse = (code: Code, message: string) =>

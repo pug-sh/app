@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { MotionConfig, motion } from 'motion/react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'wouter'
 import { AggregationType, TopKQuery_Dimension, type TopKRow } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_CHART_ENTER_TRANSITION } from '@/components/charts/animation'
@@ -9,14 +9,17 @@ import { transitionWithDelay } from '@/components/charts/motion-utils'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { formatDecimal, formatPercent } from '@/lib/intl'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { resolveIdentity } from '../../profiles/_identity'
 import { othersLabel } from '../helpers'
 import { topKShareInfo } from '../top-k'
 import { formatValues, type ValueFormat } from '../value-format'
+import { ROW_BUTTON, rowButton, usePartMenu } from './part-menu'
 
 // Full-precision value for the hover title; compactNumber drops digits ("1.2K").
 const exactValue = (row: TopKRow) => {
@@ -107,6 +110,16 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
   )
 }
 
+const valueLabel = (property: string, value: string) =>
+  value ? propertyValueLabel(property, value) : emptyValueLabel(property)
+
+// What a row counts, and none for what no filter asks for, nor for a person, whose name leads to them.
+const partOf = (row: TopKRow, dimension: TopKQuery_Dimension, property: string): ChartPart | undefined => {
+  if (row.isOthers) return undefined
+  if (dimension === TopKQuery_Dimension.EVENT_KIND) return { kind: row.dimensionValue }
+  return dimension === TopKQuery_Dimension.PROPERTY ? { values: { [property]: row.dimensionValue } } : undefined
+}
+
 // One-line coverage summary above the list: how many values are ranked and,
 // for additive metrics, how much of the total they cover vs the $others bucket.
 const CoverageSummary = ({
@@ -151,6 +164,20 @@ export const TopKList = ({
   valueFormat?: ValueFormat
 }) => {
   const [hovered, setHovered] = useState<number | null>(null)
+  const { leads, open, shown, menu } = usePartMenu('row')
+  // Each row's, where it leads somewhere. Kept, since a hover draws every row again.
+  const parts = useMemo(
+    () =>
+      rows.map(row => {
+        const part = partOf(row, dimension, property)
+        return part && leads(part) ? part : undefined
+      }),
+    [rows, dimension, property, leads],
+  )
+  // The row whose menu is open, found by what it counts: another answer has rows of its own.
+  const opened = shown ? parts.findIndex(part => JSON.stringify(part) === JSON.stringify(shown)) : -1
+  // That one, or else the one pointed at.
+  const lit = opened < 0 ? hovered : opened
   const { bars } = useAtomValue(themeStyleAtom)
   // The bars compare the ranked values; the catch-all is often larger than all of them and runs full width.
   const ranked = rows.filter(row => !row.isOthers)
@@ -160,7 +187,7 @@ export const TopKList = ({
     valueFormat,
     'full',
   )
-  const valueWidth = `${Math.max(...values.map(value => value.length), 4)}ch`
+  const valueWidth = `${Math.max(...values.map(roomInCh), 4)}ch`
   const { total, rankedCount, showShare, othersShare } = topKShareInfo(rows, metric, omitOthers)
   const revealKey = rows.map(row => `${row.dimensionValue}:${row.value}`).join('|')
   // The rank control keeps its property across a dimension switch, so only property rows are named by it.
@@ -180,17 +207,25 @@ export const TopKList = ({
             const inks = row.isOthers ? undefined : barInks(bars)
             let barOpacity = row.isOthers ? 0.12 : bars
             // Any stronger, and the text on a strong one stops reading. The other rows fade either way.
-            if (hovered === i && !inks) barOpacity += 0.12
+            if (lit === i && !inks) barOpacity += 0.12
+            const part = parts[i]
+            const button =
+              part &&
+              rowButton(i === opened, (under, byKeyboard) =>
+                open(part, valueLabel(labelProperty, row.dimensionValue), under, byKeyboard),
+              )
             return (
               <div
                 key={row.isOthers ? '$__others' : `${i}-${row.dimensionValue}`}
                 className={cn(
                   'relative mb-0.5 flex items-center gap-2 overflow-hidden rounded-md px-2 transition-opacity duration-200 last:mb-0',
                   compact ? 'py-1.5' : 'py-2',
-                  hovered !== null && hovered !== i && 'opacity-45',
+                  lit !== null && lit !== i && 'opacity-45',
+                  part && ROW_BUTTON,
                 )}
                 style={inks}
                 onMouseEnter={() => setHovered(i)}
+                {...button}
               >
                 <motion.span
                   key={revealKey}
@@ -223,6 +258,7 @@ export const TopKList = ({
             )
           })}
         </div>
+        {menu}
       </div>
     </MotionConfig>
   )

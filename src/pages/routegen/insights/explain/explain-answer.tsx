@@ -12,6 +12,7 @@ import {
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { NoteDraft } from '@/data/annotations.atoms'
 import { BREAKDOWN_RESPONSE_LIMIT } from '@/hooks/use-filter-query-params'
 import { chartEntry, chartHref } from '@/lib/insights-link'
 import { formatCount } from '@/lib/intl'
@@ -20,10 +21,19 @@ import { cn } from '@/lib/utils'
 import { LINK } from '../charts/annotation-note'
 import type { ChartAnnotations } from '../charts/annotations-context'
 import { noteTitle } from '../charts/note-text'
+import { explainNote } from './explain-note'
 import { NearbyNotes } from './explain-notes'
 import { explainRequest, type Span } from './explain-request'
 import { explainRows, type PropertyRows } from './explain-rows'
-import { columnHeads, comparison, comparisonLines, formatAverage, headline, weeksLeftOut } from './explain-words'
+import {
+  columnHeads,
+  comparison,
+  comparisonLines,
+  formatAverage,
+  hasMoved,
+  headline,
+  weeksLeftOut,
+} from './explain-words'
 import { useExplain } from './use-explain'
 
 const HEADINGS = {
@@ -49,6 +59,8 @@ interface Asked {
   // range is what a value's chart opens over.
   chart: Pick<ChartAnnotations, 'timeZone' | 'range' | 'notes' | 'prefs'>
   onOpenNote: (id: string) => void
+  // Left out where the answer can't become a note.
+  onSaveNote?: (note: NoteDraft) => void
 }
 
 // Asks about part of a chart of one event.
@@ -68,6 +80,7 @@ export function FoundAnswer({
   annotationId,
   chart: { timeZone, range, notes, prefs },
   onOpenNote,
+  onSaveNote,
 }: Asked & { found: ReturnType<typeof useExplain>; annotationId?: string }) {
   const [expanded, setExpanded] = useState(false)
   const finding = answer && 'finding' in answer ? answer.finding : undefined
@@ -129,6 +142,19 @@ export function FoundAnswer({
           askedOn={annotationId}
           onOpen={onOpenNote}
         />
+      ) : null}
+      {finding && onSaveNote && hasMoved(finding) ? (
+        // In sight however long the answer is, over the padding of what scrolls it.
+        <div className="sticky -bottom-4 -mx-4 mt-auto -mb-4 rounded-b-lg border-t bg-popover px-2 py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:bg-foreground/5 dark:hover:bg-foreground/5"
+            onClick={() => onSaveNote(explainNote(finding, { spec, event, timeZone }))}
+          >
+            <Trans>Save as note</Trans>
+          </Button>
+        </div>
       ) : null}
     </>
   )
@@ -235,7 +261,7 @@ function Changes({
             </span>
           </th>
           {heads.map(head => (
-            <th key={head} scope="col" className="min-w-20 pl-4 text-right align-bottom font-medium">
+            <th key={head} scope="col" className="min-w-22 pl-4 text-right align-bottom font-medium">
               {head}
             </th>
           ))}

@@ -1,12 +1,26 @@
 import { Trans } from '@lingui/react/macro'
-import { Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
-import { memo, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { BookOpen, Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
+import {
+  memo,
+  use,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { trackFeature } from '@/analytics/pug'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
-import { Button } from '@/components/ui/button'
+import { EventsLink } from '@/components/events-link'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { emptyNote } from '@/data/annotations.atoms'
+import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
+import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart, TileLinks } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { ExplainPanel } from '../explain/explain-panel'
 import { explainBlocked } from '../explain/explain-request'
@@ -17,13 +31,22 @@ import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
 import { centredAt, useDateLabels } from './date-labels'
 import { formatWhen } from './note-text'
 import { nearestNoteButton } from './notes-drawer-state'
+import { countSeeEvents, PartLinksContext } from './part-links'
+import { useSeriesUnder } from './series-under'
+
+// The chart's series, in the order it draws them: what each is called, its color and what it counts.
+interface DrawnSeries {
+  names: readonly string[]
+  colors: readonly SeriesColor[]
+  parts?: readonly ChartPart[]
+}
 
 // Marks the buckets a person drags across on a time-series chart, or the one they click, which ChartTooltip names, and
-// offers to say why they moved, to zoom in to them or to write a note on them once they let go. Neither leads to anything
-// without an AnnotationsProvider.
-export const DragRangeBar = memo(function DragRangeBar() {
+// offers to say why they moved, to zoom in to them, to see their events or to write a note on them once they let go.
+// Neither leads to anything without an AnnotationsProvider.
+export const DragRangeBar = memo(function DragRangeBar(series: DrawnSeries) {
   const annotations = use(ChartAnnotationsContext)
-  return annotations && <DraggedRange annotations={annotations} />
+  return annotations && <DraggedRange annotations={annotations} {...series} />
 })
 
 // Drawn over the series, as AnnotationLayer is.
@@ -33,7 +56,7 @@ Object.assign(DragRangeBar, { __isPostOverlay: true })
 
 const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground/10'
 
-function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
+function DraggedRange({ annotations, names, colors, parts }: { annotations: ChartAnnotations } & DrawnSeries) {
   const { chartQuery, granularity, range, timeZone, canWrite, zoom } = annotations
   const { containerRef, margin, width, innerHeight, xScale, composedBarDataKeys } = useChartStable()
   const container = useChartPortalContainer(containerRef)
@@ -42,6 +65,9 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
   const placeOf = usePlaceOf()
   const { chips, bucketAt } = usePlacedNotes()
   const bucketUnder = useBucketAt()
+  const seriesUnder = useSeriesUnder(names.length)
+  const keys = names.map((name, i) => JSON.stringify([name, parts?.[i]]))
+  const linksTo = use(PartLinksContext)
   const dragged = useDraggedRange()
   const [picked, setPicked] = usePickedRange()
   const child = useRef<SVGGElement>(null)
@@ -53,7 +79,7 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
   const [explained, setExplained] = useState<Bucket & { byKeyboard: boolean }>()
   const explaining = picked !== undefined && picked === explained
   // What the last press closed, and whether that press went on to a second bucket.
-  const press = useRef<{ closed?: Bucket; isDrag?: boolean }>({})
+  const press = useRef<{ closed?: typeof picked; isDrag?: boolean }>({})
 
   // The chart's selection is gone once the drag ends, so the last one is kept for it.
   const before = useRef<Bucket>(undefined)
@@ -92,19 +118,25 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
   }, [close])
 
   // The chart tells of no click, and its hover is gone from the press on, so the bucket is told by the pointer.
+  const pick = useEffectEvent((e: MouseEvent) => {
+    const { closed, isDrag } = press.current
+    // The browser has a click for a drag too. One on a note's marker opens the note, and one with Ctrl a Mac's menu.
+    if (isDrag || e.ctrlKey || (e.target as Element).closest('[data-note-marker]')) return
+    const bucket = bucketUnder(e)
+    if (!bucket) return
+    const index = names.length > 1 ? seriesUnder(e, bucket) : undefined
+    const series = index === undefined ? undefined : keys[index]
+    // One on what was open leaves it closed, and so does one beside every series.
+    if (closed && isSameSpan(bucket, closed) && (series === undefined || series === closed.series)) return
+    setPicked({ ...bucket, series })
+  })
   useEffect(() => {
     const plot = child.current?.parentElement
     if (!plot) return
-    const pick = (e: MouseEvent) => {
-      const { closed, isDrag } = press.current
-      // The browser has a click for a drag too. One on a note's marker opens the note, and one with Ctrl a Mac's menu.
-      if (isDrag || e.ctrlKey || (e.target as Element).closest('[data-note-marker]')) return
-      const bucket = bucketUnder(e)
-      if (bucket && !(closed && isSameSpan(bucket, closed))) setPicked(bucket)
-    }
-    plot.addEventListener('click', pick)
-    return () => plot.removeEventListener('click', pick)
-  }, [bucketUnder, setPicked])
+    const onClick = (e: MouseEvent) => pick(e)
+    plot.addEventListener('click', onClick)
+    return () => plot.removeEventListener('click', onClick)
+  }, [])
 
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
@@ -130,12 +162,20 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
   }, [open, close])
 
   const { isOne, left, right } = shown ? placeOf(shown) : { isOne: false, left: 0, right: 0 }
-  // A day that is over ends a millisecond before the next one, as the date picker has it.
-  const zoomTo = (picked: Bucket) => {
+  // Its time, for a page's range. A day that is over ends a millisecond before the next one, as the date picker has it.
+  const timeOf = (picked: Bucket) => {
     const { from, to } = cutToChart(picked, range)
-    zoom?.({ from, to: to < picked.end ? to : new Date(to.getTime() - 1) })
+    return { from, to: to < picked.end ? to : new Date(to.getTime() - 1) }
+  }
+  const zoomTo = (picked: Bucket) => {
+    zoom?.(timeOf(picked))
     setPicked(undefined)
   }
+  // Which series the bar is about, where that is one of several. Without one, as after a drag, it is about them all.
+  const index = picked?.series === undefined ? -1 : keys.indexOf(picked.series)
+  const part = parts?.[names.length === 1 ? 0 : index]
+  // Over the dates that the bar names, also where a running total or an average took in earlier ones.
+  const events = picked && linksTo?.(part, timeOf(picked)).events
   const explain = (picked: Bucket, { pointerType, detail }: Partial<PointerEvent>) => {
     trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' })
     // One of its own, or a later click on the same bucket would open the panel rather than the bar. The keyboard's
@@ -183,6 +223,15 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
     },
     [annotations, bucketAt, chips, close, composedBarDataKeys, container, noteButtonAt, xScale],
   )
+  const saveNote = useCallback(
+    (note: NoteDraft) => {
+      trackFeature({ featureId: 'chart.save_as_note', featureName: 'Save as note' })
+      const from = explained && noteButtonAt(placeOf(explained).left)
+      close()
+      annotations.compose(note, from)
+    },
+    [annotations, close, explained, noteButtonAt, placeOf],
+  )
   // The drawer gives the focus back to what it was opened from, and this bar is gone by then.
   const addNote = ({ start, end }: Bucket) => {
     const note = emptyNote(start)
@@ -227,6 +276,13 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
                   </span>
                 </Button>
               ) : null}
+              {events ? (
+                <SeeEvents
+                  to={events}
+                  openedFrom={isOne ? 'bucket' : 'range'}
+                  series={index < 0 ? undefined : { name: names[index], color: colors[index] }}
+                />
+              ) : null}
               {canWrite ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => addNote(picked)}>
                   <Plus aria-hidden />
@@ -250,6 +306,7 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
                 popup={panel}
                 returnFocus={returnFocus}
                 onOpenNote={openNote}
+                onSaveNote={canWrite ? saveNote : undefined}
                 onClose={close}
               />
             </div>,
@@ -257,6 +314,45 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
           )
         : null}
     </g>
+  )
+}
+
+// To the events that the bar is about. One of several series has its name beside it, or the link would seem to have the
+// events of them all.
+function SeeEvents({
+  to,
+  openedFrom,
+  series,
+}: {
+  to: NonNullable<TileLinks['events']>
+  openedFrom: 'bucket' | 'range'
+  series?: { name: string; color?: SeriesColor }
+}) {
+  const nameId = useId()
+  const link = (
+    <EventsLink
+      to={to}
+      className={cn(buttonVariants({ size: 'xs', variant: 'ghost' }), BUTTON_CLASS)}
+      // Before the link's own, which hears of no click that opens a new tab.
+      onClickCapture={() => countSeeEvents(openedFrom)}
+    >
+      <BookOpen aria-hidden />
+      <span className="truncate">
+        <Trans>See events</Trans>
+      </span>
+    </EventsLink>
+  )
+  if (!series) return link
+  return (
+    <div role="group" aria-labelledby={nameId} className="flex max-w-full min-w-0 items-center">
+      <span id={nameId} className="flex max-w-48 min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
+        <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: series.color?.dot }} />
+        <span translate="no" className="truncate">
+          {series.name}
+        </span>
+      </span>
+      {link}
+    </div>
   )
 }
 

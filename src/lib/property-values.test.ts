@@ -155,6 +155,41 @@ it.each([
   expect(resolvePropertyValue('$country', typed)).toBe(code)
 })
 
+it.each([
+  ['EUA', 'US'],
+  ['estados unidos', 'US'],
+  ['Emirados', 'AE'],
+  ['Inglaterra', 'GB'],
+  ['Coreia', 'KR'],
+  ['holanda', 'NL'],
+  ['República Tcheca', 'CZ'],
+  ['são tomé e príncipe', 'ST'],
+  // As they write them in Portugal.
+  ['Vietname', 'VN'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Portuguese', (typed, code) => {
+  speak('pt')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
+})
+
+it("searches a country's other names in English and the language in use alone", () => {
+  expect(propertyValueKeywords('$country', 'US')).not.toContain('EUA')
+  speak('pt')
+  expect(propertyValueKeywords('$country', 'US')).toEqual(expect.arrayContaining(['USA', 'EUA']))
+  expect(propertyValueKeywords('$country', 'US')).not.toContain('США')
+})
+
+// The browser calls the first two 中国香港特别行政区 and 阿拉伯联合酋长国.
+it.each([
+  ['香港', 'HK'],
+  ['阿联酋', 'AE'],
+  ['刚果金', 'CD'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Chinese', (typed, code) => {
+  speak('zh')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
+})
+
 // The picker lists every code with its flag, and public/ never enters the module graph: a code
 // without a file is an <img> that 404s behind aria-hidden. 250 is the backend's geo.countryCodes.
 it('lists 250 country codes, each with a flag file and a name of its own', () => {

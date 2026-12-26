@@ -8,7 +8,7 @@ import {
   PropertyFilterSchema,
 } from '@/api/genproto/common/v1/filters_pb'
 import { CreateRequestSchema, UpdateRequestSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
-import { createFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
@@ -27,6 +27,8 @@ describe('a page', () => {
     ['/pricing', ['/pricing', '/pricing/']],
     ['/what?', ['/what?', '/what?/']],
     ['//old', ['//old', '//old/']],
+    // Someone picked it. Only a listed event is any of its kind where an email address says which.
+    ['/contact/team@example.com', ['/contact/team@example.com', '/contact/team@example.com/']],
   ])('at "%s" is sent and read back as that path', (path, forms) => {
     expect(sent({ type: 'page', path })).toEqual(plainEvent(pageEvent(...forms)))
     expect(choiceOf(pageEvent(...forms))).toEqual({ type: 'page', path })
@@ -111,6 +113,7 @@ describe('what someone typed', () => {
   it.each([
     ['pricing', '/pricing'],
     [' /pricing/ ', '/pricing'],
+    ['//pricing///', '/pricing'],
     ['https://acme.example/pricing/?ref=x#plans', '/pricing'],
     ['https://acme.example', '/'],
     ['/', '/'],
@@ -168,6 +171,25 @@ describe('the name a goal starts with', () => {
     ['', { type: 'event', entry: createEntry('') }],
   ])('is "%s"', (name, choice) => {
     expect(goalName(choice)).toBe(name)
+  })
+})
+
+// They would all start out as "Screen view" or "Page view", and a note calls a goal by its name.
+describe('the name a goal starts with whose event the form has no ready kind for', () => {
+  const nameOf = (...[kind, ...filters]: [string, ...ActiveFilter[]]) =>
+    goalName({ type: 'event', entry: createEntry(kind, { filters }) })
+  const checkout = createFilter('screenName', PropertySource.CUSTOM, FilterOperator.EQUALS, ' Checkout\n step 2 ')
+  const pricing = createFilter('$pathname', PropertySource.AUTO, FilterOperator.EQUALS, '/pricing')
+
+  it('is that of its one screen or page', () => {
+    expect(nameOf('screen_view', checkout)).toBe('Checkout step 2')
+    expect(nameOf('page_view', pricing)).toBe('/pricing')
+  })
+
+  it('is its kind where it is about more or less than one', () => {
+    expect(nameOf('screen_view')).toBe('Screen view')
+    expect(nameOf('page_view', { ...pricing, operator: FilterOperator.CONTAINS })).toBe('Page view')
+    expect(nameOf('form_submit', pricing)).toBe('Form submit')
   })
 })
 

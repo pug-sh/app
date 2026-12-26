@@ -9,7 +9,19 @@ import lingui from '../../lingui.config'
 
 // Texts a language writes as English does.
 const SAME: Partial<Record<Language, string[]>> = {
+  pt: [
+    ...['App', 'Auto', 'Checkout', 'Churn', 'Crawler', 'Delete', 'Esc', 'Host', 'ID', 'KPI', 'Link', 'Oceania'],
+    ...['Offline', 'Ranking', 'Script', 'Site', 'Total', 'TV', 'Web', 'bytes', 'min', 'ms', 'ranking', 'total'],
+    ...['Emoji: {value}', 'Top {limit}', 'Top {rankedCount}', 'build {build}'],
+    ...['Via {method}', 'via {method}', 'via {name}', 'via {joinedVia}'],
+    ...['{author} via {clientHost}', '{type} via {method}'],
+    ...['{days}d', '{days}d {remHours}h', '{hours}h', '{total}s'],
+  ],
   ru: ['Acme SSO', 'Delete', 'Esc', 'ID', 'KPI'],
+  zh: [
+    ...['Acme SSO', 'Delete', 'Esc', 'ID', 'KPI', 'Script', 'Web', '{whole} B'],
+    ...['B', 'KB', 'MB', 'GB', 'TB'].map(unit => `{size} ${unit}`),
+  ],
 }
 
 type Plural = { value: string; type: string; forms: string[]; prints: Set<string> }

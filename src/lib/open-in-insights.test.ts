@@ -1,7 +1,7 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type JsonValue } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventNameMetaSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { type EventNameMeta, EventNameMetaSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
@@ -9,12 +9,14 @@ import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
 import { opened } from '@/test/insights-address'
-import { eventChartHref, eventListChartHref } from './open-in-insights'
+import { eventChartHref, eventListChartHref, peopleChartHref, traitChartHref } from './open-in-insights'
 
 const NOW = new Date(2026, 4, 20, 15, 30)
 const DAY_MS = 86_400_000
 const MAY = { from: new Date(2026, 4, 1), to: new Date(2026, 4, 15, 23, 59, 59, 999) }
+const LAST_30_DAYS = { from: new Date(2026, 3, 20), to: NOW }
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -31,6 +33,7 @@ const preset = (label: string) => {
 const inIndia = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
 const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
 const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
+const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
 
 const project = (counts: Record<string, number>) =>
   Object.entries(counts).map(([name, count]) => create(EventNameMetaSchema, { name, count: BigInt(count) }))
@@ -164,7 +167,9 @@ describe('eventChartHref', () => {
     occurTime: timestampFromDate(time),
     autoProperties,
   })
-  const chartIt = (event: ReturnType<typeof eventAt>, page: Partial<Parameters<typeof eventChartHref>[1]> = {}) => {
+  const botsOwn = { $bot: true, $bot_reason: 'asn:64500' }
+  type Args = Parameters<typeof eventChartHref>
+  const chartIt = (event: Args[0], page: Partial<Args[1]> = {}) => {
     const href = eventChartHref(event, { range: MAY, includeBots: false, ...page })
     return href ? opened(href.replace('/insights?', '')) : undefined
   }
@@ -182,17 +187,31 @@ describe('eventChartHref', () => {
     expect(chart?.granularity).toBe(Granularity.DAY)
   })
 
+  // As a filter of the event, which the insights page shows and can remove.
+  it.each([
+    ['page', { kind: 'page_view', autoProperties: { $pathname: '/pricing' } }, pageEvent('/pricing', '/pricing/')],
+    ['button', { kind: 'click', customProperties: { text: 'Book a call' } }, buttonEvent('Book a call')],
+    ['screen', { kind: 'screen_view', customProperties: { screenName: 'Checkout' } }, screenEvent('Checkout')],
+  ])('charts only the %s that the event is about', (_name, sent, event) => {
+    const chart = chartIt({ ...eventAt(NOW), ...sent })
+    expect(chart?.spec).toMatchObject({ events: [{ event, aggregation: AggregationType.TOTAL }], filterGroups: [] })
+  })
+
   it.each([true, false])('shows bots as the page does: %s', includeBots => {
     expect(chartIt(eventAt(NOW), { includeBots })?.spec.includeBots).toBe(includeBots)
   })
 
   it("shows bots for a bot's event, or it wouldn't be in its own chart", () => {
-    expect(chartIt(eventAt(NOW, { $bot: true, $bot_reason: 'asn:64500' }))?.spec.includeBots).toBe(true)
+    expect(chartIt(eventAt(NOW, botsOwn))?.spec.includeBots).toBe(true)
+  })
+
+  it("is missing for a bot's event on a page that has no bots switch", () => {
+    expect(chartIt(eventAt(NOW, botsOwn), { includeBots: undefined })).toBeUndefined()
+    expect(chartIt(eventAt(NOW), { includeBots: undefined })?.spec.includeBots).toBe(false)
   })
 
   it('covers the last 30 days on a page without dates', () => {
-    const { from, to } = preset('Last 30 days')
-    expect(chartIt(eventAt(new Date(2026, 4, 19)), { range: undefined })?.timeRange).toEqual({ from, to })
+    expect(chartIt(eventAt(new Date(2026, 4, 19)), { range: undefined })?.timeRange).toEqual(LAST_30_DAYS)
   })
 
   it('goes back to the event where that is longer ago', () => {
@@ -226,5 +245,126 @@ describe('eventChartHref', () => {
   it('is missing where the event or the dates go back further than any chart', () => {
     expect(chartIt(eventAt(new Date(2010, 0, 1)), { range: undefined })).toBeUndefined()
     expect(chartIt(eventAt(NOW), { range: { from: new Date(2014, 0, 1), to: NOW } })).toBeUndefined()
+  })
+})
+
+describe('peopleChartHref', () => {
+  const hrefOf = (list: Partial<Parameters<typeof peopleChartHref>[0]> = {}) =>
+    peopleChartHref({
+      propFilters: [],
+      projectEvents: project({ purchase: 90, page_view: 10 }),
+      ...list,
+    })
+  const chartOfPeople = (list?: Parameters<typeof hrefOf>[0]) => {
+    const href = hrefOf(list)
+    return href ? opened(href.replace('/insights?', '')) : undefined
+  }
+
+  it("charts the visitors of the Overview's event over the last 30 days, with the list's filters", () => {
+    const chart = chartOfPeople({ propFilters: [inIndia, onPro] })
+
+    expect(chart?.spec).toMatchObject({
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view', filters: [] }, aggregation: AggregationType.UNIQUE_USERS }],
+      filterGroups: [{ filters: toProtoFilters([inIndia, onPro]) }],
+      // They are never listed.
+      includeCookieless: false,
+    })
+    expect(chart?.timeRange).toEqual(LAST_30_DAYS)
+  })
+
+  it('ends now, and not where this minute began', () => {
+    const now = new Date(2026, 4, 20, 15, 30, 40, 250)
+    vi.setSystemTime(now)
+    expect(chartOfPeople()?.timeRange?.to).toEqual(now)
+  })
+
+  it('leaves bots to Insights, which shows them for a filter that fits nobody else', () => {
+    expect(chartOfPeople({ propFilters: [inIndia] })?.spec.includeBots).toBe(false)
+    expect(chartOfPeople({ propFilters: [gptBot] })?.spec.includeBots).toBe(true)
+    expect(hrefOf({ propFilters: [gptBot] })).not.toContain('bots=')
+  })
+
+  // Profiles then lists everybody without a profile too, and a chart leaves them out.
+  describe.each([
+    ['not equals', FilterOperator.NOT_EQUALS, 'pro'],
+    ['not contains', FilterOperator.NOT_CONTAINS, 'pro'],
+    ['not in', FilterOperator.NOT_IN, ['pro', 'team']],
+    ['is not set', FilterOperator.IS_NOT_SET, undefined],
+  ])('%s', (_name, operator, value) => {
+    it("leaves the list without a chart where it is asked of a person's property", () => {
+      const onPlan = createFilter('plan', PropertySource.PROFILE, operator, value)
+      expect(hrefOf({ propFilters: [inIndia, onPlan] })).toBeUndefined()
+      expect(hrefOf({ propFilters: [onPlan], projectEvents: null })).toBeUndefined()
+    })
+
+    it('comes along where it is asked of anything else', () => {
+      const elsewhere = createFilter('$country', PropertySource.AUTO, operator, value)
+      expect(chartOfPeople({ propFilters: [elsewhere] })?.spec.filterGroups[0].filters).toMatchObject(
+        toProtoFilters([elsewhere]),
+      )
+    })
+  })
+
+  it('takes along a range that a number of a person must not be in', () => {
+    const outside = createFilter('seats', PropertySource.PROFILE, FilterOperator.NOT_BETWEEN, ['2', '10'])
+    expect(chartOfPeople({ propFilters: [outside] })?.spec.filterGroups[0].filters).toMatchObject(
+      toProtoFilters([outside]),
+    )
+  })
+
+  it("is null until the project's events are known, and missing where there are none", () => {
+    expect(hrefOf({ projectEvents: null })).toBeNull()
+    expect(hrefOf({ projectEvents: [] })).toBeUndefined()
+  })
+})
+
+describe('traitChartHref', () => {
+  const hrefOf = (key: string, value: JsonValue, projectEvents: EventNameMeta[] | null = project({ page_view: 10 })) =>
+    traitChartHref({ key, value }, projectEvents)
+
+  it.each<[string, JsonValue, string]>([
+    ['plan', 'pro', 'pro'],
+    ['company', 'Harbour & Lights = "50%" + more', 'Harbour & Lights = "50%" + more'],
+    ['seats', 3, '3'],
+    ['score', 4.5, '4.5'],
+    ['trial', false, 'false'],
+    ['address.city', 'Panaji', 'Panaji'],
+  ])('charts the visitors who have the same %s: %j', (property, value, asked) => {
+    const chart = opened(hrefOf(property, value)?.replace('/insights?', '') ?? '')
+
+    expect(chart.spec).toMatchObject({
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view', filters: [] }, aggregation: AggregationType.UNIQUE_USERS }],
+      filterGroups: [
+        { filters: [{ property, source: PropertySource.PROFILE, operator: FilterOperator.EQUALS, value: asked }] },
+      ],
+      includeBots: false,
+      includeCookieless: false,
+    })
+    expect(chart.timeRange).toEqual(LAST_30_DAYS)
+  })
+
+  it('is missing where it would chart one person', () => {
+    expect(hrefOf('email', 'ana@example.com')).toBeUndefined()
+    expect(hrefOf('FirstName', 'Ana')).toBeUndefined()
+    expect(hrefOf('contact', 'ana@example.com')).toBeUndefined()
+    expect(hrefOf('contact', 15550100199)).toBeUndefined()
+  })
+
+  it.each<[string, string, JsonValue]>([
+    ['a list', 'tags', ['a', 'b']],
+    ['an object', 'address', { city: 'Panaji' }],
+    ['nothing', 'gone', null],
+    ['an empty text', 'nickname', ''],
+    ['a name that no filter can have', 'Favourite colour', 'green'],
+  ])('is missing for %s', (_name, key, value) => {
+    expect(hrefOf(key, value)).toBeUndefined()
+    expect(hrefOf(key, value, null)).toBeUndefined()
+  })
+
+  it("is null until the project's events are known, and missing where there are none", () => {
+    expect(hrefOf('plan', 'pro', null)).toBeNull()
+    expect(hrefOf('plan', 'pro', [])).toBeUndefined()
   })
 })

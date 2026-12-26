@@ -18,6 +18,8 @@ import {
   type SSOConnection,
   SSOConnectionSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
+import { tap } from '@/test/tap'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
@@ -355,6 +357,16 @@ describe('domains', () => {
     expect(screen.getByRole('button', { name: 'Add domain' })).toBeTruthy()
   })
 
+  it('stops asking once something else is tapped', async () => {
+    listDomains.mockResolvedValue(listing([verified]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove acme.com' }))
+
+    tap(screen.getByText('Require SSO'))
+
+    expect(screen.queryByText('Remove?')).toBeNull()
+  })
+
   it("folds a verified domain's record away until asked", async () => {
     listDomains.mockResolvedValue(
       listing([create(OrgDomainSchema, { ...verifiedInit, txtRecordName: '_pug-verification.acme.com' })]),
@@ -434,6 +446,15 @@ describe('domains', () => {
     await typeDomain('acme.io')
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('an org can add at most 10 domains'))
+    expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
+  })
+
+  // An input method has an Escape of its own, which only drops what it was composing.
+  it.each(COMPOSING)('goes on with a domain after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([]))
+    mount()
+    await press('Add domain')
+    fireEvent.keyDown(screen.getByPlaceholderText('acme.com'), { key: 'Escape', ...composing })
     expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
   })
 
@@ -650,6 +671,14 @@ describe('SSO connections', () => {
     })
     expectValidRequest(request)
     expect(await screen.findByText(`${window.location.origin}/oauth/callback/${acmeSSO.id}`)).toBeTruthy()
+  })
+
+  it.each(COMPOSING)('goes on with a connection after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([verified]))
+    mount()
+    await press('Add connection')
+    fireEvent.keyDown(screen.getByLabelText('Button label'), { key: 'Escape', ...composing })
+    expect(screen.getByLabelText('Button label')).toBeTruthy()
   })
 
   it('ticks the one free domain, not one another connection signs in', async () => {
@@ -912,6 +941,17 @@ describe('SSO connections', () => {
     await waitFor(() => expect(deleteSSOConnection).toHaveBeenCalledWith({ orgId: 'org-a', connectionId: acmeSSO.id }))
     await waitFor(() => expect(screen.queryByText('Acme SSO')).toBeNull())
     expect(screen.getByRole('button', { name: 'Add connection' })).toBeTruthy()
+  })
+
+  it('stops asking once something else is tapped', async () => {
+    listDomains.mockResolvedValue(listing([signedInByAcmeSSO]))
+    listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Acme SSO' }))
+
+    tap(screen.getByText('Acme SSO'))
+
+    expect(screen.queryByText('Remove?')).toBeNull()
   })
 
   it('needs a verified domain first', async () => {

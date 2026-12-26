@@ -32,6 +32,7 @@ import {
 } from '@/test/goals'
 import { goalsRPC, insightsRPC, trackFeature } from '@/test/goals-rpc'
 import { refusedBecause } from '@/test/rpc-errors'
+import { tap } from '@/test/tap'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -772,16 +773,43 @@ describe('removing a goal', () => {
     expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'goals.remove', featureName: 'Remove a goal' })
   })
 
-  it('stops asking once the pointer leaves the row', async () => {
+  // Both beside each other would stand over the count.
+  it('takes the room of the pencil in a narrow window as it asks', async () => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
+
+    await press('Remove Pricing')
+    expect(button('Edit Pricing').className).toContain('max-lg:hidden')
+  })
+
+  it.each([
+    ['the pointer leaves the row', () => fireEvent.mouseLeave(screen.getByText('Pricing').closest('tbody') as Element)],
+    ['something else is tapped', () => tap(screen.getByText('Last 30 days'))],
+  ])('stops asking once %s', async (_, leave) => {
     have(PRICING)
     await mount()
     await screen.findByText('Pricing')
     await press('Remove Pricing')
 
-    fireEvent.mouseLeave(screen.getByText('Pricing').closest('tbody') as HTMLElement)
+    leave()
 
     expect(screen.queryByRole('button', { name: 'Remove?' })).toBeNull()
     expect(button('Remove Pricing')).toBeTruthy()
+  })
+
+  // The pencil is back by the time the focus moves, so Shift and Tab lead to it.
+  it.each(['Escape', 'Tab'])('stops asking on %s, too', async key => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    await press('Remove Pricing')
+
+    fireEvent.keyDown(button('Remove?'), { key })
+
+    expect(button('Remove Pricing')).toBeTruthy()
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
   })
 
   it('says why it was refused, and shows the goal as it is now', async () => {

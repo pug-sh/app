@@ -1,19 +1,25 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import {
+  type EventFilter,
+  EventFilterSchema,
+  FilterOperator,
+  LogicalOperator,
+} from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation, ContentLaunchDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
   AggregationType,
+  FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter, propertySource } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
@@ -25,6 +31,8 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
+import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { DEFAULT_TOP_K, topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
@@ -67,7 +75,7 @@ export const insightsSearchFromSpec = (
 const isEither = (operator: LogicalOperator, joined: unknown[]) => operator === LogicalOperator.OR && joined.length > 1
 
 // Whether a chart takes what matches either of two filters. No page's address can ask for that.
-const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
+export const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
   const groups = filterGroups.filter(({ filters }) => filters.length > 0)
   return isEither(filterGroupsOperator, groups) || groups.some(({ operator, filters }) => isEither(operator, filters))
 }
@@ -143,7 +151,9 @@ export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date 
   return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
 }
 
-// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts.
+// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts. Events can still
+// list a little more, which nothing there can leave out: visitors without cookies, whom a chart of people may not count,
+// and the events of a session that a chart left out because a bot was in it.
 export interface TileLinks {
   insights?: string
   // The bots switch as the tile has it, or undefined where the Events page includes bots by itself.
@@ -151,11 +161,22 @@ export interface TileLinks {
   people?: string
 }
 
+// The rows of a chart that it draws, by themselves or in a formula. Adding a formula hides every row, and one that no
+// formula reads is nowhere on the chart. Until a formula draws, none is hidden.
+const drawnRows = ({ events, formulas }: InsightQuerySpec) => {
+  const nodes = formulas.flatMap(({ expression }) => {
+    const parsed = parseFormula(expression, events.length)
+    return 'node' in parsed ? [parsed.node] : []
+  })
+  const read = new Set(nodes.flatMap(rowsRead))
+  return nodes.length > 0 ? events.filter(({ hidden }, row) => !hidden || read.has(row)) : events
+}
+
 // What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
 // without a kind is any event, by its filters.
-const subjectsOf = ({ session, topK, map, userFlow, events }: InsightQuerySpec) => {
-  const scoped = session ?? topK ?? map ?? userFlow
-  const scopes = scoped ? [scoped.scope] : events.map(({ event }) => event)
+const subjectsOf = (spec: InsightQuerySpec) => {
+  const scoped = spec.session ?? spec.topK ?? spec.map ?? spec.userFlow
+  const scopes = scoped ? [scoped.scope] : drawnRows(spec).map(({ event }) => event)
   const subjects = scopes.map(scope => ({
     kind: scope?.kind ?? '',
     filters: (scope?.filters ?? []).map(fromProtoFilter),
@@ -189,21 +210,25 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   return { href: `/events?${params}`, includeBots }
 }
 
+// Whether a chart follows people from event to event, so that no list of events or people is what it counts.
+const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
+
 // The most people a ranking takes.
 const PEOPLE = 100
 
 // The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
 // how often they did its event. None for a chart that follows people from event to event, or counts several.
 const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
-  const { insightType, topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+  const { topK, map, filterGroups, filterGroupsOperator, includeBots } = spec
   const [subject, ...others] = subjectsOf(spec)
-  if (!subject || others.length > 0 || [FUNNEL, RETENTION, USER_FLOW].includes(insightType)) return undefined
+  if (!subject || others.length > 0 || followsPeople(spec)) return undefined
   if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
   // Only bots have these.
   if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
 
+  const [row] = drawnRows(spec)
   const { metric, metricProperty } = topK ??
-    map ?? { metric: events[0]?.aggregation, metricProperty: events[0]?.aggregationProperty }
+    map ?? { metric: row?.aggregation, metricProperty: row?.aggregationProperty }
   const people = { dimension: TopKQuery_Dimension.USER, property: '', limit: PEOPLE }
   const own = { ...people, metric: metric ?? AggregationType.TOTAL, metricProperty: metricProperty ?? '' }
   const ranking = topKIncompleteReason(own) ? { ...people, metric: AggregationType.TOTAL } : own
@@ -229,6 +254,63 @@ export const tileLinks = (
   events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
   people: peopleHref(pageSpec, range, granularity),
 })
+
+// What one line, bar, row or country of a chart counts.
+export interface ChartPart {
+  // The events of the chart's query that it counts, by their index there, or all of them.
+  events?: number[]
+  // Its kind, where the query takes any event.
+  kind?: string
+  // The value it has in each property the chart is split by, empty for the events without the property.
+  values?: Record<string, string>
+}
+
+// A chart's query with only what a part of it counts. It keeps its splits, by which a chart can have bots in it.
+const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuerySpec) => {
+  const own = clone(InsightQuerySpecSchema, spec)
+  const named = (scope?: EventFilter) =>
+    kind && !scope?.kind ? create(EventFilterSchema, { kind, filters: scope?.filters }) : scope
+  if (events) {
+    own.events = own.events.filter((_, index) => events.includes(index))
+    // Their letters are places among all of the rows.
+    own.formulas = []
+  }
+  for (const entry of own.events) entry.event = named(entry.event)
+  if (own.topK) own.topK.scope = named(own.topK.scope)
+
+  const split = Object.entries(values).map(([property, value]) =>
+    createFilter(property, propertySource(property), value ? FilterOperator.EQUALS : FilterOperator.IS_NOT_SET, value),
+  )
+  const filters = new Map([...parseSpecPropFilters(spec), ...split].map(filter => [JSON.stringify(filter), filter]))
+  // One group for all of them: beside a group of the chart's own, the operator that joins groups would come to count.
+  own.filterGroups = [
+    create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: toProtoFilters([...filters.values()]) }),
+  ]
+  return own
+}
+
+// Where one part of a chart leads, or all of it, over some of its time. A session goes by its first page or its last,
+// while Events would list every view of that page. And no filter asks for what a split has outside its top values. A
+// ranking marks that row by itself, so a value of the same name is one like any other there.
+export const partLinks = (
+  spec: InsightQuerySpec,
+  range: { from: Date; to: Date },
+  part: ChartPart = {},
+): Pick<TileLinks, 'events'> => {
+  const { values = {} } = part
+  if (followsPeople(spec) || takesEither(spec)) return {}
+  if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
+  if (spec.session && hasBreakdown(values)) return {}
+  return { events: eventsLink(narrowedTo(part, spec), range) }
+}
+
+/** The one event that a chart is about, with every filter on it. None where it counts several, any, or sessions. */
+export const chartEvent = (spec: InsightQuerySpec): EventFilter | undefined => {
+  const [subject, ...others] = subjectsOf(spec)
+  if (!subject?.kind || others.length > 0 || spec.session || followsPeople(spec) || takesEither(spec)) return undefined
+  const filters = toProtoFilters([...subject.filters, ...parseSpecPropFilters(spec)])
+  return create(EventFilterSchema, { kind: subject.kind, filters })
+}
 
 const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
 const is = (property: string, value: string): ActiveFilter => ({

@@ -27,6 +27,9 @@ const NAMES = new Map([
   ['$screenSize', msg`Screen size`],
 ])
 
+// Whether an answer counts by a property: one of pug's own, whose values say something of a group.
+export const isDimension = (property: string) => NAMES.has(property)
+
 const nameOf = (property: string) => {
   const name = NAMES.get(property)
   return name ? i18n._(name) : property.replace(/^\$/, '')

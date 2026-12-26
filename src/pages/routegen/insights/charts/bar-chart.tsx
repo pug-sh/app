@@ -3,6 +3,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ComposedChart } from '@/components/charts/composed-chart'
 import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { bucketShares, type Goal, SHARE_FORMAT } from '../analysis'
 import type { ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
@@ -27,6 +28,7 @@ export const BarChart = memo(function BarChart({
   data: points,
   seriesNames,
   seriesColors,
+  seriesParts,
   granularity,
   timeZone,
   stacked = false,
@@ -38,6 +40,8 @@ export const BarChart = memo(function BarChart({
   data: ChartPoint[]
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   granularity: Granularity
   timeZone: string
   stacked?: boolean
@@ -94,7 +98,7 @@ export const BarChart = memo(function BarChart({
           ))}
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
-          <DragRangeBar />
+          <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} showCrosshair={false} />
         </ComposedChart>
       </ChartNotesProvider>
