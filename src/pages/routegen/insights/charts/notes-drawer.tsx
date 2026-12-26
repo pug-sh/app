@@ -22,7 +22,7 @@ import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { EventsLink } from '@/components/events-link'
+import { ListLink } from '@/components/list-link'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -616,13 +616,13 @@ function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }
   return (
     <div className="flex flex-wrap gap-x-4 text-xs">
       {events ? (
-        <EventsLink
+        <ListLink
           to={events}
           className={PUG_LINK}
           onClick={() => trackFeature({ featureId: 'notes.see_events', featureName: 'See note events' }, from)}
         >
           <Trans>See events</Trans>
-        </EventsLink>
+        </ListLink>
       ) : null}
       {insights ? (
         <ProjectLink

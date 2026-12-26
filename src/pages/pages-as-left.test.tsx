@@ -58,16 +58,17 @@ const IN_INDIA = [
   { property: '$country', source: PropertySource.AUTO, operator: FilterOperator.EQUALS, kind: 'single', value: 'IN' },
 ]
 const FROM_INDIA = param('pf', IN_INDIA)
-const PAGE_VIEWS = `it=${InsightType.TRENDS}&${param('ef', [{ kind: 'page_view', filters: [] }])}`
+const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
+const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
 
 // A page that isn't kept, with a link like a tile's.
 vi.mock('./routegen/members/index.page', async () => {
-  const { EventsLink } = await import('@/components/events-link')
+  const { ListLink } = await import('@/components/list-link')
   return {
     default: () => (
       <>
         <p>members page</p>
-        <EventsLink to={{ href: `/events?${FROM_INDIA}`, includeBots: undefined }}>See events</EventsLink>
+        <ListLink to={{ href: `/events?${FROM_INDIA}`, includeBots: undefined }}>See events</ListLink>
       </>
     ),
   }
@@ -163,7 +164,7 @@ beforeEach(() => {
   const events = [create(ActivityEventSchema, { eventId: 'e1', kind: 'page_view' })]
   getEventExplorer.mockReset().mockResolvedValue(create(GetEventExplorerResponseSchema, { events }))
   list.mockReset().mockImplementation(async function* () {
-    yield { profiles: [create(ProfileSchema, { id: 'someone' })], nextPageToken: '' }
+    yield { profiles: [create(ProfileSchema, { id: 'someone', eventSummary: { count: 1n } })], nextPageToken: '' }
   })
   vi.mocked(trackFeature).mockClear()
 })
@@ -246,6 +247,17 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     await go('Profiles')
     expect(await asked(list)).toMatchObject(left)
   })
+
+  // The address has the times of such dates, and not their name.
+  it('Profiles by an event, with the name of its dates', async () => {
+    await open(`/p/p1/profiles?${OF_PAGE_VIEWS}`)
+    await pick('time', 'Last 7 days')
+    await goAway()
+    await go('Profiles')
+
+    expect(says('time')).toBe('Last 7 days')
+    expect(await asked(list)).toMatchObject({ eventCondition: { event: { kind: 'page_view' } } })
+  })
 })
 
 describe('the dates of a page that was left', () => {
@@ -274,14 +286,17 @@ describe('the dates of a page that was left', () => {
   })
 
   // The list asks for the right days by itself. The open picker shows the ones the page holds.
-  it('move on in the date picker of Events too', async () => {
+  it.each([
+    ['Events', '/p/p1/events'],
+    ['Profiles', `/p/p1/profiles?${OF_PAGE_VIEWS}`],
+  ])('move on in the date picker of %s too', async (name, address) => {
     today(2026, 11, 3)
-    await open('/p/p1/events')
+    await open(address)
     await pick('time', 'Last 7 days')
     await goAway()
 
     today(2026, 11, 6)
-    await go('Events')
+    await go(name)
     await click(chip('time'))
     expect(await screen.findByRole('button', { name: fmtDate(new Date()) })).toBeTruthy()
   })

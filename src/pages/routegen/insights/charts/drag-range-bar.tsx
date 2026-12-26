@@ -15,7 +15,7 @@ import {
 import { createPortal } from 'react-dom'
 import { trackFeature } from '@/analytics/pug'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
-import { EventsLink } from '@/components/events-link'
+import { ListLink } from '@/components/list-link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
@@ -330,7 +330,7 @@ function SeeEvents({
 }) {
   const nameId = useId()
   const link = (
-    <EventsLink
+    <ListLink
       to={to}
       className={cn(buttonVariants({ size: 'xs', variant: 'ghost' }), BUTTON_CLASS)}
       // Before the link's own, which hears of no click that opens a new tab.
@@ -340,7 +340,7 @@ function SeeEvents({
       <span className="truncate">
         <Trans>See events</Trans>
       </span>
-    </EventsLink>
+    </ListLink>
   )
   if (!series) return link
   return (

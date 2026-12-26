@@ -118,6 +118,17 @@ it('charts a list that takes in people without a profile', async () => {
   expect(chart().spec.filterGroups).toMatchObject([{ filters: [same] }])
 })
 
+// The chart would count every visitor, and not those who did the event.
+it("isn't there for a list about an event", async () => {
+  const buyer = create(ProfileSchema, { id: 'ada', eventSummary: { count: 2n } })
+  list.mockImplementation(async function* () {
+    yield { profiles: [buyer], nextPageToken: '' }
+  })
+  await open([param('ef', [{ kind: 'purchase', filters: [] }])])
+  expect(asked().eventCondition.event.kind).toBe('purchase')
+  expect(screen.queryByText('Open in Insights')).toBeNull()
+})
+
 it("keeps its room until the project's events are known, and stays while a refresh reads them again", async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   let answer: (schema: GetFilterSchemaResponse) => void = () => {}

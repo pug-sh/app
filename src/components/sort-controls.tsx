@@ -67,7 +67,7 @@ export const SortChip = ({
   onFlip,
   onRemove,
 }: {
-  label: string
+  label: ReactNode
   mono: boolean
   direction: SortDirection
   valueKind: SortValueKind
@@ -85,7 +85,8 @@ export const SortChip = ({
         <span aria-hidden="true">{ARROW[direction]}</span>
       </button>
       <span translate={mono ? 'no' : undefined} className={cn('px-2 h-full flex items-center', mono && 'font-mono')}>
-        {label}
+        {/* In an element of its own, or flex would drop the spaces between a sentence and the name in it. */}
+        <span>{label}</span>
       </span>
       <button
         type="button"
