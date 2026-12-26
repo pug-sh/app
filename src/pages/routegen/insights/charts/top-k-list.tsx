@@ -14,6 +14,7 @@ import { formatDecimal, formatPercent } from '@/lib/intl'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { resolveIdentity } from '../../profiles/_identity'
 import { othersLabel } from '../helpers'
 import { topKShareInfo } from '../top-k'
@@ -186,7 +187,7 @@ export const TopKList = ({
     valueFormat,
     'full',
   )
-  const valueWidth = `${Math.max(...values.map(value => value.length), 4)}ch`
+  const valueWidth = `${Math.max(...values.map(roomInCh), 4)}ch`
   const { total, rankedCount, showShare, othersShare } = topKShareInfo(rows, metric, omitOthers)
   const revealKey = rows.map(row => `${row.dimensionValue}:${row.value}`).join('|')
   // The rank control keeps its property across a dimension switch, so only property rows are named by it.

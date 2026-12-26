@@ -12,6 +12,7 @@ import {
 } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { jwtFor } from '@/test/jwt'
 import { sentence } from '@/test/sentence'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const rpc = vi.hoisted(() => ({
@@ -555,6 +556,17 @@ describe('in another language', () => {
     mount()
     expect(await screen.findByRole('heading')).toBeTruthy()
     expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    speak('zh')
+    rpc.getMe.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    mount()
+
+    expect(await screen.findByText(sentence('无法加载你的邮箱地址。重试 · 切换账号'))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(await screen.findByText(sentence('已使用 dev@acme.com 登录。切换账号'))).toBeTruthy()
   })
 
   it('marks its own text inside a frame', async () => {

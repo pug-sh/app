@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { nameComma } from '@/lib/intl'
 
 const CACHE_TTL = 300_000 // 5 minutes
 const FAILURE_TTL = 30_000 // 30 seconds
@@ -155,7 +156,7 @@ export const useGlobalFilterSchema = ({
       }
       const failedKinds = kinds.filter((_, i) => results[i].status === 'rejected')
       if (failedKinds.length > 0) console.warn('Filter schemas failed for:', failedKinds, failures)
-      const failed = failedKinds.join(', ')
+      const failed = failedKinds.join(nameComma())
       let error: string | null = null
       if (schemas.length === 0) {
         error = t`Failed to load filter schema for ${failed}`

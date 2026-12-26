@@ -20,6 +20,10 @@ it('takes each Cyrillic letter for the row it is drawn like', () => {
   expect(cleanExpression('АВСЕНКМОРТХ авсенкмортх')).toBe('ABCEHKMOPTX abcehkmoptx')
 })
 
+it('takes the wide signs an input method types', () => {
+  expect(cleanExpression('（Ａ＋ｂ）／１０．５　＊　１００％２')).toBe('(A+b)/10.5 * 100%2')
+})
+
 describe('evaluateFormula', () => {
   const run = (expression: string, rows: number[]) => {
     const parsed = parseFormula(expression, rows.length)

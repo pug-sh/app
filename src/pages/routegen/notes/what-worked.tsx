@@ -5,6 +5,7 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import { FaviconImg, NoFavicon, useFavicon } from '@/components/domain-favicon'
 import SectionHeader from '@/components/section-header'
 import { TwemojiText } from '@/components/twemoji-img'
+import { sentenceGap } from '@/lib/intl'
 import { PickGoals } from '../goals/pick-goals'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { fmtDay } from '../insights/charts/helpers'
@@ -84,7 +85,8 @@ export function WhatWorked({
         title={t`What worked`}
         description={
           <>
-            {surges.length > 0 ? describeSources(sources.goals.length > 0, steps) : aboutContent}{' '}
+            {surges.length > 0 ? describeSources(sources.goals.length > 0, steps) : aboutContent}
+            {sentenceGap()}
             {/* The goals in the notes can be gone from the project by now. */}
             <PickGoals holdsRoom={sources.goals.length === 0 && content.goals.length === 0} />
           </>
