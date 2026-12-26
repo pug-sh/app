@@ -2,7 +2,18 @@ import { create } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import type { LucideIcon } from 'lucide-react'
-import { BarChart3, Bot, DollarSign, FileText, Hash, LineChart, ListOrdered, Repeat, Trophy } from 'lucide-react'
+import {
+  BarChart3,
+  Bot,
+  DollarSign,
+  FileText,
+  HandCoins,
+  Hash,
+  LineChart,
+  ListOrdered,
+  Repeat,
+  Trophy,
+} from 'lucide-react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -29,7 +40,7 @@ import {
   CRAWLER_REQUEST_EVENT,
   crawlerRequestScope,
 } from '@/lib/crawlers'
-import { type Bindings, composeFunnelSteps, pickBindings } from '../overview/tile-bindings'
+import { type Bindings, composeFunnelSteps, lifetimeValueEvents, pickBindings } from '../overview/tile-bindings'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 
 export type TileTemplateId =
@@ -39,6 +50,7 @@ export type TileTemplateId =
   | 'day-7-retention'
   | 'top-events'
   | 'revenue'
+  | 'lifetime-value'
   | 'crawler-requests'
   | 'top-crawlers'
   | 'text-note'
@@ -238,6 +250,21 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
         position: positionFor(36, 18),
       }),
   },
+  'lifetime-value': {
+    id: 'lifetime-value',
+    group: 'suggested',
+    displayName: msg`Lifetime value (LTV)`,
+    description: msg`What people spend from their first day on.`,
+    icon: HandCoins,
+    isAvailable: ({ bindings }) => !!bindings?.revenueLike,
+    build: ({ bindings }) =>
+      create(DashboardTileInputSchema, {
+        displayName: t`Lifetime value (LTV)`,
+        content: insightContent(InsightType.COHORT_METRICS, lifetimeValueEvents(bindings)),
+        viewMode: DashboardTileViewMode.TABLE,
+        position: positionFor(36, 18),
+      }),
+  },
   'crawler-requests': {
     id: 'crawler-requests',
     group: 'suggested',
@@ -340,6 +367,7 @@ const TEMPLATE_ORDER: readonly TileTemplateId[] = [
   'day-7-retention',
   'top-events',
   'revenue',
+  'lifetime-value',
   'crawler-requests',
   'top-crawlers',
   'text-note',

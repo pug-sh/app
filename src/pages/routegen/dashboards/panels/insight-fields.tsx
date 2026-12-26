@@ -10,6 +10,8 @@ import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event
 import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
+import { cohortMetricsRowNames } from '../../insights/cohort-metrics'
+import { CohortMetricsHint } from '../../insights/cohort-metrics-hint'
 import { eventCapReason, eventEntryCap } from '../../insights/constants'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
@@ -55,6 +57,7 @@ export const InsightFields = ({
   formulas,
 }: InsightFieldsProps) => {
   const isRetention = insightType === InsightType.RETENTION
+  const isCohortMetrics = insightType === InsightType.COHORT_METRICS
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
@@ -85,7 +88,8 @@ export const InsightFields = ({
               events={schema?.events}
               schema={schema}
               schemaError={schemaError}
-              showLetters={!isTopK && !isMap}
+              showLetters={!isTopK && !isMap && !isCohortMetrics}
+              rowNames={isCohortMetrics ? cohortMetricsRowNames() : undefined}
               seriesColors={eventRowColors(
                 eventFilters.entries,
                 eventFilters.validEntries,
@@ -113,6 +117,7 @@ export const InsightFields = ({
                 </span>
               </div>
             ) : null}
+            {isCohortMetrics ? <CohortMetricsHint /> : null}
             {isTopK || isMap ? (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tooltip>

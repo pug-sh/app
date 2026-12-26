@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reasonMessage } from '@/lib/error-reasons'
-import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
+import { errorReason, refusesInsightType, rpcErrorMessage } from '@/lib/rpc-error'
 
 // Build a stable string key from an arbitrary query-input object. Proto fields are
 // often bigint, which JSON.stringify rejects, so coerce those to strings.
@@ -13,6 +13,7 @@ const failureMessage = (err: unknown) => {
   if (err instanceof ConnectError) {
     // Fetch's own error, for a request that got no answer.
     if (err.cause instanceof TypeError) return t`Couldn't reach the server. Check your connection and try again.`
+    if (refusesInsightType(err)) return t`This server doesn't support this kind of chart yet`
     // A refusal says what to change, so where we have no words for it, it shows as the server wrote it.
     if (err.code === Code.InvalidArgument && err.rawMessage) return reasonMessage(errorReason(err)) ?? err.rawMessage
     return rpcErrorMessage(err, t`Something went wrong. Please try again.`)

@@ -4,7 +4,7 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
-  AggregationType,
+  CohortMetricsBasis,
   type FilterGroup,
   FilterGroupSchema,
   Granularity,
@@ -20,7 +20,8 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
-import { isIncompleteNumericAggregation, NUMERIC_AGGREGATIONS } from '../insights/constants'
+import { isIncompleteNumericAggregation } from '../insights/constants'
+import { basisOf, rowMeasure } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
@@ -55,12 +56,14 @@ export const getProtoRange = (range?: ProtoTimeRange) => {
 }
 
 export const parseSpecEntries = (spec?: InsightQuerySpec) =>
-  (spec?.events ?? []).map(entry =>
+  (spec?.events ?? []).map((entry, i, { length }) =>
     createEntry(entry.event?.kind ?? '', {
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
       aggregationProperty: entry.aggregationProperty,
       hidden: entry.hidden,
+      // The chart has it, but it says how the last event counts, and is picked there.
+      inTotal: i === length - 1 && spec?.cohortMetricsBasis === CohortMetricsBasis.TOTAL,
     }),
   )
 
@@ -92,6 +95,7 @@ export const getInitialInsightType = (spec?: InsightQuerySpec) => {
     spec?.insightType === InsightType.TRENDS ||
     spec?.insightType === InsightType.FUNNEL ||
     spec?.insightType === InsightType.RETENTION ||
+    spec?.insightType === InsightType.COHORT_METRICS ||
     spec?.insightType === InsightType.USER_FLOW ||
     spec?.insightType === InsightType.TOP_K ||
     spec?.insightType === InsightType.MAP
@@ -262,17 +266,13 @@ const buildSpecBody = ({
         kind: entry.kind,
         filters: toProtoFilters(entry.filters),
       },
-      aggregation:
-        insightType === InsightType.TRENDS ? (entry.aggregation ?? AggregationType.TOTAL) : AggregationType.TOTAL,
-      aggregationProperty:
-        insightType === InsightType.TRENDS && NUMERIC_AGGREGATIONS.has(entry.aggregation ?? AggregationType.TOTAL)
-          ? (entry.aggregationProperty ?? '')
-          : '',
+      ...rowMeasure(insightType, entry),
       hidden: written.length > 0 && entry.hidden === true,
     })),
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
+    cohortMetricsBasis: basisOf(insightType, validEntries),
     ...filters,
     includeCookieless,
     includeStepTiming: false,

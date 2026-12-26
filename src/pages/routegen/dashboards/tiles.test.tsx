@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
@@ -12,7 +12,12 @@ import {
   TileHeaderSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
@@ -218,7 +223,7 @@ it("shows an answer's age once it turns old while the board is being edited", ()
 
 const signups = (
   viewMode: DashboardTileViewMode,
-  more: { includeBots?: boolean; events?: { event: { kind: string } }[] } = {},
+  more: Exclude<MessageInitShape<typeof InsightQuerySpecSchema>, Message> = {},
 ) =>
   create(DashboardTileSchema, {
     id: 't1',
@@ -318,6 +323,16 @@ describe("a viewed tile's links to its events and people", () => {
     fireEvent.click(link(name))
     expect(store.get(includeBotsAtom)).toBe(counted)
     expect(window.location.pathname).toBe(page)
+  })
+
+  // Its second event counts up to now, and a list only holds what the board's range does.
+  it('are not there for cohort metrics, which only open in Insights', async () => {
+    const events = [
+      { event: { kind: 'purchase' }, aggregation: AggregationType.TOTAL },
+      { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+    ]
+    await openView(signups(DashboardTileViewMode.TABLE, { insightType: InsightType.COHORT_METRICS, events }))
+    expect(items()).toEqual(['Open in Insights', 'Edit tile'])
   })
 
   it('leaves the switch alone where Events includes bots by itself', async () => {

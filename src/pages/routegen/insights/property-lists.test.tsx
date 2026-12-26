@@ -51,24 +51,24 @@ const Insights = (await import('./index.page')).default
 const { DataTab } = await import('../dashboards/panels/data-tab')
 const { insightsSearchFromSpec } = await import('@/lib/insights-link')
 
-const { TRENDS, TOP_K, MAP, USER_FLOW } = InsightType
+const { TRENDS, COHORT_METRICS, TOP_K, MAP, USER_FLOW } = InsightType
 const { SUM } = AggregationType
 const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
 
+// Events carry a browser and an amount. A plan and seats are only known of people.
+const SCHEMA = create(GetFilterSchemaResponseSchema, {
+  events: [{ name: 'purchase' }],
+  autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
+  customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+  profilePropertyKeys: [
+    { name: 'plan', valueType: PropertyValueType.STRING },
+    { name: 'seats', valueType: PropertyValueType.INTEGER },
+  ],
+})
+
 beforeEach(() => {
   query.mockReset().mockResolvedValue(create(QueryResponseSchema, {}))
-  // Events carry a browser and an amount. A plan and seats are only known of people.
-  getFilterSchema.mockReset().mockResolvedValue(
-    create(GetFilterSchemaResponseSchema, {
-      events: [{ name: 'purchase' }],
-      autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
-      customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
-      profilePropertyKeys: [
-        { name: 'plan', valueType: PropertyValueType.STRING },
-        { name: 'seats', valueType: PropertyValueType.INTEGER },
-      ],
-    }),
-  )
+  getFilterSchema.mockReset().mockResolvedValue(SCHEMA)
 })
 
 // The two places a chart is put together in, opened on a saved one. Each returns what the chart asks for by now.
@@ -174,6 +174,20 @@ describe.each([
     openList(opener)
     fireEvent.click(await screen.findByRole('option', { name: /^amount/ }))
     await waitFor(() => expect(uses(asked())).toBe('amount'))
+  })
+
+  // They choose its people, whatever the second event holds.
+  it("offers the first event's properties for the filters of cohort metrics", async () => {
+    const ofSignUp = create(GetFilterSchemaResponseSchema, {
+      customPropertyKeys: [{ name: 'referral', valueType: PropertyValueType.STRING }],
+    })
+    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
+      eventKind === 'signup' ? ofSignUp : SCHEMA,
+    )
+    const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
+    open(create(InsightQuerySpecSchema, { insightType: COHORT_METRICS, events }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Filter' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
   })
 })
 

@@ -520,6 +520,29 @@ describe('the events behind a part of the chart', () => {
   })
 })
 
+it('asks for cohort metrics once they have both events, and what to add up', async () => {
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'cohortMetrics', value: {} } }))
+  const signUp = { event: { kind: 'signup' } }
+  const purchase = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: '' }
+  const asking = (...events: (typeof signUp | typeof purchase)[]) =>
+    tile(
+      DAY,
+      Granularity.HOUR,
+      create(QueryRequestSchema, { spec: { insightType: InsightType.COHORT_METRICS, events } }),
+    )
+
+  const { rerender } = render(asking(signUp))
+  expect(screen.getByText('Pick both events to start')).toBeTruthy()
+  rerender(asking(signUp, purchase))
+  expect(screen.getByText('Pick the property to add up')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(signUp, { ...purchase, aggregationProperty: 'amount' }))
+  expect(await screen.findByText('Nobody did the first event in this period')).toBeTruthy()
+  expect(query).toHaveBeenCalledTimes(1)
+})
+
 it('asks for no stored answer outside a board', async () => {
   query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
   render(tile(DAY))

@@ -9,11 +9,12 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { refusesInsightType } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { CompareTo } from '../dashboards/compare-query'
 import { sessionMetricReadsAsZero } from '../insights/helpers'
 import { sessionStatsRefusedAtom } from './overview.atoms'
-import { comparisonFits, refusesInsightType } from './session-stats'
+import { comparisonFits } from './session-stats'
 import { StatTileView, sparkPoints } from './stat-tile'
 import {
   buildSessionStatsQuery,

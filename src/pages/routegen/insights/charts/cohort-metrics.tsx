@@ -1,0 +1,501 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { type PointerEvent, type ReactNode, useId, useState } from 'react'
+import {
+  AggregationType,
+  CohortMetricsBasis,
+  type CohortMetricsResult,
+  type CohortMetricsRow,
+  Granularity,
+  type InsightQuerySpec,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Tooltip, TooltipContent } from '@/components/ui/tooltip'
+import { compactNumber } from '@/lib/format'
+import { formatCount, formatList } from '@/lib/intl'
+import { i18n } from '@/lib/language'
+import { tsToDate } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
+import { cohortMetricsColumns, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
+import { cohortMeasures } from '../constants'
+import { breakdownLabel } from '../helpers'
+import { formatAmount, formatShare, formatTimes, type Room } from '../value-format'
+import { fmtDay, formatRowDay, formatTooltipDate } from './helpers'
+
+const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
+
+type Words = { head: MessageDescriptor; all: MessageDescriptor; fall: MessageDescriptor }
+
+const BY_DAY: Words = {
+  head: msg({ context: 'over dates', message: 'Day' }),
+  all: msg`All days`,
+  fall: msg`Totals can fall, since a column counts only the days that are old enough for it.`,
+}
+
+const WORDS: Partial<Record<Granularity, Words>> = {
+  [Granularity.HOUR]: {
+    head: msg({ context: 'over dates', message: 'Hour' }),
+    all: msg`All hours`,
+    fall: msg`Totals can fall, since a column counts only the hours that are old enough for it.`,
+  },
+  [Granularity.WEEK]: {
+    head: msg({ context: 'over dates', message: 'Week' }),
+    all: msg`All weeks`,
+    fall: msg`Totals can fall, since a column counts only the weeks that are old enough for it.`,
+  },
+  [Granularity.MONTH]: {
+    head: msg({ context: 'over dates', message: 'Month' }),
+    all: msg`All months`,
+    fall: msg`Totals can fall, since a column counts only the months that are old enough for it.`,
+  },
+}
+
+const SHADES = [1, 2, 3, 4, 5, 6, 7].map(shade => ({
+  backgroundColor: `var(--heat-${shade})`,
+  color: `var(--heat-${shade}-ink)`,
+}))
+
+type Row = {
+  key: string
+  name: string
+  // For the hover text, which has the room: the week's last day too, and the value of the split a day belongs to.
+  fullName: string
+  // Whether the name is the customer's word, and not to be translated.
+  theirs?: boolean
+  people: number
+  values: number[]
+  // Of a total: how many people each value is over.
+  counted?: number[]
+  // Of a value of the split, whose days open below it.
+  open?: boolean
+  // Of a day under one.
+  indented?: boolean
+}
+
+// A week by its first day, as in Retention: both ends with their years wouldn't fit.
+const startName = (start: Date, granularity: Granularity, timeZone: string) => {
+  if (granularity === Granularity.DAY) return formatRowDay(start, timeZone)
+  if (granularity === Granularity.WEEK) return fmtDay(start, timeZone)
+  return formatTooltipDate(start, granularity, timeZone)
+}
+
+const dayRows = (cohorts: CohortMetricsRow[], granularity: Granularity, timeZone: string, under?: Row): Row[] =>
+  cohorts.map((cohort, i) => {
+    const start = tsToDate(cohort.startTime) ?? new Date(0)
+    const name = startName(start, granularity, timeZone)
+    const whole = granularity === Granularity.WEEK ? formatTooltipDate(start, granularity, timeZone) : name
+    return {
+      key: `${under?.key} ${i}`,
+      name,
+      fullName: under ? `${under.name} · ${whole}` : whole,
+      theirs: under?.theirs,
+      people: Number(cohort.personCount),
+      values: cohort.values,
+      indented: !!under,
+    }
+  })
+
+const totalRow = (key: string, name: string, total: CohortMetricsRow | undefined): Row => ({
+  key,
+  name,
+  fullName: name,
+  people: Number(total?.personCount ?? 0),
+  values: total?.values ?? [],
+  counted: total?.maturePersonCounts.map(Number),
+})
+
+const columnName = (n: number) => (n === 0 ? t`Start` : `+${n}`)
+
+const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
+
+const countedText = (counted: number, people: number) => {
+  if (counted >= people) return plural(people, { one: 'From # person', other: 'From # people' })
+  const count = formatCount(counted)
+  return plural(people, {
+    one: `From ${count} of # person. The others started too recently.`,
+    other: `From ${count} of # people. The others started too recently.`,
+  })
+}
+
+type Measured = { measure: AggregationType; inTotal: boolean; property: string }
+
+const Title = ({ measure, inTotal, property }: Measured) => {
+  if (measure !== SUM) {
+    return cohortMeasures().find(choice => choice.aggregation === measure && choice.inTotal === inTotal)?.label
+  }
+  if (inTotal) {
+    return (
+      <Trans>
+        Sum of <span translate="no">{property}</span>
+      </Trans>
+    )
+  }
+  return (
+    <Trans>
+      Sum of <span translate="no">{property}</span> per person
+    </Trans>
+  )
+}
+
+const EventName = ({ kind }: { kind: string | undefined }) =>
+  kind ? <span translate="no">{kind}</span> : <Trans>Any event</Trans>
+
+/**
+ * The table's box, with one tooltip for all of its values, put at the one under the pointer. A tooltip in each makes a
+ * year by day five times slower to draw. The state is here, so that pointing doesn't draw the table again.
+ */
+const PointedValues = ({
+  describe,
+  children,
+}: {
+  describe: (row: number, column: number) => ReactNode
+  children: ReactNode
+}) => {
+  const [pointed, setPointed] = useState<{ cell: HTMLElement; row: number; column: number }>()
+  const [open, setOpen] = useState(false)
+  const text = pointed && describe(pointed.row, pointed.column)
+
+  const onPointerOver = (event: PointerEvent) => {
+    // A finger leaves nothing to point with.
+    if (event.pointerType === 'touch') return
+    const cell = (event.target as Element).closest<HTMLElement>('[data-column]')
+    setOpen(!!cell)
+    if (cell) setPointed({ cell, row: Number(cell.dataset.row), column: Number(cell.dataset.column) })
+  }
+
+  return (
+    <div className="min-h-0 overflow-auto" onPointerOver={onPointerOver} onPointerLeave={() => setOpen(false)}>
+      {children}
+      <Tooltip open={open && !!text} onOpenChange={setOpen}>
+        <TooltipContent anchor={pointed?.cell}>{text}</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}
+
+// How many currencies a line names, and how many it offers a button each.
+const NAMED = 4
+const OFFERED = 6
+
+const CurrencyLine = ({ codes, onCurrency }: { codes: string[]; onCurrency?: (code: string) => void }) => {
+  const list = formatList(codes)
+  return (
+    <div className="flex shrink-0 gap-1.5 border-b border-border/50 px-3 py-2 text-xs">
+      <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0 text-caution" />
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        <span className="text-caution">
+          {onCurrency || codes.length > NAMED
+            ? plural(codes.length, {
+                one: 'Amounts in # currency are added up without converting them.',
+                other: 'Amounts in # currencies are added up without converting them.',
+              })
+            : t`Amounts in ${list} are added up without converting them.`}
+        </span>
+        {onCurrency && codes.length > OFFERED ? (
+          <span className="text-muted-foreground">
+            <Trans>To see one of them, filter the second event by its currency.</Trans>
+          </span>
+        ) : null}
+        {onCurrency && codes.length <= OFFERED
+          ? codes.map(code => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => onCurrency(code)}
+                className="text-link underline-offset-4 hover:underline print:hidden"
+              >
+                <Trans>Only {code}</Trans>
+              </button>
+            ))
+          : null}
+      </div>
+    </div>
+  )
+}
+
+const ShadeKey = () => (
+  <div className="hidden items-center gap-1.5 @2xl:flex">
+    <span>
+      <Trans context="amount">Low</Trans>
+    </span>
+    {SHADES.map(({ backgroundColor }) => (
+      <span key={backgroundColor} className="h-2 w-3 rounded-xs" style={{ backgroundColor }} />
+    ))}
+    <span>
+      <Trans context="amount">High</Trans>
+    </span>
+  </div>
+)
+
+const RowName = ({ row, onToggle }: { row: Row; onToggle: () => void }) => {
+  const name = (
+    <span translate={row.theirs ? 'no' : undefined} title={row.name} className="truncate">
+      {row.name}
+    </span>
+  )
+  if (row.open === undefined) return <div className={cn('flex', row.indented && 'pl-4.5')}>{name}</div>
+  return (
+    <button
+      type="button"
+      aria-expanded={row.open}
+      onClick={onToggle}
+      className="group/name flex max-w-full items-center gap-1.5 text-left"
+    >
+      <ChevronRight
+        aria-hidden
+        className={cn('size-3 shrink-0 text-faint group-hover/name:text-foreground', row.open && 'rotate-90')}
+      />
+      {name}
+    </button>
+  )
+}
+
+/**
+ * What the people who did a first event in each hour, day, week or month have done since, per person or in total: how
+ * much of something, how often, or how many of them did it at all. A split has a row for each of its values, which opens
+ * its days.
+ * `spec` is the one the answer was asked with. The box around it has to be a `@container`: one of its own would cut the
+ * picture that Share saves, in the browsers of two years ago.
+ */
+export const CohortMetrics = ({
+  result,
+  spec,
+  granularity,
+  timeZone,
+  compact = false,
+  onCurrency,
+}: {
+  result: CohortMetricsResult
+  spec: InsightQuerySpec | undefined
+  granularity: Granularity
+  timeZone: string
+  // In a tile, where the lines that are always true stay out.
+  compact?: boolean
+  // Offers to look at one currency alone, where the second event can be filtered.
+  onCurrency?: (code: string) => void
+}) => {
+  const titleId = useId()
+  const [opened, setOpened] = useState<string[]>([])
+
+  const { overall, series, currencyCodes } = result
+  const words = WORDS[granularity] ?? BY_DAY
+  const properties = spec?.breakdowns.map(({ property }) => property) ?? []
+  const split = properties.length > 0
+  const [firstEvent, secondEvent] = spec?.events ?? []
+  const measure = secondEvent?.aggregation || TOTAL
+  const inTotal = spec?.cohortMetricsBasis === CohortMetricsBasis.TOTAL
+  const added = secondEvent?.aggregationProperty ?? ''
+  const isMoney = measure === SUM && holdsMoney(added)
+  const currency = isMoney && currencyCodes.length === 1 ? currencyCodes[0] : undefined
+  // Said of a name that tells nothing too: yen and dollars added up without a word would be the worse mistake.
+  const mixed = currencyCodes.length > 1 && isMoney !== false
+  const skipped = Number(result.skippedEventCount)
+  const remarks: string[] = []
+  // A share is of everybody by its name, and nothing is left out of a total.
+  if (!compact && !inTotal && measure !== UNIQUE_USERS)
+    remarks.push(t`People who never did the second event count too.`)
+  if (!compact && isMoney && currencyCodes.length > 0) remarks.push(t`Refunds aren't taken off.`)
+
+  const rows = [totalRow('all', split ? t({ context: 'everybody', message: 'All' }) : i18n._(words.all), overall)]
+  for (const { breakdown, overall: total, cohorts } of series) {
+    if (!split) {
+      rows.push(...dayRows(cohorts, granularity, timeZone))
+      continue
+    }
+    // The server doesn't promise an order of the properties.
+    const key = JSON.stringify(Object.entries(breakdown).sort())
+    const open = opened.includes(key)
+    const theirs = Object.values(breakdown).some(value => value && value !== '$others')
+    const row = { ...totalRow(key, breakdownLabel(breakdown, ''), total), theirs, open }
+    rows.push(row)
+    if (open) rows.push(...dayRows(cohorts, granularity, timeZone, row))
+  }
+
+  const print = (value: number, room: Room, total = inTotal) => {
+    if (measure === SUM) return formatAmount(value, currency, room)
+    // Worked out from a value per person, a count has decimals that say nothing.
+    if (total) return room === 'full' ? formatCount(Math.round(value)) : compactNumber(value)
+    if (measure === UNIQUE_USERS) return formatShare(value, room === 'full' ? 1 : 0)
+    return formatTimes(value, room)
+  }
+
+  const highest = Math.max(0, ...rows.map(({ values }) => Math.max(0, ...values)))
+  // From 1,000 on a number is shortened, so none is longer than 999 with its decimals.
+  const longest = print(Math.min(highest, 999), 'short')
+  const { columns, upright, onItsSide } = cohortMetricsColumns(granularity, overall?.values.length ?? 0, longest)
+  const drawn = (row: CohortMetricsRow | undefined) => columns.flatMap(n => row?.values[n] ?? [])
+  const totals = series.map(value => value.overall)
+  const days = series.flatMap(({ cohorts }) => cohorts)
+  const top = shadeTop((split ? totals : days).map(drawn))
+  // In total a day is a part of its value's row, and would be pale beside it whatever it holds.
+  const dayTop = split && inTotal ? shadeTop(days.map(drawn)) : top
+  const falls = totalsFall([overall, ...totals].map(drawn))
+
+  const shadeStyle = (row: Row, at: number, n: number) => {
+    // In total the first row adds up those below it, so it has nothing to be compared with.
+    if (inTotal && at === 0) return undefined
+    return SHADES[shadeOf(row.values[n], row.indented ? dayTop : top) - 1]
+  }
+
+  const toggle = (key: string) =>
+    setOpened(keys => (keys.includes(key) ? keys.filter(other => other !== key) : [...keys, key]))
+
+  const paperClass = (n: number) => {
+    if (upright.has(n)) return undefined
+    return onItsSide.has(n) ? 'print:@max-[56rem]:hidden' : 'print:hidden'
+  }
+
+  // The number behind a colon, or a language would have to decline "times" by 1.1 and 2.6.
+  const valueText = (value: number, total: boolean) => {
+    const amount = print(value, 'full', total)
+    if (measure === SUM) return total ? t`Sum: ${amount}` : t`Sum per person: ${amount}`
+    if (measure === UNIQUE_USERS) return total ? t`Number of people: ${amount}` : t`Share of people: ${amount}`
+    return total ? t`Total events: ${amount}` : t`Times per person: ${amount}`
+  }
+
+  // From a value per person to the one in total, and back. A share is of 100.
+  const otherWay = (value: number, people: number) => {
+    const each = measure === UNIQUE_USERS ? people / 100 : people
+    return inTotal ? value / each : value * each
+  }
+
+  const describe = (at: number, n: number) => {
+    const row = rows[at]
+    const value = row?.values[n]
+    if (value === undefined) return null
+    const counted = row.counted?.[n] ?? row.people
+    return (
+      <div className="space-y-0.5">
+        <p translate={row.theirs ? 'no' : undefined} className="text-muted-foreground wrap-anywhere">
+          {`${row.fullName} · ${columnName(n)}`}
+        </p>
+        <p className="tabular-nums">{valueText(value, inTotal)}</p>
+        <p className="tabular-nums">{valueText(otherWay(value, counted), !inTotal)}</p>
+        <p className="text-muted-foreground">{countedText(counted, row.people)}</p>
+      </div>
+    )
+  }
+
+  const first = <EventName kind={firstEvent?.event?.kind} />
+  const second = <EventName kind={secondEvent?.event?.kind} />
+
+  return (
+    <div className="flex max-h-full flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-border bg-muted/15 px-3 py-2 text-xs text-muted-foreground">
+        <p id={titleId} className="text-foreground wrap-anywhere">
+          <Title measure={measure} inTotal={inTotal} property={added} />
+        </p>
+        <div className="flex min-w-0 items-center gap-4">
+          <p className="wrap-anywhere">
+            <Trans>
+              {first}, then {second}
+            </Trans>
+          </p>
+          {top > 0 ? <ShadeKey /> : null}
+        </div>
+      </div>
+      {mixed ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
+      <PointedValues describe={describe}>
+        <div className="min-w-min">
+          <table aria-labelledby={titleId} className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border bg-muted/20 text-right tracking-wider text-muted-foreground uppercase">
+                <th
+                  className={cn(
+                    'sticky left-0 z-10 w-26 min-w-26 bg-background px-3 py-2 text-left font-medium @md:w-28 @md:min-w-28',
+                    split && '@md:w-40',
+                  )}
+                >
+                  {split ? (
+                    <span translate="no" className="font-mono font-normal tracking-normal normal-case">
+                      {properties.join(' / ')}
+                    </span>
+                  ) : (
+                    i18n._(words.head)
+                  )}
+                </th>
+                {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
+                <th className="hidden w-px border-r border-border/60 px-3 py-2 font-medium whitespace-nowrap @md:table-cell">
+                  <Trans context="how many">People</Trans>
+                </th>
+                {columns.map(n => (
+                  <th key={n} className={cn('w-24 min-w-15 px-2 py-2 font-medium print:min-w-0', paperClass(n))}>
+                    {columnName(n)}
+                  </th>
+                ))}
+                <th aria-hidden />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, at) => (
+                <tr key={row.key} className={at === 0 ? 'border-b border-border' : undefined}>
+                  <th
+                    scope="row"
+                    className={cn(
+                      'sticky left-0 z-10 bg-background px-3 py-1 text-left font-normal whitespace-nowrap',
+                      row.indented ? 'text-muted-foreground' : 'text-foreground',
+                    )}
+                  >
+                    {/* The customer's names can be long. A date has to show its year. */}
+                    <div className={cn(row.open !== undefined && 'max-w-34')}>
+                      <RowName row={row} onToggle={() => toggle(row.key)} />
+                      <span
+                        className={cn(
+                          'block text-muted-foreground tabular-nums @md:hidden',
+                          (row.indented || row.open !== undefined) && 'pl-4.5',
+                        )}
+                      >
+                        {peopleText(row.people)}
+                      </span>
+                    </div>
+                  </th>
+                  <td className="hidden border-r border-border/60 px-3 text-right text-muted-foreground tabular-nums @md:table-cell">
+                    {formatCount(row.people)}
+                  </td>
+                  {row.values.length === 0 ? (
+                    <td colSpan={columns.length} className="p-px">
+                      <div className="flex h-10 items-center px-2 text-muted-foreground @md:h-7">
+                        <Trans>Not over yet</Trans>
+                      </div>
+                    </td>
+                  ) : (
+                    columns.map(n => (
+                      <td key={n} className={cn('p-px', paperClass(n))}>
+                        {n < row.values.length ? (
+                          <div
+                            data-row={at}
+                            data-column={n}
+                            className="flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7"
+                            style={shadeStyle(row, at, n)}
+                          >
+                            {print(row.values[n], 'short')}
+                          </div>
+                        ) : null}
+                      </td>
+                    ))
+                  )}
+                  <td aria-hidden />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {falls || skipped > 0 || remarks.length > 0 ? (
+            <div className="sticky left-0 w-[100cqi] space-y-1 px-3 pt-3 text-xs text-muted-foreground">
+              {falls ? <p>{i18n._(words.fall)}</p> : null}
+              {skipped > 0 ? (
+                <p>
+                  {plural(skipped, {
+                    one: "# event isn't counted: it has no number to add up.",
+                    other: "# events aren't counted: they have no number to add up.",
+                  })}
+                </p>
+              ) : null}
+              {remarks.length > 0 ? <p>{remarks.join(' ')}</p> : null}
+            </div>
+          ) : null}
+        </div>
+      </PointedValues>
+    </div>
+  )
+}

@@ -1,4 +1,5 @@
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
+import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 
 // Convention-driven candidate lists. Scanned in order; the first one present
@@ -9,6 +10,8 @@ import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 // one wins rather than a stray page_view speaking for a mobile project. Order only settles a tie.
 const PRIMARY_CANDIDATES = ['page_view', 'screen_view'] as const
 const SIGNIN_CANDIDATES = ['signin', 'signup', 'identified', 'account_created'] as const
+// What makes somebody new. Not a sign-in, which the same person does again and again.
+const SIGNUP_CANDIDATES = ['signup', 'account_created'] as const
 const CONVERSION_CANDIDATES = [
   'purchased',
   'purchase',
@@ -27,6 +30,7 @@ const REVENUE_CANDIDATES = [
 ] as const
 
 type SigninKind = (typeof SIGNIN_CANDIDATES)[number]
+type SignupKind = (typeof SIGNUP_CANDIDATES)[number]
 type ConversionKind = (typeof CONVERSION_CANDIDATES)[number]
 type RevenueKind = (typeof REVENUE_CANDIDATES)[number]
 
@@ -44,8 +48,9 @@ export type Bindings = Readonly<{
   // First candidate kind that exists in the project. Null = no candidate
   // matched, in which case dependent tiles should hide themselves.
   signinLike: SigninKind | null
+  signupLike: SignupKind | null
   conversionLike: ConversionKind | null
-  // First monetization event present; drives the revenue tile (sum of `amount`).
+  // First monetization event present; drives the revenue and lifetime value tiles (sum of `amount`).
   revenueLike: RevenueKind | null
 }>
 
@@ -87,6 +92,7 @@ export const pickBindings = (events: EventNameMeta[]): Bindings | null => {
       sorted.find(event => event.name !== CRAWLER_REQUEST_EVENT)?.name ??
       sorted[0].name,
     signinLike: findFirst(SIGNIN_CANDIDATES, available),
+    signupLike: findFirst(SIGNUP_CANDIDATES, available),
     conversionLike: findFirst(CONVERSION_CANDIDATES, available),
     revenueLike: findFirst(REVENUE_CANDIDATES, available),
   }
@@ -102,4 +108,16 @@ export const composeFunnelSteps = (bindings: Bindings): string[] => {
     }
   }
   return steps
+}
+
+/**
+ * The two events of a lifetime value: what makes somebody new, and what they pay from then on. Where nobody signs up it
+ * is their first visit. The payment has no name in a project that sends none by a known one.
+ */
+export const lifetimeValueEvents = (bindings: Bindings | null) => {
+  const payment = bindings?.revenueLike ?? ''
+  return [
+    { kind: bindings?.signupLike ?? bindings?.primary ?? '' },
+    { kind: payment, aggregation: AggregationType.SUM, aggregationProperty: payment && 'amount' },
+  ]
 }

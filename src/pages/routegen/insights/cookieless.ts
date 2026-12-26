@@ -16,7 +16,12 @@ const COUNTS_PEOPLE = {
   [AggregationType.MAX]: false,
 } as const satisfies Record<AggregationType, boolean>
 
-const PERSON_INSIGHT_TYPES = new Set([InsightType.FUNNEL, InsightType.RETENTION, InsightType.USER_FLOW])
+const PERSON_INSIGHT_TYPES = new Set([
+  InsightType.FUNNEL,
+  InsightType.RETENTION,
+  InsightType.COHORT_METRICS,
+  InsightType.USER_FLOW,
+])
 
 // excludeCookielessForPersons: resolves events per person whatever the measure. A rotating id can
 // never recur here, so it reads as drop-off rather than double-counting — the toggle says so.

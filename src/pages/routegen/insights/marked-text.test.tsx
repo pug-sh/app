@@ -88,6 +88,23 @@ const ANSWERS: Partial<Record<InsightType, Result>> = {
       ],
     },
   },
+  // Two currencies, an event without a number and a total that falls bring all of its lines.
+  [InsightType.COHORT_METRICS]: {
+    case: 'cohortMetrics',
+    value: {
+      overall: { personCount: 30n, values: [2, 1], maturePersonCounts: [30n, 10n] },
+      series: ['Chrome', '$others'].map(browser => ({
+        breakdown: { $browser: browser },
+        overall: { personCount: 15n, values: [2, 1], maturePersonCounts: [15n, 5n] },
+        cohorts: [
+          { startTime: time(2), personCount: 5n, values: [1, 1] },
+          { startTime: time(0), personCount: 10n },
+        ],
+      })),
+      currencyCodes: ['EUR', 'USD'],
+      skippedEventCount: 1n,
+    },
+  },
   [InsightType.TOP_K]: {
     case: 'topK',
     value: {
@@ -185,6 +202,35 @@ it('marks the text of a user flow', async () => {
   // The drawing names its events, and can't say that a customer's name isn't to be translated.
   expect(unmarked()).toEqual(['signup', 'visit'])
 })
+
+it.each([
+  // The two codes read the same in every language.
+  [
+    'a sum',
+    { aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+    'Sum per person: 2.00',
+    ['EUR', 'USD'],
+  ],
+  ['times', { aggregation: AggregationType.TOTAL }, 'Times per person: 2', []],
+  ['a share', { aggregation: AggregationType.UNIQUE_USERS }, 'Share of people: 2.0%', []],
+])(
+  'marks the text of %s per person, opened to its days and with the text of a value',
+  async (_, measure, text, kept) => {
+    const [first, second] = rows()
+    await open(
+      `it=${InsightType.COHORT_METRICS}`,
+      param('ef', [first, { ...second, ...measure }]),
+      param('bd', ['$browser']),
+    )
+    await answered()
+    fireEvent.click(screen.getByRole('button', { name: 'Chrome' }))
+    fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="0"]') as Element, {
+      pointerType: 'mouse',
+    })
+    await screen.findByText(wide(text))
+    expect(unmarked()).toEqual(kept)
+  },
+)
 
 it('marks the text of a formula, and of one that does not parse', async () => {
   await open(param('ef', rows()), param('fm', [{ expression: 'B / A' }, { expression: 'B /' }]))

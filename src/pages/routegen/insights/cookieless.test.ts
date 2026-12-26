@@ -50,7 +50,8 @@ describe('cookielessAffectsQuery', () => {
   // excludeCookielessForPersons: these resolve events per person whatever the measure, and a
   // daily-rotating id structurally breaks that across days.
   it('is true for every person-based insight type, regardless of measure', () => {
-    for (const insightType of [InsightType.FUNNEL, InsightType.RETENTION, InsightType.USER_FLOW]) {
+    const { FUNNEL, RETENTION, USER_FLOW, COHORT_METRICS } = InsightType
+    for (const insightType of [FUNNEL, RETENTION, USER_FLOW, COHORT_METRICS]) {
       expect(affects({ insightType })).toBe(true)
     }
   })

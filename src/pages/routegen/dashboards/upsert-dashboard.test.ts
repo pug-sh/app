@@ -18,6 +18,7 @@ import {
   tileMissingAggregationProperty,
   tileOverQueryLimit,
   tileWithInvalidFormula,
+  unsavableTile,
 } from './upsert-dashboard'
 
 // The transport refuses an upsert that breaks this rule before sending it, so the save check has to flag exactly
@@ -51,14 +52,15 @@ const draftWith = (insightType: InsightType, aggregation: AggregationType, aggre
     ],
   })
 
-const refusedByTheRule = (draft: Dashboard) => {
+const refusedByTheRule = (draft: Dashboard, rule = RULE) => {
   const result = validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(draft))
-  return result.kind === 'invalid' && result.violations.some(violation => violation.ruleId === RULE)
+  return result.kind === 'invalid' && result.violations.some(violation => violation.ruleId === rule)
 }
 
 // Every aggregation the enum defines, so one added to the rule fails here until the check learns it. The rule
 // holds every event, whatever the insight type, so the check can't stop at trends.
-const cases = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION].flatMap(insightType =>
+const TYPES = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION, InsightType.COHORT_METRICS]
+const cases = TYPES.flatMap(insightType =>
   AggregationTypeSchema.values.flatMap(({ number: aggregation, localName }) =>
     ['', 'amount'].map(property => ({
       name: `${InsightType[insightType]} ${localName} with property '${property}'`,
@@ -70,6 +72,46 @@ const cases = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION].fl
 describe('the save check', () => {
   it.each(cases)('agrees with the request validator on $name', ({ draft }) => {
     expect(tileMissingAggregationProperty(draft) !== undefined).toBe(refusedByTheRule(draft))
+  })
+})
+
+describe('the check of cohort metrics', () => {
+  const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+  const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
+  const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
+  const anyAmount = { ...amount, event: { filters: [{ property: 'paid', value: 'yes' }] } }
+  const times = { event: { kind: 'purchase' }, aggregation: TOTAL }
+  const people = { event: { kind: 'purchase' }, aggregation: UNIQUE_USERS }
+  const draft = (...events: (typeof signUp | typeof amount | typeof anyAmount)[]) =>
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [
+        {
+          id: 't1',
+          displayName: 'Spend',
+          content: { case: 'insight', value: { spec: { insightType: InsightType.COHORT_METRICS, events } } },
+        },
+      ],
+    })
+
+  // What the editor writes while an event isn't picked: only the rows that have one.
+  it.each([
+    { name: 'no event', events: [], misses: true },
+    { name: 'the first event alone', events: [signUp], misses: true },
+    { name: 'the second one alone', events: [amount], misses: true },
+    { name: 'a sum', events: [signUp, amount], misses: false },
+    { name: 'a sum of what only a filter tells', events: [signUp, anyAmount], misses: false },
+    { name: 'times', events: [signUp, times], misses: false },
+    { name: 'a share', events: [signUp, people], misses: false },
+  ])('agrees with the request validator on $name', ({ events, misses }) => {
+    expect(refusedByTheRule(draft(...events), 'insight_query_spec.cohort_metrics_two_events')).toBe(misses)
+    expect(unsavableTile(draft(...events))?.error).toBe(misses ? 'Pick both events in Spend' : undefined)
+  })
+
+  it('asks for the property of a sum once both are picked', () => {
+    const unfinished = draft(signUp, { ...amount, aggregationProperty: '' })
+    expect(unsavableTile(unfinished)?.error).toBe('Select a numeric property for the aggregation in Spend')
   })
 })
 

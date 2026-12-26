@@ -127,6 +127,13 @@ describe('shared dashboard properties', () => {
     ]
     expect(dashboardEventKinds(tiles)).toEqual(['flow', 'page_view', 'purchase', 'rank', 'signup', 'visit'])
   })
+
+  // A board's filters choose the people of cohort metrics by their first event, never by what follows.
+  it('collects the first event alone for cohort metrics', () => {
+    const { COHORT_METRICS } = InsightType
+    const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
+    expect(dashboardEventKinds([tile({ insightType: COHORT_METRICS, events })])).toEqual(['signup'])
+  })
 })
 
 describe('dashboard filter overlap', () => {
@@ -144,6 +151,16 @@ describe('dashboard filter overlap', () => {
     ['a user-flow scope', spec({ userFlow: { scope: { filters: [chrome] } } })],
   ])('finds the tile filter on a dashboard-filtered property in %s', (_, tileSpec) => {
     expect(dashboardFilterOverlap(tileSpec, [browser]).filters.map(filter => filter.value)).toEqual(['Chrome'])
+  })
+
+  it("finds the filters of the first event of cohort metrics, and none of the second one's", () => {
+    const cohortMetrics = (first: (typeof chrome)[], second: (typeof chrome)[]) =>
+      spec({
+        insightType: InsightType.COHORT_METRICS,
+        events: [{ event: { kind: 'signup', filters: first } }, { event: { kind: 'purchase', filters: second } }],
+      })
+    expect(dashboardFilterOverlap(cohortMetrics([chrome], []), [browser]).filters).toHaveLength(1)
+    expect(dashboardFilterOverlap(cohortMetrics([], [chrome]), [browser]).filters).toEqual([])
   })
 
   it('matches event properties across sources, and profile traits only with each other', () => {

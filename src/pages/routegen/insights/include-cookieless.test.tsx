@@ -145,6 +145,13 @@ describe('insights cookieless visibility', () => {
     expect(chip.getAttribute('title')).toContain('drop-off')
   })
 
+  // Such a person comes back as somebody else, whose events follow no first one.
+  it('names what is missing on a cohort metrics chart', async () => {
+    open(`it=${InsightType.COHORT_METRICS}&cookieless=1`)
+    const chip = await screen.findByRole('button', { name: 'Cookieless counted' })
+    expect(chip.getAttribute('title')).toContain('what they do later is missing: the numbers fall')
+  })
+
   // A shared link is the only way this setting travels between people, so the read direction needs
   // its own guard: the writer above passes whether or not anything parses the param back.
   it('restores the opt-in from a shared link', async () => {

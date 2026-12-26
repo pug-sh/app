@@ -62,6 +62,11 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
 | ranking, Top K | ranking | |
+| cohort metrics | métricas por cohorte | the chart |
+| sum per person, times per person, share of people | suma por persona, veces por persona, porcentaje de personas | its measures |
+| number of people | número de personas | its unique users in total. “Personas únicas” are exceptional people |
+| lifetime value | valor del cliente (LTV) | that chart when it adds up what people pay |
+| amount, refund | importe, reembolso | |
 | breakdown, break down by | desglose, desglosar por | |
 | granularity | granularidad | |
 | time range, window, span | período | |
@@ -226,6 +231,11 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
 | ranking, Top K | ranking | |
+| cohort metrics | métricas por coorte | the chart |
+| sum per person, times per person, share of people | soma por pessoa, vezes por pessoa, porcentagem de pessoas | its measures |
+| number of people | número de pessoas | its unique users in total. “Pessoas únicas” are exceptional people |
+| lifetime value | valor do cliente (LTV) | that chart when it adds up what people pay |
+| amount, refund | valor, reembolso | |
 | breakdown, break down by | detalhamento, detalhar por | |
 | granularity | granularidade | |
 | time range, window, span | período | |
@@ -376,6 +386,11 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
 | ranking, Top K | рейтинг | |
+| cohort metrics | показатели по когортам | the chart |
+| sum per person, times per person, share of people | сумма на человека, событий на человека, доля людей | its measures |
+| number of people | число людей | its unique users in total |
+| lifetime value | ценность клиента (LTV) | that chart when it adds up what people pay |
+| amount, refund | сумма, возврат | |
 | breakdown | разбивка | |
 | granularity | детализация | |
 | time range, window, span | период | |
@@ -485,6 +500,11 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
 | ranking, Top K | 排行 | |
+| cohort metrics | 同期群指标 | the chart |
+| sum per person, times per person, share of people | 人均值, 人均次数, 人数占比 | its measures |
+| number of people | 人数 | its unique users in total |
+| lifetime value | 生命周期价值（LTV） | that chart when it adds up what people pay |
+| amount, refund | 金额, 退款 | |
 | breakdown | 细分 | |
 | granularity | 粒度 | |
 | time range, window, span | 时间范围 | one that is measured is 时段 |

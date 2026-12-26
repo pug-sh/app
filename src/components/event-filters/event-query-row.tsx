@@ -22,6 +22,7 @@ export const EventQueryRow = memo(
     schema,
     schemaError,
     letter,
+    rowName,
     color,
     anyEvent = false,
     dates,
@@ -35,6 +36,8 @@ export const EventQueryRow = memo(
     schema: GetFilterSchemaResponse | null
     schemaError: string | null
     letter?: string
+    // What the row is for, in a chart that can't do without it.
+    rowName?: string
     color?: string
     // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
     anyEvent?: boolean
@@ -60,7 +63,7 @@ export const EventQueryRow = memo(
     const onUpdateKind = useCallback(
       (kind: string) => {
         const trimmed = kind.trim()
-        if (!trimmed) {
+        if (!trimmed && !rowName) {
           setEntries(prev => prev.filter(e => e.id !== entryId))
         } else {
           setEntries(prev =>
@@ -68,7 +71,7 @@ export const EventQueryRow = memo(
           )
         }
       },
-      [entryId, setEntries],
+      [entryId, rowName, setEntries],
     )
 
     const onRemove = useCallback(() => {
@@ -111,6 +114,7 @@ export const EventQueryRow = memo(
               <span className="text-xs font-medium text-muted-foreground w-3">{letter}</span>
             </span>
           )}
+          {rowName && <span className="min-w-14 text-xs font-medium text-muted-foreground">{rowName}</span>}
           <EventChip
             value={entry.kind}
             anyLabel={anyEvent ? t`Any event` : undefined}
@@ -154,13 +158,15 @@ export const EventQueryRow = memo(
             </>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
-        >
-          <X className="w-3 h-3" />
-        </button>
+        {!rowName && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        )}
       </div>
     )
   },

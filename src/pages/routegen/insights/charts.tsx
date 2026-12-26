@@ -1,5 +1,6 @@
 export { AreaChart } from './charts/area-chart'
 export { BarChart } from './charts/bar-chart'
+export { CohortMetrics } from './charts/cohort-metrics'
 export type { BandRange, ChartBand, ChartComparison } from './charts/common'
 export { DataTable } from './charts/data-table'
 export type { FunnelSeriesData } from './charts/funnel-chart'

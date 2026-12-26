@@ -128,6 +128,24 @@ describe('formulas in a link', () => {
   })
 })
 
+describe('an event that cohort metrics count in total', () => {
+  const eventFilters = [createEntry('signup'), createEntry('purchase', { inTotal: true })]
+  const searchOf = (insightType: InsightType) =>
+    filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [], insightType })
+
+  it('comes back from their address', () => {
+    const restored = readFilterQueryParams(searchOf(InsightType.COHORT_METRICS)).eventFilters
+    expect(restored.map(({ kind, inTotal }) => [kind, inTotal])).toEqual([
+      ['signup', undefined],
+      ['purchase', true],
+    ])
+  })
+
+  it('is any other event in that of another chart', () => {
+    expect(searchOf(InsightType.TRENDS)).not.toContain('inTotal')
+  })
+})
+
 describe('filterQuerySearch', () => {
   it("has a page's state beside the params of others, and leaves the url as it was", () => {
     const url = new URL('/insights?bots=1&it=2&bd=%5B%22plan%22%5D', window.location.origin)

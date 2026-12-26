@@ -22,6 +22,7 @@ import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } f
 import { tileAnalysis } from '../insights/analysis'
 import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
+import { cohortMetricsMissing } from '../insights/cohort-metrics'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
@@ -188,6 +189,7 @@ export const InsightTileView = ({
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? [], [retentionSeriesList])
   const isTrends = spec?.insightType === InsightType.TRENDS
   const isRetention = spec?.insightType === InsightType.RETENTION
+  const isCohortMetrics = spec?.insightType === InsightType.COHORT_METRICS
   const isUserFlow = spec?.insightType === InsightType.USER_FLOW
   const isTopK = spec?.insightType === InsightType.TOP_K
   const isMap = spec?.insightType === InsightType.MAP
@@ -269,9 +271,9 @@ export const InsightTileView = ({
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
   // undefined and KpiTile degrades to a no-delta sparkline. Top-k results are not
-  // series-shaped, so they always render through the ranked list regardless of view mode, and a
-  // map is not series-shaped either.
-  if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap) {
+  // series-shaped, so they always render through the ranked list regardless of view mode, and
+  // neither a map nor cohort metrics are series-shaped either.
+  if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap && !isCohortMetrics) {
     return (
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
@@ -317,7 +319,7 @@ export const InsightTileView = ({
         error={error ?? null}
         retry={onRetry ?? noop}
         unknownResultCase={
-          !!result.case && !['trends', 'funnel', 'retention', 'topK', 'userFlow'].includes(result.case)
+          !!result.case && !['trends', 'funnel', 'retention', 'cohortMetrics', 'topK', 'userFlow'].includes(result.case)
         }
         resultCase={result.case}
         resultSeriesCount={
@@ -346,6 +348,10 @@ export const InsightTileView = ({
         retentionLabels={retentionLabels}
         retentionCohorts={retentionCohorts}
         funnelSeriesData={funnelSeriesData}
+        isCohortMetrics={isCohortMetrics}
+        cohortMetricsLacks={cohortMetricsMissing(spec)}
+        cohortMetricsResult={result.case === 'cohortMetrics' ? result.value : undefined}
+        resultSpec={spec}
         userFlowResult={userFlowResult}
         userFlowProperty={spec?.userFlow?.nodeProperty}
         isMap={isMap}

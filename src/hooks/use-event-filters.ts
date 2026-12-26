@@ -14,6 +14,8 @@ export type EventFilterEntry = {
   readonly aggregationProperty?: string
   // Off the chart, and only while the chart has a formula.
   readonly hidden?: boolean
+  // Counted in total rather than per person, and only in cohort metrics.
+  readonly inTotal?: boolean
 }
 
 const requiresAggregationProperty = (aggregation: AggregationType) =>
@@ -32,6 +34,7 @@ export const createEntry = (
     aggregation?: AggregationType
     aggregationProperty?: string
     hidden?: boolean
+    inTotal?: boolean
   },
 ): EventFilterEntry => ({
   id: newEntryId(),
@@ -40,6 +43,7 @@ export const createEntry = (
   ...(opts?.aggregation !== undefined && { aggregation: opts.aggregation }),
   ...(opts?.aggregationProperty !== undefined && { aggregationProperty: opts.aggregationProperty }),
   ...(opts?.hidden && { hidden: true }),
+  ...(opts?.inTotal && { inTotal: true }),
 })
 
 export const serializeEntry = (e: EventFilterEntry) => ({
@@ -48,13 +52,14 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   ...(e.aggregation !== undefined && { aggregation: e.aggregation }),
   ...(e.aggregationProperty !== undefined && { aggregationProperty: e.aggregationProperty }),
   ...(e.hidden && { hidden: true }),
+  ...(e.inTotal && { inTotal: true }),
 })
 
 export type EventFiltersController = {
   readonly entries: EventFilterEntry[]
   readonly validEntries: EventFilterEntry[]
   readonly filtersAtom: PrimitiveAtom<EventFilterEntry[]>
-  readonly setAggregation: (id: EntryId, aggregation: AggregationType) => void
+  readonly setAggregation: (id: EntryId, aggregation: AggregationType, inTotal?: boolean) => void
   readonly setAggregationProperty: (id: EntryId, aggregationProperty: string) => void
   readonly setHidden: (id: EntryId, hidden: boolean) => void
   readonly reset: (nextEntries?: EventFilterEntry[]) => void
@@ -67,16 +72,16 @@ export const useEventFilters = (defaultEntries: EventFilterEntry[] = []): EventF
   const validEntries = useMemo(() => entries.filter(e => e.kind), [entries])
 
   const setAggregation = useCallback(
-    (id: EntryId, aggregation: AggregationType) => {
+    (id: EntryId, aggregation: AggregationType, inTotal = false) => {
       setEntries(prev =>
         prev.map(e => {
           if (e.id !== id) return e
 
           if (!requiresAggregationProperty(aggregation)) {
-            return { ...e, aggregation, aggregationProperty: '' }
+            return { ...e, aggregation, aggregationProperty: '', inTotal }
           }
 
-          return { ...e, aggregation }
+          return { ...e, aggregation, inTotal }
         }),
       )
     },

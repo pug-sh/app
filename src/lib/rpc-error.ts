@@ -56,6 +56,11 @@ export const violatedFields = (err: unknown) => {
   })
 }
 
+// A server that predates an insight type reads its name as unset, so it refuses the type. No server that knows the
+// type refuses that field, since the request always names it.
+export const refusesInsightType = (err: unknown) =>
+  err instanceof ConnectError && err.code === Code.InvalidArgument && violatedFields(err).includes('spec.insight_type')
+
 const extractRPCErrorMessage = (err: ConnectError) => {
   const raw = err.rawMessage || err.message
 

@@ -1,13 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
+  CohortMetricsResultSchema,
   DataPointSchema,
   Granularity,
   InsightQuerySpecSchema,
@@ -155,6 +156,7 @@ it.each([
   ['a trend', InsightType.TRENDS],
   ['a funnel', InsightType.FUNNEL],
   ['a retention grid', InsightType.RETENTION],
+  ['cohort metrics', InsightType.COHORT_METRICS],
   ['a ranking', InsightType.TOP_K],
   ['a flow', InsightType.USER_FLOW],
   ['a map', InsightType.MAP],
@@ -172,6 +174,63 @@ it.each([
     </Provider>,
   )
   expect(container.textContent).toBe('Loading')
+})
+
+describe('cohort metrics', () => {
+  const signUp = { event: { kind: 'signup' } }
+  const amount = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
+  const cohorts = [{ startTime: timestampFromDate(at(0)), personCount: 100n, values: [1, 2.5] }]
+  const spent = create(CohortMetricsResultSchema, {
+    overall: everyone,
+    series: [{ overall: everyone, cohorts }],
+    currencyCodes: ['EUR', 'USD'],
+  })
+  const draw = (events: (typeof signUp | typeof amount)[], value = spent, viewMode = DashboardTileViewMode.TABLE) =>
+    render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={create(DashboardTileSchema, { viewMode })}
+          spec={create(InsightQuerySpecSchema, { insightType: InsightType.COHORT_METRICS, events })}
+          result={events.length < 2 ? pending : { case: 'cohortMetrics', value }}
+          granularity={Granularity.DAY}
+          compact
+        />
+      </Provider>,
+    )
+
+  // An assistant can store any view beside any kind.
+  it.each([
+    ['its own', DashboardTileViewMode.TABLE],
+    ["a number's", DashboardTileViewMode.KPI],
+    ["a trend's", DashboardTileViewMode.LINE],
+  ])('is its table in %s view', (_, viewMode) => {
+    draw([signUp, amount], spent, viewMode)
+    expect(screen.getByRole('table', { name: 'Sum of amount per person' })).toBeTruthy()
+    expect(screen.getAllByText('2.50').length).toBeGreaterThan(0)
+  })
+
+  // The second event's filter is the editor's to set.
+  it('says that currencies are added up, and offers none of them alone', () => {
+    draw([signUp, amount])
+    expect(screen.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Only/ })).toBeNull()
+  })
+
+  it('leaves it to the page to say who counts', () => {
+    draw([signUp, amount])
+    expect(screen.queryByText(/count too/)).toBeNull()
+  })
+
+  // The name that others give it belongs in the form, and a tile has none.
+  it('says what it lacks, and when nobody did the first event', () => {
+    const { unmount } = draw([signUp])
+    expect(screen.getByText('Pick both events to start')).toBeTruthy()
+    expect(screen.queryByText(/LTV/)).toBeNull()
+    unmount()
+    draw([signUp, amount], create(CohortMetricsResultSchema))
+    expect(screen.getByText('Nobody did the first event in this period')).toBeTruthy()
+  })
 })
 
 // Two Asia/Kolkata days at IST midnight (18:30 UTC the day before), as the server buckets them.

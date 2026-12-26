@@ -105,7 +105,13 @@ const addToGrowth = async () => {
 }
 const filter = (property: string) => createFilter(property, PropertySource.CUSTOM, FilterOperator.EQUALS, ['x'])
 const signup = { ...row('signup'), hidden: false, filters: [filter('plan')] }
-const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
+const amount = {
+  ...row('purchase'),
+  hidden: false,
+  aggregation: AggregationType.SUM,
+  aggregationProperty: 'amount',
+}
+const { TRENDS, FUNNEL, RETENTION, COHORT_METRICS, TOP_K, MAP, USER_FLOW } = InsightType
 
 // A field sent as false, 0 or '' asks for the same as one left out.
 const asked = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
@@ -121,6 +127,13 @@ it.each([
   ['trend', TRENDS, DashboardTileViewMode.LINE, param('bd', ['$os']), { breakdowns: [{ property: '$os' }] }],
   ['funnel', FUNNEL, DashboardTileViewMode.BAR_GROUPED, param('bd', ['$os']), { breakdowns: [{ property: '$os' }] }],
   ['retention', RETENTION, DashboardTileViewMode.TABLE, '', { events: [{ event: { kind: 'signup' } }] }],
+  [
+    'cohort metrics',
+    COHORT_METRICS,
+    DashboardTileViewMode.TABLE,
+    param('ef', [signup, amount]),
+    { events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' }, aggregationProperty: 'amount' }] },
+  ],
   [
     'ranking',
     TOP_K,
@@ -148,7 +161,8 @@ it.each([
     { userFlow: { nodeProperty: 'screen', scope: { kind: 'page_view' } } },
   ],
 ])('sends a %s as the page asked for it', async (_, type, viewMode, settings, expected) => {
-  await open(`it=${type}&${param('ef', [signup])}&${param('pf', [filter('team')])}&bots=1&cookieless=1&${settings}`)
+  // The first of a name counts, so a chart can bring events of its own.
+  await open(`${settings}&it=${type}&${param('ef', [signup])}&${param('pf', [filter('team')])}&bots=1&cookieless=1`)
   await waitFor(() => expect(rpc.query).toHaveBeenCalled())
   const tile = await addToGrowth()
   const { spec } = tile.content.value
@@ -208,6 +222,14 @@ it('waits for a chart over a limit to be fixed', async () => {
 
 it('is not there before an event is picked', async () => {
   await open('')
+  expect(button()).toBeNull()
+})
+
+it.each([
+  ['its second event', [signup]],
+  ['the property to add up', [signup, { ...amount, aggregationProperty: '' }]],
+])('is not there for cohort metrics without %s', async (_, events) => {
+  await open(`it=${COHORT_METRICS}&${param('ef', events)}`)
   expect(button()).toBeNull()
 })
 

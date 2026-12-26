@@ -6,7 +6,7 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber } from '@/lib/format'
-import { formatCount, formatDecimal, formatShort, numberFormat } from '@/lib/intl'
+import { formatCount, formatDecimal, formatPercent, formatShort, numberFormat } from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
 // map's key, a band's hover row), 27,412 in full.
@@ -81,6 +81,40 @@ const money = (currency: string) => (value: number, room: Room) => {
   if (Math.abs(rounded) < 1000)
     return numberFormat({ ...inCurrency, trailingZeroDisplay: 'stripIfInteger' }).format(value)
   return numberFormat({ ...inCurrency, notation: 'compact', maximumFractionDigits: 1 }).format(rounded)
+}
+
+// All of its decimals, so that a column's numbers line up, and more nearer zero, or 0.004 would read as nothing. Where
+// room is short it shortens from 1,000.
+const inColumn = (value: number, unit: Intl.NumberFormatOptions, digits: number, room: Room) => {
+  // What adding up leaves of 0, as in 0.1 + 0.2 - 0.3, is 0.
+  const amount = Number(value.toFixed(6)) || 0
+  const rounded = Number(amount.toFixed(digits))
+  if (room === 'short' && Math.abs(rounded) >= 1000) {
+    return numberFormat({ ...unit, notation: 'compact', maximumFractionDigits: 1 }).format(rounded)
+  }
+  // Where its own decimals would leave less than two figures. PRECISION's rule for that prints 0.80 as 0.8.
+  const figures = Math.abs(Number(amount.toPrecision(2)))
+  if (figures > 0 && figures < 10 ** (1 - digits)) {
+    return numberFormat({ ...unit, maximumSignificantDigits: 2 }).format(amount)
+  }
+  return numberFormat({ ...unit, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)
+}
+
+/** An amount of money, or of whatever a project adds up where nothing names a currency. */
+export const formatAmount = (value: number, currency: string | undefined, room: Room) => {
+  if (!currency) return inColumn(value, {}, 2, room)
+  const unit = { style: 'currency', currency } as const
+  return inColumn(value, unit, numberFormat(unit).resolvedOptions().maximumFractionDigits ?? 2, room)
+}
+
+/** How often something happens per person. "0.0" beside "0.46" would read as a few that were rounded away. */
+export const formatTimes = (value: number, room: Room) =>
+  room === 'full' || value === 0 ? plain(value) : inColumn(value, {}, 1, room)
+
+/** A share of 100. Under 1% always to a tenth, or the few who did something would read as nobody. */
+export const formatShare = (share: number, digits = 0) => {
+  if (share > 0 && share < 0.05) return `<${formatPercent(0.1, 1)}`
+  return formatPercent(share, share > 0 && share < 0.95 ? 1 : digits)
 }
 
 // compactNumber prints anything nearer zero than 1,000 with a third decimal, so it gets only what it shortens.

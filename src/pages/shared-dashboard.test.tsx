@@ -530,6 +530,60 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   expect(container.textContent).toContain('floor4')
 })
 
+it('draws the table of cohort metrics, with nothing to press but its groups', async () => {
+  const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
+  const cohorts = [{ startTime: istDay(11), personCount: 100n, values: [1, 2.5] }]
+  const groups = ['free', 'pro'].map(plan => ({ breakdown: { plan }, overall: everyone, cohorts }))
+  const cohortMetrics = create(RenderedTileSchema, {
+    tile: {
+      id: 'spend',
+      displayName: 'Spend',
+      viewMode: DashboardTileViewMode.TABLE,
+      content: {
+        case: 'insight',
+        value: {
+          spec: {
+            insightType: InsightType.COHORT_METRICS,
+            events: [
+              { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
+              { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+            ],
+            breakdowns: [{ property: 'plan' }],
+          },
+        },
+      },
+    },
+    outcome: {
+      case: 'result',
+      value: {
+        result: {
+          case: 'cohortMetrics',
+          value: { overall: everyone, series: groups, currencyCodes: ['EUR', 'USD'], skippedEventCount: 3n },
+        },
+      },
+    },
+  })
+  const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  if (answered.dashboard) answered.dashboard.tiles = [cohortMetrics]
+  query.mockResolvedValue(answered)
+  mount()
+
+  const table = await screen.findByRole('table')
+  expect(
+    within(table)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['free', 'pro'])
+  fireEvent.click(within(table).getByRole('button', { name: 'free' }))
+  // The day in the zone the response names.
+  expect(within(table).getByText(/Nov 11/)).toBeTruthy()
+
+  const tileOf = within(table.closest('.group') as HTMLElement)
+  expect(tileOf.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
+  expect(tileOf.getByText(/^3 events aren't counted/)).toBeTruthy()
+  expect(tileOf.queryByRole('button', { name: /^Only/ })).toBeNull()
+})
+
 describe('in another language', () => {
   beforeEach(() => {
     speakTestLanguage()

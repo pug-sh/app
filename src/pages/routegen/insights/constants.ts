@@ -30,6 +30,18 @@ const AGGREGATIONS = [
 
 export const aggregations = () => translated(AGGREGATIONS)
 
+// The ways cohort metrics count their second event, per person and in total. The server takes no other there.
+const COHORT_MEASURES = [
+  { label: msg`Sum per person`, aggregation: AggregationType.SUM, inTotal: false },
+  { label: msg`Times per person`, aggregation: AggregationType.TOTAL, inTotal: false },
+  { label: msg`Share of people`, aggregation: AggregationType.UNIQUE_USERS, inTotal: false },
+  { label: msg`Sum`, aggregation: AggregationType.SUM, inTotal: true },
+  { label: msg`Total events`, aggregation: AggregationType.TOTAL, inTotal: true },
+  { label: msg`Number of people`, aggregation: AggregationType.UNIQUE_USERS, inTotal: true },
+] as const
+
+export const cohortMeasures = () => COHORT_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
+
 export const AGGREGATION_VALUES = AGGREGATIONS.map(x => x.value) as AggregationType[]
 
 export const NUMERIC_AGGREGATIONS = new Set([
@@ -49,6 +61,7 @@ const INSIGHT_TYPES = [
   { label: msg`Trends`, value: InsightType.TRENDS },
   { label: msg`Funnel`, value: InsightType.FUNNEL },
   { label: msg`Retention`, value: InsightType.RETENTION },
+  { label: msg`Cohort metrics`, value: InsightType.COHORT_METRICS },
   { label: msg`User flow`, value: InsightType.USER_FLOW },
   { label: msg`Top K`, value: InsightType.TOP_K },
   { label: msg`Map`, value: InsightType.MAP },
@@ -58,10 +71,11 @@ export const insightTypes = () => translated(INSIGHT_TYPES)
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-// Retention takes 2 events (cohort + return), top-k and map 1 (the optional scope event): their shape, not a
-// limit, so their "+ Event" just goes once full. Every other chart is held to the server's limit, and says so.
+// Retention takes 2 events (cohort + return) and cohort metrics 2 (the first and what follows), top-k and map 1 (the
+// optional scope event): their shape, not a limit, so their "+ Event" just goes once full. Every other chart is held to
+// the server's limit, and says so.
 export const eventShapeCap = (insightType: InsightType) => {
-  if (insightType === InsightType.RETENTION) return 2
+  if (insightType === InsightType.RETENTION || insightType === InsightType.COHORT_METRICS) return 2
   if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return 1
   return undefined
 }
@@ -116,6 +130,7 @@ export const EMPTY_ARRAY: never[] = []
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
   if (insightType === InsightType.RETENTION) return t`Analyze cohort retention over time`
+  if (insightType === InsightType.COHORT_METRICS) return t`See what people spend or do after a first event`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`

@@ -165,6 +165,11 @@ msgstr "{0, plural, one {Нужно исправить: #} few {Нужно ис�
 msgid "{0, plural, one {# usage row fell outside the requested window and is missing from these totals.} other {# usage rows fell outside the requested window and are missing from these totals.}}"
 msgstr "{0, plural, one {# строка использования не попала в запрошенный период, и в этих итогах её нет.} few {# строки использования не попали в запрошенный период, и в этих итогах их нет.} many {# строк использования не попали в запрошенный период, и в этих итогах их нет.} other {# строки использования не попало в запрошенный период, и в этих итогах её нет.}}"
 
+#. placeholder {0}: codes.length
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{0, plural, one {Amounts in # currency are added up without converting them.} other {Amounts in # currencies are added up without converting them.}}"
+msgstr "{0, plural, one {Суммы в # валюте складываются без пересчёта.} few {Суммы в # валютах складываются без пересчёта.} many {Суммы в # валютах складываются без пересчёта.} other {Суммы в # валюты складываются без пересчёта.}}"
+
 #. placeholder {0}: hero.questions
 #: src/components/event-cards/hero-views.tsx
 msgid "{0, plural, one {Answered # question} other {Answered # questions}}"
@@ -235,6 +240,10 @@ msgstr "{all, plural, one {{share} из # посетителя} few {{share} и�
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{all, plural, one {# new visitor, likely automated} other {# new visitors, likely automated}}"
 msgstr "{all, plural, =1 {# новый посетитель, вероятно бот} one {# новый посетитель, вероятно боты} few {# новых посетителя, вероятно боты} many {# новых посетителей, вероятно боты} other {# нового посетителя, вероятно боты}}"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{amount} per person"
+msgstr "{amount} на человека"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
@@ -324,6 +333,10 @@ msgstr "{count, plural, one {# из {of} новых людей} few {# из {of}
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{count, plural, one {# of {of} visits does} other {# of {of} visits do}}"
 msgstr "{count, plural, one {# из {of} визитов} few {# из {of} визитов} many {# из {of} визитов} other {# из {of} визитов}}"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{count, plural, one {# person} other {# people}}"
+msgstr "{count, plural, one {# человек} few {# человека} many {# человек} other {# человека}}"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 msgid "{count, plural, one {# tile} other {# tiles}}"
@@ -625,6 +638,10 @@ msgstr "{first} – {last}, {length}"
 #: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "{firstDay} – {lastDay}"
 msgstr "{firstDay} – {lastDay}"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{first}, then {second}"
+msgstr "{first}, затем {second}"
 
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgid "{folded, plural, =0 {Over the selected window.} =1 {Over the selected window. The smallest is charted inside “{others}”.} other {Over the selected window. The smallest # are charted together as “{others}”.}}"
@@ -1006,6 +1023,14 @@ msgstr "{people, plural, =1 {Эту страницу открыл # челове
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, =1 {Этот экран открыл # человек, но с него и начал. Учитываются только те, кто перешёл на него с другого экрана.} one {Этот экран открыл # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} few {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} many {Этот экран открыли # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} other {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.}}"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{people, plural, one {From {count} of # person. The others started too recently.} other {From {count} of # people. The others started too recently.}}"
+msgstr "{people, plural, one {Учтено людей: {count} из #. У остальных первое событие было слишком недавно.} few {Учтено людей: {count} из #. У остальных первое событие было слишком недавно.} many {Учтено людей: {count} из #. У остальных первое событие было слишком недавно.} other {Учтено людей: {count} из #. У остальных первое событие было слишком недавно.}}"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{people, plural, one {From # person} other {From # people}}"
+msgstr "{people, plural, one {Учтено людей: #} few {Учтено людей: #} many {Учтено людей: #} other {Учтено людей: #}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{pixels} from the top"
 msgstr "{pixels} от начала"
@@ -1152,6 +1177,10 @@ msgstr "{size} МБ"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{size} TB"
 msgstr "{size} ТБ"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
+msgstr "{skipped, plural, one {Не учтено # событие: нет числа для суммирования.} few {Не учтены # события: нет числа для суммирования.} many {Не учтено # событий: нет числа для суммирования.} other {Не учтено # события: нет числа для суммирования.}}"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
@@ -2046,6 +2075,11 @@ msgstr "у всех"
 msgid "All"
 msgstr "Все"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "everybody"
+msgid "All"
+msgstr "Все"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -2060,6 +2094,10 @@ msgstr "Продолжились все"
 msgid "All countries"
 msgstr "Все страны"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "All days"
+msgstr "Все дни"
+
 #: src/lib/chart-query-label.ts
 msgid "all events"
 msgstr "все события"
@@ -2068,6 +2106,14 @@ msgstr "все события"
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All events"
 msgstr "Все события"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "All hours"
+msgstr "Все часы"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "All months"
+msgstr "Все месяцы"
 
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
@@ -2092,6 +2138,10 @@ msgstr "Все часовые пояса"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "all values shown"
 msgstr "показаны все значения"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "All weeks"
+msgstr "Все недели"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Allow"
@@ -2132,6 +2182,10 @@ msgstr "Всегда светлая"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "Amount"
 msgstr "Сумма"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Amounts in {list} are added up without converting them."
+msgstr "Суммы в {list} складываются без пересчёта."
 
 #: src/components/event-cards/heroes.ts
 msgid "an {words}"
@@ -2219,6 +2273,7 @@ msgid "Antarctica"
 msgstr "Антарктида"
 
 #: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/insights/charts/cohort-value.tsx
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "Любое событие"
@@ -3540,6 +3595,10 @@ msgid "Counting visitors who declined cookies. Their id never recurs after the d
 msgstr "Посетители, отказавшиеся от cookie, учитываются. Их ID действует один день и больше не повторяется, поэтому они выглядят только как отток: показатели удержания и воронок снижаются."
 
 #: src/components/include-cookieless-toggle.tsx
+msgid "Counting visitors who declined cookies. Their id never recurs after the day it was issued, so what they do later is missing: the value per person falls."
+msgstr "Посетители, отказавшиеся от cookie, учитываются. Их ID действует один день и больше не повторяется, поэтому их дальнейшие действия теряются: показатель на человека снижается."
+
+#: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id rotates daily, so one person counts once per day."
 msgstr "Посетители, отказавшиеся от cookie, учитываются. Их ID меняется каждый день, поэтому один человек считается раз в день."
 
@@ -3764,6 +3823,11 @@ msgid "Date"
 msgstr "Дата"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Day"
+msgstr "День"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "over dates"
 msgid "Day"
 msgstr "День"
 
@@ -4768,6 +4832,11 @@ msgstr "В порядке"
 msgid "Finished"
 msgstr "Готово"
 
+#: src/pages/routegen/insights/cohort-value.ts
+msgctxt "the event that comes first"
+msgid "First"
+msgstr "Сначала"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First {mark}-visitor day"
 msgstr "Впервые {mark} посетителей за день"
@@ -4853,6 +4922,10 @@ msgstr "В моём режиме"
 #: src/pages/sign-in.tsx
 msgid "For accounts with a password. New to Pug? Sign up with an email link."
 msgstr "Для аккаунтов с паролем. Впервые в Pug? Зарегистрируйтесь по ссылке из письма."
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "For what people spend or do in total, see <0>Value per person</0>."
+msgstr "Сколько всего люди тратят и что делают, показывает отчёт <0>Показатель на человека</0>."
 
 #: src/theme/validate.ts
 msgid "foreground on a bar of {worst} is {has}; needs {needs}"
@@ -5100,6 +5173,11 @@ msgstr "Скрывать название"
 msgid "High"
 msgstr "Высокое"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "amount"
+msgid "High"
+msgstr "Больше"
+
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgctxt "contrast"
 msgid "High"
@@ -5130,6 +5208,11 @@ msgid "Hostname"
 msgstr "Имя хоста"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Hour"
+msgstr "Час"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "over dates"
 msgid "Hour"
 msgstr "Час"
 
@@ -5874,6 +5957,11 @@ msgstr "Под названием, принятым в Pug, событие то�
 msgid "Low"
 msgstr "Низкое"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "amount"
+msgid "Low"
+msgstr "Меньше"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
 msgstr "Сначала наименьшие, изменить на «сначала наибольшие»"
@@ -6068,6 +6156,11 @@ msgid "Mondays"
 msgstr "Понедельники"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Month"
+msgstr "Месяц"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "over dates"
 msgid "Month"
 msgstr "Месяц"
 
@@ -6652,6 +6745,10 @@ msgstr "Нет посетителей, подходящих под эти фил
 msgid "Nobody did it so far."
 msgstr "Пока этого никто не сделал."
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Nobody did the first event in this period"
+msgstr "За этот период первого события ни у кого не было"
+
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -6732,6 +6829,10 @@ msgstr "не в списке"
 #: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Ещё не загружено. Прокрутите до этого места и напечатайте снова."
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Not over yet"
+msgstr "Ещё идёт"
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Not seen"
@@ -6964,6 +7065,10 @@ msgstr "Один из этих виджетов удалён."
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Online now"
 msgstr "Сейчас онлайн"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Only {code}"
+msgstr "Только {code}"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
@@ -7300,6 +7405,11 @@ msgstr "Ожидает"
 msgid "People"
 msgstr "Люди"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "how many"
+msgid "People"
+msgstr "Люди"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "People in the 4 weeks before"
 msgstr "Людей за 4 недели до этого"
@@ -7312,6 +7422,26 @@ msgstr "Люди с почтой на ваших доменах"
 msgid "People see it on the sign-in button."
 msgstr "Её видят на кнопке входа."
 
+#: src/pages/routegen/insights/cohort-value.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 24 months after the start."
+msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было. Второе событие учитывается до текущего момента, но не позже чем через 24 месяца после начала."
+
+#: src/pages/routegen/insights/cohort-value.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 48 hours after the start."
+msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было. Второе событие учитывается до текущего момента, но не позже чем через 48 часов после начала."
+
+#: src/pages/routegen/insights/cohort-value.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 52 weeks after the start."
+msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было. Второе событие учитывается до текущего момента, но не позже чем через 52 недели после начала."
+
+#: src/pages/routegen/insights/cohort-value.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 90 days after the start."
+msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было. Второе событие учитывается до текущего момента, но не позже чем через 90 дней после начала."
+
+#: src/pages/routegen/insights/cohort-value.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now."
+msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было. Второе событие учитывается до текущего момента."
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who do {what} more often {then} later that day."
 msgstr "Люди, у которых есть событие {what}, позже в тот же день чаще {then}."
@@ -7319,6 +7449,10 @@ msgstr "Люди, у которых есть событие {what}, позже �
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who do {what} on their first day {then} more often."
 msgstr "Люди, у которых в первый день есть событие {what}, чаще {then}."
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "People who never did the second event count too."
+msgstr "Те, у кого второго события не было, тоже учитываются."
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who open {what} more often {then} later that day."
@@ -7424,6 +7558,18 @@ msgstr "Выберите не больше 35 дней"
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick at most 6 hours by the minute"
 msgstr "По минутам: не больше 6 часов"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick both events in {name}"
+msgstr "Выберите оба события в виджете «{name}»"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick both events to start"
+msgstr "Выберите оба события, чтобы начать"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick the property to add up"
+msgstr "Выберите свойство для суммирования"
 
 #: src/pages/routegen/goals/pick-goals.tsx
 msgid "Pick what counts"
@@ -7916,6 +8062,10 @@ msgstr "Обновить данные об использовании"
 #: src/components/event-cards/heroes.ts
 msgid "Refund failed"
 msgstr "Возврат не прошёл"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Refunds aren't taken off."
+msgstr "Возвраты не вычитаются."
 
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -8443,6 +8593,10 @@ msgid "See their traffic in Overview"
 msgstr "Посмотреть их трафик в Обзоре"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "See what people spend or do after a first event"
+msgstr "Сколько люди тратят и что делают после первого события"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "Из каких стран приходит ваш трафик"
 
@@ -8677,6 +8831,14 @@ msgstr "Поделиться дашбордом"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Доля в приложении"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Share of people"
+msgstr "Доля людей"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Share of people: {amount}"
+msgstr "Доля людей: {amount}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared"
@@ -9119,6 +9281,7 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "Обычный"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "Start"
 msgstr "Начало"
@@ -9281,6 +9444,10 @@ msgstr "Подсказки"
 msgid "Sum"
 msgstr "Сумма"
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "sum of"
+msgstr "сумма"
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Sum of {property}: {label}"
 msgstr "Сумма по свойству {property}: {label}"
@@ -9289,9 +9456,17 @@ msgstr "Сумма по свойству {property}: {label}"
 msgid "Sum of <0>{property}</0>"
 msgstr "Сумма: <0>{property}</0>"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Sum of <0>{property}</0> per person"
+msgstr "Сумма свойства <0>{property}</0> на человека"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "Сумма свойства amount по времени."
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum per person"
+msgstr "Сумма на человека"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
@@ -9458,6 +9633,10 @@ msgstr "Конец должен быть позже начала не меньш
 msgid "The end must be after the start."
 msgstr "Конец должен быть позже начала."
 
+#: src/pages/routegen/insights/cohort-value-hint.tsx
+msgid "The filters and the breakdown below look at the first event. To narrow the second one, filter its own row. With the same event in both, the first one counts too."
+msgstr "Фильтры и разбивка ниже относятся к первому событию. Чтобы уточнить второе, добавьте фильтр в его строке. Если в обеих строках одно и то же событие, первый раз тоже учитывается."
+
 #: src/lib/goal-link.ts
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Фильтры слишком длинные. Уберите часть значений или выберите более короткие."
@@ -9586,6 +9765,11 @@ msgstr "URL темы"
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Themes"
 msgstr "Темы"
+
+#: src/pages/routegen/insights/cohort-value.ts
+msgctxt "the event that comes after it"
+msgid "Then"
+msgstr "Затем"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "There are no emails to turn on or off here."
@@ -10008,6 +10192,10 @@ msgstr "Этот сервер пока не поддерживает SSO-под�
 msgid "This server doesn't support that role."
 msgstr "Этот сервер не поддерживает такую роль."
 
+#: src/hooks/use-debounced-query.ts
+msgid "This server doesn't support this kind of chart yet"
+msgstr "Этот сервер пока не поддерживает такие графики"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "This session has no recorded events"
 msgstr "В этой сессии нет записанных событий"
@@ -10105,6 +10293,14 @@ msgstr "Часовой пояс"
 msgid "Timeline"
 msgstr "Хронология"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Times per person"
+msgstr "Событий на человека"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Times per person: {amount}"
+msgstr "Событий на человека: {amount}"
+
 #: src/components/share-chart-button.tsx
 msgid "Title"
 msgstr "Название"
@@ -10120,6 +10316,10 @@ msgstr "Нужно исправить"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To look at"
 msgstr "Стоит посмотреть"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "To see one of them, filter the second event by its currency."
+msgstr "Чтобы видеть только одну, добавьте ко второму событию фильтр по валюте."
 
 #: src/lib/date-presets.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
@@ -10245,6 +10445,22 @@ msgstr "Всего событий"
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "Total profiles"
 msgstr "Всего профилей"
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Totals can fall, since a column counts only the days that are old enough for it."
+msgstr "Итоги могут снижаться: в столбце учитываются только дни, после которых прошло достаточно времени."
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Totals can fall, since a column counts only the hours that are old enough for it."
+msgstr "Итоги могут снижаться: в столбце учитываются только часы, после которых прошло достаточно времени."
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Totals can fall, since a column counts only the months that are old enough for it."
+msgstr "Итоги могут снижаться: в столбце учитываются только месяцы, после которых прошло достаточно времени."
+
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgid "Totals can fall, since a column counts only the weeks that are old enough for it."
+msgstr "Итоги могут снижаться: в столбце учитываются только недели, после которых прошло достаточно времени."
 
 #: src/components/layout/sections.ts
 msgid "Track the metrics and notes your team checks repeatedly"
@@ -10776,6 +10992,10 @@ msgstr "UTM: ключевое слово"
 msgid "Value"
 msgstr "Значение"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Value per person"
+msgstr "Показатель на человека"
+
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Verification"
 msgstr "Проверка"
@@ -11041,6 +11261,11 @@ msgstr "Среды"
 msgid "Week"
 msgstr "Неделя"
 
+#: src/pages/routegen/insights/charts/cohort-value.tsx
+msgctxt "over dates"
+msgid "Week"
+msgstr "Неделя"
+
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"
 msgstr "Недельные когорты"
@@ -11202,6 +11427,10 @@ msgstr "На платном тарифе использование сверх �
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "With a plan, usage past the free allowance is billed by tier. Rates are shown at checkout. Only an admin can subscribe."
 msgstr "На платном тарифе использование сверх бесплатного лимита оплачивается по ступеням. Ставки показаны при оформлении оплаты. Оформить подписку может только администратор."
+
+#: src/pages/routegen/insights/content.tsx
+msgid "With a sum of money, this is what others call lifetime value (LTV)."
+msgstr "Если суммировать деньги, это и есть то, что называют ценностью клиента (LTV)."
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "With auto-join off too, new people on your domains start with no organization until someone invites them."

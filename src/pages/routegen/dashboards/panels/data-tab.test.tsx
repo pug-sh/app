@@ -1,8 +1,9 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparePeriod,
@@ -12,7 +13,13 @@ import {
   DashboardTileViewMode,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  CohortMetricsBasis,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
 
@@ -426,6 +433,128 @@ describe('a tile switched to a type that takes fewer events', () => {
     pickType('Retention')
     expect(spec.patches.map(kindsOf)).toEqual([['event_0', 'event_1']])
     expect(warning).not.toHaveBeenCalled()
+  })
+})
+
+describe('a cohort metrics tile', () => {
+  const { TRENDS, COHORT_METRICS } = InsightType
+  const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+  const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
+  const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
+  const tileIn = (viewMode: DashboardTileViewMode, insightType: InsightType, events: (typeof signUp)[]) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      viewMode,
+      content: { case: 'insight', value: { spec: { insightType, events } } },
+    })
+  const asks = (patch: Partial<DashboardTile>) =>
+    specOf(patch)?.events.map(row => [row.event?.kind, row.aggregation, row.aggregationProperty])
+  const inRow = (name: string) => within(screen.getByText(name).closest('div') as HTMLElement)
+
+  it('writes nothing when it is only opened, whichever event it lacks', () => {
+    for (const events of [[signUp, amount], [signUp], [amount], []]) {
+      const spec = renderTile(tileIn(DashboardTileViewMode.TABLE, COHORT_METRICS, events))
+      expect(screen.getByText('First')).toBeTruthy()
+      expect(screen.getByText('Then')).toBeTruthy()
+      expect(spec.patches).toEqual([])
+      cleanup()
+    }
+  })
+
+  it('keeps a sum without a first event in the second row', () => {
+    renderTile(tileIn(DashboardTileViewMode.TABLE, COHORT_METRICS, [amount]))
+    expect(inRow('Then').getByText('purchase')).toBeTruthy()
+    expect(inRow('Then').getByText('amount')).toBeTruthy()
+  })
+
+  it('changes how the second event counts, and has no such choice for the first', () => {
+    const spec = renderTile(tileIn(DashboardTileViewMode.TABLE, COHORT_METRICS, [signUp, amount]))
+    expect(inRow('First').queryByText('measure')).toBeNull()
+    fireEvent.click(inRow('Then').getByText('measure'))
+    fireEvent.click(screen.getByRole('button', { name: 'Share of people' }))
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', UNIQUE_USERS, ''],
+    ])
+    expect(inRow('Then').queryByText('sum of')).toBeNull()
+  })
+
+  // The server refuses that of any other chart.
+  it('counts the second event in total, which another chart leaves behind', () => {
+    const spec = renderTile(tileIn(DashboardTileViewMode.TABLE, COHORT_METRICS, [signUp, amount]))
+    fireEvent.click(inRow('Then').getByText('measure'))
+    fireEvent.click(screen.getByRole('button', { name: 'Total events' }))
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+    expect(spec()?.cohortMetricsBasis).toBe(CohortMetricsBasis.TOTAL)
+    expect(inRow('Then').getByText('Total events')).toBeTruthy()
+
+    pickType('Trends')
+    expect(spec()?.insightType).toBe(TRENDS)
+    expect(spec()?.cohortMetricsBasis).toBe(CohortMetricsBasis.UNSPECIFIED)
+  })
+
+  it('becomes a lifetime value from the list of charts, in one write', () => {
+    const events = [{ name: 'page_view' }, { name: 'signup' }, { name: 'purchase' }]
+    const visits = { event: { kind: 'page_view' }, aggregation: TOTAL }
+    const spec = renderTile(tileIn(DashboardTileViewMode.LINE, TRENDS, [visits]))
+    // The editor has asked for them by now.
+    act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
+    pickType('Lifetime value (LTV)')
+    expect(spec.patches).toHaveLength(1)
+    expect(spec.patches[0].viewMode).toBe(DashboardTileViewMode.TABLE)
+    expect(spec()?.insightType).toBe(COHORT_METRICS)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', SUM, 'amount'],
+    ])
+    getDefaultStore().set(filterSchemaAtom, null)
+  })
+
+  it('is written as a table, the only view it has, when a number becomes one', () => {
+    const spec = renderTile(tileIn(DashboardTileViewMode.KPI, TRENDS, [amount, signUp]))
+    pickType('Cohort metrics')
+    expect(spec.patches).toHaveLength(1)
+    expect(spec.patches[0].viewMode).toBe(DashboardTileViewMode.TABLE)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', SUM, 'amount'],
+    ])
+  })
+
+  it("leaves a trend's formula and hidden events behind", () => {
+    const events = [signUp, amount].map(row => ({ ...row, hidden: true }))
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: { spec: { insightType: TRENDS, events, formulas: [{ expression: 'B / A' }] } },
+        },
+      }),
+    )
+    expect(screen.getAllByRole('button', { name: 'Hide from the chart' })).toHaveLength(2)
+    pickType('Cohort metrics')
+    expect(screen.queryByRole('button', { name: 'Hide from the chart' })).toBeNull()
+    expect(spec()?.formulas).toEqual([])
+    expect(spec()?.events.map(({ hidden }) => hidden)).toEqual([false, false])
+  })
+
+  it("leaves a trend's table a table", () => {
+    const spec = renderTile(tileIn(DashboardTileViewMode.TABLE, TRENDS, [signUp]))
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec.patches).toHaveLength(1)
+    expect(spec.patches[0].viewMode).toBeUndefined()
+  })
+
+  it('says who starts when, and what the visitors it can count are missing', () => {
+    renderTile(tileIn(DashboardTileViewMode.TABLE, COHORT_METRICS, [signUp, amount]))
+    expect(screen.getByText(/^People start when they do the first event/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cookieless excluded' }))
+    expect(screen.getByRole('button', { name: 'Cookieless counted' }).title).toContain('what they do later is missing')
   })
 })
 

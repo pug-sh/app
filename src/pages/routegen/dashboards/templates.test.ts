@@ -2,6 +2,9 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { validator } from '@/network/validator'
 import { buildTemplateContext, TILE_TEMPLATES } from './templates'
 
 const schemaWith = (...events: [string, number][]) =>
@@ -9,6 +12,30 @@ const schemaWith = (...events: [string, number][]) =>
 
 const offered = (ctx: ReturnType<typeof buildTemplateContext>) =>
   TILE_TEMPLATES.filter(template => template.isAvailable?.(ctx) ?? true).map(template => template.id)
+
+describe('the lifetime value tile', () => {
+  it('is offered next to Revenue, and like it only to a project with payments', () => {
+    expect(offered(buildTemplateContext(schemaWith(['signup', 10], ['order_paid', 5])))).not.toContain('lifetime-value')
+    const ids = offered(buildTemplateContext(schemaWith(['signup', 10], ['purchase', 5])))
+    expect(ids[ids.indexOf('revenue') + 1]).toBe('lifetime-value')
+  })
+
+  it('has what people spend after they sign up, in a table', () => {
+    const ctx = buildTemplateContext(schemaWith(['page_view', 90], ['signup', 10], ['purchase', 5]))
+    const tile = TILE_TEMPLATES.find(({ id }) => id === 'lifetime-value')?.build(ctx)
+    expect(tile).toMatchObject({ displayName: 'Lifetime value (LTV)', viewMode: DashboardTileViewMode.TABLE })
+    const spec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+    if (!spec) throw new Error('no chart')
+    expect(spec).toMatchObject({
+      insightType: InsightType.COHORT_METRICS,
+      events: [
+        { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
+        { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+      ],
+    })
+    expect(validator.validate(InsightQuerySpecSchema, spec).kind).toBe('valid')
+  })
+})
 
 describe('crawler tile templates', () => {
   it('are offered only to a project that reports crawler requests', () => {

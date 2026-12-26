@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, isFieldSet } from '@bufbuild/protobuf'
 import { DurationSchema } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import {
@@ -6,8 +6,14 @@ import {
   DashboardTileSchema,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  CohortMetricsBasis,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
+import { validator } from '@/network/validator'
 import { DEFAULT_USER_FLOW_CONFIG } from '../insights/user-flow'
 import { buildInsightSpec, getInsightEditorDefaults } from './query'
 
@@ -144,5 +150,69 @@ describe('buildInsightSpec formulas', () => {
     expect(hidden(spec(InsightType.TRENDS, ' '))).toEqual([false, false])
     expect(spec(InsightType.FUNNEL, 'B / A').formulas).toEqual([])
     expect(hidden(spec(InsightType.FUNNEL, 'B / A'))).toEqual([false, false])
+  })
+})
+
+describe('buildInsightSpec cohort metrics', () => {
+  const build = (more: { insightType?: InsightType; inTotal?: boolean } = {}) =>
+    buildInsightSpec({
+      insightType: more.insightType ?? InsightType.COHORT_METRICS,
+      validEntries: [
+        createEntry('signup'),
+        createEntry('purchase', {
+          aggregation: AggregationType.SUM,
+          aggregationProperty: 'amount',
+          inTotal: more.inTotal,
+        }),
+      ],
+      formulas: [{ expression: 'B / A', name: '' }],
+      propFilters: [],
+      breakdowns: ['plan'],
+      userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      includeCookieless: false,
+      includeBots: false,
+      breakdownLimit: 0,
+      conversionWindow: create(DurationSchema, { seconds: 3600n }),
+      savedGroups: undefined,
+    })
+  const built = build()
+  const openedOn = (spec: typeof built) =>
+    getInsightEditorDefaults(create(DashboardTileSchema, { content: { case: 'insight', value: { spec } } }))
+
+  it('counts the first event and adds up the second, as the server asks', () => {
+    expect(built.events.map(entry => [entry.event?.kind, entry.aggregation, entry.aggregationProperty])).toEqual([
+      ['signup', AggregationType.TOTAL, ''],
+      ['purchase', AggregationType.SUM, 'amount'],
+    ])
+    expect(built.breakdowns.map(({ property }) => property)).toEqual(['plan'])
+    expect(validator.validate(InsightQuerySpecSchema, built).kind).toBe('valid')
+  })
+
+  // A kind the editor doesn't know opens as a trend, and the next edit saves it as one.
+  it('opens in the editor as it was saved', () => {
+    const { insightType, eventEntries, breakdowns } = openedOn(built)
+    expect(insightType).toBe(InsightType.COHORT_METRICS)
+    expect(eventEntries.map(entry => [entry.kind, entry.aggregation, entry.aggregationProperty])).toEqual([
+      ['signup', AggregationType.TOTAL, ''],
+      ['purchase', AggregationType.SUM, 'amount'],
+    ])
+    expect(breakdowns).toEqual(['plan'])
+  })
+
+  it('keeps in the chart that its numbers are in total, and opens with that', () => {
+    const inTotal = build({ inTotal: true })
+    expect([built, inTotal].map(({ cohortMetricsBasis }) => cohortMetricsBasis)).toEqual([
+      CohortMetricsBasis.UNSPECIFIED,
+      CohortMetricsBasis.TOTAL,
+    ])
+    expect(validator.validate(InsightQuerySpecSchema, inTotal).kind).toBe('valid')
+    expect(openedOn(inTotal).eventEntries.map(entry => !!entry.inTotal)).toEqual([false, true])
+    expect(openedOn(built).eventEntries.map(entry => !!entry.inTotal)).toEqual([false, false])
+  })
+
+  // The server refuses it there.
+  it('leaves that out of any other chart', () => {
+    const trends = build({ insightType: InsightType.TRENDS, inTotal: true })
+    expect(isFieldSet(trends, InsightQuerySpecSchema.field.cohortMetricsBasis)).toBe(false)
   })
 })

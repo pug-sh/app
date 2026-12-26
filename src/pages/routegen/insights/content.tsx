@@ -5,7 +5,9 @@ import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
+  type CohortMetricsResult,
   type Granularity,
+  type InsightQuerySpec,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
@@ -27,6 +29,7 @@ import {
   type ChartBand,
   type ChartComparison,
   type ChartPoint,
+  CohortMetrics,
   DataTable,
   FunnelBreakdownView,
   FunnelChart,
@@ -131,6 +134,11 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLabels,
   retentionCohorts,
   funnelSeriesData,
+  isCohortMetrics = false,
+  cohortMetricsLacks,
+  cohortMetricsResult,
+  resultSpec,
+  onCurrency,
   userFlowResult,
   userFlowProperty,
   hideLegend,
@@ -194,6 +202,14 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
   funnelSeriesData: FunnelSeriesData[]
+  isCohortMetrics?: boolean
+  // What keeps cohort metrics from being asked (see cohortMetricsMissing).
+  cohortMetricsLacks?: 'events' | 'property'
+  cohortMetricsResult?: CohortMetricsResult
+  // What the answer was asked with, for the words of the cohort metrics table.
+  resultSpec?: InsightQuerySpec
+  // Adds up one currency alone, where a person can change the chart.
+  onCurrency?: (code: string) => void
   userFlowResult?: UserFlowResult
   userFlowProperty?: string
   // Hides the shared series-summary legend. The traffic-analytics
@@ -296,6 +312,7 @@ export const InsightsContent = memo(function InsightsContent({
     // exists, so the loading branch must not reintroduce the sentence that fix removed.
     if (showUserFlow) return compact ? t`Loading flow` : t`Adjust the query above to explore transitions`
     if (isTopK) return t`Loading ranking`
+    if (isCohortMetrics) return t`Pick both events to start`
     if (!compact) return t`Pick an event above to start`
     return awaitingEvent ? t`Pick an event to start` : t`Loading chart`
   }
@@ -313,6 +330,14 @@ export const InsightsContent = memo(function InsightsContent({
         <Trans>No data yet</Trans>
       </p>
       <p className="text-xs">{emptyStateHint()}</p>
+    </div>
+  )
+
+  // Why a chart can't be asked or drawn, in the place of the chart.
+  const renderReason = (reason: string) => (
+    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+      <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm">{reason}</p>
     </div>
   )
 
@@ -342,6 +367,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
+    if (isCohortMetrics) return t`Nobody did the first event in this period`
     if (emptyQualifier === 'both') {
       return showUserFlow
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
@@ -527,14 +553,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderTopKContent = () => {
-    if (topKIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{topKIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (topKIncompleteReason) return renderReason(topKIncompleteReason)
     if (topKRows.length > 0) {
       return (
         <TopKList
@@ -553,14 +572,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderMapContent = () => {
-    if (mapIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{mapIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (mapIncompleteReason) return renderReason(mapIncompleteReason)
     const countries = countryCountsFromTopKRows(topKRows)
     const map = (
       <CountryMap
@@ -621,6 +633,22 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const renderCohortMetrics = () => {
+    if (cohortMetricsLacks === 'property') return renderReason(t`Pick the property to add up`)
+    if (cohortMetricsLacks || !cohortMetricsResult) return renderLoadingEmptyState()
+    if (cohortMetricsResult.series.length === 0) return renderNoEvents()
+    return (
+      <CohortMetrics
+        result={cohortMetricsResult}
+        spec={resultSpec}
+        granularity={granularity}
+        timeZone={timeZone}
+        compact={compact}
+        onCurrency={onCurrency}
+      />
+    )
+  }
+
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
   if (limitReason) {
@@ -652,16 +680,7 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  if (unknownResultCase) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">
-          <Trans>Unsupported result type</Trans>
-        </p>
-      </div>
-    )
-  }
+  if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
   if ((resultCase === 'retention' || resultCase === 'funnel') && resultSeriesCount === 0) return renderNoEvents()
 
@@ -669,17 +688,9 @@ export const InsightsContent = memo(function InsightsContent({
   if (isMap) return renderMapContent()
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
+  if (isCohortMetrics) return renderCohortMetrics()
   if (!isTrends) return renderFunnelContent()
-  if (hasIncompleteNumericAggregation) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">
-          <Trans>Select a numeric property to run this aggregation</Trans>
-        </p>
-      </div>
-    )
-  }
+  if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0) {

@@ -29,6 +29,7 @@ const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
+  InsightType.COHORT_METRICS,
   InsightType.USER_FLOW,
   InsightType.TOP_K,
   InsightType.MAP,
@@ -164,6 +165,7 @@ const parseEventFilterEntry = (value: unknown, anyEvent: boolean): EventFilterEn
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
     hidden: v.hidden === true,
+    inTotal: v.inTotal === true,
   })
 }
 
@@ -400,10 +402,16 @@ export const filterQuerySearch = (
   }
 
   const formulas = writtenFormulas(opts.formulas ?? [])
-  // Without a formula, no event is hidden.
+  // Without a formula no event is hidden, and only cohort metrics count one in total.
   setJSONParam(
     EVENT_FILTERS_PARAM,
-    eventFilters.map(entry => serializeEntry(formulas.length > 0 ? entry : { ...entry, hidden: false })),
+    eventFilters.map(entry =>
+      serializeEntry({
+        ...entry,
+        hidden: formulas.length > 0 && entry.hidden,
+        inTotal: opts.insightType === InsightType.COHORT_METRICS && entry.inTotal,
+      }),
+    ),
   )
   setJSONParam(FORMULAS_PARAM, formulas)
   setJSONParam(PROP_FILTERS_PARAM, propFilters)

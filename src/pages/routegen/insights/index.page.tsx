@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { BarChart3, CircleHelp, Clock, Loader2, TrendingUp } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -13,7 +13,6 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
-  AggregationType,
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
@@ -67,6 +66,8 @@ import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
 import { PartLinksProvider } from './charts/part-links'
+import { cohortMetricsMissing, cohortMetricsRowNames, onlyCurrency } from './cohort-metrics'
+import { CohortMetricsHint } from './cohort-metrics-hint'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -77,16 +78,15 @@ import {
   getPageDescription,
   granularities,
   INSIGHT_TYPE_VALUES,
-  insightTypes,
   isIncompleteNumericAggregation,
-  NUMERIC_AGGREGATIONS,
   type ViewMode,
   viewDrawsNotes,
   viewModes,
 } from './constants'
 import { InsightsContent } from './content'
-import { InsightsRowAggregationControls } from './controls'
+import { InsightsRowAggregationControls, InsightTypeChip } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
+import { basisOf, lifetimeValueRows, rowMeasure, rowsFor } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -121,20 +121,6 @@ const getInitialGranularity = (initialGranularity: Granularity | undefined) => {
     return initialGranularity
   }
   return Granularity.DAY
-}
-
-const getAggregationProperty = ({
-  insightType,
-  aggregation,
-  aggregationProperty,
-}: {
-  insightType: InsightType
-  aggregation: AggregationType | undefined
-  aggregationProperty: string | undefined
-}) => {
-  if (insightType !== InsightType.TRENDS) return ''
-  if (!NUMERIC_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL)) return ''
-  return aggregationProperty ?? ''
 }
 
 const Insights = () => {
@@ -196,13 +182,16 @@ const Insights = () => {
   }, [])
 
   const isUserFlow = insightType === InsightType.USER_FLOW
+  const isCohortMetrics = insightType === InsightType.COHORT_METRICS
 
-  // User flow narrows the property schema by its scope event, if it has one; every other insight
-  // type narrows by the events in its rows.
-  const schemaEventKinds = () => {
+  // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
+  const chartEventKinds = () => {
     if (!isUserFlow) return eventFilters.entries.map(e => e.kind)
     return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
   }
+  // They narrow the property schema too, but for the second event of cohort metrics: their filters and breakdown choose
+  // people by the first.
+  const schemaEventKinds = () => (isCohortMetrics ? chartEventKinds().slice(0, 1) : chartEventKinds())
 
   // Keep range and granularity backend-valid: cap a range too wide for any granularity to the
   // supported max, then bump a too-fine granularity (e.g. Hour over 30 days) to the finest that
@@ -217,17 +206,22 @@ const Insights = () => {
   const store = useStore()
   const { filtersAtom, reset: resetFilters } = eventFilters
 
-  // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (funnel = 20, retention = 2, top-k and map = 1), or opening a link with more. See eventEntryCap.
-  useEffect(() => {
-    const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
+  // Fit the event rows to the insight type, when it is switched and when a link opens: see rowsFor. Before the paint, or
+  // the rows of the last one would show for a moment.
+  useLayoutEffect(() => {
     const entries = store.get(filtersAtom)
-    if (entries.length <= cap) return
-    resetFilters(entries.slice(0, cap))
-    const notice = eventCapNotice(insightType)
+    const rows = rowsFor(insightType, entries)
+    if (rows === entries) return
+    resetFilters(rows)
+    // A row without an event goes without a word.
+    const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(insightType)
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
+
+  const fillInLifetimeValue = () => {
+    setInsightType(InsightType.COHORT_METRICS)
+    resetFilters(lifetimeValueRows(insightType, eventFilters.entries, schema?.events ?? []))
+  }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
@@ -245,16 +239,16 @@ const Insights = () => {
   const isRetention = insightType === InsightType.RETENTION
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
-  const isTimeSeriesInsight = isTrends || isRetention
+  const isTimeSeriesInsight = isTrends || isRetention || isCohortMetrics
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
-  const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
+  const stickyClassName = isRetention || isCohortMetrics ? 'relative z-auto' : 'sticky top-0 z-10'
   const maxEvents = eventEntryCap(insightType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
 
   useEffect(() => {
-    writeFilterQueryParams(eventFilters.entries, propFilters, {
+    writeFilterQueryParams(validEntries, propFilters, {
       insightType,
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
@@ -267,7 +261,7 @@ const Insights = () => {
     })
     writeIncludeBotsParam(includeBots)
   }, [
-    eventFilters.entries,
+    validEntries,
     formulas.formulas,
     isTrends,
     propFilters,
@@ -304,6 +298,7 @@ const Insights = () => {
     if (isUserFlow) return userFlowReady
     if (isTopK) return !topKIncomplete
     if (isMap) return !mapIncomplete
+    if (isCohortMetrics) return !cohortMetricsLacks
     return validEntries.length > 0 && !hasIncompleteNumericAggregation
   }
 
@@ -340,21 +335,14 @@ const Insights = () => {
                 kind: entry.kind,
                 filters: toProtoFilters(entry.filters),
               },
-              aggregation:
-                insightType === InsightType.TRENDS
-                  ? (entry.aggregation ?? AggregationType.TOTAL)
-                  : AggregationType.TOTAL,
-              aggregationProperty: getAggregationProperty({
-                insightType,
-                aggregation: entry.aggregation,
-                aggregationProperty: entry.aggregationProperty,
-              }),
+              ...rowMeasure(insightType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: isUserFlow ? [] : breakdowns.map(property => ({ property })),
         breakdownLimit: isUserFlow || breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        cohortMetricsBasis: basisOf(insightType, validEntries),
         includeCookieless,
       }
     }
@@ -376,6 +364,7 @@ const Insights = () => {
   ])
 
   const askedSpec = useMemo(() => create(InsightQuerySpecSchema, spec), [spec])
+  const cohortMetricsLacks = cohortMetricsMissing(askedSpec)
   // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
   // than the controls add.
   const limitReason = useMemo(() => {
@@ -456,10 +445,16 @@ const Insights = () => {
     result.case !== 'trends' &&
     result.case !== 'funnel' &&
     result.case !== 'retention' &&
+    result.case !== 'cohortMetrics' &&
     result.case !== 'userFlow' &&
     result.case !== 'topK'
   let resultSeriesCount = 0
-  if (result.case === 'trends' || result.case === 'funnel' || result.case === 'retention') {
+  if (
+    result.case === 'trends' ||
+    result.case === 'funnel' ||
+    result.case === 'retention' ||
+    result.case === 'cohortMetrics'
+  ) {
     resultSeriesCount = result.value.series.length
   }
 
@@ -561,6 +556,14 @@ const Insights = () => {
   )
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
 
+  const showCurrency = useCallback(
+    (code: string) => {
+      const [first, second] = store.get(filtersAtom)
+      resetFilters([first, onlyCurrency(second, code)])
+    },
+    [store, filtersAtom, resetFilters],
+  )
+
   // Render helpers.
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
@@ -580,11 +583,12 @@ const Insights = () => {
 
   const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
-    if (!isTrends) return undefined
+    if (!isTrends && !isCohortMetrics) return undefined
 
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls
+          insightType={insightType}
           entry={entry}
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
@@ -606,10 +610,12 @@ const Insights = () => {
     eventFilters.setAggregationProperty,
     eventFilters.setHidden,
     hasFormulas,
+    insightType,
     isTrends,
+    isCohortMetrics,
   ])
 
-  const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
+  const chartTitle = shareCardTitle({ insightType, eventKinds: chartEventKinds(), topK })
   // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
   const tileSpec = () =>
     buildInsightSpec({
@@ -671,7 +677,7 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
+          <InsightTypeChip value={insightType} onChange={setInsightType} onLifetimeValue={fillInLifetimeValue} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
@@ -725,7 +731,8 @@ const Insights = () => {
                 events={schema?.events}
                 schema={schema}
                 schemaError={schemaError}
-                showLetters={!isTopK && !isMap}
+                showLetters={!isTopK && !isMap && !isCohortMetrics}
+                rowNames={isCohortMetrics ? cohortMetricsRowNames() : undefined}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
@@ -748,10 +755,22 @@ const Insights = () => {
                     </TooltipContent>
                   </Tooltip>
                   <span>
-                    <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
+                    <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>{' '}
+                    <Trans>
+                      For what people spend or do in total, see{' '}
+                      <button
+                        type="button"
+                        onClick={() => setInsightType(InsightType.COHORT_METRICS)}
+                        className="text-link underline-offset-4 hover:underline"
+                      >
+                        Cohort metrics
+                      </button>
+                      .
+                    </Trans>
                   </span>
                 </div>
               )}
+              {isCohortMetrics && <CohortMetricsHint granularity={granularity} />}
               {(isTopK || isMap) && (
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Tooltip>
@@ -794,6 +813,7 @@ const Insights = () => {
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}
               personBased={cookielessPersonBased}
+              isCohortMetrics={isCohortMetrics}
               onChange={setIncludeCookieless}
             />
           )}
@@ -824,7 +844,7 @@ const Insights = () => {
 
       {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
           object, so it sits on the card surface rather than flush on the canvas. */}
-      <div className={cn('relative rounded-lg p-4', TILE_SURFACE)}>
+      <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
         {loading && !pending && (
           <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
         )}
@@ -868,6 +888,11 @@ const Insights = () => {
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}
                 funnelSeriesData={funnelSeriesData}
+                isCohortMetrics={isCohortMetrics}
+                cohortMetricsLacks={cohortMetricsLacks}
+                cohortMetricsResult={result.case === 'cohortMetrics' ? result.value : undefined}
+                resultSpec={resultSpec}
+                onCurrency={showCurrency}
                 userFlowResult={userFlowResult}
                 userFlowProperty={userFlowNodeProperty(userFlowConfig)}
                 isMap={isMap}
