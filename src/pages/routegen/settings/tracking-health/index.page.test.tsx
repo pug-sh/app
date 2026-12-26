@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatDateTime } from '@/lib/timestamp'
 import { translatePage } from '@/test/page-translator'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import {
@@ -28,10 +29,12 @@ import {
   fewAhead,
   manyAhead,
   NOW,
+  namesCheck,
   noEvents,
   noneToJudge,
   oldSdk,
   oneEmail,
+  otherNames,
   stopped,
   stoppedCheck,
 } from '@/test/tracking-health'
@@ -61,9 +64,10 @@ const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 const SDK = 'Browser SDK version'
 const EMAILS = 'Email addresses in events'
 const TIMES = 'Event times'
+const NAMES = 'Event and property names'
 const STOPPED = 'Events that stopped'
 const BEFORE = 'Events from before this project'
-const TITLES = [SDK, EMAILS, TIMES, STOPPED, BEFORE]
+const TITLES = [SDK, EMAILS, TIMES, NAMES, STOPPED, BEFORE]
 
 const FAILED = "Couldn't check this project's events."
 const FAILED_AGAIN = "Couldn't check again, so these are the last results."
@@ -143,7 +147,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Tracking health: asking', () => {
-  // The server runs its checks in turn, 12 seconds each at most, and the transport gives up after a minute.
+  // The server runs its six checks in turn, 9 seconds each at most, and the transport gives up after a minute.
   it('asks once when it opens, for the project on screen, and waits longer than the server may take', () => {
     mount()
 
@@ -378,6 +382,7 @@ describe('Tracking health: what it found', () => {
     [SDK, 'To fix', oldSdk],
     [EMAILS, 'To look at', oneEmail],
     [TIMES, 'Note', fewAhead],
+    [NAMES, 'Note', otherNames],
     [STOPPED, 'To look at', stopped],
     [STOPPED, "Can't tell yet", noneToJudge],
     [BEFORE, 'Fine'],
@@ -523,6 +528,94 @@ describe('Tracking health: email addresses', () => {
   })
 })
 
+describe('Tracking health: other names than Pug has', () => {
+  const INSTEAD = "Send Pug's name instead."
+  const DROP =
+    "Pug's name comes as often from the same visitors, so this is probably the same action twice. If it is, stop sending the other one."
+  const LOOK = "Look first, since Pug's name comes too."
+  const VIEWS = 'Pug counts arrivals, pages and where visitors come from by page_view and screen_view alone.'
+  const other = (eventKind: string, wellKnownEventKind: string, wellKnownEventCount = 0n, duplicate = false) => ({
+    eventKind,
+    wellKnownEventKind,
+    eventCount: 9n,
+    wellKnownEventCount,
+    duplicate,
+    lastEventTime: at('2026-12-15T10:00:00Z'),
+  })
+  const property = { eventKind: 'screen_view', name: 'Name', wellKnownName: 'name' }
+  const text = () => row(NAMES).textContent
+  // Each row of the table under its headings, a group's advice as a row of one.
+  const rows = () =>
+    within(row(NAMES))
+      .getAllByRole('row')
+      .slice(1)
+      .map(tr => cells(tr, 'th, td').map(cell => (cell.querySelector('.inline-grid > span') ?? cell).textContent))
+
+  it('lists them under what to do about them', async () => {
+    await open(otherNames)
+
+    expect(heads(NAMES)).toEqual(['You send', "Pug's name", 'Last seen'])
+    expect(rows()).toEqual([
+      [INSTEAD],
+      ['Sign-Up', 'signup', '3d ago'],
+      ['ProductID on add_to_cart', 'productId', '7d ago'],
+      [DROP],
+      ['pageview', 'page_view', '2h ago'],
+      [expect.stringContaining(LOOK)],
+      ['order_completed', 'purchase', '1d ago'],
+    ])
+  })
+
+  it('says what a new name costs, and where all of them are', async () => {
+    await open(namesCheck([other('sign_up', 'signup')]))
+
+    expect(rows()).toEqual([[INSTEAD], ['sign_up', 'signup', '7d ago']])
+    expect(text()).toContain(
+      "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too.",
+    )
+    expectDocs(NAMES, "All of Pug's names", 'https://docs.pug.sh/reference/well-known-events/')
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', async () => {
+    speak('zh')
+    await open(namesCheck([other('sign_up', 'signup')]))
+
+    expect(row('事件和属性名称').textContent).toContain('从此列表中消失。Pug 使用的所有名称')
+  })
+
+  it.each<[name: string, check: Check, says: boolean]>([
+    ['a page view', namesCheck([other('pageview', 'page_view', 9n, true)]), true],
+    ['a screen view', namesCheck([other('sign_up', 'signup'), other('screenview', 'screen_view')]), true],
+    ['another event', namesCheck([other('sign_up', 'signup')]), false],
+    ["a screen view's property", namesCheck([], [property]), false],
+  ])('says what goes by views alone, for %s: %s', async (_, check, says) => {
+    await open(check)
+
+    expect(text()?.includes(VIEWS)).toBe(says)
+  })
+
+  it("keeps the names out of a page translator's reach", async () => {
+    await open(namesCheck([other('screenview', 'screen_view')], [property]))
+
+    const names = [...row(NAMES).querySelectorAll('[translate="no"]')].map(name => name.textContent)
+    expect(names).toEqual(['screenview', 'screen_view', 'Name', 'screen_view', 'name', 'page_view', 'screen_view'])
+  })
+
+  it('says when there may be more', async () => {
+    await open(namesCheck(Array.from({ length: 20 }, (_, i) => other(`page${'_'.repeat(i + 2)}view`, 'page_view'))))
+
+    expect(rows()).toHaveLength(21)
+    expect(text()).toContain('There may be more.')
+  })
+
+  it('has no table when all go by the names Pug has', async () => {
+    await open()
+
+    expect(within(row(NAMES)).queryByRole('table')).toBeNull()
+    expect(text()).toContain('Everything you send that Pug has a name for goes by that name.')
+  })
+})
+
 describe('Tracking health: events that stopped', () => {
   const event = (eventKind: string, autoCaptured = false) => ({
     eventKind,
@@ -616,6 +709,18 @@ describe('Tracking health: its text', () => {
   const site = { kind: URL, addressCount: 9n }
   const lastRelease = { hostname: 'shop.example.com', releaseTime: at('2026-12-15T09:40:00Z') }
   const manyStopped = stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n, autoCaptured: true, lastRelease }], 21n)
+  const signups = Array.from({ length: 18 }, (_, i) => `sign${'_'.repeat(i + 1)}up`)
+  const manyNames = namesCheck(
+    ['pageview', 'order_completed', ...signups].map((eventKind, i) => ({
+      eventKind,
+      wellKnownEventKind: ['page_view', 'purchase'][i] ?? 'signup',
+      eventCount: 9n,
+      wellKnownEventCount: i < 2 ? 9n : 0n,
+      duplicate: i === 0,
+      lastEventTime: at('2026-12-15T10:00:00Z'),
+    })),
+    [{ eventKind: 'add_to_cart', name: 'ProductID', wellKnownName: 'productId' }],
+  )
 
   it('is marked while the first checks run', () => {
     speakTestLanguage()
@@ -629,7 +734,7 @@ describe('Tracking health: its text', () => {
   it.each<[name: string, checks: Check[], title: string]>([
     ['nothing found', [], 'Nothing to fix'],
     ['problems', [oldSdk, emailCheck(WARN, ...everyPlace, site), badDay, manyStopped], '3 things to fix'],
-    ['notes', [oneEmail, manyAhead, noneToJudge, beforeCheck(2n)], '2 things to look at'],
+    ['notes', [oneEmail, manyAhead, manyNames, noneToJudge, beforeCheck(2n)], '2 things to look at'],
     ['a check that failed', [failed(TrackingCheckKind.CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check'],
     ['no events', [noEvents, beforeCheck(2n)], 'No events in the last 30 days'],
   ])('is marked with %s', async (_, checks, title) => {

@@ -188,10 +188,16 @@ describe('the chart of a list about an event', () => {
 })
 
 it.each([
-  { name: 'about any event', params: [param('ef', [{ kind: '', filters: [] }])] },
-  { name: 'that takes in people without a profile', params: [param('pf', [notPro])] },
-])("isn't there for a list $name", async ({ params }) => {
-  await open(params)
+  { name: 'a list', params: [] },
+  { name: 'a list about an event', params: [param('ef', [purchases])] },
+])('charts $name that takes in people without a profile', async ({ params }) => {
+  await open([...params, param('pf', [notPro])])
+  const same = { property: 'plan', source: PropertySource.PROFILE, operator: FilterOperator.NOT_EQUALS, value: 'pro' }
+  expect(chart().spec.filterGroups).toMatchObject([{ filters: [same] }])
+})
+
+it("isn't there for a list about any event", async () => {
+  await open([param('ef', [{ kind: '', filters: [] }])])
   expect(list).toHaveBeenCalled()
   expect(screen.queryByText('Open in Insights')).toBeNull()
 })

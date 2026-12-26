@@ -187,7 +187,7 @@ export enum AlertKind {
   TRAFFIC_SOURCE = 2,
 
   /**
-   * Something stood out in the project's last week. Sent on Monday.
+   * Something stood out in the project's last week. Usually sent on Monday.
    *
    * @generated from enum value: ALERT_KIND_WEEK_SUMMARY = 3;
    */

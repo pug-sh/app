@@ -404,8 +404,8 @@ export const useDashboardEditor = ({
     if (fresh) onDiscardFresh?.()
   }, [exitEditMode, fresh, onDiscardFresh])
 
-  // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is the list's
-  // copy, about to be read again.
+  // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is a copy, about
+  // to be read again.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
     if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
     return dashboardVersion(dashboard) > dashboardVersion(storedDraft.viewSnapshot) ? 'conflict' : 'resume'

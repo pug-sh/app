@@ -1,0 +1,191 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+  QueryResponseSchema,
+  TopKQuery_Dimension,
+  UserFlowQuery_NodeKind,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+
+const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 400 }),
+}))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query, getFilterSchema }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
+})
+
+vi.mock('@/analytics/pug', () => ({
+  trackEvent: vi.fn(),
+  trackFeature: vi.fn(),
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  initAnalytics: vi.fn(),
+  analyticsEnabled: false,
+}))
+
+const Insights = (await import('./index.page')).default
+const { DataTab } = await import('../dashboards/panels/data-tab')
+const { insightsSearchFromSpec } = await import('@/lib/insights-link')
+
+const { TRENDS, TOP_K, MAP, USER_FLOW } = InsightType
+const { SUM } = AggregationType
+const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
+
+beforeEach(() => {
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, {}))
+  // Events carry a browser and an amount. A plan and seats are only known of people.
+  getFilterSchema.mockReset().mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, {
+      events: [{ name: 'purchase' }],
+      autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
+      customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+      profilePropertyKeys: [
+        { name: 'plan', valueType: PropertyValueType.STRING },
+        { name: 'seats', valueType: PropertyValueType.INTEGER },
+      ],
+    }),
+  )
+})
+
+// The two places a chart is put together in, opened on a saved one. Each returns what the chart asks for by now.
+const openOnThePage = (spec: InsightQuerySpec) => {
+  window.history.replaceState(null, '', `/insights?${insightsSearchFromSpec(spec, WEEK, Granularity.DAY)}`)
+  render(<Insights />)
+  return (): InsightQuerySpec => query.mock.lastCall?.[0].spec
+}
+
+const openInATile = (spec: InsightQuerySpec) => {
+  let saved = spec
+  render(
+    <DataTab
+      tile={create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })}
+      onPatch={({ content }) => {
+        if (content?.case === 'insight' && content.value.spec) saved = content.value.spec
+      }}
+    />,
+  )
+  return () => saved
+}
+
+const openList = (text: string) => fireEvent.click(screen.getByText(text).closest('button') as HTMLElement)
+const offered = () =>
+  screen.queryAllByRole('option').map(option => option.querySelector('[translate="no"]')?.textContent)
+
+// Every list of properties but a filter's, each on a chart that uses one of a person's.
+const LISTS: {
+  list: string
+  spec: MessageInitShape<typeof InsightQuerySpecSchema>
+  uses: (spec: InsightQuerySpec) => string | undefined
+  opener: string
+  offers: string[]
+}[] = [
+  {
+    list: 'a split',
+    spec: { insightType: TRENDS, events: [{ event: { kind: 'purchase' } }], breakdowns: [{ property: 'plan' }] },
+    uses: spec => spec.breakdowns.at(-1)?.property,
+    opener: 'Breakdown',
+    offers: ['$browser', 'amount'],
+  },
+  {
+    list: "an event's number",
+    spec: {
+      insightType: TRENDS,
+      events: [{ event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'seats' }],
+    },
+    uses: spec => spec.events[0].aggregationProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: 'a ranking',
+    spec: { insightType: TOP_K, topK: { dimension: TopKQuery_Dimension.PROPERTY, property: 'plan' } },
+    uses: spec => spec.topK?.property,
+    opener: 'plan',
+    offers: ['$browser', 'amount'],
+  },
+  {
+    list: "a ranking's number",
+    spec: {
+      insightType: TOP_K,
+      topK: { dimension: TopKQuery_Dimension.EVENT_KIND, metric: SUM, metricProperty: 'seats' },
+    },
+    uses: spec => spec.topK?.metricProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: "a map's number",
+    spec: { insightType: MAP, map: { metric: SUM, metricProperty: 'seats' } },
+    uses: spec => spec.map?.metricProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: "a user flow's step",
+    spec: { insightType: USER_FLOW, userFlow: { nodeKind: UserFlowQuery_NodeKind.PROPERTY, nodeProperty: 'plan' } },
+    uses: spec => spec.userFlow?.nodeProperty,
+    opener: 'plan',
+    offers: ['$browser', 'amount'],
+  },
+]
+
+describe.each([
+  { place: 'on the Insights page', open: openOnThePage },
+  { place: "in a dashboard's tile", open: openInATile },
+])('picking a property $place', ({ open }) => {
+  // The server is sent only a name, and looks for it on the events.
+  it.each(LISTS)("offers none of a person's for $list", async ({ spec, opener, offers }) => {
+    open(create(InsightQuerySpecSchema, spec))
+    openList(opener)
+    await waitFor(() => expect(offered()).toEqual(offers))
+  })
+
+  it.each(LISTS)('keeps the one saved for $list until another is picked', async ({ spec, uses, opener }) => {
+    const saved = create(InsightQuerySpecSchema, spec)
+    const name = uses(saved) as string
+    const asked = open(saved)
+    await waitFor(() => expect(uses(asked())).toBe(name))
+    expect(screen.getByText(name)).toBeTruthy()
+
+    openList(opener)
+    fireEvent.click(await screen.findByRole('option', { name: /^amount/ }))
+    await waitFor(() => expect(uses(asked())).toBe('amount'))
+  })
+})
+
+it("offers a person's properties for a filter, on an event as on the whole chart", async () => {
+  openOnThePage(create(InsightQuerySpecSchema, { insightType: TRENDS, events: [{ event: { kind: 'purchase' } }] }))
+
+  const filters = screen.getAllByRole('button', { name: 'Filter' })
+  expect(filters).toHaveLength(2)
+  for (const filter of filters) {
+    fireEvent.click(filter)
+    await waitFor(() => expect(offered()).toEqual(['$browser', 'amount', 'plan', 'seats']))
+    fireEvent.click(filter)
+    await waitFor(() => expect(offered()).toEqual([]))
+  }
+})

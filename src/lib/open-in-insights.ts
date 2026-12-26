@@ -192,21 +192,11 @@ export const whoDidLink = (event: ListedEvent, { timeZone, ...page }: Page & { t
   return listTarget('/profiles', { eventFilters: [asked.entry], propFilters: [], timeRange: range }, asked.showBots)
 }
 
-// Asked of a person's property, these fit whoever has no profile too. Profiles lists those people, and a chart leaves
-// them out.
-const FITS_WITHOUT_PROFILE = new Set([
-  FilterOperator.NOT_EQUALS,
-  FilterOperator.NOT_CONTAINS,
-  FilterOperator.NOT_IN,
-  FilterOperator.IS_NOT_SET,
-])
-
 /**
- * The insights page counting the people in a list, with its filters. None where a filter fits people that a chart
- * leaves out. A list about an event (`entry`) opens that event's chart, over the list's dates from the start of its
- * first bar, with the measure it came with and with bots where the list shows them. Any other opens the visitors that
- * the Overview counts, over the last 30 days and so without bots, and is null while the project's events aren't known
- * yet.
+ * The insights page counting the people in a list, with its filters. A list about an event (`entry`) opens that event's
+ * chart, over the list's dates from the start of its first bar, with the measure it came with and with bots where the
+ * list shows them. Any other opens the visitors that the Overview counts, over the last 30 days and so without bots,
+ * and is null while the project's events aren't known yet.
  */
 export const peopleChartHref = ({
   entry,
@@ -223,9 +213,6 @@ export const peopleChartHref = ({
   includeBots: boolean
   projectEvents: readonly EventNameMeta[] | null
 }) => {
-  const isProfiles = ({ source, operator }: ActiveFilter) =>
-    source === PropertySource.PROFILE && FITS_WITHOUT_PROFILE.has(operator)
-  if (propFilters.some(isProfiles)) return undefined
   if (!entry) return visitorsHref(propFilters, projectEvents)
 
   const window = upToNow(range)
