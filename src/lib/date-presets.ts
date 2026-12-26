@@ -99,6 +99,7 @@ const thisYear = (now = presetNow()): TimeRange => {
 }
 
 /* oxlint-disable lingui/no-unlocalized-strings -- ids, which presetName words */
+const LAST_7_DAYS_PRESET: DatePreset = { label: 'Last 7 days', resolve: now => lastNDays(7, now) }
 const LAST_30_DAYS_PRESET: DatePreset = { label: 'Last 30 days', resolve: now => lastNDays(30, now) }
 const LAST_3_MONTHS_PRESET: DatePreset = { label: 'Last 3 months', resolve: now => lastNMonths(3, now) }
 
@@ -110,7 +111,7 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
   LAST_24_HOURS_PRESET,
   { label: 'Today', resolve: todayRange },
   { label: 'Yesterday', resolve: yesterday },
-  { label: 'Last 7 days', resolve: now => lastNDays(7, now) },
+  LAST_7_DAYS_PRESET,
   { label: 'Last 14 days', resolve: now => lastNDays(14, now) },
   LAST_30_DAYS_PRESET,
   LAST_3_MONTHS_PRESET,
@@ -135,8 +136,9 @@ export const refreshTimeRange = (range: TimeRange | undefined, { exactEnd = fals
   return fromPreset(preset, exactEnd ? new Date() : undefined)
 }
 
-// Named, not TIME_RANGE_PRESETS[0], so reordering the list can't move Insights' landing window.
-export const DEFAULT_INSIGHTS_RANGE = () => lastNDays(7)
+// Named, not TIME_RANGE_PRESETS[0], so reordering the list can't move Insights' landing window. Labelled, so that window
+// moves on with the clock when the page is opened as it was left.
+export const DEFAULT_INSIGHTS_RANGE = () => fromPreset(LAST_7_DAYS_PRESET)
 
 export const DEFAULT_DASHBOARD_TIME_RANGE_PRESET = TimeRangePreset.LAST_7_DAYS
 

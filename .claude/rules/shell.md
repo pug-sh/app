@@ -16,6 +16,14 @@ paths:
 - **A page is named after its section** (`SECTION_LABELS`), never after what it shows. A profile's ID is often an end-user's email, and a title lands in browser history and sync.
 - Sign-in, the org picker, the consent page and shared dashboards say `Pug`.
 
+## A page as it was left
+
+The sidebar and the project switcher open Insights, Events and Profiles as they were left in this tab (`data/kept-pages.atoms.ts`). The entry of the open page starts it afresh. On a phone, where the menu lies over the page, it only closes the menu.
+
+- **Kept in memory only**, per account and project, since filters hold customers' data. Not in `history.state` either, which browsers write to disk.
+- The sidebar's links stay bare, and the filters are looked up on the click: click capture sends a link's `href`.
+- A page joins with `useKeptPage`. It keeps only what its address can't hold, in an effect after the one that writes the address.
+
 ## Printing
 
 The page panel prints as one flowing page, through `print:` classes in `App.tsx` and the `@media print` block at the end of `src/index.css`.

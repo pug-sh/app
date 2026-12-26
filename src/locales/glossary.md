@@ -42,6 +42,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | Overview | Resumen | |
 | Live | Tiempo real | the page |
 | Insights, insight | Análisis, análisis | the page, and one chart with its query |
+| Research | Explorar | the sidebar's group of Insights, Events, Profiles and Goals. “Investigación” sounds like the police or a laboratory |
 | traffic analytics, product analytics | Analítica de tráfico, Analítica de producto | |
 | chart | gráfico | |
 | dashboard | panel | |
@@ -198,6 +199,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Overview | Visão geral | |
 | Live | Tempo real | the page |
 | Insights, insight | Análises, análise | the page, and one chart with its query |
+| Research | Explorar | the sidebar's group of Insights, Events, Profiles and Goals. “Pesquisa” would be read as Search |
 | chart | gráfico | |
 | dashboard | painel | |
 | tile | bloco | |
@@ -342,6 +344,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Live | Сейчас | the page |
 | Insights | Аналитика | the page: «Открыть в Аналитике» |
 | insight | отчёт | one chart with its query |
+| Research | Исследования | the sidebar's group of Insights, Events, Profiles and Goals |
 | dashboard | дашборд | |
 | tile | виджет | |
 | Profiles, profile | Профили, профиль | |
@@ -442,6 +445,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Overview | 概览 | |
 | Live | 实时 | the page |
 | Insights, insight | 分析 | the page, and one chart with its query |
+| Research | 研究 | the sidebar's group of Insights, Events, Profiles and Goals |
 | chart | 图表 | |
 | dashboard | 看板 | |
 | tile | 卡片 | |
