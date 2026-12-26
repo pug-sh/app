@@ -51,6 +51,12 @@ export type LayoutChange = { kind: 'move' | 'resize'; tileId: string }
 
 const stackedHeight = (tile: DashboardTile) => Math.max(tilePosition(tile).h, getTileMinHeight(tile)) * GRID_PITCH
 
+// What the floating edit bar takes off the top of the window, and a gap below it: it wraps where there's less width.
+const editBarRoom = (isMobile: boolean) => {
+  if (isMobile) return 160
+  return window.innerWidth < 1024 ? 98 : 70
+}
+
 const SETTINGS_ID = '__settings__'
 const rowsFor = (px: number) => Math.ceil((px + GRID_VERTICAL_GAP) / GRID_PITCH)
 
@@ -266,18 +272,6 @@ export const DashboardGrid = ({
     return () => observer.disconnect()
   }, [settingsNode])
   const isMobile = useIsMobile()
-  // A phone, held either way, can't fit a tile and all its settings. So they start below their tile, which stays clear
-  // of the floating edit bar (160px at most), and their first lines are always on the screen.
-  const roomForTile =
-    settingsTile && (isMobile || window.innerHeight < 500)
-      ? `min(${stackedHeight(settingsTile) + GRID_VERTICAL_GAP + 160}px, 100svh - 7rem)`
-      : undefined
-  useEffect(() => {
-    if (!settingsNode) return
-    // After react-grid-layout's 200ms move, so it scrolls to where the strip lands.
-    const timer = window.setTimeout(() => bringIntoView(settingsNode, roomForTile ? 'start' : 'nearest'), 220)
-    return () => window.clearTimeout(timer)
-  }, [settingsNode, settingsTileId, insertAt])
 
   const [insertRows, setInsertRows] = useState<ReadonlyMap<string, number>>(new Map())
   const layouts = useMemo(() => {
@@ -291,6 +285,24 @@ export const DashboardGrid = ({
     return { lg: withSettingsRow(base, settingsTileId, rowsFor(settingsHeight)) }
   }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
   const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
+
+  // The settings start below their tile's row, and the tile stays in view above them, clear of the floating edit bar.
+  // Their first lines are on the screen whatever the tile's height: 7rem on a phone, held either way, 15rem elsewhere.
+  const rowOf = (id: string) => layouts.lg.find(item => item.i === id)?.y ?? 0
+  let roomAbove = editBarRoom(isMobile)
+  if (settingsTile && isMobile) roomAbove += stackedHeight(settingsTile) + GRID_VERTICAL_GAP
+  else if (settingsTile) roomAbove += (rowOf(SETTINGS_ID) - rowOf(settingsTile.id)) * GRID_PITCH
+  const scrollMarginTop = `min(${roomAbove}px, 100svh - ${isMobile || window.innerHeight < 500 ? 7 : 15}rem)`
+  useEffect(() => {
+    if (!settingsNode) return
+    // After react-grid-layout's 200ms move, so it scrolls to where the strip lands.
+    const timer = window.setTimeout(() => {
+      const bothFit = roomAbove + settingsNode.offsetHeight <= window.innerHeight
+      bringIntoView(settingsNode, bothFit ? 'nearest' : 'start')
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [settingsNode, settingsTileId, insertAt])
+
   const [arranging, setArranging] = useState(false)
   const [resizing, setResizing] = useState<{ id: string; w: number } | null>(null)
   // What the grid drew, after compacting: a gap's line is read off it, not off the stored positions.
@@ -393,7 +405,7 @@ export const DashboardGrid = ({
               {renderTileContent(tile)}
             </div>
             {settingsOpen && tile.id === settingsTileId ? (
-              <div ref={setSettingsNode} style={{ scrollMarginTop: roomForTile }}>
+              <div ref={setSettingsNode} style={{ scrollMarginTop }}>
                 {renderSettings?.(50)}
               </div>
             ) : null}
@@ -457,7 +469,7 @@ export const DashboardGrid = ({
             {/* It opens as the tiles below it move aside, over the same 200ms. */}
             <div
               ref={setSettingsNode}
-              style={{ scrollMarginTop: roomForTile }}
+              style={{ scrollMarginTop }}
               className="duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
             >
               {settingsOpen ? renderSettings?.(anchor) : renderInsert?.()}
