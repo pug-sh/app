@@ -1,12 +1,12 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { type ComponentProps, useState } from 'react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 
-const { widths } = vi.hoisted(() => ({ widths: [] as number[] }))
+const { widths, screenIs } = vi.hoisted(() => ({ widths: [] as number[], screenIs: { mobile: false } }))
 
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => screenIs.mobile }))
 vi.mock('react-grid-layout', async importOriginal => {
   const actual = await importOriginal<typeof import('react-grid-layout')>()
   const ResponsiveGridLayout = (props: ComponentProps<typeof actual.ResponsiveGridLayout>) => {
@@ -129,4 +129,49 @@ it('opens the picker on the line that was clicked, where a stored gap sits above
 
   expect(top('Picker')).toBeGreaterThan(top('Tile B'))
   expect(top('Picker')).toBeLessThan(top('Tile C'))
+})
+
+describe("a tile's settings", () => {
+  afterEach(() => {
+    screenIs.mobile = false
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const scrolledTo = (h = 18) => {
+    vi.useFakeTimers()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(
+      <DashboardGrid
+        mode="edit"
+        tiles={[create(DashboardTileSchema, { id: 't1', position: { x: 0, y: 0, w: 36, h } })]}
+        renderTile={() => null}
+        settingsTileId="t1"
+        renderSettings={() => 'Settings'}
+      />,
+    )
+    act(() => vi.advanceTimersByTime(220))
+    const [settings] = scroll.mock.contexts as HTMLElement[]
+    expect(settings.textContent).toBe('Settings')
+    return [scroll.mock.calls[0][0], settings.style.scrollMarginTop]
+  }
+
+  // Taller than the screen, they would push their tile off it. A tile takes 18px a row, and never less than 15 rows.
+  it.each([
+    [18, 'min(500px, 100svh - 7rem)'],
+    [6, 'min(446px, 100svh - 7rem)'],
+  ])('leave room for their tile of %i rows on a phone, and show their first lines', (rows, room) => {
+    screenIs.mobile = true
+    expect(scrolledTo(rows)).toEqual([expect.objectContaining({ block: 'start' }), room])
+  })
+
+  it('do the same on a phone held sideways', () => {
+    vi.stubGlobal('innerHeight', 390)
+    expect(scrolledTo()).toEqual([expect.objectContaining({ block: 'start' }), 'min(500px, 100svh - 7rem)'])
+  })
+
+  it('move the page no further than they need on a wide screen', () => {
+    expect(scrolledTo()).toEqual([expect.objectContaining({ block: 'nearest' }), ''])
+  })
 })

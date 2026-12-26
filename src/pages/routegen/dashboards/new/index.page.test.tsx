@@ -125,6 +125,38 @@ describe('a new dashboard', () => {
     expect(nameField('Revenue')).toBeTruthy()
   })
 
+  describe('with Add tile pressed', () => {
+    const press = () => fireEvent.click(screen.getAllByRole('button', { name: 'Add tile' })[0])
+    // Which edge of the list the page was scrolled to, each time.
+    const scrollsToList = () => {
+      const stops: unknown[] = []
+      vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element, options) {
+        if (this.textContent?.startsWith('Add a tile')) stops.push((options as ScrollIntoViewOptions).block)
+      })
+      return stops
+    }
+
+    // The list is there all along, but below a phone's first screen.
+    it('is scrolled to its list of tiles, and not before', async () => {
+      const stops = scrollsToList()
+      await open()
+      await new Promise(resolve => setTimeout(resolve, 300))
+      expect(stops).toEqual([])
+      press()
+      await waitFor(() => expect(stops).toEqual(['start']))
+    })
+
+    it('is scrolled to a list that is open already', async () => {
+      await open()
+      fireEvent.click(screen.getByText('Big number (KPI)'))
+      const stops = scrollsToList()
+      press()
+      await waitFor(() => expect(stops).toEqual(['start']))
+      press()
+      await waitFor(() => expect(stops).toEqual(['start', 'start']))
+    })
+  })
+
   it('counts an added tile as one change', async () => {
     await open()
     fireEvent.click(screen.getByText('Big number (KPI)'))
