@@ -7698,7 +7698,7 @@ msgstr "Pug no diretório do Claude"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
-msgstr "O Pug é novo aqui, então no início todo mundo parece estar chegando pela primeira vez. A partir de {answers}, será possível testar, com quem chegar depois de {start}, se as pessoas voltam. O que fazem no mesmo dia já pode ser testado."
+msgstr "O Pug é novo aqui, então no início todo mundo parece estar chegando pela primeira vez. A partir de {answers}, é possível testar, com quem tiver chegado depois de {start}, se as pessoas voltam. O que fazem no mesmo dia já pode ser testado."
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."

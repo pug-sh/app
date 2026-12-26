@@ -332,7 +332,6 @@ describe('what a verdict says besides', () => {
 
 it('says nothing before there is a test, nor where nobody counts', () => {
   expect(read(idea({}))).toEqual([])
-  expect(people(Verdict.NEEDS_MORE_PEOPLE, { countingStartTime: at('2026-09-12') })).toEqual([])
   expect(people(Verdict.NEEDS_MORE_PEOPLE, { comparison: comparison({}) })).toEqual([])
 })
 

@@ -271,6 +271,17 @@ it('says once at the top what keeps ideas from an answer', async () => {
   expect(screen.queryByText('Needs more people')).toBeNull()
 })
 
+// Its numbers are from a day on which nobody could count, and stay that until the next test.
+it('says of a test that came too early the same once the first ones count', async () => {
+  vi.setSystemTime(new Date('2026-09-28T12:00:00Z'))
+  const init = { arrivalCount: 0n, countingStartTime: at('2026-09-12'), testTime: at('2026-09-26') }
+  haveIdeas(idea({ id: 'a', event: { kind: 'a' }, test: test(Verdict.NEEDS_MORE_PEOPLE, init) }))
+  await mount()
+  expect(screen.getByText("Can't be tested yet")).toBeTruthy()
+  expect(screen.getByText(/can be tested from Sep 27 on/)).toBeTruthy()
+  expect(screen.queryByText(/Nobody with their second week behind them/)).toBeNull()
+})
+
 it('marks all of its text, and none of the customer', async () => {
   speakTestLanguage()
   have(CALL, PRICING)

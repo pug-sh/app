@@ -47,7 +47,7 @@ const Standing = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nigh
   }
 
   // More people wouldn't help, and what would is said once over all the ideas.
-  const obstacle = obstacleTo(idea, now)
+  const obstacle = obstacleTo(idea)
   if (obstacle) {
     return (
       <span className="text-muted-foreground">

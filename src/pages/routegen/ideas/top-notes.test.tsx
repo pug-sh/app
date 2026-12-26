@@ -27,7 +27,7 @@ it('has nothing to say where ideas get answers', () => {
 it('says once when pug is new, from when on people count', () => {
   const init = { countingStartTime: at('2026-09-12') }
   expect(read([waiting(init, 'a'), waiting(init, 'b')])).toEqual([
-    'Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from Sep 26 on, with those who come after Sep 12. What they do on the same day can be tested already.',
+    'Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from Sep 27 on, with those who come after Sep 12. What they do on the same day can be tested already.',
   ])
 })
 

@@ -40,13 +40,13 @@ const howFewCameBack = ({ arrivalCount, reachedCount, firstArrivalTime }: IdeaTe
 }
 
 // Why Pug can't tell yet who comes back, or never can.
-const whyNot = (ideas: Idea[], nightly: boolean, now: Date) => {
+const whyNot = (ideas: Idea[], nightly: boolean) => {
   const tested = ideas.filter(idea => isReturn(idea) && idea.test)
   const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
   const [latest] = [...tested].sort((a, b) => testMs(b) - testMs(a))
   if (!latest) return undefined
 
-  const obstacle = obstacleTo(latest, now)
+  const obstacle = obstacleTo(latest)
   if (obstacle?.is === 'new') {
     const answers = fmtDate(obstacle.answers)
     const start = fmtDate(obstacle.start)
@@ -93,7 +93,7 @@ const whyNot = (ideas: Idea[], nightly: boolean, now: Date) => {
 
 // What keeps all the ideas here from an answer, once and not in each row.
 export const TopNotes = ({ ideas, nightly, now }: { ideas: Idea[]; nightly: boolean; now: Date }) => {
-  const why = whyNot(ideas, nightly, now)
+  const why = whyNot(ideas, nightly)
   // One written since the last night has had no night yet, and neither has a server that got its ideas today. The server
   // doesn't say what is missing: the job may not run, may fail, or may find every idea too big for a query.
   const isMissingNights = !nightly && ideas.some(({ createTime }) => !isRecent(tsToDate(createTime), now))

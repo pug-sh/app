@@ -95,14 +95,18 @@ export const limitOf = (idea: Idea) => {
 
 // Why nobody at all counts for an idea about coming back, where more people wouldn't help. Pug is so new in the project
 // that everybody still looks new, or all visitors come without cookies.
-export const obstacleTo = (idea: Idea, now = new Date()) => {
+export const obstacleTo = (idea: Idea) => {
   const { test } = idea
   if (!test || !isReturn(idea) || test.verdict !== Verdict.NEEDS_MORE_PEOPLE) return undefined
   const start = tsToDate(test.countingStartTime)
   if (!start) return test.cookielessCount > 0n ? { is: 'cookieless' as const } : undefined
-  // When the first who count have their second week behind them.
-  const answers = new Date(start.getTime() + 14 * DAY_MS)
-  return answers > now ? { is: 'new' as const, start, answers } : undefined
+  // 14 days later the first who count have their second week behind them. A test looks at whole days, so it finds them
+  // from the day after on.
+  const answers = new Date(start.getTime() + 15 * DAY_MS)
+  // What the row says is as old as the test, so its time decides. One early on that day can have found somebody.
+  const tested = tsToDate(test.testTime)
+  const isTooNew = test.arrivalCount === 0n && (!tested || answers > tested)
+  return isTooNew ? { is: 'new' as const, start, answers } : undefined
 }
 
 // Below it nobody can say how many people an answer takes.
