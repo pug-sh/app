@@ -19,6 +19,7 @@ import Page from '@/components/layout/page'
 import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
+import { forgetDashboard, recallDashboard, rememberDashboard } from '@/data/remembered'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import {
   readPropFiltersParam,
@@ -87,17 +88,20 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const duplicateDashboard = useDuplicateDashboard()
   const navigate = useProjectNavigate()
 
-  // The list holds every dashboard whole, so one opened from it is drawn at once and read again behind. An empty copy
-  // waits for the read: a list read during a first save can hold the dashboard from before its tiles.
+  // The list holds every dashboard whole, and until it is read this browser may hold the one last open. A dashboard is
+  // drawn from that copy at once and read again behind. An empty copy waits for the read: a list read during a first save
+  // can hold the dashboard from before its tiles.
   const store = useStore()
-  const [listed] = useState(() => {
-    const copy = fresh ? undefined : store.get(dashboardListAtom)?.find(({ id }) => id === dashboardId)
-    return copy?.tiles.length ? copy : null
+  const [copy] = useState(() => {
+    if (fresh || !project || !dashboardId) return null
+    const listed = store.get(dashboardListAtom)
+    if (!listed) return recallDashboard(customerId, project.id, dashboardId)
+    return listed.find(({ id, tiles }) => id === dashboardId && tiles.length > 0) ?? null
   })
 
   // Global time and granularity controls, mirrored to the URL query string. All but the dashboard's own range (`own`): as
   // times, a reload the next day would ask for yesterday's window, which no stored answer matches.
-  const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), listed))
+  const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), copy))
   const { range: globalTimeRange, granularity: globalGranularity, own: ownRange } = controls
 
   useEffect(() => {
@@ -118,7 +122,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
           defaultTimeRange: TimeRangePreset.UNSPECIFIED,
           defaultGranularity: Granularity.UNSPECIFIED,
         })
-      : listed,
+      : copy,
   )
   const [loading, setLoading] = useState(!fresh)
   const [editBarAnchor, setEditBarAnchor] = useState<HTMLDivElement | null>(null)
@@ -169,6 +173,14 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   useEffect(() => {
     if (project) loadDashboard()
   }, [loadDashboard, project])
+
+  // What a reload opens on. As saved, never the draft, and not before the read has answered.
+  const projectId = project?.id
+  useEffect(() => {
+    if (fresh || loading || !projectId) return
+    if (missing) forgetDashboard()
+    else if (dashboard) rememberDashboard(customerId, projectId, dashboard)
+  }, [fresh, loading, projectId, customerId, missing, dashboard])
 
   // page_view can't say which dashboard was opened (sanitizeUrl masks the id out of $url), so the id
   // rides as a property. The ref keeps a refetch or a save from sending it again.

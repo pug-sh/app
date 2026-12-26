@@ -19,13 +19,15 @@ import {
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { jwtAtom } from '@/auth/jwt.atoms'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
-import { dashboardListAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
+import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 
 const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
   dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -353,19 +355,19 @@ describe('the range and granularity it opens on', () => {
   })
 })
 
-describe('a dashboard opened from the list', () => {
-  const version = (minute: number, fields: Partial<Dashboard>) =>
-    Object.assign(clone(DashboardSchema, dashboards.d4), {
-      projectId: 'p1',
-      updateTime: timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute))),
-      ...fields,
-    })
-  const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
-  const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
-  const newest = version(2, { displayName: 'Newest' })
-  const heading = () => screen.getByRole('heading', { level: 1 }).textContent
-  const FAILED = 'Failed to load the latest version of this dashboard'
+const version = (minute: number, fields: Partial<Dashboard>) =>
+  Object.assign(clone(DashboardSchema, dashboards.d4), {
+    projectId: 'p1',
+    updateTime: timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute))),
+    ...fields,
+  })
+const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
+const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
+const newest = version(2, { displayName: 'Newest' })
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+const FAILED = 'Failed to load the latest version of this dashboard'
 
+describe('a dashboard opened from the list', () => {
   afterEach(() => vi.useRealTimers())
 
   it('draws and queries its tiles at once, and not again when the read finds it unchanged', async () => {
@@ -612,6 +614,100 @@ describe('a dashboard opened from the list', () => {
     expect(screen.getByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
     await answer(newer)
     expect(heading()).toBe('Newer')
+  })
+})
+
+describe('a dashboard opened again by its address', () => {
+  const signedIn = () => {
+    const store = createStore()
+    store.set(jwtAtom, jwtFor('cust-1'))
+    return store
+  }
+  const visit = async (answered: Dashboard, role?: OrgRole) => {
+    getDashboard.mockResolvedValueOnce({ dashboard: answered })
+    open('/dashboards/d4', role, signedIn())
+    await screen.findByRole('heading', { name: answered.displayName })
+  }
+  // A reload, whose read is still out.
+  const visitAgain = (role?: OrgRole, store = signedIn()) => {
+    cleanup()
+    query.mockClear()
+    const answer = holdRead()
+    open('/dashboards/d4', role, store)
+    return answer
+  }
+  const waitsForRead = () => !!screen.queryByRole('status', { name: 'Loading dashboard' })
+
+  it('draws and queries its tiles at once, and not again when the read finds it unchanged', async () => {
+    await visit(older)
+    const answer = visitAgain()
+    expect(heading()).toBe('Older')
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+
+    await answer(clone(DashboardSchema, older))
+    await settle()
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes a newer version once it is read, and opens on that one next', async () => {
+    await visit(older)
+    await visitAgain()(newer)
+    expect(heading()).toBe('Newer')
+    visitAgain()
+    expect(heading()).toBe('Newer')
+  })
+
+  it('opens on the last save, never on a draft', async () => {
+    await visit(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newest')
+    const answer = visitAgain(OrgRole.MEMBER)
+    expect(heading()).toBe('Older')
+
+    await answer(older)
+    dashboardWrites.upsert.mockResolvedValue({ dashboard: newest })
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await save()
+    visitAgain(OrgRole.MEMBER)
+    expect(heading()).toBe('Newest')
+  })
+
+  it('opens on it again after a read that failed', async () => {
+    await visit(older)
+    cleanup()
+    getDashboard.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    open('/dashboards/d4', undefined, signedIn())
+    expect(await screen.findByText(FAILED)).toBeTruthy()
+    visitAgain()
+    expect(heading()).toBe('Older')
+  })
+
+  it('waits for the read once one found it deleted', async () => {
+    await visit(older)
+    cleanup()
+    getDashboard.mockRejectedValueOnce(new ConnectError('dashboard not found', Code.NotFound))
+    open('/dashboards/d4', undefined, signedIn())
+    expect(await screen.findByText('Dashboard not found')).toBeTruthy()
+    visitAgain()
+    expect(waitsForRead()).toBe(true)
+  })
+
+  it('waits for the read once it is deleted from here', async () => {
+    await visit(older)
+    dashboardWrites.delete.mockResolvedValue({})
+    dashboardWrites.list.mockResolvedValue({ dashboards: [] })
+    await signedIn().set(deleteDashboardAtom, 'd4')
+    visitAgain()
+    expect(waitsForRead()).toBe(true)
+  })
+
+  it('waits for the read where the list no longer has it', async () => {
+    await visit(older)
+    const store = signedIn()
+    dashboardWrites.list.mockResolvedValue({ dashboards: [dashboards.d1] })
+    await store.set(fetchDashboardsAtom)
+    visitAgain(undefined, store)
+    expect(waitsForRead()).toBe(true)
   })
 })
 
