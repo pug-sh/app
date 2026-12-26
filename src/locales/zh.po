@@ -1945,10 +1945,14 @@ msgstr "AI 训练"
 msgid "all"
 msgstr "全部"
 
-#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
-#: src/pages/routegen/notes/list-filter.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
+msgid "All"
+msgstr "全部"
+
+#: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/notes/list-filter.tsx
+msgctxt "notes"
 msgid "All"
 msgstr "全部"
 

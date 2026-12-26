@@ -162,7 +162,7 @@ export function NotesFilter<T extends Category | Origin>({
         </span>
         {isAll ? (
           <span id={`${id}-all`} className="text-muted-foreground">
-            <Trans>All</Trans>
+            <Trans context="notes">All</Trans>
           </span>
         ) : disabled ? null : (
           <Button variant="link" size="xs" className="-mr-2" onClick={() => onChange([])}>
