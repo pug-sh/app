@@ -47,6 +47,7 @@ export const PropertyPickerList = ({
   onSelect,
   extraGroup,
   trailingGroup,
+  withProfile = false,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -56,11 +57,14 @@ export const PropertyPickerList = ({
   extraGroup?: PickerGroup
   // Listed after every property group, and always listed, so the picker states a missing schema itself.
   trailingGroup?: PickerGroup
+  // Also offers what the project knows about people. Only a filter can use that: it says whose property it means, while
+  // the rest of a chart sends a bare name, which the server looks for on the events.
+  withProfile?: boolean
 }) => {
   const selected = mode.kind === 'multi-select' ? mode.selected : null
   const autoKeys = queryable(schema?.autoPropertyKeys)
   const customKeys = queryable(schema?.customPropertyKeys)
-  const profileKeys = queryable(schema?.profilePropertyKeys)
+  const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
 
   return (
