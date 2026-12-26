@@ -619,7 +619,8 @@ describe('tileLinks', () => {
     })
 
     it('takes as many filters as an event does', () => {
-      expect(listed(spec(signupsWith(QUERY_LIMITS.eventFilters ?? 0))).filters).toHaveLength(50)
+      const most = QUERY_LIMITS.eventFilters ?? 0
+      expect(listed(spec(signupsWith(most))).filters).toHaveLength(most)
     })
 
     it.each<[string, InsightQuerySpec, boolean]>([
