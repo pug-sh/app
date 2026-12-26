@@ -47,7 +47,7 @@ export const eventNumbers = (profiles: Profile[], entry: EventFilterEntry) => {
   return formatValues(values, undefined, 'full')
 }
 
-// The dates as the address and the query key hold them: none for the preset the page starts with, and any other
-// preset as its times, so a reload and Back show the same list.
+// The dates as the address holds them: none for the preset the page starts with, and any other preset as its times, so
+// a reload shows the same list.
 export const addressRange = ({ from, to, label }: TimeRange): TimeRange | undefined =>
   label === defaultRange().label ? undefined : { from, to }

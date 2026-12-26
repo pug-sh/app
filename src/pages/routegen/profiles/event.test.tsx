@@ -296,6 +296,26 @@ describe("an event's dates", () => {
     // The address holds the start of the minute they were picked in.
     expect(NOW.getTime() / 1000 - Number(reloaded.to.seconds)).toBeLessThan(60)
   })
+
+  it('move on when the page opens as it was left, under the rows it had', async () => {
+    answer([did('ana', 14)])
+    const { store, unmount } = await visit(PURCHASE)
+    answer([did('ana', 5)])
+    await press(button(/^time/))
+    await press(await screen.findByText('Last 7 days'))
+    unmount()
+
+    const later = new Date(NOW.getTime() + 86_400_000)
+    vi.setSystemTime(later)
+    const land = hold()
+    await show(store)
+    expect(cells(1)).toEqual(['5'])
+    const week = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(later)
+    expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange(week))
+
+    await land(did('ana', 6))
+    expect(cells(1)).toEqual(['6'])
+  })
 })
 
 describe("the event's number", () => {

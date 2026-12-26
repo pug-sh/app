@@ -3560,7 +3560,6 @@ msgstr "a linha tracejada é o período anterior"
 msgid "Dashed line is the previous period"
 msgstr "A linha tracejada é o período anterior"
 
-#: src/components/layout/sidebar-nav.tsx
 #: src/lib/note-categories.ts
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Data"
@@ -7591,6 +7590,10 @@ msgstr "Exigir SSO para {domainName}"
 #: src/pages/select-org.tsx
 msgid "Required"
 msgstr "Obrigatório"
+
+#: src/components/layout/sidebar-nav.tsx
+msgid "Research"
+msgstr "Explorar"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Resend invitation"

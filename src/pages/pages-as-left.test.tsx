@@ -1,0 +1,488 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { ActivityEventSchema, GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { Granularity, InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ProfileListSort, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { jwtAtom, refreshTokenAtom } from '@/auth/jwt.atoms'
+import AppSidebar from '@/components/layout/sidebar'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { activeOrgAtom, commitProjectsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
+import { fmtDate } from '@/lib/date-presets'
+import { chartEntry } from '@/lib/page-entry'
+import { jwtFor } from '@/test/jwt'
+import Router from './router'
+
+const { query, getFilterSchema, getEventExplorer, list } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  getEventExplorer: vi.fn(),
+  list: vi.fn(),
+}))
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const { atom } = await import('jotai')
+  const open = () => new Promise(() => {})
+  return {
+    ...(await importOriginal<typeof import('@/api/rpc')>()),
+    insightsRPCAtom: atom({ query, getFilterSchema }),
+    activityRPCAtom: atom({ getEventExplorer }),
+    profilesRPCAtom: atom({ list }),
+    // What the sidebar and the notes ask for, which nothing here waits for.
+    orgsRPCAtom: atom({ list: open }),
+    billingRPCAtom: atom({ getBillingStatus: open }),
+    usageRPCAtom: atom({ getUsage: open }),
+    customersRPCAtom: atom({ getMe: open }),
+    annotationsRPCAtom: atom({ list: open }),
+  }
+})
+
+vi.mock('@/analytics/pug', () => ({
+  trackEvent: vi.fn(),
+  trackFeature: vi.fn(),
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  initAnalytics: vi.fn(),
+  analyticsEnabled: false,
+}))
+
+const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
+const IN_INDIA = [
+  { property: '$country', source: PropertySource.AUTO, operator: FilterOperator.EQUALS, kind: 'single', value: 'IN' },
+]
+const FROM_INDIA = param('pf', IN_INDIA)
+const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
+const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
+
+// A page that isn't kept, with a link like a tile's.
+vi.mock('./routegen/members/index.page', async () => {
+  const { ListLink } = await import('@/components/list-link')
+  return {
+    default: () => (
+      <>
+        <p>members page</p>
+        <ListLink to={{ href: `/events?${FROM_INDIA}`, includeBots: undefined }}>See events</ListLink>
+      </>
+    ),
+  }
+})
+vi.mock('./routegen/profiles/[profileId]/_shell', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}))
+vi.mock('./routegen/profiles/[profileId]/index.page', () => ({ default: () => <p>a person's page</p> }))
+
+// Their code comes first, or the first test would wait for it.
+await Promise.all([
+  import('./routegen/insights/index.page'),
+  import('./routegen/events/index.page'),
+  import('./routegen/profiles/index.page'),
+])
+
+const org = create(OrgSchema, { id: 'org-a', displayName: 'Org A' })
+const projects = [
+  create(ProjectSchema, { id: 'p1', displayName: 'First' }),
+  create(ProjectSchema, { id: 'p2', displayName: 'Second' }),
+]
+
+const signIn = (store: ReturnType<typeof createStore>, customerId: string) => {
+  store.set(refreshTokenAtom, 'refresh-token')
+  store.set(jwtAtom, jwtFor(customerId))
+  store.set(activeOrgAtom, org)
+  store.set(commitProjectsAtom, { orgId: org.id, projects })
+}
+
+const open = async (address: string) => {
+  window.history.pushState(null, '', address)
+  const store = createStore()
+  signIn(store, 'ana')
+  await act(async () =>
+    render(
+      <Provider store={store}>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset data-testid="panel">
+            <SidebarTrigger />
+            <Router />
+          </SidebarInset>
+        </SidebarProvider>
+      </Provider>,
+    ),
+  )
+  return store
+}
+
+const click = (element: HTMLElement) => act(async () => void fireEvent.click(element))
+const go = (name: string) => click(screen.getByRole('link', { name }))
+const goBack = () => act(async () => window.history.back())
+// What the server is asked from here on belongs to the way back.
+const goAway = async () => {
+  await go('Members')
+  await screen.findByText('members page')
+  for (const rpc of [query, getEventExplorer, list]) rpc.mockClear()
+}
+const asked = async (rpc: typeof query) => {
+  await waitFor(() => expect(rpc).toHaveBeenCalled())
+  return rpc.mock.lastCall?.[0]
+}
+
+// The page alone, without the sidebar's own words.
+const page = () => within(screen.getByTestId('panel'))
+const chip = (label: string) => page().getByRole('button', { name: new RegExp(`^${label}`) })
+const says = (label: string) => chip(label).textContent?.slice(label.length)
+const pick = async (label: string, option: string) => {
+  await click(chip(label))
+  await click(await screen.findByText(option))
+}
+const column = (name: string) => page().getByRole('columnheader', { name })
+const sortBy = (name: string) => click(within(column(name)).getByRole('button'))
+const userChip = (user: string) => page().queryByText(user)
+const pickUser = async (user: string) => {
+  await click(page().getByText('Filter'))
+  await click(await screen.findByText('User ID'))
+  const input = screen.getByPlaceholderText('Type a value...')
+  fireEvent.change(input, { target: { value: user } })
+  await act(async () => void fireEvent.keyDown(input, { key: 'Enter' }))
+  expect(userChip(user)).toBeTruthy()
+}
+
+const today = (...date: [year: number, month: number, day: number]) => {
+  // Only Date: waitFor still needs real timers to poll on.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(...date, 10, 30))
+}
+
+beforeEach(() => {
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, {}))
+  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
+  const events = [create(ActivityEventSchema, { eventId: 'e1', kind: 'page_view' })]
+  getEventExplorer.mockReset().mockResolvedValue(create(GetEventExplorerResponseSchema, { events }))
+  list.mockReset().mockImplementation(async function* () {
+    yield { profiles: [create(ProfileSchema, { id: 'someone', eventSummary: { count: 1n } })], nextPageToken: '' }
+  })
+  vi.mocked(trackFeature).mockClear()
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe('an entry of the sidebar opens a page as it was left', () => {
+  it('Events, with its filters, its dates, its user and its sort', async () => {
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    await pick('time', 'Last 7 days')
+    await pickUser('u-1')
+    await sortBy('Event')
+    await goAway()
+    await go('Events')
+
+    expect(says('time')).toBe('Last 7 days')
+    expect(userChip('u-1')).toBeTruthy()
+    expect(column('Event').getAttribute('aria-sort')).toBe('ascending')
+    expect(await asked(getEventExplorer)).toMatchObject({
+      distinctId: 'u-1',
+      propertyFilters: [{ property: '$country' }],
+    })
+  })
+
+  it('Events over all time', async () => {
+    await open('/p/p1/events')
+    await pick('time', 'All time')
+    await goAway()
+    await go('Events')
+    expect(says('time')).toBe('All time')
+  })
+
+  it('Insights, with its events, its filters, its dates, its view and its analysis', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}&${FROM_INDIA}`)
+    await pick('time', 'Last 14 days')
+    await pick('view', 'Bar (stacked)')
+    await pick('analysis', 'Running total')
+    await goAway()
+    await go('Insights')
+
+    expect(says('time')).toBe('Last 14 days')
+    expect(says('view')).toBe('Bar (stacked)')
+    expect(says('analysis')).toBe('Running total')
+    expect((await asked(query)).spec).toMatchObject({
+      events: [{ event: { kind: 'page_view' } }],
+      filterGroups: [{ filters: [{ property: '$country' }] }],
+    })
+  })
+
+  // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.
+  it("Insights, with its own choice about bots, not Events'", async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await click(page().getByText('Bots hidden'))
+    await go('Events')
+    expect(page().getByText('Bots hidden')).toBeTruthy()
+    await goAway()
+    await go('Insights')
+    expect((await asked(query)).spec.includeBots).toBe(true)
+
+    await click(page().getByText('Bots shown'))
+    await go('Events')
+    await click(page().getByText('Bots hidden'))
+    await goAway()
+    await go('Insights')
+    expect((await asked(query)).spec.includeBots).toBe(false)
+  })
+
+  it('Profiles, with their filters and their sort, from the page of a person too', async () => {
+    await open(`/p/p1/profiles?${FROM_INDIA}`)
+    await sortBy('Views')
+    const left = { sort: ProfileListSort.PAGEVIEWS, filterGroups: [{ filters: [{ property: '$country' }] }] }
+    await goAway()
+    await go('Profiles')
+    expect(column('Views').getAttribute('aria-sort')).toBe('descending')
+    expect(await asked(list)).toMatchObject(left)
+
+    await act(async () => window.history.pushState(null, '', '/p/p1/profiles/someone'))
+    expect(page().getByText("a person's page")).toBeTruthy()
+    list.mockClear()
+    await go('Profiles')
+    expect(await asked(list)).toMatchObject(left)
+  })
+
+  // The address has the times of such dates, and not their name.
+  it('Profiles by an event, with the name of its dates', async () => {
+    await open(`/p/p1/profiles?${OF_PAGE_VIEWS}`)
+    await pick('time', 'Last 7 days')
+    await goAway()
+    await go('Profiles')
+
+    expect(says('time')).toBe('Last 7 days')
+    expect(await asked(list)).toMatchObject({ eventCondition: { event: { kind: 'page_view' } } })
+  })
+})
+
+describe('the dates of a page that was left', () => {
+  it('move on with the clock when they have a name', async () => {
+    today(2026, 11, 3)
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('time', 'Last 14 days')
+    await goAway()
+
+    today(2026, 11, 6)
+    await go('Insights')
+    expect(says('time')).toBe('Last 14 days')
+    expect(timestampDate((await asked(query)).timeRange.to)).toEqual(new Date())
+  })
+
+  it('move on when nobody has picked any', async () => {
+    today(2026, 11, 3)
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    expect(says('time')).toBe('Last 7 days')
+    await goAway()
+
+    today(2026, 11, 6)
+    await go('Insights')
+    expect(says('time')).toBe('Last 7 days')
+    expect(timestampDate((await asked(query)).timeRange.to)).toEqual(new Date())
+  })
+
+  // The list asks for the right days by itself. The open picker shows the ones the page holds.
+  it.each([
+    ['Events', '/p/p1/events'],
+    ['Profiles', `/p/p1/profiles?${OF_PAGE_VIEWS}`],
+  ])('move on in the date picker of %s too', async (name, address) => {
+    today(2026, 11, 3)
+    await open(address)
+    await pick('time', 'Last 7 days')
+    await goAway()
+
+    today(2026, 11, 6)
+    await go(name)
+    await click(chip('time'))
+    expect(await screen.findByRole('button', { name: fmtDate(new Date()) })).toBeTruthy()
+  })
+
+  it('stay as they are without one', async () => {
+    const [from, to] = [new Date(2026, 10, 3), new Date(2026, 10, 5)]
+    today(2026, 11, 3)
+    await open(`/p/p1/insights?${PAGE_VIEWS}&tf=${from.getTime()}&tt=${to.getTime()}`)
+    await goAway()
+
+    today(2026, 11, 6)
+    await go('Insights')
+    expect(timestampDate((await asked(query)).timeRange.to)).toEqual(to)
+  })
+
+  // The server refuses hours over more than two weeks.
+  it('are counted by day once they are too many for hours', async () => {
+    today(2026, 11, 3)
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('time', 'This month')
+    await pick('granularity', 'Hour')
+    await goAway()
+
+    today(2026, 11, 20)
+    await go('Insights')
+    expect(says('time')).toBe('This month')
+    expect((await asked(query)).granularity).toBe(Granularity.DAY)
+  })
+})
+
+describe('a link', () => {
+  it('wins over how the page was left, with the same address too', async () => {
+    await open('/p/p1/members')
+    await go('See events')
+    await pickUser('u-1')
+    await goAway()
+    await go('See events')
+    expect(userChip('u-1')).toBeNull()
+  })
+
+  it('is how the page was left from then on', async () => {
+    await open('/p/p1/events')
+    await pickUser('u-1')
+    await goAway()
+    await go('See events')
+    await goAway()
+    await go('Events')
+    expect(userChip('u-1')).toBeNull()
+    expect(await asked(getEventExplorer)).toMatchObject({ propertyFilters: [{ property: '$country' }] })
+  })
+
+  it('opens another chart on the page itself, and Back gives back the first as it was', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('view', 'Table')
+    await act(async () => window.history.pushState(chartEntry(), '', `/p/p1/insights?${PAGE_VIEWS}&${FROM_INDIA}`))
+    expect(says('view')).toBe('Line')
+    await goBack()
+    expect(says('view')).toBe('Table')
+    expect(says('time')).toBe('Last 7 days')
+  })
+})
+
+describe('the entry of the page that is open', () => {
+  it('starts it afresh, at its top, every time', async () => {
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    const panel = screen.getByTestId('panel')
+    for (const user of ['u-1', 'u-2']) {
+      await pickUser(user)
+      await pick('time', 'Last 7 days')
+      panel.scrollTop = 500
+
+      await go('Events')
+      expect(userChip(user)).toBeNull()
+      expect(says('time')).toBe('Last 30 days')
+      expect(window.location.search).toBe('')
+      expect(panel.scrollTop).toBe(0)
+    }
+  })
+
+  it('leaves the way back to what was there', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}&${FROM_INDIA}`)
+    await pick('time', 'Last 14 days')
+    await pick('view', 'Table')
+    await go('Insights')
+    expect(says('view')).toBe('Line')
+    expect(window.location.search).not.toContain('pf=')
+
+    await goBack()
+    expect(says('time')).toBe('Last 14 days')
+    expect(says('view')).toBe('Table')
+    expect(window.location.search).toContain('pf=')
+  })
+
+  // The menu lies over the page there, so a tap on it is the way back to it.
+  it('only closes the menu on a phone', async () => {
+    const { innerWidth } = window
+    window.innerWidth = 500
+    onTestFinished(() => {
+      window.innerWidth = innerWidth
+    })
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    await pickUser('u-1')
+    const before = [window.location.href, window.history.length]
+
+    await click(screen.getByRole('button', { name: /toggle sidebar/i }))
+    await go('Events')
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Events' })).toBeNull())
+    expect(userChip('u-1')).toBeTruthy()
+    expect([window.location.href, window.history.length]).toEqual(before)
+  })
+})
+
+describe('what a page keeps', () => {
+  const switchTo = async (project: string) => {
+    await click(screen.getByRole('button', { name: /^Org A/ }))
+    await click(await screen.findByRole('button', { name: project }))
+  }
+
+  it("is its project's own, which the project switcher opens too", async () => {
+    await open('/p/p1/events')
+    await pickUser('u-1')
+    await switchTo('Second')
+    expect(window.location.pathname).toBe('/p/p2/events')
+    expect(userChip('u-1')).toBeNull()
+
+    await switchTo('First')
+    expect(window.location.pathname).toBe('/p/p1/events')
+    expect(userChip('u-1')).toBeTruthy()
+  })
+
+  it('stays when the open project is chosen in the switcher', async () => {
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    await pickUser('u-1')
+    const before = [window.location.href, window.history.length]
+    await switchTo('First')
+    expect(userChip('u-1')).toBeTruthy()
+    expect([window.location.href, window.history.length]).toEqual(before)
+  })
+
+  it("is its account's own", async () => {
+    const store = await open('/p/p1/events')
+    await pickUser('u-1')
+    // Signed in as someone else in another tab: this one hears of the session first, and closes the workspace after.
+    await act(async () => store.set(jwtAtom, jwtFor('ben')))
+    await click(page().getByRole('button', { name: 'Refresh events' }))
+    await act(async () => {
+      store.set(resetWorkspaceAtom)
+      signIn(store, 'ben')
+    })
+    await goAway()
+    await go('Events')
+    expect(userChip('u-1')).toBeNull()
+  })
+
+  // Outside <main>, a link's address goes out with our own analytics, and into a new tab.
+  it("stays out of the sidebar's links", async () => {
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    await goAway()
+    const sidebar = screen.getAllByRole('link').filter(link => !screen.getByTestId('panel').contains(link))
+    expect(sidebar.map(link => link.getAttribute('href')).filter(href => href?.includes('?'))).toEqual([])
+
+    fireEvent.click(screen.getByRole('link', { name: 'Events' }), { metaKey: true })
+    expect(page().getByText('members page')).toBeTruthy()
+    expect(trackFeature).not.toHaveBeenCalled()
+  })
+
+  it('leaves out what an address holds for others', async () => {
+    await open(`/p/p1/events?utm_source=mail&${FROM_INDIA}&note=n1`)
+    await goAway()
+    await go('Events')
+    expect([...new URLSearchParams(window.location.search).keys()]).toEqual(['pf'])
+  })
+
+  it('is counted by the name of the page and by what opened it, and nothing else', async () => {
+    await open(`/p/p1/events?${FROM_INDIA}`)
+    await goAway()
+    await go('Events')
+    await go('Events')
+    await switchTo('Second')
+    await switchTo('First')
+    const asLeft = { featureId: 'sidebar.page_as_left', featureName: 'Open a page as it was left' }
+    const afresh = { featureId: 'sidebar.page_afresh', featureName: 'Start a page afresh' }
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([
+      [asLeft, { page: 'events', openedFrom: 'menu' }],
+      [afresh, { page: 'events', openedFrom: 'menu' }],
+      [asLeft, { page: 'events', openedFrom: 'project_switcher' }],
+    ])
+  })
+})

@@ -9,6 +9,7 @@ import UsageMeter from '@/components/billing/usage-meter'
 import BusyLabel from '@/components/busy-label'
 import { WhatsNew } from '@/components/changelog/whats-new'
 import { AccountMenu } from '@/components/layout/account-menu'
+import { reopenPageAtom } from '@/components/layout/reopen-page.atoms'
 import { SidebarNav } from '@/components/layout/sidebar-nav'
 import { SupportChat } from '@/components/layout/support-chat'
 import { ThemeModeSwitch } from '@/components/layout/theme-mode-switch'
@@ -51,6 +52,7 @@ const AppSidebar = () => {
   const createProject = useSetAtom(createProjectAtom)
   const selectOrg = useSetAtom(selectOrgAtom)
   const refreshOrgs = useSetAtom(refreshOrgsAtom)
+  const reopenPage = useSetAtom(reopenPageAtom)
   const { setOpenMobile } = useSidebar()
 
   const routeProjectId = useRouteProjectId()
@@ -89,7 +91,12 @@ const AppSidebar = () => {
     const project = projects.find(proj => proj.id === projectId)
     if (project) {
       setActiveProject(project)
-      navigate(`/p/${project.id}/${pagePath.startsWith('dashboards/') ? 'dashboards' : pagePath}`)
+      const path = `/p/${project.id}/${pagePath.startsWith('dashboards/') ? 'dashboards' : pagePath}`
+      // Choosing the project that is open leaves its page as it is.
+      if (path !== location) {
+        const page = reopenPage(path, 'project_switcher')
+        navigate(page?.to ?? path, { state: page?.state })
+      }
     }
     closeMobileSidebar()
     closeSwitcher()

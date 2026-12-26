@@ -3560,7 +3560,6 @@ msgstr "虚线为上一周期"
 msgid "Dashed line is the previous period"
 msgstr "虚线为上一周期"
 
-#: src/components/layout/sidebar-nav.tsx
 #: src/lib/note-categories.ts
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Data"
@@ -7591,6 +7590,10 @@ msgstr "对 {domainName} 强制使用 SSO"
 #: src/pages/select-org.tsx
 msgid "Required"
 msgstr "必填"
+
+#: src/components/layout/sidebar-nav.tsx
+msgid "Research"
+msgstr "研究"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Resend invitation"

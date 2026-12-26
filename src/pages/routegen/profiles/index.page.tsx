@@ -12,7 +12,7 @@ import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
-import { DateRangePicker } from '@/components/date-range-picker'
+import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
 import { EventQueryRow } from '@/components/event-filters/event-query-row'
@@ -38,6 +38,7 @@ import { createEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { CRAWLER_REQUEST_EVENT, readsBotOnlyData } from '@/lib/crawlers'
@@ -234,11 +235,14 @@ const Profiles = () => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const profilesRPC = useAtomValue(profilesRPCAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(undefined, { anyEvent: true }), [])
+  const [keptRange, keep] = useKeptPage<TimeRange>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   // The event the list is about, if any, and its dates: only who did it in them is listed.
   const { entries, filtersAtom, reset: setEntries } = useEventFilters(initialFilterState.eventFilters.slice(0, 1))
   const entry = entries.at(0)
-  const [range, setRange] = useState(() => initialFilterState.timeRange ?? defaultRange())
+  const [range, setRange] = useState(
+    () => refreshTimeRange(keptRange) ?? initialFilterState.timeRange ?? defaultRange(),
+  )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const botsForced = !!entry && readsBotOnlyData([entry.kind], entry.filters)
   // The sort someone picked, on this visit or in the URL. A sort by the event goes when the event does.
@@ -257,9 +261,10 @@ const Profiles = () => {
     }),
     [propFilters, includeBots, botsForced, sort],
   )
-  // Made of what is asked, since the entry's own id is new on every visit.
+  // Made of what is asked, since the entry's own id is new on every visit. A preset by its name, since its dates move
+  // with the clock.
   const eventKey =
-    entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: addressRange(range) })
+    entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: range.label ?? range })
   const query = stringifyQueryKey({ projectId: project?.id, request, eventKey })
   const { rows: profiles, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
   // The event and dates the rows on screen were asked for. Rows stay up while another event loads, and their numbers
@@ -315,6 +320,7 @@ const Profiles = () => {
     const timeRange = entries.length > 0 ? addressRange(range) : undefined
     writeFilterQueryParams(entries, propFilters, { profileSort: sort, timeRange })
   }, [entries, propFilters, sort, range])
+  useEffect(() => keep(range))
 
   useEffect(() => {
     if (!project || !headers) {

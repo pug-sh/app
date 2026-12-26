@@ -68,6 +68,7 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **On Profiles, a tile's filters go on the event, traits too.** The page's own filters read a person's latest values, so `$country` there asks where they are now, and a trait that must not match takes in people without a profile, whom the tile leaves out.
 - **Everybody listed by event carries how often they did it.** Without that the server ignored the condition, so the page says so instead of listing everybody.
 - **pug's notes are drawn from `details`**, as a title and rows. A kind this build doesn't know shows its `text`.
+- **A link to Insights carries `state={chartEntry()}`, and a link to Events is an `EventsLink`.** Without that key, a link to the address where a page was left opens it as it was left.
 - **A part of a chart leads to its events too**: what a click or a drag marks, a ranking's row, a country, and on the Insights page the whole chart. `partLinks` adds the part's value as a filter, which the server counts as the chart did, with the empty value as "is not set".
 - **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
 - **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.
