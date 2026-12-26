@@ -1,4 +1,4 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -15,10 +15,19 @@ import {
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks, opened } from '@/test/insights-address'
 import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
-import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks, withWeekBefore } from './insights-link'
+import {
+  type ChartPart,
+  insightsSearchFromSpec,
+  noteChartHref,
+  noteLinks,
+  partLinks,
+  tileLinks,
+  withWeekBefore,
+} from './insights-link'
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
@@ -395,6 +404,17 @@ describe('tileLinks', () => {
         [['signup', '$country'], ['purchase']],
         ['$browser', 'amount'],
       ],
+      // Adding a formula hides every row.
+      [
+        "a chart's events, without one that is hidden and that no formula reads",
+        spec({
+          insightType: TRENDS,
+          events: ['signup', 'purchase', 'refund'].map(kind => ({ event: { kind }, hidden: true })),
+          formulas: [{ expression: 'B / A' }],
+        }),
+        [['signup'], ['purchase']],
+        [],
+      ],
       ["a funnel's steps", STEPS, [['signup'], ['purchase']], []],
       ['the one event a map counts', BY_COUNTRY, [['purchase', 'amount']], []],
       ['every event, by its filters, where none is named', anyEvent(), [], ['$browser', '$country']],
@@ -533,6 +553,17 @@ describe('tileLinks', () => {
       expect(timeRange).toEqual(WEEK)
     })
 
+    it('ranks by the row that a formula reads, not by one it leaves hidden', () => {
+      const signup = { event: { kind: 'signup' }, aggregation: TOTAL, hidden: true }
+      const amounts = { event: purchases, aggregation: SUM, aggregationProperty: 'amount', hidden: true }
+      const chart = spec({ insightType: TRENDS, events: [signup, amounts], formulas: [{ expression: 'B / 100' }] })
+      expect(ranked(chart).spec.topK).toMatchObject({
+        metric: SUM,
+        metricProperty: 'amount',
+        scope: { kind: 'purchase' },
+      })
+    })
+
     it("ranks by a map's own measure, or a ranking's", () => {
       expect(ranked(BY_COUNTRY).spec.topK).toMatchObject({ metric: SUM, metricProperty: 'amount' })
       expect(ranked(TOP_PAGES).spec.topK).toMatchObject({ metric: TOTAL, scope: { kind: 'page_view' } })
@@ -627,6 +658,228 @@ describe('tileLinks', () => {
     const { insights, events, people } = tileLinks(trendsOf(steps[0]), WINDOW, page)
     const filtersOf = (href: string | undefined) => propertiesOf(readFilterQueryParams(searchOf(href)).propFilters)
     expect([insights, events?.href, people].map(filtersOf)).toEqual([[], ['$country'], ['$country']])
+  })
+})
+
+describe('partLinks', () => {
+  // A filter as its chip has it, after where its property comes from.
+  const told = (filter: ActiveFilter) => {
+    const asks = filter.kind === 'single' ? filter.value : FilterOperator[filter.operator]
+    return `${PropertySource[filter.source]} ${filter.property} ${asks}`
+  }
+  // What the Events page lists, read back from the link.
+  const listed = (of: InsightQuerySpec, part?: ChartPart) => {
+    const { events } = partLinks(of, WEEK, part)
+    expect(events?.href).toMatch(/^\/events\?/)
+    const read = readFilterQueryParams(events?.href.slice('/events'.length) ?? '')
+    expect(read.parseWarning).toBeNull()
+    expect(read.timeRange).toEqual(WEEK)
+    return {
+      events: read.eventFilters.map(({ kind, filters }) => [kind, ...filters.map(told)]),
+      filters: read.propFilters.map(told),
+    }
+  }
+  const signups = { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }
+  const splitBy = (...properties: string[]) => ({
+    breakdowns: properties.map(property => ({ property })),
+    breakdownLimit: 25,
+  })
+  const anyEventBy = (dimension: TopKQuery_Dimension, property = '') =>
+    spec({
+      insightType: TOP_K,
+      topK: {
+        dimension,
+        property,
+        scope: { filters: [is('$country', 'IN')] },
+        metric: AggregationType.TOTAL,
+        limit: 10,
+      },
+    })
+
+  it('lists the one event a line counts, by its own filters', () => {
+    const filters = ['AUTO $browser Firefox', 'CUSTOM amount 10']
+    expect(listed(TRENDS_OF_TWO, { events: [0] })).toEqual({ events: [['signup', 'AUTO $country IN']], filters })
+    expect(listed(TRENDS_OF_TWO, { events: [1] })).toEqual({ events: [['purchase']], filters })
+  })
+
+  it('lists every event that a formula reads', () => {
+    expect(listed(TRENDS_OF_TWO, { events: [0, 1] }).events).toEqual([['signup', 'AUTO $country IN'], ['purchase']])
+  })
+
+  it('lists them beside a formula that reads others', () => {
+    const chart = spec({
+      insightType: TRENDS,
+      events: ['visit', 'signup', 'purchase'].map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression: 'A / 100' }, { expression: 'C / B' }],
+    })
+    expect(listed(chart, { events: [1, 2] }).events).toEqual([['signup'], ['purchase']])
+  })
+
+  it("asks for a split's values beside the chart's own filters", () => {
+    expect(listed(TRENDS_OF_TWO, { events: [1], values: { $os: 'iOS', plan: 'pro' } }).filters).toEqual([
+      'AUTO $browser Firefox',
+      'CUSTOM amount 10',
+      'AUTO $os iOS',
+      'CUSTOM plan pro',
+    ])
+  })
+
+  it('asks for a value once, also where the chart asks for it already', () => {
+    const chart = spec({
+      insightType: TRENDS,
+      events: [signups],
+      ...filteredBy(is('$browser', 'Firefox')),
+      ...splitBy('$browser'),
+    })
+    expect(listed(chart, { events: [0], values: { $browser: 'Firefox' } }).filters).toEqual(['AUTO $browser Firefox'])
+  })
+
+  it('asks for the events without a property, where the split had no value', () => {
+    const chart = spec({ insightType: TRENDS, events: [signups], ...splitBy('$os', 'plan') })
+    expect(listed(chart, { events: [0], values: { $os: '', plan: 'pro' } }).filters).toEqual([
+      'AUTO $os IS_NOT_SET',
+      'CUSTOM plan pro',
+    ])
+  })
+
+  it.each<[string, InsightQuerySpec, ChartPart, string[][], string[]]>([
+    [
+      'a kind of the row of any event',
+      spec({ insightType: TRENDS, events: [{ event: { filters: [is('$country', 'IN')] } }] }),
+      { events: [0], kind: 'signup' },
+      [['signup', 'AUTO $country IN']],
+      [],
+    ],
+    [
+      'a kind of that row beside a named one',
+      spec({ insightType: TRENDS, events: [signups, { event: {} }] }),
+      { events: [1], kind: 'purchase' },
+      [['purchase']],
+      [],
+    ],
+    [
+      "a ranking's event",
+      anyEventBy(TopKQuery_Dimension.EVENT_KIND),
+      { kind: 'purchase' },
+      [['purchase', 'AUTO $country IN']],
+      [],
+    ],
+    [
+      'an event of a ranking without a scope',
+      spec({
+        insightType: TOP_K,
+        topK: { dimension: TopKQuery_Dimension.EVENT_KIND, metric: AggregationType.TOTAL, limit: 10 },
+      }),
+      { kind: 'purchase' },
+      [['purchase']],
+      [],
+    ],
+    [
+      "a ranking's value",
+      TOP_PAGES,
+      { values: { $pathname: '/pricing' } },
+      [['page_view', 'AUTO $country IN']],
+      ['AUTO $browser Firefox', 'AUTO $pathname /pricing'],
+    ],
+    [
+      "a ranking's value, of any event",
+      anyEventBy(TopKQuery_Dimension.PROPERTY, 'plan'),
+      { values: { plan: 'pro' } },
+      [],
+      ['CUSTOM plan pro', 'AUTO $country IN'],
+    ],
+    [
+      "a ranking's value that is called as the rest of a split is",
+      anyEventBy(TopKQuery_Dimension.PROPERTY, 'plan'),
+      { values: { plan: '$others' } },
+      [],
+      ['CUSTOM plan $others', 'AUTO $country IN'],
+    ],
+    [
+      "a map's country",
+      BY_COUNTRY,
+      { values: { $country: 'IN' } },
+      [['purchase', 'CUSTOM amount 10']],
+      ['AUTO $country IN'],
+    ],
+  ])('lists %s', (_, of, part, events, filters) => {
+    expect(listed(of, part)).toEqual({ events, filters })
+  })
+
+  it.each<[string, InsightQuerySpec, ChartPart]>([
+    ['a funnel', STEPS, {}],
+    ['a retention', RETURNING, {}],
+    ['a user flow', PATHS, {}],
+    [
+      'what is outside the top values',
+      spec({ insightType: TRENDS, events: [signups], ...splitBy('$os', 'plan') }),
+      { events: [0], values: { $os: '$others', plan: '$others' } },
+    ],
+    [
+      'a chart whose filters are joined by "or"',
+      spec({
+        insightType: TRENDS,
+        events: [signups],
+        filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
+        ...splitBy('$os'),
+      }),
+      { events: [0], values: { $os: 'iOS' } },
+    ],
+    [
+      'a value that is one filter too many',
+      spec({
+        insightType: TRENDS,
+        events: [signups],
+        ...groupsOf(QUERY_LIMITS.explorerFilters ?? 0),
+        ...splitBy('$os'),
+      }),
+      { events: [0], values: { $os: 'iOS' } },
+    ],
+    [
+      'a value longer than a filter takes',
+      spec({ insightType: TRENDS, events: [signups], ...splitBy('plan') }),
+      { events: [0], values: { plan: 'p'.repeat((QUERY_LIMITS.valueLength ?? 0) + 1) } },
+    ],
+    // A session goes by its first page, or its last, and Events would list every view of that page.
+    [
+      'a split of sessions',
+      spec({
+        insightType: TRENDS,
+        session: { metric: SessionMetric.ENTRY, scope: { kind: 'page_view' } },
+        ...splitBy('$pathname'),
+      }),
+      { values: { $pathname: '/pricing' } },
+    ],
+  ])('has no link for %s', (_, of, part) => {
+    expect(partLinks(of, WEEK, part)).toEqual({})
+  })
+
+  it('lists all of the chart where it is told no part', () => {
+    expect(listed(TRENDS_OF_TWO)).toEqual({
+      events: [['signup', 'AUTO $country IN'], ['purchase']],
+      filters: ['AUTO $browser Firefox', 'CUSTOM amount 10'],
+    })
+    const sessions = spec({
+      insightType: TRENDS,
+      session: { metric: SessionMetric.SESSIONS, scope: { kind: 'page_view' } },
+    })
+    expect(listed(sessions, { values: {} }).events).toEqual([['page_view']])
+  })
+
+  it.each<[string, SpecInit, ChartPart, boolean | undefined]>([
+    ['as the chart has it', { includeBots: true }, {}, true],
+    ['off where the chart has none', {}, {}, false],
+    ['on where only its split asks for bots', splitBy('$bot_reason'), { values: { $bot_reason: '' } }, true],
+    ['to Events for a bot of its own', splitBy('$bot_reason'), { values: { $bot_reason: 'GPTBot' } }, undefined],
+  ])('leaves the bots switch %s', (_, chart, part, includeBots) => {
+    const of = spec({ insightType: TRENDS, events: [signups], ...chart })
+    expect(partLinks(of, WEEK, { events: [0], ...part }).events?.includeBots).toBe(includeBots)
+  })
+
+  it("leaves the chart's own query as it was", () => {
+    const before = clone(InsightQuerySpecSchema, TRENDS_OF_TWO)
+    partLinks(TRENDS_OF_TWO, WEEK, { events: [1], values: { $os: 'iOS', plan: 'pro' } })
+    expect(TRENDS_OF_TWO).toEqual(before)
   })
 })
 

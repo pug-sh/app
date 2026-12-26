@@ -98,6 +98,27 @@ describe('goals', () => {
     expect([contact, pricing].map(head => head.getAttribute('aria-sort'))).toEqual([null, 'descending'])
   })
 
+  // An open goal on the Goals page leads here so.
+  it('order the sources by the one that the address names, which another heading changes', async () => {
+    // Since October 1.
+    const period = 'tf=1790812800000&tt=4102444800000'
+    window.history.replaceState(null, '', `/p/p1/notes?${period}&goal=g2`)
+    await open([FORUM, BLOG])
+    expect(rows().map(([site]) => site)).toEqual(['blog.example', 'forum.example'])
+    expect(heads()[4].getAttribute('aria-sort')).toBe('descending')
+
+    fireEvent.click(within(heads()[3]).getByRole('button'))
+
+    expect(rows().map(([site]) => site)).toEqual(['forum.example', 'blog.example'])
+    expect(window.location.search).toBe(`?${period}&goal=g1`)
+  })
+
+  it('go by the first one where the address names none that was counted', async () => {
+    window.history.replaceState(null, '', '/p/p1/notes?goal=gone')
+    await open([FORUM, BLOG])
+    expect(rows().map(([site]) => site)).toEqual(['forum.example', 'blog.example'])
+  })
+
   // Its table's headings, which it has no room for, are what a wide page is sorted by.
   it('order the sources of a narrow page, too', async () => {
     await open([FORUM, BLOG])
@@ -168,10 +189,10 @@ describe('goals', () => {
     await open([FORUM, early])
     expect(texts(heads()).slice(3)).toEqual([expect.stringContaining('Contact'), 'Pricing'])
     expect(rows()).toEqual([
-      ['early.example', '248%Demo', 'Not counted'],
       ['forum.example', '147%', '21%'],
+      ['early.example', '248%Demo', 'Not counted'],
     ])
-    expect(part().getAllByRole('listitem')[0].textContent).toBe(
+    expect(part().getAllByRole('listitem')[1].textContent).toBe(
       'early.exampleOct 20Visitors300Demo24 (8%)PricingNot counted',
     )
   })
@@ -182,10 +203,10 @@ describe('goals', () => {
     const early = goalSurgeNote('early.example', 300, [{ id: 'g1', name: 'Contact', etag: '0', did: 24 }], { start })
     await open([FORUM, early])
     expect(rows()).toEqual([
-      ['early.example', '248%Goal changed since', 'Not counted'],
       ['forum.example', '147%', '21%'],
+      ['early.example', '248%Goal changed since', 'Not counted'],
     ])
-    expect(part().getAllByRole('listitem')[0].textContent).toBe(
+    expect(part().getAllByRole('listitem')[1].textContent).toBe(
       'early.exampleOct 20Visitors300Contact24 (8%)Goal changed sincePricingNot counted',
     )
   })

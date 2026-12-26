@@ -6,6 +6,14 @@ import ProjectLink from '@/components/project-link'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { chartEntry, type TileLinks } from '@/lib/insights-link'
 
+// The item hears of every click, and the link only of one that stays in this tab.
+export const SeeEventsItem = ({ to, onClick }: { to: NonNullable<TileLinks['events']>; onClick: () => void }) => (
+  <DropdownMenuItem render={<EventsLink to={to} />} onClick={onClick}>
+    <BookOpen className="size-4" />
+    <Trans>See events</Trans>
+  </DropdownMenuItem>
+)
+
 /** What a tile's menu opens: an item for each page that can ask for what the tile counts. */
 export const TileLinkItems = ({
   links: { insights, events, people },
@@ -25,13 +33,10 @@ export const TileLinkItems = ({
       </DropdownMenuItem>
     ) : null}
     {events ? (
-      <DropdownMenuItem
-        render={<EventsLink to={events} />}
+      <SeeEventsItem
+        to={events}
         onClick={() => trackFeature({ featureId: `${place}.tile_see_events`, featureName: 'See tile events' })}
-      >
-        <BookOpen className="size-4" />
-        <Trans>See events</Trans>
-      </DropdownMenuItem>
+      />
     ) : null}
     {people ? (
       <DropdownMenuItem

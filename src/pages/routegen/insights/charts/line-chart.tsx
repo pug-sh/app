@@ -5,6 +5,7 @@ import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import type { Goal } from '../analysis'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
@@ -24,6 +25,7 @@ export const LineChart = memo(function LineChart({
   data,
   seriesNames,
   seriesColors,
+  seriesParts,
   granularity,
   valueFormat,
   timeZone,
@@ -34,6 +36,8 @@ export const LineChart = memo(function LineChart({
   data: ChartPoint[]
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   granularity: Granularity
   valueFormat?: ValueFormat
   timeZone: string
@@ -87,7 +91,7 @@ export const LineChart = memo(function LineChart({
           {/* Last, to match the row order in the prep. */}
           {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />
-          <DragRangeBar />
+          <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} />
         </VendoredLineChart>
       </ChartNotesProvider>

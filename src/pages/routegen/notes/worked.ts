@@ -66,11 +66,14 @@ const countedIn = (rows: Worked[]) => {
 
 const has = (goals: GoalVersion[], wanted?: string) => goals.some(({ id }) => id === wanted)
 
-// The goals that have a column, and the one to go by: the first of those wanted that has one, or else the first of all.
-// No more than a project has at a time, or one that changed its goals would get a column for every goal it ever had.
+// The goals that have a column, and the one to go by: the first of those wanted that was counted, or else the first of
+// all. That one always has a column, beside the newest others. No more than a project has at a time, or one that
+// changed its goals would get a column for every goal it ever had.
 export const goalsIn = (rows: Worked[], wanted: Wanted = []) => {
-  const goals = countedIn(rows).slice(0, MAX_GOALS)
-  return { goals, by: wanted.find(goal => has(goals, goal)) ?? goals[0]?.id }
+  const counted = countedIn(rows)
+  const [by = counted[0]] = wanted.flatMap(goal => counted.filter(({ id }) => id === goal))
+  const others = counted.filter(goal => goal !== by).slice(0, MAX_GOALS - 1)
+  return { goals: counted.filter(goal => goal === by || others.includes(goal)), by }
 }
 
 // The first goal that has a column in both tables.
@@ -79,13 +82,22 @@ export const sharedGoal = (one: Worked[], other: Worked[]) => {
   return countedIn([...one, ...other]).find(({ id }) => columns.every(goals => has(goals, id)))?.id
 }
 
-// The one that brought the most people to the goal first. Not the highest share: a post that 900 people follow and 45 act
-// on did more than one that 20 follow and 5 act on. Those from before the project had goals come after, the most next
-// steps first, since a next step can be any of many things.
-export const rankBy = <Row extends Worked>(rows: Row[], goal?: string) => {
-  const reached = ({ goals }: Row) => goals.find(({ id }) => id === goal)?.did ?? -1
+// The one that brought the most people to the goal first. Not the highest share: a post that 900 people follow and 45
+// act on did more than one that 20 follow and 5 act on. Those that counted the goal before it changed come after, since
+// that may have been another event. Those from before the project had goals come last, the most next steps first, since
+// a next step can be any of many things.
+export const rankBy = <Row extends Worked>(rows: Row[], goal?: GoalVersion) => {
+  const countOf = ({ goals }: Row) => goals.find(({ id }) => id === goal?.id)
+  const reached = (row: Row) => countOf(row)?.did ?? -1
+  const reachedAsItIs = (row: Row) => (countOf(row)?.etag === goal?.etag ? reached(row) : -1)
   const stepped = ({ did }: Row) => did ?? -1
-  return rows.toSorted((a, b) => reached(b) - reached(a) || stepped(b) - stepped(a) || b.visitors - a.visitors)
+  return rows.toSorted(
+    (a, b) =>
+      reachedAsItIs(b) - reachedAsItIs(a) ||
+      reached(b) - reached(a) ||
+      stepped(b) - stepped(a) ||
+      b.visitors - a.visitors,
+  )
 }
 
 // The share that did it, or 'few' where a handful more or less would change it: under 100 visitors, and under 10 who did.

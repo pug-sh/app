@@ -52,7 +52,7 @@ type ActivityMapViewProps = {
   error: string | null
   retry: () => void
   className?: string
-  onCountrySelect?: (alpha2: string) => void
+  onCountrySelect?: (alpha2: string, at: { x: number; y: number }) => void
   selected?: readonly string[]
   emptyQualifier?: EmptyQualifier
   // How a country's value reads on hover. Counts of events unless the caller's values are something else.
