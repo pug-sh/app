@@ -10296,7 +10296,7 @@ msgstr "Visitantes"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Visitors fell far below usual"
-msgstr "Visitantes muito abaixo do normal"
+msgstr "Muito menos visitantes que o normal"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Visitors in all"
