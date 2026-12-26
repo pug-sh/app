@@ -266,9 +266,10 @@ export type Finding = Message<"shared.findings.v1.Finding"> & {
 
   /**
    * New versions of the project's websites and apps that went out from 24 hours before time_range to
-   * its end, the nearest to its start first. At most 20. Some have no note: an app's alphas and betas,
-   * and those of a website or an app that gets new versions often. One that went out just before a
-   * change may be its cause: check it against the numbers.
+   * its end, the nearest to its start first. At most 20. Some have no note: an app's test builds, any
+   * other of its versions until a third of the people on one of its platforms have it, and those of a
+   * website or an app that gets new versions often. One that went out just before a change may be its
+   * cause: check it against the numbers.
    *
    * @generated from field: repeated shared.findings.v1.Release releases = 14;
    */
@@ -312,7 +313,7 @@ export type Release = Message<"shared.findings.v1.Release"> & {
   version: string;
 
   /**
-   * It went out between these: when pug last saw the version before it, and when pug first saw it.
+   * It went out between these: when pug last looked and it wasn't out, and when pug first saw it.
    *
    * @generated from field: google.protobuf.Timestamp earliest_time = 4;
    */
