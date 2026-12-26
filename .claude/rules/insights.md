@@ -58,6 +58,13 @@ Rolling average, running total, percent stack and target lines (`analysis.ts`) r
 - A target is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a target as a share.
 - **A target line is a `GoalLine` in the code and the proto, and never a goal on screen.** A goal is something visitors do, such as signing up.
 
+## Retention
+
+- **The server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
+- `retentionBuckets` lays every table of an answer out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
+- A share is a percentage, also in a table where none is over 1%.
+- **Splits with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
+
 ## Links out of a tile
 
 A tile's `…` menu opens its chart in Insights, its events on Events, and its people on Profiles. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Tiles that count sessions are the exception: a session belongs to the moment it started, so their links can differ by a few page views at either end of the dates. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.

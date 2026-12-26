@@ -25,7 +25,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 400 }),
 }))
 
-// content.tsx reads activeProjectTimezoneAtom, which pulls in workspace.atoms, api/rpc and transport,
+// content.tsx reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport,
 // and that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom; the
 // stubs exist only to keep transport out of the graph.
 vi.mock('@/api/rpc', async () => {
@@ -526,51 +526,6 @@ describe('InsightsContent completed but empty', () => {
   })
 })
 
-// Safari's first cohort is two days after Chrome's, and nobody of it came back on the day after.
-it("counts the days of each group's retention from its own cohorts", () => {
-  const day = (date: number) => new Date(Date.UTC(2026, 10, date))
-  const group = (start: number, shares: [number, number][]) =>
-    create(RetentionSeriesSchema, {
-      cohorts: [
-        {
-          cohort: day(start).toISOString(),
-          cohortSize: 20,
-          points: shares.map(([date, value]) => ({ time: timestampFromDate(day(date)), value })),
-        },
-      ],
-    })
-  const groups = [
-    group(9, [
-      [9, 100],
-      [10, 50],
-    ]),
-    group(11, [
-      [11, 100],
-      [13, 5],
-    ]),
-  ]
-  const { container } = render(
-    <InsightsContent
-      {...base}
-      isTrends={false}
-      isRetention
-      resultCase="retention"
-      breakdowns={['$browser']}
-      retentionSeriesList={groups}
-      retentionLabels={['Chrome', 'Safari']}
-      chartData={[]}
-      granularity={Granularity.DAY}
-      timeZone="UTC"
-      coveredRange={{ from: day(9), to: day(15) }}
-    />,
-  )
-  const rows = [...container.querySelectorAll('tbody tr')]
-  expect(rows.map(row => [...row.querySelectorAll('[title]')].map(cell => cell.textContent))).toEqual([
-    ['100%', '50%', '0%', '0%', '0%', '0%'],
-    ['100%', '0%', '5%', '0%'],
-  ])
-})
-
 // The Insights page passes no zone, so the content reads it off the active project.
 describe('InsightsContent reporting zone', () => {
   it("labels the days in the active project's zone", () => {
@@ -587,6 +542,33 @@ describe('InsightsContent reporting zone', () => {
       )
       expect(container.textContent).toContain('Nov 12')
     })
+  })
+
+  it('draws a table for each value of a retention split, under its name and on the days of them all', () => {
+    const day = (d: number) => new Date(Date.UTC(2026, 10, d))
+    const cohort = (d: number, ...back: [number, number][]) => ({
+      cohort: day(d).toISOString(),
+      cohortSize: 10,
+      points: back.map(([on, value]) => ({ time: timestampFromDate(day(on)), value })),
+    })
+    const series = [[cohort(13, [13, 100])], [cohort(11, [11, 100], [13, 40])]]
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        granularity={Granularity.DAY}
+        timeZone="UTC"
+        breakdowns={['$browser']}
+        retentionLabels={['Chrome', 'Safari']}
+        retentionSeriesList={series.map(cohorts => create(RetentionSeriesSchema, { cohorts }))}
+        coveredRange={{ from: day(11), to: day(15) }}
+        chartData={[]}
+      />,
+    )
+    const read = [...container.querySelectorAll('[translate=no], tbody [title]')].map(element => element.textContent)
+    expect(read).toEqual(['Chrome', '100%', '0%', 'Safari', '100%', '0%', '40%', '0%'])
   })
 
   // A cohort is the instant its first day starts, so read in a western viewer's zone it names the day before.

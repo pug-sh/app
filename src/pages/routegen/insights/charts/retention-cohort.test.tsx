@@ -1,31 +1,48 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity, RetentionCohortSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { retentionBuckets } from './retention-buckets'
 import { RetentionCohort } from './retention-cohort'
 
-// What the first cell of each row holds for a wide box, then for a narrow one.
-const firstCells = (granularity: Granularity, starts: string[]) => {
+const cohortOf = (cohort: string, points: [Date, number][]) =>
+  create(RetentionCohortSchema, {
+    cohort,
+    cohortSize: 36,
+    points: points.map(([time, value]) => ({ time: timestampFromDate(time), value })),
+  })
+
+const draw = (
+  cohorts: ReturnType<typeof cohortOf>[],
+  { granularity = Granularity.DAY, timeZone = 'UTC', to }: { granularity?: Granularity; timeZone?: string; to?: Date },
+) => {
+  const coveredRange = to && { from: new Date(cohorts[0].cohort), to }
   const { container } = render(
     <RetentionCohort
-      cohorts={starts.map(cohort => create(RetentionCohortSchema, { cohort, cohortSize: 10, points: [{ value: 1 }] }))}
+      cohorts={cohorts}
+      buckets={retentionBuckets(cohorts, granularity, timeZone, coveredRange)}
       granularity={granularity}
-      timeZone="Asia/Kolkata"
-      seriesColors={[]}
+      timeZone={timeZone}
     />,
   )
-  return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
-    const [wide, narrow] = cell.children
-    return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
-  })
+  return container
 }
-const rowLabels = (granularity: Granularity, starts: string[]) => firstCells(granularity, starts).map(cell => cell.wide)
 
 describe('retention cohort labels', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+  afterEach(() => vi.useRealTimers())
+
+  // What the first cell of each row holds for a wide box, then for a narrow one.
+  const firstCells = (granularity: Granularity, starts: string[]) => {
+    const cohorts = starts.map(start => cohortOf(start, [[new Date(start), 1]]))
+    const container = draw(cohorts, { granularity, timeZone: 'Asia/Kolkata' })
+    return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
+      const [wide, narrow] = cell.children
+      return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
+    })
+  }
+  const rowLabels = (granularity: Granularity, starts: string[]) =>
+    firstCells(granularity, starts).map(cell => cell.wide)
 
   it('name the hour of an hourly cohort, so no two rows of a day read the same', () => {
     expect(
@@ -45,200 +62,127 @@ describe('retention cohort labels', () => {
   })
 
   it('in a narrow box, name the people under the date, and the year only where it is another', () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2027-01-20T12:00:00+05:30'))
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T12:00:00+05:30') })
     const narrow = (granularity: Granularity, starts: string[]) =>
       firstCells(granularity, starts).map(cell => cell.narrow)
     expect(narrow(Granularity.DAY, ['2026-12-31T00:00:00+05:30', '2027-01-01T00:00:00+05:30'])).toEqual([
-      ['Dec 31, 2026', '10 people'],
-      ['Jan 1', '10 people'],
+      ['Dec 31, 2026', '36 people'],
+      ['Jan 1', '36 people'],
     ])
-    expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '10 people']])
+    expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '36 people']])
   })
 })
 
-it('prints a share whole in its cell, and to a tenth in its title', () => {
-  const cohort = '2026-11-11T00:00:00+05:30'
-  const points = [{ value: 37.46, time: timestampFromDate(new Date(cohort)) }]
-  render(
-    <RetentionCohort
-      cohorts={[create(RetentionCohortSchema, { cohort, cohortSize: 10, points })]}
-      granularity={Granularity.DAY}
-      timeZone="Asia/Kolkata"
-      seriesColors={[]}
-    />,
-  )
-  expect(screen.getByText('37%').title).toMatch(/ · 37\.5%$/)
-})
+const day = (d: number, hour = 0) => new Date(Date.UTC(2026, 11, d, hour))
 
-it('tells the few who came back from nobody, however low every share is', () => {
-  // A value in every bucket up to the last, each at its own time.
-  const cohort = (start: string, values: number[]) =>
-    create(RetentionCohortSchema, {
-      cohort: start,
-      cohortSize: 5000,
-      points: values.map((value, day) => ({ value, time: timestampFromMs(Date.parse(start) + day * 86_400_000) })),
-    })
-  const { container } = render(
-    <RetentionCohort
-      cohorts={[
-        cohort('2026-11-11T00:00:00+05:30', [0.8, 0.4, 0.96, 0.04]),
-        cohort('2026-11-12T00:00:00+05:30', [0, 0, 0]),
-      ]}
-      granularity={Granularity.DAY}
-      timeZone="Asia/Kolkata"
-      seriesColors={[]}
-    />,
-  )
-  const cells = [...container.querySelectorAll('tbody tr')].map(row => [...row.querySelectorAll('[title]')])
-  expect(cells.map(row => row.map(cell => cell.textContent))).toEqual([
-    ['0.8%', '0.4%', '1%', '<0.1%'],
-    ['0%', '0%', '0%', '–'],
-  ])
-  expect(cells[0].at(-1)?.getAttribute('title')).toMatch(/ · <0\.1%$/)
-})
+describe('a share', () => {
+  // What each cell prints, and what its title does.
+  const cells = (...values: number[]) => {
+    const points = values.map((value, i): [Date, number] => [day(1 + i), value])
+    const container = draw([cohortOf(day(1).toISOString(), points)], {})
+    const drawn = [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
+    return drawn.map(cell => [cell.textContent, cell.title.split(' · ').at(-1)])
+  }
 
-// The server sends no share for a bucket nobody came back in, so the shares after it move up by one.
-describe('the column of a share', () => {
-  afterEach(() => {
-    vi.useRealTimers()
+  it('prints whole in its cell, and to a tenth in its title', () => {
+    expect(cells(37.46)).toEqual([['37%', '37.5%']])
   })
 
-  const ist = (day: number, time = '00:00') => `2026-11-${day}T${time}:00+05:30`
+  // One and two buyers of 300 are 0.3% and 0.7%. With no share over 1 to go by, they were taken for parts of 1.
+  it('is out of 100, also where none is over 1%', () => {
+    expect(cells(0, 100 / 300, 200 / 300, 1)).toEqual([
+      ['0%', '0.0%'],
+      ['0.3%', '0.3%'],
+      ['0.7%', '0.7%'],
+      ['1%', '1.0%'],
+    ])
+  })
 
-  type Drawn = { now: string; to?: string; granularity?: Granularity; timeZone?: string }
-  // Each cohort by its start, with the shares by the start of their buckets.
-  const draw = (
-    cohorts: Record<string, Record<string, number>>,
-    { now, to = now, granularity = Granularity.DAY, timeZone = 'Asia/Kolkata' }: Drawn,
-  ) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(now))
-    const { container } = render(
-      <RetentionCohort
-        cohorts={Object.entries(cohorts).map(([cohort, shares]) =>
-          create(RetentionCohortSchema, {
-            cohort,
-            cohortSize: 200,
-            points: Object.entries(shares).map(([time, value]) => ({ time: timestampFromDate(new Date(time)), value })),
-          }),
-        )}
-        granularity={granularity}
-        timeZone={timeZone}
-        seriesColors={[]}
-        coveredRange={{ from: new Date(Object.keys(cohorts)[0]), to: new Date(to) }}
-      />,
-    )
-    const rows = [...container.querySelectorAll('tbody tr')].map(row => [...row.querySelectorAll('[title]')])
+  it('reads as 0% only when nobody came back', () => {
+    expect(cells(100, 0.97, 0.4, 0.01, 0)).toEqual([
+      ['100%', '100.0%'],
+      ['1%', '1.0%'],
+      ['0.4%', '0.4%'],
+      ['<0.1%', '<0.1%'],
+      ['0%', '0.0%'],
+    ])
+  })
+})
+
+// The server sends no point for a bucket nobody came back in.
+describe('a cohort with gaps', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T10:30:00Z') }))
+  afterEach(() => vi.useRealTimers())
+
+  const table = (...args: Parameters<typeof draw>) => {
+    const container = draw(...args)
+    const texts = (cells: string, root: Element) => [...root.querySelectorAll(cells)].map(cell => cell.textContent)
     return {
-      heads: [...container.querySelectorAll('th')].slice(2).map(head => head.textContent),
-      shares: rows.map(row => row.map(cell => cell.textContent)),
-      titles: rows.map(row => row.map(cell => cell.getAttribute('title'))),
+      heads: texts('th', container).slice(2),
+      rows: [...container.querySelectorAll('tbody tr')].map(row => texts('[title]', row)),
     }
   }
 
-  it('counts the days from the cohort, past those nobody came back on', () => {
-    const { heads, shares } = draw(
-      {
-        [ist(11)]: { [ist(11)]: 100, [ist(13)]: 12, [ist(15)]: 4 },
-        [ist(13)]: { [ist(13)]: 100, [ist(14)]: 30, [ist(15)]: 20 },
-      },
-      { now: ist(15, '18:00') },
-    )
-    expect(heads).toEqual(['Start', '+1', '+2', '+3', '+4'])
-    expect(shares).toEqual([
-      ['100%', '0%', '12%', '0%', '4%'],
-      ['100%', '30%', '20%', '–', '–'],
-    ])
-  })
+  const COHORTS = [
+    cohortOf(day(19).toISOString(), [
+      [day(19), 100],
+      [day(21), 11.1],
+      [day(22), 2.8],
+    ]),
+    // Nobody came back.
+    cohortOf(day(20).toISOString(), [[day(20), 0]]),
+    cohortOf(day(21).toISOString(), [[day(21), 100]]),
+  ]
 
-  // As where people sign up on one day and first buy on another.
-  it('starts at the day of the cohort, though nobody did the second event then', () => {
-    const { shares } = draw({ [ist(11)]: { [ist(12)]: 40 } }, { now: ist(12, '18:00') })
-    expect(shares).toEqual([['0%', '40%']])
-  })
-
-  // A custom range runs to the end of its last day, which may not have happened yet.
-  it('reads 0% up to today, and a dash for the days to come', () => {
-    const { shares } = draw(
-      { [ist(11)]: { [ist(11)]: 100 }, [ist(13)]: { [ist(13)]: 100 } },
-      { now: ist(14, '09:00'), to: ist(17, '23:59') },
-    )
-    expect(shares).toEqual([
-      ['100%', '0%', '0%', '0%'],
+  it('keeps each return under its own day, with 0% where nobody came back and nothing for a day to come', () => {
+    const { heads, rows } = table(COHORTS, { to: new Date(day(23).getTime() - 1) })
+    expect(heads).toEqual(['Start', '+1', '+2', '+3'])
+    expect(rows).toEqual([
+      ['100%', '0%', '11%', '3%'],
+      ['0%', '0%', '0%', '–'],
       ['100%', '0%', '–', '–'],
     ])
+    expect(screen.getByText('11%').title).toContain('Dec 21')
   })
 
-  it('reads a dash for a day that began after the answer was made', () => {
-    const { shares } = draw(
-      { [ist(11)]: { [ist(11)]: 100, [ist(12)]: 50 }, [ist(12)]: { [ist(12)]: 100 } },
-      { now: ist(13, '00:20'), to: ist(12, '23:50') },
-    )
-    expect(shares).toEqual([
-      ['100%', '50%'],
-      ['100%', '–'],
+  it('says nothing of a day that is not over until someone comes back', () => {
+    // A 0 in its own day is how the server lists a cohort that nobody has come back from.
+    const today = cohortOf(day(22).toISOString(), [[day(22), 0]])
+    expect(table([...COHORTS, today], { to: day(22, 9) }).rows).toEqual([
+      ['100%', '0%', '11%', '3%'],
+      ['0%', '0%', '–', '–'],
+      ['100%', '–', '–', '–'],
+      ['–', '–', '–', '–'],
     ])
   })
 
-  it('fills the row of a cohort nobody came back from', () => {
-    const { shares } = draw({ [ist(11)]: { [ist(11)]: 0 } }, { now: ist(13, '18:00') })
-    expect(shares).toEqual([['0%', '0%', '0%']])
+  // A picked range runs to the end of its last day, and an app can date an event in the future.
+  it('stops at the hour in progress, but for a later one that someone came back in', () => {
+    const cohort = (...back: [Date, number][]) => cohortOf(day(26, 8).toISOString(), [[day(26, 8), 100], ...back])
+    const today = { granularity: Granularity.HOUR, to: new Date(day(27).getTime() - 1) }
+    expect(table([cohort()], today).rows).toEqual([['100%', '0%', '–']])
+    expect(table([cohort([day(26, 12), 5])], today).rows).toEqual([['100%', '0%', '–', '–', '5%']])
   })
 
-  // New York's clocks go forward on March 8, a day of 23 hours, and back on November 1, one of 25.
+  it('names the cohort in each title as its row does, not as the server writes it', () => {
+    const cohorts = [24, 25].map(d => cohortOf(day(d).toISOString(), [[day(d), 100]]))
+    const cells = draw(cohorts, { to: day(26) }).querySelectorAll<HTMLElement>('tbody [title]')
+    expect([...cells].map(cell => cell.title)).toEqual([
+      'Dec 24, 2026 · Dec 24 · 100.0%',
+      'Dec 24, 2026 · Dec 25 · 0.0%',
+      'Dec 25, 2026 · Dec 25 · 100.0%',
+      'Dec 25, 2026 · N/A',
+    ])
+  })
+
+  // Its first return is two buckets on, as when the return event isn't the one that starts it.
   it.each([
-    [
-      'days, over one of 23 hours',
-      Granularity.DAY,
-      { '2026-03-07T00:00:00-05:00': { '2026-03-07T00:00:00-05:00': 100, '2026-03-10T00:00:00-04:00': 7 } },
-      '2026-03-11T00:30:00-04:00',
-      ['100%', '0%', '0%', '7%', '0%'],
-    ],
-    [
-      'days, over one of 25 hours',
-      Granularity.DAY,
-      { '2026-10-31T00:00:00-04:00': { '2026-10-31T00:00:00-04:00': 100, '2026-11-02T00:00:00-05:00': 7 } },
-      '2026-11-03T00:30:00-05:00',
-      ['100%', '0%', '7%', '0%'],
-    ],
-    [
-      'hours, without the one that is skipped',
-      Granularity.HOUR,
-      { '2026-03-08T00:00:00-05:00': { '2026-03-08T00:00:00-05:00': 100, '2026-03-08T03:00:00-04:00': 7 } },
-      '2026-03-08T04:30:00-04:00',
-      ['100%', '0%', '7%', '0%'],
-    ],
-    [
-      'hours, with the one that comes twice',
-      Granularity.HOUR,
-      { '2026-11-01T00:00:00-04:00': { '2026-11-01T00:00:00-04:00': 100, '2026-11-01T01:00:00-05:00': 7 } },
-      '2026-11-01T02:30:00-05:00',
-      ['100%', '0%', '7%', '0%'],
-    ],
-    [
-      'weeks from Sunday',
-      Granularity.WEEK,
-      { '2026-10-25T00:00:00-04:00': { '2026-10-25T00:00:00-04:00': 100, '2026-11-08T00:00:00-05:00': 7 } },
-      '2026-11-15T00:30:00-05:00',
-      ['100%', '0%', '7%', '0%'],
-    ],
-    [
-      'months, however long',
-      Granularity.MONTH,
-      { '2026-01-01T00:00:00-05:00': { '2026-01-01T00:00:00-05:00': 100, '2026-03-01T00:00:00-05:00': 7 } },
-      '2026-04-01T00:30:00-04:00',
-      ['100%', '0%', '7%', '0%'],
-    ],
-  ])('counts %s', (_, granularity, cohorts, now, row) => {
-    expect(draw(cohorts, { now, granularity, timeZone: 'America/New_York' }).shares).toEqual([row])
-  })
-
-  it('has the cohort and the day in its title, both as the table writes them', () => {
-    const { titles } = draw({ [ist(11)]: { [ist(11)]: 100 }, [ist(12)]: { [ist(12)]: 100 } }, { now: ist(12, '18:00') })
-    expect(titles).toEqual([
-      ['Nov 11, 2026 · Nov 11 · 100.0%', 'Nov 11, 2026 · Nov 12 · 0.0%'],
-      ['Nov 12, 2026 · Nov 12 · 100.0%', 'Nov 12, 2026 · N/A'],
-    ])
+    // The day between lasts 23 hours.
+    ['days', Granularity.DAY, 'America/New_York', '2026-03-07T05:00:00Z', '2026-03-09T04:00:00Z'],
+    ['weeks', Granularity.WEEK, 'America/New_York', '2026-10-25T04:00:00Z', '2026-11-08T05:00:00Z'],
+    ['months', Granularity.MONTH, 'Asia/Kolkata', '2025-12-31T18:30:00Z', '2026-02-28T18:30:00Z'],
+  ])("counts %s on the project's calendar", (_, granularity, timeZone, start, back) => {
+    const cohorts = [cohortOf(start, [[new Date(back), 40]])]
+    expect(table(cohorts, { granularity, timeZone, to: new Date(back) }).rows).toEqual([['0%', '0%', '40%']])
   })
 })

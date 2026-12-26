@@ -77,12 +77,12 @@ const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
 
 const axisDays = () => screen.queryAllByText(/^[A-Z][a-z]{2} \d{1,2}$/).map(el => el.textContent ?? '')
 
-const open = (entry: object, search = '') => {
+const open = (entry: object, more = '') => {
   const ef = encodeURIComponent(JSON.stringify([{ filters: [], ...entry }]))
   window.history.replaceState(
     null,
     '',
-    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}${search}`,
+    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}${more}`,
   )
   return render(<Insights />, { wrapper: PerEntry })
 }
@@ -146,17 +146,35 @@ it('keeps an average to the days that hold data', async () => {
   expect(axisDays()).toEqual(['Jan 4', 'Jan 5'])
 })
 
-// Nobody came back, so the answer has the cohort's own day alone.
-it('draws a retention table out to the range it answers', async () => {
-  const points = [{ time: timestampFromDate(jan(4)), value: 100 }]
-  const cohorts = [{ cohort: jan(4).toISOString(), cohortSize: 20, points }]
-  query.mockResolvedValue(
-    create(QueryResponseSchema, { result: { case: 'retention', value: { series: [{ cohorts }] } } }),
-  )
-  open({ kind: 'signup' }, `&it=${InsightType.RETENTION}`)
+// The server sends nothing for a day nobody came back on, so the last days have no point to go by.
+it('has a retention column for each day of its range', async () => {
+  const points = [
+    { time: timestampFromDate(jan(1)), value: 100 },
+    { time: timestampFromDate(jan(3)), value: 40 },
+  ]
+  const series = [{ cohorts: [{ cohort: jan(1).toISOString(), cohortSize: 10, points }] }]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value: { series } } }))
+  const { container } = open({ kind: 'page_view' })
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: 'Retention' }))
 
-  await screen.findByText('Start')
-  expect(screen.queryAllByText(/^\+\d+$/).map(head => head.textContent)).toEqual(['+1', '+2', '+3'])
+  const shares = () => [...container.querySelectorAll('tbody [title]')].map(cell => cell.textContent)
+  await waitFor(() => expect(shares()).toEqual(['100%', '0%', '40%', '0%', '0%', '0%', '0%']))
+})
+
+// Without its name, the table of one browser reads as everybody's.
+it('names the splits of its result until one without them is in', async () => {
+  const cohorts = [{ cohort: jan(1).toISOString(), cohortSize: 10 }]
+  const series = ['Chrome', 'Safari'].map($browser => ({ breakdown: { $browser }, cohorts }))
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value: { series } } }))
+  open({ kind: 'page_view' }, `&it=${InsightType.RETENTION}&bd=${encodeURIComponent('["$browser"]')}`)
+  await screen.findByText('Safari')
+
+  query.mockReturnValue(new Promise(() => {}))
+  fireEvent.click(screen.getByText('$browser').nextElementSibling as Element)
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  expect(screen.queryByText('$browser')).toBeNull()
+  expect(screen.getAllByText(/^(Chrome|Safari)$/)).toHaveLength(2)
 })
 
 it('reads the notes of the window it charts', async () => {

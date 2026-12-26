@@ -4,27 +4,18 @@ import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { TimeRange } from '@/components/date-range-picker'
-import type { SeriesColor } from '@/lib/event-colors'
-import { formatCount, formatPercent } from '@/lib/intl'
+import { NotLoadedPrint } from '@/components/not-loaded-print'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useNearScreen } from '@/hooks/use-near-screen'
+import { getSeriesColor } from '@/lib/event-colors'
+import { formatCount, formatPercent, formatShare } from '@/lib/intl'
 import { cn } from '@/lib/utils'
-import { buildRetentionRows, cohortName } from '../helpers'
-import { fmtInZone, formatTooltipDate, yearIn } from './helpers'
+import { cohortName } from '../helpers'
+import { fmtInZone, yearIn } from './helpers'
+import { cohortShares, countColumns, type RetentionBucket } from './retention-buckets'
 
-type CohortRow = {
-  label: string
-  narrowLabel: string
-  size: number
-  cells: { time: Date; value: number }[]
-}
-
-const clampPercent = (value: number) => Math.max(0, Math.min(100, value))
-
-// Under 1% always to a tenth, or the few who came back would read as nobody.
-const formatShare = (share: number, digits = 0) => {
-  if (share > 0 && share < 0.05) return `<${formatPercent(0.1, 1)}`
-  return formatPercent(share, share > 0 && share < 0.95 ? 1 : digits)
-}
+// Whole from 1.0% on and to a tenth below it, so that someone who came back never reads as 0%.
+const inCell = (share: number) => (share > 0 && share < 0.95 ? formatShare(share) : formatPercent(share))
 
 // Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
 // and heat-1-ink to heat-7-ink), with each stop's ink already picked for contrast by the registry.
@@ -64,34 +55,35 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
 // 18.4.
 export const RetentionCohort = ({
   cohorts,
+  buckets,
   granularity,
   timeZone,
-  seriesColors,
-  coveredRange,
+  held = false,
 }: {
   cohorts: RetentionCohortProto[]
+  buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
-  seriesColors: SeriesColor[]
-  // How far the answer reaches. An empty bucket up to there is 0%, and one past it is unknown.
-  coveredRange?: TimeRange
+  // Leaves the rows out until the page has scrolled near the table.
+  held?: boolean
 }) => {
+  const { near, watch } = useNearScreen(() => !held, false)
   if (cohorts.length === 0) return null
 
-  const cells = buildRetentionRows(cohorts, granularity, timeZone, coveredRange)
-  const columnCount = Math.max(...cells.map(row => row.length), 0)
-  const rows: CohortRow[] = cohorts.map((c, i) => {
+  const columnCount = countColumns(cohorts, buckets)
+  const drawnRows = (near ? cohorts : []).map((c, i) => {
     const name = c.cohort || cohortName(i + 1)
     return {
+      dot: getSeriesColor(name, i).dot,
       label: formatCohortLabel(name, granularity, timeZone),
       narrowLabel: formatCohortLabel(name, granularity, timeZone, true),
       size: Math.max(0, Math.round(c.cohortSize)),
-      cells: cells[i].map(({ time, value }) => ({ time, value: clampPercent(value) })),
+      cells: cohortShares(c, buckets),
     }
   })
 
   return (
-    <div className="mt-4 flex flex-col max-h-full">
+    <div ref={watch} className="mt-4 flex flex-col max-h-full">
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
       <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
@@ -137,14 +129,23 @@ export const RetentionCohort = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, ri) => (
+            {!near && (
+              <tr>
+                <td colSpan={columnCount + 2} data-not-drawn className="p-0 print:p-3">
+                  {/* A row is 2.75rem and a line, which the last one lacks. */}
+                  <Skeleton
+                    className="animate-none rounded-none bg-muted-foreground/8 print:hidden"
+                    style={{ height: `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)` }}
+                  />
+                  <NotLoadedPrint />
+                </td>
+              </tr>
+            )}
+            {drawnRows.map((row, ri) => (
               <tr key={ri} className="border-b last:border-b-0 border-border/50 @max-2xl:border-b-0">
                 <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55 @max-2xl:w-26 @max-2xl:min-w-26 @max-2xl:py-1">
                   <div className="inline-flex items-center gap-1.5 @max-2xl:hidden">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: seriesColors[ri]?.dot }}
-                    />
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.dot }} />
                     <span>{row.label}</span>
                   </div>
                   <div className="hidden @max-2xl:block">
@@ -160,17 +161,15 @@ export const RetentionCohort = ({
                 {Array.from({ length: columnCount }).map((_, ci) => {
                   const cell = row.cells[ci]
                   const { label } = row
-                  const title = cell
-                    ? `${label} · ${formatTooltipDate(cell.time, granularity, timeZone)} · ${formatShare(cell.value, 1)}`
-                    : t`${label} · N/A`
+                  const title = cell ? `${label} · ${cell.name} · ${formatShare(cell.share)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
-                        style={cell ? heatStyle(cell.value) : EMPTY_CELL_STYLE}
+                        style={cell ? heatStyle(cell.share) : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {cell ? formatShare(cell.value) : '–'}
+                        {cell ? inCell(cell.share) : '–'}
                       </div>
                     </td>
                   )
