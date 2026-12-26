@@ -7,6 +7,7 @@ import {
   type PropertyFilterSchema,
 } from '@/api/genproto/common/v1/filters_pb'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { holdsEmail } from './email'
 import { resolveKind } from './event-aliases'
 import { QUERY_LIMITS } from './query-limits'
 import { structGet } from './struct'
@@ -14,8 +15,10 @@ import { structGet } from './struct'
 type Filter = MessageInitShape<typeof PropertyFilterSchema>
 type Listed = Pick<ActivityEvent, 'kind' | 'autoProperties' | 'customProperties'>
 
-// Whether a value says anything, and a filter has room for it. The server counts characters, of which an emoji is one.
-const fits = (value: string) => value.trim() !== '' && [...value].length <= (QUERY_LIMITS.valueLength ?? Infinity)
+// Whether a value says anything, a filter has room for it, and it isn't about one person, as an account button with their
+// email address is. The server counts characters, of which an emoji is one.
+const fits = (value: string) =>
+  value.trim() !== '' && [...value].length <= (QUERY_LIMITS.valueLength ?? Infinity) && !holdsEmail(value)
 
 // A page's path without a slash at its end and with one, since both are one page. The home page is only a slash.
 const pageForms = (path: string) => {
@@ -65,7 +68,8 @@ const whichOne = ({ kind, autoProperties, customProperties }: Listed) => {
 
 /**
  * A listed event as what somebody did: a view of that page, a click on that button or a view of that screen. Any other
- * is its kind alone, and so is one of these that doesn't say which, or says it in more than a filter takes.
+ * is its kind alone, and so is one of these that doesn't say which, or says it in more than a filter takes or with an
+ * email address.
  */
 export const listedEvent = (event: Listed): EventFilter => {
   const which = whichOne(event)

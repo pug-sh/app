@@ -33,6 +33,7 @@ const preset = (label: string) => {
 const inIndia = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
 const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
 const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
+const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
 
 const project = (counts: Record<string, number>) =>
   Object.entries(counts).map(([name, count]) => create(EventNameMetaSchema, { name, count: BigInt(count) }))
@@ -166,6 +167,7 @@ describe('eventChartHref', () => {
     occurTime: timestampFromDate(time),
     autoProperties,
   })
+  const botsOwn = { $bot: true, $bot_reason: 'asn:64500' }
   type Args = Parameters<typeof eventChartHref>
   const chartIt = (event: Args[0], page: Partial<Args[1]> = {}) => {
     const href = eventChartHref(event, { range: MAY, includeBots: false, ...page })
@@ -200,7 +202,12 @@ describe('eventChartHref', () => {
   })
 
   it("shows bots for a bot's event, or it wouldn't be in its own chart", () => {
-    expect(chartIt(eventAt(NOW, { $bot: true, $bot_reason: 'asn:64500' }))?.spec.includeBots).toBe(true)
+    expect(chartIt(eventAt(NOW, botsOwn))?.spec.includeBots).toBe(true)
+  })
+
+  it("is missing for a bot's event on a page that has no bots switch", () => {
+    expect(chartIt(eventAt(NOW, botsOwn), { includeBots: undefined })).toBeUndefined()
+    expect(chartIt(eventAt(NOW), { includeBots: undefined })?.spec.includeBots).toBe(false)
   })
 
   it('covers the last 30 days on a page without dates', () => {
@@ -245,7 +252,6 @@ describe('peopleChartHref', () => {
   const hrefOf = (list: Partial<Parameters<typeof peopleChartHref>[0]> = {}) =>
     peopleChartHref({
       propFilters: [],
-      includeBots: false,
       projectEvents: project({ purchase: 90, page_view: 10 }),
       ...list,
     })
@@ -273,8 +279,10 @@ describe('peopleChartHref', () => {
     expect(chartOfPeople()?.timeRange?.to).toEqual(now)
   })
 
-  it.each([true, false])('shows bots as the list does: %s', includeBots => {
-    expect(chartOfPeople({ includeBots })?.spec.includeBots).toBe(includeBots)
+  it('leaves bots to Insights, which shows them for a filter that fits nobody else', () => {
+    expect(chartOfPeople({ propFilters: [inIndia] })?.spec.includeBots).toBe(false)
+    expect(chartOfPeople({ propFilters: [gptBot] })?.spec.includeBots).toBe(true)
+    expect(hrefOf({ propFilters: [gptBot] })).not.toContain('bots=')
   })
 
   // Profiles then lists everybody without a profile too, and a chart leaves them out.
@@ -339,6 +347,9 @@ describe('traitChartHref', () => {
 
   it('is missing where it would chart one person', () => {
     expect(hrefOf('email', 'ana@example.com')).toBeUndefined()
+    expect(hrefOf('FirstName', 'Ana')).toBeUndefined()
+    expect(hrefOf('contact', 'ana@example.com')).toBeUndefined()
+    expect(hrefOf('contact', 15550100199)).toBeUndefined()
   })
 
   it.each<[string, string, JsonValue]>([

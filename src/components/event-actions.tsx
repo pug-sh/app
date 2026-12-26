@@ -14,7 +14,8 @@ export const EventActions = ({
 }: {
   event: ActivityEvent
   range: TimeRange | undefined
-  includeBots: boolean
+  // The page's bots switch. A person's pages have none.
+  includeBots?: boolean
   place: 'events' | 'profile' | 'session'
 }) => (
   <OnwardLink

@@ -77,6 +77,20 @@ describe('a listed event', () => {
     expect(page(`/${longest}`)).toEqual(plain('page_view'))
   })
 
+  // An account button can show its person's own address.
+  it('is any of its kind where an email address says which', () => {
+    expect(click('ana@example.com')).toEqual(plain('click'))
+    expect(click('Signed in as ana@example.com')).toEqual(plain('click'))
+    expect(screen({ screenName: 'Chat with ana@example.com' })).toEqual(plain('screen_view'))
+    expect(page('/users/ana@example.com')).toEqual(plain('page_view'))
+    expect(page('/users/ana%40example.com/orders')).toEqual(plain('page_view'))
+  })
+
+  it('is a view of its page where that has an ID in its path, as many public ones do', () => {
+    const path = '/listings/64b7f0c2e4b0a1a2b3c4d5e6'
+    expect(page(path)).toEqual(pageEvent(path, `${path}/`))
+  })
+
   it('is a view of the longest path without a slash at its end alone', () => {
     const path = `/${'a'.repeat(LONGEST - 1)}`
     expect(page(path)).toEqual(pageEvent(path))

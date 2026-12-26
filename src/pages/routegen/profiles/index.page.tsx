@@ -485,7 +485,7 @@ const Profiles = () => {
             )}
           </div>
           <OnwardLink
-            href={peopleChartHref({ propFilters, includeBots, projectEvents })}
+            href={peopleChartHref({ propFilters, projectEvents })}
             onClick={() =>
               trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
             }

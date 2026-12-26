@@ -67,6 +67,7 @@ beforeEach(() => {
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
 const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
 const notPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.NOT_EQUALS, 'pro')
+const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
 
 const open = async (params: string[] = [], bots = false) => {
   window.history.replaceState(null, '', `/profiles?${params.join('&')}`)
@@ -100,10 +101,15 @@ it.each(Object.keys(PROFILE_AUTO_PROPERTIES))("charts the visitors with the list
   })
 })
 
-it.each([false, true])('charts bots where the list has them: %s', async bots => {
-  await open([param('pf', [onPro])], bots)
-  expect(asked().includeBots).toBe(bots)
-  expect(chart().spec.includeBots).toBe(bots)
+// The Overview, whose visitors it charts, never counts them.
+it.each([
+  ['no bots', onPro, false],
+  ['only bots where a filter fits nobody else', gptBot, true],
+])('charts %s, also for a list that shows bots', async (_name, filter, charted) => {
+  await open([param('pf', [filter])], true)
+  expect(asked().includeBots).toBe(true)
+  expect(new URL(link()?.href ?? '').searchParams.has('bots')).toBe(false)
+  expect(chart().spec.includeBots).toBe(charted)
 })
 
 it("isn't there for a list that takes in people without a profile", async () => {

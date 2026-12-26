@@ -83,7 +83,7 @@ const schema = create(GetFilterSchemaResponseSchema, { events: [{ name: 'page_vi
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
-  const properties = { plan: 'pro', seats: 3, email: 'ana@example.com' }
+  const properties = { plan: 'pro', seats: 3, email: 'ana@example.com', contact: '+1 555 010 0199' }
   get.mockReset().mockResolvedValue(create(GetResponseSchema, { profile: { id: 'user-1', properties } }))
   getActivityFeed.mockReset().mockResolvedValue(feed(purchase(YESTERDAY)))
   getProfileStats.mockReset().mockResolvedValue(create(GetProfileStatsResponseSchema, {}))
@@ -116,11 +116,13 @@ const chartOf = ({ href }: HTMLAnchorElement) => {
   expect(pathname).toBe('/p/p1/insights')
   return opened(search.slice(1))
 }
-it.each([
+const PAGES = [
   { name: 'the overview', page: Overview, place: 'profile' },
   { name: 'the Events tab', page: Events, place: 'profile' },
   { name: 'a session', page: Session, place: 'session' },
-])('an opened event leads to its chart, for everybody, on $name', async ({ page, place }) => {
+]
+
+it.each(PAGES)('an opened event leads to its chart, for everybody, on $name', async ({ page, place }) => {
   await open(page)
   await openRow()
 
@@ -134,11 +136,13 @@ it.each([
   expect(trackFeature.mock.calls).toEqual([[{ featureId: `${place}.chart_event`, featureName: 'Chart an event' }]])
 })
 
-it("has bots in its chart where it is a bot's event", async () => {
+// Without bots it wouldn't be in its own chart, and no switch here says whether to count them.
+it.each(PAGES)('an opened event of a bot has no chart on $name', async ({ page }) => {
   getActivityFeed.mockResolvedValue(feed(purchase(YESTERDAY, { $bot: 'true' })))
-  await open(Events)
+  await open(page)
   await openRow()
-  expect(chartOf(chartIt()).spec.includeBots).toBe(true)
+  expect(screen.getByRole('button', { name: 'Copy raw JSON' })).toBeTruthy()
+  expect(screen.queryByText('Chart it')).toBeNull()
 })
 
 it('has the dates chosen on the Events tab, before their events are in', async () => {
@@ -170,6 +174,7 @@ it('a property leads to the visitors with the same value, but not one that names
   expect(timeRange).toEqual(LAST_30_DAYS)
   expect(row('seats').getByRole('link', { name: 'Chart it' })).toBeTruthy()
   expect(row('email').queryByText('Chart it')).toBeNull()
+  expect(row('contact').queryByText('Chart it')).toBeNull()
 
   fireEvent.click(link)
   expect(trackFeature.mock.calls).toEqual([

@@ -5,3 +5,9 @@
 // email.test.ts holds the pattern to the backend's generated rules.
 export const EMAIL_PATTERN =
   /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/
+
+// For keeping addresses out, so it takes more than the rule above: any script, and an @ as encodeURIComponent writes it.
+const EMAIL_INSIDE = /[^\s/@](?:@|%40)[^\s/@]{1,255}\.\p{L}{2}/u
+
+/** Whether there is an email address anywhere in a text. */
+export const holdsEmail = (text: string) => EMAIL_INSIDE.test(text)

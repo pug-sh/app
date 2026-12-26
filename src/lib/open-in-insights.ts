@@ -60,18 +60,15 @@ const countsHref = (
 const mainEvent = (events: readonly EventNameMeta[]) =>
   resolveNavEvent(events)?.name ?? pickBindings(events.filter(({ name }) => name !== CRAWLER_REQUEST_EVENT))?.primary
 
-// The visitors that the Overview counts, over the last 30 days. Without the cookieless ones, who are never listed as
-// people. Null while the project's events aren't known yet.
-const visitorsHref = (
-  filters: readonly ActiveFilter[],
-  projectEvents: readonly EventNameMeta[] | null,
-  includeBots: boolean,
-) => {
+// The visitors that the Overview counts, over the last 30 days: no bots, though Insights adds them by itself where a
+// filter fits nobody else, and no cookieless visitors, who are never listed as people. Null while the project's events
+// aren't known yet.
+const visitorsHref = (filters: readonly ActiveFilter[], projectEvents: readonly EventNameMeta[] | null) => {
   if (!projectEvents) return null
   const kind = mainEvent(projectEvents)
   if (!kind) return undefined
   const visitors = { kind, filters: [], aggregation: AggregationType.UNIQUE_USERS }
-  return trendsHref([visitors], filters, upToNow(defaultRange()), { includeBots, includeCookieless: false })
+  return trendsHref([visitors], filters, upToNow(defaultRange()), { includeBots: false, includeCookieless: false })
 }
 
 const mostListed = (listed: readonly { kind: string }[]) => {
@@ -122,7 +119,8 @@ export const eventListChartHref = ({
 }
 
 type ListedEvent = Pick<ActivityEvent, 'kind' | 'occurTime' | 'autoProperties' | 'customProperties'>
-type Page = { range: TimeRange | undefined; includeBots: boolean }
+// A page's dates and its bots switch, for a page that has them.
+type Page = { range: TimeRange | undefined; includeBots?: boolean }
 
 // The dates of the page that lists an event, or the last 30 days on one without dates. The event itself is always in
 // them, so they reach back to an earlier one. None where that is more than any chart covers.
@@ -139,14 +137,15 @@ const datesWith = ({ occurTime }: ListedEvent, range: TimeRange | undefined) => 
 
 /**
  * The insights page counting one listed event for everybody: a page view by its page, a click by its button. None of
- * the page's filters come along. A bot's event shows bots, or it wouldn't be in its own chart.
+ * the page's filters come along. A bot's event shows bots, or it wouldn't be in its own chart. None for one on a page
+ * without a bots switch, where nobody chose to count bots.
  */
 export const eventChartHref = (event: ListedEvent, { range, includeBots }: Page) => {
+  const isBots = botOf(event.autoProperties)
   const window = datesWith(event, range)
-  if (!window) return undefined
+  if (!window || (isBots && includeBots === undefined)) return undefined
   const { kind, filters } = listedEvent(event)
-  const showBots = includeBots || botOf(event.autoProperties)
-  return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], window, showBots)
+  return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], window, includeBots || isBots)
 }
 
 // Asked of a person's property, these fit whoever has no profile too. Profiles lists those people, and a chart leaves
@@ -160,20 +159,19 @@ const FITS_WITHOUT_PROFILE = new Set([
 
 /**
  * The insights page counting the people in a list, with its filters: the visitors that the Overview counts, over the
- * last 30 days. None where a chart would leave some of the list out. Null while the project's events aren't known yet.
+ * last 30 days, so without bots. None where a filter fits people that a chart leaves out. Null while the project's
+ * events aren't known yet.
  */
 export const peopleChartHref = ({
   propFilters,
-  includeBots,
   projectEvents,
 }: {
   propFilters: readonly ActiveFilter[]
-  includeBots: boolean
   projectEvents: readonly EventNameMeta[] | null
 }) => {
   const isProfiles = ({ source, operator }: ActiveFilter) =>
     source === PropertySource.PROFILE && FITS_WITHOUT_PROFILE.has(operator)
-  return propFilters.some(isProfiles) ? undefined : visitorsHref(propFilters, projectEvents, includeBots)
+  return propFilters.some(isProfiles) ? undefined : visitorsHref(propFilters, projectEvents)
 }
 
 /**
@@ -187,7 +185,7 @@ export const traitChartHref = (
 ) => {
   // The server compares it as text. Null is an object here too.
   const text = typeof value === 'object' ? '' : String(value)
-  if (!text || !PROPERTY_NAME.test(key) || namesOnePerson(key)) return undefined
+  if (!text || !PROPERTY_NAME.test(key) || namesOnePerson(key, text)) return undefined
   const same = createFilter(key, PropertySource.PROFILE, FilterOperator.EQUALS, text)
-  return visitorsHref([same], projectEvents, false)
+  return visitorsHref([same], projectEvents)
 }

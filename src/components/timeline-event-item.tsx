@@ -92,11 +92,7 @@ const TimelineEventItem = ({
 
         {expanded && (
           <div className="mt-2">
-            <EventDetails
-              event={event}
-              // A person's pages have no bots switch.
-              actions={<EventActions event={event} range={range} includeBots={false} place={place} />}
-            />
+            <EventDetails event={event} actions={<EventActions event={event} range={range} place={place} />} />
           </div>
         )}
       </div>
