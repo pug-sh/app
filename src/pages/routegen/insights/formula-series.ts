@@ -158,10 +158,9 @@ export const drawTrends = (
     buckets: ChartPoint[],
     rowGroups: RowGroup[],
     change: (values: number[]) => number[],
-    changeForFormula = change,
   ): ChartPoint[] => {
     const lines = shown.map(si => change(buckets.map(point => point.values[si])))
-    const read = rowGroups.map(group => ({ ...group, rows: group.rows.map(changeForFormula) }))
+    const read = rowGroups.map(group => ({ ...group, rows: group.rows.map(change) }))
     return buckets.map((point, t) => ({
       date: point.date,
       values: [
@@ -170,11 +169,13 @@ export const drawTrends = (
       ],
     }))
   }
-  const points = layOut(
-    grid,
-    groups,
-    values => values.map(value => (Number.isNaN(value) ? 0 : value)),
-    values => values,
+  const tablePoints = layOut(grid, groups, values => values)
+  const missingRow = (value: number, index: number) => index < shown.length && Number.isNaN(value)
+  // The chart's own rows draw gaps at zero. The data table and CSV distinguish an unavailable measure from a zero.
+  const points = tablePoints.map(point =>
+    point.values.some(missingRow)
+      ? { ...point, values: point.values.map((value, index) => (missingRow(value, index) ? 0 : value)) }
+      : point,
   )
 
   // An average counts every empty bucket the answer covers, and the chart can start after some of them.
@@ -191,6 +192,7 @@ export const drawTrends = (
     // Each bucket's own values, which the legend and the pie add up, and what the chart draws of them.
     points,
     chartData,
+    tableData: transform ? chartData : tablePoints,
     names: [
       ...shown.map(si => rowNames[si]),
       ...formulas.map(({ formula, group }) =>

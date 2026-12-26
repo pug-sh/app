@@ -3,7 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { BarChart3, CircleHelp, Clock, History, Loader2, TrendingUp } from 'lucide-react'
+import { BarChart3, CircleHelp, Clock, Download, History, Loader2, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
@@ -33,6 +33,7 @@ import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import { ShareChartButton } from '@/components/share-chart-button'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
@@ -50,6 +51,7 @@ import {
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
+import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
@@ -91,6 +93,7 @@ import {
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
+import { retentionCsv, trendsCsv } from './csv-export'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrendComparison, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -629,6 +632,29 @@ const Insights = () => {
     queryKey,
     resultKey,
   })
+  const canExportTrends = result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0
+  const canExportRetention = retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)
+  const canExport = resultKey === queryKey && asks && !loading && !error && (canExportTrends || canExportRetention)
+
+  const exportCsv = () => {
+    if (canExportTrends) {
+      downloadBlob(
+        trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone),
+        'pug-insights-trends.csv',
+      )
+    } else if (canExportRetention) {
+      downloadBlob(
+        retentionCsv(
+          retentionSeriesList,
+          resultBreakdowns,
+          resultGranularity,
+          reportingTimeZone,
+          queried?.coveredRange,
+        ),
+        'pug-insights-retention.csv',
+      )
+    }
+  }
 
   const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
@@ -672,6 +698,12 @@ const Insights = () => {
       actionsWrap
       actions={
         <>
+          {canExport ? (
+            <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
+              <Download className="size-4" />
+              <Trans>Download CSV</Trans>
+            </Button>
+          ) : null}
           {canShare ? (
             <ShareChartButton
               targetRef={chartRef}
@@ -901,6 +933,7 @@ const Insights = () => {
                 isUserFlow={isUserFlow}
                 hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
                 chartData={drawing.chartData}
+                tableData={drawing.tableData}
                 points={drawing.points}
                 analysis={analysis}
                 seriesNames={drawing.names}
