@@ -48,7 +48,7 @@ const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
 // Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so this is pinned;
 // Renovate bumps it on every sh.pug:android release, matching this line verbatim (renovate.json).
-const PUG_ANDROID_VERSION = '0.3.0'
+const PUG_ANDROID_VERSION = '0.5.1'
 
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
 // Adding a platform = one entry here + one in PLATFORMS (the total Record makes the latter a
