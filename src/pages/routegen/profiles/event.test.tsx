@@ -51,6 +51,7 @@ const DATES = { tf: WEEK.from.getTime(), tt: WEEK.to.getTime() }
 const PURCHASE = { ef: [{ kind: 'purchase', filters: [] }] }
 const SUM = 4
 const UNSUPPORTED = "This server can't list people by an event yet"
+const FAILED = 'Failed to load profiles'
 const TOO_MANY = 'These dates hold too many events to list. Pick a shorter time range.'
 
 const anybody = (id: string) => create(ProfileSchema, { id })
@@ -110,6 +111,10 @@ const eventChip = () => within(screen.getByText('event').parentElement as HTMLEl
 const pickEvent = async (from: HTMLElement, name: string) => {
   await press(from)
   await press(await screen.findByRole('option', { name: new RegExp(`^${name}`) }))
+}
+const pickWeek = async () => {
+  await press(button(/^time/))
+  await press(await screen.findByText('Last 7 days'))
 }
 
 beforeEach(() => {
@@ -282,8 +287,7 @@ describe("an event's dates", () => {
     answer([did('ana', 14)])
     const { unmount } = await visit(PURCHASE)
     answer([did('ana', 5)])
-    await press(button(/^time/))
-    await press(await screen.findByText('Last 7 days'))
+    await pickWeek()
     const week = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(NOW)
     expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange(week))
     unmount()
@@ -301,8 +305,7 @@ describe("an event's dates", () => {
     answer([did('ana', 14)])
     const { store, unmount } = await visit(PURCHASE)
     answer([did('ana', 5)])
-    await press(button(/^time/))
-    await press(await screen.findByText('Last 7 days'))
+    await pickWeek()
     unmount()
 
     const later = new Date(NOW.getTime() + 86_400_000)
@@ -373,15 +376,57 @@ describe("the event's number", () => {
     await land(did('bo', 3))
     expect(cells(1)).toEqual(['3'])
   })
+})
 
-  it('is a dash when the next event fails to load', async () => {
-    vi.spyOn(toast, 'error')
+describe('a list that fails to load', () => {
+  beforeEach(() => void vi.spyOn(toast, 'error'))
+
+  // They may never have done what the list is about now.
+  it.each([
+    ['an event is picked', {}, () => pickEvent(button('Event'), 'purchase')],
+    ['another event is picked', PURCHASE, () => pickEvent(eventChip()[0], 'signup')],
+    ["the event's dates change", PURCHASE, pickWeek],
+    ['the event goes', PURCHASE, () => press(eventChip()[1])],
+  ])('takes away the people from before when %s', async (_, address, change) => {
+    answer([did('ana', 14)])
+    await visit(address)
+    refuse(new Error('down'))
+    await change()
+    expect(screen.getByText(FAILED)).toBeTruthy()
+    expect(screen.queryAllByText('ana')).toEqual([])
+
+    const land = hold()
+    await press(button('Retry'))
+    expect(screen.queryAllByText('ana')).toEqual([])
+    await land(did('bo', 3))
+    expect(screen.getAllByText('bo').length).toBeGreaterThan(0)
+  })
+
+  it.each(['Views', 'Bots hidden'])('keeps who did the event, and how often, after a click on %s', async name => {
     answer([did('ana', 14)])
     await visit(PURCHASE)
     refuse(new Error('down'))
+    await press(button(name))
+    expect(screen.getByText(FAILED)).toBeTruthy()
+    expect(cells(1)).toEqual(['14'])
+  })
+
+  // Placeholders between the two would look like a list that still loads.
+  it.each([
+    ['the request fails', () => refuse(new Error('down')), FAILED],
+    ['the server lists everybody', () => answer([anybody('ana')]), UNSUPPORTED],
+  ])('says so the moment they go, when %s', async (_, next, message) => {
+    answer([did('ana', 14)])
+    await visit(PURCHASE)
+    next()
+    const drawn: boolean[] = []
+    const watcher = new MutationObserver(() => {
+      if (screen.queryAllByText('ana').length === 0) drawn.push(screen.queryByText(message) !== null)
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
     await pickEvent(eventChip()[0], 'signup')
-    expect(screen.getByText('Failed to load profiles')).toBeTruthy()
-    expect(cells(1)).toEqual(['–'])
+    watcher.disconnect()
+    expect(drawn[0]).toBe(true)
   })
 })
 
