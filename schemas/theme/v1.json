@@ -80,6 +80,7 @@
         "titleWeight": {
           "type": "number",
           "enum": [
+            200,
             300,
             400,
             500,
@@ -733,9 +734,9 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1,
+                  "minimum": 0.5,
                   "maximum": 4,
-                  "description": "How thick a chart’s lines are, in pixels"
+                  "description": "How thick a chart’s lines are, in pixels. One under 1 is at least one of the screen’s own pixels wide"
                 },
                 "area": {
                   "type": "number",
@@ -748,6 +749,12 @@
                   "minimum": 0.1,
                   "maximum": 0.6,
                   "description": "How strong the bars behind a ranked list are, from 0 to 1"
+                },
+                "icons": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 2,
+                  "description": "How thick the icons’ strokes are, from 1 to 2. Pug’s are 2"
                 }
               },
               "additionalProperties": false,
@@ -2508,9 +2515,9 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1,
+                  "minimum": 0.5,
                   "maximum": 4,
-                  "description": "How thick a chart’s lines are, in pixels"
+                  "description": "How thick a chart’s lines are, in pixels. One under 1 is at least one of the screen’s own pixels wide"
                 },
                 "area": {
                   "type": "number",
@@ -2523,6 +2530,12 @@
                   "minimum": 0.1,
                   "maximum": 0.6,
                   "description": "How strong the bars behind a ranked list are, from 0 to 1"
+                },
+                "icons": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 2,
+                  "description": "How thick the icons’ strokes are, from 1 to 2. Pug’s are 2"
                 }
               },
               "additionalProperties": false,

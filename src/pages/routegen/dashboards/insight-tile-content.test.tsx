@@ -563,7 +563,7 @@ describe('a KPI tile', () => {
       },
     })
   const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
-  const kpi = (refreshes: number, range = DAY, viewMode = DashboardTileViewMode.KPI) => (
+  const kpi = (refreshes: number, range = DAY, viewMode = DashboardTileViewMode.KPI, held = false) => (
     <DashboardInsightContent
       tile={create(DashboardTileSchema, { id: 'kpi', viewMode, compare: ComparePeriod.PRIOR })}
       query={COUNT}
@@ -572,6 +572,7 @@ describe('a KPI tile', () => {
       granularityOverride={Granularity.DAY}
       queryKeyPrefix="test-kpi"
       refreshes={refreshes}
+      held={held}
     />
   )
 
@@ -587,6 +588,18 @@ describe('a KPI tile', () => {
     expect(screen.queryByText('–')).toBeNull()
     await waitFor(() => expect(query).toHaveBeenCalled())
     expect(screen.getByText('Loading')).toBeTruthy()
+  })
+
+  it('holds the same placeholder while it is held back', async () => {
+    query.mockReset().mockImplementation(async (request: QueryRequest) => counted(priorDay(request) ? 50 : 100))
+    const { rerender } = render(kpi(0, DAY, DashboardTileViewMode.KPI, true))
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(query).not.toHaveBeenCalled()
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
+
+    rerender(kpi(0))
+    expect(await screen.findByText('100')).toBeTruthy()
   })
 
   // The number goes with the failed Refresh, so a dash alone would say nothing about why.
@@ -1192,10 +1205,12 @@ describe('a tile over a query limit', () => {
         timeRangeOverride={DAY}
         granularityOverride={Granularity.DAY}
         queryKeyPrefix="test-kpi-limit"
+        held
       />,
     )
 
-    expect(await screen.findByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
+    // Held back or not: what it says is known already.
+    expect(screen.getByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
     expect(query).not.toHaveBeenCalled()
   })
 

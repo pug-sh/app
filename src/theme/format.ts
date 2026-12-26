@@ -199,11 +199,14 @@ export const authoringSchema = (() => {
       .enum(STYLE_CHOICES.stats)
       .describe('The Overview’s stat tiles: plain, with a coloured line each, or filled with colour')
       .optional(),
-    line: amount(STYLE_RANGES.line).describe('How thick a chart’s lines are, in pixels').optional(),
+    line: amount(STYLE_RANGES.line)
+      .describe('How thick a chart’s lines are, in pixels. One under 1 is at least one of the screen’s own pixels wide')
+      .optional(),
     area: amount(STYLE_RANGES.area)
       .describe('How strong the fill is under a chart of one line, from 0 to 1')
       .optional(),
     bars: amount(STYLE_RANGES.bars).describe('How strong the bars behind a ranked list are, from 0 to 1').optional(),
+    icons: amount(STYLE_RANGES.icons).describe('How thick the icons’ strokes are, from 1 to 2. Pug’s are 2').optional(),
   })
   const variant = z.strictObject({
     ...block.shape,
@@ -618,6 +621,7 @@ const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Is
     ...amount('line'),
     ...amount('area'),
     ...amount('bars'),
+    ...amount('icons'),
   }
   return orNull(style)
 }

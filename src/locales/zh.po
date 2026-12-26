@@ -3563,7 +3563,6 @@ msgstr "虚线为上一周期"
 msgid "Dashed line is the previous period"
 msgstr "虚线为上一周期"
 
-#: src/components/layout/sidebar-nav.tsx
 #: src/lib/note-categories.ts
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Data"
@@ -6428,7 +6427,7 @@ msgstr "不等于"
 msgid "not in"
 msgstr "不属于"
 
-#: src/pages/routegen/overview/deferred-tile.tsx
+#: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "尚未加载。请滚动到此处，然后重新打印。"
 
@@ -7617,6 +7616,10 @@ msgstr "对 {domainName} 强制使用 SSO"
 #: src/pages/select-org.tsx
 msgid "Required"
 msgstr "必填"
+
+#: src/components/layout/sidebar-nav.tsx
+msgid "Research"
+msgstr "研究"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Resend invitation"

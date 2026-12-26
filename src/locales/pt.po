@@ -3563,7 +3563,6 @@ msgstr "a linha tracejada é o período anterior"
 msgid "Dashed line is the previous period"
 msgstr "A linha tracejada é o período anterior"
 
-#: src/components/layout/sidebar-nav.tsx
 #: src/lib/note-categories.ts
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Data"
@@ -6428,7 +6427,7 @@ msgstr "é diferente de"
 msgid "not in"
 msgstr "não está em"
 
-#: src/pages/routegen/overview/deferred-tile.tsx
+#: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Ainda não carregou. Role até aqui e imprima de novo."
 
@@ -7617,6 +7616,10 @@ msgstr "Exigir SSO para {domainName}"
 #: src/pages/select-org.tsx
 msgid "Required"
 msgstr "Obrigatório"
+
+#: src/components/layout/sidebar-nav.tsx
+msgid "Research"
+msgstr "Explorar"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Resend invitation"

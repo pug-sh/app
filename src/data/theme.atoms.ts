@@ -23,6 +23,7 @@ import { migrateThemeStorage } from '@/theme/migrate'
 import { parseReference } from '@/theme/reference'
 import { type FetchFailure, fetchThemeText } from '@/theme/remote'
 import { parsePugThemeFile, type Track } from '@/theme/repository'
+import { onScreen } from '@/theme/style'
 import type { AccessMode, ContrastSetting, Polarity, Vision } from '@/theme/tokens'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -280,6 +281,23 @@ const mediaAtom = (query: string) => {
 const systemDarkAtom = mediaAtom('(prefers-color-scheme: dark)')
 const systemMoreContrastAtom = mediaAtom('(prefers-contrast: more)')
 
+/**
+ * How many of the screen's own pixels one of the page's covers. A zoom changes it, and so does a move to another
+ * monitor. A query can only ask about one ratio, so each change asks again, about the new one.
+ */
+export const pixelRatioAtom = atom(typeof window === 'undefined' ? 1 : window.devicePixelRatio)
+pixelRatioAtom.onMount = set => {
+  let asked: MediaQueryList | undefined
+  const read = () => {
+    asked?.removeEventListener('change', read)
+    set(window.devicePixelRatio)
+    asked = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+    asked.addEventListener('change', read)
+  }
+  read()
+  return () => asked?.removeEventListener('change', read)
+}
+
 /** How this member sees whichever theme is showing. */
 export const accessModeAtom = atom<AccessMode>(get => {
   const setting = get(themeContrastAtom)
@@ -356,8 +374,11 @@ export const compiledThemeAtom = atom(get =>
 /** Content hash of the active theme: the memo key for anything that caches colours. */
 export const themeRevisionAtom = atom(get => get(compiledThemeAtom).revision)
 
-/** How the active theme draws its page, tiles and charts, past their colours. */
-export const themeStyleAtom = atom(get => get(compiledThemeAtom).style)
+/**
+ * How the active theme draws its page, tiles and charts, past their colours, with its lines as this screen can draw
+ * them. What draws reads a theme's style here, never from the compiled theme.
+ */
+export const themeStyleAtom = atom(get => onScreen(get(compiledThemeAtom).style, get(pixelRatioAtom)))
 
 /** The fonts of the theme on screen, for what's sized to them in JavaScript: a chart's y labels. */
 export const themeFontsAtom = atom(get => get(compiledThemeAtom).fonts)
