@@ -1,6 +1,6 @@
 import type { CompiledTheme } from '@/theme/compile'
 import { statTileAt } from '@/theme/style'
-import { previewStrength } from './preview-strength'
+import { usePreviewStrength } from './preview-strength'
 
 const CHART = 'M46,88 L62,82 L78,85 L94,73 L110,76 L126,63 L142,69 L158,56 L188,60'
 const SMALL_CHART = 'M3,8.5 L8,6.5 L13,7.5 L18,4 L23,5'
@@ -40,7 +40,7 @@ const ThemePreview = ({ compiled }: Props) => {
   const { vars, data, style } = compiled
   const [picked] = style.stats
   const line = (picked?.color ?? data.categorical[0]).line
-  const { strokeWidth, fillOpacity } = previewStrength(style)
+  const { strokeWidth, fillOpacity } = usePreviewStrength(style)
   const item = vars['--sidebar-foreground']
   // The stat tiles take the link's place, and a little of the chart's.
   const top = picked ? 42.5 : 38.5
