@@ -6,6 +6,7 @@ import {
   AggregationType,
   Granularity,
   InsightQuerySpecSchema,
+  InsightType,
   QueryRequestSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -475,5 +476,14 @@ describe('compareBlockedReason', () => {
       breakdowns: [{ property: '$os' }],
     })
     expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
+  })
+
+  // It would ask for an earlier window that nothing draws.
+  it('compares no funnel that was a KPI before', () => {
+    const funnel = create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.KPI, funnel)).toBe('Needs a line or area chart')
   })
 })

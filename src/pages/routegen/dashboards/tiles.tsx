@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -47,7 +47,7 @@ import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { TileLinkItems } from './tile-links'
-import { tileDrawsNotes } from './tile-settings'
+import { isKpiTile, tileDrawsNotes } from './tile-settings'
 import { unsavableTile } from './upsert-dashboard'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
@@ -77,7 +77,7 @@ export const TileShell = ({
   const accent = tile.header?.accentColor ?? ''
   const icon = tile.header?.icon ?? ''
   const borderless = tile.header?.borderless === true
-  const isKpi = tile.viewMode === DashboardTileViewMode.KPI
+  const isKpi = isKpiTile(tile)
   const { line } = useAtomValue(themeStyleAtom)
 
   let header: ReactNode = null

@@ -12,6 +12,7 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  QueryResponseSchema,
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
@@ -149,6 +150,50 @@ it.each([
     </Provider>,
   )
   expect(container.querySelector('.tabular-nums')?.textContent).toBe(shown)
+})
+
+const steps = ['visit', 'signup'].map(eventKind => ({ eventKind, total: 9 }))
+const cohorts = [{ cohort: 'Week one', cohortSize: 9, points: [{ time: timestampFromDate(at(0)), value: 1 }] }]
+const breakdown = { $os: 'iOS' }
+const flow = {
+  nodes: [
+    { id: '0:visit', label: 'visit', depth: 0 },
+    { id: '1:signup', label: 'signup', depth: 1 },
+  ],
+  links: [{ source: '0:visit', target: '1:signup', value: 9n }],
+}
+
+// A tile keeps a number's view when its type changes, and can be saved so.
+it.each([
+  ['a funnel', InsightType.FUNNEL, { case: 'funnel' as const, value: { series: [{ breakdown, steps }] } }],
+  ['a retention', InsightType.RETENTION, { case: 'retention' as const, value: { series: [{ breakdown, cohorts }] } }],
+  ['a flow', InsightType.USER_FLOW, { case: 'userFlow' as const, value: flow }],
+  ['a ranking', InsightType.TOP_K, { case: 'topK' as const, value: { rows: [{ dimensionValue: 'visit', value: 9 }] } }],
+])('draws %s that was a number before', (_, insightType, answer) => {
+  const drawn = (viewMode: DashboardTileViewMode) => {
+    const { container, unmount } = render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={create(DashboardTileSchema, { viewMode })}
+          spec={create(InsightQuerySpecSchema, {
+            insightType,
+            events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+            breakdowns: [{ property: '$os' }],
+            topK: {},
+            userFlow: {},
+          })}
+          result={create(QueryResponseSchema, { result: answer }).result}
+          granularity={Granularity.DAY}
+        />
+      </Provider>,
+    )
+    const { textContent } = container
+    unmount()
+    return textContent
+  }
+  const own = drawn(DashboardTileViewMode.LINE)
+  expect(own).toMatch(/visit|iOS/)
+  expect(drawn(DashboardTileViewMode.KPI)).toBe(own)
 })
 
 it.each([
