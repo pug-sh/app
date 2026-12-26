@@ -11,6 +11,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { CRAWLER_CATEGORY_PROPERTY, CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { compactNumber } from '@/lib/format'
 import { autoGranularity } from '@/lib/granularity'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
@@ -295,7 +296,8 @@ const CrawlerSetupHint = () => {
         <Trans>
           Crawlers don't run JavaScript, so the web SDK never sees them. Add {sdk} to your server to see which AI
           products and search engines read your site.
-        </Trans>{' '}
+        </Trans>
+        {sentenceGap()}
         <a
           href={SETUP_DOCS_URL}
           target="_blank"
@@ -351,7 +353,10 @@ export const CrawlerSection = ({
 
   return (
     <section className="flex flex-col gap-4">
-      <OverviewSectionHeader title={t`AI and search crawlers`} description={description.filter(Boolean).join(' ')} />
+      <OverviewSectionHeader
+        title={t`AI and search crawlers`}
+        description={description.filter(Boolean).join(sentenceGap())}
+      />
       {hasRequests ? (
         <>
           <TrafficFilterBar filters={filters} onRemove={dropFilter} onClear={clearFilters} />

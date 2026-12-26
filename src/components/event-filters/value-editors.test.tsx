@@ -89,6 +89,14 @@ describe('MultiValueEditor on $country', () => {
     expect(onAdd).toHaveBeenCalledWith(['DE', 'GB', 'Atlantis'])
   })
 
+  it.each(['germany，uk', 'germany、uk'])('takes %s apart at its Chinese commas', typed => {
+    const { onAdd } = multi()
+    const input = screen.getByPlaceholderText('Type value, Enter/comma to add')
+    fireEvent.change(input, { target: { value: typed } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAdd).toHaveBeenCalledWith(['DE', 'GB'])
+  })
+
   it('adds names from the Add button too, skipping empty entries', () => {
     const { onAdd } = multi()
     fireEvent.change(screen.getByPlaceholderText('Type value, Enter/comma to add'), {
@@ -121,6 +129,14 @@ describe('MultiValueEditor on an unlabelled property', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAdd).toHaveBeenCalledWith(['chrome'])
   })
+})
+
+it('keeps a Chinese comma in text of any kind, such as a page title', () => {
+  const { onAdd } = multi({ property: '$title', suggestions: [] })
+  const input = screen.getByPlaceholderText('Type value, Enter/comma to add')
+  fireEvent.change(input, { target: { value: '你好，世界' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onAdd).toHaveBeenCalledWith(['你好，世界'])
 })
 
 describe('MultiValueEditor at the limits of a filter', () => {

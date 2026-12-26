@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Oklch } from '../lib/color/oklch'
 import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
 import { resolveKind } from '../lib/event-aliases'
+import { nameComma } from '../lib/intl'
 import {
   CODE_FONTS,
   type CodeFont,
@@ -540,7 +541,7 @@ const readBright = (input: unknown, categorical: Oklch[] | undefined, path: stri
 
 const mustBeObject = (name: string) => t`"${name}" must be an object, so it was ignored`
 const mustBeOneOf = (key: string, values: readonly unknown[]) => {
-  const [others, last] = [values.slice(0, -1).join(', '), `${values.at(-1)}`]
+  const [others, last] = [values.slice(0, -1).join(nameComma()), `${values.at(-1)}`]
   return t`"${key}" must be ${others} or ${last}, so it was ignored`
 }
 

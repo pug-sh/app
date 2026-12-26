@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speak } from '@/test/speak'
 import { chartFiltersLabel, chartQueryLabel, eventKinds, sharesEventKind } from './chart-query-label'
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -86,6 +87,15 @@ describe('chartQueryLabel', () => {
   it('has two filters at most, and counts the rest', () => {
     const named = ['a', 'b', 'c', 'd'].map(property => ({ property, operator: FilterOperator.EQUALS, value: '1' }))
     expect(narrowedBy(...named)).toBe('checkout_completed, a 1, b 1 and 2 more')
+  })
+
+  it('puts the comma of the language between them', () => {
+    speak('zh')
+    expect(chartQueryLabel(trendsOf('signup', 'purchase'))).toBe('signup、purchase')
+    expect(narrowedBy({ ...INDIA, operator: FilterOperator.IN, values: ['IN', 'NP'] })).toMatch(/ 印度、尼泊尔$/)
+    expect(narrowedBy(INDIA, { ...INDIA, property: 'plan', value: 'pro' })).toBe(
+      'checkout_completed、country 印度、plan pro',
+    )
   })
 
   it('says so of a chart of every event', () => {

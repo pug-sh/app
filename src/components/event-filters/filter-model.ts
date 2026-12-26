@@ -3,6 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { z } from 'zod'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { nameComma } from '@/lib/intl'
 import { propertyValueLabel } from '@/lib/property-values'
 
 // Validates a filter arriving from outside the app (a shared URL, a stored tile spec). The payload
@@ -90,7 +91,8 @@ export const createFilter = (
 }
 
 export const filterValueLabel = (filter: ActiveFilter) => {
-  if (filter.kind === 'multi') return filter.values.map(value => propertyValueLabel(filter.property, value)).join(', ')
+  if (filter.kind === 'multi')
+    return filter.values.map(value => propertyValueLabel(filter.property, value)).join(nameComma())
   if (filter.kind === 'range') return `${filter.min} – ${filter.max}`
   if (filter.kind === 'single') return propertyValueLabel(filter.property, filter.value)
   return null

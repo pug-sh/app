@@ -42,7 +42,7 @@ export const initChat = () => {
     type: 'standard',
     darkMode: 'auto',
     // In English it stays in the language our Chatwoot account is set to.
-    ...(i18n.locale !== 'en' && { locale: i18n.locale }),
+    ...(i18n.locale !== 'en' && { locale: i18n.locale === 'zh' ? 'zh_CN' : i18n.locale }),
   }
   window.addEventListener('chatwoot:on-message', () => setUnread(true))
   const script = document.createElement('script')

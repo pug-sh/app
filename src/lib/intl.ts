@@ -66,6 +66,12 @@ export const formatList = (names: string[]) => listFormat({}).format(names)
 /** The same list in parts, to draw each name in an element of its own. */
 export const listParts = (names: string[]) => listFormat({}).formatToParts(names)
 
+/** What follows a full stop or a colon in a line: a space, or nothing in Chinese, whose own are as wide as a letter. */
+export const sentenceGap = () => (i18n.locale === 'zh' ? '' : ' ')
+
+/** What stands between two names: `, `, or `、` in Chinese. */
+export const nameComma = () => (i18n.locale === 'zh' ? '、' : ', ')
+
 /** Joins names as a choice between them: `Google or Okta`. */
 export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction' }).format(names)
 

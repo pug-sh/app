@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { i18n } from './language'
+import { i18n, withoutCountries } from './language'
 
 // Page translators swap out text nodes React still holds, so its next insertBefore or removeChild on one throws
 // NotFoundError (facebook/react#11538). Append or skip instead.
@@ -28,7 +28,7 @@ export const onPageTranslated = (tell: (language: string) => void) => {
     watcher.disconnect()
     // Chrome and Firefox name the new language on the page. Where nothing does, it is most likely the first of the
     // browser's own that the page wasn't in already.
-    const languages = [document.documentElement.lang, ...navigator.languages].map(tag => tag.split('-')[0])
+    const languages = withoutCountries([document.documentElement.lang, ...navigator.languages])
     tell(languages.find(language => language !== i18n.locale) ?? 'unknown')
   })
   watcher.observe(word, { childList: true, characterData: true, subtree: true })

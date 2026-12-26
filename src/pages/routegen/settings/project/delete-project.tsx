@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { deleteProjectAtom } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
+import { sentenceGap } from '@/lib/intl'
 import { toastRPCError } from '@/lib/rpc-error'
 
 export const DeleteProject = ({ project }: { project: Project }) => {
@@ -58,7 +60,8 @@ export const DeleteProject = ({ project }: { project: Project }) => {
           <p className="text-sm">
             <span className="font-medium">
               <Trans>Delete {name}?</Trans>
-            </span>{' '}
+            </span>
+            {sentenceGap()}
             <span className="text-muted-foreground">
               <Trans>
                 This erases the project's events, profiles, dashboards and API keys. It can't be undone. Events already
@@ -75,7 +78,7 @@ export const DeleteProject = ({ project }: { project: Project }) => {
               value={typedName}
               onChange={e => setTypedName(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Escape' && !deleting) cancel()
+                if (e.key === 'Escape' && !deleting && !isComposing(e)) cancel()
               }}
               autoFocus
               autoComplete="off"

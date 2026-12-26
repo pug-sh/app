@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
 import { useDraggedRange, useHoveredNote, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
-import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
+import { axisLabelWidth, pickAxisTicks } from './helpers'
 import { formatWhen } from './note-text'
 
 // Re-provides the context's dateLabels so buckets read in the reporting zone and by granularity. Not upstream's
@@ -56,8 +56,6 @@ const useDateLabelledContext = (surface: 'axis' | 'tooltip') => {
   }, [stable, formatters, surface])
 }
 
-const labelWidth = (label: string) => label.length * AXIS_LABEL_PX_PER_CHAR
-
 // Where in the plot the middle of something goes to be inside the chart, in px, with half its width.
 const keepInside = (x: number, half: number, { innerWidth, margin }: ChartStableContextValue) =>
   Math.min(Math.max(x, half - margin.left), innerWidth + margin.right - half)
@@ -66,7 +64,7 @@ const keepInside = (x: number, half: number, { innerWidth, margin }: ChartStable
 // wide right margin kept it unclipped. Clamping where labels land keeps them inside the chart instead.
 const keepLabelsInside = (chart: ChartStableContextValue) => {
   const { xScale, dateLabels } = chart
-  const half = Math.max(0, ...dateLabels.map(labelWidth)) / 2
+  const half = Math.max(0, ...dateLabels.map(axisLabelWidth)) / 2
   return Object.assign((date: Date) => keepInside(xScale(date), half, chart), xScale)
 }
 
@@ -98,9 +96,9 @@ const useRangeLabel = () => {
 // Whether a range's pill covers some of an axis label, or comes as near as 8px. It has up to 16px on either side of
 // its text.
 const coversLabel = (range: RangeLabel, chart: ChartStableContextValue) => {
-  const half = labelWidth(range.text) / 2 + 16
+  const half = axisLabelWidth(range.text) / 2 + 16
   const middle = keepInside(range.x, half, chart)
-  return (x: number, label: string) => Math.abs(x - middle) < half + labelWidth(label) / 2 + 8
+  return (x: number, label: string) => Math.abs(x - middle) < half + axisLabelWidth(label) / 2 + 8
 }
 
 // The axis is handed only the rows that get a tick, and asked for all of them, so its own layout

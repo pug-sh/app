@@ -27,6 +27,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
+import { nameComma } from '@/lib/intl'
 import { toastRPCError } from '@/lib/rpc-error'
 import { PendingSwitch } from '../pending-switch'
 import SettingRow from '../setting-row'
@@ -302,7 +304,7 @@ const Sso = () => {
   const autoJoinOn = autoJoinRole !== OrgRole.UNSPECIFIED
   const canCreateOrgs = settings?.membersCanCreateOrgs ?? true
   const restrictedElsewhere = domains.filter(d => d.orgCreationRestrictedElsewhere).map(d => d.domain)
-  const restrictedDomains = <span translate="no">{restrictedElsewhere.join(', ')}</span>
+  const restrictedDomains = <span translate="no">{restrictedElsewhere.join(nameComma())}</span>
   // Turning auto-join on, raising it to Member, or restricting org creation acts on other people, so
   // each needs a verified domain. Going back to the default always works.
   const needsDomain = !!settings && !hasVerified
@@ -354,7 +356,7 @@ const Sso = () => {
                   aria-invalid={!!addForm.formState.errors.domain}
                   className="flex-1"
                   onKeyDown={e => {
-                    if (e.key === 'Escape') closeAdd()
+                    if (e.key === 'Escape' && !isComposing(e)) closeAdd()
                   }}
                 />
                 <button

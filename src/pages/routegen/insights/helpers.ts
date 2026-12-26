@@ -16,6 +16,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
+import { nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
@@ -314,7 +315,7 @@ export const shareCardTitle = ({
   }
   const events = [...new Set(eventKinds.filter(Boolean))]
   if (events.length === 0) return typeLabel
-  return `${typeLabel} · ${events.join(', ')}`
+  return `${typeLabel} · ${events.join(nameComma())}`
 }
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {

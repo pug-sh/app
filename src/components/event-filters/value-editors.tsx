@@ -186,7 +186,9 @@ export const MultiValueEditor = ({
   }
 
   const addInput = () => {
-    const added = splitValues(multiInput).map(value => resolvePropertyValue(property, value))
+    const added = splitValues(multiInput, labelsPropertyValues(property)).map(value =>
+      resolvePropertyValue(property, value),
+    )
     if (refused(added)) return
     onAdd(added)
     setMultiInput('')

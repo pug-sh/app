@@ -18,6 +18,7 @@ import {
   type SSOConnection,
   SSOConnectionSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
@@ -437,6 +438,15 @@ describe('domains', () => {
     expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
   })
 
+  // An input method has an Escape of its own, which only drops what it was composing.
+  it.each(COMPOSING)('goes on with a domain after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([]))
+    mount()
+    await press('Add domain')
+    fireEvent.keyDown(screen.getByPlaceholderText('acme.com'), { key: 'Escape', ...composing })
+    expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
+  })
+
   it('holds Cancel while a domain is being added', async () => {
     listDomains.mockResolvedValue(listing([]))
     addDomain.mockReturnValue(new Promise(() => {}))
@@ -650,6 +660,14 @@ describe('SSO connections', () => {
     })
     expectValidRequest(request)
     expect(await screen.findByText(`${window.location.origin}/oauth/callback/${acmeSSO.id}`)).toBeTruthy()
+  })
+
+  it.each(COMPOSING)('goes on with a connection after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([verified]))
+    mount()
+    await press('Add connection')
+    fireEvent.keyDown(screen.getByLabelText('Button label'), { key: 'Escape', ...composing })
+    expect(screen.getByLabelText('Button label')).toBeTruthy()
   })
 
   it('ticks the one free domain, not one another connection signs in', async () => {

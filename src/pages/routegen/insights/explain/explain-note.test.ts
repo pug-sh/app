@@ -15,6 +15,7 @@ import {
 import { draftFields, type NoteDraft } from '@/data/annotations.atoms'
 import { i18n } from '@/lib/language'
 import { type FindingParts, findingOf } from '@/test/findings-rpc'
+import { speak } from '@/test/speak'
 import { speakTestLanguage } from '@/test/test-language'
 import { explainNote } from './explain-note'
 
@@ -300,6 +301,22 @@ it('can be translated, all but names', () => {
     'macOS',
   ])
   expect(noteOf({ lead: ['$os', 'macOS', 500, 950] }).text).not.toMatch(/[a-z]/i)
+})
+
+// Whoever saves it keeps it in their language, so its full stops and commas have to be that language's too.
+it('can be in Chinese', () => {
+  speak('zh')
+  const country = { property: '$country', source: AUTO, operator: EQUALS, value: 'IN' }
+  expect(noteOf({ kind: 'signup' }, [country, { property: 'plan' }]).text).toBe(
+    [
+      '',
+      '触发 signup 的用户少于平常：1,200位（country 印度、按 plan 筛选）',
+      '之前4个周三平均为2,400。',
+      '- 页面“/checkout”：90，平常为900',
+      '- 无引荐来源：700，平常为1,300',
+      '- macOS：500，平常为950',
+    ].join('\n'),
+  )
 })
 
 describe('its length', () => {

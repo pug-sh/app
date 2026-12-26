@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { LastRelease } from '@/components/last-release'
 import { TwemojiText } from '@/components/twemoji-img'
+import { sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { pugBody } from './pug-note'
 
@@ -27,7 +28,7 @@ export function PugNoteRows({
       {closing}
       {lastRelease ? (
         <>
-          {' '}
+          {sentenceGap()}
           <LastRelease release={lastRelease} timeZone={timeZone} />
         </>
       ) : null}

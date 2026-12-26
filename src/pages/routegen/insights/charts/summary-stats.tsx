@@ -6,6 +6,7 @@ import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/
 import type { SeriesColor } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
@@ -68,7 +69,7 @@ export const SummaryStats = ({
   )
   const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
   // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
-  const namedTrack = `${8 + Math.max(0, ...headlines.map(text => (text?.length ?? 0) - 8)) / 2}rem`
+  const namedTrack = `${8 + Math.max(0, ...headlines.map(text => roomInCh(text ?? '') - 8)) / 2}rem`
   return (
     <div
       style={{ '--named-track': namedTrack } as CSSProperties}
