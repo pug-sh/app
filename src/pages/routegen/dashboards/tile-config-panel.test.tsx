@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { tap } from '@/test/tap'
 import { TileConfigPanel } from './tile-config-panel'
 
 const tile = create(DashboardTileSchema, {
@@ -71,8 +72,9 @@ describe('TileConfigPanel', () => {
     expect(heard).toEqual(['the strip folds'])
   })
 
-  it('forgets such a press once it is gone, or the tile opened next would close', () => {
+  it('forgets such presses once it is gone, or the tile opened next would close', () => {
     const { heard, elsewhere, unmount } = mount()
+    pressWithoutClick(elsewhere)
     pressWithoutClick(elsewhere)
     unmount()
 
@@ -92,6 +94,15 @@ describe('TileConfigPanel', () => {
     press(screen.getByRole('region', { name: 'Tile settings' }))
     press(screen.getByText('Another tile'))
     press(portal)
+    expect(heard).toEqual([])
+  })
+
+  it('stays open for a press inside it right after one that got no click', () => {
+    const { heard, elsewhere } = mount()
+    pressWithoutClick(elsewhere)
+
+    tap(screen.getByRole('button', { name: 'Duplicate' }))
+    wait()
     expect(heard).toEqual([])
   })
 

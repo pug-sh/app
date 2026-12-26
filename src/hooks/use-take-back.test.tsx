@@ -37,12 +37,13 @@ const pressWithoutClick = (on: Element) => {
   fireEvent.pointerUp(on)
 }
 
-// Plain ground, where whoever listens keeps every press to themselves.
-const elsewhere = () => {
-  const ground = screen.getByText('Signup')
-  for (const type of ['pointerup', 'click']) ground.addEventListener(type, e => e.stopPropagation())
-  return ground
+// Whoever listens there keeps every press to themselves.
+const keepingPresses = (on: Element) => {
+  for (const type of ['pointerdown', 'pointerup', 'click']) on.addEventListener(type, e => e.stopPropagation())
+  return on
 }
+// Plain ground.
+const elsewhere = () => keepingPresses(screen.getByText('Signup'))
 
 it('is taken back by a press elsewhere', () => {
   render(<List />)
@@ -87,6 +88,18 @@ it('goes a moment after a press that gets no click', () => {
   wait()
 
   expect(asksAbout()).toBeUndefined()
+})
+
+// It would go from under the finger.
+it.each(['Remove?', 'Edit Pricing'])('stays while "%s" is pressed right after a press that got no click', name => {
+  render(<List />)
+  tap(button('Remove Pricing'))
+  pressWithoutClick(elsewhere())
+
+  fireEvent.pointerDown(keepingPresses(button(name)))
+  wait()
+
+  expect(asksAbout()).toBe('Pricing')
 })
 
 it('stays through a scroll, which can bring the rest of it into view', () => {

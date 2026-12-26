@@ -57,6 +57,9 @@ export const TileConfigPanel = ({
     let pressedOutside = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const onPointerDown = (event: PointerEvent) => {
+      // An earlier press that got no click has left its timer, and this one may be inside or on the next tile.
+      clearTimeout(timer)
+      timer = undefined
       const target = event.target as Element | null
       pressedOutside =
         !!target &&
