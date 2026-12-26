@@ -20,7 +20,7 @@ const TEXT_ATTRIBUTES = ['alt', 'aria-label', 'placeholder', 'title']
 
 const textsIn = (node: Node): string[] => {
   if (node instanceof Text) return [node.data]
-  if (!(node instanceof Element) || node.getAttribute('translate') === 'no' || node.localName === 'style') return []
+  if (!(node instanceof Element) || node.getAttribute('translate') === 'no') return []
   return [...TEXT_ATTRIBUTES.map(name => node.getAttribute(name) ?? ''), ...[...node.childNodes].flatMap(textsIn)]
 }
 
