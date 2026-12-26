@@ -61,6 +61,8 @@ Colours are data. A theme is a file in format v1 (`src/theme/format.ts`). Pug is
 ## Style and fonts
 
 - A theme can set how Pug draws (`style.ts`): the page frame, tiles, stat tiles, and the strength of lines, areas and bars. A setting left out draws as Pug does.
+- A line under 1px is drawn at least one of the screen's own pixels wide (`onScreen` in `style.ts`), since a coarser screen can only draw it fainter. Read a theme's style through `themeStyleAtom`, never from the compiled theme.
+- A theme thins the icons with `style.icons`, through lucide's provider, so an icon with a stroke of its own keeps it. A second React root that draws icons needs the provider too.
 - A new tile takes `TILE_SURFACE`, never a border and ground of its own. A ranked list's row takes `barInks(bars)`.
 - `data.bright` is a key of its own because older self-hosted builds read the same files. They ignore a key they don't know, but would write text in a bright `categorical`.
 - **A theme names its fonts from the list that ships with Pug** (`fonts.ts`), never an address. A font nobody measured can push a figure out of its tile, and an address sends every member's browser to someone else's server. `<html>` carries their ids, and one the build doesn't know draws as Pug's. The sidebar's page names take the theme's text font instead, also when there is no id: a first paint stored by an older build has none for them.

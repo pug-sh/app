@@ -1,11 +1,12 @@
 import { line } from 'd3-shape'
-import { useChartStable, useSettledYScale } from '@/components/charts/chart-context'
+import { useSettledYScale } from '@/components/charts/chart-context'
 import { localPoint } from '@/components/charts/local-point'
 import { computeSeriesBarLayout } from '@/components/charts/series-bar'
 import { computeSeriesBarWidth } from '@/components/charts/series-bar-layout'
 import { stackSegmentPosition } from '@/components/charts/y-domain-utils'
 import type { Bucket } from './annotation-buckets'
 import { SERIES_CURVE } from './common'
+import { useSpacedBars } from './series-bar'
 
 export type Point = { x: number; y: number }
 export type Box = { left: number; top: number; width: number; height: number }
@@ -90,7 +91,7 @@ export const barUnder = (at: Point, bars: readonly (Box | undefined)[], stacked:
 // Tells which of the chart's first `count` series a pointer is on, by index, in the bucket it picks. The bars are laid
 // out by the chart's own functions, so they are where it draws them.
 export const useSeriesUnder = (count: number) => {
-  const chart = useChartStable()
+  const chart = useSpacedBars()
   const yScale = useSettledYScale()
   const { data, xScale, xAccessor, margin, composedBarDataKeys: barKeys, composedStackOffsets } = chart
   const keys = Array.from({ length: count }, (_, i) => `series${i}`)

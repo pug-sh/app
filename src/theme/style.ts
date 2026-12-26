@@ -14,10 +14,11 @@ export const STYLE_CHOICES = {
   tiles: ['outline', 'card'],
   stats: ['plain', 'lines', 'filled'],
 } as const
-export const STYLE_RANGES = { line: [1, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
+export const STYLE_RANGES = { line: [0.5, 4], area: [0.05, 0.6], bars: [0.1, 0.6], icons: [1, 2] } as const
 
 // A card's edge is only the step from its page, and high contrast's page and card are both white, so its tiles keep
-// their outline. The rest is strength, which a mode of its own colours sets for itself.
+// their outline. The rest is strength, which a mode of its own colours sets for itself, and thin icons, which whoever
+// picks high contrast needs to see.
 const HIGH_CONTRAST_KEEPS: readonly string[] = ['page', 'line']
 export const keptInHighContrast = (setting: string) => HIGH_CONTRAST_KEEPS.includes(setting)
 
@@ -43,6 +44,8 @@ export type CompiledStyle = {
   line: number | null
   area: number | null
   bars: number
+  /** How thick an icon's strokes are, in the icons' own unit, of which an icon is 24 wide. */
+  icons: number
 }
 
 /** How strong a ranked list's bars are unless a theme says. Grey text and links still read on these. */
@@ -50,6 +53,9 @@ export const TODAYS_BARS = 0.2
 
 /** How thick an area chart's line is unless a theme says, which every thinner line is a share of. */
 export const TODAYS_LINE = 2
+
+/** How thick an icon's strokes are unless a theme says, which is as the icons come. */
+export const TODAYS_ICONS = 2
 
 /**
  * How wide the strip of a dashboard tile's own colour is, in px. It thins with a line under 1.5px, or it would be the
@@ -105,7 +111,19 @@ export const compileStyle = (spec: StyleSpec | undefined, theme: Compiled): Comp
   line: spec?.line ?? null,
   area: spec?.area ?? null,
   bars: spec?.bars ?? TODAYS_BARS,
+  icons: spec?.icons ?? TODAYS_ICONS,
 })
+
+/**
+ * A style as a screen draws it. A line under 1px is at least one of the screen's own pixels wide: a coarser screen can't
+ * draw it thinner, only fainter, and a chart's colour is checked at full strength. Zoomed out, that pixel is wider than
+ * 1px, and no thin line is drawn past that.
+ */
+export const onScreen = (style: CompiledStyle, pixelRatio: number): CompiledStyle => {
+  if (style.line === null || style.line >= 1) return style
+  const pixel = pixelRatio > 1 ? 1 / pixelRatio : 1
+  return pixel > style.line ? { ...style, line: pixel } : style
+}
 
 /** The colours of the stat tile at this place in its row, going round again past the last. None where they're plain. */
 export const statTileAt = ({ stats }: CompiledStyle, index: number): StatTile | undefined => stats[index % stats.length]

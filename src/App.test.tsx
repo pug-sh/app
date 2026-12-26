@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { DescribeAuthorizationResponseSchema } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
@@ -24,6 +24,7 @@ const {
   signOut,
   getAuthConfig,
   describeAuthorization,
+  getEventExplorer,
 } = vi.hoisted(() => ({
   batchGet: vi.fn(),
   orgsList: vi.fn(),
@@ -34,6 +35,7 @@ const {
   signOut: vi.fn(),
   getAuthConfig: vi.fn(() => new Promise(() => {})),
   describeAuthorization: vi.fn(),
+  getEventExplorer: vi.fn(() => new Promise(() => {})),
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -50,6 +52,8 @@ vi.mock('@/api/rpc', async () => {
     customersRPCAtom: atom({ getMe: vi.fn(() => new Promise(() => {})) }),
     // A signed-in App prefetches the overview schema at boot.
     insightsRPCAtom: atom({ getFilterSchema: vi.fn(() => new Promise(() => {})) }),
+    // And Live's events, when that is the page it opens on.
+    activityRPCAtom: atom({ getEventExplorer }),
     mcpGrantsRPCAtom: atom({ describeAuthorization }),
   }
 })
@@ -1214,12 +1218,13 @@ describe('a restored session on the bare app URL', () => {
   })
 })
 
-const mountApp = (path: string, { signedIn = true } = {}) => {
+const mountApp = (path: string, { signedIn = true, lastProjectId = '' } = {}) => {
   const store = createStore()
   if (signedIn) {
     store.set(refreshTokenAtom, 'refresh-token')
     store.set(jwtAtom, jwtFor('cust-1'))
     store.set(lastOrgIdAtom, 'org-a')
+    if (lastProjectId) store.set(rememberLastProjectAtom, { orgId: 'org-a', projectId: lastProjectId })
   }
   const { hook, history, navigate } = memoryLocation({ path, record: true })
   render(
@@ -1252,6 +1257,17 @@ describe('a restored session while its workspace boots', () => {
     expect(await screen.findByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
     fireEvent.pointerDown(screen.getByRole('link', { name: 'Members' }))
     await waitFor(() => expect(prefetch).toHaveBeenCalled())
+  })
+
+  it("asks for Live's events when it opens there, and doesn't wait for the workspace", async () => {
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    window.history.replaceState(null, '', '/p/p1/live')
+    onTestFinished(() => window.history.replaceState(null, '', '/'))
+    mountApp('/p/p1/live', { lastProjectId: 'p1' })
+
+    await waitFor(() => expect(getEventExplorer).toHaveBeenCalledTimes(1))
+    expect(getEventExplorer.mock.calls[0]).toEqual([expect.anything(), { headers: { 'x-project-id': 'p1' } }])
   })
 
   it('opens the page picked from the menu before there was a project', async () => {

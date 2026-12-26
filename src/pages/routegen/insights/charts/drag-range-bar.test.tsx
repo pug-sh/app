@@ -519,6 +519,27 @@ describe('See events', () => {
     expect(named()).toBe(`Purchases${SEE_EVENTS}`)
   })
 
+  it.each([
+    ['30 narrow days', 400, 30, 4],
+    ['10 wide ones', 800, 10, 6],
+  ])("lists a day's last bar over %s", async (_name, width, days, count) => {
+    Object.assign(size, { width })
+    const kinds = NAMES.slice(0, count)
+    const bars = {
+      ...two,
+      data: daily(...Array.from({ length: days }, () => kinds.map(() => 10))),
+      seriesNames: kinds,
+      seriesColors: COLORS,
+      seriesParts: kinds.map((_, i) => ({ events: [i] })),
+    }
+    const range = may(1, days + 1)
+    const chart = linked(<BarChart {...bars} />, trendsOf(...kinds), range)
+    const { container } = await draw(OrgRole.MEMBER, onZoom, chart, range)
+    const last = container.querySelectorAll('.series-bar')[count - 1]
+    clickOn(container, middleOf(container, last.querySelectorAll('rect')[4]))
+    expect(asked()).toEqual({ events: [kinds[count - 1]], filters: [], range: wholeDay(5) })
+  })
+
   it('lists the events of every line where the click is on none, and over the days of a drag', async () => {
     const { container } = await drawTwo()
     clickOn(container, between(container, 2))
