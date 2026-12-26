@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { atom, Provider } from 'jotai'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { atom, createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -21,9 +21,13 @@ beforeEach(() => {
 const withTiles = create(DashboardSchema, { id: 'd1', displayName: 'One', tiles: [{ id: 't1' }] })
 const noop = () => {}
 
-const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing = false, canEdit = true } = {}) =>
+const answerTimes = atom<ReadonlyMap<string, number>>(new Map())
+const mount = (
+  Header: typeof DashboardHeader,
+  { dashboard = withTiles, editing = false, canEdit = true, store = createStore() } = {},
+) =>
   render(
-    <Provider>
+    <Provider store={store}>
       <Header
         dashboard={dashboard}
         editing={editing}
@@ -34,7 +38,7 @@ const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing 
         globalGranularity={Granularity.UNSPECIFIED}
         onTimeRangeChange={noop}
         onGranularityChange={noop}
-        answerTimes={atom<ReadonlyMap<string, number>>(new Map())}
+        answerTimes={answerTimes}
         onRefresh={noop}
         canEdit={canEdit}
         onEdit={noop}
@@ -65,6 +69,26 @@ describe('the Edit button', () => {
     first.unmount()
     mount(DashboardHeader, { canEdit: false })
     expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
+  })
+})
+
+describe("the time of a dashboard's answers", () => {
+  const holding = (content: 'insight' | 'markdown') =>
+    create(DashboardSchema, { id: 'd1', tiles: [{ id: 't1', content: { case: content, value: {} } }] })
+
+  it('has its room before the first answer, so the buttons beside it stay where they are', () => {
+    const store = createStore()
+    mount(DashboardHeader, { dashboard: holding('insight'), store })
+    const time = screen.getByText(/^Updated/)
+    expect(time.closest('.invisible')).toBeTruthy()
+
+    act(() => store.set(answerTimes, new Map([['t1', Date.now() - 3 * 60_000]])))
+    expect(screen.getByText('Updated 3m ago').closest('.invisible')).toBeNull()
+  })
+
+  it('takes no room on a dashboard without a chart, which never gets one', () => {
+    mount(DashboardHeader, { dashboard: holding('markdown') })
+    expect(screen.queryByText(/^Updated/)).toBeNull()
   })
 })
 
