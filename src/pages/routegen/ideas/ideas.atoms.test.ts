@@ -183,20 +183,37 @@ describe('testing an idea', () => {
     await store.set(testIdeaAtom, INVITED)
 
     expect(run(store)).toBe('running')
-    expect(run(store, INVITED)).toEqual({ failedAt: expect.any(Number) })
+    expect(run(store, INVITED)).toEqual({ failedAfter: Date.parse('2026-09-20T12:00:00Z') })
     // What it had found before still counts.
     expect(stored(store, 'i1')?.test?.verdict).toBe(Verdict.HOLDS_UP)
   })
 
-  it('forgets a failure once pug has tested the idea by itself', async () => {
-    const store = await loaded(UNTESTED)
+  // The browser's clock can be ahead of the server's, by which its test is from before the failure.
+  it.each([
+    ['its first', UNTESTED],
+    ['another', INVITED],
+  ])('forgets a failure once pug has given the idea %s test by itself', async (_, each) => {
+    const store = await loaded(each)
     ideasRPC.test.mockRejectedValueOnce(new ConnectError('too slow', Code.ResourceExhausted))
-    await store.set(testIdeaAtom, UNTESTED)
-    expect(run(store)).toBeTruthy()
+    await store.set(testIdeaAtom, each)
+    expect(run(store, each)).toBeTruthy()
 
-    haveIdeas(idea({ ...UNTESTED, test: test(Verdict.HOLDS_UP, { testTime: at('2999-01-01') }) }))
+    haveIdeas(idea({ ...each, test: test(Verdict.HOLDS_UP, { testTime: at('2026-09-21') }) }))
     await store.set(loadIdeasAtom)
-    expect(run(store)).toBeUndefined()
+    expect(run(store, each)).toBeUndefined()
+  })
+
+  it('says nothing of a failure after which it has a newer test', async () => {
+    const store = await loaded(INVITED)
+    const tested = held()
+    ideasRPC.test.mockReturnValue(tested.call)
+    const testing = store.set(testIdeaAtom, INVITED)
+    haveIdeas(idea({ ...INVITED, test: test(Verdict.HOLDS_UP, { testTime: at('2026-09-21') }) }))
+    await store.set(loadIdeasAtom)
+
+    await tested.fail(new ConnectError('too slow', Code.ResourceExhausted))
+    await testing
+    expect(run(store, INVITED)).toBeUndefined()
   })
 
   // A list asked for before the test was done doesn't have it.
@@ -258,6 +275,44 @@ describe('renaming and deleting', () => {
     expect(ideasRPC.update).toHaveBeenCalledExactlyOnceWith({ id: 'i1', displayName: 'Invited a friend' }, HEADERS)
     expect(stored(store, 'i1')?.displayName).toBe('Invited a friend')
     expect(ids(store)).toEqual(['i1', 'i2'])
+  })
+
+  // Each answer holds the whole idea, as it was stored when that was asked for. The list itself doesn't answer any
+  // more, so that it can't put right what the later one does to it.
+  describe('while it is being tested', () => {
+    const NAMED = idea({ ...UNTESTED, displayName: 'Took the tour' })
+
+    it('keeps the new name when the test is done', async () => {
+      const store = await loaded(UNTESTED)
+      const tested = held()
+      ideasRPC.test.mockReturnValue(tested.call)
+      const testing = store.set(testIdeaAtom, UNTESTED)
+      ideasRPC.update.mockResolvedValue(create(UpdateResponseSchema, { idea: NAMED }))
+      ideasRPC.list.mockReturnValue(held().call)
+      await store.set(renameIdeaAtom, UNTESTED, 'Took the tour')
+
+      await tested.land(testAnswer(TESTED))
+      await testing
+      expect(stored(store, 'i4')?.displayName).toBe('Took the tour')
+      expect(stored(store, 'i4')?.test?.verdict).toBe(Verdict.HOLDS_UP)
+    })
+
+    it('keeps what the test found when the new name is in', async () => {
+      const store = await loaded(UNTESTED)
+      const named = held()
+      ideasRPC.update.mockReturnValue(named.call)
+      const renaming = store.set(renameIdeaAtom, UNTESTED, 'Took the tour')
+      ideasRPC.test.mockResolvedValue(testAnswer(TESTED))
+      ideasRPC.list.mockReturnValue(held().call)
+      await store.set(testIdeaAtom, UNTESTED)
+      // Nothing it was sent without is missing from it.
+      expect(stored(store, 'i4')?.displayName).toBe('')
+
+      await named.land(create(UpdateResponseSchema, { idea: NAMED }))
+      await renaming
+      expect(stored(store, 'i4')?.displayName).toBe('Took the tour')
+      expect(stored(store, 'i4')?.test?.verdict).toBe(Verdict.HOLDS_UP)
+    })
   })
 
   it('takes a deleted one off before the list is read again', async () => {

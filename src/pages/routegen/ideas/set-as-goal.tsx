@@ -62,12 +62,21 @@ export const SetAsGoal = ({
   )
 }
 
-// One press on a goal asks, and a second one replaces it.
+// One press on a goal asks, and a second one replaces it as it was then: the server refuses that when somebody has
+// changed it meanwhile.
 export const ReplaceGoal = ({ idea, onSet }: { idea: Idea; onSet: () => void }) => {
   const goals = useAtomValue(goalsAtom)?.goals ?? []
   const { saving, save } = useSetAsGoal(idea, onSet)
-  const [asked, setAsked] = useState<string>()
+  const [asked, setAsked] = useState<Goal>()
   const question = useTakeBack(asked !== undefined, () => setAsked(undefined))
+  const press = async (goal: Goal) => {
+    if (asked?.id !== goal.id) {
+      setAsked(goal)
+      return
+    }
+    await save(asked)
+    setAsked(undefined)
+  }
   return (
     <div
       onMouseLeave={() => setAsked(undefined)}
@@ -81,7 +90,7 @@ export const ReplaceGoal = ({ idea, onSet }: { idea: Idea; onSet: () => void }) 
             <TwemojiText>{goal.displayName}</TwemojiText>
           </span>
         )
-        const isAsked = asked === goal.id
+        const isAsked = asked?.id === goal.id
         return (
           <Button
             key={goal.id}
@@ -90,12 +99,13 @@ export const ReplaceGoal = ({ idea, onSet }: { idea: Idea; onSet: () => void }) 
             size="sm"
             disabled={saving}
             focusableWhenDisabled
-            onClick={() => (isAsked ? save(goal) : setAsked(goal.id))}
+            onClick={() => press(goal)}
           >
             <BusyLabel busy={saving && isAsked}>
               {isAsked ? (
-                // Its own element, or the button's gap would stand between the words.
-                <span className="text-negative">
+                // Its own element, or the button's gap would stand between the words. Keyed, or a page translator would
+                // leave them beside the name when the question goes.
+                <span key="question" className="text-negative">
                   <Trans>Replace {name}?</Trans>
                 </span>
               ) : (

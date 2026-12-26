@@ -388,7 +388,7 @@ const viewsChart = (filters: ActiveFilter[]) =>
   })
 
 // The start of a day of the project's, that many days from the one time is in. Not 24 hours each: some days have 23.
-const dayFrom = (time: Date, days: number, timeZone: string) => {
+export const dayFrom = (time: Date, days: number, timeZone: string) => {
   const civil = zonedCivil(time, timeZone)
   return civilToInstant({ ...civil, day: civil.day + days, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 }

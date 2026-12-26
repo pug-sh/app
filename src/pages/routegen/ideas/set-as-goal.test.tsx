@@ -10,9 +10,11 @@ import { pageEvent } from '@/test/goal-events'
 import { CALL, goal, HEADERS, have, held, inAcme, PAID, PRICING } from '@/test/goals'
 import { goalsRPC } from '@/test/goals-rpc'
 import { EXPORTED, haveIdeas, INVITED, idea, mount, SHARES, test, UNTESTED, WAITING } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { named } from '@/test/sentence'
 import { tap } from '@/test/tap'
+import { loadGoalsAtom } from '../goals/goals.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -35,8 +37,13 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   window.history.replaceState(null, '', '/p/p1/ideas')
   have()
-  goalsRPC.create.mockResolvedValue(create(CreateResponseSchema, {}))
-  goalsRPC.update.mockResolvedValue(create(UpdateResponseSchema, {}))
+  // The server answers with the goal as it is stored then.
+  goalsRPC.create.mockImplementation(async (sent: object) =>
+    create(CreateResponseSchema, { goal: { ...sent, id: 'g9', etag: '1' } }),
+  )
+  goalsRPC.update.mockImplementation(async (sent: object) =>
+    create(UpdateResponseSchema, { goal: { ...sent, etag: '9' } }),
+  )
 })
 
 it('is offered only for what holds up, to who may set goals', async () => {
@@ -173,6 +180,41 @@ it('asks about one goal at a time, and can be left alone', async () => {
   await press('Set as goal')
   expect(screen.queryByText('Replace one of your 3 goals:')).toBeNull()
   expect(goalsRPC.update).not.toHaveBeenCalled()
+})
+
+// Or what somebody else has just made of it would go, which nobody was asked about.
+it('replaces the goal that it asked about, and no other one that this has become', async () => {
+  const said = vi.spyOn(toast, 'error').mockReturnValue('')
+  have(PRICING, CALL, PAID)
+  haveIdeas(INVITED)
+  const store = await mount()
+  await press('Set as goal')
+  await press('Call us')
+  have(PRICING, goal({ ...CALL, etag: '5', event: pageEvent('/contact') }), PAID)
+  await act(async () => store.set(loadGoalsAtom))
+  goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
+  await press('Replace Call us?')
+
+  expect(goalsRPC.update.mock.calls[0][0]).toMatchObject({ id: 'g2', etag: '4' })
+  expect(said.mock.calls.map(([text]) => text)).toEqual(['This goal changed since you opened it.'])
+
+  // It asks again, about the goal as it is now.
+  await press('Call us')
+  await press('Replace Call us?')
+  expect(goalsRPC.update.mock.calls[1][0]).toMatchObject({ id: 'g2', etag: '5' })
+})
+
+// Its words would stay beside the goal's name.
+it('takes its question back on a page that a browser has translated', async () => {
+  have(PRICING, CALL, PAID)
+  haveIdeas(INVITED)
+  await mount()
+  await press('Set as goal')
+  await press('Call us')
+  translatePage(document.body)
+  await press('Paid')
+  expect(button('Call us')).toBeTruthy()
+  expect(button('Replace Paid?')).toBeTruthy()
 })
 
 it('stops asking once the pointer or the focus has left the goals', async () => {

@@ -9640,21 +9640,21 @@ msgstr "加上此看板的筛选条件后，此卡片超出了查询限制。{se
 msgid "This can take up to a minute."
 msgstr "最长可能需要1分钟。"
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what brought them back. They may have had another reason for both."
-msgstr "这一比较无法说明他们是否因此回来。两者背后可能另有原因。"
+msgstr "这一比较无法说明这样做的人是否因此回来。这两件事背后可能另有原因。"
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them away. They may have had another reason for both."
-msgstr "这一比较无法说明他们是否因此没有回来。两者背后可能另有原因。"
+msgstr "这一比较无法说明这样做的人是否因此没有回来。这两件事背后可能另有原因。"
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them from it. They may have had another reason for both."
-msgstr "这一比较无法说明他们是否因此没有达成结果。两者背后可能另有原因。"
+msgstr "这一比较无法说明这样做的人是否因此没有达成结果。这两件事背后可能另有原因。"
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what led them there. They may have had another reason for both."
-msgstr "这一比较无法说明他们是否因此达成了结果。两者背后可能另有原因。"
+msgstr "这一比较无法说明这样做的人是否因此达成了结果。这两件事背后可能另有原因。"
 
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
 msgid "This cannot be undone."

@@ -35,7 +35,8 @@ export const sectionsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[]) 
       ideas: [],
     }
     section.ideas.push(idea)
-    if (idea.test && idea.test.arrivalCount > (section.test?.arrivalCount ?? 0n)) section.test = idea.test
+    // Below 0, so that the first one counts though it saw nobody.
+    if (idea.test && idea.test.arrivalCount > (section.test?.arrivalCount ?? -1n)) section.test = idea.test
     sections.set(key, section)
   }
 

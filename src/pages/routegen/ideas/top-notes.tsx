@@ -83,7 +83,8 @@ const whyNot = (ideas: Idea[], nightly: boolean, now: Date) => {
           {sentenceGap()}
         </>
       )}
-      {howFewCameBack(widest)}
+      {/* In its own element, since a page translator keeps the numbers of the test before. */}
+      <span>{howFewCameBack(widest)}</span>
       {sentenceGap()}
       {nightly && <Trans>Pug tests your ideas again every night, and answers once there are enough.</Trans>}
     </>

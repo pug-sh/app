@@ -1,9 +1,9 @@
-import type { MessageInitShape } from '@bufbuild/protobuf'
+import { clone, type MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom, type ExtractAtomValue } from 'jotai'
 import { trackFeature } from '@/analytics/pug'
 import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import type { Idea, OutcomeSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type Idea, IdeaSchema, type OutcomeSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { ideasRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
@@ -69,25 +69,39 @@ const changeIdeasAtom = atom(
   },
 )
 
-// Only in its place, since it can have been deleted meanwhile.
-const replaceWith = (idea?: Idea) => (ideas: Idea[]) => ideas.map(each => (idea && each.id === idea.id ? idea : each))
+// Takes over the one field that an answer is about. It holds the whole idea as it was stored when that was asked for,
+// and the answer to something else can have come in since. Only in its place, since the idea can have been deleted
+// meanwhile.
+const takeOver =
+  <Field extends 'displayName' | 'test'>(field: Field, answer?: Idea) =>
+  (ideas: Idea[]) =>
+    ideas.map(each => {
+      if (each.id !== answer?.id) return each
+      // Not a spread, which would leave behind what the unset fields read as.
+      const idea = clone(IdeaSchema, each)
+      idea[field] = answer[field]
+      return idea
+    })
 
 // By their ids, the ideas being tested now, and those whose last test failed. Here and not on the page, since a test
 // takes up to a minute and goes on while its page is left.
-export type TestRun = 'running' | { failedAt: number }
+export type TestRun = 'running' | { failedAfter: number | undefined }
 type TestRuns = ReadonlyMap<string, TestRun>
 const runsAtom = atom<TestRuns>(new Map())
 export const testRunsAtom = atom(get => get(runsAtom))
 
-// How an idea's test stands, if there is more to say than what the last one found. A failure is over once pug has
-// tested the idea by itself.
-export const runOf = ({ id, test }: Idea, runs: TestRuns) => {
-  const run = runs.get(id)
-  const tested = tsToDate(test?.testTime)?.getTime() ?? 0
-  return run === 'running' || (run && run.failedAt > tested) ? run : undefined
+const testedAt = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime()
+
+// How an idea's test stands, if there is more to say than what the last one found. A failure is over once the idea has
+// another test than it had before, since pug tests by itself too. Not a later one than the failure: that would hold the
+// server's clock against the browser's.
+export const runOf = (idea: Idea, runs: TestRuns) => {
+  const run = runs.get(idea.id)
+  return run === 'running' || (run && run.failedAfter === testedAt(idea)) ? run : undefined
 }
 
-const runTestAtom = atom(null, async (get, set, id: string, project: InProject) => {
+const runTestAtom = atom(null, async (get, set, idea: Idea, project: InProject) => {
+  const { id } = idea
   if (get(runsAtom).get(id) === 'running') return
   const settle = (run?: TestRun) =>
     set(runsAtom, runs => {
@@ -99,19 +113,19 @@ const runTestAtom = atom(null, async (get, set, id: string, project: InProject) 
 
   settle('running')
   try {
-    const { idea } = await get(ideasRPCAtom).test({ id }, { headers: project.headers })
+    const { idea: tested } = await get(ideasRPCAtom).test({ id }, { headers: project.headers })
     settle()
-    set(changeIdeasAtom, project, replaceWith(idea))
+    set(changeIdeasAtom, project, takeOver('test', tested))
   } catch (err) {
     console.error('Testing an idea failed', err)
-    settle({ failedAt: Date.now() })
+    settle({ failedAfter: testedAt(idea) })
     set(changeIdeasAtom, project)
   }
 })
 
-export const testIdeaAtom = atom(null, async (get, set, { id }: Idea) => {
+export const testIdeaAtom = atom(null, async (get, set, idea: Idea) => {
   trackFeature({ featureId: 'ideas.test', featureName: 'Test an idea' })
-  await set(runTestAtom, id, get(projectAtom))
+  await set(runTestAtom, idea, get(projectAtom))
 })
 
 type IdeaFields = {
@@ -127,7 +141,7 @@ export const writeIdeaAtom = atom(null, async (get, set, fields: IdeaFields) => 
   trackFeature({ featureId: 'ideas.add', featureName: 'Add an idea' })
   if (!idea) return undefined
   set(changeIdeasAtom, project, ideas => (ideas.some(({ id }) => id === idea.id) ? ideas : [idea, ...ideas]))
-  if (!idea.test) void set(runTestAtom, idea.id, project)
+  if (!idea.test) void set(runTestAtom, idea, project)
   return idea
 })
 
@@ -135,7 +149,7 @@ export const renameIdeaAtom = atom(null, async (get, set, { id }: Idea, displayN
   const project = get(projectAtom)
   try {
     const { idea } = await get(ideasRPCAtom).update({ id, displayName }, { headers: project.headers })
-    set(changeIdeasAtom, project, replaceWith(idea))
+    set(changeIdeasAtom, project, takeOver('displayName', idea))
   } catch (err) {
     // A refusal can mean that somebody else has deleted it.
     set(changeIdeasAtom, project)

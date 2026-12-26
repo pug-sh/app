@@ -65,6 +65,11 @@ it('counts those who came by the test that saw most of them', () => {
   expect(sectionsOf([UNTESTED], goals)[0].test).toBeUndefined()
 })
 
+it('has a test that saw nobody where there is no other', () => {
+  const nobody = idea({ ...about('a'), test: test(Verdict.NEEDS_MORE_PEOPLE, { arrivalCount: 0n }) })
+  expect(sectionsOf([UNTESTED, nobody], goals)[0].test?.arrivalCount).toBe(0n)
+})
+
 it('puts what holds up first, and what needs people last', () => {
   const other = idea({ ...EXPORTED, id: 'i5', test: test(Verdict.OTHER_WAY) })
   const ideas = [WAITING, other, UNTESTED, EXPORTED, INVITED]

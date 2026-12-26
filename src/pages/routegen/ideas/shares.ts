@@ -10,9 +10,9 @@ export const shareFormat = (...shares: number[]) => {
 }
 
 // A share as so many of a round number of people. It's the smallest of which at least two do and two don't, since one
-// could be half a person or one and a half, and all of them would be too many.
+// could be half a person or one and a half, and all of them would be too many. It never says all of them short of that.
 export const outOf = (share: number) => {
   const rarest = Math.min(share, 1 - share)
   const of = [100, 1000].find(people => rarest === 0 || rarest * people >= 2) ?? 10_000
-  return { count: Math.round(share * of), of }
+  return { count: Math.min(Math.round(share * of), share < 1 ? of - 1 : of), of }
 }

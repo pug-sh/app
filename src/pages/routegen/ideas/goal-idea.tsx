@@ -5,12 +5,13 @@ import { trackFeature } from '@/analytics/pug'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import ProjectLink from '@/components/project-link'
+import { sentenceGap } from '@/lib/intl'
 import { goalsAtom } from '../goals/goals.atoms'
 import { sameEvent } from '../goals/same-event'
 import { ResultName } from './event-name'
 import { ideasAtom } from './ideas.atoms'
 import { shareFormat } from './shares'
-import { isReturn, sharesOf } from './verdicts'
+import { isReturn, limitOf, sharesOf } from './verdicts'
 
 // What pug can say of an idea that held up before.
 const SINCE = [Verdict.STOPPED_HOLDING_UP, Verdict.CANNOT_TELL, Verdict.NOT_THROUGHOUT, Verdict.ALMOST_EVERYBODY]
@@ -34,8 +35,7 @@ const IdeaLink = ({ id, children }: { id: string; children: ReactNode }) => (
   </ProjectLink>
 )
 
-// How an idea about a goal stands, for the goal's row.
-export const GoalIdea = ({ idea }: { idea: Idea }) => {
+const Sentence = ({ idea }: { idea: Idea }) => {
   const goals = useAtomValue(goalsAtom)?.goals
   const { id, outcome, test } = idea
   const event = outcome?.kind.case === 'sameDayEvent' ? outcome.kind.value.event : undefined
@@ -85,18 +85,29 @@ export const GoalIdea = ({ idea }: { idea: Idea }) => {
   const format = shareFormat(shares.did, shares.others)
   const did = format(shares.did)
   const others = format(shares.others)
-  if (isReturn(idea)) {
-    return (
-      <Trans>
-        <IdeaLink id={id}>Your idea</IdeaLink> about this holds up: people who did it came back more often, {did}{' '}
-        against {others}.
-      </Trans>
-    )
-  }
   return (
-    <Trans>
-      <IdeaLink id={id}>Your idea</IdeaLink> about this holds up: people who did it reached {result} more often later
-      that day, {did} against {others}.
-    </Trans>
+    <>
+      {isReturn(idea) ? (
+        <Trans>
+          <IdeaLink id={id}>Your idea</IdeaLink> about this holds up: people who did it came back more often, {did}{' '}
+          against {others}.
+        </Trans>
+      ) : (
+        <Trans>
+          <IdeaLink id={id}>Your idea</IdeaLink> about this holds up: people who did it reached {result} more often
+          later that day, {did} against {others}.
+        </Trans>
+      )}
+      {sentenceGap()}
+      {limitOf(idea)}
+    </>
   )
 }
+
+// How an idea about a goal stands, for the goal's row. Keyed by its test, since a page translator keeps the words and
+// the numbers of the one before.
+export const GoalIdea = ({ idea }: { idea: Idea }) => (
+  <span key={String(idea.test?.testTime?.seconds)}>
+    <Sentence idea={idea} />
+  </span>
+)

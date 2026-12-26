@@ -173,7 +173,8 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
       onMouseLeave={() => setAsked(false)}
       className={asked ? 'text-negative hover:text-negative' : QUIET}
     >
-      <BusyLabel busy={deleting}>{asked ? <Trans>Delete?</Trans> : <Trans>Delete</Trans>}</BusyLabel>
+      {/* Not a <Trans>, of which a page translator would keep the first one, and never show the question. */}
+      <BusyLabel busy={deleting}>{asked ? t`Delete?` : t`Delete`}</BusyLabel>
     </Button>
   )
 }
@@ -204,17 +205,21 @@ const TestAgain = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nig
         }}
         className="print:hidden"
       >
-        <BusyLabel busy={running}>{failed ? <Trans>Try again</Trans> : <Trans>Test again</Trans>}</BusyLabel>
+        <BusyLabel busy={running}>{failed ? t`Try again` : t`Test again`}</BusyLabel>
       </Button>
       <p role="status" className="text-xs text-muted-foreground">
         {failed && (
-          <>
+          <span>
             <Trans>Couldn't be tested again.</Trans>
             {sentenceGap()}
             {nightly && <Trans>Pug tries again tonight.</Trans>}
-          </>
+          </span>
         )}
-        {pressed && !run && <Trans>Tested just now.</Trans>}
+        {pressed && !run && (
+          <span>
+            <Trans>Tested just now.</Trans>
+          </span>
+        )}
       </p>
     </div>
   )
@@ -265,7 +270,7 @@ export const OpenedIdea = ({
         </Can>
         {event && (
           <div className="flex flex-wrap gap-x-4 print:hidden">
-            <IdeaLinks event={event} test={test} />
+            <IdeaLinks event={event} idea={idea} />
           </div>
         )}
         {renaming ? (

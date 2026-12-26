@@ -21,30 +21,25 @@ import { obstacleTo, sharesOf, VERDICT_LABELS, waitingLine } from './verdicts'
 
 const FAINT = 'text-xs text-muted-foreground'
 
-// What pug found, or how far it is.
+// What pug found, or how far it is. Each text is all that its element holds, or a page translator would keep the one
+// before it.
 const Standing = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nightly: boolean; now: Date }) => {
   const { test } = idea
   if (!test) {
     if (run === 'running') {
       return (
         <>
-          <span className="animate-pulse text-muted-foreground motion-reduce:animate-none">
-            <Trans>Testing</Trans>
-          </span>
-          <span className={cn('block text-pretty', FAINT)}>
-            <Trans>This can take up to a minute.</Trans>
-          </span>
+          <span className="animate-pulse text-muted-foreground motion-reduce:animate-none">{t`Testing`}</span>
+          <span className={cn('block text-pretty', FAINT)}>{t`This can take up to a minute.`}</span>
         </>
       )
     }
     return (
       <>
-        <span className="text-muted-foreground">
-          {run ? <Trans>Couldn't be tested</Trans> : <Trans>Not tested yet</Trans>}
-        </span>
+        <span className="text-muted-foreground">{run ? t`Couldn't be tested` : t`Not tested yet`}</span>
         {nightly && (
           <span className={cn('block text-pretty', FAINT)}>
-            {run ? <Trans>Pug tries again tonight.</Trans> : <Trans>Pug does it tonight.</Trans>}
+            {run ? t`Pug tries again tonight.` : t`Pug does it tonight.`}
           </span>
         )}
       </>
@@ -56,7 +51,7 @@ const Standing = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nigh
   if (obstacle) {
     return (
       <span className="text-muted-foreground">
-        {obstacle.is === 'new' ? <Trans>Can't be tested yet</Trans> : <Trans>Can't be tested here</Trans>}
+        {obstacle.is === 'new' ? t`Can't be tested yet` : t`Can't be tested here`}
       </span>
     )
   }

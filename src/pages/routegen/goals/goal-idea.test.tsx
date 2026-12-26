@@ -8,10 +8,12 @@ import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { rpc } from '@/test/annotations-rpc'
 import { CALL, have, mount, PRICING, suggest } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
-import { haveIdeas, INVITED, idea, reaching, SHARES, test } from '@/test/ideas'
+import { at, haveIdeas, INVITED, idea, reaching, SHARES, test } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { loadIdeasAtom } from '../ideas/ideas.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -48,6 +50,7 @@ beforeEach(() => {
   have(PRICING, CALL)
 })
 
+// And what that can't tell, as wherever a difference is said to be there.
 it('says once it is open which ideas about it hold up, and what they found', async () => {
   haveIdeas(about(), about({ id: 'i2', outcome: REACHING_CALL }))
   await mount()
@@ -55,9 +58,21 @@ it('says once it is open which ideas about it hold up, and what they found', asy
 
   await press(nameOf('Pricing'))
   expect(said()).toEqual([
-    'Your idea about this holds up: people who did it came back more often, 34% against 27%.',
-    'Your idea about this holds up: people who did it reached Call us more often later that day, 34% against 27%.',
+    "Your idea about this holds up: people who did it came back more often, 34% against 27%. This can't tell whether it's what brought them back. They may have had another reason for both.",
+    "Your idea about this holds up: people who did it reached Call us more often later that day, 34% against 27%. This can't tell whether it's what led them there. They may have had another reason for both.",
   ])
+})
+
+it('goes by the next test on a page that a browser has translated', async () => {
+  haveIdeas(about())
+  const store = await mount()
+  await press(nameOf('Pricing'))
+  translatePage(document.body)
+
+  const comparison = { ...SHARES, reachedShare: 0.36 }
+  haveIdeas(about({ test: test(Verdict.HOLDS_UP, { comparison, testTime: at('2026-09-21') }) }))
+  await act(async () => store.set(loadIdeasAtom))
+  expect(said()).toEqual([expect.stringMatching(/36% against 27%/)])
 })
 
 it('says without being opened that an idea about it stopped holding up', async () => {

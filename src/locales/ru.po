@@ -9640,19 +9640,19 @@ msgstr "С фильтрами дашборда этот виджет превы�
 msgid "This can take up to a minute."
 msgstr "Это может занять до минуты."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what brought them back. They may have had another reason for both."
 msgstr "По этим числам нельзя сказать, это ли их вернуло. Возможно, и то и другое вызвано чем-то ещё."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them away. They may have had another reason for both."
 msgstr "По этим числам нельзя сказать, это ли помешало им вернуться. Возможно, и то и другое вызвано чем-то ещё."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them from it. They may have had another reason for both."
 msgstr "По этим числам нельзя сказать, это ли им помешало. Возможно, и то и другое вызвано чем-то ещё."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what led them there. They may have had another reason for both."
 msgstr "По этим числам нельзя сказать, это ли привело их к результату. Возможно, и то и другое вызвано чем-то ещё."
 

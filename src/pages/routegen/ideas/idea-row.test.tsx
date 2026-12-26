@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
@@ -12,9 +13,11 @@ import {
   UpdateResponseSchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+import { TIME_FROM_PARAM, TIME_TO_PARAM } from '@/hooks/use-filter-query-params'
 import { COMPOSING } from '@/test/composing'
-import { goal, HEADERS, have, held } from '@/test/goals'
+import { goal, HEADERS, have, held, inAcme } from '@/test/goals'
 import {
   at,
   comparison,
@@ -31,6 +34,7 @@ import {
   WAITING,
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speak } from '@/test/speak'
 import { tap } from '@/test/tap'
@@ -75,9 +79,11 @@ afterEach(() => {
   window.getSelection()?.removeAllRanges()
 })
 
-// The day that a link to Events starts with.
-const startsAt = ({ searchParams }: URL) =>
-  new Date(Number(searchParams.get(TIME_FROM_PARAM))).toISOString().slice(0, 10)
+// When the time of a link to Events starts and ends.
+const timeIn = (param: string, { searchParams }: URL) => new Date(Number(searchParams.get(param))).toISOString()
+const startsAt = (url: URL) => timeIn(TIME_FROM_PARAM, url).slice(0, 10)
+const endsAt = (url: URL) => timeIn(TIME_TO_PARAM, url)
+const toEvents = () => new URL(screen.getByRole<HTMLAnchorElement>('link', { name: 'See events' }).href)
 
 describe('opening a row', () => {
   it('works anywhere on it, and is in the address', async () => {
@@ -190,15 +196,32 @@ describe('opening a row', () => {
     for (const { search } of [insights, events, people]) expect(decodeURIComponent(search)).toContain('friend_invited')
     // A chart leaves out who has no cookies unless it is asked.
     expect(insights.searchParams.get('cookieless')).toBe('1')
-    // Its first ones came on June 22, a Monday, and a chart's weeks start on Sunday.
-    expect(startsAt(events)).toBe('2026-06-21')
+    // The day on which its first ones came.
+    expect(startsAt(events)).toBe('2026-06-22')
   })
 
   // Its own test hasn't said since when there are people.
   it('leads there before a test too', async () => {
     await inZoneAsync('UTC', async () => void (await opened(UNTESTED)))
-    const { href } = screen.getByRole<HTMLAnchorElement>('link', { name: 'See events' })
-    expect(startsAt(new URL(href))).toBe('2026-08-22')
+    expect(startsAt(toEvents())).toBe('2026-08-22')
+  })
+
+  // A test looks at whole days of the project. Whoever can come back has a second week behind them by then.
+  const TO_PAID = idea({ ...INVITED, outcome: reaching({ kind: 'paid' }) })
+  // Half past one in the night of September 21 there.
+  const BY_NIGHT = test(Verdict.HOLDS_UP, { testTime: timestampFromDate(new Date('2026-09-20T20:00:00Z')) })
+  it.each([
+    ['two weeks earlier for coming back', '', INVITED, '2026-09-05T23:59:59.999Z'],
+    ['the day before for the same day', '', TO_PAID, '2026-09-19T23:59:59.999Z'],
+    ["the project's own day", 'Asia/Kolkata', idea({ ...TO_PAID, test: BY_NIGHT }), '2026-09-20T18:29:59.999Z'],
+    ['a day in UTC where the browser has no such zone', 'Mars/Olympus', TO_PAID, '2026-09-19T23:59:59.999Z'],
+  ])('leads no further than the last day its test looked at: %s', async (_, reportingTimezone, each, last) => {
+    const store = inAcme()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', displayName: 'Acme', reportingTimezone }))
+    window.history.replaceState(null, '', `/p/p1/ideas?open=${each.id}`)
+    haveIdeas(each)
+    await mount(store)
+    expect(endsAt(toEvents())).toBe(last)
   })
 })
 
@@ -300,6 +323,47 @@ describe('testing', () => {
     await see(old, EXPORTED)
     await press('重新验证')
     expect(screen.getByText('无法重新验证。Pug 今晚会再试一次。')).toBeTruthy()
+  })
+})
+
+// A browser's translation puts an element of its own where each text was, and what React does to that text after it is
+// not seen.
+describe('on a page that a browser has translated', () => {
+  const tooSlow = new ConnectError('too slow', Code.ResourceExhausted)
+
+  it('says how far a test is', async () => {
+    const tested = held()
+    ideasRPC.test.mockReturnValue(tested.call)
+    await see(UNTESTED)
+    const status = row('tour_finished').getByRole('status')
+    translatePage(document.body)
+
+    await press('Test now')
+    expect(status.textContent).toBe('TestingThis can take up to a minute.')
+    await tested.fail(tooSlow)
+    expect(status.textContent).toBe("Couldn't be testedPug tries again tonight.")
+  })
+
+  it('says how another test went, and nothing of the one before it', async () => {
+    const old = idea({ ...INVITED, test: test(Verdict.HOLDS_UP, { comparison: SHARES, testTime: at('2026-09-18') }) })
+    ideasRPC.test.mockRejectedValueOnce(tooSlow)
+    await opened(old)
+    translatePage(document.body)
+    await press('Test again')
+    expect(button('Try again')).toBeTruthy()
+
+    translatePage(document.body)
+    ideasRPC.test.mockResolvedValue(create(TestResponseSchema, { idea: INVITED }))
+    haveIdeas(INVITED)
+    await press('Try again')
+    expect(button('Test again').nextElementSibling?.textContent).toBe('Tested just now.')
+  })
+
+  it('asks before an idea is deleted', async () => {
+    await opened(INVITED)
+    translatePage(document.body)
+    await press('Delete')
+    expect(button('Delete?')).toBeTruthy()
   })
 })
 

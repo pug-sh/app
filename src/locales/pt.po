@@ -9640,21 +9640,21 @@ msgstr "Os filtros deste painel fazem este bloco passar de um limite de consulta
 msgid "This can take up to a minute."
 msgstr "Isso pode levar até um minuto."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what brought them back. They may have had another reason for both."
 msgstr "Os números não dizem se foi isso que trouxe as pessoas de volta. Elas podem ter tido outro motivo para as duas coisas."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them away. They may have had another reason for both."
 msgstr "Os números não dizem se foi isso que afastou as pessoas. Elas podem ter tido outro motivo para as duas coisas."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what kept them from it. They may have had another reason for both."
-msgstr "Os números não dizem se foi isso que impediu as pessoas de chegar lá. Elas podem ter tido outro motivo para as duas coisas."
+msgstr "Os números não dizem se foi isso que impediu as pessoas de chegar a esse resultado. Elas podem ter tido outro motivo para as duas coisas."
 
-#: src/pages/routegen/ideas/sentences.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what led them there. They may have had another reason for both."
-msgstr "Os números não dizem se foi isso que levou as pessoas até lá. Elas podem ter tido outro motivo para as duas coisas."
+msgstr "Os números não dizem se foi isso que levou as pessoas a esse resultado. Elas podem ter tido outro motivo para as duas coisas."
 
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
 msgid "This cannot be undone."

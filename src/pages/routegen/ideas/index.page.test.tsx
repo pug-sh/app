@@ -112,6 +112,19 @@ describe('the list', () => {
     ])
   })
 
+  // Beside the note that Pug can't recognize anybody here, it would read as if nobody had come.
+  it('says that nobody came where no note does', async () => {
+    const nobody = { arrivalCount: 0n, reachedCount: 0n, firstArrivalTime: undefined }
+    haveIdeas(
+      idea({ ...WAITING, test: test(Verdict.NEEDS_MORE_PEOPLE, { ...nobody, cookielessCount: 40n }) }),
+      idea({ ...READ, outcome: reaching({ kind: 'paid' }), test: test(Verdict.NEEDS_MORE_PEOPLE, nobody) }),
+    )
+    await mount()
+    expect(screen.getByText(/visitors haven't accepted cookies/)).toBeTruthy()
+    expect(section('Coming back in the second week').queryByText(/new people/)).toBeNull()
+    expect(section('paid, on the same day').getAllByText('0 of 0 visits so far')[0]).toBeTruthy()
+  })
+
   it('has no columns for numbers that no row has', async () => {
     haveIdeas(WAITING, UNTESTED)
     await mount()

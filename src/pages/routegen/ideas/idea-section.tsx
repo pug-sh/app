@@ -53,7 +53,8 @@ export const Section = ({
   const hasShares = ideas.some(idea => sharesOf(idea).now)
   // One way of writing for all of them, months and earlier ones too, since they are there to be compared.
   const format = shareFormat(...ideas.flatMap(allSharesOf))
-  const count = test && baseLine(test, !result)
+  // Where nobody counts for coming back, the note over all the ideas says why. "0 of 0" would read as if nobody came.
+  const count = test && (result || test.arrivalCount > 0n) && baseLine(test, !result)
   const name = result && <ResultName goal={goal} event={result} />
   // By its event, since a goal keeps its id when another event takes its place.
   const goalIdOf = ({ event, goalId }: Idea) => {

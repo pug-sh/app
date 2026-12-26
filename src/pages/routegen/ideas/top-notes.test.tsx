@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { at, EXPORTED, INVITED, idea, reaching, test, UNTESTED } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
 import { speak } from '@/test/speak'
 import { TopNotes } from './top-notes'
 
@@ -82,6 +83,14 @@ it('leaves a space in Chinese after a link alone', () => {
   expect(nobody).toMatch(/。了解同意机制 同一天/)
   expect(some).toMatch(/。了解同意机制 \S+以来新来的84人中/)
   expect([nobody, some, early].join('\n')).not.toContain('。 ')
+})
+
+it('goes by the next test on a page that a browser has translated', () => {
+  const few = (arrivalCount: bigint) => [waiting({ arrivalCount, reachedCount: 6n })]
+  const { container, rerender } = render(<TopNotes ideas={few(84n)} nightly now={NOW} />)
+  translatePage(container)
+  rerender(<TopNotes ideas={few(90n)} nightly now={NOW} />)
+  expect(container.textContent).toContain('Of the 90 new people since Jun 22, 6 came back in their second week.')
 })
 
 it('says so when nobody at all has been here long enough', () => {

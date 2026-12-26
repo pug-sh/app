@@ -75,6 +75,24 @@ export const allSharesOf = (idea: Idea) => {
 
 export const isReturn = ({ outcome }: Idea) => outcome?.kind.case === 'secondWeekReturn'
 
+// What the comparison can't tell, where there is a difference to explain.
+export const limitOf = (idea: Idea) => {
+  const isAboutReturn = isReturn(idea)
+  switch (idea.test?.verdict) {
+    case Verdict.HOLDS_UP:
+    case Verdict.NOT_THROUGHOUT:
+      return isAboutReturn
+        ? t`This can't tell whether it's what brought them back. They may have had another reason for both.`
+        : t`This can't tell whether it's what led them there. They may have had another reason for both.`
+    case Verdict.OTHER_WAY:
+      return isAboutReturn
+        ? t`This can't tell whether it's what kept them away. They may have had another reason for both.`
+        : t`This can't tell whether it's what kept them from it. They may have had another reason for both.`
+    default:
+      return undefined
+  }
+}
+
 // Why nobody at all counts for an idea about coming back, where more people wouldn't help. Pug is so new in the project
 // that everybody still looks new, or all visitors come without cookies.
 export const obstacleTo = (idea: Idea, now = new Date()) => {

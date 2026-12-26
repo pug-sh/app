@@ -8,18 +8,26 @@ import ProjectLink from '@/components/project-link'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { defaultRange } from '@/lib/date-presets'
 import { autoGranularity } from '@/lib/granularity'
-import { chartEntry, tileLinks } from '@/lib/insights-link'
+import { chartEntry, dayFrom, tileLinks } from '@/lib/insights-link'
 import { tsToDate } from '@/lib/timestamp'
+import { knownZone } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { hasLinks, peopleChart } from '../goals/goal-links'
+import { isReturn } from './verdicts'
 
 const LINK = cn('flex h-6 items-center text-xs text-link underline-offset-4 hover:underline')
 
+// The end of the last day that a test looked at, which is the one before it. Only those can have come back who have
+// their second week behind them, so for that it is two weeks earlier.
+const lastDayOf = (tested: Date, isAboutReturn: boolean, timeZone: string) =>
+  new Date(dayFrom(tested, isAboutReturn ? -14 : 0, timeZone).getTime() - 1)
+
 // Where an opened idea leads: to everyone who did it, over the time that its test looked at.
-export const IdeaLinks = ({ event, test }: { event: EventFilter; test: Idea['test'] }) => {
-  const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const from = tsToDate(test?.firstArrivalTime)
-  const range = from ? { from, to: new Date() } : defaultRange()
+export const IdeaLinks = ({ event, idea }: { event: EventFilter; idea: Idea }) => {
+  const timeZone = knownZone(useAtomValue(activeProjectTimezoneAtom))
+  const from = tsToDate(idea.test?.firstArrivalTime)
+  const tested = tsToDate(idea.test?.testTime)
+  const range = from && tested ? { from, to: lastDayOf(tested, isReturn(idea), timeZone) } : defaultRange()
   if (!hasLinks(event)) return null
   const { insights, events, people } = tileLinks(peopleChart(event), {
     range,

@@ -14,7 +14,7 @@ import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { LikeThem, whyOnlyActive } from './like-them'
-import { DAY_MS, isReturn, obstacleTo, type Shares, sharesOf } from './verdicts'
+import { DAY_MS, isReturn, limitOf, obstacleTo, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
 // about visits where they reach something on the same day, with its name.
@@ -179,23 +179,6 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   )
 }
 
-// What the comparison can't tell, where there is a difference to explain.
-const limitOf = ({ verdict }: IdeaTest, isAboutReturn: boolean) => {
-  switch (verdict) {
-    case Verdict.HOLDS_UP:
-    case Verdict.NOT_THROUGHOUT:
-      return isAboutReturn
-        ? t`This can't tell whether it's what brought them back. They may have had another reason for both.`
-        : t`This can't tell whether it's what led them there. They may have had another reason for both.`
-    case Verdict.OTHER_WAY:
-      return isAboutReturn
-        ? t`This can't tell whether it's what kept them away. They may have had another reason for both.`
-        : t`This can't tell whether it's what kept them from it. They may have had another reason for both.`
-    default:
-      return undefined
-  }
-}
-
 // The numbers stay while newer tests aren't clear. Once they are this old, the row says when they are from.
 const OLD_MS = 7 * DAY_MS
 
@@ -263,7 +246,7 @@ export const Sentences = ({
   const looksGood = verdict === Verdict.HOLDS_UP || verdict === Verdict.NOT_THROUGHOUT
   const onlyActive = looksGood && !sameKind && whyOnlyActive(event)
   const times = verdict === Verdict.NOT_THROUGHOUT && comparison && notThroughout(comparison)
-  const limit = limitOf(test, isReturn(idea))
+  const limit = limitOf(idea)
   return (
     <>
       {verdict === Verdict.ALMOST_EVERYBODY && (

@@ -40,5 +40,6 @@ it('takes more people rather than round by half', () => {
 
 it('says that all of them do only where they do', () => {
   expect(outOf(0.996)).toEqual({ count: 996, of: 1000 })
+  expect(outOf(0.99999)).toEqual({ count: 9999, of: 10_000 })
   expect(outOf(1)).toEqual({ count: 100, of: 100 })
 })
