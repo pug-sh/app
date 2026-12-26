@@ -2,7 +2,8 @@ import { atom, useStore } from 'jotai'
 import { type SetStateAction, useCallback, useDeferredValue, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
-type Answer<Row> = { query: string; rows: Row[]; nextToken: string; updated: Date }
+// `about` says what the rows were asked about, such as an event, for a page that mustn't show them under another.
+type Answer<Row> = { query: string; about?: string; rows: Row[]; nextToken: string; updated: Date }
 
 export const lastAnswersAtom = atom<Record<string, Answer<unknown> | null>>({})
 
@@ -28,6 +29,7 @@ export const useLastAnswer = <Row>(page: string, query: string) => {
     rows: shown?.rows ?? null,
     // False while the rows are still those of the query before.
     isCurrent: shown?.query === query,
+    about: shown?.about,
     nextToken: shown?.nextToken ?? '',
     lastUpdated: answer?.updated ?? null,
     // Flushed, or React finishes drawing the rows it kept before it turns to the answer that replaces them.

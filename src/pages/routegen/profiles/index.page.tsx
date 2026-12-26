@@ -266,10 +266,7 @@ const Profiles = () => {
   const eventKey =
     entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: range.label ?? range })
   const query = stringifyQueryKey({ projectId: project?.id, request, eventKey })
-  const { rows: profiles, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
-  // The event and dates the rows on screen were asked for. Rows stay up while another event loads, and their numbers
-  // mustn't stand under its name.
-  const [numbersFor, setNumbersFor] = useState(eventKey)
+  const { rows: profiles, about, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own page token: a filter or toggle change re-runs page one while
   // nextToken still holds the previous query's cursor, so retrying off nextToken would append page
@@ -388,11 +385,11 @@ const Profiles = () => {
 
         if (requestId !== latestProfilesRequestRef.current) return
 
-        // A server from before lists by event ignores the condition and lists everybody. Whoever did the event has
-        // their count, so one missing gives it away.
+        // A server from before lists by event drops what it doesn't know in the JSON, the condition and the sort by the
+        // event alike, and lists everybody. Whoever did the event has their count, so one missing gives it away.
         if (eventCondition && response.profiles.some(profile => !profile.eventSummary)) {
-          setAnswer(null)
           setError({ message: t`This server can't list people by an event yet`, pageToken: '' })
+          setAnswer(null)
           return
         }
 
@@ -406,12 +403,9 @@ const Profiles = () => {
             return prev && { ...prev, rows: [...prev.rows, ...more], nextToken }
           })
         } else {
-          // First, since setAnswer draws at once and takes this along. After the rows, each new one would stand without
-          // its number for a moment.
-          setNumbersFor(eventKey)
           // Only a fresh load restamps `updated`. "Load more" appends rows below ones still fetched at the
           // original time, so bumping it there would overstate how current the list is.
-          setAnswer({ query, rows: response.profiles, nextToken, updated: new Date() })
+          setAnswer({ query, about: eventKey, rows: response.profiles, nextToken, updated: new Date() })
         }
       } catch (err) {
         if (requestId !== latestProfilesRequestRef.current) return
@@ -431,11 +425,14 @@ const Profiles = () => {
           console.error('These dates hold too many events to list:', err)
           setError({ message, pageToken })
           toast.error(message)
-          return
+        } else {
+          const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
+          setError({ message: rpcErrorMessage(err, fallback), pageToken })
+          toastRPCError(err, fallback)
         }
-        const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
-        setError({ message: rpcErrorMessage(err, fallback), pageToken })
-        toastRPCError(err, fallback)
+        // Rows asked for under another event, or under none, go: those people may never have done this one. After the
+        // error, since setAnswer draws at once and takes it along.
+        setAnswer(prev => (prev?.about === eventKey ? prev : null))
       } finally {
         if (requestId === latestProfilesRequestRef.current) {
           setLoading(false)
@@ -507,10 +504,10 @@ const Profiles = () => {
   const sortedTrait = sortedColumn === 'trait' && sort.key.kind === 'property' ? sort.key.property : undefined
 
   const numbers = useMemo(() => (entry && profiles ? eventNumbers(profiles, entry) : []), [entry, profiles])
+  // Rows stay up while another event loads, and their numbers mustn't stand under its name.
   const eventNumber = (row: number) => {
     if (!entry) return undefined
-    if (numbersFor === eventKey) return numbers[row]
-    return error ? '–' : null
+    return about === eventKey ? numbers[row] : null
   }
 
   if (!project) return <NoProject title={t`Profiles`} icon={ContactRound} />
@@ -612,7 +609,7 @@ const Profiles = () => {
       {error && !profiles?.length ? (
         <div className="flex flex-col items-center justify-center py-16">
           <ContactRound className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">{error.message}</p>
+          <p className="text-sm font-medium mb-1 text-center">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={reloadFromTop}>
             <Trans>Retry</Trans>
           </Button>
