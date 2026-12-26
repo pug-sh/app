@@ -16,8 +16,9 @@ import {
 import { createAnnotationAtom, emptyNote } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import type { ChartPart } from '@/lib/insights-link'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { rpc, size } from '@/test/annotations-rpc'
-import { eventsAsked } from '@/test/events-asked'
+import { eventsAsked, manyFilters, peopleAsked } from '@/test/events-asked'
 import { type FindingParts, findingOf, findings } from '@/test/findings-rpc'
 import {
   COLORS,
@@ -89,7 +90,7 @@ const onZoom = vi.fn()
 const draw = (role = OrgRole.MEMBER, zoom: typeof onZoom | undefined = onZoom, chart = LINES, range = may(1, 6)) =>
   renderChart(role, [], chart, range, { onZoom: zoom, chartQuery: trendsOf('purchase') })
 
-// A chart whose parts link to the events of a query.
+// A chart whose parts link to what a query counts.
 const linked = (chart: ReactElement, spec = trendsOf('purchase'), range = may(1, 6)) => (
   <PartLinksProvider spec={spec} range={range}>
     {chart}
@@ -144,6 +145,7 @@ const labels = (container: HTMLElement) =>
     .map(label => label.textContent)
 const WHY = 'Why did this move?'
 const SEE_EVENTS = 'See events'
+const SEE_PEOPLE = 'See people'
 // What someone who can write notes is offered about several buckets, and about one.
 const FOR_RANGE = [WHY, 'Zoom in', 'Add note for this range']
 const FOR_ONE = [WHY, 'Add note']
@@ -445,8 +447,8 @@ describe('a click on a chart', () => {
 })
 
 it.each<[string, (container: HTMLElement) => void, string[]]>([
-  ['one bucket', container => click(container, 2), [WHY, SEE_EVENTS, 'Add note']],
-  ['several', container => drag(container, 2, 4), [WHY, 'Zoom in', SEE_EVENTS, 'Add note for this range']],
+  ['one bucket', container => click(container, 2), [WHY, SEE_EVENTS, SEE_PEOPLE, 'Add note']],
+  ['several', container => drag(container, 2, 4), [WHY, 'Zoom in', SEE_EVENTS, SEE_PEOPLE, 'Add note for this range']],
 ])('marks the text of what it offers about %s', async (_name, pick, offered) => {
   speakTestLanguage()
   const { container } = await draw(OrgRole.MEMBER, onZoom, linked(LINES))
@@ -455,7 +457,7 @@ it.each<[string, (container: HTMLElement) => void, string[]]>([
   expect(texts).toEqual(offered.map(wide))
 })
 
-describe('See events', () => {
+describe('See events and See people', () => {
   // Signups and purchases, a flat line or a bar of each a day.
   const TWO = daily([4, 10], [4, 10], [4, 10], [4, 10], [4, 10])
   const PARTS: ChartPart[] = [{ events: [0] }, { events: [1] }]
@@ -470,8 +472,9 @@ describe('See events', () => {
   const drawTwo = (chart = <LineChart {...two} />, range = may(1, 6)) =>
     draw(OrgRole.MEMBER, onZoom, linked(chart, trendsOf('signup', 'purchase'), range), range)
 
-  const link = () => screen.queryByRole<HTMLAnchorElement>('link', { name: SEE_EVENTS })
-  const asked = () => eventsAsked(link())
+  const link = (name: string) => screen.queryByRole<HTMLAnchorElement>('link', { name })
+  const asked = () => eventsAsked(link(SEE_EVENTS))
+  const who = () => peopleAsked(link(SEE_PEOPLE))
   const lastOf = (day: number) => new Date(may(1, day + 1).to.getTime() - 1)
   const wholeDay = (day: number) => ({ from: may(day, day + 1).from, to: lastOf(day) })
 
@@ -495,11 +498,16 @@ describe('See events', () => {
   }
   const named = () => within(bar() as HTMLElement).queryByRole('group')?.textContent
 
-  it("lists a day of a chart's only line, wherever it is clicked, and names no line", async () => {
+  it("are for a chart's only line wherever it is clicked, or for the days of a drag, and name no line", async () => {
     const one = <LineChart {...series} seriesParts={[{ events: [0] }]} />
     const { container } = await draw(OrgRole.MEMBER, onZoom, linked(one))
     click(container, 3)
     expect(asked()).toEqual({ events: ['purchase'], filters: [], range: wholeDay(3) })
+    expect(who()).toEqual({ did: [['purchase']], range: wholeDay(3) })
+    expect(within(bar() as HTMLElement).queryByRole('group')).toBeNull()
+    escape()
+    drag(container, 2, 4)
+    expect([asked(), who()].map(({ range }) => range)).toEqual(Array(2).fill({ from: may(2, 3).from, to: lastOf(4) }))
     expect(within(bar() as HTMLElement).queryByRole('group')).toBeNull()
   })
 
@@ -508,22 +516,24 @@ describe('See events', () => {
     ['an area', <AreaChart {...two} />],
     ['a bar beside others', <BarChart {...two} />],
     ['a piece of a stack', <BarChart {...two} stacked />],
-  ])('lists and names %s that was clicked', async (_name, chart) => {
+  ])('are for %s that was clicked, under its name', async (_name, chart) => {
     const { container } = await drawTwo(chart)
     clickOn(container, seriesAt(container, 0, 2))
     expect(asked()).toEqual({ events: ['signup'], filters: [], range: wholeDay(2) })
-    expect(named()).toBe(`Signups${SEE_EVENTS}`)
+    expect(who()).toEqual({ did: [['signup']], range: wholeDay(2) })
+    expect(named()).toBe(`Signups${SEE_EVENTS}${SEE_PEOPLE}`)
     escape()
     clickOn(container, seriesAt(container, 1, 4))
     expect(asked()).toEqual({ events: ['purchase'], filters: [], range: wholeDay(4) })
-    expect(named()).toBe(`Purchases${SEE_EVENTS}`)
+    expect(who()).toEqual({ did: [['purchase']], range: wholeDay(4) })
+    expect(named()).toBe(`Purchases${SEE_EVENTS}${SEE_PEOPLE}`)
   })
 
-  it('lists the events of every line where the click is on none, and over the days of a drag', async () => {
+  it('are the events of every line and no people where a click is on none, and over the days of a drag', async () => {
     const { container } = await drawTwo()
     clickOn(container, between(container, 2))
     expect(asked()).toEqual({ events: ['signup', 'purchase'], filters: [], range: wholeDay(2) })
-    expect(named()).toBeUndefined()
+    expect([link(SEE_PEOPLE), named()]).toEqual([null, undefined])
     escape()
     drag(container, 2, 4)
     expect(asked()).toEqual({
@@ -531,10 +541,10 @@ describe('See events', () => {
       filters: [],
       range: { from: may(2, 3).from, to: lastOf(4) },
     })
-    expect(named()).toBeUndefined()
+    expect([link(SEE_PEOPLE), named()]).toEqual([null, undefined])
   })
 
-  it("asks for a split's value, and has no link for what is outside the top ones", async () => {
+  it("ask for a split's value, and are missing for what is outside the top ones and for all of it", async () => {
     const parts = [
       { events: [0], values: { $os: 'iOS' } },
       { events: [0], values: { $os: '$others' } },
@@ -548,23 +558,29 @@ describe('See events', () => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, linked(chart, split))
     clickOn(container, seriesAt(container, 0, 2))
     expect(asked()).toEqual({ events: ['signup'], filters: [['$os', 'iOS']], range: wholeDay(2) })
+    expect(who()).toEqual({ did: [['signup', ['$os', 'iOS']]], range: wholeDay(2) })
     escape()
     clickOn(container, seriesAt(container, 1, 2))
     expect(offers()).toEqual(FOR_ONE)
-    expect([link(), named()]).toEqual([null, undefined])
+    expect([link(SEE_EVENTS), link(SEE_PEOPLE), named()]).toEqual([null, null, undefined])
+    escape()
+    // Its people are those of one event, and still not of one split.
+    clickOn(container, between(container, 2))
+    expect(asked()).toEqual({ events: ['signup'], filters: [], range: wholeDay(2) })
+    expect(link(SEE_PEOPLE)).toBeNull()
   })
 
-  it("covers only what the chart's window has of a day", async () => {
+  it("cover only what the chart's window has of a day", async () => {
     const range = { from: new Date('2026-05-01T06:00:00Z'), to: new Date('2026-05-05T09:30:00Z') }
     const { container } = await drawTwo(undefined, range)
     clickOn(container, seriesAt(container, 0, 5))
-    expect(asked().range).toEqual({ from: may(5, 6).from, to: range.to })
+    expect([asked(), who()].map(({ range }) => range)).toEqual(Array(2).fill({ from: may(5, 6).from, to: range.to }))
     escape()
     clickOn(container, seriesAt(container, 0, 1))
-    expect(asked().range).toEqual({ from: range.from, to: lastOf(1) })
+    expect([asked(), who()].map(({ range }) => range)).toEqual(Array(2).fill({ from: range.from, to: lastOf(1) }))
   })
 
-  it('moves to another line of the same day, and closes on the same one or on none', async () => {
+  it('move to another line of the same day, and close on the same one or on none', async () => {
     const { container } = await drawTwo()
     clickOn(container, seriesAt(container, 0, 3))
     clickOn(container, seriesAt(container, 1, 3))
@@ -576,7 +592,7 @@ describe('See events', () => {
     expect(bar()).toBeNull()
   })
 
-  it('follows a line to another answer, and lists all of them once the line is gone', async () => {
+  it('follow a line to another answer, and are the events of all of them once the line is gone', async () => {
     const { container, redraw } = await drawTwo()
     clickOn(container, seriesAt(container, 0, 3))
     const answer = trendsOf('signup', 'purchase')
@@ -586,29 +602,50 @@ describe('See events', () => {
       seriesParts: [...PARTS].reverse(),
     }
     await redraw(linked(<LineChart {...turned} />, answer))
-    expect([named(), asked().events]).toEqual([`Signups${SEE_EVENTS}`, ['signup']])
+    expect([named(), asked().events]).toEqual([`Signups${SEE_EVENTS}${SEE_PEOPLE}`, ['signup']])
+    expect(who().did).toEqual([['signup']])
 
     const others = { ...two, seriesNames: ['Refunds', 'Purchases'] }
     await redraw(linked(<LineChart {...others} />, trendsOf('refund', 'purchase')))
     expect([named(), asked().events]).toEqual([undefined, ['refund', 'purchase']])
+    expect(link(SEE_PEOPLE)).toBeNull()
   })
 
-  it('counts its use, by what was picked, and tells nothing of the chart', async () => {
+  it('are the people alone where the chart has a filter too many for Events', async () => {
+    const { insightType, events } = trendsOf('purchase')
+    const filters = manyFilters((QUERY_LIMITS.explorerFilters ?? 0) + 1)
+    const spec = create(InsightQuerySpecSchema, { insightType, events, ...filters })
+    const { container } = await draw(OrgRole.MEMBER, onZoom, linked(LINES, spec))
+    click(container, 3)
+    expect([link(SEE_EVENTS), who().range]).toEqual([null, wholeDay(3)])
+  })
+
+  it('count their use, by what was picked, and tell nothing of the chart', async () => {
     onTestFinished(() => window.history.replaceState(null, '', '/'))
-    const { container } = await drawTwo()
-    clickOn(container, seriesAt(container, 0, 3))
-    fireEvent.click(link() as HTMLElement)
-    drag(container, 2, 4)
-    fireEvent.click(link() as HTMLElement)
-    const feature = { featureId: 'chart.see_events', featureName: 'See events' }
+    const { container } = await draw(OrgRole.MEMBER, onZoom, linked(LINES))
+    const events = { featureId: 'chart.see_events', featureName: 'See events' }
+    const people = { featureId: 'chart.see_people', featureName: 'See people' }
+    for (const [name, page] of [
+      [SEE_EVENTS, '/p/p1/events'],
+      [SEE_PEOPLE, '/p/p1/profiles'],
+    ]) {
+      click(container, 3)
+      fireEvent.click(link(name) as HTMLElement)
+      escape()
+      drag(container, 2, 4)
+      fireEvent.click(link(name) as HTMLElement)
+      expect(window.location.pathname).toBe(page)
+      escape()
+    }
     expect(vi.mocked(trackFeature).mock.calls).toEqual([
-      [feature, { openedFrom: 'bucket' }],
-      [feature, { openedFrom: 'range' }],
+      [events, { openedFrom: 'bucket' }],
+      [events, { openedFrom: 'range' }],
+      [people, { openedFrom: 'bucket' }],
+      [people, { openedFrom: 'range' }],
     ])
-    expect(window.location.pathname).toBe('/p/p1/events')
   })
 
-  it('is missing without a query to ask, as on a chart that is still to be answered', async () => {
+  it('are missing without a query to ask, as on a chart that is still to be answered', async () => {
     const { container } = await draw(
       OrgRole.MEMBER,
       onZoom,
@@ -617,7 +654,7 @@ describe('See events', () => {
       </PartLinksProvider>,
     )
     click(container, 3)
-    expect([offers(), link()]).toEqual([FOR_ONE, null])
+    expect([offers(), link(SEE_EVENTS), link(SEE_PEOPLE)]).toEqual([FOR_ONE, null, null])
   })
 })
 

@@ -269,6 +269,9 @@ export const tileLinks = (
   }
 }
 
+// The pages that a part of a chart opens, each missing as a tile's is.
+export type PartLinks = Pick<TileLinks, 'events' | 'people'>
+
 // What one line, bar, row or country of a chart counts.
 export interface ChartPart {
   // The events of the chart's query that it counts, by their index there, or all of them.
@@ -306,16 +309,13 @@ const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuery
 // Where one part of a chart leads, or all of it, over some of its time. A session goes by its first page or its last,
 // while Events would list every view of that page. And no filter asks for what a split has outside its top values. A
 // ranking marks that row by itself, so a value of the same name is one like any other there.
-export const partLinks = (
-  spec: InsightQuerySpec,
-  range: { from: Date; to: Date },
-  part: ChartPart = {},
-): Pick<TileLinks, 'events'> => {
+export const partLinks = (spec: InsightQuerySpec, range: { from: Date; to: Date }, part: ChartPart = {}): PartLinks => {
   const { values = {} } = part
   if (followsPeople(spec) || takesEither(spec)) return {}
   if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
   if (spec.session && hasBreakdown(values)) return {}
-  return { events: eventsLink(narrowedTo(part, spec), range) }
+  const own = narrowedTo(part, spec)
+  return { events: eventsLink(own, range), people: peopleLink(own, range) }
 }
 
 const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })

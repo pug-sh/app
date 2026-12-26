@@ -1,12 +1,12 @@
 import { createContext, type ReactNode, useMemo } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { type ChartPart, partLinks, type TileLinks } from '@/lib/insights-link'
+import { type ChartPart, type PartLinks, partLinks } from '@/lib/insights-link'
 
 type Range = { from: Date; to: Date }
 
 // Where a part of a chart leads, over some of the chart's time or all of it.
-type LinksTo = (part?: ChartPart, over?: Range) => Pick<TileLinks, 'events'>
+type LinksTo = (part?: ChartPart, over?: Range) => PartLinks
 
 // Null where a chart's parts lead nowhere: on a shared dashboard, whose reader may have no project to open, in a tile
 // being edited, and before there is an answer.
@@ -31,6 +31,10 @@ export function PartLinksProvider({
   return <PartLinksContext value={linksTo}>{children}</PartLinksContext>
 }
 
-// Counts a use of a chart's See events, by what of the chart it was opened from.
-export const countSeeEvents = (openedFrom: 'bucket' | 'range' | 'row' | 'country' | 'chart') =>
+type OpenedFrom = 'bucket' | 'range' | 'row' | 'country' | 'chart'
+
+// Count a use of a chart's links, by what of the chart it was opened from.
+export const countSeeEvents = (openedFrom: OpenedFrom) =>
   trackFeature({ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom })
+export const countSeePeople = (openedFrom: OpenedFrom) =>
+  trackFeature({ featureId: 'chart.see_people', featureName: 'See people' }, { openedFrom })

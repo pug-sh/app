@@ -2,7 +2,7 @@ import { useSetAtom } from 'jotai'
 import type { ComponentProps } from 'react'
 import ProjectLink from '@/components/project-link'
 import { includeBotsAtom } from '@/data/bots.atoms'
-import type { ListTarget } from '@/lib/insights-link'
+import { chartEntry, type ListTarget } from '@/lib/insights-link'
 
 /**
  * A link to Events or Profiles that sets the bots switch as the list it opens needs it. Those two and Live share the
@@ -17,6 +17,7 @@ export const ListLink = ({
   const setIncludeBots = useSetAtom(includeBotsAtom)
   return (
     <ProjectLink
+      state={chartEntry()}
       {...props}
       href={to.href}
       onClick={event => {

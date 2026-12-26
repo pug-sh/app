@@ -17,7 +17,7 @@ import {
   type TopKRow,
   TopKRowSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { eventsAsked } from '@/test/events-asked'
+import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { speak } from '@/test/speak'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import type { ValueFormat } from '../value-format'
@@ -196,7 +196,7 @@ describe('TopKList', () => {
   })
 })
 
-describe("a row's events", () => {
+describe("a row's events and people", () => {
   const { PROPERTY, EVENT_KIND, USER } = TopKQuery_Dimension
   const MAY = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-31T23:59:59.999Z') }
   const others = create(TopKRowSchema, { value: 2, isOthers: true, dimensionValue: '$others' })
@@ -217,14 +217,15 @@ describe("a row's events", () => {
     return { answer: (rows: TopKRow[], range: typeof MAY) => rerender(ranking(rows, range)) }
   }
   const rowOf = (name: RegExp) => screen.getByRole('button', { name })
-  const link = () => screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+  const link = (name = 'See events') => screen.getByRole<HTMLAnchorElement>('menuitem', { name })
+  const who = () => peopleAsked(link('See people'))
 
   beforeEach(() => {
     vi.mocked(trackFeature).mockClear()
     window.getSelection()?.removeAllRanges()
   })
 
-  it.each<[string, () => void, RegExp, object]>([
+  it.each<[string, () => void, RegExp, { events: string[]; filters: unknown[][] }]>([
     ['value', () => renderRanking([row('iOS')]), /iOS/, { events: ['purchase'], filters: [['$os', 'iOS']] }],
     [
       'missing value',
@@ -244,6 +245,8 @@ describe("a row's events", () => {
     fireEvent.click(rowOf(name))
     expect(screen.getByRole('menu', { name })).toBeTruthy()
     expect(eventsAsked(link())).toEqual({ ...asked, range: MAY })
+    const [kind = ''] = asked.events
+    expect(who()).toEqual({ did: [[kind, ...asked.filters]], range: MAY })
   })
 
   it.each([
@@ -305,7 +308,8 @@ describe("a row's events", () => {
   it('stay those the menu was opened for when another answer comes in, and so does the row that is lit', () => {
     const { answer } = renderRanking([row('iOS'), row('Android')])
     fireEvent.click(rowOf(/iOS/))
-    const asked = eventsAsked(link())
+    const asked = () => [eventsAsked(link()), who()]
+    const before = asked()
     const JUNE = { from: new Date('2026-06-01T00:00:00Z'), to: new Date('2026-06-30T23:59:59.999Z') }
     const rows = () =>
       screen
@@ -313,24 +317,25 @@ describe("a row's events", () => {
         .map(each => [each.getAttribute('aria-expanded'), each.className.includes('opacity-45')])
 
     answer([row('Android'), row('iOS')], JUNE)
-    expect(eventsAsked(link())).toEqual(asked)
+    expect(asked()).toEqual(before)
     expect(rows()).toEqual([
       ['false', true],
       ['true', false],
     ])
 
     answer([row('Android')], JUNE)
-    expect(eventsAsked(link())).toEqual(asked)
+    expect(asked()).toEqual(before)
     expect(rows()).toEqual([['false', false]])
   })
 
-  it('count their use, and tell nothing of the row', () => {
+  it.each([
+    ['chart.see_events', 'See events'],
+    ['chart.see_people', 'See people'],
+  ])('count their use as %s, and tell nothing of the row', (featureId, featureName) => {
     renderRanking([row('iOS')])
     fireEvent.click(rowOf(/iOS/))
-    fireEvent.click(link())
-    expect(vi.mocked(trackFeature).mock.calls).toEqual([
-      [{ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom: 'row' }],
-    ])
+    fireEvent.click(link(featureName))
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([[{ featureId, featureName }, { openedFrom: 'row' }]])
     window.history.replaceState(null, '', '/')
   })
 
@@ -338,6 +343,7 @@ describe("a row's events", () => {
     speakTestLanguage()
     renderRanking([row('iOS')])
     fireEvent.click(rowOf(/iOS/))
-    expect(screen.getByRole('menuitem').textContent).toBe(wide('See events'))
+    const texts = screen.getAllByRole('menuitem').map(({ textContent }) => textContent)
+    expect(texts).toEqual(['See events', 'See people'].map(wide))
   })
 })

@@ -338,6 +338,13 @@ describe("a viewed tile's links to its events and people", () => {
     expect(trackFeature.mock.calls).toEqual([[feature]])
   })
 
+  // A page reads its filters off the address only as it mounts.
+  it.each(['See events', 'See people'])('%s gives its entry in the history a key', async name => {
+    await openView(withBots(false))
+    fireEvent.click(link(name))
+    expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
+  })
+
   it('leaves the switch alone where See events opens a new tab', async () => {
     const store = await openView(withBots(false))
     store.set(includeBotsAtom, true)
