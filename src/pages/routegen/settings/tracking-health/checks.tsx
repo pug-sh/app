@@ -301,7 +301,9 @@ const Names = ({ names, now }: { names: OtherNames; now: number }) => {
             <th className="py-2 pr-4 text-left font-medium">
               <Trans>Pug's name</Trans>
             </th>
-            <th className="whitespace-nowrap py-2 text-right font-medium">
+            {/* On a phone it takes only what it needs, so that a name beside it stays in one piece. Without break-keep,
+                Chinese would break between two letters. */}
+            <th className="break-keep py-2 text-right font-medium max-sm:w-px sm:whitespace-nowrap">
               <Trans context="an event or an address">Last seen</Trans>
             </th>
           </tr>
