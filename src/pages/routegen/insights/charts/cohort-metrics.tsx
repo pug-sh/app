@@ -107,6 +107,8 @@ const totalRow = (key: string, name: string, total: CohortMetricsRow | undefined
 
 const columnName = (n: number) => (n === 0 ? t`Start` : `+${n}`)
 
+const peopleHead = () => t({ context: 'how many', message: 'People' })
+
 const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
 
 // How narrow the columns can get on paper, with 16 px to a rem: their text by the browser's own ruler, and the padding
@@ -127,6 +129,42 @@ const nameWidth = (rows: Row[], properties: string[]) => {
   // A value's name is cut there too, with its arrow, and the days below it are set in as far.
   const names = values > 0 ? 18 + Math.max(others, Math.min(118, values)) : others
   return Math.max(head, names) + 24
+}
+
+// Paper can't be scrolled, so there a column goes where the table's box has no room for it and for those that say more.
+// The box can be a sheet or a tile of any width, and what a column needs depends on its texts: too much for a class.
+const paperStyle = (
+  titleId: string,
+  granularity: Granularity,
+  columns: number[],
+  rows: Row[],
+  cells: (string | undefined)[][],
+  properties: string[],
+) => {
+  const widths = new Map(
+    columns.map((n, i) => [
+      n,
+      valueWidth(
+        columnName(n),
+        cells.flatMap(row => row[i] ?? []),
+      ),
+    ]),
+  )
+  const names = nameWidth(rows, properties)
+  // In a narrow box the number of people is under the name, and from @md on in a column of its own.
+  const under = widest(rows.map(row => peopleText(row.people))) + (properties.length > 0 ? 18 : 0) + 24
+  const people = Math.max(headWidth(peopleHead()), widest(rows.map(row => formatCount(row.people)))) + 25
+  const narrow = boxNeeded(granularity, widths, Math.max(104, names, under))
+  const wide = boxNeeded(granularity, widths, Math.max(112, names) + people)
+  /* oxlint-disable lingui/no-unlocalized-strings -- CSS */
+  const rules = [...wide].map(([n, needed]) => {
+    const place = columns.indexOf(n) + 3
+    const rule = `table[aria-labelledby="${titleId}"] tr>:nth-child(${place}):not([colspan]){display:none}`
+    const below = Math.min(28, (narrow.get(n) ?? 0) / 16)
+    return `@container (width<${below}rem){${rule}}@container (28rem<=width<${needed / 16}rem){${rule}}`
+  })
+  return `@media print{${rules.join('')}}`
+  /* oxlint-enable lingui/no-unlocalized-strings */
 }
 
 const countedText = (counted: number, people: number) => {
@@ -235,7 +273,7 @@ const CurrencyLine = ({ codes, onCurrency }: { codes: string[]; onCurrency?: (co
 }
 
 const ShadeKey = () => (
-  <div className="hidden items-center gap-1.5 @2xl:flex">
+  <div className="flex items-center gap-1.5 @max-2xl:hidden">
     <span>
       <Trans context="amount">Low</Trans>
     </span>
@@ -342,30 +380,6 @@ export const CohortMetrics = ({
 
   const columns = cohortMetricsColumns(granularity, overall?.values.length ?? 0)
   const cells = rows.map(({ values }) => columns.map(n => (n < values.length ? print(values[n], 'short') : undefined)))
-  const peopleHead = t({ context: 'how many', message: 'People' })
-  const widths = new Map(
-    columns.map((n, i) => [
-      n,
-      valueWidth(
-        columnName(n),
-        cells.flatMap(row => row[i] ?? []),
-      ),
-    ]),
-  )
-  // In a narrow box the number of people is under the name, and from @md on in a column of its own.
-  const names = nameWidth(rows, properties)
-  const under = widest(rows.map(row => peopleText(row.people))) + (split ? 18 : 0) + 24
-  const people = Math.max(headWidth(peopleHead), widest(rows.map(row => formatCount(row.people)))) + 25
-  const narrow = boxNeeded(granularity, widths, Math.max(104, names, under))
-  const wide = boxNeeded(granularity, widths, Math.max(112, names) + people)
-  // oxlint-disable lingui/no-unlocalized-strings -- CSS
-  const paperRules = [...wide].map(([n, needed]) => {
-    const place = columns.indexOf(n) + 3
-    const rule = `table[aria-labelledby="${titleId}"] tr>:nth-child(${place}):not([colspan]){display:none}`
-    const below = Math.min(28, (narrow.get(n) ?? 0) / 16)
-    return `@container (width<${below}rem){${rule}}@container (28rem<=width<${needed / 16}rem){${rule}}`
-  })
-  // oxlint-enable lingui/no-unlocalized-strings
   const drawn = (row: CohortMetricsRow | undefined) => columns.flatMap(n => row?.values[n] ?? [])
   const totals = series.map(value => value.overall)
   const days = series.flatMap(({ cohorts }) => cohorts)
@@ -435,7 +449,7 @@ export const CohortMetrics = ({
       {mixed ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
       <PointedValues describe={describe}>
         <div className="min-w-min">
-          <style>{`@media print{${paperRules.join('')}}`}</style>
+          <style>{paperStyle(titleId, granularity, columns, rows, cells, properties)}</style>
           <table aria-labelledby={titleId} className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/20 text-right tracking-wider text-muted-foreground uppercase">
@@ -461,8 +475,8 @@ export const CohortMetrics = ({
                   )}
                 </th>
                 {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
-                <th className="hidden w-px border-r border-border/60 px-3 py-2 font-medium whitespace-nowrap @md:table-cell">
-                  {peopleHead}
+                <th className="w-px border-r border-border/60 px-3 py-2 font-medium whitespace-nowrap @max-md:hidden">
+                  {peopleHead()}
                 </th>
                 {columns.map(n => (
                   <th key={n} className="w-24 min-w-15 px-2 py-2 font-medium print:min-w-0">
@@ -495,7 +509,7 @@ export const CohortMetrics = ({
                       </span>
                     </div>
                   </th>
-                  <td className="hidden border-r border-border/60 px-3 text-right text-muted-foreground tabular-nums @md:table-cell">
+                  <td className="border-r border-border/60 px-3 text-right text-muted-foreground tabular-nums @max-md:hidden">
                     {formatCount(row.people)}
                   </td>
                   {row.values.length === 0 ? (
