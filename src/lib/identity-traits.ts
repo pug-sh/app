@@ -35,8 +35,7 @@ const CONTACT_OR_ID = /(email( address)?|(phone|mobile|whatsapp)( ?(number|no))?
 // A phone number, or a longer one: at least ten digits, and nothing else but what people write between them.
 const LONG_NUMBER = /^\+?(?:[\s.()-]*\d){10,}[\s.()-]*$/
 // A UUID, or at least 20 letters and digits in one piece, with both in it. It can have a prefix, as user_ or auth0|.
-const LONG_ID =
-  /^(?:[^\s/]*[_|:])?(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{20,})$/i
+const LONG_ID = /^(?:[^\s/]*[_|:])?(?:[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{20,})$/i
 
 /**
  * Whether a property belongs to one person: a name, a contact, a picture or an ID. It goes by the key and by what the
