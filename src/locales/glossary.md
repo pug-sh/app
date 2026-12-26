@@ -39,6 +39,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | --- | --- | --- |
 | event | evento | |
 | property | propiedad | |
+| Pug's name for an event or a property | nombre que usa Pug | “Nombre en Pug” over a column. The one that a site sends instead is “Nombre enviado” there, and “el otro nombre” in a sentence |
 | Overview | Resumen | |
 | Live | Tiempo real | the page |
 | Insights, insight | Análisis, análisis | the page, and one chart with its query |
