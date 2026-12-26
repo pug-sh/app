@@ -27,7 +27,7 @@ it('has nothing to say where ideas get answers', () => {
 it('says once when pug is new, from when on people count', () => {
   const init = { countingStartTime: at('2026-09-12') }
   expect(read([waiting(init, 'a'), waiting(init, 'b')])).toEqual([
-    'Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from Sep 26 on, with those who come after Sep 12. What they do on the same day can be tested already.',
+    'Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from Sep 27 on, with those who come after Sep 12. What they do on the same day can be tested already.',
   ])
 })
 
@@ -43,6 +43,13 @@ it('goes by the latest test', () => {
   const before = waiting({ cookielessCount: 900n, testTime: at('2026-09-19') }, 'before')
   const since = waiting({ arrivalCount: 84n, reachedCount: 6n, countingStartTime: at('2025-02-01') }, 'since')
   expect(read([before, since])[0]).toMatch(/^Pug can't say yet what brings people back here. Of the 84 new people /)
+})
+
+// The note sends people to such an idea, which is tested as soon as it is written.
+it('stays after a later test about the same day', () => {
+  const fresh = waiting({ countingStartTime: at('2026-09-12'), testTime: at('2026-09-19') })
+  const visits = idea({ outcome: reaching({ kind: 'signed_up' }), test: test(Verdict.NO_DIFFERENCE) })
+  expect(read([fresh, visits])[0]).toMatch(/^Pug is new here/)
 })
 
 it('says how few have come back so far', () => {

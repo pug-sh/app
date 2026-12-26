@@ -8,7 +8,7 @@ import {
   type PropertyFilterSchema,
 } from '@/api/genproto/common/v1/filters_pb'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
-import { canBeGoal, goalHref, readGoalEvent, sizeViolation } from './goal-link'
+import { canBeGoal, goalHref, ideaHref, readGivenEvent, sizeViolation } from './goal-link'
 import { QUERY_LIMITS } from './query-limits'
 
 const { AUTO, CUSTOM, PROFILE } = PropertySource
@@ -44,15 +44,19 @@ describe('an event', () => {
     ['any of its kind', event('purchase')],
     ['one with filters', ORDER],
     ['one with long filters', skus(15)],
-  ])('can be a goal, and reaches the Goals page as it is: %s', (_, each) => {
+  ])('can be a goal or an idea, and reaches their pages as it is: %s', (_, each) => {
     expect(canBeGoal(each)).toBe(true)
 
-    // Behind the hash: a browser sends a server all that is before it.
-    const [sent, hash] = goalHref(each).split('#')
-
-    expect(sent).toBe('/goals')
-    const read = readGoalEvent(`#${hash}`)
-    expect(read && plainEvent(read)).toEqual(plainEvent(each))
+    for (const [page, href] of [
+      ['/goals', goalHref(each)],
+      ['/ideas', ideaHref(each)],
+    ]) {
+      // Behind the hash: a browser sends a server all that is before it.
+      const [sent, hash] = href.split('#')
+      expect(sent).toBe(page)
+      const read = readGivenEvent(`#${hash}`)
+      expect(read && plainEvent(read)).toEqual(plainEvent(each))
+    }
   })
 
   it.each<[string, EventFilter]>([
@@ -68,6 +72,8 @@ describe('an event', () => {
     ['has a longer value than it takes', event('purchase', plan('a'.repeat((QUERY_LIMITS.valueLength ?? 0) + 1)))],
     ['takes more room than a goal has', skus(17)],
     ['takes more room than a goal has, in letters of three bytes', skus(6, 'あ')],
+    // Its address would lose that filter, and lead to every purchase.
+    ['has an operator of a newer build', event('purchase', { ...plan('pro'), operator: 99 as FilterOperator })],
   ])('cannot be a goal where it %s', (_, each) => {
     expect(canBeGoal(each)).toBe(false)
   })
@@ -91,5 +97,5 @@ it.each<[string, EventFilter, string | undefined]>([
 })
 
 it.each(['', '#top'])('is none in an address without one: "%s"', hash => {
-  expect(readGoalEvent(hash)).toBeUndefined()
+  expect(readGivenEvent(hash)).toBeUndefined()
 })

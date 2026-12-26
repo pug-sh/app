@@ -327,6 +327,37 @@ describe('testing', () => {
     expect(button('Try again')).toBeTruthy()
   })
 
+  // The page names that day, so somebody comes back on it.
+  it('offers a new test from the day on which the first ones count, however new the last one is', async () => {
+    const init = { arrivalCount: 0n, countingStartTime: at('2026-09-07'), testTime: at('2026-09-21') }
+    const early = idea({ ...UNTESTED, test: test(Verdict.NEEDS_MORE_PEOPLE, init) })
+    await inZoneAsync('UTC', async () => {
+      await opened(early)
+      expect(screen.getByText("Can't be tested yet")).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Test again' })).toBeNull()
+
+      cleanup()
+      vi.setSystemTime(new Date('2026-09-22T06:00:00Z'))
+      await opened(early)
+      expect(screen.getByText(/can be tested from Sep 22 on/)).toBeTruthy()
+      expect(screen.getByText('Tested too early')).toBeTruthy()
+      expect(button('Test again')).toBeTruthy()
+    })
+  })
+
+  // The note over all the ideas goes by the latest test, so it doesn't explain this one any more.
+  it.each([
+    ['the first ones count', { countingStartTime: at('2026-09-05') }],
+    ['visitors from an earlier time were sent', { countingStartTime: at('2026-09-12') }],
+    ['visitors accept cookies', { cookielessCount: 900n }],
+  ])('says that a test came too early where %s since, as a newer one of another idea shows', async (_, init) => {
+    const before = { arrivalCount: 0n, testTime: at('2026-09-19'), ...init }
+    await opened(idea({ ...UNTESTED, test: test(Verdict.NEEDS_MORE_PEOPLE, before) }), INVITED)
+    expect(screen.queryByText(/^Pug /)).toBeNull()
+    expect(row('tour_finished').getByText('Tested too early')).toBeTruthy()
+    expect(button('Test again')).toBeTruthy()
+  })
+
   it('says so in Chinese without a space between the sentences', async () => {
     speak('zh')
     const old = idea({ ...INVITED, test: test(Verdict.HOLDS_UP, { comparison: SHARES, testTime: at('2026-09-18') }) })

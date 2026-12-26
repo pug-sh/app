@@ -25,7 +25,7 @@ paths:
 ## Checking a save
 
 - A violation throws `Code.Unknown`, and `rpcErrorMessage` swaps it for the caller's wording, as it does the server's own `validation error`: both name proto fields.
-- Streams, reads and the session's own calls (`UNCHECKED`) skip the check. Sign-out has to: waiting for the engine, it was never sent from a tab closed too soon, and the session stayed live.
+- Streams, reads, the session's own calls and the test of an idea (`UNCHECKED`) skip the check. Sign-out has to: waiting for the engine, it was never sent from a tab closed too soon, and the session stayed live.
 - **The rules engine loads with the first save** (`loadValidator`), because starting it holds a page up. Pages with filter controls import it and load it with the page. Nothing on the Overview or in the shell may: `rules-engine.test.tsx` fails if it loads there.
 - When the engine can't be had, the save goes out unchecked and the server's own check stands.
 - **A rule can only name an enum from a file in `validationRegistry`** (`network/validator.ts`). A missing file fails as `unresolved attribute`, and only on the inputs that reach it. `transport.test.ts` walks every generated rule: when it fails after `bun run generate`, add the file it names.

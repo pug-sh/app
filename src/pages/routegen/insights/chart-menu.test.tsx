@@ -2,10 +2,10 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { readGoalEvent } from '@/lib/goal-link'
+import { readGivenEvent } from '@/lib/goal-link'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { manyFilters } from '@/test/events-asked'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
@@ -27,6 +27,10 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 type Event = MessageInitShape<typeof EventFilterSchema>
 const CONTACT = pageEvent('/contact', '/contact/')
 const BOOKED = buttonEvent('Book a call')
+const where = (kind: string, property: string, value: string, operator = FilterOperator.EQUALS): Event => ({
+  kind,
+  filters: [{ property, operator, value }],
+})
 const MOST = QUERY_LIMITS.explorerFilters ?? 0
 const WEEK = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-07T23:59:59.999Z') }
 
@@ -53,8 +57,8 @@ beforeEach(() => {
 })
 
 it.each([
-  ['the events and the people', MOST, ['See events', 'See people', 'Set as goal']],
-  ['the people alone for a filter too many for Events', MOST + 1, ['See people', 'Set as goal']],
+  ['the events and the people', MOST, ['See events', 'See people', 'Set as goal', 'Test this']],
+  ['the people alone for a filter too many for Events', MOST + 1, ['See people', 'Set as goal', 'Test this']],
 ])('leads to %s', async (_, filters, shown) => {
   show([{ kind: 'signup' }], inAcme(), filters)
   await open()
@@ -76,10 +80,10 @@ describe('Set as goal', () => {
     show([CONTACT])
     await open()
 
-    expect(items()).toEqual(['See events', 'See people', 'Set as goal'])
+    expect(items()).toEqual(['See events', 'See people', 'Set as goal', 'Test this'])
     const { pathname, search, hash } = new URL(item('Set as goal').href)
     expect(pathname + search).toBe('/p/p1/goals')
-    const given = readGoalEvent(hash)
+    const given = readGivenEvent(hash)
     expect(given && plainEvent(given)).toEqual(plainEvent(CONTACT))
   })
 
@@ -107,6 +111,12 @@ describe('Set as goal', () => {
   it.each<[string, Event[], OrgRole, string[]]>([
     ['for a chart of several events', [CONTACT, BOOKED], OrgRole.MEMBER, ['See events']],
     ['for a viewer, who can set none', [CONTACT], OrgRole.VIEWER, ['See events', 'See people']],
+    [
+      'for a filter that would get lost on the way',
+      [where('signup', 'plan', 'pro', 99 as FilterOperator)],
+      OrgRole.MEMBER,
+      ['See events', 'See people'],
+    ],
   ])('is not there %s', async (_, events, role, others) => {
     show(events, inAcme(role))
     await open()
@@ -128,7 +138,7 @@ describe('See goal', () => {
     show([BOOKED])
     await open()
 
-    expect(items()).toEqual(['See events', 'See people', 'See goal'])
+    expect(items()).toEqual(['See events', 'See people', 'See goal', 'Test this'])
     const { pathname, search } = new URL(item('See goal').href)
     expect(pathname + search).toBe('/p/p1/goals?open=g2')
   })
@@ -138,5 +148,39 @@ describe('See goal', () => {
     await open()
     fireEvent.click(item('See goal'))
     expect(trackFeature.mock.calls).toEqual([[{ featureId: 'insights.see_goal', featureName: "See an event's goal" }]])
+  })
+})
+
+describe('Test this', () => {
+  it("opens the sentence of a new idea with the chart's event in it, without waiting for the goals", async () => {
+    goalsRPC.list.mockReturnValue(held().call)
+    show([CONTACT])
+    await open()
+
+    const { pathname, search, hash } = new URL(item('Test this').href)
+
+    expect(pathname + search).toBe('/p/p1/ideas')
+    const given = readGivenEvent(hash)
+    expect(given && plainEvent(given)).toEqual(plainEvent(CONTACT))
+  })
+
+  it('counts its use, and says nothing of the event', async () => {
+    show([CONTACT])
+    await open()
+    fireEvent.click(item('Test this'))
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'insights.test_event', featureName: 'Test an event' }]])
+  })
+
+  // Nearly everybody does one of them, so there would be nobody to compare with. A goal can count them all the same.
+  it.each(['page_view', 'pageview', 'click', 'screen_view'])('is not there for every %s there is', async kind => {
+    show([{ kind }])
+    await open()
+    expect(items()).toEqual(['See events', 'See people', 'Set as goal'])
+  })
+
+  it('is there for some of them, whichever page they were on', async () => {
+    show([where('page_view', '$country', 'IN')])
+    await open()
+    expect(items()).toContain('Test this')
   })
 })

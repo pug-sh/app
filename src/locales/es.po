@@ -2720,11 +2720,11 @@ msgstr "Llamada"
 msgid "Campaign"
 msgstr "Campaña"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested here"
 msgstr "Aquí no se puede evaluar"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested yet"
 msgstr "Aún no se puede evaluar"
 
@@ -7756,7 +7756,7 @@ msgstr "Pug en el directorio de Claude"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
-msgstr "Pug es nuevo aquí, así que al principio todo el mundo parece llegar por primera vez. A partir del {answers} se podrá comprobar si las personas vuelven, con quienes lleguen después del {start}. Lo que hacen el mismo día ya se puede evaluar."
+msgstr "Pug es nuevo aquí, así que al principio todo el mundo parece llegar por primera vez. A partir del {answers} se puede comprobar si las personas vuelven, con quienes hayan llegado después del {start}. Lo que hacen el mismo día ya se puede evaluar."
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."
@@ -9372,9 +9372,18 @@ msgstr "Evaluar"
 msgid "Test now"
 msgstr "Evaluar ahora"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/ideas/test-item.tsx
+msgid "Test this"
+msgstr "Evaluar una idea"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Se acaba de evaluar."
+
+#: src/pages/routegen/ideas/verdicts.ts
+msgid "Tested too early"
+msgstr "Se evaluó demasiado pronto"
 
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Testing"

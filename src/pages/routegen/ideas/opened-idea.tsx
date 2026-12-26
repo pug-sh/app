@@ -182,14 +182,27 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
 // How old a test gets where pug tests every night.
 const FRESH_MS = 2 * DAY_MS
 
-// A new test for an idea that has one: where pug doesn't test at night, and after one that failed.
-const TestAgain = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nightly: boolean; now: Date }) => {
+// A new test for an idea that has one: where pug doesn't test at night, after one that failed, and after one that came
+// too early.
+const TestAgain = ({
+  idea,
+  run,
+  wasEarly,
+  nightly,
+  now,
+}: {
+  idea: Idea
+  run?: TestRun
+  wasEarly: boolean
+  nightly: boolean
+  now: Date
+}) => {
   const test = useSetAtom(testIdeaAtom)
   // It stays after a press, with the focus on it, though the test isn't old any more.
   const [pressed, setPressed] = useState(false)
   const tested = tsToDate(idea.test?.testTime)
   const isOld = !!tested && now.getTime() - tested.getTime() > FRESH_MS
-  if (!tested || !(isOld || pressed || run)) return null
+  if (!tested || !(isOld || wasEarly || pressed || run)) return null
   const running = run === 'running'
   const failed = !!run && !running
   return (
@@ -231,6 +244,7 @@ export const OpenedIdea = ({
   result,
   format,
   besideShares,
+  wasEarly,
   nightly,
   now,
   onDeleted,
@@ -241,6 +255,8 @@ export const OpenedIdea = ({
   format: (share: number) => string
   // Whether its section has columns for the shares, which move what the row says to the right.
   besideShares: boolean
+  // Whether a new test could answer what the last one couldn't.
+  wasEarly: boolean
   nightly: boolean
   now: Date
   onDeleted: () => void
@@ -266,7 +282,7 @@ export const OpenedIdea = ({
           <Sentences idea={idea} result={result} format={format} now={now} />
         </div>
         <Can action="update" resource="idea">
-          <TestAgain idea={idea} run={run} nightly={nightly} now={now} />
+          <TestAgain idea={idea} run={run} wasEarly={wasEarly} nightly={nightly} now={now} />
         </Can>
         {event && (
           <div className="flex flex-wrap gap-x-4 print:hidden">

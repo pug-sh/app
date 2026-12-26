@@ -22,7 +22,7 @@ import { rpcErrorMessage } from '@/lib/rpc-error'
 import { filterSchemaAtom, filterSchemaErrorAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { ChoiceFilters, ChoicePicker, ChoiceTypes, nothingOf, PickerButton, startType } from '../goals/choice-pickers'
 import { CountLine } from '../goals/count-line'
-import { eventOf, type GoalChoice, isComplete } from '../goals/goal-event'
+import { choiceOf, eventOf, type GoalChoice, isComplete } from '../goals/goal-event'
 import { sameEvent } from '../goals/same-event'
 import { ResultName } from './event-name'
 import { writeIdeaAtom } from './ideas.atoms'
@@ -213,10 +213,13 @@ const countText = ({ visitorCount, afterArrivingVisitorCount }: GoalCounts, kind
 }
 
 export const IdeaForm = ({
+  start,
   goals,
   onClose,
   onWritten,
 }: {
+  // The event that it is filled in with.
+  start?: EventFilter
   goals: Goal[]
   onClose: () => void
   onWritten: (idea: Idea) => void
@@ -227,11 +230,12 @@ export const IdeaForm = ({
   const write = useSetAtom(writeIdeaAtom)
   // By the events and goals there are as the form opens. Ones that come in later would change it under someone's hands.
   const [startsWith] = useState(() => startType(store.get(filterSchemaAtom)?.events))
-  const [choice, setChoice] = useState<GoalChoice>(() => nothingOf(startsWith))
+  const [choice, setChoice] = useState<GoalChoice>(() => (start ? choiceOf(start) : nothingOf(startsWith)))
   // An app lives by who comes back, and a website by its goals.
   const [result, setResult] = useState<Result | undefined>(() => {
     if (startsWith === 'event') return { is: 'return' }
-    return goals[0] && { is: 'goal', goal: goals[0] }
+    const goal = goals.find(each => !sameEvent(each.event, start))
+    return goal && { is: 'goal', goal }
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()

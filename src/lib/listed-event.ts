@@ -89,6 +89,10 @@ const TOLD_BY = new Map([
 /** Whether a page view, a click or a screen view says which one it was. Any other event has nothing to say there. */
 export const saysWhich = (event: Listed) => !TOLD_BY.has(resolveKind(event.kind)) || !!whichOne(event)
 
+/** Whether an event is every page view, every click or every screen view there is. Nearly everybody does one of them. */
+export const isEveryViewOrClick = ({ kind, filters }: EventFilter) =>
+  TOLD_BY.has(resolveKind(kind)) && filters.length === 0
+
 /** The one value that all a filter lets in has, where it asks for one. A page's two forms are one page. */
 export const onlyValue = ({ property, operator, value, values }: PropertyFilter) => {
   if (operator === FilterOperator.EQUALS) return value

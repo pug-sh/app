@@ -5,6 +5,7 @@ import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/fi
 import { fromProtoFilter, toProtoEventFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { filterQuerySearch, readFilterQueryParams, replaceUrlIfChanged } from '@/hooks/use-filter-query-params'
+import { sameEvent } from '@/pages/routegen/goals/same-event'
 import { readsBotOnlyData } from './crawlers'
 import { limitViolation } from './query-limits'
 
@@ -20,33 +21,38 @@ export const sizeViolation = (event: EventFilter) => {
 }
 
 /**
- * Whether a goal can be exactly this event. None goes by what a person is or counts bots, and the server refuses one
- * with more filters or longer ones than it takes.
+ * Whether a goal, or what an idea is about, can be exactly this event. None goes by what a person is or counts bots, and
+ * the server refuses one with more filters or longer ones than it takes.
  */
 export const canBeGoal = (event: EventFilter) =>
-  event.kind !== '' &&
   !event.filters.some(({ source }) => source === PropertySource.PROFILE) &&
   !readsBotOnlyData([event.kind], event.filters) &&
-  !sizeViolation(event)
+  !sizeViolation(event) &&
+  // Reading an address drops a filter that this build doesn't know, such as one with a newer operator, and the form
+  // would open with a wider event than the one that led there.
+  sameEvent(readGivenEvent(givenIn(event)), event)
 
-/**
- * The Goals page with an event filled in the form of a new goal. The event is behind the hash, which no browser sends
- * to a server, since a filter's value can be personal.
- */
-export const goalHref = ({ kind, filters }: EventFilter) => {
+// Behind the hash, which no browser sends to a server, since a filter's value can be personal.
+const givenIn = ({ kind, filters }: EventFilter) => {
   const eventFilters = [createEntry(kind, { filters: filters.map(fromProtoFilter) })]
   const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [] })
-  return `/goals#${search.slice(1)}`
+  return `#${search.slice(1)}`
 }
 
-/** The event that an address of the Goals page fills in, if any. */
-export const readGoalEvent = (hash = window.location.hash): EventFilter | undefined => {
+/** The Goals page with an event filled in the form of a new goal. */
+export const goalHref = (event: EventFilter) => `/goals${givenIn(event)}`
+
+/** The Ideas page with an event filled in the sentence of a new idea. */
+export const ideaHref = (event: EventFilter) => `/ideas${givenIn(event)}`
+
+/** The event that an address of either page fills in, if any. */
+export const readGivenEvent = (hash = window.location.hash): EventFilter | undefined => {
   const event = toProtoEventFilters(readFilterQueryParams(hash.slice(1)).eventFilters).at(0)
   return event && create(EventFilterSchema, event)
 }
 
 /** Takes it out of the address, which gives it once: a reload or the way back would open the form again. */
-export const dropGoalEvent = () => {
+export const dropGivenEvent = () => {
   const url = new URL(window.location.href)
   url.hash = ''
   replaceUrlIfChanged(url)
