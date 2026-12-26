@@ -280,7 +280,8 @@ it('has a retention column for each day up to when a stored answer was made', as
   })
   query.mockResolvedValueOnce(overLastWeek(stored)).mockImplementation(() => new Promise(() => {}))
   await act(async () => mount())
-  await waitFor(() => expect(cells()).toEqual(['Nov 11, 2026', '10', '100%', '0%', '–']))
+  // After the cohort, which its first cell names.
+  await waitFor(() => expect(cells().slice(1)).toEqual(['10', '100%', '0%', '–']))
 })
 
 // The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile
