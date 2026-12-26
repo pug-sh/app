@@ -1,7 +1,7 @@
 import { clone, create, equals, isFieldSet } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
-import { atom } from 'jotai'
+import { atom, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { type ListResponse, ListResponseSchema, type Org, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -347,6 +347,13 @@ export const lastProjectByOrgAtom = atom<Record<string, string>>(get => {
   const stored = get(lastProjectAtom)
   return stored.customerId === customerId ? stored.byOrg : {}
 })
+
+// The project to ask about at boot: the last one opened in the stored org, unless the address names another. One this
+// account can't open is refused as Unauthenticated, which makes the transport refresh the session.
+export const bootProjectId = (get: Getter, routeProjectId: string | null) => {
+  const projectId = get(lastProjectByOrgAtom)[get(lastOrgIdAtom)]
+  return routeProjectId && routeProjectId !== projectId ? undefined : projectId
+}
 
 // Record a visit against the signed-in customer: the stamp comes from the session, not the caller.
 export const rememberLastProjectAtom = atom(

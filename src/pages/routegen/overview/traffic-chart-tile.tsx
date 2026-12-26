@@ -9,7 +9,7 @@ import { insightsRPCAtom } from '@/api/rpc'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { compiledThemeAtom } from '@/data/theme.atoms'
+import { compiledThemeAtom, themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { toHex } from '@/lib/color/oklch'
@@ -79,7 +79,8 @@ export const TrafficChartTile = ({
   // the shell's own footer rather than stacking under the chart as a second faint line.
   const [reported, setReported] = useState<{ request: object; caption: CompareCaption }>()
   // The picked stat tile's: page_view's own colour is fitted duller than its blue on light.
-  const { tokens, style } = useAtomValue(compiledThemeAtom)
+  const { tokens } = useAtomValue(compiledThemeAtom)
+  const style = useAtomValue(themeStyleAtom)
   const chartOne = tokens['chart-1']
   const tileColor = statTileAt(style, tileIndex)?.color
   const color = useMemo(() => tileColor ?? seriesColor(toHex(chartOne)), [tileColor, chartOne])

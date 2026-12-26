@@ -1,23 +1,24 @@
-import { useAtomValue } from 'jotai'
-import { type ErrorEvent, Marker, type PaddingOptions } from 'maplibre-gl'
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import type { ErrorEvent, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
+import {
+  type RefObject,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { buildBasemapStyle } from '@/components/live-map/basemap'
 import { EMPTY_JOURNEY } from '@/components/live-map/live-visitors'
+import { MapMarkers } from '@/components/live-map/map-markers'
 import { ClusterPopover, POPOVER_SURFACE, VisitorPopover } from '@/components/live-map/map-popover'
-import { ClusterView, clusterSize, MARKER_SIZE, MarkerView } from '@/components/live-map/marker-views'
-import {
-  buildGroups,
-  entrySignature,
-  groupsToEntries,
-  groupsToPoints,
-  type MapEntry,
-} from '@/components/live-map/markers'
+import { clusterSize, MARKER_SIZE } from '@/components/live-map/marker-views'
+import { buildGroups, entryId, groupsToEntries, groupsToPoints, type MapEntry } from '@/components/live-map/markers'
 import { type Placement, type Rect, resolvePlacement } from '@/components/live-map/popover-placement'
 import { DECLUSTER_ZOOM, displayPos, scatterCellDeg } from '@/components/live-map/scatter'
 import { MapUnavailable } from '@/components/map-unavailable'
-import { themeRevisionAtom } from '@/data/theme.atoms'
 import { useMaplibreMap, useMapTheme } from '@/hooks/use-maplibre-map'
 import { INITIAL_VIEW_BOUNDS } from '@/lib/maplibre'
 import './visitor-map.css'
@@ -38,29 +39,11 @@ type Props = {
   viewportPadding?: PaddingOptions
 }
 
-const FADE_MS = 280
 const HOVER_IN_MS = 60
 // Long enough to cross the gap between a face and its popover without the popover closing underneath
 // the pointer, and to sweep across a fanned-out city without the popover strobing.
 const HOVER_OUT_MS = 180
 const ARROW_PX = 10
-
-type Entry = {
-  marker: Marker
-  root: Root
-  data: MapEntry
-  signature: string
-}
-
-const entryId = (entry: MapEntry) => (entry.type === 'cluster' ? `cluster:${entry.groupKey}` : entry.distinctId)
-
-// Pinned and pointed-at markers rise above their neighbours, the pointer's target highest, since its
-// halo is the thinner of the two and would otherwise be hidden under a face beside it.
-const stackFor = (id: string, selectedId: string | null, highlightedId: string | null) => {
-  if (id === highlightedId) return '25'
-  if (id === selectedId) return '20'
-  return ''
-}
 
 const toLocalRect = (target: DOMRect, container: DOMRect): Rect => ({
   x: target.left - container.left,
@@ -114,17 +97,15 @@ const LiveVisitorMap = ({
   viewportPadding,
 }: Props) => {
   const mapTheme = useMapTheme()
-  // Marker rings and halos take their colour from the active theme's palette, so a theme change has
-  // to repaint them: it's part of every marker's signature, and a new repaint reruns the effects
-  // that walk the entries.
-  const themeRevision = useAtomValue(themeRevisionAtom)
   // Zoom past DECLUSTER_ZOOM breaks crowded city groups into individual faces.
   const [declustered, setDeclustered] = useState(false)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
 
   // Resolve + group visitors once per data change; both projections below derive from this so the
   // expensive GeoIP/centroid grouping runs a single time per poll (not once per consumer).
-  const groups = useMemo(() => buildGroups(visitors), [visitors])
+  // The map takes them a moment after the panel, so its faces hold up neither the rows nor the letters of a search.
+  const placed = useDeferredValue(visitors)
+  const groups = useMemo(() => buildGroups(placed), [placed])
 
   // Coordinates for every visitor regardless of clustering, used to fly to a selection.
   const visitorIndex = useMemo(() => groupsToPoints(groups), [groups])
@@ -134,8 +115,10 @@ const LiveVisitorMap = ({
     [groups, declustered],
   )
 
-  const { containerRef, mapRef, ready, unavailable } = useMaplibreMap({
-    style: buildBasemapStyle(mapTheme),
+  const [style] = useState(() => buildBasemapStyle(mapTheme))
+  // Nothing here waits for `ready`: visitors go on the map as soon as it exists, whether or not its tiles arrive.
+  const { containerRef, mapRef, unavailable } = useMaplibreMap({
+    style,
     // Applied before the style attaches, so the first tiles requested are already the framed ones.
     bounds: INITIAL_VIEW_BOUNDS,
     fitBoundsOptions: { padding: viewportPadding },
@@ -147,8 +130,9 @@ const LiveVisitorMap = ({
     attributionControl: { compact: true },
   })
 
-  const entriesRef = useRef(new Map<string, Entry>())
-  const exitingRef = useRef(new Map<number, Entry>())
+  const [map, setMap] = useState<MapLibreMap | null>(null)
+  useEffect(() => setMap(mapRef.current), [mapRef])
+
   const selectedRef = useRef(selectedDistinctId)
   const onSelectRef = useRef(onSelectVisitor)
   const avoidRefRef = useRef(avoidRef)
@@ -304,7 +288,7 @@ const LiveVisitorMap = ({
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready) return
+    if (!map) return
     let frame = 0
     const run = () => {
       frame = 0
@@ -318,7 +302,7 @@ const LiveVisitorMap = ({
       map.off('move', onMove)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [ready, mapRef, place])
+  }, [mapRef, place])
 
   // ── Hover intent ───────────────────────────────────────────────────────────
 
@@ -328,15 +312,6 @@ const LiveVisitorMap = ({
     hoverTimer.current = window.setTimeout(() => setHoveredId(id), id ? HOVER_IN_MS : HOVER_OUT_MS)
   }, [])
   const holdHover = useCallback(() => window.clearTimeout(hoverTimer.current), [])
-
-  // Stable, and the id comes off the element rather than a closure: a per-marker arrow function
-  // would capture the reconcile pass that created it and pin that whole poll's data for as long as
-  // the marker lives.
-  const onMarkerEnter = useCallback(
-    (e: Event) => setHover((e.currentTarget as HTMLElement).dataset.entryId ?? null),
-    [setHover],
-  )
-  const onMarkerLeave = useCallback(() => setHover(null), [setHover])
 
   useEffect(() => () => window.clearTimeout(hoverTimer.current), [])
 
@@ -363,7 +338,7 @@ const LiveVisitorMap = ({
   // ── Markers ────────────────────────────────────────────────────────────────
 
   // Clicking a count badge flies to that city and zooms past DECLUSTER_ZOOM so the cluster breaks into
-  // individual faces. Held in a ref so renderEntry stays stable across renders.
+  // individual faces. Held in a ref, since a face keeps the handlers it was first drawn with.
   const zoomToClusterRef = useRef((lng: number, lat: number) => {
     const map = mapRef.current
     if (!map) return
@@ -388,74 +363,32 @@ const LiveVisitorMap = ({
     onHoverRef.current?.(hoveredId?.startsWith('cluster:') ? null : hoveredId)
   }, [hoveredId])
 
-  const renderEntry = useCallback(
-    (root: Root, entry: MapEntry, selectedId: string | null, highlightedId: string | null) => {
-      if (entry.type === 'cluster') {
-        root.render(<ClusterView cluster={entry} onZoomTo={zoomToClusterRef.current} />)
-        return
-      }
-      root.render(
-        <MarkerView
-          marker={entry}
-          selected={entry.distinctId === selectedId}
-          highlighted={entry.distinctId === highlightedId}
-          onSelect={selectFromMarkerRef.current}
-        />,
-      )
-    },
-    [],
-  )
-
-  // Bring one marker in line with the current selection/highlight. No-op when nothing it draws
-  // changed, so it's safe to call over every entry.
-  const repaint = useCallback(
-    (entry: Entry, selectedId: string | null, highlightedId: string | null) => {
-      if (entry.data.type === 'visitor') {
-        entry.marker.getElement().style.zIndex = stackFor(entry.data.distinctId, selectedId, highlightedId)
-      }
-      const signature = entrySignature(entry.data, selectedId, highlightedId, themeRevision)
-      if (signature === entry.signature) return
-      entry.signature = signature
-      renderEntry(entry.root, entry.data, selectedId, highlightedId)
-    },
-    [renderEntry, themeRevision],
-  )
-
-  // Repaint only the two markers whose halo changes, not the whole reconcile.
-  const highlightRef = useRef(highlightedDistinctId)
-  useEffect(() => {
-    const previous = highlightRef.current
-    highlightRef.current = highlightedDistinctId
-    for (const id of [previous, highlightedDistinctId]) {
-      const entry = id ? entriesRef.current.get(id) : undefined
-      if (entry) repaint(entry, selectedRef.current, highlightedDistinctId)
-    }
-  }, [highlightedDistinctId, repaint])
-
-  // Theme swap: restyle the basemap; DOM markers persist across setStyle.
+  // Theme swap: restyle the basemap; the faces over it stay.
+  const styledRef = useRef(mapTheme)
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready) return
+    if (!map || styledRef.current === mapTheme) return
+    styledRef.current = mapTheme
     map.setStyle(buildBasemapStyle(mapTheme))
-  }, [mapTheme, ready, mapRef])
+  }, [mapTheme, mapRef])
 
   // Keep basemap/tile load failures (e.g. a missing or invalid /basemap.pmtiles) non-fatal:
   // the visitor markers still render over a blank background instead of crashing the map.
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready) return
+    if (!map) return
     const onError = (e: ErrorEvent) => console.warn('[live-map] basemap error:', e.error?.message ?? e.error)
     map.on('error', onError)
     return () => {
       map.off('error', onError)
     }
-  }, [ready, mapRef])
+  }, [mapRef])
 
   // Initial world fit (only when not focused on a visitor); refit on container resize.
   useEffect(() => {
     const map = mapRef.current
     const el = containerRef.current
-    if (!map || !ready || !el) return
+    if (!map || !el) return
 
     const fit = () => {
       map.resize()
@@ -467,7 +400,7 @@ const LiveVisitorMap = ({
     const observer = new ResizeObserver(fit)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [ready, mapRef, containerRef, place])
+  }, [mapRef, containerRef, place])
 
   // Fly to the selected visitor.
   useEffect(() => {
@@ -475,10 +408,7 @@ const LiveVisitorMap = ({
     const suppressed = suppressFlyRef.current
     suppressFlyRef.current = false
     const map = mapRef.current
-    if (!map || !ready) return
-
-    // Repaints the halo too: `entries` doesn't change on selection, so the reconcile below won't run.
-    for (const entry of entriesRef.current.values()) repaint(entry, selectedDistinctId, highlightRef.current)
+    if (!map) return
 
     if (!selectedDistinctId) {
       flownToRef.current = null
@@ -502,123 +432,25 @@ const LiveVisitorMap = ({
       duration: 700,
       essential: true,
     })
-  }, [selectedDistinctId, ready, mapRef, visitorIndex, repaint])
+  }, [selectedDistinctId, mapRef, visitorIndex])
 
-  // Reconcile map entries (visitors + clusters) in place, fading arrivals in and departures out.
+  // Declustering stays responsive at the threshold; the state guard makes it a no-op otherwise.
+  // Hysteresis (decluster at ≥6, recluster only below 5.5) stops zoom jitter right at the
+  // boundary from repeatedly tearing down and rebuilding every marker.
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready) return
-
-    const live = entriesRef.current
-    const nextIds = new Set<string>()
-    const cell = scatterCellDeg(map.getZoom())
-
-    for (const data of entries) {
-      const id = entryId(data)
-      nextIds.add(id)
-      const existing = live.get(id)
-
-      if (existing) {
-        existing.data = data
-        existing.marker.setLngLat(displayPos(data, cell))
-        repaint(existing, selectedRef.current, highlightRef.current)
-        continue
-      }
-
-      const el = document.createElement('div')
-      el.className = 'live-visitor-marker'
-      el.dataset.entryId = id
-      el.style.opacity = '0'
-      // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS
-      el.style.transition = `opacity ${FADE_MS}ms ease`
-      el.addEventListener('mouseenter', onMarkerEnter)
-      el.addEventListener('mouseleave', onMarkerLeave)
-      const marker = new Marker({ element: el, anchor: 'center' }).setLngLat(displayPos(data, cell)).addTo(map)
-      // Empty signature so the first repaint always renders.
-      const entry: Entry = { marker, root: createRoot(el), data, signature: '' }
-      repaint(entry, selectedRef.current, highlightRef.current)
-      requestAnimationFrame(() => {
-        el.style.opacity = '1'
-      })
-      live.set(id, entry)
-    }
-
-    for (const [id, entry] of live) {
-      if (nextIds.has(id)) continue
-      live.delete(id)
-      const el = entry.marker.getElement()
-      el.style.opacity = '0'
-      // Held in exitingRef so teardown can still unmount an entry mid-fade.
-      const timer = window.setTimeout(() => {
-        exitingRef.current.delete(timer)
-        entry.root.unmount()
-        entry.marker.remove()
-      }, FADE_MS)
-      exitingRef.current.set(timer, entry)
-    }
-  }, [entries, ready, mapRef, repaint, onMarkerEnter, onMarkerLeave])
-
-  // As the user zooms: reposition faces so the fan's on-screen gap tracks cellPxForZoom (tighter at the
-  // overview zoom, wider as you zoom in; collapses onto the coordinate when zoomed out), and flip
-  // declustering when crossing DECLUSTER_ZOOM.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !ready) return
-
-    // `zoom` fires every frame of a wheel-zoom and every frame of the 700ms flyTo/fitBounds
-    // animations, and each reposition is O(markers) of layout-affecting setLngLat writes. Coalesce
-    // to one run per frame via rAF, and skip entirely when the scatter cell is unchanged. The cell is
-    // a constant 0 below the ramp floor, so panning/zooming at the world-overview zoom is free.
-    let frame = 0
-    let lastCell = Number.NaN
-    const reposition = () => {
-      frame = 0
-      const cell = scatterCellDeg(map.getZoom())
-      if (cell === lastCell) return
-      lastCell = cell
-      for (const entry of entriesRef.current.values()) {
-        if (entry.data.type === 'visitor') entry.marker.setLngLat(displayPos(entry.data, cell))
-      }
-    }
-
-    const onZoom = () => {
-      if (!frame) frame = requestAnimationFrame(reposition)
-      // Declustering stays responsive at the threshold; the state guard makes it a no-op otherwise.
-      // Hysteresis (decluster at ≥6, recluster only below 5.5) stops zoom jitter right at the
-      // boundary from repeatedly tearing down and rebuilding every marker's React root.
+    if (!map) return
+    const onZoom = () =>
       setDeclustered(prev => {
         const zoom = map.getZoom()
-        const next = prev ? zoom >= DECLUSTER_ZOOM - 0.5 : zoom >= DECLUSTER_ZOOM
-        return next === prev ? prev : next
+        return prev ? zoom >= DECLUSTER_ZOOM - 0.5 : zoom >= DECLUSTER_ZOOM
       })
-    }
-
     onZoom()
     map.on('zoom', onZoom)
     return () => {
       map.off('zoom', onZoom)
-      if (frame) cancelAnimationFrame(frame)
     }
-  }, [ready, mapRef])
-
-  // Final teardown.
-  useEffect(() => {
-    const live = entriesRef.current
-    const exiting = exitingRef.current
-    return () => {
-      for (const [timer, entry] of exiting) {
-        window.clearTimeout(timer)
-        entry.root.unmount()
-        entry.marker.remove()
-      }
-      exiting.clear()
-      for (const entry of live.values()) {
-        entry.root.unmount()
-        entry.marker.remove()
-      }
-      live.clear()
-    }
-  }, [])
+  }, [mapRef])
 
   // The popover too: with no map to project its subject, place() never moves it off the top-left
   // corner, and a visitor picked from the panel would open one there. Not centred: the page's visitor
@@ -635,6 +467,17 @@ const LiveVisitorMap = ({
   return (
     <div className="absolute inset-0 z-0 h-full w-full">
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
+      {map && (
+        <MapMarkers
+          map={map}
+          entries={entries}
+          selectedId={selectedDistinctId}
+          highlightedId={highlightedDistinctId}
+          onSelect={selectFromMarkerRef.current}
+          onZoomTo={zoomToClusterRef.current}
+          onHover={setHover}
+        />
+      )}
       {rendered && (
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
