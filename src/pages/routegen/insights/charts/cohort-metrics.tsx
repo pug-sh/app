@@ -132,8 +132,8 @@ const nameWidth = (rows: Row[], properties: string[]) => {
 }
 
 // Paper can't be scrolled, so there a column goes where the table's box has no room for it and for those that say more.
-// The rows are grids on paper, and each track asks that itself while it's laid out: 100% is the box, and what is left of it
-// times 9999 is either nothing or more than enough. Firefox answers a container query on paper only after the layout.
+// The rows are grids on paper, and each track asks that itself while it's laid out, since Firefox answers a container query
+// on paper only after the layout. 100% is the box.
 const paperColumns = (
   granularity: Granularity,
   columns: number[],
@@ -155,13 +155,17 @@ const paperColumns = (
   const people = Math.max(headWidth(peopleHead()), widest(rows.map(row => formatCount(row.people)))) + 25
   const needed = roomNeeded(granularity, widths)
   const rem = (px: number) => `${px / 16}rem`
+  // All of a width where any room is left, and none of it elsewhere. Times 9999 only once, a thousandth of a px would give
+  // a column a part of its width.
+  const where = (left: string, width: string) => `clamp(0px, clamp(0px, (${left}) * 9999, 1px) * 9999, ${width})`
   // As on the screen: in a box narrower than @md the number of people is under the name.
-  const beside = `clamp(0px, (100% - 28rem + 1px) * 9999, ${rem(people)})`
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS length calculation
+  const beside = where('100% - 28rem + 1px', rem(people))
   const tracks = [...widths].map(([n, width]) => {
     const room = needed.get(n)
     if (room === undefined) return `minmax(${rem(width)}, 6rem)`
-    const fits = `(100% - ${rem(names + room)} - ${beside}) * 9999`
-    return `minmax(clamp(0px, ${fits}, ${rem(width)}), clamp(0px, ${fits}, 6rem))`
+    const left = `100% - ${rem(names + room)} - ${beside}`
+    return `minmax(${where(left, rem(width))}, ${where(left, '6rem')})`
   })
   return [rem(names), beside, ...tracks].join(' ')
 }

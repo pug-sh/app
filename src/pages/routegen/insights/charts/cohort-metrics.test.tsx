@@ -247,6 +247,20 @@ describe('the table', () => {
       expect(over).toEqual([])
     })
 
+    it('shows all of a column or nothing of it, however little room is left', () => {
+      draw(rising(20))
+      const whole = widthsIn(2000)
+      for (const at of whole.keys()) {
+        let [without, within] = [0, 2000]
+        while (within - without > 0.0001) {
+          const box = (without + within) / 2
+          if (widthsIn(box)[at] > 0) within = box
+          else without = box
+        }
+        expect(widthsIn(within)[at]).toBe(whole[at])
+      }
+    })
+
     it.each([
       ['a day', FIVE_DAYS, asked()],
       ['a split', BY_PLAN, asked(['plan', 'team'])],
