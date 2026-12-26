@@ -429,6 +429,14 @@ describe('a tile switched to a type that takes fewer events', () => {
   })
 })
 
+// Written over the view, the type's own would leave the bars of a funnel on a trend that was a number or a line.
+it("leaves a tile the view it has as a trend when it's switched to a funnel", () => {
+  const spec = renderTile({ ...tileOf(InsightType.TRENDS, 2), viewMode: DashboardTileViewMode.KPI })
+  pickType('Funnel')
+  expect(spec()?.insightType).toBe(InsightType.FUNNEL)
+  expect(spec.patches.filter(patch => 'viewMode' in patch)).toEqual([])
+})
+
 // Written over MCP: the editor lists every filter, and has no control for the groups they are in.
 describe('a tile saved with its filters in groups', () => {
   const { AND, OR } = LogicalOperator

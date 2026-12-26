@@ -43,7 +43,7 @@ import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
 import { specHasNoSubject } from './query'
-import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
+import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
 const noop = () => {}
 
@@ -126,7 +126,7 @@ export const InsightTileView = ({
   // The range the answer covers. An average counts its empty buckets, which the axis can leave out.
   coveredRange?: TimeRange
 }) => {
-  const resolvedViewMode = tile?.viewMode ?? viewMode
+  const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)
   const effectiveViewMode = useMemo(() => dashboardTileViewModeToViewMode(resolvedViewMode), [resolvedViewMode])
 
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -268,10 +268,8 @@ export const InsightTileView = ({
 
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
-  // undefined and KpiTile degrades to a no-delta sparkline. Top-k results are not
-  // series-shaped, so they always render through the ranked list regardless of view mode, and a
-  // map is not series-shaped either.
-  if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap) {
+  // undefined and KpiTile degrades to a no-delta sparkline.
+  if (tile && resolvedViewMode === DashboardTileViewMode.KPI) {
     return (
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
