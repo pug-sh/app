@@ -5,6 +5,7 @@ import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/fi
 import { fromProtoFilter, toProtoEventFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { filterQuerySearch, readFilterQueryParams, replaceUrlIfChanged } from '@/hooks/use-filter-query-params'
+import { sameEvent } from '@/pages/routegen/goals/same-event'
 import { readsBotOnlyData } from './crawlers'
 import { limitViolation } from './query-limits'
 
@@ -24,10 +25,12 @@ export const sizeViolation = (event: EventFilter) => {
  * the server refuses one with more filters or longer ones than it takes.
  */
 export const canBeGoal = (event: EventFilter) =>
-  event.kind !== '' &&
   !event.filters.some(({ source }) => source === PropertySource.PROFILE) &&
   !readsBotOnlyData([event.kind], event.filters) &&
-  !sizeViolation(event)
+  !sizeViolation(event) &&
+  // Reading an address drops a filter that this build doesn't know, such as one with a newer operator, and the form
+  // would open with a wider event than the one that led there.
+  sameEvent(readGivenEvent(givenIn(event)), event)
 
 // Behind the hash, which no browser sends to a server, since a filter's value can be personal.
 const givenIn = ({ kind, filters }: EventFilter) => {

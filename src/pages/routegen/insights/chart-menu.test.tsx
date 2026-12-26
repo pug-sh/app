@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readGivenEvent } from '@/lib/goal-link'
@@ -27,6 +27,10 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 type Event = MessageInitShape<typeof EventFilterSchema>
 const CONTACT = pageEvent('/contact', '/contact/')
 const BOOKED = buttonEvent('Book a call')
+const where = (kind: string, property: string, value: string, operator = FilterOperator.EQUALS): Event => ({
+  kind,
+  filters: [{ property, operator, value }],
+})
 const MOST = QUERY_LIMITS.explorerFilters ?? 0
 const WEEK = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-07T23:59:59.999Z') }
 
@@ -107,6 +111,12 @@ describe('Set as goal', () => {
   it.each<[string, Event[], OrgRole, string[]]>([
     ['for a chart of several events', [CONTACT, BOOKED], OrgRole.MEMBER, ['See events']],
     ['for a viewer, who can set none', [CONTACT], OrgRole.VIEWER, ['See events', 'See people']],
+    [
+      'for a filter that would get lost on the way',
+      [where('signup', 'plan', 'pro', 99 as FilterOperator)],
+      OrgRole.MEMBER,
+      ['See events', 'See people'],
+    ],
   ])('is not there %s', async (_, events, role, others) => {
     show(events, inAcme(role))
     await open()

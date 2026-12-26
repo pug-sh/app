@@ -72,6 +72,8 @@ describe('an event', () => {
     ['has a longer value than it takes', event('purchase', plan('a'.repeat((QUERY_LIMITS.valueLength ?? 0) + 1)))],
     ['takes more room than a goal has', skus(17)],
     ['takes more room than a goal has, in letters of three bytes', skus(6, 'あ')],
+    // Its address would lose that filter, and lead to every purchase.
+    ['has an operator of a newer build', event('purchase', { ...plan('pro'), operator: 99 as FilterOperator })],
   ])('cannot be a goal where it %s', (_, each) => {
     expect(canBeGoal(each)).toBe(false)
   })
