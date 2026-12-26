@@ -9,6 +9,12 @@ import lingui from '../../lingui.config'
 
 // Texts a language writes as English does.
 const SAME: Partial<Record<Language, string[]>> = {
+  es: [
+    ...['App', 'Asia', 'Audio', 'Auto', 'Detractor', 'Error', 'Esc', 'General', 'Host', 'ID', 'KPI', 'Plan'],
+    ...['Ranking', 'Script', 'Total', 'TV', 'Video', 'Web', 'bytes', 'min', 'ms', 'ranking', 'total'],
+    ...['Emoji: {value}', 'Top {limit}', 'Top {rankedCount}', 'build {build}'],
+    ...['{days}d', '{days}d {remHours}h', '{hours}h', '{total}s'],
+  ],
   pt: [
     ...['App', 'Auto', 'Checkout', 'Churn', 'Crawler', 'Delete', 'Esc', 'Host', 'ID', 'KPI', 'Link', 'Oceania'],
     ...['Offline', 'Ranking', 'Script', 'Site', 'Total', 'TV', 'Web', 'bytes', 'min', 'ms', 'ranking', 'total'],

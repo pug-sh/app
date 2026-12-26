@@ -138,18 +138,24 @@ it.each([
   expect(parseGoal(typed, undefined)).toBe(value)
 })
 
-// Its axis groups thousands with a dot.
-it.each([
-  ['1.500', 1500],
-  ['1.500.000', 1_500_000],
-  ['1.500,25', 1500.25],
-  ['1,5', 1.5],
-  ['1,500', 1.5],
-  ['12.5', 12.5],
-  ['0.125', 0.125],
-])('reads a goal typed as %s in Portuguese', (typed, value) => {
-  speak('pt')
-  expect(parseGoal(typed, undefined)).toBe(value)
+// Their axes group thousands with a dot, the Spanish one from 10.000 on.
+describe.each([
+  ['Portuguese', 'pt'],
+  ['Spanish', 'es'],
+] as const)('in %s', (_, language) => {
+  it.each([
+    ['1.500', 1500],
+    ['15.000', 15_000],
+    ['1.500.000', 1_500_000],
+    ['1.500,25', 1500.25],
+    ['1,5', 1.5],
+    ['1,500', 1.5],
+    ['12.5', 12.5],
+    ['0.125', 0.125],
+  ])('reads a goal typed as %s', (typed, value) => {
+    speak(language)
+    expect(parseGoal(typed, undefined)).toBe(value)
+  })
 })
 
 // Shown as 1.125, it would be read back as 1125 once someone edited it.

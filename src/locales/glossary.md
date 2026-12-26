@@ -11,6 +11,165 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 - These stay in English: Pug, product and company names, SDK, SSO, DNS, CSP, MCP, KPI, URL, UTM, JSON, Markdown, code, and the names of keys such as Esc and Delete.
 - No em dash.
 
+## Spanish
+
+One Spanish for Spain and Latin America, so take the word that both understand. Numbers and dates are written as in Spain, which is what the browser does for `es`.
+
+### Style
+
+- Address the reader as “tú”, and leave the pronoun out. Neither vosotros nor voseo.
+- A button is an infinitive: Guardar. A step to take, in a sentence, is an imperative: Elige un período. Something under way is a gerund with “…”: Cargando…. The name a screen reader gives a loading block is the same without “…”: Cargando eventos.
+- An error starts with “No se pudo” or “No se pudieron”. An empty state says what isn't there: Aún no hay notas. What hasn't happened yet is “aún no se ha” and a participle.
+- No word tells the gender of the reader or of a visitor: “Sesión iniciada como {account}”, never “conectado”.
+- A name or value is dropped in as it is, so nothing beside it may agree with it. Put a noun before it (el panel “{name}”), or put it after a colon (Tema instalado: {name}).
+- In a `plural`, write one, many and other. `one` is exactly 1, but every form still has to show the same number and values. `many` is a whole number of millions, and takes “de”: 1.000.000 de eventos.
+- Only the first word of a title takes a capital: Analítica de tráfico. Months and weekdays take none.
+- A question or an exclamation opens as well as closes: ¿Eliminar el panel?
+- “ ” for quotes. Straight quotes only around a key of a JSON file, as it is written there.
+- An hour is dropped in too, so no “las” before it, which is wrong from 01:00 to 01:59: 00:00 – {end}, {clock} aprox.
+- “At most 5” is “5 como máximo”. “3 others” is “3 más”, since “otros” can't follow a number.
+- An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
+- A no-break space (U+00A0) goes before a unit and before %: 5 min, 12 %.
+- A decimal is written with a comma, and a dot marks thousands from five digits on: 1500, 15.000.
+- “Solo” and “este” take no accent. “Período” does.
+
+### Words
+
+| English | Spanish | Note |
+| --- | --- | --- |
+| event | evento | |
+| property | propiedad | |
+| Overview | Resumen | |
+| Live | Tiempo real | the page |
+| Insights, insight | Análisis, análisis | the page, and one chart with its query |
+| traffic analytics, product analytics | Analítica de tráfico, Analítica de producto | |
+| chart | gráfico | |
+| dashboard | panel | |
+| tile | bloque | |
+| line, area, bar, pie | líneas, áreas, barras, circular | the charts |
+| Profiles, profile | Perfiles, perfil | |
+| Notes, note | Notas, nota | |
+| Members, member | Miembros, miembro | |
+| Viewer, Member, Admin | Lector, Miembro, Administrador | the roles |
+| role | rol | |
+| Settings | Configuración | |
+| Appearance | Apariencia | |
+| trends | tendencias | |
+| funnel | embudo | |
+| retention | retención | |
+| cohort | cohorte | feminine |
+| user flow, flow | flujo de usuarios, flujo | |
+| ranking, Top K | ranking | |
+| breakdown, break down by | desglose, desglosar por | |
+| granularity | granularidad | |
+| time range, window, span | período | |
+| all time | desde el principio | “todo el período” reads as all of the one picked |
+| prior period | período anterior | |
+| measure, metric, aggregation | métrica | |
+| total events, unique users | total de eventos, usuarios únicos | the measures |
+| average, sum, max, min | promedio, suma, máximo, mínimo | |
+| conversion | conversión | “tasa de conversión” in a sentence |
+| completed, drop-off | completaron, abandono | in a funnel |
+| churn | bajas | |
+| step | paso | of a funnel or a flow. A next step is “siguiente paso” |
+| session | sesión | a visit |
+| visitor | visitante | |
+| user | usuario | |
+| active users | usuarios activos | “activos por hora” on a tile |
+| people | personas | |
+| trait | atributo | what an app says about its user |
+| first seen, last seen | primera visita, última visita | of a person. An event or an address is “última vez” |
+| anonymous | anónimo | |
+| OS | SO | |
+| cookieless | sin cookies | |
+| bot | bot | |
+| crawler | rastreador | it “rastrea” a site. Consent to tracking is “seguimiento” |
+| request | solicitud | |
+| automated traffic | tráfico automatizado | |
+| AI | IA | asistente de IA, rastreador de IA |
+| AI answers, AI training, SEO tools | Respuestas IA, Entrenamiento IA, SEO | what a crawler is for, where there is little room |
+| visits from AI | visitas vía IA | |
+| referrer | referente | |
+| source, medium, campaign | fuente, medio, campaña | |
+| channel | canal | |
+| pageviews, screen views | páginas vistas, pantallas vistas | “vistas” where there is little room |
+| screen | pantalla | |
+| journey, timeline | recorrido, cronología | |
+| landing page | página de destino | |
+| entry, exit | entrada, salida | the pages a session starts and ends on |
+| bounce rate | tasa de rebote | |
+| scroll depth | desplazamiento | |
+| visit duration | tiempo de visita | |
+| pages / session, screens / session | páginas/sesión, pantallas/sesión | |
+| goal | objetivo | what the team wants visitors to do |
+| target line, target | línea de meta, meta | |
+| analysis | cálculos | the chart options, since “análisis” is an insight |
+| rolling average | promedio móvil | |
+| running total | total acumulado | |
+| usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
+| not seen, not counted | no detectado, no contado | |
+| to look at, to fix | por revisar, por corregir | |
+| surge | pico | |
+| next step | siguiente paso | |
+| what worked, what went wrong | qué funcionó, qué salió mal | |
+| new content | contenido nuevo | |
+| release, incident, experiment, audience | lanzamiento, incidente, experimento, audiencia | the kinds of note |
+| start, end | inicio, fin | of a note. One without an end is “en curso” |
+| share | porcentaje | of a whole. “% del total” over a column. The button is “Compartir” |
+| organization, org | organización | |
+| workspace | espacio de trabajo | |
+| invite, invitation | invitación | |
+| account | cuenta | |
+| Sign in, Sign out, Sign up | Iniciar sesión, Cerrar sesión, Crear cuenta | |
+| API key | clave de API | |
+| public key, private key | clave pública, clave privada | |
+| identity provider | proveedor de identidad | |
+| SSO connection | conexión SSO | |
+| issuer, client secret | emisor, secreto de cliente | |
+| domain | dominio | |
+| auto-join, Require SSO | unión automática, exigir SSO | |
+| plan | plan | the Usage & billing tab is “Uso y facturación” |
+| free allowance | límite gratuito | never “cuota”, which is also a fee |
+| usage | uso | |
+| billing period, billing portal | período de facturación, portal de facturación | |
+| tier | tramo | |
+| invoice, payment provider | factura, proveedor de pagos | |
+| trial | período de prueba | |
+| theme | tema | |
+| light, dark | claro, oscuro | |
+| project default | tema predeterminado del proyecto | the theme |
+| variant, version, release | versión | of a theme |
+| source | origen | where themes come from |
+| contrast, colour vision | contraste, visión del color | |
+| accent colour | color de acento | |
+| colourblind-safe | para daltonismo | |
+| tracking | seguimiento | collecting events, and consent to it. The Tracking health tab is “Seguimiento”, or the tabs don't fit |
+| auto-tracking | seguimiento automático | |
+| reporting timezone | zona horaria de los informes | |
+| email | correo | “correo electrónico” as the name of a field |
+| link by email | enlace por correo | |
+| link, deep link | enlace, enlace profundo | |
+| filter | filtro, filtrar | |
+| is set, is not set | tiene valor, no tiene valor | in a filter |
+| edits | cambios | |
+| Done | Listo | |
+| reload, refresh | recargar, actualizar | |
+| Discard, Dismiss | Descartar | |
+| Undo, Redo | Deshacer, Rehacer | |
+| Retry, Try again | Reintentar | “Inténtalo de nuevo.” in a sentence |
+| Copy, Duplicate | Copiar, Duplicar | |
+| Save, Add | Guardar, Agregar | |
+| Delete, Remove, Revoke | Eliminar, Quitar, Revocar | the key is “Supr”, as Spanish keyboards print it |
+| pending | pendiente | |
+| live demo | demo | |
+| activity | actividad | |
+| app, URL, CSP | la app, la URL, la CSP | feminine. “SDK” is masculine, and Pug takes no article |
+| direct message, broadcast | chat directo, difusión | the kinds of chat |
+| foreground, background | primer plano, segundo plano | of an app |
+| computer, phone | equipo, teléfono | neither “ordenador” nor “computadora” |
+| support | soporte | the people. “Contact support.” is “Escribe a soporte.” |
+| big number | número destacado | the tile |
+
 ## Portuguese
 
 Brazilian. A browser set to European Portuguese opens the app in it too.

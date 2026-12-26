@@ -401,7 +401,7 @@ const SignIn = () => {
   }
 
   const sentTo = (
-    <span translate="no" className="font-medium break-all text-foreground">
+    <span translate="no" className="font-medium wrap-break-word text-foreground">
       {magicLinkEmail}
     </span>
   )

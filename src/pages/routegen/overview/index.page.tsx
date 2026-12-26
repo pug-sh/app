@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
+import { capitalized } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { COMPARE_TO, type CompareTo, compareAgo } from '../dashboards/compare-query'
 import { PageZoomContext } from '../dashboards/insight-tile-content'
@@ -48,7 +49,7 @@ const MODE_OPTIONS = [
 const compareLabel = (compareTo: CompareTo) => {
   if (compareTo === 'prior') return t`Previous period`
   if (compareTo === 'off') return t`Off`
-  return compareAgo(compareTo)
+  return capitalized(compareAgo(compareTo))
 }
 
 const Overview = () => {
