@@ -3353,7 +3353,7 @@ msgstr "Не удалось сравнить с предыдущими неде�
 msgid "Couldn't connect the app. Try again."
 msgstr "Не удалось подключить приложение. Попробуйте ещё раз."
 
-#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/count-line.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
 msgstr "Не удалось посчитать прямо сейчас"
@@ -9378,6 +9378,10 @@ msgstr "Конец должен быть позже начала не меньш
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "The end must be after the start."
 msgstr "Конец должен быть позже начала."
+
+#: src/lib/goal-link.ts
+msgid "The filters are too long. Use fewer or shorter values."
+msgstr "Фильтры слишком длинные. Уберите часть значений или выберите более короткие."
 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."

@@ -3353,7 +3353,7 @@ msgstr "无法与之前几周比较。"
 msgid "Couldn't connect the app. Try again."
 msgstr "无法连接应用。请重试。"
 
-#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/count-line.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
 msgstr "暂时无法统计"
@@ -9378,6 +9378,10 @@ msgstr "结束时间必须在开始时间之后1分钟到400天之间。"
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "The end must be after the start."
 msgstr "结束时间必须晚于开始时间。"
+
+#: src/lib/goal-link.ts
+msgid "The filters are too long. Use fewer or shorter values."
+msgstr "筛选条件过长。请减少值的数量，或改用更短的值。"
 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."

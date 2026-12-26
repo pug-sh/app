@@ -31,6 +31,7 @@ import {
   uncounted,
 } from '@/test/goals'
 import { goalsRPC, insightsRPC, trackFeature } from '@/test/goals-rpc'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { tap } from '@/test/tap'
 
@@ -418,6 +419,33 @@ describe('the count under the form', () => {
     await type('/pricing', '/plans')
 
     expect(screen.queryByText(/33 visitors/)).toBeNull()
+  })
+
+  it('takes it away on a page that a browser has translated, too', async () => {
+    await mount()
+    await openNew()
+    await type('Pick a page', '/pricing')
+    await screen.findByText(/^33 visitors/, {}, { timeout: 3000 })
+    translatePage(screen.getByRole('status'))
+
+    goalsRPC.preview.mockReturnValue(held().call)
+    await type('/pricing', '/plans')
+
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  // The server refuses a longer one, and says so only after the press.
+  it('gives way to why a button is too long, which is never sent', async () => {
+    await mount()
+    await openNew()
+    await press('Button')
+    await type('Pick a button', 'a'.repeat(1025))
+
+    expect(screen.getByRole('status').textContent).toBe('A value can be at most 1,024 characters')
+    expect(canSave()).toBe(false)
+    // Longer than the form waits before it asks.
+    await act(() => new Promise(done => setTimeout(done, 500)))
+    expect(goalsRPC.preview).not.toHaveBeenCalled()
   })
 
   it.each([

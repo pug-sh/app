@@ -1,4 +1,5 @@
 import { create, toJsonString } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { fromProtoFilter, toProtoEventFilters } from '@/components/event-filters/filter-proto'
@@ -11,6 +12,13 @@ import { limitViolation } from './query-limits'
 const MAX_BYTES = 8 * 1024
 const bytesOf = (event: EventFilter) => new TextEncoder().encode(toJsonString(EventFilterSchema, event)).length
 
+/** Why the server would refuse a goal's event, or an idea's, for its size: in words, or undefined where it takes it. */
+export const sizeViolation = (event: EventFilter) => {
+  const sentence = limitViolation(EventFilterSchema, event)
+  if (sentence || bytesOf(event) <= MAX_BYTES) return sentence
+  return t`The filters are too long. Use fewer or shorter values.`
+}
+
 /**
  * Whether a goal can be exactly this event. None goes by what a person is or counts bots, and the server refuses one
  * with more filters or longer ones than it takes.
@@ -19,8 +27,7 @@ export const canBeGoal = (event: EventFilter) =>
   event.kind !== '' &&
   !event.filters.some(({ source }) => source === PropertySource.PROFILE) &&
   !readsBotOnlyData([event.kind], event.filters) &&
-  !limitViolation(EventFilterSchema, event) &&
-  bytesOf(event) <= MAX_BYTES
+  !sizeViolation(event)
 
 /**
  * The Goals page with an event filled in the form of a new goal. The event is behind the hash, which no browser sends

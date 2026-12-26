@@ -13,14 +13,15 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverContent } from '@/components/ui/popover'
-import { Skeleton } from '@/components/ui/skeleton'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { isComposing } from '@/lib/composing'
 import { getSeriesColor } from '@/lib/event-colors'
+import { sizeViolation } from '@/lib/goal-link'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { filterSchemaAtom, filterSchemaErrorAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { ChoiceFilters, ChoicePicker, ChoiceTypes, nothingOf, PickerButton, startType } from '../goals/choice-pickers'
+import { CountLine } from '../goals/count-line'
 import { eventOf, type GoalChoice, isComplete } from '../goals/goal-event'
 import { sameEvent } from '../goals/same-event'
 import { ResultName } from './event-name'
@@ -238,14 +239,15 @@ export const IdeaForm = ({
   const event = create(EventFilterSchema, eventOf(choice))
   const picked = isComplete(choice)
   const isSame = picked && !!result && sameEvent(event, resultEvent(result))
-  const canTest = picked && !!result && !isSame
+  // Why it can't be tested as it is filled in.
+  const problem = isSame ? t`An idea needs two different things.` : picked && sizeViolation(event)
+  const canTest = picked && !!result && !problem
 
   const key = stringifyQueryKey(eventOf(choice))
   const preview = useDebouncedQuery(key, signal => goalsRPC.preview({ event }, { headers, signal }), {
-    enabled: picked,
+    enabled: picked && !problem,
     debounceMs: 400,
   })
-  const counts = preview.dataKey === key ? preview.data?.counts : undefined
 
   const save = async () => {
     if (!canTest || saving) return
@@ -294,9 +296,13 @@ export const IdeaForm = ({
         </div>
       </fieldset>
       <div role="status" className="flex min-h-4 items-center text-xs text-muted-foreground">
-        {isSame && <Trans>An idea needs two different things.</Trans>}
-        {picked && !isSame && counts && countText(counts, event.kind)}
-        {picked && !isSame && !counts && !preview.error && <Skeleton className="h-3 w-56 bg-muted-foreground/15" />}
+        {problem && <span>{problem}</span>}
+        {picked && !problem && (
+          <CountLine
+            pending={preview.dataKey !== key && !preview.error}
+            counted={preview.data?.counts && countText(preview.data.counts, event.kind)}
+          />
+        )}
       </div>
       <div className="flex gap-2">
         <Button

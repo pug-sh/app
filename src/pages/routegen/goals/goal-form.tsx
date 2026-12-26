@@ -4,29 +4,25 @@ import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useId, useMemo, useState } from 'react'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import type { Goal, GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
+import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalsRPCAtom } from '@/api/rpc'
 import BusyLabel from '@/components/busy-label'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Skeleton } from '@/components/ui/skeleton'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { isComposing } from '@/lib/composing'
+import { sizeViolation } from '@/lib/goal-link'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { filterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { ChoiceFilters, ChoicePicker, ChoiceTypes, nothingOf, startType } from './choice-pickers'
+import { CountLine } from './count-line'
 import { countSentence } from './goal-count'
 import { choiceOf, cleanName, cutName, eventOf, type GoalChoice, goalName, isComplete } from './goal-event'
 import { createGoalAtom, goalsAtom, updateGoalAtom } from './goals.atoms'
 import { sameEvent } from './same-event'
-
-const CountLine = ({ counts, pending, kind }: { counts?: GoalCounts; pending: boolean; kind: string }) => {
-  if (pending) return <Skeleton className="h-3 w-56 bg-muted-foreground/15" />
-  return counts ? countSentence(counts, kind) : <Trans>Couldn't count it just now</Trans>
-}
 
 // Adds a goal, or changes one in its row.
 export const GoalForm = ({
@@ -69,7 +65,8 @@ export const GoalForm = ({
   const name = typed ?? known?.displayName ?? goalName(choice)
   const displayName = cleanName(name)
   const renamed = typed !== null && displayName !== known?.displayName
-  const canCount = repicked && isComplete(choice)
+  const tooLong = repicked ? sizeViolation(event) : undefined
+  const canCount = repicked && isComplete(choice) && !tooLong
   const canSave = displayName !== '' && (repicked ? canCount : !!known)
 
   const key = stringifyQueryKey(eventOf(choice))
@@ -166,11 +163,18 @@ export const GoalForm = ({
       </div>
       <FieldError>{error}</FieldError>
       <div role="status" className="flex min-h-4 items-center text-xs text-muted-foreground">
+        {tooLong && <span>{tooLong}</span>}
         {canCount && (
-          <CountLine counts={preview.data?.counts} pending={!previewed && !preview.error} kind={event.kind} />
+          <CountLine
+            pending={!previewed && !preview.error}
+            counted={preview.data?.counts && countSentence(preview.data.counts, event.kind)}
+          />
         )}
         {known && !repicked && (
-          <CountLine counts={known.counts} pending={!known.counts && counting} kind={event.kind} />
+          <CountLine
+            pending={!known.counts && counting}
+            counted={known.counts && countSentence(known.counts, event.kind)}
+          />
         )}
       </div>
     </form>

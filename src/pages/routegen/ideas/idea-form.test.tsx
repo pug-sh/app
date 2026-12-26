@@ -13,6 +13,7 @@ import { CALL, counts, goal, HEADERS, have, held, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
 import { EXPORTED, haveIdeas, INVITED, mount, UNTESTED } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -31,6 +32,7 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', {
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
 const form = () => screen.queryByRole('form', { name: 'New idea' })
 const said = () => form()?.querySelector('p')?.textContent
+const status = () => within(form() as HTMLElement).getByRole('status')
 // Base UI's buttons that keep the focus say so with aria-disabled.
 const canTest = () => button('Test it').getAttribute('aria-disabled') !== 'true' && !button('Test it').disabled
 const option = (name: string | RegExp) => screen.findByRole('option', { name })
@@ -187,6 +189,48 @@ describe('what an idea can say', () => {
     expect(screen.queryByText(/in the last 30 days/)).toBeNull()
     await next.land(create(PreviewResponseSchema, { counts: counts(12n, 0n) }))
     expect(await screen.findByText('Nobody did this in the last 30 days.')).toBeTruthy()
+  })
+
+  it.each([
+    ['fails', () => goalsRPC.preview.mockRejectedValue(new ConnectError('too slow', Code.DeadlineExceeded))],
+    ['has none', () => goalsRPC.preview.mockResolvedValue(create(PreviewResponseSchema, {}))],
+  ])('says that it could not count when the answer %s, and can still be tested', async (_, counting) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    counting()
+    await openIn(...APP)
+    await pick('Pick an event', /^friend_invited/)
+    expect(await screen.findByText("Couldn't count it just now")).toBeTruthy()
+    expect(status().querySelector('[data-slot="skeleton"]')).toBeNull()
+    expect(canTest()).toBe(true)
+  })
+
+  // The server refuses a longer one, and says so only after the press.
+  it('says that a button is too long, and asks for no count of it', async () => {
+    have(CALL)
+    await openIn(...SITE)
+    await press('Button')
+    await press('Pick a button')
+    const input = await screen.findByPlaceholderText('Type a value...')
+    fireEvent.change(input, { target: { value: 'a'.repeat(1025) } })
+    await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+    await waitFor(() => expect(screen.queryByPlaceholderText('Type a value...')).toBeNull())
+
+    expect(status().textContent).toBe('A value can be at most 1,024 characters')
+    expect(canTest()).toBe(false)
+    // Longer than the form waits before it asks.
+    await act(() => new Promise(done => setTimeout(done, 500)))
+    expect(goalsRPC.preview).not.toHaveBeenCalled()
+  })
+
+  it('says only what holds now on a page that a browser has translated', async () => {
+    await openIn(...APP)
+    await pick('Pick an event', /^friend_invited/)
+    expect(await screen.findByText('3,912 people did this in the last 30 days.')).toBeTruthy()
+    translatePage(status())
+
+    goalsRPC.preview.mockReturnValue(held().call)
+    await pick('friend_invited', /^report_exported/)
+    expect(status().textContent).toBe('')
   })
 })
 
