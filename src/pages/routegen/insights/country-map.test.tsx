@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { eventsAsked } from '@/test/events-asked'
+import { QUERY_LIMITS } from '@/lib/query-limits'
+import { eventsAsked, manyFilters, peopleAsked } from '@/test/events-asked'
 import { PartLinksProvider } from './charts/part-links'
 import { CountryMap } from './country-map'
 import { MapKey } from './map-key'
@@ -29,6 +30,7 @@ const COUNTRIES = [
   { iso: 'US', count: 3 },
 ]
 const INDIA = { events: ['signup'], filters: [['$country', 'IN']], range: MAY }
+const INDIANS = { did: [['signup', ['$country', 'IN']]], range: MAY }
 
 const renderLinked = (drawn: ReactNode, spec: typeof SPEC | undefined = SPEC) =>
   render(
@@ -38,11 +40,11 @@ const renderLinked = (drawn: ReactNode, spec: typeof SPEC | undefined = SPEC) =>
   )
 const map = <CountryMap countries={COUNTRIES} loading={false} error={null} retry={() => {}} />
 const key = <MapKey countries={COUNTRIES} />
-const link = () => screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+const link = (name = 'See events') => screen.getByRole<HTMLAnchorElement>('menuitem', { name })
 
 beforeEach(() => vi.mocked(trackFeature).mockClear())
 
-describe("a country's events", () => {
+describe("a country's events and people", () => {
   it('open from the map, under the name of the country, which keeps its outline until the menu closes', async () => {
     renderLinked(map)
     const india = await screen.findByRole('button', { name: 'IN' })
@@ -50,8 +52,8 @@ describe("a country's events", () => {
       screen.getAllByRole('button', { hidden: true }).map(each => each.getAttribute('aria-pressed'))
     expect(outlined()).toEqual(['false', 'false'])
     fireEvent.click(india)
-    expect(screen.getByRole('menu', { name: 'India' }).textContent).toBe('IndiaSee events')
-    expect(eventsAsked(link())).toEqual(INDIA)
+    expect(screen.getByRole('menu', { name: 'India' }).textContent).toBe('IndiaSee eventsSee people')
+    expect([eventsAsked(link()), peopleAsked(link('See people'))]).toEqual([INDIA, INDIANS])
     expect(outlined()).toEqual(['true', 'false'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     expect(outlined()).toEqual(['false', 'false'])
@@ -62,16 +64,25 @@ describe("a country's events", () => {
     renderLinked(key)
     fireEvent.keyDown(screen.getByRole('button', { name: /India/ }), { key: 'Enter' })
     expect(screen.getByRole('menu', { name: 'India' })).toBeTruthy()
-    expect(eventsAsked(link())).toEqual(INDIA)
+    expect([eventsAsked(link()), peopleAsked(link('See people'))]).toEqual([INDIA, INDIANS])
   })
 
-  it('count their use, and tell nothing of the country', async () => {
+  it('are the people alone where the country is a filter too many for Events', () => {
+    const { insightType, map } = SPEC
+    const filters = manyFilters(QUERY_LIMITS.explorerFilters ?? 0)
+    renderLinked(key, create(InsightQuerySpecSchema, { insightType, map, ...filters }))
+    fireEvent.click(screen.getByRole('button', { name: /India/ }))
+    expect(screen.getByRole('menu', { name: 'India' }).textContent).toBe('IndiaSee people')
+  })
+
+  it.each([
+    ['chart.see_events', 'See events'],
+    ['chart.see_people', 'See people'],
+  ])('count their use as %s, and tell nothing of the country', async (featureId, featureName) => {
     renderLinked(map)
     fireEvent.click(await screen.findByRole('button', { name: 'US' }))
-    fireEvent.click(link())
-    expect(vi.mocked(trackFeature).mock.calls).toEqual([
-      [{ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom: 'country' }],
-    ])
+    fireEvent.click(link(featureName))
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([[{ featureId, featureName }, { openedFrom: 'country' }]])
     window.history.replaceState(null, '', '/')
   })
 

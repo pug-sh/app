@@ -14,6 +14,13 @@ export const SeeEventsItem = ({ to, onClick }: { to: ListTarget; onClick: () => 
   </DropdownMenuItem>
 )
 
+export const SeePeopleItem = ({ to, onClick }: { to: ListTarget; onClick: () => void }) => (
+  <DropdownMenuItem render={<ListLink to={to} />} onClick={onClick}>
+    <ContactRound className="size-4" />
+    <Trans>See people</Trans>
+  </DropdownMenuItem>
+)
+
 /** What a tile's menu opens: an item for each page that can ask for what the tile counts. */
 export const TileLinkItems = ({
   links: { insights, events, people },
@@ -39,13 +46,10 @@ export const TileLinkItems = ({
       />
     ) : null}
     {people ? (
-      <DropdownMenuItem
-        render={<ListLink to={people} />}
+      <SeePeopleItem
+        to={people}
         onClick={() => trackFeature({ featureId: `${place}.tile_see_people`, featureName: 'See tile people' })}
-      >
-        <ContactRound className="size-4" />
-        <Trans>See people</Trans>
-      </DropdownMenuItem>
+      />
     ) : null}
   </>
 )

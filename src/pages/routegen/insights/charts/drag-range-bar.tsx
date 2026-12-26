@@ -1,7 +1,8 @@
 import { Trans } from '@lingui/react/macro'
-import { BookOpen, Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
+import { BookOpen, ContactRound, Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
 import {
   memo,
+  type ReactNode,
   use,
   useCallback,
   useEffect,
@@ -20,7 +21,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import type { ChartPart, TileLinks } from '@/lib/insights-link'
+import type { ChartPart, ListTarget, PartLinks } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { ExplainPanel } from '../explain/explain-panel'
 import { explainBlocked } from '../explain/explain-request'
@@ -31,7 +32,7 @@ import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
 import { centredAt, useDateLabels } from './date-labels'
 import { formatWhen } from './note-text'
 import { nearestNoteButton } from './notes-drawer-state'
-import { countSeeEvents, PartLinksContext } from './part-links'
+import { countSeeEvents, countSeePeople, PartLinksContext } from './part-links'
 import { useSeriesUnder } from './series-under'
 
 // The chart's series, in the order it draws them: what each is called, its color and what it counts.
@@ -42,8 +43,8 @@ interface DrawnSeries {
 }
 
 // Marks the buckets a person drags across on a time-series chart, or the one they click, which ChartTooltip names, and
-// offers to say why they moved, to zoom in to them, to see their events or to write a note on them once they let go.
-// Neither leads to anything without an AnnotationsProvider.
+// offers to say why they moved, to zoom in to them, to see their events and people, or to write a note on them once
+// they let go. Neither leads to anything without an AnnotationsProvider.
 export const DragRangeBar = memo(function DragRangeBar(series: DrawnSeries) {
   const annotations = use(ChartAnnotationsContext)
   return annotations && <DraggedRange annotations={annotations} {...series} />
@@ -175,7 +176,9 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
   const index = picked?.series === undefined ? -1 : keys.indexOf(picked.series)
   const part = parts?.[names.length === 1 ? 0 : index]
   // Over the dates that the bar names, also where a running total or an average took in earlier ones.
-  const events = picked && linksTo?.(part, timeOf(picked)).events
+  const links = picked && linksTo?.(part, timeOf(picked))
+  // Not those of several series at once: someone can be in more than one, so the chart has no number for them.
+  const people = names.length === 1 || index >= 0 ? links?.people : undefined
   const explain = (picked: Bucket, { pointerType, detail }: Partial<PointerEvent>) => {
     trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' })
     // One of its own, or a later click on the same bucket would open the panel rather than the bar. The keyboard's
@@ -276,13 +279,12 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
                   </span>
                 </Button>
               ) : null}
-              {events ? (
-                <SeeEvents
-                  to={events}
-                  openedFrom={isOne ? 'bucket' : 'range'}
-                  series={index < 0 ? undefined : { name: names[index], color: colors[index] }}
-                />
-              ) : null}
+              <SeeLinks
+                events={links?.events}
+                people={people}
+                openedFrom={isOne ? 'bucket' : 'range'}
+                series={index < 0 ? undefined : { name: names[index], color: colors[index] }}
+              />
               {canWrite ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => addNote(picked)}>
                   <Plus aria-hidden />
@@ -317,42 +319,72 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
   )
 }
 
-// To the events that the bar is about. One of several series has its name beside it, or the link would seem to have the
-// events of them all.
-function SeeEvents({
-  to,
+// To the events that the bar is about, and the people behind them. One of several series has its name before them, or
+// they would seem to be about them all.
+function SeeLinks({
+  events,
+  people,
   openedFrom,
   series,
-}: {
-  to: NonNullable<TileLinks['events']>
+}: PartLinks & {
   openedFrom: 'bucket' | 'range'
   series?: { name: string; color?: SeriesColor }
 }) {
   const nameId = useId()
-  const link = (
-    <ListLink
-      to={to}
-      className={cn(buttonVariants({ size: 'xs', variant: 'ghost' }), BUTTON_CLASS)}
-      // Before the link's own, which hears of no click that opens a new tab.
-      onClickCapture={() => countSeeEvents(openedFrom)}
-    >
-      <BookOpen aria-hidden />
-      <span className="truncate">
-        <Trans>See events</Trans>
-      </span>
-    </ListLink>
+  if (!events && !people) return null
+  const links = (
+    <>
+      {events ? (
+        <SeeLink to={events} icon={<BookOpen aria-hidden />} onOpen={() => countSeeEvents(openedFrom)}>
+          <Trans>See events</Trans>
+        </SeeLink>
+      ) : null}
+      {people ? (
+        <SeeLink to={people} icon={<ContactRound aria-hidden />} onOpen={() => countSeePeople(openedFrom)}>
+          <Trans>See people</Trans>
+        </SeeLink>
+      ) : null}
+    </>
   )
-  if (!series) return link
+  if (!series) return links
   return (
-    <div role="group" aria-labelledby={nameId} className="flex max-w-full min-w-0 items-center">
+    <div
+      role="group"
+      aria-labelledby={nameId}
+      className="flex max-w-full min-w-0 flex-wrap items-center justify-center gap-y-1"
+    >
       <span id={nameId} className="flex max-w-48 min-w-0 items-center gap-1.5 pl-2 text-xs text-muted-foreground">
         <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: series.color?.dot }} />
         <span translate="no" className="truncate">
           {series.name}
         </span>
       </span>
-      {link}
+      {links}
     </div>
+  )
+}
+
+function SeeLink({
+  to,
+  icon,
+  onOpen,
+  children,
+}: {
+  to: ListTarget
+  icon: ReactNode
+  onOpen: () => void
+  children: ReactNode
+}) {
+  return (
+    <ListLink
+      to={to}
+      className={cn(buttonVariants({ size: 'xs', variant: 'ghost' }), BUTTON_CLASS)}
+      // Before the link's own, which hears of no click that opens a new tab.
+      onClickCapture={onOpen}
+    >
+      {icon}
+      <span className="truncate">{children}</span>
+    </ListLink>
   )
 }
 

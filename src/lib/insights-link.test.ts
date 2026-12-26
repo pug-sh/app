@@ -575,6 +575,41 @@ describe('tileLinks', () => {
       })
     })
 
+    const sumOfAmount = { aggregation: By.SUM, property: 'amount' }
+
+    it.each<[string, [AggregationType, string?][], typeof sumOfAmount | undefined]>([
+      ['how often, for an amount and a count', [[SUM, 'amount'], [TOTAL]], undefined],
+      [
+        'how often, for two amounts',
+        [
+          [SUM, 'amount'],
+          [SUM, 'tax'],
+        ],
+        undefined,
+      ],
+      ['the amount, beside the number of people', [[SUM, 'amount'], [UNIQUE_USERS]], sumOfAmount],
+      [
+        'the amount that both rows have',
+        [
+          [SUM, 'amount'],
+          [SUM, 'amount'],
+        ],
+        sumOfAmount,
+      ],
+    ])('has %s, in a formula or side by side, whichever is first', (_, measures, measure) => {
+      const rows = measures.map(([aggregation, aggregationProperty]) => ({
+        event: purchases,
+        aggregation,
+        aggregationProperty,
+      }))
+      for (const events of [rows, rows.toReversed()]) {
+        const sideBySide = spec({ insightType: TRENDS, events })
+        const hidden = events.map(row => ({ ...row, hidden: true }))
+        const formula = spec({ insightType: TRENDS, events: hidden, formulas: [{ expression: 'A / B' }] })
+        for (const tile of [sideBySide, formula]) expect(listed(tile)).toMatchObject({ event: 'purchase', measure })
+      }
+    })
+
     it("has a map's own measure, or a ranking's", () => {
       expect(listed(BY_COUNTRY)).toMatchObject({
         event: 'purchase',
@@ -742,6 +777,16 @@ describe('partLinks', () => {
       filters: read.propFilters.map(told),
     }
   }
+  // Who the Profiles page lists: the event with its filters, and what each person's number is made of.
+  const who = (of: InsightQuerySpec, part?: ChartPart) => {
+    const { people } = partLinks(of, WEEK, part)
+    expect(people?.href).toMatch(/^\/profiles\?/)
+    const read = readFilterQueryParams(people?.href.slice('/profiles'.length) ?? '', { anyEvent: true })
+    expect(read).toMatchObject({ propFilters: [], timeRange: WEEK, parseWarning: null })
+    expect(read.eventFilters).toHaveLength(1)
+    const [entry] = read.eventFilters
+    return { did: [entry.kind, ...entry.filters.map(told)], measure: eventConditionRequest(entry, WEEK).measure }
+  }
   const signups = { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }
   const splitBy = (...properties: string[]) => ({
     breakdowns: properties.map(property => ({ property })),
@@ -865,8 +910,40 @@ describe('partLinks', () => {
       [['purchase', 'CUSTOM amount 10']],
       ['AUTO $country IN'],
     ],
-  ])('lists %s', (_, of, part, events, filters) => {
+  ])('lists %s, and who did that', (_, of, part, events, filters) => {
     expect(listed(of, part)).toEqual({ events, filters })
+    // All of the filters are on the event there.
+    const [[kind, ...own] = ['']] = events
+    expect(who(of, part).did.toSorted()).toEqual([kind, ...own, ...filters].toSorted())
+  })
+
+  it("has each person's number by the measure of the part, or else how often they did it", () => {
+    const amount = { aggregation: ProfileListEventAggregation.SUM, property: 'amount' }
+    expect(who(TRENDS_OF_TWO, { events: [1], values: { $os: 'iOS', plan: 'pro' } })).toEqual({
+      did: ['purchase', 'AUTO $browser Firefox', 'CUSTOM amount 10', 'AUTO $os iOS', 'CUSTOM plan pro'],
+      measure: amount,
+    })
+    expect(who(TRENDS_OF_TWO, { events: [0] }).measure).toBeUndefined()
+    expect(who(BY_COUNTRY, { values: { $country: 'IN' } }).measure).toEqual(amount)
+  })
+
+  it("has how often they did it for a formula's line that is an amount over a count", () => {
+    const purchase = { event: { kind: 'purchase' }, hidden: true }
+    const chart = spec({
+      insightType: TRENDS,
+      events: [
+        { ...purchase, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+        { ...purchase, aggregation: AggregationType.TOTAL },
+        { ...purchase, aggregation: AggregationType.UNIQUE_USERS },
+      ],
+      formulas: [{ expression: 'A / B' }, { expression: 'A / C' }],
+    })
+    expect(who(chart, { events: [0, 1] })).toEqual({ did: ['purchase'], measure: undefined })
+    // An amount for each person is made of what each of them has.
+    expect(who(chart, { events: [0, 2] }).measure).toEqual({
+      aggregation: ProfileListEventAggregation.SUM,
+      property: 'amount',
+    })
   })
 
   it.each<[string, InsightQuerySpec, ChartPart]>([
@@ -884,16 +961,6 @@ describe('partLinks', () => {
         insightType: TRENDS,
         events: [signups],
         filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
-        ...splitBy('$os'),
-      }),
-      { events: [0], values: { $os: 'iOS' } },
-    ],
-    [
-      'a value that is one filter too many',
-      spec({
-        insightType: TRENDS,
-        events: [signups],
-        ...groupsOf(QUERY_LIMITS.explorerFilters ?? 0),
         ...splitBy('$os'),
       }),
       { events: [0], values: { $os: 'iOS' } },
@@ -917,6 +984,36 @@ describe('partLinks', () => {
     expect(partLinks(of, WEEK, part)).toEqual({})
   })
 
+  // The Events page takes fewer filters than an event does.
+  it('has only the people for a value that is one filter too many for Events', () => {
+    const chart = spec({
+      insightType: TRENDS,
+      events: [signups],
+      ...groupsOf(QUERY_LIMITS.explorerFilters ?? 0),
+      ...splitBy('$os'),
+    })
+    const part = { events: [0], values: { $os: 'iOS' } }
+    expect(partLinks(chart, WEEK, part).events).toBeUndefined()
+    expect(who(chart, part).did).toContain('AUTO $os iOS')
+  })
+
+  it.each<[string, InsightQuerySpec, ChartPart]>([
+    ['several lines', TRENDS_OF_TWO, {}],
+    ['a formula that reads several', TRENDS_OF_TWO, { events: [0, 1] }],
+    [
+      'a ranking of people',
+      spec({ insightType: TOP_K, topK: { dimension: TopKQuery_Dimension.USER, scope: { kind: 'visit' }, limit: 10 } }),
+      {},
+    ],
+    [
+      'a bot',
+      spec({ insightType: TRENDS, events: [signups], ...splitBy('$bot_reason') }),
+      { events: [0], values: { $bot_reason: 'GPTBot' } },
+    ],
+  ])('has only the events for %s', (_, of, part) => {
+    expect(partLinks(of, WEEK, part)).toEqual({ events: expect.anything() })
+  })
+
   it('lists all of the chart where it is told no part', () => {
     expect(listed(TRENDS_OF_TWO)).toEqual({
       events: [['signup', 'AUTO $country IN'], ['purchase']],
@@ -927,6 +1024,8 @@ describe('partLinks', () => {
       session: { metric: SessionMetric.SESSIONS, scope: { kind: 'page_view' } },
     })
     expect(listed(sessions, { values: {} }).events).toEqual([['page_view']])
+    expect(who(sessions, { values: {} }).did).toEqual(['page_view'])
+    expect(who(spec({ insightType: TRENDS, events: [signups], ...splitBy('$os') })).did).toEqual(['signup'])
   })
 
   it.each<[string, SpecInit, ChartPart, boolean | undefined]>([
@@ -936,7 +1035,8 @@ describe('partLinks', () => {
     ['to Events for a bot of its own', splitBy('$bot_reason'), { values: { $bot_reason: 'GPTBot' } }, undefined],
   ])('leaves the bots switch %s', (_, chart, part, includeBots) => {
     const of = spec({ insightType: TRENDS, events: [signups], ...chart })
-    expect(partLinks(of, WEEK, { events: [0], ...part }).events?.includeBots).toBe(includeBots)
+    const { events, people } = partLinks(of, WEEK, { events: [0], ...part })
+    expect([events?.includeBots, people?.includeBots]).toEqual([includeBots, includeBots])
   })
 
   it("leaves the chart's own query as it was", () => {

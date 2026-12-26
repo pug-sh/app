@@ -7985,6 +7985,7 @@ msgid "See notes"
 msgstr "Ver notas"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "See people"
 msgstr "Ver pessoas"
 
