@@ -261,7 +261,7 @@ function Changes({
             </span>
           </th>
           {heads.map(head => (
-            <th key={head} scope="col" className="min-w-20 pl-4 text-right align-bottom font-medium">
+            <th key={head} scope="col" className="min-w-22 pl-4 text-right align-bottom font-medium">
               {head}
             </th>
           ))}
