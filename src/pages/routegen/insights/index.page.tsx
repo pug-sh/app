@@ -830,12 +830,14 @@ const Insights = () => {
       </div>
 
       {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
-          object, so it sits on the card surface rather than flush on the canvas. */}
+          object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
+          box's width. */}
       <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
         {loading && !pending && (
           <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
         )}
-        <div ref={chartRef}>
+        {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
+        <div ref={chartRef} className="flow-root">
           {/* Its notes are read over the window and granularity of the result it draws, so while the next query
               runs they stay on the buckets on screen. */}
           <AnnotationsProvider

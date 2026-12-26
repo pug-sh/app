@@ -1,5 +1,6 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import type { CSSProperties } from 'react'
 import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
@@ -9,9 +10,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useNearScreen } from '@/hooks/use-near-screen'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, formatShare } from '@/lib/intl'
+import { cn } from '@/lib/utils'
 import { cohortName } from '../helpers'
 import { shareInCell } from '../value-format'
-import { fmtInZone } from './helpers'
+import { fmtInZone, yearIn } from './helpers'
 import { cohortShares, countColumns, type RetentionBucket } from './retention-buckets'
 
 // Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
@@ -31,13 +33,14 @@ export const heatStyle = (value: number) => {
   return { backgroundColor: `var(--heat-${stop})`, color: `var(--heat-${stop}-ink)` }
 }
 
-const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string) => {
+const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string, narrow = false) => {
   const trimmed = value.trim()
   if (!trimmed) return '–'
   const parsed = new Date(trimmed)
   if (!Number.isNaN(parsed.getTime())) {
+    const withYear = !narrow || yearIn(parsed, timeZone) !== yearIn(new Date(), timeZone)
     return fmtInZone(parsed, timeZone, {
-      year: 'numeric',
+      ...(withYear && { year: 'numeric' }),
       month: 'short',
       day: 'numeric',
       ...(granularity === Granularity.HOUR && { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -46,6 +49,9 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
   return trimmed
 }
 
+// Two columns that stand still would cover the values in a narrow box (`@max-2xl`), so there the first one holds both.
+// The box's `@container` is the tile's or the page's: one in here would cut off the exported picture in Safari before
+// 18.4.
 export const RetentionCohort = ({
   cohorts,
   buckets,
@@ -64,11 +70,16 @@ export const RetentionCohort = ({
   if (cohorts.length === 0) return null
 
   const columnCount = countColumns(cohorts, buckets)
-  const drawnRows = (near ? cohorts : []).map((c, i) => ({
-    label: c.cohort || cohortName(i + 1),
-    size: Math.max(0, Math.round(c.cohortSize)),
-    cells: cohortShares(c, buckets),
-  }))
+  const drawnRows = (near ? cohorts : []).map((c, i) => {
+    const name = c.cohort || cohortName(i + 1)
+    return {
+      dot: getSeriesColor(name, i).dot,
+      label: formatCohortLabel(name, granularity, timeZone),
+      narrowLabel: formatCohortLabel(name, granularity, timeZone, true),
+      size: Math.max(0, Math.round(c.cohortSize)),
+      cells: cohortShares(c, buckets),
+    }
+  })
 
   return (
     <div ref={watch} className="mt-4 flex flex-col max-h-full">
@@ -91,13 +102,19 @@ export const RetentionCohort = ({
         </div>
       </div>
       <div className="overflow-auto min-h-0">
-        <table className="w-full min-w-170">
+        <table
+          className={cn(
+            'w-full min-w-170 @max-2xl:min-w-0',
+            '@max-2xl:[&_th+th]:min-w-15 @max-2xl:[&_th+th]:px-2',
+            '@max-2xl:[&_td+td]:p-px @max-2xl:[&_td+td>div]:h-10 @max-2xl:[&_td+td>div]:rounded-[4px]',
+          )}
+        >
           <thead>
             <tr className="border-b border-border bg-muted/20">
-              <th className="sticky left-0 z-20 bg-background py-2 px-3 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-55">
+              <th className="sticky left-0 z-20 bg-background py-2 px-3 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-55 @max-2xl:w-26 @max-2xl:min-w-26">
                 <Trans>Cohort</Trans>
               </th>
-              <th className="sticky left-55 z-20 bg-background py-2 px-2 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-27.5 border-r border-border/60">
+              <th className="sticky left-55 z-20 bg-background py-2 px-2 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-27.5 border-r border-border/60 @max-2xl:hidden">
                 <Trans>Total profiles</Trans>
               </th>
               {Array.from({ length: columnCount }).map((_, col) => (
@@ -114,27 +131,35 @@ export const RetentionCohort = ({
             {!near && (
               <tr>
                 <td colSpan={columnCount + 2} data-not-drawn className="p-0 print:p-3">
-                  {/* A row is 2.75rem and a line, which the last one lacks. */}
+                  {/* A row is 2.75rem and a line, which the last one lacks. In a narrow box it is 2.5rem and 2px. */}
                   <Skeleton
-                    className="animate-none rounded-none bg-muted-foreground/8 print:hidden"
-                    style={{ height: `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)` }}
+                    className="h-(--wide) animate-none rounded-none bg-muted-foreground/8 @max-2xl:h-(--narrow) print:hidden"
+                    style={
+                      {
+                        '--wide': `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)`,
+                        '--narrow': `calc(${cohorts.length * 2.5}rem + ${cohorts.length * 2}px)`,
+                      } as CSSProperties
+                    }
                   />
                   <NotLoadedPrint />
                 </td>
               </tr>
             )}
             {drawnRows.map((row, ri) => (
-              <tr key={ri} className="border-b last:border-b-0 border-border/50">
-                <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55">
-                  <div className="inline-flex items-center gap-1.5">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: getSeriesColor(row.label, ri).dot }}
-                    />
-                    <span>{formatCohortLabel(row.label, granularity, timeZone)}</span>
+              <tr key={ri} className="border-b last:border-b-0 border-border/50 @max-2xl:border-b-0">
+                <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55 @max-2xl:w-26 @max-2xl:min-w-26 @max-2xl:py-1">
+                  <div className="inline-flex items-center gap-1.5 @max-2xl:hidden">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.dot }} />
+                    <span>{row.label}</span>
+                  </div>
+                  <div className="hidden @max-2xl:block">
+                    <p>{row.narrowLabel}</p>
+                    <p className="text-muted-foreground tabular-nums">
+                      {plural(row.size, { one: '# person', other: '# people' })}
+                    </p>
                   </div>
                 </td>
-                <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60">
+                <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60 @max-2xl:hidden">
                   {formatCount(row.size)}
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
