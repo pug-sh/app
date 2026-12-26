@@ -4,8 +4,8 @@ import { compileMessage } from '@lingui/message-utils/compileMessage'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { CreateRequestSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { FilterOperator, LogicalOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { AnnotationSchema, CreateRequestSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   AggregationType,
   Granularity,
@@ -17,11 +17,12 @@ import { i18n } from '@/lib/language'
 import { type FindingParts, findingOf } from '@/test/findings-rpc'
 import { speak } from '@/test/speak'
 import { speakTestLanguage } from '@/test/test-language'
+import { noteTitle } from '../charts/note-text'
 import { explainNote } from './explain-note'
 
 const { TOTAL, UNIQUE_USERS } = AggregationType
 const { AUTO, CUSTOM, PROFILE } = PropertySource
-const { EQUALS, CONTAINS } = FilterOperator
+const { EQUALS, CONTAINS, IN, NOT_EQUALS, NOT_CONTAINS, NOT_IN } = FilterOperator
 
 const ist = (time: string) => new Date(`2026-11-${time}+05:30`)
 const four = (count: number) => [count, count, count, count]
@@ -44,12 +45,12 @@ const FALL = {
 type Filter = MessageInitShape<typeof PropertyFilterSchema>
 
 // The note for a finding about a chart of one event.
-const noteOf = (parts: Partial<FindingParts> = {}, filters: Filter[] = []) => {
+const noteOf = (parts: Partial<FindingParts> = {}, filters: Filter[] = [], operator = LogicalOperator.AND) => {
   const { kind = 'page_view', aggregation = UNIQUE_USERS } = parts
   const spec = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
     events: [{ event: { kind }, aggregation }],
-    filterGroups: filters.length > 0 ? [{ filters }] : [],
+    filterGroups: filters.length > 0 ? [{ filters, operator }] : [],
   })
   const finding = { ...findingOf({ ...FALL, ...parts }), spec }
   return explainNote(finding, { spec, event: spec.events[0], timeZone: 'Asia/Kolkata' })
@@ -101,10 +102,45 @@ describe('the title', () => {
     expect(titleOf({ kind: '**signup**', aggregation: TOTAL })).toBe('Fewer `**signup**` events than usual: 1,200')
   })
 
+  it('keeps the marks of two names, which would pair up', () => {
+    const source = { property: '$utmSource', source: AUTO, operator: EQUALS, value: 'promo_' }
+    const text = titleOf({ kind: '_signup', aggregation: TOTAL }, [source])
+    expect(noteTitle(create(AnnotationSchema, { text }))).toBe(
+      'Fewer _signup events than usual: 1,200 (utmSource promo_)',
+    )
+  })
+
   // The note shows on every chart of its event.
   it.each<[string, Filter, string]>([
     ['a country', { property: '$country', source: AUTO, operator: EQUALS, value: 'IN' }, 'country India'],
     ['pages', { property: '$pathname', source: AUTO, operator: CONTAINS, value: '/docs' }, 'pathname contains /docs'],
+    [
+      'a page, with a slash at its end and without one',
+      { property: '$pathname', source: AUTO, operator: IN, values: ['/pricing', '/pricing/'] },
+      'pathname /pricing',
+    ],
+    ['a list of one country', { property: '$country', source: AUTO, operator: IN, values: ['IN'] }, 'country India'],
+    // Whoever was counted has another one, or can have.
+    [
+      'every page but one',
+      { property: '$pathname', source: AUTO, operator: NOT_EQUALS, value: '/users/ada' },
+      'filtered by pathname',
+    ],
+    [
+      'every page but those with a name in them',
+      { property: '$pathname', source: AUTO, operator: NOT_CONTAINS, value: 'ada' },
+      'filtered by pathname',
+    ],
+    [
+      'every page that is not on a list',
+      { property: '$pathname', source: AUTO, operator: NOT_IN, values: ['/users/ada'] },
+      'filtered by pathname',
+    ],
+    [
+      'two countries',
+      { property: '$country', source: AUTO, operator: IN, values: ['IN', 'NP'] },
+      'filtered by country',
+    ],
     // One person can have it, and no erasure reaches a note's words.
     [
       "an event's own property",
@@ -141,6 +177,15 @@ describe('the title', () => {
     expect(titleOf({ count: 2, weeks: four(15) }, [page])).toBe('Fewer visitors than usual: 2 (pathname /users/ada)')
     const views = { aggregation: TOTAL, count: 2, weeks: four(99) }
     expect(titleOf(views, [page])).toBe('Fewer pageviews than usual: 2 (filtered by pathname)')
+  })
+
+  it('has no value of two filters where either is enough', () => {
+    const country = { property: '$country', source: AUTO, operator: EQUALS, value: 'IN' }
+    const system = { property: '$os', source: AUTO, operator: EQUALS, value: 'iOS' }
+    expect(titleOf({}, [country, system])).toBe('Fewer visitors than usual: 1,200 (country India, os iOS)')
+    expect(titleOf({}, [country, system], LogicalOperator.OR)).toBe(
+      'Fewer visitors than usual: 1,200 (filtered by country, filtered by os)',
+    )
   })
 
   it('cuts a long filter', () => {
@@ -261,6 +306,12 @@ describe('its time', () => {
     expect([note.start, note.end, note.ongoing]).toEqual([ist(from), ist(end), false])
     expect(refusals(note)).toBeUndefined()
   })
+
+  // As after a note about a new version, which has the moment pug saw it.
+  it.each(['07.482', '59.999'])('is the week that the answer names, from second %s of a minute', second => {
+    const note = noteOf({ from: ist(`10T15:00:${second}`), to: ist(`17T15:00:${second}`) })
+    expect([note.start, note.end]).toEqual([ist('10T15:00:00'), ist('17T15:00:00')])
+  })
 })
 
 describe('its chart', () => {
@@ -281,6 +332,8 @@ describe('its chart', () => {
         { event: { kind: 'signup' }, aggregation: UNIQUE_USERS },
       ],
       breakdowns: [{ property: '$country' }],
+      // It stays, though the title doesn't say which page.
+      filterGroups: [{ filters: [{ property: '$pathname', source: AUTO, operator: NOT_EQUALS, value: '/users/ada' }] }],
       formulas: [{ expression: 'B / A' }],
     })
     const [, event] = spec.events

@@ -60,7 +60,8 @@ const shapeOf = ({ endTime }: Annotation, start: Date, end: Date, timeZone: stri
   const length = rangeMs(start, end, timeZone)
   if (!endTime || timestampMs(endTime) !== end.getTime()) return length === WEEK_MS ? 'week' : 'part'
   if (length < DAY_MS) return 'hours'
-  return length === DAY_MS && startsDay(start, timeZone) ? 'day' : 'days'
+  // Where the clocks go back, 24 hours are less than the day.
+  return length === DAY_MS && startsDay(start, timeZone) && startsDay(end, timeZone) ? 'day' : 'days'
 }
 
 const labelAfter = (shape: Shape, length: number, ofSurge: boolean) => {

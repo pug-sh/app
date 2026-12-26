@@ -437,6 +437,23 @@ describe('comparisonWords', () => {
         'Same day a week before',
         'Same day 2 weeks before',
       ],
+      // They go back on it.
+      [
+        'a day of 25 hours',
+        'America/New_York',
+        '2026-11-01T04:00:00Z',
+        '2026-11-02T05:00:00Z',
+        'Same day a week before',
+        'Same day 2 weeks before',
+      ],
+      [
+        'all but the last hour of that day, which is 24 hours too',
+        'America/New_York',
+        '2026-11-01T04:00:00Z',
+        '2026-11-02T04:00:00Z',
+        'Same days before',
+        'Same days 2 weeks before',
+      ],
       [
         '24 hours of two days',
         'UTC',

@@ -42,13 +42,20 @@ const clockAtEnd = (end: Date, timeZone: string) => {
   return fmtInZone(new Date(Date.UTC(2000, 0, 1, hour, minute + 1)), 'UTC', CLOCK)
 }
 
-const readSpan = (span: Span, granularity: Granularity, timeZone: string) => {
-  // The start loses its seconds as the end does, or a week from a note that has some would be short of 7 days.
-  const from = floorToMinute(span.from)
+// A span in whole minutes, the same in an answer and in the note that keeps it.
+export const inMinutes = ({ from, to }: Span) => {
   // A day that is over ends a millisecond before the next one starts, and a window that isn't ends within a minute. A
   // span of whole minutes isn't short, even where it ends on a minute's last millisecond.
-  const isShort = (span.to.getTime() - span.from.getTime()) % MINUTE_MS !== 0
-  const end = floorToMinute(new Date(span.to.getTime() + (isShort ? 1 : 0)))
+  const isShort = (to.getTime() - from.getTime()) % MINUTE_MS !== 0
+  return {
+    // It loses its seconds as the end does, or a week from a note that has some would be short of 7 days.
+    from: floorToMinute(from),
+    end: floorToMinute(new Date(to.getTime() + (isShort ? 1 : 0))),
+  }
+}
+
+const readSpan = (span: Span, granularity: Granularity, timeZone: string) => {
+  const { from, end } = inMinutes(span)
   const { year, month, day } = zonedCivil(from, timeZone)
   return {
     shape: shapeOf(from, end, granularity, timeZone),

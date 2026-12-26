@@ -84,7 +84,7 @@ describe('firstHttpsUrl', () => {
 })
 
 describe('verbatim', () => {
-  it.each(['/checkout', 'user_id_', '[EU] Sale', '#1', '-5%', '3.5', 'a * b'])('leaves %j as it is', name =>
+  it.each(['/checkout', 'add_to_cart', '[EU] Sale', '#1', '-5%', '3.5', 'x~y'])('leaves %j as it is', name =>
     expect(verbatim(name)).toBe(name),
   )
 
@@ -95,6 +95,7 @@ describe('verbatim', () => {
     '**https://example.com**',
     '**bold**',
     '_it_',
+    'user_id_',
     '# Big',
     '1. One',
     '- a',
@@ -102,6 +103,20 @@ describe('verbatim', () => {
   ])('puts %j between code marks, where no link is', name => {
     expect(verbatim(name)).toBe(`\`${name}\``)
     expect(firstHttpsUrl(`- Page ${verbatim(name)}: 1`)).toBe('')
+  })
+
+  // One mark opens and the other closes, though they are in two names. The last two would be a link.
+  it.each([
+    ['_signup', 'promo_'],
+    ['*signup', 'promo*'],
+    ['add__to', 'cart_'],
+    ['**signup', 'promo**'],
+    ['~~signup', 'promo~~'],
+    ['[signup', 'promo](https://example.com)'],
+  ])('keeps %j and %j in one line as they came', (one, other) => {
+    const text = `More ${verbatim(one)} events (${verbatim(other)})`
+    expect(noteTitle(create(AnnotationSchema, { text }))).toBe(`More ${one} events (${other})`)
+    expect(firstHttpsUrl(text)).toBe('')
   })
 
   // One of them would end the code marks, or begin some.

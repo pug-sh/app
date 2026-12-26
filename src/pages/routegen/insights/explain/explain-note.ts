@@ -1,17 +1,19 @@
 import { t } from '@lingui/core/macro'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import type { PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
+import { FilterOperator, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Finding } from '@/api/genproto/shared/findings/v1/findings_pb'
 import type { EventQuery, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
 import { chartFiltersLabel, filterLabel } from '@/lib/chart-query-label'
 import { resolveKind } from '@/lib/event-aliases'
+import { takesEither } from '@/lib/insights-link'
 import { formatCount } from '@/lib/intl'
-import { DAY_MS, floorToMinute } from '../charts/note-ranges'
+import { onlyValue } from '@/lib/listed-event'
+import { DAY_MS } from '../charts/note-ranges'
 import { verbatim } from '../charts/note-text'
 import { explainRows, isDimension, type PropertyRows } from './explain-rows'
-import { comparison, countOf, formatAverage, spanOf, unitOf } from './explain-words'
+import { comparison, countOf, formatAverage, inMinutes, spanOf, unitOf } from './explain-words'
 
 // How many have to share a value before it is named: a page's address can be one person's, and no erasure reaches a
 // note's words. That person can look at it often, so a count of views has to be higher.
@@ -54,6 +56,14 @@ const titleOf = (unit: ReturnType<typeof unitOf>, name: string, count: string, r
   }
 }
 
+// A filter as the one thing that everybody it lets in has, so that their count says how many share it. "Is not" lets in
+// whoever hasn't it, and a list whoever has something else on it.
+const whatAllHave = (filter: PropertyFilter) => {
+  if (filter.operator === FilterOperator.CONTAINS) return filter
+  const value = onlyValue(filter)
+  return value === undefined ? undefined : { ...filter, operator: FilterOperator.EQUALS, value, values: [] }
+}
+
 type Row = Pick<PropertyRows, 'property' | 'name'> & PropertyRows['values'][number]
 
 const lineOf = ({ property, name, value, label, count, baseline = 0 }: Row) => {
@@ -79,16 +89,19 @@ export const explainNote = (
   const usual = observed?.baseline ?? 0
   const rose = whole >= usual
   const unit = unitOf(finding)
-  const { from, to } = spanOf(finding)
+  const { from, end } = inMinutes(spanOf(finding))
 
   const isOfPeople = unit === 'visitors' || unit === 'users'
-  const manyViews = VIEWS_A_DAY * Math.max(1, (to.getTime() - from.getTime()) / DAY_MS)
+  const manyViews = VIEWS_A_DAY * Math.max(1, (end.getTime() - from.getTime()) / DAY_MS)
   const isShared = (property: string, count: number, baseline: number) =>
     Math.max(count, baseline) >= (property === '$pathname' && !isOfPeople ? manyViews : SHARED_BY)
+  // Where either of two filters is enough, nobody has to have what this one asks for.
+  const either = takesEither(spec)
   // A filter's value can be one person's too, such as an email.
   const say = (filter: PropertyFilter) => {
     const isOurs = [PropertySource.UNSPECIFIED, PropertySource.AUTO].includes(filter.source)
-    if (isOurs && isDimension(filter.property) && isShared(filter.property, whole, usual)) return filterLabel(filter)
+    const named = isOurs && isDimension(filter.property) && !either ? whatAllHave(filter) : undefined
+    if (named && isShared(filter.property, whole, usual)) return filterLabel(named)
     const property = filter.property.replace(/^\$/, '')
     return t`filtered by ${property}`
   }
@@ -117,9 +130,8 @@ export const explainNote = (
   while (details.length > 0 && [...lines, ...details].join('\n').length > LONGEST_TEXT) details.pop()
 
   return {
-    ...emptyNote(floorToMinute(from)),
-    // A day that is over ends a millisecond before the next one starts.
-    end: floorToMinute(new Date(to.getTime() + 1)),
+    ...emptyNote(from),
+    end,
     text: [...lines, ...details].join('\n'),
     emoji: rose ? RISING : FALLING,
     category: isView(kind) ? Category.TRAFFIC : Category.UNSPECIFIED,
