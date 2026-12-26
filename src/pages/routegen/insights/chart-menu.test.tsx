@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { readGoalEvent } from '@/lib/goal-link'
+import { readGivenEvent } from '@/lib/goal-link'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import { answer, CALL, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
@@ -53,10 +53,10 @@ describe('Set as goal', () => {
     show([CONTACT])
     await open()
 
-    expect(items()).toEqual(['See events', 'Set as goal'])
+    expect(items()).toEqual(['See events', 'Set as goal', 'Test this'])
     const { pathname, search, hash } = new URL(item('Set as goal').href)
     expect(pathname + search).toBe('/p/p1/goals')
-    const given = readGoalEvent(hash)
+    const given = readGivenEvent(hash)
     expect(given && plainEvent(given)).toEqual(plainEvent(CONTACT))
   })
 
@@ -105,7 +105,7 @@ describe('See goal', () => {
     show([BOOKED])
     await open()
 
-    expect(items()).toEqual(['See events', 'See goal'])
+    expect(items()).toEqual(['See events', 'See goal', 'Test this'])
     const { pathname, search } = new URL(item('See goal').href)
     expect(pathname + search).toBe('/p/p1/goals?open=g2')
   })
@@ -115,5 +115,26 @@ describe('See goal', () => {
     await open()
     fireEvent.click(item('See goal'))
     expect(trackFeature.mock.calls).toEqual([[{ featureId: 'insights.see_goal', featureName: "See an event's goal" }]])
+  })
+})
+
+describe('Test this', () => {
+  it("opens the sentence of a new idea with the chart's event in it, without waiting for the goals", async () => {
+    goalsRPC.list.mockReturnValue(held().call)
+    show([CONTACT])
+    await open()
+
+    const { pathname, search, hash } = new URL(item('Test this').href)
+
+    expect(pathname + search).toBe('/p/p1/ideas')
+    const given = readGivenEvent(hash)
+    expect(given && plainEvent(given)).toEqual(plainEvent(CONTACT))
+  })
+
+  it('counts its use, and says nothing of the event', async () => {
+    show([CONTACT])
+    await open()
+    fireEvent.click(item('Test this'))
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'insights.test_event', featureName: 'Test an event' }]])
   })
 })

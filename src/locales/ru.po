@@ -9293,6 +9293,11 @@ msgstr "Проверить"
 msgid "Test now"
 msgstr "Проверить"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/ideas/test-item.tsx
+msgid "Test this"
+msgstr "Проверить идею"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Только что проверена."

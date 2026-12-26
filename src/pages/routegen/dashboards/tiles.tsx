@@ -31,6 +31,7 @@ import { tileLinks } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
+import { TestItem } from '../ideas/test-item'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
@@ -267,7 +268,13 @@ const DashboardTileLinks = ({
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
   const links = tileLinks(spec, { range, granularity, timeZone })
-  return <TileLinkItems links={editing ? { insights: links.insights } : links} place="dashboard" />
+  if (editing) return <TileLinkItems links={{ insights: links.insights }} place="dashboard" />
+  return (
+    <>
+      <TileLinkItems links={links} place="dashboard" />
+      <TestItem spec={spec} place="dashboard" />
+    </>
+  )
 }
 
 // The menu's keys move between its items and find one by its first letters, so they stay out of the list's search. Esc

@@ -9293,6 +9293,11 @@ msgstr "验证"
 msgid "Test now"
 msgstr "立即验证"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/ideas/test-item.tsx
+msgid "Test this"
+msgstr "验证想法"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "刚刚验证过。"

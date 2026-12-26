@@ -9293,6 +9293,11 @@ msgstr "Testar"
 msgid "Test now"
 msgstr "Testar agora"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/ideas/test-item.tsx
+msgid "Test this"
+msgstr "Testar uma ideia"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Testada agora mesmo."

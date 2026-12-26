@@ -11,15 +11,17 @@ import {
   DashboardTileViewMode,
   TileHeaderSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
-import { activeProjectAtom } from '@/data/workspace.atoms'
+import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
 import { fmtDateRange } from '@/lib/date-presets'
+import { readGivenEvent } from '@/lib/goal-link'
 import { keepFading } from '@/test/note-charts'
 import { wearTheme } from '@/test/wear-theme'
 import type { ShownAnswer } from './insight-tile-content'
@@ -373,6 +375,53 @@ describe("a viewed tile's links to its events and people", () => {
 it("a tile's chart hears that its board is being edited", async () => {
   await openMenu(DashboardTileViewMode.LINE)
   expect(answer.editing).toBe(true)
+})
+
+describe('Test this in the menu of a tile', () => {
+  const inOrg = (role: OrgRole) => {
+    const store = createStore()
+    store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+    return store
+  }
+  const openMenuOf = async (
+    more: Parameters<typeof signups>[1] = {},
+    { role = OrgRole.MEMBER, ...board }: { role?: OrgRole } & Partial<ComponentProps<typeof DashboardTileBody>> = {},
+  ) => {
+    render(
+      <Provider store={inOrg(role)}>
+        <DashboardTileBody tile={signups(DashboardTileViewMode.LINE, more)} onEdit={() => {}} {...board} />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    await screen.findByRole('menu')
+  }
+
+  it("opens the sentence of a new idea with the tile's event in it, as the board filters it", async () => {
+    await openMenuOf({}, { globalFilters: [from('IN')] })
+    expect(items().slice(0, 4)).toEqual(['Open in Insights', 'See events', 'See people', 'Test this'])
+
+    const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'Test this' })
+    const { pathname, search, hash } = new URL(link.href)
+
+    expect(pathname + search).toBe('/p/p1/ideas')
+    expect(readGivenEvent(hash)).toMatchObject({
+      kind: 'signup',
+      filters: [{ property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }],
+    })
+    fireEvent.click(link)
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'dashboard.test_event', featureName: 'Test an event' }]])
+  })
+
+  it.each<[string, Parameters<typeof openMenuOf>]>([
+    ['for a tile of several events', [{ events: [{ event: { kind: 'signup' } }, { event: { kind: 'login' } }] }]],
+    ['for a viewer, who can write none', [{}, { role: OrgRole.VIEWER }]],
+    ['while the board is edited', [{}, { editing: true, onDuplicate: () => {} }]],
+  ])('is not there %s', async (_, args) => {
+    await openMenuOf(...args)
+    expect(items()).toContain('Open in Insights')
+    expect(items()).not.toContain('Test this')
+  })
 })
 
 // A touch screen has no hover to show them, and paper no use for them.
