@@ -5,6 +5,7 @@ import { useCallback } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { sentenceGap } from '@/lib/intl'
 import { DashboardDeleteConfirmation, type DashboardDeleteTarget } from '../delete-confirmation'
 import { FloatingEditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
@@ -24,7 +25,8 @@ const BuildWithAgentHint = () => (
   <>
     <Trans>
       Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.
-    </Trans>{' '}
+    </Trans>
+    {sentenceGap()}
     <McpGuideLink>
       <Trans>Setup guide</Trans>
     </McpGuideLink>

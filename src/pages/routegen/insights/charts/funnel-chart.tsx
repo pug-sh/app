@@ -288,7 +288,7 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
                 {s.label}
               </span>
               <span className="text-xs text-muted-foreground">
-                <Trans>Conversion</Trans>
+                <Trans context="a funnel's rate">Conversion</Trans>
               </span>
               <span className="text-xs font-medium tabular-nums w-12 text-right">{formatPercent(s.rate, 1)}</span>
               <span className="text-xs text-muted-foreground ml-3">

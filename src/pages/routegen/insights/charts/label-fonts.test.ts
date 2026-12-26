@@ -7,7 +7,7 @@ import { fontAt, fontStylesheet } from '@/test/font-file'
 import { speak } from '@/test/speak'
 import { TEXT_FONTS, type TextFont } from '@/theme/fonts'
 import { formatValue } from '../value-format'
-import { AXIS_LABEL_PX_PER_CHAR, formatAxisDate, yAxisLabelWidth } from './helpers'
+import { axisLabelWidth, formatAxisDate, yAxisLabelWidth } from './helpers'
 
 // An axis is laid out by counting its labels' letters, before the font they're drawn in may have loaded, so every font a
 // theme can name is held to that count: its real widths, and each rounded to a whole pixel, as Linux draws type at 12px.
@@ -19,8 +19,9 @@ const inPx = (id: TextFont) => {
   const glyph = (letter: string) => {
     const known = widths.get(letter)
     if (known !== undefined) return known
-    const font = files.find(file => file.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0)) ?? files[0]
-    const px = (font.layout(letter).advanceWidth / font.unitsPerEm) * 12
+    const font = files.find(file => file.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0))
+    // Chinese is left to the reader's own fonts, which draw each letter as wide as the type is high.
+    const px = font ? (font.layout(letter).advanceWidth / font.unitsPerEm) * 12 : 12
     widths.set(letter, px)
     return px
   }
@@ -67,7 +68,7 @@ describe.each(Object.keys(TEXT_FONTS) as TextFont[])('labels in %s', id => {
     const labels = yLabels()
     expect(labels.size).toBeGreaterThan(1000)
     for (const label of labels) expect(width(label), label).toBeLessThanOrEqual(yAxisLabelWidth(label, id))
-    // One left out counts as wide as any letter can be, which leaves the plot less room.
+    // One left out counts as 16px, which leaves the plot less room. A Chinese one needs no measuring: it is 12px.
     const letters = new Set([...labels].join('').match(/\p{L}/gu))
     for (const letter of letters) expect(yAxisLabelWidth(letter, id), letter).toBeLessThan(14)
   })
@@ -82,12 +83,12 @@ describe.each(Object.keys(TEXT_FONTS) as TextFont[])('labels in %s', id => {
     for (const letter of TYPED_IN_RUSSIAN) expect(yAxisLabelWidth(letter, id), letter).toBeLessThan(14)
   })
 
-  // pickAxisTicks keeps 16px between two labels counted at 7px a letter.
+  // pickAxisTicks keeps 16px between two labels, as axisLabelWidth counts them.
   it.each(EVERY_LANGUAGE)('leave most of the gap between two dates in %s', language => {
     speak(language)
     const labels = xLabels()
     expect(labels.size).toBeGreaterThan(700)
-    for (const label of labels) expect(width(label) - label.length * AXIS_LABEL_PX_PER_CHAR, label).toBeLessThan(2)
+    for (const label of labels) expect(width(label) - axisLabelWidth(label), label).toBeLessThanOrEqual(2)
   })
 })
 

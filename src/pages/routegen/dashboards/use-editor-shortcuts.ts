@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isComposing } from '@/lib/composing'
 import type { Nudge } from './grid-layout'
 
 const ARROWS: Record<string, Nudge> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
@@ -67,6 +68,7 @@ export const useEditorShortcuts = ({
   useEffect(() => {
     if (!active) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isComposing(event)) return
       const mod = event.metaKey || event.ctrlKey
       // Undo (mod+Z) / redo (mod+Shift+Z, or mod+Y on Windows). While a text field is
       // focused, defer to the browser's native text undo so editing a tile title with

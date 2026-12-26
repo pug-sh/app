@@ -378,6 +378,17 @@ describe('SankeyChart names', () => {
     },
   )
 
+  it('has room for a Chinese name in the margins, whose letters are wider', () => {
+    const name = '添加了一种新的付款方式'
+    const { names } = renderIn(
+      'inter',
+      graph({ nodes: [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)], links: WHOLE.links }),
+    )
+    expect([names[0].text, names[2].text]).toEqual([name, name])
+    expect(names[0].x - name.length * 12).toBeGreaterThanOrEqual(0)
+    expect(names[2].x + name.length * 12).toBeLessThanOrEqual(WIDTH)
+  })
+
   it.each(FONTS)('stop short of the next step in %s', id => {
     const nodes = [node('a0', 'home', 0), node('b1', `${LONG}_${LONG}_${LONG}`, 1), node('c2', 'pricing', 2)]
     const { names, bars } = renderIn(

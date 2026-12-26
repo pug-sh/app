@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 
 export const OptionChip = <T extends string | number>({
   label,
@@ -29,7 +30,7 @@ export const OptionChip = <T extends string | number>({
   // actually on screen: measuring only the option labels lets a longer fallback push the
   // chip past the width that was supposed to be stable.
   const displayLabel = current?.label ?? String(value)
-  const widestLabel = Math.max(...options.map(option => option.label.length), displayLabel.length)
+  const widestLabel = Math.max(...options.map(option => roomInCh(option.label)), roomInCh(displayLabel))
   const valueMinWidth = stableWidth ? `${widestLabel}ch` : undefined
 
   return (

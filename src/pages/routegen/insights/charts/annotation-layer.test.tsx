@@ -46,11 +46,12 @@ import {
 } from '@/test/note-charts'
 import { siteReleaseNote } from '@/test/pug-notes'
 import { sentence } from '@/test/sentence'
+import { speak } from '@/test/speak'
 import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
-import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
+import { axisLabelWidth } from './helpers'
 import { LineChart } from './line-chart'
 import { MARKER_SIZE, markerEnd } from './rail-layout'
 import type { ChartPoint } from './types'
@@ -556,7 +557,7 @@ describe('a range in the rail', () => {
       if (before) expect(end).toBeCloseTo(plus)
       else {
         expect(end).toBeCloseTo(left + width)
-        expect(end - 'continues'.length * AXIS_LABEL_PX_PER_CHAR).toBeGreaterThan(plus + MARKER_SIZE)
+        expect(end - axisLabelWidth('continues')).toBeGreaterThan(plus + MARKER_SIZE)
       }
     })
 
@@ -1352,6 +1353,16 @@ describe("a bucket's notes", () => {
       hover(container, 3)
       await screen.findByText('Sun, May 3')
       expect(during()?.textContent).toBe('During: Winter sale')
+    })
+
+    it('with the punctuation of Chinese, which brings its own space', async () => {
+      speak('zh')
+      const ranges = ['冬季促销', '新结账'].map(text => rangeNote(text, ...DAY_LONG))
+      const { container } = await renderChart(OrgRole.VIEWER, ranges)
+      await findChips()
+
+      hover(container, 2)
+      expect((await screen.findByText(/^期间：/)).closest('p')?.textContent).toBe('期间：冬季促销、新结账')
     })
 
     it('with a page translator kept off the name of a site that has a new version', async () => {

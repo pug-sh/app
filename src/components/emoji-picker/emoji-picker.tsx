@@ -18,6 +18,7 @@ import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { emojiPrefsAtom, withRecent } from '@/data/emoji-prefs.atoms'
+import { isComposing } from '@/lib/composing'
 import { i18n } from '@/lib/language'
 import { twemojiStem } from '@/lib/twemoji'
 import { cn } from '@/lib/utils'
@@ -83,8 +84,10 @@ const dataFor = (data: EmojiData, query: string): EmojiData => {
 }
 
 // Frimousse hears the arrow keys on the document, and a drawer around the picker stops those pressed in it. This ends
-// them for React alone, which asks before each component, so the drawer never gets to.
-const keepFromDrawer = (e: KeyboardEvent) => {
+// them for React alone, which asks before each component, so the drawer never gets to. A key that an input method takes
+// is kept from both: Frimousse would pick an emoji with its Enter.
+const routeKeys = (e: KeyboardEvent) => {
+  if (isComposing(e)) return e.stopPropagation()
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of keys
   if (e.key.startsWith('Arrow')) e.isPropagationStopped = () => true
 }
@@ -114,7 +117,7 @@ export default function EmojiPicker({ value, suggested = [], icon, onSelect }: E
         resolveEmojiData={async (locale, options) => dataFor(await resolvePugEmojiData(locale, options), query)}
         skinTone={skinTone}
         onEmojiSelect={({ emoji }) => pick(emoji)}
-        onKeyDown={keepFromDrawer}
+        onKeyDown={routeKeys}
       >
         <div className="flex shrink-0 items-center gap-1">
           <InputGroup>

@@ -7,6 +7,7 @@ import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/da
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
+import { sentenceGap } from '@/lib/intl'
 import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { ActivityMapTile } from './activity-map-tile'
@@ -244,7 +245,8 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
 
       <div className="border-t border-border/60 pt-1.5 text-center">
         <p className="text-xs text-muted-foreground">
-          <Trans>Want a view tailored to your team?</Trans>{' '}
+          <Trans>Want a view tailored to your team?</Trans>
+          {sentenceGap()}
           <ProjectLink href="/dashboards" className="text-link hover:underline underline-offset-4">
             <Trans>Build your own →</Trans>
           </ProjectLink>

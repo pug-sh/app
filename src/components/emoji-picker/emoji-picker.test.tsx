@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EmojiButton } from './emoji-button'
@@ -95,6 +96,20 @@ it.each([
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(emoji)
   await closed()
   expect(document.activeElement).toBe(button())
+})
+
+// The Enter that ends a word typed as pinyin.
+it.each(COMPOSING)('picks nothing with the Enter pressed while %s', async (_, composing) => {
+  const { onSelect } = renderButton()
+  const search = await open()
+  type('rocket')
+  await waitFor(async () => expect((await inGrid('Rocket')).dataset.active).toBe(''))
+
+  fireEvent.keyDown(search, { key: 'Enter', ...composing })
+  expect(onSelect).not.toHaveBeenCalled()
+
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(ROCKET)
 })
 
 // As notes are written in one, and it stops the arrow keys pressed in it.

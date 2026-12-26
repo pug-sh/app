@@ -21,6 +21,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -191,7 +192,8 @@ const ApiKeys = () => {
               <Trans>Public keys ship in your app and send events.</Trans>
             </span>
             <span className="block">
-              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>{' '}
+              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>
+              {sentenceGap()}
               <a
                 href={AUTH_DOCS_URL}
                 target="_blank"
