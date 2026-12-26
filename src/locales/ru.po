@@ -2665,6 +2665,11 @@ msgstr "График слишком большой для экспорта. Со
 msgid "Chart it"
 msgstr "Построить график"
 
+#: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
+msgctxt "where there is little room"
+msgid "Chart it"
+msgstr "График"
+
 #: src/components/share-chart-button.tsx
 msgid "Chart title"
 msgstr "Название графика"
@@ -6547,6 +6552,7 @@ msgstr "Открыть график"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/profiles/index.page.tsx
 msgid "Open in Insights"
 msgstr "Открыть в Аналитике"
 

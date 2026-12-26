@@ -389,6 +389,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
                     key={event.eventId}
                     event={event}
                     timeLabel={d ? { primary: elapsedTimes[i], secondary: formatClock(d) } : null}
+                    place="session"
                   />
                 )
               })}

@@ -35,7 +35,7 @@ afterEach(() => setSeriesPalette(palette()))
 
 const event = create(ActivityEventSchema, { kind: KIND, distinctId: 'user_42' })
 const PLACES: [string, ReactNode][] = [
-  ['the timeline', <TimelineEventItem key="timeline" event={event} timeLabel={null} />],
+  ['the timeline', <TimelineEventItem key="timeline" event={event} timeLabel={null} place="profile" />],
   [
     'the event explorer',
     <table key="events">

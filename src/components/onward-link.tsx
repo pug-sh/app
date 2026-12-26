@@ -12,22 +12,24 @@ const LOOK = cn('flex h-6 items-center text-xs text-link underline-offset-4 hove
 export const OnwardLink = ({
   href,
   onClick,
+  className,
   children,
 }: {
   href: string | null | undefined
   onClick: () => void
+  className?: string
   children: ReactNode
 }) => {
   if (href === undefined) return null
   if (href === null) {
     return (
-      <span aria-hidden className={cn(LOOK, 'invisible')}>
+      <span aria-hidden className={cn(LOOK, className, 'invisible')}>
         {children}
       </span>
     )
   }
   return (
-    <ProjectLink href={href} state={chartEntry()} onClick={onClick} className={LOOK}>
+    <ProjectLink href={href} state={chartEntry()} onClick={onClick} className={cn(LOOK, className)}>
       {children}
     </ProjectLink>
   )
