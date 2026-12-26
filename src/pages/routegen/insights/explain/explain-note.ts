@@ -56,10 +56,13 @@ const titleOf = (unit: ReturnType<typeof unitOf>, name: string, count: string, r
   }
 }
 
+// What these say goes for everybody they let in.
+const OF_ALL = [FilterOperator.CONTAINS, FilterOperator.IS_SET, FilterOperator.IS_NOT_SET]
+
 // A filter as the one thing that everybody it lets in has, so that their count says how many share it. "Is not" lets in
 // whoever hasn't it, and a list whoever has something else on it.
 const whatAllHave = (filter: PropertyFilter) => {
-  if (filter.operator === FilterOperator.CONTAINS) return filter
+  if (OF_ALL.includes(filter.operator)) return filter
   const value = onlyValue(filter)
   return value === undefined ? undefined : { ...filter, operator: FilterOperator.EQUALS, value, values: [] }
 }

@@ -22,7 +22,7 @@ import { explainNote } from './explain-note'
 
 const { TOTAL, UNIQUE_USERS } = AggregationType
 const { AUTO, CUSTOM, PROFILE } = PropertySource
-const { EQUALS, CONTAINS, IN, NOT_EQUALS, NOT_CONTAINS, NOT_IN } = FilterOperator
+const { EQUALS, CONTAINS, IN, IS_SET, IS_NOT_SET, NOT_EQUALS, NOT_CONTAINS, NOT_IN } = FilterOperator
 
 const ist = (time: string) => new Date(`2026-11-${time}+05:30`)
 const four = (count: number) => [count, count, count, count]
@@ -120,6 +120,9 @@ describe('the title', () => {
       'pathname /pricing',
     ],
     ['a list of one country', { property: '$country', source: AUTO, operator: IN, values: ['IN'] }, 'country India'],
+    // As a chart's "Direct" part asks. It has no value that could be somebody's.
+    ['no referrer', { property: '$referrerDomain', source: AUTO, operator: IS_NOT_SET }, 'referrerDomain is not set'],
+    ['any referrer', { property: '$referrerDomain', source: AUTO, operator: IS_SET }, 'referrerDomain is set'],
     // Whoever was counted has another one, or can have.
     [
       'every page but one',
