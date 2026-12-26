@@ -146,7 +146,9 @@ msgid "{0, plural, one {# free event each month} other {# free events each month
 msgstr "{0, plural, one {# evento gratuito por mês} many {# de eventos gratuitos por mês} other {# eventos gratuitos por mês}}"
 
 #. placeholder {0}: hero.people
+#. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "{0, plural, one {# person} other {# people}}"
 msgstr "{0, plural, one {# pessoa} many {# de pessoas} other {# pessoas}}"
 
