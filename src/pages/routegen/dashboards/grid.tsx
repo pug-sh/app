@@ -24,7 +24,13 @@ import { i18n } from '@/lib/language'
 import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
-import { DISPLAY_GRID_COLUMNS, displayPositionToStored, getTileMinHeight, layoutForTiles } from './grid-layout'
+import {
+  DISPLAY_GRID_COLUMNS,
+  displayPositionToStored,
+  drawnLayout,
+  getTileMinHeight,
+  layoutForTiles,
+} from './grid-layout'
 import type { StoredAnswers } from './stored-answers'
 import { DashboardTileBody } from './tiles'
 
@@ -282,7 +288,8 @@ export const DashboardGrid = ({
       return { lg: withRowAt(drawnBase, insertAt, rowsFor(settingsHeight)) }
     }
     if (!settingsOpen || !settingsTileId) return { lg: base }
-    return { lg: withSettingsRow(base, settingsTileId, rowsFor(settingsHeight)) }
+    // Under the row as it's drawn too: by the stored one, a tile that rose beside this one would end up below them.
+    return { lg: withSettingsRow(drawnLayout(tiles), settingsTileId, rowsFor(settingsHeight)) }
   }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
   const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
 

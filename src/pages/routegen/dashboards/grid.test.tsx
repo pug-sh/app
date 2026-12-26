@@ -98,6 +98,12 @@ it('keeps focus on a resize handle reached by keyboard, and not on one the mouse
   expect(document.activeElement).not.toBe(handle)
 })
 
+// How far below the board's top the grid draws the tile or the strip with this text.
+const top = (text: string) => {
+  const item = screen.getByText(text).closest<HTMLElement>('.react-grid-item')
+  return Number(/translate\([^,]+,\s*([\d.]+)px\)/.exec(item?.style.transform ?? '')?.[1])
+}
+
 it('opens the picker on the line that was clicked, where a stored gap sits above the drawn one', () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
   const tiles = [
@@ -119,10 +125,6 @@ it('opens the picker on the line that was clicked, where a stored gap sits above
     )
   }
   render(<Board />)
-  const top = (text: string) => {
-    const item = screen.getByText(text).closest<HTMLElement>('.react-grid-item')
-    return Number(/translate\([^,]+,\s*([\d.]+)px\)/.exec(item?.style.transform ?? '')?.[1])
-  }
 
   const lines = screen.getAllByRole('button', { name: 'Add a tile here' })
   fireEvent.click(lines[lines.length - 1])
@@ -138,7 +140,7 @@ describe("a tile's settings", () => {
     vi.unstubAllGlobals()
   })
 
-  const tile = (id: string, position: { x?: number; w?: number; h?: number } = {}) =>
+  const tile = (id: string, position: { x?: number; y?: number; w?: number; h?: number } = {}) =>
     create(DashboardTileSchema, { id, position: { x: 0, y: 0, w: 36, h: 18, ...position } })
 
   // Where the page scrolls to as the settings of the first tile open, 700px high as a line chart's are on a laptop.
@@ -196,6 +198,30 @@ describe("a tile's settings", () => {
   it('count from a small tile to the end of its row, where they open', () => {
     const beside = tile('t2', { x: 36, h: 27 })
     expect(scrolledTo([tile('t1', { h: 15 }), beside])).toEqual(['start', 'min(556px, 100svh - 15rem)'])
+  })
+
+  // A deleted tile leaves its rows empty in what's stored, and the grid draws what was below it higher.
+  it('count from the rows as they are drawn, without the gap a deleted tile left beside their tile', () => {
+    vi.stubGlobal('innerHeight', 1094)
+    const risen = tile('t2', { x: 36, y: 9 })
+    expect(scrolledTo([tile('t1'), risen])).toEqual(['nearest', 'min(394px, 100svh - 15rem)'])
+  })
+
+  it('leave a tile that rose into such a gap beside theirs', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+    const board = (settingsTileId: string | null) => (
+      <DashboardGrid
+        mode="edit"
+        tiles={[tile('t1'), tile('t2', { x: 36, y: 18 })]}
+        renderTile={({ id }) => id}
+        settingsTileId={settingsTileId}
+        renderSettings={() => 'Settings'}
+      />
+    )
+    const { rerender } = render(board(null))
+    expect(top('t2')).toBe(0)
+    rerender(board('t1'))
+    expect([top('t2'), top('Settings')]).toEqual([0, 18 * 18])
   })
 
   it('leave the edit bar its room too when the list of tiles opens there instead', () => {
