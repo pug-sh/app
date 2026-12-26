@@ -256,6 +256,7 @@ export const EditBar = ({
 }
 
 // Shown while the header's bar is out of view: null until that bar mounts, and with no anchor (undefined) always.
+// It sticks within its parent, so it goes above the page. In the canvas it would cover the top of the first tile.
 export const FloatingEditBar = ({ anchor, ...props }: EditBarProps & { anchor?: HTMLElement | null }) => {
   const [anchorShown, setAnchorShown] = useState(true)
   useEffect(() => {
@@ -266,7 +267,7 @@ export const FloatingEditBar = ({ anchor, ...props }: EditBarProps & { anchor?: 
   }, [anchor])
   if (anchor !== undefined && anchorShown) return null
   return (
-    <div className="sticky top-2 z-30 h-0">
+    <div className="sticky top-2 z-30 mx-page-gutter h-0">
       <div className="duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2">
         <EditBar {...props} />
       </div>

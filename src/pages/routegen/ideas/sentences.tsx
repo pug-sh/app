@@ -14,7 +14,7 @@ import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { LikeThem, whyOnlyActive } from './like-them'
-import { DAY_MS, isReturn, limitOf, obstacleTo, type Shares, sharesOf } from './verdicts'
+import { DAY_MS, isReturn, limitOf, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
 // about visits where they reach something on the same day, with its name.
@@ -198,8 +198,7 @@ export const Sentences = ({
   now = new Date(),
 }: { idea: Idea; now?: Date } & Omit<Told, 'shares'>) => {
   const { event, test } = idea
-  // Then the row and the note over all the ideas have said it.
-  if (!test || obstacleTo(idea, now)) return null
+  if (!test) return null
 
   const { verdict, comparison } = test
   const age = ageOf(test, now)
@@ -209,6 +208,7 @@ export const Sentences = ({
     </p>
   )
   if (verdict === Verdict.NEEDS_MORE_PEOPLE) {
+    // Then the row has said it, or the note over all the ideas.
     if (!comparison?.didCount) return null
     return (
       <>

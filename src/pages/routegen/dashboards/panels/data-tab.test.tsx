@@ -436,6 +436,14 @@ describe('a tile switched to a type that takes fewer events', () => {
   })
 })
 
+// Written over the view, the type's own would leave the bars of a funnel on a trend that was a number or a line.
+it("leaves a tile the view it has as a trend when it's switched to a funnel", () => {
+  const spec = renderTile({ ...tileOf(InsightType.TRENDS, 2), viewMode: DashboardTileViewMode.KPI })
+  pickType('Funnel')
+  expect(spec()?.insightType).toBe(InsightType.FUNNEL)
+  expect(spec.patches.filter(patch => 'viewMode' in patch)).toEqual([])
+})
+
 describe('a cohort metrics tile', () => {
   const { TRENDS, COHORT_METRICS } = InsightType
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
@@ -504,7 +512,6 @@ describe('a cohort metrics tile', () => {
     act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
     pickType('Lifetime value (LTV)')
     expect(spec.patches).toHaveLength(1)
-    expect(spec.patches[0].viewMode).toBe(DashboardTileViewMode.TABLE)
     expect(spec()?.insightType).toBe(COHORT_METRICS)
     expect(asks(spec.patches[0])).toEqual([
       ['signup', TOTAL, ''],
@@ -513,11 +520,10 @@ describe('a cohort metrics tile', () => {
     getDefaultStore().set(filterSchemaAtom, null)
   })
 
-  it('is written as a table, the only view it has, when a number becomes one', () => {
-    const spec = renderTile(tileIn(DashboardTileViewMode.KPI, TRENDS, [amount, signUp]))
+  it('takes the row that adds up a number as the second event of a trend', () => {
+    const spec = renderTile(tileIn(DashboardTileViewMode.LINE, TRENDS, [amount, signUp]))
     pickType('Cohort metrics')
     expect(spec.patches).toHaveLength(1)
-    expect(spec.patches[0].viewMode).toBe(DashboardTileViewMode.TABLE)
     expect(asks(spec.patches[0])).toEqual([
       ['signup', TOTAL, ''],
       ['purchase', SUM, 'amount'],
@@ -540,13 +546,6 @@ describe('a cohort metrics tile', () => {
     expect(screen.queryByRole('button', { name: 'Hide from the chart' })).toBeNull()
     expect(spec()?.formulas).toEqual([])
     expect(spec()?.events.map(({ hidden }) => hidden)).toEqual([false, false])
-  })
-
-  it("leaves a trend's table a table", () => {
-    const spec = renderTile(tileIn(DashboardTileViewMode.TABLE, TRENDS, [signUp]))
-    fireEvent.click(screen.getByText('Bots hidden'))
-    expect(spec.patches).toHaveLength(1)
-    expect(spec.patches[0].viewMode).toBeUndefined()
   })
 
   it('says who starts when, and what the visitors it can count are missing', () => {

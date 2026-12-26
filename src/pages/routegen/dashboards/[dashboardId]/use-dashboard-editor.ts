@@ -106,6 +106,7 @@ export const useDashboardEditor = ({
   const [mode, setMode] = useState<'view' | 'edit'>('view')
   const [saving, setSaving] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
+  const [pickerPresses, setPickerPresses] = useState(0)
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
@@ -688,6 +689,7 @@ export const useDashboardEditor = ({
     addBesideRef.current = selectedTileId
     setSelectedTileId(null)
     setShowPicker(true)
+    setPickerPresses(presses => presses + 1)
     setInsert(null)
   }, [selectedTileId])
 
@@ -717,6 +719,7 @@ export const useDashboardEditor = ({
     saving,
     showPicker,
     setShowPicker,
+    pickerPresses,
     autoFocusName,
     selectedTileId,
     selectedTile,

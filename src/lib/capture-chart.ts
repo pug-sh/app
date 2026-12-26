@@ -227,7 +227,8 @@ export class ExportRefused extends Error {}
 // <img>, and resolve the theme colors used to draw the surrounding card. The chart
 // itself is never re-themed.
 export const captureElementToImage = async (node: HTMLElement): Promise<CapturedChart> => {
-  if (node.querySelectorAll('*').length > MAX_CAPTURE_ELEMENTS) {
+  // What is still to be drawn is held back because the whole is over the limit.
+  if (node.querySelector('[data-not-drawn]') || node.querySelectorAll('*').length > MAX_CAPTURE_ELEMENTS) {
     throw new ExportRefused(t`This view is too detailed to export. Narrow the date range or use a coarser granularity.`)
   }
 

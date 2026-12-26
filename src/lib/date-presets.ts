@@ -5,7 +5,7 @@ import type { DatePreset, TimeRange } from '@/components/date-range-picker'
 import { formatLocal } from './intl'
 import { i18n } from './language'
 
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
 
 const MINUTE_MS = 60 * 1000

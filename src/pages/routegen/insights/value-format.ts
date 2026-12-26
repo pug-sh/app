@@ -6,7 +6,7 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber } from '@/lib/format'
-import { formatCount, formatDecimal, formatPercent, formatShort, numberFormat } from '@/lib/intl'
+import { formatCount, formatDecimal, formatPercent, formatShare, formatShort, numberFormat } from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
 // map's key, a band's hover row), 27,412 in full.
@@ -111,11 +111,8 @@ export const formatAmount = (value: number, currency: string | undefined, room: 
 export const formatTimes = (value: number, room: Room) =>
   room === 'full' || value === 0 ? plain(value) : inColumn(value, {}, 1, room)
 
-/** A share of 100. Under 1% always to a tenth, or the few who did something would read as nobody. */
-export const formatShare = (share: number, digits = 0) => {
-  if (share > 0 && share < 0.05) return `<${formatPercent(0.1, 1)}`
-  return formatPercent(share, share > 0 && share < 0.95 ? 1 : digits)
-}
+/** A share in a table's cell: whole, and to a tenth below 1%, or the few who did something would read as nobody. */
+export const shareInCell = (share: number) => (share > 0 && share < 0.95 ? formatShare(share) : formatPercent(share))
 
 // compactNumber prints anything nearer zero than 1,000 with a third decimal, so it gets only what it shortens.
 const printPlain = (value: number, room: Room) =>

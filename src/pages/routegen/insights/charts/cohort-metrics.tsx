@@ -13,14 +13,14 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Tooltip, TooltipContent } from '@/components/ui/tooltip'
 import { compactNumber } from '@/lib/format'
-import { formatCount, formatList } from '@/lib/intl'
+import { formatCount, formatList, formatShare } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { cohortMetricsColumns, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
 import { cohortMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
-import { formatAmount, formatShare, formatTimes, type Room } from '../value-format'
+import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
 import { fmtDay, formatRowDay, formatTooltipDate } from './helpers'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
@@ -316,7 +316,7 @@ export const CohortMetrics = ({
     if (measure === SUM) return formatAmount(value, currency, room)
     // Worked out from a value per person, a count has decimals that say nothing.
     if (total) return room === 'full' ? formatCount(Math.round(value)) : compactNumber(value)
-    if (measure === UNIQUE_USERS) return formatShare(value, room === 'full' ? 1 : 0)
+    if (measure === UNIQUE_USERS) return room === 'full' ? formatShare(value) : shareInCell(value)
     return formatTimes(value, room)
   }
 

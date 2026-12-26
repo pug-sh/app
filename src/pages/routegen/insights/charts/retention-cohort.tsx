@@ -4,22 +4,15 @@ import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { SeriesColor } from '@/lib/event-colors'
-import { formatCount, formatPercent } from '@/lib/intl'
-import { tsToDate } from '@/lib/timestamp'
+import { NotLoadedPrint } from '@/components/not-loaded-print'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useNearScreen } from '@/hooks/use-near-screen'
+import { getSeriesColor } from '@/lib/event-colors'
+import { formatCount, formatShare } from '@/lib/intl'
 import { cohortName } from '../helpers'
-import { fmtInZone, formatTooltipDate } from './helpers'
-
-type CohortRow = {
-  label: string
-  size: number
-  values: number[]
-}
-
-const toPercent = (value: number, ratioInput: boolean) => {
-  const percent = ratioInput ? value * 100 : value
-  return Math.max(0, Math.min(100, percent))
-}
+import { shareInCell } from '../value-format'
+import { fmtInZone } from './helpers'
+import { cohortShares, countColumns, type RetentionBucket } from './retention-buckets'
 
 // Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
 // and heat-1-ink to heat-7-ink), with each stop's ink already picked for contrast by the registry.
@@ -55,28 +48,30 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
 
 export const RetentionCohort = ({
   cohorts,
+  buckets,
   granularity,
   timeZone,
-  seriesColors,
+  held = false,
 }: {
   cohorts: RetentionCohortProto[]
+  buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
-  seriesColors: SeriesColor[]
+  // Leaves the rows out until the page has scrolled near the table.
+  held?: boolean
 }) => {
+  const { near, watch } = useNearScreen(() => !held, false)
   if (cohorts.length === 0) return null
 
-  const rawMax = Math.max(...cohorts.flatMap(c => c.points.map(p => Number(p.value) || 0)), 0)
-  const ratioInput = rawMax <= 1
-  const columnCount = Math.max(...cohorts.map(c => c.points.length), 0)
-  const rows: CohortRow[] = cohorts.map((c, i) => ({
+  const columnCount = countColumns(cohorts, buckets)
+  const drawnRows = (near ? cohorts : []).map((c, i) => ({
     label: c.cohort || cohortName(i + 1),
     size: Math.max(0, Math.round(c.cohortSize)),
-    values: c.points.map(p => toPercent(Number(p.value) || 0, ratioInput)),
+    cells: cohortShares(c, buckets),
   }))
 
   return (
-    <div className="mt-4 flex flex-col max-h-full">
+    <div ref={watch} className="mt-4 flex flex-col max-h-full">
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
       <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
@@ -116,13 +111,25 @@ export const RetentionCohort = ({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, ri) => (
+            {!near && (
+              <tr>
+                <td colSpan={columnCount + 2} data-not-drawn className="p-0 print:p-3">
+                  {/* A row is 2.75rem and a line, which the last one lacks. */}
+                  <Skeleton
+                    className="animate-none rounded-none bg-muted-foreground/8 print:hidden"
+                    style={{ height: `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)` }}
+                  />
+                  <NotLoadedPrint />
+                </td>
+              </tr>
+            )}
+            {drawnRows.map((row, ri) => (
               <tr key={ri} className="border-b last:border-b-0 border-border/50">
                 <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55">
                   <div className="inline-flex items-center gap-1.5">
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: seriesColors[ri]?.dot }}
+                      style={{ backgroundColor: getSeriesColor(row.label, ri).dot }}
                     />
                     <span>{formatCohortLabel(row.label, granularity, timeZone)}</span>
                   </div>
@@ -131,21 +138,17 @@ export const RetentionCohort = ({
                   {formatCount(row.size)}
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
-                  const value = row.values[ci]
-                  const hasValue = value !== undefined
-                  const cellDate = cohorts[ri]?.points[ci]?.time
-                  const cellDateParsed = cellDate ? tsToDate(cellDate) : null
-                  const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
+                  const cell = row.cells[ci]
                   const { label } = row
-                  const title = hasValue ? `${label} · ${dateLabel} · ${formatPercent(value, 1)}` : t`${label} · N/A`
+                  const title = cell ? `${label} · ${cell.name} · ${formatShare(cell.share)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
-                        style={hasValue ? heatStyle(value) : EMPTY_CELL_STYLE}
+                        style={cell ? heatStyle(cell.share) : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {hasValue ? formatPercent(value) : '–'}
+                        {cell ? shareInCell(cell.share) : '–'}
                       </div>
                     </td>
                   )

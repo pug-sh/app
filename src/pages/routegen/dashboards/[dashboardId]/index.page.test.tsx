@@ -1002,6 +1002,17 @@ describe('an edit to the board', () => {
   })
 })
 
+// It can only stick once the page has scrolled past where it stands: after the header, it would cover the first tile.
+it("shows its edit bar from above the header once the header's own is out of view", async () => {
+  watchScreen()
+  open('/dashboards/d1', OrgRole.MEMBER)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  for (const observer of ScreenObserver.watching) observer.report(false)
+  const [floating, inHeader] = screen.getAllByRole('button', { name: 'Save' })
+  expect(floating.compareDocumentPosition(nameField())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(inHeader.compareDocumentPosition(nameField())).toBe(Node.DOCUMENT_POSITION_PRECEDING)
+})
+
 // Edit starts over from the dashboard, so beside a kept draft it would throw the draft away.
 it('offers only Resume and Discard while a draft is kept', async () => {
   open('/dashboards/d1', OrgRole.MEMBER)

@@ -106,6 +106,14 @@ const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
 export const tileViewModeFor = (insightType: InsightType, viewMode: ViewMode) =>
   TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
 
+// The view a chart of this type is drawn in. A tile switched from trends keeps the view it had there, for when it is
+// switched back, so its `viewMode` alone doesn't say that it is a number.
+export const drawnViewMode = (insightType: InsightType | undefined, viewMode: DashboardTileViewMode | undefined) =>
+  TILE_VIEW_OF_TYPE[insightType ?? InsightType.UNSPECIFIED] ?? viewMode
+
+export const isKpiTile = ({ content, viewMode }: DashboardTile) =>
+  content.case === 'insight' && drawnViewMode(content.value.spec?.insightType, viewMode) === DashboardTileViewMode.KPI
+
 // Whether a tile's chart has notes. A trend's number, pie and table have none.
 export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) =>
   content.case === 'insight' &&

@@ -15,10 +15,11 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
+import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { getSeriesColor, type SeriesColor } from '@/lib/event-colors'
+import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
@@ -37,13 +38,14 @@ import {
   LineChart,
   PieChart,
   RetentionCohort,
+  RetentionSplits,
   SankeyChart,
   SummaryStats,
   TopKList,
 } from './charts'
+import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
-import { cohortName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
@@ -133,6 +135,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList,
   retentionLabels,
   retentionCohorts,
+  coveredRange,
   funnelSeriesData,
   isCohortMetrics = false,
   cohortMetricsLacks,
@@ -201,6 +204,8 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList: RetentionSeries[]
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
+  // The range the answer covers, whose end a retention table's columns run to.
+  coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
   isCohortMetrics?: boolean
   // What keeps cohort metrics from being asked (see cohortMetricsMissing).
@@ -306,6 +311,11 @@ export const InsightsContent = memo(function InsightsContent({
     () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
     [userFlowResult, userFlowProperty],
   )
+  // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
+  const buckets = useMemo(() => {
+    const cohorts = retentionSeriesList.flatMap(series => series.cohorts)
+    return retentionBuckets(cohorts, granularity, timeZone, coveredRange)
+  }, [retentionSeriesList, granularity, timeZone, coveredRange])
 
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
@@ -597,39 +607,24 @@ export const InsightsContent = memo(function InsightsContent({
   const renderRetentionContent = () => {
     if (retentionSeriesList.length === 0) return renderLoadingEmptyState()
     if (breakdowns.length > 0) {
-      return (
+      const splits = (
         <div className="space-y-6 mt-2">
-          {retentionSeriesList.map((series, si) => {
-            const cohortColors = series.cohorts.map((c, ci) => getSeriesColor(c.cohort || cohortName(ci + 1), ci))
-            return (
-              <div key={retentionLabels[si] ?? si}>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    {retentionLabels[si]}
-                  </span>
-                  <div className="flex-1 h-px bg-border" />
-                </div>
-                <RetentionCohort
-                  cohorts={series.cohorts}
-                  granularity={granularity}
-                  timeZone={timeZone}
-                  seriesColors={cohortColors}
-                />
-              </div>
-            )
-          })}
+          <RetentionSplits
+            seriesList={retentionSeriesList}
+            labels={retentionLabels}
+            buckets={buckets}
+            granularity={granularity}
+            timeZone={timeZone}
+          />
           {renderTruncationNotice(retentionSeriesList.length)}
         </div>
       )
+      if (compact) return <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{splits}</div>
+      return splits
     }
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
     return (
-      <RetentionCohort
-        cohorts={retentionCohorts}
-        granularity={granularity}
-        timeZone={timeZone}
-        seriesColors={seriesColors}
-      />
+      <RetentionCohort cohorts={retentionCohorts} buckets={buckets} granularity={granularity} timeZone={timeZone} />
     )
   }
 

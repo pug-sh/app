@@ -1,3 +1,4 @@
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { i18n } from '@/lib/language'
@@ -155,15 +156,31 @@ describe('how far an idea has come', () => {
 
 describe('an idea that more people would not help', () => {
   const waiting = (init: Parameters<typeof test>[1], outcome = UNTESTED.outcome) =>
-    obstacleTo(idea({ outcome, test: test(Verdict.NEEDS_MORE_PEOPLE, { arrivalCount: 0n, ...init }) }), NOW)
+    obstacleTo(idea({ outcome, test: test(Verdict.NEEDS_MORE_PEOPLE, { arrivalCount: 0n, ...init }) }))
 
   it('waits in a new project for the first ones whose second week is over', () => {
     expect(waiting({ countingStartTime: at('2026-09-12') })).toEqual({
       is: 'new',
       start: new Date('2026-09-12T12:00:00Z'),
-      answers: new Date('2026-09-26T12:00:00Z'),
+      answers: new Date('2026-09-27T12:00:00Z'),
     })
-    expect(waiting({ countingStartTime: at('2026-09-05') })).toBeUndefined()
+    expect(waiting({ countingStartTime: at('2026-09-04') })).toBeUndefined()
+  })
+
+  // A test looks at whole days, so it finds nobody yet.
+  it('still waits on the day on which the second week of the first ones ends', () => {
+    const testTime = timestampFromDate(new Date('2026-09-26T18:00:00Z'))
+    expect(waiting({ countingStartTime: at('2026-09-12'), testTime })?.is).toBe('new')
+  })
+
+  it('waits no longer than until somebody counts', () => {
+    const testTime = timestampFromDate(new Date('2026-09-27T00:30:00Z'))
+    expect(waiting({ countingStartTime: at('2026-09-12'), testTime, arrivalCount: 3n })).toBeUndefined()
+  })
+
+  // As on the server, which gives assistants the same answer.
+  it('waits where its test has no time', () => {
+    expect(waiting({ countingStartTime: at('2026-09-04'), testTime: undefined })?.is).toBe('new')
   })
 
   it('has nobody where all visitors come without cookies', () => {
@@ -178,9 +195,9 @@ describe('an idea that more people would not help', () => {
 
   it('is always about coming back, and without an answer', () => {
     expect(waiting({ cookielessCount: 900n }, SIGN_UP)).toBeUndefined()
-    expect(obstacleTo(INVITED, NOW)).toBeUndefined()
-    expect(obstacleTo(UNTESTED, NOW)).toBeUndefined()
-    expect(obstacleTo(WAITING, NOW)).toBeUndefined()
+    expect(obstacleTo(INVITED)).toBeUndefined()
+    expect(obstacleTo(UNTESTED)).toBeUndefined()
+    expect(obstacleTo(WAITING)).toBeUndefined()
   })
 })
 

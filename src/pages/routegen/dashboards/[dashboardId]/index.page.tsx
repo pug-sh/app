@@ -44,7 +44,7 @@ import {
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
 import { dashboardVersion } from '../draft-state'
-import { EditBar, SavedMark } from '../edit-bar'
+import { EditBar, FloatingEditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
@@ -423,43 +423,45 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const zoomPage = globalTimeRange && editor.mode === 'view' ? handleGlobalTimeRangeChange : undefined
 
   return (
-    <Page title={dashboard.displayName} description={dashboard.description} header={header}>
-      {missing && editor.mode === 'edit' ? (
-        <p className="mb-4 text-muted-foreground text-sm">
-          <Trans>This dashboard was deleted, so your edits can't be saved</Trans>
-        </p>
-      ) : null}
-      {readFailed ? (
-        <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
-          <Trans>Failed to load the latest version of this dashboard</Trans>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            focusableWhenDisabled
-            className="aria-disabled:opacity-50 print:hidden"
-            onClick={loadDashboard}
-          >
-            {loading ? t`Retrying…` : t`Retry`}
-          </Button>
-        </div>
-      ) : null}
-      <PageZoomContext value={zoomPage}>
-        <DashboardCanvas
-          editor={editor}
-          editBarAnchor={editBarAnchor}
-          globalTimeRange={globalTimeRange}
-          tileGranularityOverride={tileGranularityOverride}
-          globalFilters={globalFilters}
-          storedAnswers={storedAnswers}
-          deleteTarget={deleteTarget}
-          deleting={deleting}
-          onCancelDelete={() => setDeleteTarget(null)}
-          onConfirmDelete={handleConfirmDelete}
-        />
-      </PageZoomContext>
-      <NotesPrint />
-    </Page>
+    <>
+      {editor.mode === 'edit' ? <FloatingEditBar anchor={editBarAnchor} {...editBarProps} /> : null}
+      <Page title={dashboard.displayName} description={dashboard.description} header={header}>
+        {missing && editor.mode === 'edit' ? (
+          <p className="mb-4 text-muted-foreground text-sm">
+            <Trans>This dashboard was deleted, so your edits can't be saved</Trans>
+          </p>
+        ) : null}
+        {readFailed ? (
+          <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
+            <Trans>Failed to load the latest version of this dashboard</Trans>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              focusableWhenDisabled
+              className="aria-disabled:opacity-50 print:hidden"
+              onClick={loadDashboard}
+            >
+              {loading ? t`Retrying…` : t`Retry`}
+            </Button>
+          </div>
+        ) : null}
+        <PageZoomContext value={zoomPage}>
+          <DashboardCanvas
+            editor={editor}
+            globalTimeRange={globalTimeRange}
+            tileGranularityOverride={tileGranularityOverride}
+            globalFilters={globalFilters}
+            storedAnswers={storedAnswers}
+            deleteTarget={deleteTarget}
+            deleting={deleting}
+            onCancelDelete={() => setDeleteTarget(null)}
+            onConfirmDelete={handleConfirmDelete}
+          />
+        </PageZoomContext>
+        <NotesPrint />
+      </Page>
+    </>
   )
 }
 

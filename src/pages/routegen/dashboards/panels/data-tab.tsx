@@ -64,11 +64,6 @@ const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode>> = {
 
 const PINNED_VIEW_MODES = new Set(Object.values(PINNED_VIEW_MODE))
 
-// Cohort metrics are pinned to their table, and that isn't released: a trend draws one too, and would lose it at its
-// next edit.
-const viewPinnedFor = (insightType: InsightType) =>
-  insightType === InsightType.COHORT_METRICS ? DashboardTileViewMode.TABLE : PINNED_VIEW_MODE[insightType]
-
 // The rows a saved tile opens with. Those past the type's shape are dropped before the first spec, so opening such a
 // tile writes nothing either. Rows past a limit stay: the tile names the limit, and whoever opened it picks which to
 // remove.
@@ -178,7 +173,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     // Both directions, or the tile strands: Sankey and Map are each the only view their insight
     // type can take, and the only one no other insight type can render. Switching away used to
     // leave viewMode on SANKEY.
-    const pinnedViewMode = viewPinnedFor(insightType)
+    const pinnedViewMode = PINNED_VIEW_MODE[insightType]
     if (pinnedViewMode !== undefined) {
       if (tile.viewMode !== pinnedViewMode) patch.viewMode = pinnedViewMode
     } else if (PINNED_VIEW_MODES.has(tile.viewMode)) {

@@ -11,6 +11,7 @@ import {
   DashboardTileViewMode,
   TileHeaderSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
@@ -22,9 +23,10 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
-import { activeProjectAtom } from '@/data/workspace.atoms'
+import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
 import { fmtDateRange } from '@/lib/date-presets'
+import { readGivenEvent } from '@/lib/goal-link'
 import { keepFading } from '@/test/note-charts'
 import { ScreenObserver, watchScreen } from '@/test/on-screen'
 import { wearTheme } from '@/test/wear-theme'
@@ -100,12 +102,12 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-const trend = (viewMode: DashboardTileViewMode) =>
+const trend = (viewMode: DashboardTileViewMode, insightType = InsightType.TRENDS) =>
   create(DashboardTileSchema, {
     id: 't1',
     displayName: 'Visitors',
     viewMode,
-    content: { case: 'insight', value: { spec: { insightType: InsightType.TRENDS } } },
+    content: { case: 'insight', value: { spec: { insightType } } },
   })
 
 const from = (country: string) => createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
@@ -162,10 +164,10 @@ it('the menu of a tile that draws no notes has nothing for them', async () => {
 
 // As on the Overview: a heading to a screen reader and a label to the eye, so a theme's title font is for its figure.
 it("a KPI's name stays in the text font, where a chart's is a title", () => {
-  const nameOf = (viewMode: DashboardTileViewMode) => {
+  const nameOf = (viewMode: DashboardTileViewMode, insightType?: InsightType) => {
     const { unmount } = render(
       <Provider store={createStore()}>
-        <DashboardTileBody tile={trend(viewMode)} />
+        <DashboardTileBody tile={trend(viewMode, insightType)} />
       </Provider>,
     )
     const classes = [...screen.getByRole('heading', { name: 'Visitors' }).classList]
@@ -174,6 +176,7 @@ it("a KPI's name stays in the text font, where a chart's is a title", () => {
   }
   expect(nameOf(DashboardTileViewMode.KPI)).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
   expect(nameOf(DashboardTileViewMode.LINE).filter(name => name.startsWith('font-'))).toEqual([])
+  expect(nameOf(DashboardTileViewMode.KPI, InsightType.FUNNEL)).toEqual(nameOf(DashboardTileViewMode.LINE))
 })
 
 it('thins the strip of its own colour in a theme of hairlines, and in no other', () => {
@@ -421,6 +424,53 @@ it("says on paper that a tile the page hasn't scrolled near holds nothing yet", 
   observer.report(true)
   expect(line.isConnected).toBe(false)
   expect([chart?.isConnected, chart?.classList.contains('print:hidden')]).toEqual([true, false])
+})
+
+describe('Test this in the menu of a tile', () => {
+  const inOrg = (role: OrgRole) => {
+    const store = createStore()
+    store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+    return store
+  }
+  const openMenuOf = async (
+    more: Parameters<typeof signups>[1] = {},
+    { role = OrgRole.MEMBER, ...board }: { role?: OrgRole } & Partial<ComponentProps<typeof DashboardTileBody>> = {},
+  ) => {
+    render(
+      <Provider store={inOrg(role)}>
+        <DashboardTileBody tile={signups(DashboardTileViewMode.LINE, more)} onEdit={() => {}} {...board} />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    await screen.findByRole('menu')
+  }
+
+  it("opens the sentence of a new idea with the tile's event in it, as the board filters it", async () => {
+    await openMenuOf({}, { globalFilters: [from('IN')] })
+    expect(items().slice(0, 4)).toEqual(['Open in Insights', 'See events', 'See people', 'Test this'])
+
+    const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'Test this' })
+    const { pathname, search, hash } = new URL(link.href)
+
+    expect(pathname + search).toBe('/p/p1/ideas')
+    expect(readGivenEvent(hash)).toMatchObject({
+      kind: 'signup',
+      filters: [{ property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }],
+    })
+    fireEvent.click(link)
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'dashboard.test_event', featureName: 'Test an event' }]])
+  })
+
+  it.each<[string, Parameters<typeof openMenuOf>]>([
+    ['for a tile of several events', [{ events: [{ event: { kind: 'signup' } }, { event: { kind: 'login' } }] }]],
+    ['for a viewer, who can write none', [{}, { role: OrgRole.VIEWER }]],
+    ['while the board is edited', [{}, { editing: true, onDuplicate: () => {} }]],
+  ])('is not there %s', async (_, args) => {
+    await openMenuOf(...args)
+    expect(items()).toContain('Open in Insights')
+    expect(items()).not.toContain('Test this')
+  })
 })
 
 // A touch screen has no hover to show them, and paper no use for them.

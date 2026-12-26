@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import HoverSwap from '@/components/hover-swap'
 import { useRelativeTime } from '@/hooks/use-relative-time'
 import { formatDateTime } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
 import { type AnswerAge, isOld } from './stored-answers'
 
 // An old answer says so while a newer one loads, and keeps its age in view if none arrives. A recent one shows its
@@ -25,19 +26,27 @@ export const TileAnswerAge = ({ age, editing }: { age: AnswerAge; editing?: bool
   )
 }
 
-export const AnswerTime = ({ computedAt }: { computedAt: Date }) => {
+export const AnswerTime = ({ computedAt, className }: { computedAt: Date; className?: string }) => {
   const relative = useRelativeTime(computedAt)
   return (
-    <span className="text-xs text-muted-foreground">
+    <span className={cn('text-xs text-muted-foreground', className)}>
       <HoverSwap primary={t`Updated ${relative}`} secondary={formatDateTime(computedAt)} />
     </span>
   )
 }
 
-// The oldest answer on the board, comparisons included: how far behind the tiles reached so far can be.
-export const BoardAnswerTime = ({ times }: { times: Atom<ReadonlyMap<string, number>> }) => {
+// The oldest answer on the board, comparisons included: how far behind the tiles reached so far can be. Before the first
+// one it only keeps its room, so the buttons beside it stay where they are when it comes.
+export const BoardAnswerTime = ({
+  times,
+  hasCharts,
+}: {
+  times: Atom<ReadonlyMap<string, number>>
+  hasCharts: boolean
+}) => {
   const shown = useAtomValue(times)
   const oldest = shown.size > 0 ? Math.min(...shown.values()) : undefined
-  const computedAt = useMemo(() => (oldest === undefined ? undefined : new Date(oldest)), [oldest])
-  return computedAt ? <AnswerTime computedAt={computedAt} /> : null
+  const computedAt = useMemo(() => new Date(oldest ?? Date.now()), [oldest])
+  if (oldest === undefined && !hasCharts) return null
+  return <AnswerTime computedAt={computedAt} className={oldest === undefined ? 'invisible' : undefined} />
 }

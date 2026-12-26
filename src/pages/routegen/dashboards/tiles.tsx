@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -34,6 +34,7 @@ import { renderMarkdownHTML } from '@/lib/markdown'
 import { readNoteParam } from '@/lib/note-link'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
+import { TestItem } from '../ideas/test-item'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
@@ -46,7 +47,7 @@ import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { TileLinkItems } from './tile-links'
-import { tileDrawsNotes } from './tile-settings'
+import { isKpiTile, tileDrawsNotes } from './tile-settings'
 import { unsavableTile } from './upsert-dashboard'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
@@ -76,7 +77,7 @@ export const TileShell = ({
   const accent = tile.header?.accentColor ?? ''
   const icon = tile.header?.icon ?? ''
   const borderless = tile.header?.borderless === true
-  const isKpi = tile.viewMode === DashboardTileViewMode.KPI
+  const isKpi = isKpiTile(tile)
   const { line } = useAtomValue(themeStyleAtom)
 
   let header: ReactNode = null
@@ -279,7 +280,13 @@ const DashboardTileLinks = ({
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
   const links = tileLinks(spec, { range, granularity, timeZone })
-  return <TileLinkItems links={editing ? { insights: links.insights } : links} place="dashboard" />
+  if (editing) return <TileLinkItems links={{ insights: links.insights }} place="dashboard" />
+  return (
+    <>
+      <TileLinkItems links={links} place="dashboard" />
+      <TestItem spec={spec} place="dashboard" />
+    </>
+  )
 }
 
 // The menu's keys move between its items and find one by its first letters, so they stay out of the list's search. Esc

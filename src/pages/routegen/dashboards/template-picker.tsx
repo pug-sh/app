@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type LucideIcon, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
 import { nameComma } from '@/lib/intl'
@@ -13,6 +13,7 @@ import { TileSectionHeader } from './editor-shared'
 import { TEMPLATE_GROUPS, type TemplateContext, TILE_TEMPLATES, type TileTemplate } from './templates'
 
 type InlineTemplatePickerProps = {
+  ref?: Ref<HTMLDivElement>
   onSelect: (template: TileTemplate) => void
   // Resolved project context, used to hide templates that aren't applicable
   // (e.g. Revenue when the project has no monetization event).
@@ -103,9 +104,10 @@ export const DashboardTemplatePicker = ({
 // Inline add-tile picker: renders the tile templates as a grid of light bordered
 // option tiles directly in the canvas flow (no popover). Grouped under the shared
 // section-divider headers to match the rest of the editor.
-export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: InlineTemplatePickerProps) => {
+export const InlineTemplatePicker = ({ ref, onSelect, onCancel, context, hint }: InlineTemplatePickerProps) => {
   return (
-    <div className="rounded-lg border border-border/60 p-4">
+    // Scrolled to, it stops below the floating edit bar.
+    <div ref={ref} className="scroll-mt-40 rounded-lg border border-border/60 p-4 md:scroll-mt-20">
       <div className="mb-3">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium text-sm">

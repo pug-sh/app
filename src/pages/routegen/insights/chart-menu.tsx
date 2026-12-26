@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { chartEvent, partLinks } from '@/lib/insights-link'
 import { SeeEventsItem, SeePeopleItem } from '../dashboards/tile-links'
 import { countGoalLink, useGoalLink } from '../goals/use-goal-link'
+import { TestItem } from '../ideas/test-item'
 import { countSeeEvents, countSeePeople } from './charts/part-links'
 
 // To the chart's one event as a goal. The menu draws this as it opens, so only then are the goals asked for, and nobody
@@ -50,6 +51,7 @@ export const ChartMenu = ({
             {events ? <SeeEventsItem to={events} onClick={() => countSeeEvents('chart')} /> : null}
             {people ? <SeePeopleItem to={people} onClick={() => countSeePeople('chart')} /> : null}
             <GoalItem spec={spec} />
+            <TestItem spec={spec} place="insights" />
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

@@ -114,19 +114,31 @@ const renderEditor = (store = createStore()) => {
   })
 }
 
-const Editor = () => (
-  <DashboardCanvas
-    editor={useDashboardEditor({ dashboardId: dashboard.id, dashboard, setDashboard: vi.fn() })}
-    globalTimeRange={undefined}
-    tileGranularityOverride={undefined}
-    globalFilters={[]}
-    storedAnswers={{ refreshes: 0, report: vi.fn(), refreshed: () => ({ range: undefined, granularity: undefined }) }}
-    deleteTarget={null}
-    deleting={false}
-    onCancelDelete={vi.fn()}
-    onConfirmDelete={vi.fn()}
-  />
-)
+const Editor = () => {
+  const editor = useDashboardEditor({ dashboardId: dashboard.id, dashboard, setDashboard: vi.fn() })
+  return (
+    <>
+      <button type="button" onClick={editor.handleSave}>
+        Save
+      </button>
+      <DashboardCanvas
+        editor={editor}
+        globalTimeRange={undefined}
+        tileGranularityOverride={undefined}
+        globalFilters={[]}
+        storedAnswers={{
+          refreshes: 0,
+          report: vi.fn(),
+          refreshed: () => ({ range: undefined, granularity: undefined }),
+        }}
+        deleteTarget={null}
+        deleting={false}
+        onCancelDelete={vi.fn()}
+        onConfirmDelete={vi.fn()}
+      />
+    </>
+  )
+}
 
 // Edit the Purchases tile's measure the way its data tab does, then leave it for the other tile.
 const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: InsightQuerySpec) => {

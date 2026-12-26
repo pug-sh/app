@@ -5,7 +5,7 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { speak } from '@/test/speak'
-import { formatAmount, formatShare, formatTimes, formatValue, formatValues, tileValueFormat } from './value-format'
+import { formatAmount, formatTimes, formatValue, formatValues, shareInCell, tileValueFormat } from './value-format'
 
 describe('formatValue', () => {
   it.each([
@@ -329,18 +329,16 @@ describe('formatTimes', () => {
   })
 })
 
-// The rule of Retention's cells.
-describe('formatShare', () => {
+describe('shareInCell', () => {
   it.each([
-    [100, '100%', '100.0%'],
-    [7.26, '7%', '7.3%'],
-    [0.96, '1%', '1.0%'],
-    [0.94, '0.9%', '0.9%'],
-    [0.05, '0.1%', '0.1%'],
-    [0.03, '<0.1%', '<0.1%'],
-    [0, '0%', '0.0%'],
-  ])('prints %s so that a few never read as nobody', (share, whole, tenths) => {
-    expect(formatShare(share)).toBe(whole)
-    expect(formatShare(share, 1)).toBe(tenths)
+    [100, '100%'],
+    [7.26, '7%'],
+    [0.96, '1%'],
+    [0.94, '0.9%'],
+    [0.05, '0.1%'],
+    [0.03, '<0.1%'],
+    [0, '0%'],
+  ])('prints %s so that a few never read as nobody', (share, text) => {
+    expect(shareInCell(share)).toBe(text)
   })
 })

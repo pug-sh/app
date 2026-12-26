@@ -18,7 +18,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } from '@/lib/event-colors'
+import { fadedSeriesColor, getIndexedColor, type SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis } from '../insights/analysis'
 import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
@@ -30,7 +30,6 @@ import {
   alignComparisonValues,
   bandOver,
   breakdownLabel,
-  cohortName,
   disambiguateLabels,
   emptyReadsAsZero,
   seriesName,
@@ -44,7 +43,7 @@ import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
 import { specHasNoSubject } from './query'
-import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
+import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
 const noop = () => {}
 
@@ -124,10 +123,11 @@ export const InsightTileView = ({
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
   fillRange?: TimeRange
-  // The range the answer covers. An average counts its empty buckets, which the axis can leave out.
+  // The range the answer covers. An average counts its empty buckets, which the axis can leave out, and a retention
+  // table's columns run to its end.
   coveredRange?: TimeRange
 }) => {
-  const resolvedViewMode = tile?.viewMode ?? viewMode
+  const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)
   const effectiveViewMode = useMemo(() => dashboardTileViewModeToViewMode(resolvedViewMode), [resolvedViewMode])
 
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -197,21 +197,14 @@ export const InsightTileView = ({
   const mapIncompleteReason = isMap ? mapSpecIncompleteReason(spec) : null
   const userFlowIncompleteReason = isUserFlow ? userFlowSpecIncompleteReason(spec) : null
   const seriesNames = useMemo(() => {
-    if (result.case === 'retention') {
-      return retentionCohorts.map((cohort, index) => cohort.cohort || cohortName(index + 1))
-    }
-
     if (seriesLabel && drawing.names.length === 1) return [seriesLabel]
     return drawing.names
-  }, [result.case, retentionCohorts, drawing, seriesLabel])
+  }, [drawing, seriesLabel])
   const seriesColors = useMemo(() => {
     // A caller's seriesColor wins on a lone series; otherwise see drawTrends.
-    if (result.case === 'trends') {
-      if (seriesColor && drawing.colors.length === 1) return [seriesColor]
-      return drawing.colors
-    }
-    return seriesNames.map((name, index) => getSeriesColor(name, index))
-  }, [result.case, drawing, seriesNames, themeRevision, seriesColor])
+    if (seriesColor && drawing.colors.length === 1) return [seriesColor]
+    return drawing.colors
+  }, [drawing, seriesColor])
   // The prior window as a dashed reference series, in a receded shade of the live one's color.
   // Single-series only: a dashed twin per split doubles a breakdown's lines with no way to tell
   // which pairs with which, and the two windows' splits need not match.
@@ -270,10 +263,8 @@ export const InsightTileView = ({
 
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
-  // undefined and KpiTile degrades to a no-delta sparkline. Top-k results are not
-  // series-shaped, so they always render through the ranked list regardless of view mode, and
-  // neither a map nor cohort metrics are series-shaped either.
-  if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap && !isCohortMetrics) {
+  // undefined and KpiTile degrades to a no-delta sparkline.
+  if (tile && resolvedViewMode === DashboardTileViewMode.KPI) {
     return (
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
@@ -347,6 +338,7 @@ export const InsightTileView = ({
         retentionSeriesList={retentionSeriesList}
         retentionLabels={retentionLabels}
         retentionCohorts={retentionCohorts}
+        coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
         isCohortMetrics={isCohortMetrics}
         cohortMetricsLacks={cohortMetricsMissing(spec)}

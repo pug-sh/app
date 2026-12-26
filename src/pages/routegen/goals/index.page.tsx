@@ -15,7 +15,7 @@ import NoProject from '@/components/no-project'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { dropGoalEvent, readGoalEvent } from '@/lib/goal-link'
+import { dropGivenEvent, readGivenEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
@@ -85,7 +85,7 @@ interface NewGoal {
 }
 
 const givenGoal = (): NewGoal | null => {
-  const event = readGoalEvent()
+  const event = readGivenEvent()
   return event ? { event } : null
 }
 
@@ -104,7 +104,7 @@ const ProjectGoals = () => {
     void load()
     void loadIdeas()
   }, [load, loadIdeas])
-  useEffect(dropGoalEvent, [])
+  useEffect(dropGivenEvent, [])
   // What the project sends decides how New goal opens, so that is read before anyone presses it.
   useEffect(() => {
     if (canAdd) void readEvents()

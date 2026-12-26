@@ -5,6 +5,7 @@ import { Lightbulb, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
+import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { useCan } from '@/auth/can'
 import Page from '@/components/layout/page'
@@ -15,9 +16,10 @@ import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { dropGivenEvent, readGivenEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
-import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
+import { ensureFilterSchemaAtom, projectEventsAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
 import { IdeaForm } from './idea-form'
 import { Columns, Section } from './idea-section'
@@ -55,6 +57,16 @@ const NoIdeas = ({ canWrite }: { canWrite: boolean }) => (
   </div>
 )
 
+// The sentence of a new idea, with the event that a chart or a listed event led here with.
+interface NewIdea {
+  event?: EventFilter
+}
+
+const givenIdea = (): NewIdea | null => {
+  const event = readGivenEvent()
+  return event ? { event } : null
+}
+
 const rowIn = (list: HTMLElement | null, id: string) =>
   [...(list?.querySelectorAll('tbody') ?? [])].find(({ dataset }) => dataset.idea === id)
 
@@ -64,12 +76,16 @@ const ProjectIdeas = () => {
   const load = useSetAtom(loadIdeasAtom)
   const loadGoals = useSetAtom(loadGoalNamesAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
+  const events = useAtomValue(projectEventsAtom)
   const canWrite = useCan()('create', 'idea')
   const openRows = readOpenRows(useSearch())
   // Whether both have answered or failed. The goals name what the ideas are about, so the ideas wait for them.
   const [settled, setSettled] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [writing, setWriting] = useState(false)
+  const [started, setStarted] = useState(givenIdea)
+  const writing = canWrite ? started : null
+  // Stays true while a picker asks for them again after a failure, or the form would close under someone's hands.
+  const [knewEvents, setKnewEvents] = useState(false)
   // The ones written since the page was opened, which stay on top until it is opened again.
   const [fresh, setFresh] = useState<string[]>([])
   const newIdea = useRef<HTMLButtonElement>(null)
@@ -78,10 +94,14 @@ const ProjectIdeas = () => {
   useEffect(() => {
     void Promise.all([load(), loadGoals()]).then(() => setSettled(true))
   }, [load, loadGoals])
+  useEffect(dropGivenEvent, [])
   // What the project sends decides how New idea opens, so that is read before anyone presses it.
   useEffect(() => {
     if (canWrite) void readEvents()
   }, [canWrite, readEvents])
+  useEffect(() => {
+    if (events) setKnewEvents(true)
+  }, [events])
 
   const retry = async () => {
     setRetrying(true)
@@ -92,21 +112,23 @@ const ProjectIdeas = () => {
   }
 
   const closeForm = () => {
-    flushSync(() => setWriting(false))
+    flushSync(() => setStarted(null))
     newIdea.current?.focus()
   }
 
   // On to its row, which can also be one the project had already.
   const goToRow = ({ id }: Idea) => {
     flushSync(() => {
-      setWriting(false)
+      setStarted(null)
       setFresh(ids => [...ids.filter(each => each !== id), id])
     })
     rowIn(list.current, id)?.querySelector('button')?.focus()
   }
 
   const now = new Date()
-  const ideas = goals || settled ? (found?.ideas ?? null) : null
+  // A form that the address opens would push the ideas down if it came after them.
+  const waitsForEvents = !!writing?.event && !events && !knewEvents
+  const ideas = (goals || settled) && !waitsForEvents ? (found?.ideas ?? null) : null
   const nightly = isRecent(found?.nightlyTest, now)
   const isMissing = !!found && !found.available
 
@@ -128,8 +150,8 @@ const ProjectIdeas = () => {
             ref={newIdea}
             variant="outline"
             size="sm"
-            onClick={() => setWriting(true)}
-            disabled={!ideas || writing}
+            onClick={() => setStarted({})}
+            disabled={!ideas || !!writing}
             className="print:hidden"
           >
             <Plus />
@@ -151,7 +173,7 @@ const ProjectIdeas = () => {
         {ideas && (
           <>
             <TopNotes ideas={ideas} nightly={nightly} now={now} />
-            {writing && <IdeaForm goals={goals ?? []} onClose={closeForm} onWritten={goToRow} />}
+            {writing && <IdeaForm start={writing.event} goals={goals ?? []} onClose={closeForm} onWritten={goToRow} />}
             {ideas.length === 0 && !writing && <NoIdeas canWrite={canWrite} />}
             <div className="space-y-10">
               {sectionsOf(ideas, goals ?? []).map(section => (
