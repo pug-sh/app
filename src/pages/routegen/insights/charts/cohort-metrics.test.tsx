@@ -280,6 +280,18 @@ describe('the table', () => {
       expect(leftOut(UPRIGHT)[0]).toHaveLength(beside + 1)
     })
 
+    it('goes by rem, as its texts do', () => {
+      const { unmount } = draw(rising(20))
+      const heads = headsLeftOut(UPRIGHT)
+      unmount()
+      document.documentElement.style.fontSize = '20px'
+      onTestFinished(() => {
+        document.documentElement.style.fontSize = ''
+      })
+      draw(rising(20))
+      expect(headsLeftOut(UPRIGHT)).toBe(heads)
+    })
+
     // In a narrow tile the number of people stands under the name, and leaves its room to two more values.
     it.each([
       [518, '+2 +3 +4 +5 +6 +14 +21 +45 +60'],
