@@ -823,8 +823,9 @@ const Insights = () => {
       </div>
 
       {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
-          object, so it sits on the card surface rather than flush on the canvas. */}
-      <div className={cn('relative rounded-lg p-4', TILE_SURFACE)}>
+          object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
+          box's width. */}
+      <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
         {loading && !pending && (
           <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
         )}
