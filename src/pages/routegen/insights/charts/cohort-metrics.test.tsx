@@ -202,7 +202,7 @@ describe('the table', () => {
     const template = () => screen.getByRole('table').style.getPropertyValue('--paper-columns')
     // How wide the browser makes each column in a box of so many px, at the least. A space outside of all brackets is
     // where the next one starts.
-    const widthsIn = (box: number): number[] => {
+    const widthsIn = (box: number, rem = 16): number[] => {
       let depth = 0
       const columns = [...template()].map(sign => {
         depth += Number(sign === '(') - Number(sign === ')')
@@ -211,7 +211,7 @@ describe('the table', () => {
       const sums = columns
         .join('')
         .replaceAll('100%', `${box}`)
-        .replace(/([\d.]+)rem/g, '($1*16)')
+        .replace(/([\d.]+)rem/g, `($1*${rem})`)
         .replaceAll('px', '')
       const clamp = (least: number, wanted: number, most: number) => Math.max(least, Math.min(wanted, most))
       return new Function('clamp', 'minmax', `return [${sums}]`)(clamp, (least: number) => least)
@@ -254,6 +254,12 @@ describe('the table', () => {
       draw(result, { spec })
       expect(widthsIn(UPRIGHT)).toHaveLength(read()[0].length)
       expect(read()[1]).toHaveLength(read()[0].length)
+      for (const row of screen.getAllByRole('row')) {
+        expect(row.classList).toContain('print:grid-cols-(--paper-columns)')
+        // A cell that goes on the screen has to stay here, or those after it would move up into its width.
+        const goes = [...row.children].filter(cell => /(^| )(@\S+:)?hidden( |$)/.test(cell.className))
+        expect(goes.map(cell => cell.classList.contains('print:block'))).toEqual([true])
+      }
     })
 
     // "27 mil" for 27K.
@@ -290,16 +296,17 @@ describe('the table', () => {
       expect(leftOut(UPRIGHT)).toHaveLength(beside + 1)
     })
 
-    it('goes by rem, as its texts do', () => {
+    it('grows with the font size of the browser, as its texts do', () => {
       const { unmount } = draw(rising(20))
-      const columns = template()
+      const widths = widthsIn(UPRIGHT)
       unmount()
       document.documentElement.style.fontSize = '20px'
       onTestFinished(() => {
         document.documentElement.style.fontSize = ''
       })
       draw(rising(20))
-      expect(template()).toBe(columns)
+      const larger = widthsIn(UPRIGHT * 1.25, 20)
+      expect(larger.map(width => (width / 1.25).toFixed(3))).toEqual(widths.map(width => width.toFixed(3)))
     })
 
     // In a narrow tile the number of people stands under the name, and leaves its room to two more values.
