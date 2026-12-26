@@ -93,7 +93,6 @@ import { useFormulas, writtenFormulas } from './formula-state'
 import {
   breakdownLabel,
   canShareInsight,
-  cohortName,
   disambiguateLabels,
   eventRowColors,
   resultFor,
@@ -472,6 +471,7 @@ const Insights = () => {
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
   const pending = asks && !error && resultSpec?.insightType !== insightType
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
+  const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
     if (result.case !== 'trends') return EMPTY_ARRAY
     return sortTrendSeries(result.value.series, resultKinds)
@@ -540,19 +540,6 @@ const Insights = () => {
     () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1)))),
     [retentionSeriesList],
   )
-
-  const seriesNames = useMemo(() => {
-    if (result.case === 'retention') {
-      return retentionCohorts.map((c, i) => c.cohort || cohortName(i + 1))
-    }
-
-    return drawing.names
-  }, [result.case, retentionCohorts, drawing])
-
-  const seriesColors = useMemo(() => {
-    if (result.case === 'trends') return drawing.colors
-    return seriesNames.map((name, i) => getSeriesColor(name, i))
-  }, [result.case, drawing, seriesNames, themeRevision])
 
   const seriesAggregations = result.case === 'trends' ? drawing.aggregations : EMPTY_ARRAY
   const eventFilterColors = useMemo(
@@ -854,19 +841,20 @@ const Insights = () => {
                 chartData={drawing.chartData}
                 points={drawing.points}
                 analysis={analysis}
-                seriesNames={seriesNames}
-                seriesColors={seriesColors}
+                seriesNames={drawing.names}
+                seriesColors={drawing.colors}
                 seriesParts={drawing.parts}
                 seriesAggregations={seriesAggregations}
                 seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
                 recorded={result.case === 'trends' ? drawing.recorded : undefined}
                 viewMode={viewMode}
                 granularity={resultGranularity}
-                breakdowns={breakdowns}
+                breakdowns={resultBreakdowns}
                 breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
                 retentionSeriesList={retentionSeriesList}
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}
+                coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
                 userFlowResult={userFlowResult}
                 userFlowProperty={userFlowNodeProperty(userFlowConfig)}

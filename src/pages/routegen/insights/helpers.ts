@@ -370,7 +370,7 @@ const bucketStart = (ms: number, granularity: Granularity, timeZone: string) =>
 
 // A gap stops at the bucket its next one floors to: before bucketExpr's DateTime cast, a week east of the server
 // came back at the server's midnight. Only fillers come from the stepper, so its drift can't move a real bar.
-const fillBucketGrid = (instants: number[], granularity: Granularity, timeZone: string, end: number) => {
+export const fillBucketGrid = (instants: number[], granularity: Granularity, timeZone: string, end: number) => {
   const grid = [instants[0]]
   const fillBefore = (limit: number) => {
     let next = nextZoneBucket(new Date(grid[grid.length - 1]), granularity, timeZone)?.getTime()

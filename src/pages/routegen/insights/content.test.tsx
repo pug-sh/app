@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -541,6 +542,33 @@ describe('InsightsContent reporting zone', () => {
       )
       expect(container.textContent).toContain('Nov 12')
     })
+  })
+
+  it('draws a table for each value of a retention split, under its name and on the days of them all', () => {
+    const day = (d: number) => new Date(Date.UTC(2026, 10, d))
+    const cohort = (d: number, ...back: [number, number][]) => ({
+      cohort: day(d).toISOString(),
+      cohortSize: 10,
+      points: back.map(([on, value]) => ({ time: timestampFromDate(day(on)), value })),
+    })
+    const series = [[cohort(13, [13, 100])], [cohort(11, [11, 100], [13, 40])]]
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        granularity={Granularity.DAY}
+        timeZone="UTC"
+        breakdowns={['$browser']}
+        retentionLabels={['Chrome', 'Safari']}
+        retentionSeriesList={series.map(cohorts => create(RetentionSeriesSchema, { cohorts }))}
+        coveredRange={{ from: day(11), to: day(15) }}
+        chartData={[]}
+      />,
+    )
+    const read = [...container.querySelectorAll('[translate=no], tbody [title]')].map(element => element.textContent)
+    expect(read).toEqual(['Chrome', '100%', '0%', 'Safari', '100%', '0%', '40%', '0%'])
   })
 
   // A cohort is the instant its first day starts, so read in a western viewer's zone it names the day before.

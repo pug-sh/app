@@ -12,6 +12,7 @@ import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardTileViewMode,
+  type RenderedTile,
   RenderedTileSchema,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -217,22 +218,25 @@ it('fills a count out to the range the viewer picked', async () => {
   await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
 })
 
+const overLastWeek = (rendered: RenderedTile) =>
+  create(SharedDashboardsServiceQueryResponseSchema, {
+    dashboard: {
+      id: 'traffic',
+      displayName: 'Traffic',
+      defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
+      defaultGranularity: Granularity.DAY,
+      tiles: [rendered],
+    },
+    reportingTimezone: 'Asia/Kolkata',
+  })
+
 const averagedResponse = () => {
   const averaged = clone(RenderedTileSchema, tile)
   if (averaged.tile) {
     averaged.tile.viewMode = DashboardTileViewMode.TABLE
     averaged.tile.visualization = create(VisualizationOptionsSchema, { rollingWindow: 7 })
   }
-  return create(SharedDashboardsServiceQueryResponseSchema, {
-    dashboard: {
-      id: 'traffic',
-      displayName: 'Traffic',
-      defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
-      defaultGranularity: Granularity.DAY,
-      tiles: [averaged],
-    },
-    reportingTimezone: 'Asia/Kolkata',
-  })
+  return overLastWeek(averaged)
 }
 const cells = () => screen.getAllByRole('cell').map(cell => cell.textContent)
 
@@ -256,6 +260,27 @@ it('averages a stored answer over the saved range as it stood when the answer wa
   await act(async () => mount())
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(cells()).toEqual(['Nov 11', '0.80', 'Nov 12', '2.00']))
+})
+
+// It was made on the evening of the 13th, so whether anyone came back that day isn't known yet, and the 14th is past it.
+it('has a retention column for each day up to when a stored answer was made', async () => {
+  onNov14()
+  const cohort = timestampDate(istDay(11)).toISOString()
+  const series = [{ cohorts: [{ cohort, cohortSize: 10, points: [{ time: istDay(11), value: 100 }] }] }]
+  const spec = { insightType: InsightType.RETENTION, events: [{ event: { kind: 'page_view' } }] }
+  const stored = create(RenderedTileSchema, {
+    tile: { id: 'back', displayName: 'Coming back', content: { case: 'insight', value: { spec } } },
+    outcome: {
+      case: 'result',
+      value: {
+        result: { case: 'retention', value: { series } },
+        computedAt: timestampFromDate(new Date(Date.now() - 20 * 3_600_000)),
+      },
+    },
+  })
+  query.mockResolvedValueOnce(overLastWeek(stored)).mockImplementation(() => new Promise(() => {}))
+  await act(async () => mount())
+  await waitFor(() => expect(cells()).toEqual(['Nov 11, 2026', '10', '100%', '0%', '–']))
 })
 
 // The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile

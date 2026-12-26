@@ -11,8 +11,8 @@ const scrollerOf = (element: HTMLElement) => {
 }
 
 // Whether the page has come within 300px of the element that takes `watch` as its ref. Once it has, it stays true, and it
-// is true from the first where `needed` says so.
-export const useNearScreen = (needed = () => false) => {
+// is true from the first where `needed` says so. `controls` is whether what waits for it has any.
+export const useNearScreen = (needed = () => false, controls = true) => {
   const [near, setNear] = useState(needed)
   const isMobile = useIsMobile()
   const watch = useCallback(
@@ -27,7 +27,7 @@ export const useNearScreen = (needed = () => false) => {
       observer.observe(element)
       // Tab only stops at controls that exist, so it would pass over what isn't built.
       const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Tab') setNear(true)
+        if (controls && event.key === 'Tab') setNear(true)
       }
       document.addEventListener('keydown', onKeyDown)
       return () => {
@@ -35,7 +35,7 @@ export const useNearScreen = (needed = () => false) => {
         document.removeEventListener('keydown', onKeyDown)
       }
     },
-    [isMobile],
+    [isMobile, controls],
   )
   return { near, watch: near ? undefined : watch }
 }

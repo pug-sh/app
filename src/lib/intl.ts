@@ -47,6 +47,10 @@ export const formatPercent = (share: number, digits = 0) => {
   return numberFormat({ style: 'percent', ...options }).format(rounded)
 }
 
+/** Writes a share of a hundred to a tenth. Only nothing at all reads 0: the smallest is `<0.1%`. */
+export const formatShare = (share: number) =>
+  share > 0 && share < 0.05 ? `<${formatPercent(0.1, 1)}` : formatPercent(share, 1)
+
 /** Writes a length of time in one unit: `8 hours`. */
 export const formatSpan = (count: number, unit: string) =>
   numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
