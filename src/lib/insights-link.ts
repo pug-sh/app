@@ -227,6 +227,20 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
 // Whether a chart follows people from event to event, so that no list of events or people is what it counts.
 const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
 
+// The drawn row whose measure each person gets a number by. None where the rows measure the event in several ways: of an
+// amount over a count, neither is what the chart shows. A row of unique users counts the people themselves, so it leaves
+// their number to the rest.
+const measuredRow = (spec: InsightQuerySpec) => {
+  const rows = drawnRows(spec)
+  const rest = rows.filter(({ aggregation }) => aggregation !== AggregationType.UNIQUE_USERS)
+  const [row, ...others] = rest.length > 0 ? rest : rows
+  const isShared = others.every(
+    ({ aggregation, aggregationProperty }) =>
+      aggregation === row.aggregation && aggregationProperty === row.aggregationProperty,
+  )
+  return isShared ? row : undefined
+}
+
 // The Profiles page with everybody who did a tile's one event, over a range that starts where the tile's first bucket
 // does. Each comes with the tile's own measure where people can have one, or else with how often they did it. None for a
 // chart that follows people from event to event, or counts several.
@@ -242,7 +256,7 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   // Only bots have these.
   if (readsBotOnlyData([subject.kind], filters)) return undefined
 
-  const [row] = drawnRows(spec)
+  const row = measuredRow(spec)
   const { metric, metricProperty } = topK ??
     map ?? { metric: row?.aggregation, metricProperty: row?.aggregationProperty }
   const entry = createEntry(subject.kind, { filters, aggregation: metric, aggregationProperty: metricProperty })

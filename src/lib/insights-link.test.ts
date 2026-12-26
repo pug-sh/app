@@ -575,6 +575,41 @@ describe('tileLinks', () => {
       })
     })
 
+    const sumOfAmount = { aggregation: By.SUM, property: 'amount' }
+
+    it.each<[string, [AggregationType, string?][], typeof sumOfAmount | undefined]>([
+      ['how often, for an amount and a count', [[SUM, 'amount'], [TOTAL]], undefined],
+      [
+        'how often, for two amounts',
+        [
+          [SUM, 'amount'],
+          [SUM, 'tax'],
+        ],
+        undefined,
+      ],
+      ['the amount, beside the number of people', [[SUM, 'amount'], [UNIQUE_USERS]], sumOfAmount],
+      [
+        'the amount that both rows have',
+        [
+          [SUM, 'amount'],
+          [SUM, 'amount'],
+        ],
+        sumOfAmount,
+      ],
+    ])('has %s, in a formula or side by side, whichever is first', (_, measures, measure) => {
+      const rows = measures.map(([aggregation, aggregationProperty]) => ({
+        event: purchases,
+        aggregation,
+        aggregationProperty,
+      }))
+      for (const events of [rows, rows.toReversed()]) {
+        const sideBySide = spec({ insightType: TRENDS, events })
+        const hidden = events.map(row => ({ ...row, hidden: true }))
+        const formula = spec({ insightType: TRENDS, events: hidden, formulas: [{ expression: 'A / B' }] })
+        for (const tile of [sideBySide, formula]) expect(listed(tile)).toMatchObject({ event: 'purchase', measure })
+      }
+    })
+
     it("has a map's own measure, or a ranking's", () => {
       expect(listed(BY_COUNTRY)).toMatchObject({
         event: 'purchase',
@@ -891,6 +926,25 @@ describe('partLinks', () => {
     })
     expect(who(TRENDS_OF_TWO, { events: [0] }).measure).toBeUndefined()
     expect(who(BY_COUNTRY, { values: { $country: 'IN' } }).measure).toEqual(amount)
+  })
+
+  it("has how often they did it for a formula's line that is an amount over a count", () => {
+    const purchase = { event: { kind: 'purchase' }, hidden: true }
+    const chart = spec({
+      insightType: TRENDS,
+      events: [
+        { ...purchase, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+        { ...purchase, aggregation: AggregationType.TOTAL },
+        { ...purchase, aggregation: AggregationType.UNIQUE_USERS },
+      ],
+      formulas: [{ expression: 'A / B' }, { expression: 'A / C' }],
+    })
+    expect(who(chart, { events: [0, 1] })).toEqual({ did: ['purchase'], measure: undefined })
+    // An amount for each person is made of what each of them has.
+    expect(who(chart, { events: [0, 2] }).measure).toEqual({
+      aggregation: ProfileListEventAggregation.SUM,
+      property: 'amount',
+    })
   })
 
   it.each<[string, InsightQuerySpec, ChartPart]>([
