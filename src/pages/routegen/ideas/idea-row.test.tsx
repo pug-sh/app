@@ -331,14 +331,16 @@ describe('testing', () => {
   it('offers a new test from the day on which the first ones count, however new the last one is', async () => {
     const init = { arrivalCount: 0n, countingStartTime: at('2026-09-07'), testTime: at('2026-09-21') }
     const early = idea({ ...UNTESTED, test: test(Verdict.NEEDS_MORE_PEOPLE, init) })
-    await opened(early)
-    expect(screen.queryByRole('button', { name: 'Test again' })).toBeNull()
+    await inZoneAsync('UTC', async () => {
+      await opened(early)
+      expect(screen.queryByRole('button', { name: 'Test again' })).toBeNull()
 
-    cleanup()
-    vi.setSystemTime(new Date('2026-09-22T06:00:00Z'))
-    await opened(early)
-    expect(screen.getByText(/can be tested from Sep 22 on/)).toBeTruthy()
-    expect(button('Test again')).toBeTruthy()
+      cleanup()
+      vi.setSystemTime(new Date('2026-09-22T06:00:00Z'))
+      await opened(early)
+      expect(screen.getByText(/can be tested from Sep 22 on/)).toBeTruthy()
+      expect(button('Test again')).toBeTruthy()
+    })
   })
 
   it('says so in Chinese without a space between the sentences', async () => {
