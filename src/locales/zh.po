@@ -1087,7 +1087,7 @@ msgstr "之后{span}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{standing, select, alone {Nothing to compare with} usual {Nothing unusual} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
-msgstr "{standing, select, alone {没有可比数据} usual {没有异常} fewer {比平常少} other {比平常多}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
+msgstr "{standing, select, alone {没有可比数据} usual {没有异常} fewer {少于平常} other {多于平常}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{start} to {end}"
