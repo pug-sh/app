@@ -83,6 +83,8 @@ describe('the title', () => {
     ['three days so far', threeDaysSoFar, 'Nov 16, 00:00 to Nov 18, 15:00'],
     ['a week from the middle of a day', weekFromThree, 'Nov 10, 15:00 to Nov 17, 15:00'],
     ["a week from a day's first seconds", later(week), 'Nov 10 to Nov 16'],
+    ["a week from a day's last millisecond", later(week, -1), 'Nov 9, 23:59 to Nov 16, 23:59'],
+    ["a week from a minute's end", later(weekFromThree, 59_999), 'Nov 10, 15:00 to Nov 17, 15:00'],
     ['a month', month, 'Nov 1 to Nov 30'],
     ['the day the clocks go back', longDay, 'Sunday, Nov 1'],
     ['the hour before they do', repeatedHour, 'Sunday, Nov 1, 01:00 to 02:00'],
