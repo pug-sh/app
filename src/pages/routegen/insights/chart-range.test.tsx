@@ -8,6 +8,7 @@ import { trackFeature } from '@/analytics/pug'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { PerEntry } from '@/lib/page-entry'
 import { eventsAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
@@ -79,7 +80,7 @@ const open = (entry: object) => {
     '',
     `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}`,
   )
-  return render(<Insights />)
+  return render(<Insights />, { wrapper: PerEntry })
 }
 
 beforeEach(() => {

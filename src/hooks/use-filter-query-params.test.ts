@@ -2,16 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  Granularity,
   InsightType,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SortDirection } from '@/components/event-filters/sort-options'
+import { createFormula } from '@/pages/routegen/insights/formula-state'
+import { DEFAULT_MAP } from '@/pages/routegen/insights/map'
+import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
+import { DEFAULT_USER_FLOW_CONFIG } from '@/pages/routegen/insights/user-flow'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
+  pageSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
   readTimeGranularityQueryParams,
@@ -147,6 +153,36 @@ describe('an event without a name in an address', () => {
     const { eventFilters, parseWarning } = readFilterQueryParams(search)
     expect(eventFilters).toEqual([])
     expect(parseWarning).toBe('Could not restore event filters from URL')
+  })
+})
+
+describe('pageSearch', () => {
+  it("has every param of a page's own, and none of others", () => {
+    const own = new URL('/insights?bots=1', window.location.origin)
+    own.search = filterQuerySearch(own, {
+      eventFilters: [createEntry('page_view')],
+      propFilters: [
+        { property: '$os', source: PropertySource.AUTO, operator: FilterOperator.EQUALS, kind: 'single', value: 'mac' },
+      ],
+      formulas: [createFormula('A * 2')],
+      insightType: InsightType.USER_FLOW,
+      granularity: Granularity.DAY,
+      timeRange: { from: new Date(0), to: new Date(1) },
+      breakdowns: ['plan'],
+      userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      topK: DEFAULT_TOP_K,
+      map: DEFAULT_MAP,
+      includeCookieless: true,
+      profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
+      eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
+    })
+    const every = ['bd', 'bots', 'cookieless', 'ef', 'es', 'fm', 'gr', 'it', 'mp', 'pf', 'sort', 'tf', 'tk', 'tt', 'uf']
+    expect([...own.searchParams.keys()].sort()).toEqual(every)
+
+    const shared = new URL(own)
+    shared.searchParams.set('utm_source', 'mail')
+    shared.searchParams.set('note', 'n1')
+    expect(pageSearch(shared.href)).toBe(own.search)
   })
 })
 

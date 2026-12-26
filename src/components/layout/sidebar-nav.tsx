@@ -1,5 +1,5 @@
 import { msg } from '@lingui/core/macro'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import {
   BookOpen,
   ContactRound,
@@ -12,8 +12,10 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react'
+import type { MouseEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { isDemoSessionAtom } from '@/auth/demo'
+import { reopenPageAtom } from '@/components/layout/reopen-page.atoms'
 import { SECTION_LABELS, sectionOf } from '@/components/layout/sections'
 import {
   Sidebar,
@@ -38,16 +40,16 @@ const navGroups = [
       { path: 'overview', label: SECTION_LABELS.overview, icon: LayoutDashboard },
       { path: 'live', label: SECTION_LABELS.live, icon: Radio },
       { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
-      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'notes', label: SECTION_LABELS.notes, icon: StickyNote },
-      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
-    label: msg`Data`,
+    label: msg`Research`,
     items: [
-      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
+      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
@@ -65,14 +67,30 @@ const navGroups = [
 const DEMO_HIDDEN_PATHS = ['goals', 'settings']
 
 export const SidebarNav = () => {
-  const [location] = useLocation()
+  const [location, navigate] = useLocation()
   const activeProject = useAtomValue(activeProjectAtom)
   const isDemo = useAtomValue(isDemoSessionAtom)
-  const { setOpenMobile } = useSidebar()
+  const reopenPage = useSetAtom(reopenPageAtom)
+  const { isMobile, setOpenMobile } = useSidebar()
 
   const projectId = useRouteProjectId() ?? activeProject?.id
   const prefix = projectId ? `/p/${projectId}` : ''
   const section = sectionOf(location)?.section ?? 'overview'
+
+  const open = (event: MouseEvent, path: string) => {
+    setOpenMobile(false)
+    const isOpen = location === path
+    // On a phone the menu lies over the page, so a tap on the page's own entry is only the way back to it.
+    if (isOpen && isMobile) {
+      event.preventDefault()
+      return
+    }
+    const page = reopenPage(path, 'menu', isOpen)
+    // Any other page opens where its link leads.
+    if (!page) return
+    event.preventDefault()
+    navigate(page.to, { state: page.state })
+  }
 
   return (
     <SidebarContent>
@@ -97,7 +115,7 @@ export const SidebarNav = () => {
                       render={<Link href={href} />}
                       isActive={item.path === section}
                       tooltip={label}
-                      onClick={() => setOpenMobile(false)}
+                      onClick={event => open(event, href)}
                       className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
                     >
                       <item.icon />

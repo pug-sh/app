@@ -1,6 +1,5 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { useLocationProperty } from 'wouter/use-browser-location'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   type EventFilter,
@@ -487,7 +486,4 @@ export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, '
   }
 }
 
-// The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the
-// page mounts anew when that changes: for a chart opened from the page itself, and for the way back.
-export const chartEntry = () => ({ openedChart: Date.now() })
-export const useOpenedChart = (): number | undefined => useLocationProperty(() => window.history.state?.openedChart)
+export { chartEntry } from '@/lib/page-entry'

@@ -17,6 +17,7 @@ import {
   refreshOrgsAtom,
   selectOrgAtom,
 } from '@/data/workspace.atoms'
+import { PerEntry } from '@/lib/page-entry'
 import { useRouteParams } from '@/lib/route-params'
 import { PageFallback } from './page-fallback'
 import ProfileShell from './routegen/profiles/[profileId]/_shell'
@@ -290,12 +291,14 @@ const Router = () => {
       {flatRoutes.map(([path, { component: Component }]) => (
         <Route key={path} path={path}>
           <ProjectSync>
-            <StartAtTop />
-            <RouteErrorBoundary onClear={forgetFailures}>
-              <Suspense fallback={<PageFallback />}>
-                <Component />
-              </Suspense>
-            </RouteErrorBoundary>
+            <PerEntry>
+              <StartAtTop />
+              <RouteErrorBoundary onClear={forgetFailures}>
+                <Suspense fallback={<PageFallback />}>
+                  <Component />
+                </Suspense>
+              </RouteErrorBoundary>
+            </PerEntry>
           </ProjectSync>
         </Route>
       ))}
