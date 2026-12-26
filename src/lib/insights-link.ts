@@ -236,8 +236,8 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   if (!subject || others.length > 0 || followsPeople(spec) || takesEither(spec)) return undefined
   if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
 
-  // All of them on the event, a trait's too. Among the page's own, one that mustn't match takes in people without a
-  // profile, whom the tile leaves out.
+  // All of them on the event, a trait's too. The page's own read a person's latest values, so a country there is where
+  // they are now.
   const filters = [...subject.filters, ...parseSpecPropFilters(spec)]
   // Only bots have these.
   if (readsBotOnlyData([subject.kind], filters)) return undefined
