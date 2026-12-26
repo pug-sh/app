@@ -113,6 +113,9 @@ export const drawnViewMode = (insightType: InsightType | undefined, viewMode: Da
 export const isKpiTile = ({ content, viewMode }: DashboardTile) =>
   content.case === 'insight' && drawnViewMode(content.value.spec?.insightType, viewMode) === DashboardTileViewMode.KPI
 
+// Of a kind the server doesn't know, which it says instead of sending the chart. All of it is still stored.
+export const isUnreadableTile = ({ content }: DashboardTile) => content.case === 'unreadable'
+
 // Whether a tile's chart has notes. A trend's number, pie and table have none.
 export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) =>
   content.case === 'insight' &&

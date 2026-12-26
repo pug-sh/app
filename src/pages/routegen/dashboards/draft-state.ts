@@ -8,6 +8,7 @@ import {
   type GridPosition,
   GridPositionSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { isUnreadableTile } from './tile-settings'
 
 export const cloneForDraft = (source: Dashboard): Dashboard => clone(DashboardSchema, source)
 
@@ -15,6 +16,20 @@ export const cloneForDraft = (source: Dashboard): Dashboard => clone(DashboardSc
 // changes that aren't there: tiles saved together share a create time, so List and Get can order them differently.
 export const dashboardVersion = ({ updateTime }: Dashboard) =>
   updateTime ? updateTime.seconds * 1_000_000_000n + BigInt(updateTime.nanos) : 0n
+
+const unreadableTiles = ({ tiles }: Dashboard) =>
+  tiles
+    .filter(isUnreadableTile)
+    .map(tile => tile.id)
+    .sort()
+    .join()
+
+// Whether an answer replaces a copy: one of a newer version does, and one of the same version with other tiles
+// unreadable. A release of the server changes which tiles it can read, without a save.
+export const replacesCopy = (answer: Dashboard, copy: Dashboard) => {
+  const [answered, copied] = [dashboardVersion(answer), dashboardVersion(copy)]
+  return answered > copied || (answered === copied && unreadableTiles(answer) !== unreadableTiles(copy))
+}
 
 const DEFAULT_POSITION = { x: 0, y: 0, w: 36, h: 18 }
 
@@ -27,6 +42,19 @@ export const patchTile = (dashboard: Dashboard, tileId: string, patch: Partial<D
   ...dashboard,
   tiles: dashboard.tiles.map(tile => (tile.id === tileId ? ({ ...tile, ...patch } as DashboardTile) : tile)),
 })
+
+// A draft on a server that reads other tiles than the one it began on: with a chart in it that this server doesn't know,
+// the whole save would be refused. Such a tile is taken as saved, with the draft's name, description and place.
+export const syncUnreadable = (draft: Dashboard, saved: Dashboard): Dashboard => {
+  const savedTiles = new Map(saved.tiles.map(tile => [tile.id, tile]))
+  const tiles = draft.tiles.map(tile => {
+    const savedTile = savedTiles.get(tile.id)
+    if (!savedTile || isUnreadableTile(savedTile) === isUnreadableTile(tile)) return tile
+    const { displayName, description, position } = tile
+    return { ...savedTile, displayName, description, position }
+  })
+  return { ...draft, tiles }
+}
 
 // Append a new tile built from a template or duplicate. We synthesize a local id
 // so its settings can address it before Upsert assigns the real one. The tile

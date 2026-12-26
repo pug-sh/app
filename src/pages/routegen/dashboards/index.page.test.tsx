@@ -103,6 +103,21 @@ it('creates no copy of a dashboard the server would not save, and says what to f
   expect(reportError).not.toHaveBeenCalled()
 })
 
+it("creates no copy of a dashboard with a chart the server can't read, and says which", async () => {
+  const failure = vi.spyOn(toast, 'error').mockReturnValue(1)
+  const orders = { id: 't2', displayName: 'Orders', content: { case: 'unreadable' as const, value: {} } }
+  const tiles = [...saved.tiles, orders]
+  rpc.get.mockResolvedValue({ dashboard: create(DashboardSchema, { id: 'd1', displayName: 'Growth', tiles }) })
+  await open()
+  await choose('Duplicate')
+  await waitFor(() => expect(failure).toHaveBeenCalled())
+  expect(failure.mock.calls[0]?.[0]).toBe(
+    "This dashboard can't be duplicated right now, because Orders can't be shown.",
+  )
+  expect(rpc.create).not.toHaveBeenCalled()
+  expect(reportError).not.toHaveBeenCalled()
+})
+
 it('makes one copy however often it is asked while making it', async () => {
   const success = vi.spyOn(toast, 'success').mockReturnValue(1)
   let answer = (_: unknown) => {}

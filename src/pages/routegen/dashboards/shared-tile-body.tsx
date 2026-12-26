@@ -7,7 +7,8 @@ import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
 import { TileAnswerAge } from './answer-age'
 import { InsightTileView } from './insight-tile-view'
 import type { AnswerAge } from './stored-answers'
-import { DashboardMarkdownTile, TileShell } from './tiles'
+import { isUnreadableTile } from './tile-settings'
+import { DashboardMarkdownTile, DashboardUnreadableTile, TileShell } from './tiles'
 
 // Read-only body for a server-pre-rendered tile on the public shared dashboard.
 // Markdown renders the same as the authenticated view; insight tiles render the
@@ -35,6 +36,7 @@ export const SharedTileBody = ({
   if (tile.content.case === 'markdown') {
     return <DashboardMarkdownTile tile={tile} />
   }
+  if (isUnreadableTile(tile)) return <DashboardUnreadableTile tile={tile} />
 
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const outcome = renderedTile.outcome

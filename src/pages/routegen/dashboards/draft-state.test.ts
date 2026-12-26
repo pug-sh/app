@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { DashboardSchema, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { countDashboardChanges, dashboardVersion, insertDraftTile } from './draft-state'
+import { countDashboardChanges, dashboardVersion, insertDraftTile, replacesCopy } from './draft-state'
 
 const board = (...tiles: [id: string, x: number, y: number, h?: number][]) =>
   create(DashboardSchema, {
@@ -76,6 +76,36 @@ describe('countDashboardChanges', () => {
     expect(
       countDashboardChanges(board(['a', 0, 0], ['b', 0, 18], ['c', 0, 36]), board(['a', 0, 0], ['c', 0, 18])),
     ).toBe(1)
+  })
+})
+
+describe('replacesCopy', () => {
+  const unread = { case: 'unreadable' as const, value: {} }
+  const readAt = (minute: number, ...unreadable: string[]) =>
+    create(DashboardSchema, {
+      id: 'd1',
+      updateTime: { seconds: BigInt(minute * 60) },
+      tiles: ['a', 'b', 'c'].map(id => ({
+        id,
+        content: unreadable.includes(id) ? unread : { case: 'markdown' as const, value: { body: id } },
+      })),
+    })
+
+  it('takes a newer version, and never an older one', () => {
+    expect(replacesCopy(readAt(2), readAt(1))).toBe(true)
+    expect(replacesCopy(readAt(1), readAt(2, 'a'))).toBe(false)
+  })
+
+  it('takes the same version once the server can read other tiles', () => {
+    expect(replacesCopy(readAt(1), readAt(1, 'a'))).toBe(true)
+    expect(replacesCopy(readAt(1, 'a'), readAt(1))).toBe(true)
+    expect(replacesCopy(readAt(1, 'b'), readAt(1, 'a'))).toBe(true)
+  })
+
+  it("doesn't take the same version with its tiles in another order", () => {
+    const reordered = readAt(1, 'a', 'b')
+    reordered.tiles.reverse()
+    expect(replacesCopy(reordered, readAt(1, 'a', 'b'))).toBe(false)
   })
 })
 

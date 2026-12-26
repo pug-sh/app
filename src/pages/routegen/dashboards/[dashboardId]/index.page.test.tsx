@@ -11,7 +11,11 @@ import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/co
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type Dashboard,
+  DashboardSchema,
+  UnreadableTileContentSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   Granularity,
@@ -364,6 +368,13 @@ const version = (minute: number, fields: Partial<Dashboard>) =>
 const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
 const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
 const newest = version(2, { displayName: 'Newest' })
+// As a server reads it that can't read the first tile.
+const partlyRead = (dashboard: Dashboard) => {
+  const read = clone(DashboardSchema, dashboard)
+  read.tiles[0].content = { case: 'unreadable', value: create(UnreadableTileContentSchema) }
+  return read
+}
+const unreadable = () => screen.queryAllByText("This chart can't be shown right now. It's still saved.").length
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 const FAILED = 'Failed to load the latest version of this dashboard'
 
@@ -402,6 +413,26 @@ describe('a dashboard opened from the list', () => {
     await waitFor(() => expect(queriesFor('signup')).toHaveLength(2))
     expect(spanDays(queriesFor('signup')[1])).toBeGreaterThan(20)
     expect(store.get(dashboardListAtom)).toEqual([dashboards.d1, newer])
+  })
+
+  // A release of the server can change which tiles it reads, but no dashboard's version.
+  it('takes the same version once the server can read another tile', async () => {
+    const answer = holdRead()
+    const store = await openListed(partlyRead(older))
+    expect(unreadable()).toBe(1)
+    expect(queriesFor('signup')).toHaveLength(0)
+
+    await answer(clone(DashboardSchema, older))
+    expect(unreadable()).toBe(0)
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(1))
+    expect(store.get(dashboardListAtom)?.[1]).toEqual(older)
+  })
+
+  it('takes the same version once the server can no longer read a tile', async () => {
+    const answer = holdRead()
+    await openListed(older)
+    await answer(partlyRead(older))
+    expect(unreadable()).toBe(1)
   })
 
   it('keeps a range picked before the newer version is read', async () => {
@@ -657,6 +688,16 @@ describe('a dashboard opened again by its address', () => {
     expect(heading()).toBe('Newer')
   })
 
+  it('shows a tile once the server can read it, and opens with it next', async () => {
+    await visit(partlyRead(older))
+    const answer = visitAgain()
+    expect(unreadable()).toBe(1)
+    await answer(older)
+    expect(unreadable()).toBe(0)
+    visitAgain()
+    expect(unreadable()).toBe(0)
+  })
+
   it('opens on the last save, never on a draft', async () => {
     await visit(older, OrgRole.MEMBER)
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
@@ -709,6 +750,18 @@ describe('a dashboard opened again by its address', () => {
     visitAgain(undefined, store)
     expect(waitsForRead()).toBe(true)
   })
+})
+
+it("isn't empty with nothing but tiles the server can't read", async () => {
+  const read = partlyRead(older)
+  read.tiles.length = 1
+  getDashboard.mockResolvedValue({ dashboard: read })
+  open('/dashboards/d4', OrgRole.MEMBER)
+  await waitFor(() => expect(unreadable()).toBe(1))
+  expect(screen.queryByText('No tiles yet')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(unreadable()).toBe(1)
 })
 
 it('shows a skeleton on a direct link, and never says not found first', async () => {

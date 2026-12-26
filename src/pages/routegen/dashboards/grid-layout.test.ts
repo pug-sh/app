@@ -54,6 +54,15 @@ it('gives a chart the height it needs, one that was a number before too', () => 
   ])
 })
 
+// It may be a number, and a drag stores every tile at the height the grid gives it.
+it("leaves a tile the server can't read as low as a number", () => {
+  const unreadable = create(DashboardTileSchema, {
+    position: { x: 0, y: 0, w: 18, h: 9 },
+    content: { case: 'unreadable', value: {} },
+  })
+  expect(layoutForTiles([unreadable])).toMatchObject([{ h: 9, minH: 9 }])
+})
+
 const at = (i: string, x: number, y: number, w: number, h: number) => ({ i, x, y, w, h })
 const spots = (items: readonly { i: string; x: number; y: number; w: number; h: number }[] | null) =>
   Object.fromEntries((items ?? []).map(({ i, x, y, w, h }) => [i, [x, y, w, h]]))

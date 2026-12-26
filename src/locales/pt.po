@@ -9756,6 +9756,10 @@ msgstr "Os números não dizem se foi isso que levou as pessoas a esse resultado
 msgid "This cannot be undone."
 msgstr "Isso não pode ser desfeito."
 
+#: src/pages/routegen/dashboards/tiles.tsx
+msgid "This chart can't be shown right now. It's still saved."
+msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Este pagamento não é desta organização."
@@ -9763,6 +9767,10 @@ msgstr "Este pagamento não é desta organização."
 #: src/pages/routegen/settings/billing/checkout.ts
 msgid "This checkout link expired"
 msgstr "Este link de pagamento expirou"
+
+#: src/pages/routegen/dashboards/dashboard.atoms.ts
+msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
+msgstr "Este painel não pode ser duplicado agora, porque o bloco “{name}” não pode ser exibido."
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."

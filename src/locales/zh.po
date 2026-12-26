@@ -9756,6 +9756,10 @@ msgstr "这一比较无法说明这样做的人是否因此达成了结果。这
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
+#: src/pages/routegen/dashboards/tiles.tsx
+msgid "This chart can't be shown right now. It's still saved."
+msgstr "此图表目前无法显示，但仍已保存。"
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "此次结账不属于此组织。"
@@ -9763,6 +9767,10 @@ msgstr "此次结账不属于此组织。"
 #: src/pages/routegen/settings/billing/checkout.ts
 msgid "This checkout link expired"
 msgstr "此结账链接已过期"
+
+#: src/pages/routegen/dashboards/dashboard.atoms.ts
+msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
+msgstr "此看板目前无法创建副本，因为“{name}”无法显示。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."

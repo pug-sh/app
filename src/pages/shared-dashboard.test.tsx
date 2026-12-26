@@ -555,6 +555,22 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   expect(container.textContent).toContain('floor4')
 })
 
+it("says that a tile the server can't read is still saved, and draws the others", async () => {
+  const unreadable = create(RenderedTileSchema, {
+    tile: { id: 'orders', displayName: 'Orders', content: { case: 'unreadable', value: {} } },
+    outcome: { case: 'errorMessage', value: "The server's own words" },
+    errorReason: ErrorReason.INVALID_INSIGHT_QUERY,
+  })
+  const board = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  board.dashboard?.tiles.unshift(unreadable)
+  query.mockResolvedValue(board)
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(container.textContent).toContain('Nov 12'))
+  expect(screen.getByText("This chart can't be shown right now. It's still saved.")).toBeTruthy()
+  expect(container.textContent).not.toContain("The server's own words")
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
 describe('in another language', () => {
   beforeEach(() => {
     speakTestLanguage()

@@ -34,6 +34,8 @@ import {
   patchDashboardMetadata,
   patchTile,
   removeDraftTile,
+  replacesCopy,
+  syncUnreadable,
 } from '../draft-state'
 import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
@@ -41,6 +43,7 @@ import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
+import { isUnreadableTile } from '../tile-settings'
 import { unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
@@ -320,6 +323,21 @@ export const useDashboardEditor = ({
     setRewinds(count => count + 1)
   }, [mode, saving, dashboard, storedDraft, dirtyCount, showConflict, setStoredDraft, resetHistory])
 
+  // The same version, from a server that reads other tiles than the one the draft began on. Not on a change of the draft:
+  // another tab can show what another server read, and the two would rewrite their one draft in turn without end.
+  useEffect(() => {
+    const current = store.get(draftAtom)
+    if (mode !== 'edit' || !dashboard || !current) return
+    if (dashboardVersion(dashboard) !== dashboardVersion(current.viewSnapshot)) return
+    if (!replacesCopy(dashboard, current.viewSnapshot)) return
+    for (const step of [...pastRef.current, ...futureRef.current]) step.draft = syncUnreadable(step.draft, dashboard)
+    setStoredDraft({
+      ...current,
+      draft: syncUnreadable(current.draft, dashboard),
+      viewSnapshot: cloneForDraft(dashboard),
+    })
+  }, [mode, dashboard, store, draftAtom, setStoredDraft])
+
   const handleSave = useCallback(async () => {
     if (!canSave) {
       toast.info(t`The demo doesn't keep changes`)
@@ -415,12 +433,12 @@ export const useDashboardEditor = ({
   const resumeEditing = useCallback(() => {
     if (!storedDraft || !canEdit) return
     // Resuming past a conflict overwrites it: the draft is counted, and saved, against the dashboard as it is now. A
-    // tile deleted since is added again, under a new id.
+    // tile deleted since is added again, under a new id, but not an unreadable one, whose chart isn't here.
     if (resumeBanner === 'conflict' && dashboard) {
       const live = new Set(dashboard.tiles.map(tile => tile.id))
-      const tiles = storedDraft.draft.tiles.map(tile =>
-        tile.id.startsWith('draft-') || live.has(tile.id) ? tile : { ...tile, id: `draft-${tile.id}` },
-      )
+      const tiles = syncUnreadable(storedDraft.draft, dashboard)
+        .tiles.filter(tile => live.has(tile.id) || !isUnreadableTile(tile))
+        .map(tile => (tile.id.startsWith('draft-') || live.has(tile.id) ? tile : { ...tile, id: `draft-${tile.id}` }))
       setStoredDraft({ ...storedDraft, draft: { ...storedDraft.draft, tiles }, viewSnapshot: cloneForDraft(dashboard) })
     }
     resetHistory()
@@ -600,7 +618,7 @@ export const useDashboardEditor = ({
   const duplicateTile = useCallback(
     (tile: DashboardTile) => {
       const current = store.get(draftAtom)
-      if (!current) return
+      if (!current || isUnreadableTile(tile)) return
       const nextDraft = addPlacedTile(current.draft, buildDuplicateTileInput(tile), tile.id)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
       const name = tileName(tile)

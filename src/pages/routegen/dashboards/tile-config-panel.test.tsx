@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { tap } from '@/test/tap'
@@ -14,7 +14,7 @@ const tile = create(DashboardTileSchema, {
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-const mount = () => {
+const mount = (shown = tile) => {
   const heard: string[] = []
   const root = document.createElement('div')
   root.id = 'root'
@@ -26,12 +26,12 @@ const mount = () => {
       </button>
       <div className="react-grid-item">Another tile</div>
       <TileConfigPanel
-        tile={tile}
+        tile={shown}
         anchor={50}
         granularity={undefined}
         onClose={() => heard.push('the strip folds')}
         onPatch={() => {}}
-        onWidth={() => {}}
+        onWidth={w => heard.push(`${w} columns`)}
         onDelete={() => {}}
         onDuplicate={() => {}}
       />
@@ -114,5 +114,31 @@ describe('TileConfigPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
     wait()
     expect(heard).toEqual([])
+  })
+
+  it("has a name, a width and Delete for a tile the server can't read, and no more", () => {
+    const { heard } = mount(
+      create(DashboardTileSchema, {
+        id: 't1',
+        displayName: 'Orders',
+        content: { case: 'unreadable', value: {} },
+      }),
+    )
+    const panel = screen.getByRole('region', { name: 'Tile settings' })
+    expect(panel.querySelector('[contenteditable="true"]')?.textContent).toBe('Orders')
+    const controls = within(panel).getAllByRole('button')
+    expect(controls.map(control => control.getAttribute('aria-label') ?? control.textContent)).toEqual([
+      'Delete',
+      'Close tile settings',
+      'Quarter width',
+      'Third width',
+      'Half width',
+      'Two thirds width',
+      'Full width',
+    ])
+    expect(within(panel).queryAllByRole('checkbox')).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full width' }))
+    expect(heard).toEqual(['12 columns'])
   })
 })

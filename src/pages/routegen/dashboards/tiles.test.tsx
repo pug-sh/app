@@ -575,3 +575,59 @@ it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no lin
   await screen.findByRole('menu')
   expect(items()).toEqual(['Refresh this tile', 'Hide notes'])
 })
+
+describe("a tile the server can't read", () => {
+  const unreadable = create(DashboardTileSchema, {
+    id: 't1',
+    displayName: 'Orders',
+    description: 'By month',
+    viewMode: DashboardTileViewMode.LINE,
+    content: { case: 'unreadable', value: {} },
+  })
+  const mount = (board: Partial<ComponentProps<typeof DashboardTileBody>>) => {
+    const store = createStore()
+    store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role: OrgRole.MEMBER }))
+    return render(
+      <Provider store={store}>
+        <DashboardTileBody tile={unreadable} {...board} />
+      </Provider>,
+    )
+  }
+  const menuItems = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    await screen.findByRole('menu')
+    return items()
+  }
+
+  it('says so under its name, with nothing to share, run again or open', () => {
+    mount({
+      storedAnswers: {
+        refreshes: 0,
+        report: vi.fn(),
+        refreshed: () => ({ range: undefined, granularity: undefined }),
+      },
+    })
+    expect(screen.getByRole('heading', { name: 'Orders' })).toBeTruthy()
+    expect(screen.getByText('By month')).toBeTruthy()
+    expect(screen.getByText("This chart can't be shown right now. It's still saved.")).toBeTruthy()
+    expect(screen.queryAllByRole('button')).toEqual([])
+  })
+
+  it('can be edited', async () => {
+    const onEdit = vi.fn()
+    mount({ onEdit })
+    expect(await menuItems()).toEqual(['Edit tile'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit tile' }))
+    expect(onEdit).toHaveBeenCalledWith('t1')
+  })
+
+  it('takes another name and description, and has Delete, but no copy', async () => {
+    const onRemove = vi.fn()
+    const { container } = mount({ editing: true, onPatch: () => {}, onDuplicate: () => {}, onRemove })
+    const fields = [...container.querySelectorAll('[contenteditable="true"]')]
+    expect(fields.map(field => field.textContent)).toEqual(['Orders', 'By month'])
+    expect(await menuItems()).toEqual(['Delete'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(onRemove).toHaveBeenCalledWith('t1')
+  })
+})

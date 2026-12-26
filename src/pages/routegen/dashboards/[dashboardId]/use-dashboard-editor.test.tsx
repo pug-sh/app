@@ -1,4 +1,4 @@
-import { clone, create } from '@bufbuild/protobuf'
+import { clone, create, toJson } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { msg } from '@lingui/core/macro'
@@ -11,8 +11,11 @@ import {
   type Dashboard,
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
+  DashboardTileInputSchema,
+  DashboardTileViewMode,
   GridPositionSchema,
   InsightTileContentSchema,
+  UnreadableTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
@@ -533,6 +536,141 @@ describe('saving over a change made elsewhere', () => {
 
     expect(get).not.toHaveBeenCalled()
     expect(result.current.mode).toBe('edit')
+  })
+})
+
+describe("a tile the server can't read", () => {
+  // Purchases is stored whole, whatever the server that read it knows. A tile comes with a description, empty or not.
+  const readAt = (minute: number) => {
+    const read = clone(DashboardSchema, dashboard)
+    read.updateTime = timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute)))
+    for (const tile of read.tiles) tile.description = ''
+    return read
+  }
+  const partlyReadAt = (minute: number) => {
+    const read = readAt(minute)
+    read.tiles[1].content = { case: 'unreadable', value: create(UnreadableTileContentSchema) }
+    return read
+  }
+
+  const openOn = (read: Dashboard, store = createStore()) =>
+    renderHook(({ read }) => useDashboardEditor({ dashboardId: 'd1', dashboard: read, setDashboard: vi.fn() }), {
+      initialProps: { read },
+      wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>,
+    })
+  type Editor = ReturnType<typeof openOn>['result']
+  const purchases = ({ current }: Editor) => {
+    const tile = current.effectiveDashboard?.tiles.find(({ id }) => id === 't2')
+    return tile && [tile.displayName, tile.description, tile.content.case]
+  }
+  const sentTiles = () => (upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).tiles
+
+  it('goes back as one with a save, after a change to it was undone too', async () => {
+    const { result } = openOn(partlyReadAt(0))
+    act(() => result.current.enterEditMode({ tileId: 't2' }))
+    act(() => result.current.patchSelectedTile({ displayName: 'Orders' }))
+    act(() => result.current.setTileWidth('t2', 12))
+    act(() => result.current.undo())
+    await act(() => result.current.handleSave())
+
+    expect(toJson(DashboardTileInputSchema, sentTiles()[1])).toMatchObject({
+      id: 't2',
+      displayName: 'Orders',
+      position: { x: 0, y: 18, w: 36, h: 18 },
+      unreadable: {},
+    })
+  })
+
+  it('has no duplicate', () => {
+    const { result } = openOn(partlyReadAt(0))
+    act(() => result.current.enterEditMode({ tileId: 't2' }))
+    act(
+      () => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true })),
+    )
+    expect(result.current.effectiveDashboard?.tiles).toHaveLength(2)
+    expect(result.current.canUndo).toBe(false)
+    expect(result.current.selectedTileId).toBe('t2')
+  })
+
+  // The read behind the list's copy lands, from a server that reads other tiles than the one the copy came from.
+  it.each([
+    ['can read by now', partlyReadAt(0), readAt(0), 'insight'],
+    ['can no longer read', readAt(0), partlyReadAt(0), 'unreadable'],
+  ])('is in an edit, and in its undo, as the server %s, under the name it was given', (_, copy, read, content) => {
+    const error = vi.spyOn(toast, 'error')
+    const { result, rerender } = openOn(copy)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+    act(() => result.current.handlePatchTile('t1', { viewMode: DashboardTileViewMode.TABLE }))
+    act(() => result.current.handlePatchTile('t2', { description: 'Paid' }))
+    act(() => result.current.undo())
+    rerender({ read })
+    expect(result.current.mode).toBe('edit')
+    expect(error).not.toHaveBeenCalled()
+    expect(purchases(result)).toEqual(['Orders', '', content])
+    expect(result.current.effectiveDashboard?.tiles[0].viewMode).toBe(DashboardTileViewMode.TABLE)
+    expect(result.current.dirtyCount).toBe(2)
+
+    act(() => result.current.redo())
+    expect(purchases(result)).toEqual(['Orders', 'Paid', content])
+    for (let step = 0; step < 3; step++) act(() => result.current.undo())
+    expect(purchases(result)).toEqual(['Purchases', '', content])
+    expect(result.current.dirtyCount).toBe(0)
+  })
+
+  // The draft is both tabs', and one of them can still show what another server read. Each bringing it back to its own
+  // reading, they would write it in turn without end.
+  it("is left as another tab's answer has it, once that tab wrote the draft", () => {
+    const store = createStore()
+    const { result } = openOn(readAt(0), store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
+    const draft = clone(DashboardSchema, partlyReadAt(0))
+    draft.tiles[0].displayName = 'Trials'
+    act(() => store.set(draftAtomFamily('d1'), { draft, viewSnapshot: partlyReadAt(0), startedAt: 1 }))
+    expect(result.current.mode).toBe('edit')
+    expect(purchases(result)).toEqual(['Purchases', '', 'unreadable'])
+  })
+
+  it('is in a draft resumed later as the server reads it then, at the width it was given', () => {
+    const { result, unmount } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.setTileWidth('t2', 12))
+    unmount()
+
+    const { result: later } = openOn(partlyReadAt(0))
+    expect(later.current.resumeBanner).toBe('resume')
+    act(() => later.current.resumeEditing())
+    expect(purchases(later)).toEqual(['Purchases', '', 'unreadable'])
+    expect(later.current.effectiveDashboard?.tiles[1].position?.w).toBe(72)
+    expect(later.current.dirtyCount).toBe(1)
+  })
+
+  it('is in a draft resumed over a newer version as that one has it', () => {
+    const { result, unmount } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+    unmount()
+
+    const { result: later } = openOn(partlyReadAt(1))
+    expect(later.current.resumeBanner).toBe('conflict')
+    act(() => later.current.resumeEditing())
+    expect(purchases(later)).toEqual(['Orders', '', 'unreadable'])
+  })
+
+  // The server keeps what it can't read only while the tile is stored.
+  it("isn't added back to a draft once it is deleted", async () => {
+    const { result, unmount } = openOn(partlyReadAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    unmount()
+
+    const without = readAt(1)
+    without.tiles.pop()
+    const { result: later } = openOn(without)
+    act(() => later.current.resumeEditing())
+    await act(() => later.current.handleSave())
+    expect(sentTiles().map(tile => tile.id)).toEqual(['t1'])
   })
 })
 

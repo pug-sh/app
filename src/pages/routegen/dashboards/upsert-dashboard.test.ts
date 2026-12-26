@@ -1,10 +1,12 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   type Dashboard,
   DashboardSchema,
   DashboardsServiceUpsertRequestSchema,
+  DashboardTileInputSchema,
+  DashboardTileViewMode,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
@@ -71,6 +73,21 @@ describe('the save check', () => {
   it.each(cases)('agrees with the request validator on $name', ({ draft }) => {
     expect(tileMissingAggregationProperty(draft) !== undefined).toBe(refusedByTheRule(draft))
   })
+})
+
+// The server keeps the rest of it as it is stored.
+it("sends a tile the server can't read back as one, with its name and place", () => {
+  const tile = { id: 't1', displayName: 'Orders', description: 'By month', position: { x: 0, y: 4, w: 36, h: 9 } }
+  const content = { case: 'unreadable' as const, value: {} }
+  const request = buildUpsertRequest(
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Growth',
+      tiles: [{ ...tile, content, viewMode: DashboardTileViewMode.LINE }],
+    }),
+  )
+  expect(toJson(DashboardTileInputSchema, request.tiles[0])).toEqual({ ...tile, unreadable: {} })
+  expect(validator.validate(DashboardsServiceUpsertRequestSchema, request).kind).toBe('valid')
 })
 
 describe('the formula check', () => {
