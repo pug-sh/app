@@ -770,6 +770,10 @@ msgstr "{more, plural, other {и ещё #}}"
 msgid "{ms}ms"
 msgstr "{ms} мс"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{name} {what}: {now} instead of {before}"
+msgstr "{name} «{what}»: {now} вместо {before}"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "{name} accounts must sign in through SSO. Passwords and email links stop working for them. People signed in another way are signed out within a day. So are SSO sessions started before Require SSO was available."
 msgstr "В аккаунты на {name} нужно входить через SSO. Пароли и ссылки из писем перестанут для них работать. Сеансы, начатые другим способом, завершатся в течение суток. Так же завершатся SSO-сеансы, начатые до появления этой настройки."
@@ -1097,6 +1101,10 @@ msgstr "В аккаунты на {stepDomain} входят через SSO."
 msgid "{title} ({day})"
 msgstr "{title} ({day})"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{title} ({filters})"
+msgstr "{title} ({filters})"
+
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
 msgstr "Цвет {token} должен быть непрозрачным, потому что на нём рисуется текст"
@@ -1275,6 +1283,10 @@ msgid "{weekdays} before"
 msgstr "{weekdays} до этого"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{weeks, plural, =1 {Same day a week before} other {Same day # weeks before}}"
+msgstr "{weeks, plural, =1 {Тот же день неделей раньше} one {Тот же день на # неделю раньше} few {Тот же день на # недели раньше} many {Тот же день на # недель раньше} other {Тот же день на # недели раньше}}"
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{weeks, plural, =1 {Same days before} other {Same days # weeks before}}"
 msgstr "{weeks, plural, =1 {Те же дни неделей раньше} one {Те же дни на # неделю раньше} few {Те же дни на # недели раньше} many {Те же дни на # недель раньше} other {Те же дни на # недели раньше}}"
 
@@ -1337,6 +1349,10 @@ msgstr "{what}. Первая: {from}, последняя: {to}"
 #: src/pages/routegen/insights/charts/annotation-layer.tsx
 msgid "{what}, {when}"
 msgstr "{what}, {when}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{what}: {now} instead of {before}"
+msgstr "{what}: {now} вместо {before}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{what}: {why}"
@@ -1678,6 +1694,7 @@ msgid "about {usual} in the app"
 msgstr "около {usual} в приложении"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
+#: src/pages/routegen/insights/explain/explain-note.ts
 msgid "About the same everywhere: no source, page or group of people stands out."
 msgstr "Везде примерно одинаково: не выделяется ни один источник, ни одна страница, ни одна группа людей."
 
@@ -4455,6 +4472,34 @@ msgstr "события неудачи и успеха слишком похож�
 msgid "Fetched live because someone asked an AI product"
 msgstr "Запрашивает страницу сразу, когда кто-то спрашивает ИИ-сервис"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer {name} events than usual: {count}"
+msgstr "Событий {name} меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer events than usual: {count}"
+msgstr "Событий меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer pageviews than usual: {count}"
+msgstr "Просмотров страниц меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer screen views than usual: {count}"
+msgstr "Просмотров экранов меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer users than usual: {count}"
+msgstr "Пользователей меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer users with {name} than usual: {count}"
+msgstr "Пользователей с событием {name} меньше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer visitors than usual: {count}"
+msgstr "Посетителей меньше обычного: {count}"
+
 #: src/components/event-cards/heroes.ts
 msgid "File"
 msgstr "Файл"
@@ -4470,6 +4515,10 @@ msgstr "Фильтр по свойству…"
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "Не удалось загрузить для фильтров свойства событий: {failed}. Список свойств может быть неполным."
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "filtered by {property}"
+msgstr "фильтр: {property}"
 
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
@@ -4875,6 +4924,10 @@ msgstr "identity-ink при оттенке {h}: {has}, нужно {needs}"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "Если их отправляет сервер, его часы должны идти верно, а время должно быть в UTC или со смещением."
+
+#: src/pages/routegen/insights/charts/note-form.tsx
+msgid "If you know why, write it in the first line. It becomes the title."
+msgstr "Если знаете причину, напишите её в первой строке. Она станет заголовком."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If you removed one on purpose, it leaves this list 90 days after it was last seen."
@@ -5716,6 +5769,10 @@ msgstr "Понедельники"
 msgid "Month"
 msgstr "Месяц"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More {name} events than usual: {count}"
+msgstr "Событий {name} больше обычного: {count}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/chart-menu.tsx
 msgid "More actions"
@@ -5724,6 +5781,30 @@ msgstr "Другие действия"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "More emoji"
 msgstr "Ещё эмодзи"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More events than usual: {count}"
+msgstr "Событий больше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More pageviews than usual: {count}"
+msgstr "Просмотров страниц больше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More screen views than usual: {count}"
+msgstr "Просмотров экранов больше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More users than usual: {count}"
+msgstr "Пользователей больше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More users with {name} than usual: {count}"
+msgstr "Пользователей с событием {name} больше обычного: {count}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More visitors than usual: {count}"
+msgstr "Посетителей больше обычного: {count}"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Most conversions"
@@ -7660,6 +7741,10 @@ msgstr "Субботы"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "Сохранить"
+
+#: src/pages/routegen/insights/explain/explain-answer.tsx
+msgid "Save as note"
+msgstr "Сохранить как заметку"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Save as PDF"

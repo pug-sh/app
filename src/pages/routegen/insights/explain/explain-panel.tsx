@@ -5,6 +5,7 @@ import { ArrowLeft, X } from 'lucide-react'
 import { type ComponentProps, memo, type RefObject, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
+import type { NoteDraft } from '@/data/annotations.atoms'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { type Bucket, cutToChart } from '../charts/annotation-buckets'
 import type { ChartAnnotations } from '../charts/annotations-context'
@@ -26,6 +27,7 @@ export const ExplainPanel = memo(function ExplainPanel({
   popup,
   returnFocus,
   onOpenNote,
+  onSaveNote,
   onClose,
 }: {
   chart: ExplainedChart
@@ -36,6 +38,8 @@ export const ExplainPanel = memo(function ExplainPanel({
   // What gets the keyboard's focus once it closes, if anything does.
   returnFocus: () => HTMLElement | undefined
   onOpenNote: (id: string) => void
+  // For whoever may write a note.
+  onSaveNote?: (note: NoteDraft) => void
   onClose: () => void
 }) {
   const onFocus = useKeptFocus(popup, open)
@@ -60,6 +64,7 @@ export const ExplainPanel = memo(function ExplainPanel({
       chart={chart}
       span={span}
       onOpenNote={onOpenNote}
+      onSaveNote={onSaveNote}
     />
   ) : null
 
@@ -130,11 +135,13 @@ function Explained({
   chart,
   span,
   onOpenNote,
+  onSaveNote,
 }: {
   sheet: boolean
   chart: ExplainedChart
   span: Bucket
   onOpenNote: (id: string) => void
+  onSaveNote?: (note: NoteDraft) => void
 }) {
   const { chartQuery, granularity, timeZone, range } = chart
   const [picked, setPicked] = useState<string>()
@@ -146,7 +153,8 @@ function Explained({
   const asked = cutToChart(span, range)
   const count = events.length
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    // A row that the keyboard moves on to scrolls clear of what stays at the bottom.
+    <div className="flex min-h-0 flex-1 scroll-pb-14 flex-col gap-4 overflow-y-auto p-4">
       {several && choice ? (
         <Button
           variant="ghost"
@@ -176,6 +184,7 @@ function Explained({
           span={asked}
           chart={chart}
           onOpenNote={onOpenNote}
+          onSaveNote={onSaveNote}
         />
       ) : (
         <div className="flex flex-col gap-1">

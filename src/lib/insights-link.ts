@@ -74,7 +74,7 @@ export const insightsSearchFromSpec = (
 const isEither = (operator: LogicalOperator, joined: unknown[]) => operator === LogicalOperator.OR && joined.length > 1
 
 // Whether a chart takes what matches either of two filters. No page's address can ask for that.
-const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
+export const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
   const groups = filterGroups.filter(({ filters }) => filters.length > 0)
   return isEither(filterGroupsOperator, groups) || groups.some(({ operator, filters }) => isEither(operator, filters))
 }
