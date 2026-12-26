@@ -18,15 +18,14 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { fadedSeriesColor, getIndexedColor, type SeriesColor } from '@/lib/event-colors'
+import { getIndexedColor, type SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis } from '../insights/analysis'
-import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
+import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrendComparison, drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
-  alignComparisonValues,
   bandOver,
   breakdownLabel,
   disambiguateLabels,
@@ -203,41 +202,17 @@ export const InsightTileView = ({
     if (seriesColor && drawing.colors.length === 1) return [seriesColor]
     return drawing.colors
   }, [drawing, seriesColor])
-  // The prior window as a dashed reference series, in a receded shade of the live one's color.
-  // Single-series only: a dashed twin per split doubles a breakdown's lines with no way to tell
-  // which pairs with which, and the two windows' splits need not match.
-  const chartComparison = useMemo<ChartComparison | undefined>(() => {
+  const chartComparison = useMemo(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
-    // One window can land at a new granularity before the other, and its buckets can't be laid over the other's.
-    if (compare.granularity !== granularity || chartData.length === 0) return undefined
-    // Gridded over its own window as the current one is, so bucket i is the same hour or day into each, and cut to
-    // the buckets the current axis drew: it stops at the bucket in progress. A formula runs on it as it does here.
-    const prior = drawTrends(compare.series, draw, compare.granularity, timeZone, compare.fillRange, {
-      rolling,
-      runningTotal,
+    return drawTrendComparison(compare, {
+      draw,
+      granularity,
+      timeZone,
+      bucketCount: chartData.length,
+      colors: seriesColors,
+      analysis: { rolling, runningTotal },
     })
-    // An all-events tile can split the prior window by kind, where one dashed series would be part of its total.
-    if (drawing.names.length !== 1 || prior.names.length !== 1) return undefined
-    const values = alignComparisonValues(
-      prior.chartData.slice(0, chartData.length).map(point => point.values[0]),
-      chartData.length,
-    )
-    const color = seriesColors[0]
-    // A prior formula that divides by zero throughout draws no line to caption.
-    if (values.length === 0 || !color || values.every(Number.isNaN)) return undefined
-    return { label: compare.label, values, color: fadedSeriesColor(color) }
-  }, [
-    comparePrior,
-    compare,
-    draw,
-    drawing,
-    chartData.length,
-    seriesColors,
-    granularity,
-    timeZone,
-    rolling,
-    runningTotal,
-  ])
+  }, [comparePrior, compare, draw, chartData.length, seriesColors, granularity, timeZone, rolling, runningTotal])
   // A day starts with an hour that has a range, but its count is not that hour's.
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined

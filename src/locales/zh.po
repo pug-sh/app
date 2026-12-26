@@ -3075,6 +3075,7 @@ msgstr "简写（2.7万）"
 msgid "Company"
 msgstr "公司"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "比较"
@@ -6879,6 +6880,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "这样做的人中有{did}回来了，类似的人中有{others}。"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "关"
@@ -7530,6 +7532,7 @@ msgstr "点击了“{name}”"
 msgid "Previous best"
 msgstr "此前最高"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "上一周期"

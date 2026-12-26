@@ -1,0 +1,53 @@
+import { useAtomValue } from 'jotai'
+import { useMemo } from 'react'
+import type { QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { insightsRPCAtom } from '@/api/rpc'
+import type { TimeRange } from '@/components/date-range-picker'
+import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { buildComparisonQuery, formatComparePeriodLabel, untilNow } from '../dashboards/compare-query'
+import { resultFor } from './helpers'
+
+export const usePriorPeriod = (
+  current: QueryRequest | undefined,
+  covered: TimeRange | undefined,
+  selected: TimeRange | undefined,
+  timeZone: string,
+) => {
+  const rpc = useAtomValue(insightsRPCAtom)
+  const headers = useAtomValue(projectHeaderAtom)
+  // The request can reach to the end of today. Compare only through the time the current answer covers.
+  const compareWindow = useMemo(() => {
+    if (!current || !covered || !selected) return undefined
+    return {
+      queried: untilNow(covered, Date.now()),
+      selected,
+      granularity: current.granularity,
+      timeZone,
+      byBucket: true,
+    }
+  }, [current, covered, selected, timeZone])
+  const request = useMemo(
+    () => compareWindow && buildComparisonQuery(current, compareWindow, 'prior'),
+    [current, compareWindow],
+  )
+  const key = stringifyQueryKey({ project: headers?.['x-project-id'], request, timeZone })
+  const { data, dataKey, error, loading, retry } = useDebouncedQuery(
+    key,
+    async signal => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- the query is disabled without a request
+      if (!request) throw new Error('Missing prior period query')
+      return resultFor(request, await rpc.query(request, { headers, signal }))
+    },
+    { enabled: !!request, debounceMs: 0 },
+  )
+  return useMemo(() => {
+    if (!request || !compareWindow) return {}
+    const label = formatComparePeriodLabel(compareWindow)
+    if (error) return { failed: { label, retry } }
+    if (dataKey !== key || data?.result.case !== 'trends') return { loading }
+    const { series } = data.result.value
+    if (series.every(entry => entry.points.length === 0)) return { empty: true }
+    return { trends: { series, label, granularity: data.granularity, fillRange: data.fillRange } }
+  }, [request, compareWindow, error, data, dataKey, key, loading, retry])
+}
