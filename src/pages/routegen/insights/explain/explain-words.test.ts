@@ -37,6 +37,12 @@ const newYork = (from: string, to: string): Asked => ({
 const longDay: Asked = { ...newYork('2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z'), granularity: DAY }
 const longWeek: Asked = { ...newYork('2026-10-28T19:00:00Z', '2026-11-04T20:00:00Z'), granularity: DAY }
 const repeatedHour = newYork('2026-11-01T05:00:00Z', '2026-11-01T06:00:00Z')
+// As after a note about a new version, which has the moment pug saw it, to the millisecond.
+const later = (asked: Asked, ms = 7482): Asked => ({
+  ...asked,
+  from: new Date(asked.from.getTime() + ms),
+  to: new Date(asked.to.getTime() + ms),
+})
 
 const zoneOf = ({ timeZone = 'Asia/Kolkata' }: Asked) => timeZone
 const titleOf = (asked: Asked) => spanTitle(asked, asked.granularity ?? HOUR, zoneOf(asked))
@@ -76,6 +82,9 @@ describe('the title', () => {
     ['three days', threeDays, 'Nov 16 to Nov 18'],
     ['three days so far', threeDaysSoFar, 'Nov 16, 00:00 to Nov 18, 15:00'],
     ['a week from the middle of a day', weekFromThree, 'Nov 10, 15:00 to Nov 17, 15:00'],
+    ["a week from a day's first seconds", later(week), 'Nov 10 to Nov 16'],
+    ["a week from a day's last millisecond", later(week, -1), 'Nov 9, 23:59 to Nov 16, 23:59'],
+    ["a week from a minute's end", later(weekFromThree, 59_999), 'Nov 10, 15:00 to Nov 17, 15:00'],
     ['a month', month, 'Nov 1 to Nov 30'],
     ['the day the clocks go back', longDay, 'Sunday, Nov 1'],
     ['the hour before they do', repeatedHour, 'Sunday, Nov 1, 01:00 to 02:00'],
@@ -114,6 +123,9 @@ describe('what it is compared with', () => {
     ['a week to 23:59', { ...week, to: ist('16T23:59:59.999') }, four(420), 'The 4 weeks before had 420 on average.'],
     ['a week from the middle of a day', weekFromThree, four(420), 'The 4 weeks before had 420 on average.'],
     ['a week as the clocks go back', longWeek, four(420), 'The 4 weeks before had 420 on average.'],
+    ['a week with seconds', later(weekFromThree), four(420), 'The 4 weeks before had 420 on average.'],
+    ['one as the clocks go back', later(longWeek), four(420), 'The 4 weeks before had 420 on average.'],
+    ["one from a minute's end", later(weekFromThree, 59_999), four(420), 'The 4 weeks before had 420 on average.'],
     ['a quiet week', weekFromThree, four(0), 'The 4 weeks before had none.'],
     ['a week so far', weekSoFar, four(250), 'In the same hours of the 4 weeks before there were 250 on average.'],
     // Its weeks end where the surge began, so that none has any of it.
@@ -195,6 +207,7 @@ describe('what it is compared with', () => {
     ['today', today, 2],
     ['hours over midnight', overnight, 2],
     ['a week from the middle of a day', weekFromThree, 1],
+    ['a week with seconds', later(weekFromThree), 1],
     ['a week so far', weekSoFar, 2],
     ['ten days', tenDays, 2],
   ] satisfies [string, Asked, number][])('takes its lines for %s', (_name, asked, lines) => {
@@ -265,6 +278,7 @@ describe('the two columns', () => {
     ['hours over midnight', overnight, four(4), ['These hours', 'Weeks before']],
     ['a week', week, four(4), ['Nov 10 to Nov 16', 'Weeks before']],
     ['a week from the middle of a day', weekFromThree, four(4), ['These days', 'Weeks before']],
+    ['a week with seconds', later(weekFromThree), four(4), ['These days', 'Weeks before']],
     ['a week so far', weekSoFar, four(4), ['These hours', 'Weeks before']],
     ['a day and one week', day, [4, noDataYet], ['Nov 18', 'Nov 11']],
     ['an hour and one week', hour, [4, noDataYet], ['16:00 to 17:00', 'Nov 11']],

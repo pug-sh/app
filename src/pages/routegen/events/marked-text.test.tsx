@@ -15,7 +15,11 @@ const { getEventExplorer, getFilterSchema } = vi.hoisted(() => ({
 }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { activityRPCAtom: atom({ getEventExplorer }), insightsRPCAtom: atom({ getFilterSchema }) }
+  return {
+    activityRPCAtom: atom({ getEventExplorer }),
+    insightsRPCAtom: atom({ getFilterSchema }),
+    goalsRPCAtom: atom({ list: async () => ({ goals: [] }) }),
+  }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()

@@ -31,6 +31,7 @@ import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data
 import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
 import { i18n } from '@/lib/language'
@@ -682,6 +683,7 @@ function NoteView({
 }) {
   const { copied, copy } = useCopyToClipboard()
   const [armed, setArmed] = useState(false)
+  const removeButton = useTakeBack(armed, () => setArmed(false))
   // One write at a time: an edit begun while the note ends would put back what it was.
   const [busy, setBusy] = useState(false)
   const waits = { disabled: busy, focusableWhenDisabled: true, className: 'aria-disabled:opacity-50' }
@@ -818,6 +820,7 @@ function NoteView({
         </Button>
         {canWrite ? (
           <Button
+            ref={removeButton}
             variant={armed ? 'destructive' : 'ghost'}
             size="sm"
             {...waits}

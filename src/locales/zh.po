@@ -2682,6 +2682,11 @@ msgstr "图表过大，无法导出。请缩小时间范围或移除一个细分
 msgid "Chart it"
 msgstr "绘制图表"
 
+#: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
+msgctxt "where there is little room"
+msgid "Chart it"
+msgstr "绘制图表"
+
 #: src/components/share-chart-button.tsx
 msgid "Chart title"
 msgstr "图表标题"
@@ -6628,6 +6633,7 @@ msgstr "打开图表"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/profiles/index.page.tsx
 msgid "Open in Insights"
 msgstr "在“分析”中打开"
 
@@ -7888,6 +7894,11 @@ msgstr "查看所有备注"
 msgid "See events"
 msgstr "查看事件"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "See goal"
+msgstr "查看转化目标"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "查看备注"
@@ -8047,6 +8058,11 @@ msgstr "强调色设为紫色"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Set accent red"
 msgstr "强调色设为红色"
+
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "Set as goal"
+msgstr "设为转化目标"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/index.page.tsx

@@ -1,11 +1,11 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { msg } from '@lingui/core/macro'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type EventFilter, EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { CreateRequestSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
+import { aboutWhat, onButton, onPage, pageForms } from '@/lib/listed-event'
 import { maxLength } from '@/lib/query-limits'
 import { sameEvent } from './same-event'
 
@@ -16,12 +16,6 @@ export type GoalChoice =
 export type GoalType = GoalChoice['type']
 
 export const TYPE_LABELS = { page: msg`Page`, button: msg`Button`, event: msg`Event` }
-
-// A page's path without a slash at its end and with one, since both are one page. The home page is only a slash.
-const pageForms = (path: string) => {
-  const bare = path.replace(/\/+$/, '')
-  return bare ? [bare, `${bare}/`] : ['/']
-}
 
 export const pagePath = (path: string) => pageForms(path)[0]
 
@@ -39,27 +33,17 @@ export const asStored = {
   page: (typed: string) => {
     const address = typed.trim()
     const path = address.replace(/^https?:\/\/[^/?#]*/i, '').replace(/[?#].*$/, '')
-    return address && pagePath(`/${decoded(path).replace(/^\/+/, '')}`)
+    return address && pagePath(`/${decoded(path).replace(/^\/+|\/+$/g, '')}`)
   },
   button: (typed: string) => typed.replace(/\s+/g, ' ').trim(),
 }
 
 export const eventOf = (choice: GoalChoice): MessageInitShape<typeof EventFilterSchema> => {
   switch (choice.type) {
-    case 'page': {
-      const values = pageForms(choice.path)
-      return {
-        kind: 'page_view',
-        filters: [{ property: '$pathname', source: PropertySource.AUTO, operator: FilterOperator.IN, values }],
-      }
-    }
+    case 'page':
+      return { kind: 'page_view', filters: [onPage(choice.path)] }
     case 'button':
-      return {
-        kind: 'click',
-        filters: [
-          { property: 'text', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value: choice.text },
-        ],
-      }
+      return { kind: 'click', filters: [onButton(choice.text)] }
     case 'event':
       return { kind: choice.entry.kind, filters: toProtoFilters(choice.entry.filters) }
   }
@@ -103,10 +87,13 @@ export const cleanName = (name: string) => {
   return cutName(line).trim()
 }
 
-// What a goal is called until someone names it: what the server would call the same thing.
+// What a goal is called until someone names it: what the server would call the same thing. An event about one page or
+// screen goes by that, or they would all be called alike.
 export const goalName = (choice: GoalChoice) => {
   if (choice.type === 'button') return cleanName(choice.text)
   if (choice.type === 'page') return choice.path.trim() && cleanName(pagePath(choice.path))
+  const what = aboutWhat(create(EventFilterSchema, eventOf(choice)))
+  if (what) return cleanName(what)
   const words = choice.entry.kind
     .split(/[_.-]+/)
     .join(' ')

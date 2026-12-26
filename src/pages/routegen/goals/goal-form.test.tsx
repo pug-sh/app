@@ -32,6 +32,7 @@ import {
 } from '@/test/goals'
 import { goalsRPC, insightsRPC, trackFeature } from '@/test/goals-rpc'
 import { refusedBecause } from '@/test/rpc-errors'
+import { tap } from '@/test/tap'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -783,13 +784,16 @@ describe('removing a goal', () => {
     expect(button('Edit Pricing').className).toContain('max-lg:hidden')
   })
 
-  it('stops asking once the pointer leaves the row', async () => {
+  it.each([
+    ['the pointer leaves the row', () => fireEvent.mouseLeave(screen.getByText('Pricing').closest('tbody') as Element)],
+    ['something else is tapped', () => tap(screen.getByText('Last 30 days'))],
+  ])('stops asking once %s', async (_, leave) => {
     have(PRICING)
     await mount()
     await screen.findByText('Pricing')
     await press('Remove Pricing')
 
-    fireEvent.mouseLeave(screen.getByText('Pricing').closest('tbody') as HTMLElement)
+    leave()
 
     expect(screen.queryByRole('button', { name: 'Remove?' })).toBeNull()
     expect(button('Remove Pricing')).toBeTruthy()

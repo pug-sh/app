@@ -65,6 +65,7 @@ import {
 import { appReleaseNote, goalSurgeNote, siteReleaseNote, surgeNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { sentence } from '@/test/sentence'
+import { tap } from '@/test/tap'
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
@@ -697,9 +698,10 @@ describe('acting on a note', () => {
   })
 
   it.each([
-    ['the pointer', fireEvent.mouseLeave],
-    ['the focus', fireEvent.blur],
-  ])('asks before it deletes, until %s leaves', async (_name, leave) => {
+    ['the pointer leaves', fireEvent.mouseLeave],
+    ['the focus leaves', fireEvent.blur],
+    ['something else is tapped', () => tap(within(drawer()).getByRole('heading'))],
+  ])('asks before it deletes, until %s', async (_name, leave) => {
     await renderChart(OrgRole.MEMBER, [LAUNCH])
     const note = within(await openNotes(/^Launch/))
 
