@@ -165,6 +165,23 @@ describe('what an idea can say', () => {
     expect(canTest()).toBe(false)
   })
 
+  // The server refuses one that goes by who somebody is. No other test picks this event: its properties are kept for a
+  // while once they were read.
+  it('narrows an event by its own properties alone', async () => {
+    await openIn('app_open', 'ordered')
+    insightsRPC.getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, {
+        customPropertyKeys: [{ name: 'amount' }],
+        profilePropertyKeys: [{ name: 'company' }],
+      }),
+    )
+    await pick('Pick an event', /^ordered/)
+
+    fireEvent.click(await screen.findByText('Filter'))
+    expect(await screen.findByText('amount')).toBeTruthy()
+    expect(screen.queryByText('company')).toBeNull()
+  })
+
   // Whoever saw that would go on until one fits.
   it('says how many did it, and never how many got there', async () => {
     await openIn(...APP)
