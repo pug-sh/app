@@ -348,7 +348,7 @@ html:has([data-slot="shared-dashboard"]) {
 
 /* The two widths a print is scaled by. Declared as lengths, both are in pixels when they are divided. Before version
    136 Chrome took the bare numbers of two units, so 100cqw by 1173px was 100 by 1173, and a page came out tiny. */
-@property --shown-width {
+@property --needed-width {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
@@ -379,16 +379,17 @@ html:has([data-slot="shared-dashboard"]) {
     display: none !important;
   }
 
-  /* A chart keeps the width it was drawn to on the screen, so the box around it is scaled to the paper as a whole,
-     never larger than shown. --shown-width is noted as a print starts (lib/print-width.ts), and without it nothing is
-     scaled. The tangent stands in for a division, which calc() has only since Chrome 140. */
+  /* A box that the paper has no room for is scaled to it as a whole, never larger than shown: a page with a chart,
+     which keeps the width it was drawn to on the screen, or a wide table. --needed-width is noted as a print starts
+     (lib/print-width.ts), and without it nothing is scaled. The tangent stands in for a division, which calc() has only
+     since Chrome 140. */
   :has(> [data-fits-paper]) {
     container-type: inline-size;
   }
 
   [data-fits-paper] {
     --paper-width: 100cqw;
-    zoom: min(1, tan(atan2(var(--paper-width), var(--shown-width))));
+    zoom: min(1, tan(atan2(var(--paper-width), var(--needed-width))));
   }
 
   /* A note's number in the list under the charts (NotesPrint): first in the pill of those that cover the window, and

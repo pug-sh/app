@@ -52,7 +52,7 @@ describe('main', () => {
     const page = document.querySelector('main') as HTMLElement
     vi.spyOn(page, 'offsetWidth', 'get').mockReturnValue(1173)
     window.dispatchEvent(new Event('beforeprint'))
-    expect(page.style.getPropertyValue('--shown-width')).toBe('1173px')
+    expect(page.style.getPropertyValue('--needed-width')).toBe('1173px')
   })
 
   it('draws nothing in English while another language is on its way', async () => {

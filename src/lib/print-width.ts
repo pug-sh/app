@@ -8,16 +8,29 @@ const KEEPS_WIDTH = [
   '[data-keeps-width]',
 ].join()
 
-// The paper would cut such a part off, so index.css scales the box around it as a whole: the page, or a column of the
-// page with a width of its own. For that it needs the box's width on the screen, which is still there when a print
-// starts.
-export const noteShownWidths = () => {
+// A table is laid out anew for the paper, so it needs no more than its columns do. It has its own width back before
+// anything is drawn.
+const leastWidth = (table: HTMLElement) => {
+  const { width } = table.style
+  table.style.width = 'min-content'
+  const least = table.offsetWidth
+  table.style.width = width
+  return least
+}
+
+const neededWidth = (box: HTMLElement) => {
+  const parts = [...box.querySelectorAll(KEEPS_WIDTH)]
+  if (parts.some(part => part.closest('[data-fits-paper]') === box)) return box.offsetWidth
+
+  const table = box.querySelector('table')
+  return table?.parentElement === box ? leastWidth(table) : 0
+}
+
+// The paper would cut off what it has no room for, so index.css scales the box around that as a whole: the page, a
+// column of the page with a width of its own, or a wide table's own box. For that it needs the width that the box
+// takes, which can still be measured as a print starts. At 0 nothing is scaled.
+export const noteNeededWidths = () => {
   for (const box of document.querySelectorAll<HTMLElement>('[data-fits-paper]')) {
-    const parts = [...box.querySelectorAll(KEEPS_WIDTH)]
-    if (parts.some(part => part.closest('[data-fits-paper]') === box)) {
-      box.style.setProperty('--shown-width', `${box.offsetWidth}px`)
-    } else {
-      box.style.removeProperty('--shown-width')
-    }
+    box.style.setProperty('--needed-width', `${neededWidth(box)}px`)
   }
 }

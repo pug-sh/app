@@ -10,7 +10,7 @@ import { demoHandoffUrl } from './auth/demo'
 import { TooltipProvider } from './components/ui/tooltip'
 import { i18n } from './lib/language'
 import { loadLanguage } from './lib/languages'
-import { noteShownWidths } from './lib/print-width'
+import { noteNeededWidths } from './lib/print-width'
 import { tolerateTranslatedText } from './lib/translated-text'
 import './index.css'
 
@@ -106,7 +106,7 @@ const start = () => {
     return
   }
   tolerateTranslatedText()
-  window.addEventListener('beforeprint', noteShownWidths)
+  window.addEventListener('beforeprint', noteNeededWidths)
   createRoot(document.getElementById('root')!, rootOptions).render(
     <StrictMode>
       <ErrorBoundary>

@@ -16,7 +16,7 @@ import {
   TopKRowSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Toaster } from '@/components/ui/sonner'
-import { noteShownWidths } from '@/lib/print-width'
+import { noteNeededWidths } from '@/lib/print-width'
 import { DashboardGrid } from '@/pages/routegen/dashboards/grid'
 import { Sparkline } from '@/pages/routegen/dashboards/kpi-tile'
 import {
@@ -84,6 +84,7 @@ it('leaves a toast off the print, as it does the sidebar', async () => {
 // the paper cut off the rest. So its page is scaled as a whole, from the width noted as the print starts.
 describe('a page drawn to the width of the screen', () => {
   const SHOWN = 1173
+  const LEAST = 878
 
   const trend = {
     data: [1, 2, 3].map(day => ({ date: new Date(Date.UTC(2026, 4, day)), values: [day] })),
@@ -104,12 +105,14 @@ describe('a page drawn to the width of the screen', () => {
   }
   const cohort = create(RetentionCohortSchema, { cohort: '2026-05-01T00:00:00Z', cohortSize: 10 })
 
-  // happy-dom lays nothing out either, so every element has the page's width from here.
+  // happy-dom lays nothing out either, so every element has the page's width from here, or the least one when asked.
   const print = (page: ReactNode) => {
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(SHOWN)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.style.width === 'min-content' ? LEAST : SHOWN
+    })
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
     const { container, rerender } = render(page, { container: inRoot() })
-    noteShownWidths()
+    noteNeededWidths()
     printing()
     // The variables are filled in, and the division is left to the browser.
     const zoom = (box = '[data-fits-paper]') => {
@@ -163,6 +166,19 @@ describe('a page drawn to the width of the screen', () => {
     expect(zoom('main > div')).toContain(`${SHOWN}px`)
   })
 
+  // A table can be laid out anew for the paper, down to what its columns need. So it is scaled by itself, and less.
+  it('has a wide table scaled by itself, from the least width it takes', () => {
+    const box = (
+      <div data-fits-paper>
+        <table style={{ width: '100%' }} />
+      </div>
+    )
+    const { zoom } = print(pageWith(box))
+    expect(zoom()).toContain(' 0px')
+    expect(zoom('main > div')).toContain(` ${LEAST}px`)
+    expect(screen.getByRole('table').style.width).toBe('100%')
+  })
+
   // These fit any width by themselves, so their letters keep their size.
   it.each<[string, () => ReactNode]>([
     [
@@ -186,7 +202,7 @@ describe('a page drawn to the width of the screen', () => {
   it('is laid out for the paper once its chart is gone', () => {
     const { zoom, rerender } = print(pageWith(<LineChart {...trend} />))
     rerender(pageWith(<p>Members</p>))
-    noteShownWidths()
+    noteNeededWidths()
     expect(zoom()).not.toContain(`${SHOWN}px`)
   })
 })
