@@ -15,8 +15,7 @@ import NoProject from '@/components/no-project'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { writeFilterQueryParams } from '@/hooks/use-filter-query-params'
-import { readGoalEvent } from '@/lib/goal-link'
+import { dropGoalEvent, readGoalEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
@@ -101,8 +100,7 @@ const ProjectGoals = () => {
   useEffect(() => {
     void load()
   }, [load])
-  // The address gives it once. A reload or the way back would open the form again.
-  useEffect(() => writeFilterQueryParams([], []), [])
+  useEffect(dropGoalEvent, [])
   // What the project sends decides how New goal opens, so that is read before anyone presses it.
   useEffect(() => {
     if (canAdd) void readEvents()

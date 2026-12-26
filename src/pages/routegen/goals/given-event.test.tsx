@@ -28,7 +28,10 @@ const form = () => screen.queryByRole('form', { name: 'New goal' })
 const eventSentBy = (call: { mock: { calls: unknown[][] } }) =>
   plainEvent(create(EventFilterSchema, (call.mock.calls[0][0] as { event: EventFilter }).event))
 
-const give = (event: EventFilter, rest = '') => window.history.replaceState(null, '', `/p/p1${goalHref(event)}${rest}`)
+const give = (event: EventFilter, search = '') => {
+  const { pathname, hash } = new URL(goalHref(event), window.location.origin)
+  window.history.replaceState(null, '', `/p/p1${pathname}${search}${hash}`)
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -63,10 +66,10 @@ describe('an address with an event', () => {
   })
 
   it('is without it from then on, so neither a reload nor the way back opens the form again', async () => {
-    give(buttonEvent('Book a call'), '&open=g1')
+    give(buttonEvent('Book a call'), '?open=g1')
     await mount()
     expect(form()).toBeTruthy()
-    expect(window.location.search).toBe('?open=g1')
+    expect(window.location.href).toBe(`${window.location.origin}/p/p1/goals?open=g1`)
     cleanup()
 
     await mount()

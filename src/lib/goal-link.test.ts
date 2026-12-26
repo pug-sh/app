@@ -40,16 +40,18 @@ describe('an event', () => {
     ['a page', pageEvent('/pricing', '/pricing/')],
     ['a button', buttonEvent('Book a call')],
     ['a screen', screenEvent('Checkout')],
+    ['a value with what divides an address', event('purchase', plan('50% & C# + D/E?=[é]'))],
     ['any of its kind', event('purchase')],
     ['one with filters', ORDER],
     ['one with long filters', skus(15)],
   ])('can be a goal, and reaches the Goals page as it is: %s', (_, each) => {
     expect(canBeGoal(each)).toBe(true)
 
-    const [path, search] = goalHref(each).split('?')
+    // Behind the hash: a browser sends a server all that is before it.
+    const [sent, hash] = goalHref(each).split('#')
 
-    expect(path).toBe('/goals')
-    const read = readGoalEvent(`?${search}`)
+    expect(sent).toBe('/goals')
+    const read = readGoalEvent(`#${hash}`)
     expect(read && plainEvent(read)).toEqual(plainEvent(each))
   })
 
@@ -71,6 +73,6 @@ describe('an event', () => {
   })
 })
 
-it('is none in an address without one', () => {
-  expect(readGoalEvent('?open=g1')).toBeUndefined()
+it.each(['', '#top'])('is none in an address without one: "%s"', hash => {
+  expect(readGoalEvent(hash)).toBeUndefined()
 })

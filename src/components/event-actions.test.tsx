@@ -7,7 +7,7 @@ import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/fi
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { readGoalEvent } from '@/lib/goal-link'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
-import { answer, CALL, have, held, inAcme, PRICING } from '@/test/goals'
+import { answer, CALL, goal, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
 import { EventActions } from './event-actions'
 
@@ -48,14 +48,14 @@ describe('Set as goal', () => {
     ['a button', BOOKED, buttonEvent('Book a call')],
     ['a screen', { kind: 'screen_view', customProperties: { screenName: 'Checkout' } }, screenEvent('Checkout')],
     ['anything else', { kind: 'tour_booked' }, create(EventFilterSchema, { kind: 'tour_booked' })],
-  ])('opens the form of a new goal with %s in it', async (_, event, goal) => {
+  ])('opens the form of a new goal with %s in it', async (_, event, set) => {
     await show(event)
 
-    const { pathname, search } = new URL(link('Set as goal').href)
+    const { pathname, search, hash } = new URL(link('Set as goal').href)
 
-    expect(pathname).toBe('/p/p1/goals')
-    const given = readGoalEvent(search)
-    expect(given && plainEvent(given)).toEqual(plainEvent(goal))
+    expect(pathname + search).toBe('/p/p1/goals')
+    const given = readGoalEvent(hash)
+    expect(given && plainEvent(given)).toEqual(plainEvent(set))
   })
 
   it("keeps its room until the project's goals are known", async () => {
@@ -78,15 +78,20 @@ describe('Set as goal', () => {
   })
 })
 
-// No goal counts bots, so what one of them did is no goal, and nothing to make one of.
-it.each([
-  ['Set as goal', [PRICING]],
-  ['See goal', [PRICING, CALL]],
-])("%s is not there for a bot's event", async (name, goals) => {
-  have(...goals)
-  await show({ ...BOOKED, autoProperties: { $bot: 'true' } })
-  expect(link('Chart it')).toBeTruthy()
-  expect(screen.queryByText(name)).toBeNull()
+// No goal counts bots, and one on any page counts something other than the one that is open.
+it.each<[string, Listed]>([
+  ["a bot's event", { ...BOOKED, autoProperties: { $bot: 'true' } }],
+  ['a page with an email address in it', { kind: 'page_view', autoProperties: { $pathname: '/ana@example.com' } }],
+  ['a button without a text', { kind: 'click' }],
+  ['a screen without a name', { kind: 'screen_view' }],
+])('neither is there for %s', async (_, event) => {
+  for (const goals of [[], [CALL, goal({ id: 'g5', event: { kind: event.kind } })]]) {
+    have(...goals)
+    const { unmount } = await show(event)
+    expect(link('Chart it')).toBeTruthy()
+    expect(screen.queryByText(/^(Set as|See) goal$/)).toBeNull()
+    unmount()
+  }
   expect(goalsRPC.list).not.toHaveBeenCalled()
 })
 

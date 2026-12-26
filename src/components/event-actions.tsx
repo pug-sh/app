@@ -5,15 +5,18 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import type { TimeRange } from '@/components/date-range-picker'
 import { OnwardLink } from '@/components/onward-link'
 import { botOf } from '@/lib/auto-properties'
-import { listedEvent } from '@/lib/listed-event'
+import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { eventChartHref } from '@/lib/open-in-insights'
 import { countGoalLink, useGoalLink } from '@/pages/routegen/goals/use-goal-link'
 
 type Place = 'events' | 'profile' | 'session'
 
 const GoalAction = ({ event, place }: { event: ActivityEvent; place: Place }) => {
-  // No goal counts bots, so what one of them did leads to none.
-  const listed = useMemo(() => (botOf(event.autoProperties) ? undefined : listedEvent(event)), [event])
+  // No goal counts bots, and one on any page counts something other than the page of this event.
+  const listed = useMemo(() => {
+    const canLead = !botOf(event.autoProperties) && saysWhich(event)
+    return canLead ? listedEvent(event) : undefined
+  }, [event])
   const goal = useGoalLink(listed)
   const isGoal = !!goal?.isGoal
   return (

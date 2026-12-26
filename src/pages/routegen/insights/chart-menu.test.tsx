@@ -54,9 +54,9 @@ describe('Set as goal', () => {
     await open()
 
     expect(items()).toEqual(['See events', 'Set as goal'])
-    const { pathname, search } = new URL(item('Set as goal').href)
-    expect(pathname).toBe('/p/p1/goals')
-    const given = readGoalEvent(search)
+    const { pathname, search, hash } = new URL(item('Set as goal').href)
+    expect(pathname + search).toBe('/p/p1/goals')
+    const given = readGoalEvent(hash)
     expect(given && plainEvent(given)).toEqual(plainEvent(CONTACT))
   })
 

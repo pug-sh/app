@@ -85,11 +85,15 @@ const TOLD_BY = new Map([
   ['screen_view', SCREEN_KEYS],
 ])
 
+/** Whether a page view, a click or a screen view says which one it was. Any other event has nothing to say there. */
+export const saysWhich = (event: Listed) => !TOLD_BY.has(resolveKind(event.kind)) || !!whichOne(event)
+
 /** The page, button or screen that an event is about, where that is all it says. A page's two forms are one page. */
 export const aboutWhat = ({ kind, filters }: EventFilter) => {
   const [which, ...others] = filters
   if (!which || others.length > 0 || !TOLD_BY.get(resolveKind(kind))?.includes(which.property)) return undefined
   if (which.operator === FilterOperator.EQUALS) return which.value
-  const all = which.operator === FilterOperator.IN ? which.values.map(value => pageForms(value)[0]) : []
+  const nameOf = (value: string) => (which.property === '$pathname' ? pageForms(value)[0] : value)
+  const all = which.operator === FilterOperator.IN ? which.values.map(nameOf) : []
   return new Set(all).size === 1 ? all[0] : undefined
 }
