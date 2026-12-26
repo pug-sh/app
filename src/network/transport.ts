@@ -28,11 +28,11 @@ import {
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 import { loadValidator } from './load-validator'
 
-const READ = /^(Get|List|BatchGet|Query|Describe|Discover|Explain|Compare|Suggest|Preview|Test)/
+const READ = /^(Get|List|BatchGet|Query|Describe|Discover|Explain|Compare|Suggest|Preview)/
 
-// Reads, which are what a page opens with, and the session's own calls, which carry nothing anyone typed. The rules
-// engine is slow to start, so the server alone checks these.
-export const UNCHECKED = new RegExp(`${READ.source}|^(RefreshSession|SignOut|DemoSignIn)`)
+// Reads, which are what a page opens with, and calls that carry nothing anyone typed: the session's own, and the test
+// of an idea. The rules engine is slow to start, so the server alone checks these.
+export const UNCHECKED = new RegExp(`${READ.source}|^(RefreshSession|SignOut|DemoSignIn|Test)`)
 
 const unanswered = new Set<Promise<unknown>>()
 
