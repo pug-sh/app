@@ -121,3 +121,17 @@ it('draws a long list as far as it is scrolled, and down to the visitor under th
   fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
   expect(document.querySelectorAll('aside li').length).toBeLessThan(50)
 })
+
+it('keeps the picked visitor drawn when a refresh puts others before them', () => {
+  const visit = (distinctId: string) => create(ActivityEventSchema, { distinctId, kind: 'page_view' })
+  const answered = { loading: false, lastUpdated: new Date() }
+  live.current = feed({ ...answered, events: [visit('ana')] })
+  const { rerender } = render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
+  const row = screen.getByText('ana')
+  fireEvent.click(row)
+
+  live.current = feed({ ...answered, events: [...Array.from({ length: 100 }, (_, i) => visit(`v${i}`)), visit('ana')] })
+  rerender(<LiveVisitorsPage />)
+  expect(row.isConnected).toBe(true)
+})

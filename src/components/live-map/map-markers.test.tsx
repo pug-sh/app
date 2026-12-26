@@ -99,6 +99,15 @@ it.each([{ bearing: 20 }, { pitch: 30 }])('places each face when the map moves w
   expect(face('a').style.transform).toContain('translate(150px, 100px)')
 })
 
+it('places each face when a tilted map is flat again', () => {
+  const { map, move } = mapAt()
+  render(draw(map, [visitor('a', 10)]))
+  move({ pitch: 30 })
+  move({ x: 130, pitch: 0 })
+  expect(layer().style.transform).toBe('')
+  expect(face('a').style.transform).toContain('translate(150px, 100px)')
+})
+
 it('brings in a face from outside the view when a pan follows a zoom', () => {
   const { map, move } = mapAt()
   render(draw(map, [visitor('a'), visitor('far', 500)]))

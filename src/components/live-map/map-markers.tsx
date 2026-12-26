@@ -93,16 +93,18 @@ export const MapMarkers = memo(function MapMarkers({ map, entries, selectedId, h
   // The faces on the page: `shown` can be ahead of it, since React draws them in the background.
   const facesRef = useRef<Shown[]>([])
   // Where the map was when they were last placed, and whether some were left out of view.
-  const placedRef = useRef({ x: 0, y: 0, zoom: Number.NaN, bearing: 0, parked: false })
+  const placedRef = useRef({ x: 0, y: 0, zoom: Number.NaN, bearing: 0, pitch: 0, parked: false })
   const place = useCallback(
     (moving: boolean) => {
       const layer = layerRef.current
       if (!layer) return
       const zoom = map.getZoom()
       const bearing = map.getBearing()
+      const pitch = map.getPitch()
       const { x, y } = map.project([0, 0])
       const last = placedRef.current
-      if (moving && !last.parked && zoom === last.zoom && bearing === last.bearing && map.getPitch() === 0) {
+      const flat = pitch === 0 && last.pitch === 0
+      if (moving && flat && !last.parked && zoom === last.zoom && bearing === last.bearing) {
         layer.style.transform = `translate(${x - last.x}px, ${y - last.y}px)`
         return
       }
@@ -125,7 +127,7 @@ export const MapMarkers = memo(function MapMarkers({ map, entries, selectedId, h
         const at = moving ? point : point.round()
         face.style.transform = `translate(-50%, -50%) translate(${at.x}px, ${at.y}px)`
       })
-      placedRef.current = { x, y, zoom, bearing, parked }
+      placedRef.current = { x, y, zoom, bearing, pitch, parked }
     },
     [map],
   )

@@ -56,6 +56,14 @@ it.each([
   expect(getEventExplorer.mock.calls[1][1]).toEqual({ headers: { 'x-project-id': other.projectId } })
 })
 
+it('asks again for another account', async () => {
+  const store = restoring()
+  store.set(prefetchLiveEventsAtom, 'p1')
+  store.set(jwtAtom, jwtFor('cust-2'))
+  await store.set(fetchLiveEventsAtom, question)
+  expect(getEventExplorer).toHaveBeenCalledTimes(2)
+})
+
 it('asks again once a poll would have', async () => {
   vi.useFakeTimers()
   try {

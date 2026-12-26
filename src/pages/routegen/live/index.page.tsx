@@ -199,9 +199,9 @@ const LiveVisitorsPage = () => {
     return rest.slice(0, MINIMIZED_ROWS)
   }, [filtered, selectedVisitor])
 
-  // The hovered marker's row scrolls into view, so it has to be there.
-  const hoveredAt = mapHovered ? filtered.findIndex(v => v.distinctId === mapHovered) : -1
-  const rows = filtered.slice(0, Math.max(drawn, hoveredAt + 1))
+  // The hovered marker's row scrolls into view, so it has to be there. The picked one keeps its open details.
+  const neededAt = filtered.findLastIndex(v => v.distinctId === mapHovered || v.distinctId === selectedDistinctId)
+  const rows = filtered.slice(0, Math.max(drawn, neededAt + 1))
 
   const select = useCallback((id: string) => setSelectedDistinctId(prev => (prev === id ? null : id)), [])
 

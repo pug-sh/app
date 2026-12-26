@@ -34,8 +34,7 @@ it('paints the disc from the active theme', () => {
   expect(srcFor(store, 'visitor-1')).toMatch(/d4f5a0/i)
 })
 
-// An anonymous person's id is the distinct id their SDK sent, which nothing caps. The full DiceBear refuses one longer
-// than 1024 characters.
+// The full DiceBear refuses an id longer than 1024 characters.
 it('draws a face for an id of any length', () => {
   expect(srcFor(createStore(), 'x'.repeat(2000))).toMatch(/^data:image\/svg\+xml/)
 })
