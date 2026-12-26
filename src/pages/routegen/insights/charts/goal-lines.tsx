@@ -11,6 +11,7 @@ import type { Goal } from '../analysis'
 import { formatValue, type ValueFormat } from '../value-format'
 import { GOAL_HIGH_KEY, GOAL_LOW_KEY } from './common'
 import { labelWidth, rootScale } from './helpers'
+import { useSpacedBars } from './series-bar'
 
 const LABEL_HEIGHT = 16 // of text-xs, at the browser's default font size
 const LABEL_GAP = 8
@@ -98,7 +99,7 @@ const placeLabels = (
 }
 
 const useGoalLabels = (goals: readonly Goal[], valueFormat: ValueFormat | undefined) => {
-  const chart = useChartStable()
+  const chart = useSpacedBars()
   const yScale = useSettledYScale()
   return useMemo(() => {
     const [bottom, top] = yScale.domain()

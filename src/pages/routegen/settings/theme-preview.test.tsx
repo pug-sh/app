@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ThemeLargePreview from '@/pages/routegen/settings/theme-large-preview'
 import ThemePreview from '@/pages/routegen/settings/theme-preview'
 import { VIVID } from '@/test/wear-theme'
@@ -91,6 +91,30 @@ describe('ThemePreview of a theme with a style', () => {
     unmount()
     const cards = render(<ThemePreview compiled={vivid({ stats: 'lines', tiles: 'card' })} />)
     expect(attributes(cards.container, 'stroke')).not.toContain(outlined.vars['--border'])
+  })
+})
+
+// Its line is three quarters of the app's, so under 1px it would only fade on a screen that can't draw it.
+describe.each([
+  ['ThemePreview', ThemePreview],
+  ['ThemeLargePreview', ThemeLargePreview],
+])('%s of a theme with a line under 1px', (_, Preview) => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const line = (ratio: number) => {
+    vi.stubGlobal('devicePixelRatio', ratio)
+    const { container, unmount } = render(<Preview compiled={vivid({ line: 0.6 })} />)
+    const width = Number(container.querySelector('path[data-chart=line]')?.getAttribute('stroke-width'))
+    unmount()
+    return width
+  }
+
+  it('draws it from a line one of the screen’s pixels wide', () => {
+    expect(line(1)).toBe(0.75)
+  })
+
+  it('draws it from the theme’s own where the screen’s pixels are fine enough', () => {
+    expect(line(2)).toBeCloseTo(0.45, 10)
   })
 })
 

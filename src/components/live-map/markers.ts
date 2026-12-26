@@ -72,10 +72,12 @@ export type ClusterMapMarker = {
 
 export type MapEntry = ({ type: 'visitor' } & VisitorMapMarker) | ({ type: 'cluster' } & ClusterMapMarker)
 
+export const entryId = (entry: MapEntry) => (entry.type === 'cluster' ? `cluster:${entry.groupKey}` : entry.distinctId)
+
 /**
  * Gates whether an entry's React content is re-rendered, so it has to cover everything the marker
  * paints or reads, including iso/region, which feed its aria-label, and the theme revision, which
- * sets its colours. Position is excluded: it's reapplied every reconcile via setLngLat.
+ * sets its colours. Position is excluded: MapMarkers places every entry on its own.
  */
 export const entrySignature = (
   entry: MapEntry,

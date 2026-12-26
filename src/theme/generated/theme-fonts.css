@@ -74,6 +74,10 @@
   --title-weight: 400;
 }
 
+[data-title-weight="200"] {
+  --title-weight: 200;
+}
+
 [data-title-weight="300"] {
   --title-weight: 300;
 }

@@ -1,30 +1,27 @@
-import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { activityRPCAtom } from '@/api/rpc'
-import {
-  dedupeVisitors,
-  LIVE_PAGE_SIZE,
-  LIVE_POLL_MS,
-  LIVE_WINDOW_MS,
-  liveTimeRange,
-} from '@/components/live-map/live-visitors'
-import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { dedupeVisitors, LIVE_POLL_MS, LIVE_WINDOW_MS } from '@/components/live-map/live-visitors'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useIncludeBots } from '@/hooks/use-include-bots'
 import { rpcErrorMessage } from '@/lib/rpc-error'
-import { toProtoTimeRange } from '@/lib/timestamp'
+import { fetchLiveEventsAtom } from './live.atoms'
 
-// Polls every event kind in the active window. No `events` filter is sent: the backend
-// has no live stream (all RPCs are unary), so we pull the whole window and filter client-side.
+// An event never changes once it is in, so one already here keeps its object, and nothing drawn from it draws again.
+const keepKnown = (known: ActivityEvent[], next: ActivityEvent[]) => {
+  const byId = new Map(known.map(event => [event.eventId, event]))
+  const kept = next.map(event => (event.eventId && byId.get(event.eventId)) || event)
+  return kept.length === known.length && kept.every((event, i) => event === known[i]) ? known : kept
+}
+
+// Polls every event kind in the active window.
 // `arrivals` is the count of visitors that appeared since the previous successful poll, used
 // for the "+N" liveness cue.
 export const useLiveEvents = () => {
   const project = useAtomValue(activeProjectAtom)
-  const headers = useAtomValue(projectHeaderAtom)
-  const activityRPC = useAtomValue(activityRPCAtom)
+  const projectId = project?.id
+  const fetchEvents = useSetAtom(fetchLiveEventsAtom)
   const [includeBots, setIncludeBots] = useIncludeBots()
 
   const [events, setEvents] = useState<ActivityEvent[]>([])
@@ -41,26 +38,16 @@ export const useLiveEvents = () => {
   const requestRef = useRef(0)
 
   const load = useCallback(async () => {
-    if (!headers) return
+    if (!projectId) return
     const seq = ++requestRef.current
     const asked = `${windowRef.current}/${includeBots}`
     try {
-      const range = liveTimeRange(windowRef.current)
-      const resp = await activityRPC.getEventExplorer(
-        {
-          timeRange: create(TimeRangeSchema, toProtoTimeRange(range)),
-          pageSize: LIVE_PAGE_SIZE,
-          pageToken: '',
-          events: [],
-          includeBots,
-        },
-        { headers },
-      )
+      const resp = await fetchEvents({ projectId, windowMs: windowRef.current, includeBots })
       // Flipping the bot toggle re-issues mid-poll; without this the older answer can land last
       // and paint bot rows under a "Bots hidden" label.
       if (seq !== requestRef.current) return
       setError(null)
-      setEvents(resp.events)
+      setEvents(known => keepKnown(known, resp.events))
       setAnswered(asked)
       setLastUpdated(new Date())
 
@@ -79,7 +66,7 @@ export const useLiveEvents = () => {
     } finally {
       if (seq === requestRef.current) setLoading(false)
     }
-  }, [activityRPC, headers, includeBots])
+  }, [fetchEvents, projectId, includeBots])
 
   // Re-poll on mount and whenever the window or the bot toggle changes. Both are different
   // questions, not a slow refresh. The reset matters for the flag too: without it every newly
