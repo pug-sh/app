@@ -1435,7 +1435,8 @@ export const RetentionSeriesSchema: GenMessage<RetentionSeries> = /*@__PURE__*/
   messageDesc(file_shared_insights_v1_insights, 32);
 
 /**
- * RetentionCohort is a single cohort's retention data.
+ * RetentionCohort is a single cohort's retention data. A cohort nobody came back
+ * from is listed too; a bucket nobody started in has no cohort.
  *
  * @generated from message shared.insights.v1.RetentionCohort
  */
@@ -1453,6 +1454,9 @@ export type RetentionCohort = Message<"shared.insights.v1.RetentionCohort"> & {
   cohortSize: number;
 
   /**
+   * The percentage of the cohort that came back in each bucket. A bucket nobody
+   * came back in can be missing and counts as 0, so place a point by its time.
+   *
    * @generated from field: repeated shared.insights.v1.DataPoint points = 3;
    */
   points: DataPoint[];
