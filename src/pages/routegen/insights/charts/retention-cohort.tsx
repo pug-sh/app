@@ -16,9 +16,12 @@ type CohortRow = {
   values: number[]
 }
 
-const toPercent = (value: number, ratioInput: boolean) => {
-  const percent = ratioInput ? value * 100 : value
-  return Math.max(0, Math.min(100, percent))
+const clampPercent = (value: number) => Math.max(0, Math.min(100, value))
+
+// Under 1% always to a tenth, or the few who came back would read as nobody.
+const formatShare = (share: number, digits = 0) => {
+  if (share > 0 && share < 0.05) return `<${formatPercent(0.1, 1)}`
+  return formatPercent(share, share > 0 && share < 0.95 ? 1 : digits)
 }
 
 // Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
@@ -66,13 +69,11 @@ export const RetentionCohort = ({
 }) => {
   if (cohorts.length === 0) return null
 
-  const rawMax = Math.max(...cohorts.flatMap(c => c.points.map(p => Number(p.value) || 0)), 0)
-  const ratioInput = rawMax <= 1
   const columnCount = Math.max(...cohorts.map(c => c.points.length), 0)
   const rows: CohortRow[] = cohorts.map((c, i) => ({
     label: c.cohort || cohortName(i + 1),
     size: Math.max(0, Math.round(c.cohortSize)),
-    values: c.points.map(p => toPercent(Number(p.value) || 0, ratioInput)),
+    values: c.points.map(p => clampPercent(Number(p.value) || 0)),
   }))
 
   return (
@@ -137,7 +138,7 @@ export const RetentionCohort = ({
                   const cellDateParsed = cellDate ? tsToDate(cellDate) : null
                   const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
                   const { label } = row
-                  const title = hasValue ? `${label} · ${dateLabel} · ${formatPercent(value, 1)}` : t`${label} · N/A`
+                  const title = hasValue ? `${label} · ${dateLabel} · ${formatShare(value, 1)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
@@ -145,7 +146,7 @@ export const RetentionCohort = ({
                         style={hasValue ? heatStyle(value) : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {hasValue ? formatPercent(value) : '–'}
+                        {hasValue ? formatShare(value) : '–'}
                       </div>
                     </td>
                   )
