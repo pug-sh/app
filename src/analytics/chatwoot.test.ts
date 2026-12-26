@@ -19,6 +19,7 @@ const openIn = async (locale: string) => {
 }
 
 it.each([
+  ['es', 'es'],
   ['pt', 'pt_BR'],
   ['ru', 'ru'],
   ['zh', 'zh_CN'],

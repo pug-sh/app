@@ -23,8 +23,8 @@ export const dateFormat = kept(
 export const formatLocal = (d: Date, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone: 'UTC' }).format(d.getTime() - d.getTimezoneOffset() * 60_000)
 
-/** Gives a date that stands alone its capital, since some languages write months and weekdays without one. */
-export const capitalized = (date: string) => date.charAt(0).toLocaleUpperCase(i18n.locale) + date.slice(1)
+/** Gives a date or a time that stands alone its capital, since `Intl` writes them as within a sentence. */
+export const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(i18n.locale) + text.slice(1)
 
 export const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
 

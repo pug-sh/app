@@ -14,7 +14,7 @@ export const compactNumber = (n: number | bigint) => {
 /** The number that chooses the plural beside a printed count: one shortened to `1.2K` is read as 1,200. */
 export const countRead = (count: number, printed: string) => {
   if (printed === formatCount(count)) return count
-  // Portuguese has a form for whole millions, and `1,2 mi` takes it too.
+  // Portuguese and Spanish have a form for whole millions, and `1,2 mi` takes it too.
   const unit = count < 1_000_000 ? 100 : 1_000_000
   return Math.round(count / unit) * unit
 }
