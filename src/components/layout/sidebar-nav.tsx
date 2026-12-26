@@ -5,6 +5,7 @@ import {
   ContactRound,
   Flag,
   LayoutDashboard,
+  Lightbulb,
   PanelsTopLeft,
   Radio,
   Settings,
@@ -49,6 +50,7 @@ const navGroups = [
       { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
       { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'ideas', label: SECTION_LABELS.ideas, icon: Lightbulb },
       { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
@@ -63,8 +65,8 @@ const navGroups = [
 
 // Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
 // email/password + org config; its /settings route is guarded in SettingsLayout as well. The demo
-// has no goals, and nobody in it can set one.
-const DEMO_HIDDEN_PATHS = ['goals', 'settings']
+// has no ideas and no goals, and nobody in it can write one down.
+const DEMO_HIDDEN_PATHS = ['ideas', 'goals', 'settings']
 
 export const SidebarNav = () => {
   const [location, navigate] = useLocation()

@@ -16,15 +16,17 @@ import { notesByGoal } from '../notes/sort-goal'
 
 const GOAL_LINK = cn('flex h-6 items-center text-link underline-offset-4 hover:underline')
 
-// Everyone who did it, by day. A goal counts visitors without cookies, too, and charts leave them out by themselves.
-const peopleChart = (event: EventFilter) =>
+// Everyone who did it, by day. Goals and ideas count visitors without cookies, too, and charts leave them out by
+// themselves.
+export const peopleChart = (event: EventFilter) =>
   create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
     events: [{ event, aggregation: AggregationType.UNIQUE_USERS }],
     includeCookieless: true,
   })
 
-// Whether a goal leads anywhere. What only bots do doesn't: no goal counts bots, and those pages would show only them.
+// Whether a goal or an idea leads anywhere. What only bots do doesn't: neither counts bots, and those pages would show
+// only them.
 export const hasLinks = (event: EventFilter) => !specReadsBotOnlyData(peopleChart(event))
 
 // Where an open goal leads: to everyone who did it, over the days that it counts, and to the notes that brought people

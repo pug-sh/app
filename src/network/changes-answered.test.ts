@@ -1,6 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { getDefaultStore } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { IdeasService } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { JWT_KEY, jwtAtom, REFRESH_KEY, readStored, refreshTokenAtom } from '@/auth/jwt.atoms'
 import { jwtFor } from '@/test/jwt'
@@ -78,6 +79,18 @@ describe('changesAnswered', () => {
     expect(await settledYet(changesAnswered())).toBe(true)
     request.answer()
     await read
+  })
+
+  // The server stores what it finds, and stops when nobody waits for it any more.
+  it('waits for the test of an idea', async () => {
+    const test = createClient(IdeasService, store.get(transportAtom)).test({ id: 'i1' })
+    const request = await sent('Test')
+    const answered = changesAnswered()
+    expect(await settledYet(answered)).toBe(false)
+
+    request.answer()
+    await test
+    expect(await settledYet(answered)).toBe(true)
   })
 
   // Plain http has no Web Locks to tell of one. Cut short twice, a refresh ends the session.

@@ -13,7 +13,8 @@ import { refusedBecause } from '@/test/rpc-errors'
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   const { goalsRPC, insightsRPC } = await import('@/test/goals-rpc')
-  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC) }
+  const { ideasRPC } = await import('@/test/ideas-rpc')
+  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC), ideasRPCAtom: atom(ideasRPC) }
 })
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),

@@ -7,7 +7,7 @@ const LISTS = [FilterOperator.IN, FilterOperator.NOT_IN]
 
 // What an event matches. The server reads a field that was left out as an empty one, and a source only to tell what a
 // person is from what an event holds. Neither the order of a list nor that of the filters says anything.
-const matched = ({ kind, filters }: EventFilter) =>
+export const eventKey = ({ kind, filters }: EventFilter) =>
   JSON.stringify([
     kind,
     ...filters
@@ -24,4 +24,4 @@ const matched = ({ kind, filters }: EventFilter) =>
   ])
 
 // Whether two events match the same, however each was written.
-export const sameEvent = (a?: EventFilter, b?: EventFilter) => !!a && !!b && matched(a) === matched(b)
+export const sameEvent = (a?: EventFilter, b?: EventFilter) => !!a && !!b && eventKey(a) === eventKey(b)

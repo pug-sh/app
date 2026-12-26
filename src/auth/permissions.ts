@@ -31,6 +31,7 @@ export type Resource =
   | 'api_key'
   | 'annotation'
   | 'goal'
+  | 'idea'
   | 'dashboard'
   | 'insight'
   | 'activity'
@@ -69,6 +70,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     api_key: ['read'],
     annotation: ['read'],
     goal: ['read'],
+    idea: ['read'],
     dashboard: ['read'],
     insight: ['read'],
     activity: ['read'],
@@ -89,6 +91,8 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
   [OrgRole.MEMBER]: {
     annotation: 'all',
     goal: 'all',
+    // Testing an idea is an update.
+    idea: 'all',
     dashboard: 'all',
     insight: 'all',
     activity: 'all',

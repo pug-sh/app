@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { type EventFilter, EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { CreateResponseSchema, PreviewResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalHref } from '@/lib/goal-link'
@@ -112,6 +112,18 @@ describe('an address with an event', () => {
     await press('New goal')
 
     expect(nameField().value).toBe('')
+  })
+
+  // Each of the values is short enough by itself.
+  it('says why it takes more room than a goal has', async () => {
+    const values = Array.from({ length: 9 }, (_, i) => `${i}`.repeat(1000))
+    const sku = { property: 'sku', source: PropertySource.CUSTOM, operator: FilterOperator.IN, values }
+    give(create(EventFilterSchema, { kind: 'purchase', filters: [sku] }))
+    await mount()
+
+    const why = 'The filters are too long. Use fewer or shorter values.'
+    expect(screen.getByRole('status').textContent).toBe(why)
+    expect(button('Save').getAttribute('aria-disabled')).toBe('true')
   })
 
   it('opens nothing for a viewer', async () => {

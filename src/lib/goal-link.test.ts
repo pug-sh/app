@@ -8,7 +8,7 @@ import {
   type PropertyFilterSchema,
 } from '@/api/genproto/common/v1/filters_pb'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
-import { canBeGoal, goalHref, readGoalEvent } from './goal-link'
+import { canBeGoal, goalHref, readGoalEvent, sizeViolation } from './goal-link'
 import { QUERY_LIMITS } from './query-limits'
 
 const { AUTO, CUSTOM, PROFILE } = PropertySource
@@ -71,6 +71,23 @@ describe('an event', () => {
   ])('cannot be a goal where it %s', (_, each) => {
     expect(canBeGoal(each)).toBe(false)
   })
+})
+
+// A form says so beside itself, and before anything is sent.
+it.each<[string, EventFilter, string | undefined]>([
+  ['no filters', event('purchase'), undefined],
+  ['filters that fit', ORDER, undefined],
+  ['long ones that fit', skus(15), undefined],
+  [
+    'too many of them',
+    event('purchase', ...many(QUERY_LIMITS.eventFilters)),
+    `An event can have at most ${QUERY_LIMITS.eventFilters} filters`,
+  ],
+  ['too long a value', event('purchase', plan('a'.repeat(1025))), 'A value can be at most 1,024 characters'],
+  ['too long ones together', skus(17), 'The filters are too long. Use fewer or shorter values.'],
+  ['too many bytes in fewer letters', skus(6, 'あ'), 'The filters are too long. Use fewer or shorter values.'],
+])('says why the server would refuse an event for its size, with %s', (_, each, why) => {
+  expect(sizeViolation(each)).toBe(why)
 })
 
 it.each(['', '#top'])('is none in an address without one: "%s"', hash => {

@@ -6,6 +6,7 @@ import { AnnotationsService } from './genproto/dashboard/annotations/v1/annotati
 import { BillingService } from './genproto/dashboard/billing/v1/billing_pb'
 import { CustomersService } from './genproto/dashboard/customers/v1/customers_pb'
 import { DashboardsService } from './genproto/dashboard/dashboards/v1/dashboards_pb'
+import { IdeasService } from './genproto/dashboard/ideas/v1/ideas_pb'
 import { MCPGrantsService } from './genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { OrgsService } from './genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from './genproto/dashboard/projects/v1/projects_pb'
@@ -46,6 +47,7 @@ export const activityRPCAtom = atom(get => createClient(ActivityService, get(tra
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
 export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
 export const goalsRPCAtom = atom(get => createClient(GoalsService, get(transportAtom)))
+export const ideasRPCAtom = atom(get => createClient(IdeasService, get(transportAtom)))
 // The caller's own choice about the project's alert emails.
 export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))
 export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))

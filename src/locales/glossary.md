@@ -171,6 +171,13 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | computer, phone | equipo, teléfono | neither “ordenador” nor “computadora” |
 | support | soporte | the people. “Contact support.” is “Escribe a soporte.” |
 | big number | número destacado | the tile |
+| idea | idea | what the team thinks brings people back or to a goal |
+| test an idea, tested | evaluar, evaluada | what Pug does with it. “Comprobar” is also to prove, and “Probar ahora” reads as a free trial |
+| hold up | confirmarse | what an idea does whose people did better than others like them |
+| others like them | personas similares | the people whom those of an idea are compared with. “Similares” over a column, “casos similares” where they can be visits too |
+| visit | visita | in an idea, one visitor on one day |
+| do an event | activar un evento | did it is “lo hizo”, and “Con esto” over a column of shares: “Lo hicieron 34 %” says that 34 % did it |
+| more often | en más casos | in an idea, of a larger share of the people. What it says of them is “tienen más probabilidades de” |
 
 ## Portuguese
 
@@ -317,6 +324,13 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | URL, thread | a URL, a thread | feminine |
 | direct message, broadcast | conversa direta, transmissão | the kinds of chat |
 | foreground, background | primeiro plano, segundo plano | of an app |
+| idea | ideia | what the team thinks brings people back or to a goal |
+| test an idea, tested | testar, testada | what Pug does with it |
+| hold up | confirmar-se | what an idea does whose people did better than others like them |
+| others like them | pessoas semelhantes | the people whom those of an idea are compared with. “Semelhantes” over a column, “casos semelhantes” where they can be visits too |
+| visit | visita | in an idea, one visitor on one day |
+| do an event | acionar um evento | did it is “fez isso”, and “Quem fez” over a column of shares: “Fizeram 34%” says that 34% did it |
+| more often | em mais casos | in an idea, of a larger share of the people. What it says of them is “tem mais chance de” |
 
 ## Russian
 
@@ -333,7 +347,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 - «Ёлочки» for quotes. Straight quotes only around a key of a JSON file, as it is written there.
 - An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
 - A no-break space (U+00A0) goes before a unit and before %: 5 мин, 12 %.
-- A date with a year ends in «г.», so no full stop follows it.
+- A date with a year ends in «г.», and a short month in a full stop of its own (20 сент.), so no full stop follows either. Keep a date that is a value away from the end of the sentence.
 - A decimal is written with a comma.
 
 ### Words
@@ -390,6 +404,11 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | running total | нарастающий итог | |
 | usual | обычно | |
 | goal | цель | what the team wants visitors to do |
+| idea | идея | what the team thinks brings people back or to a goal |
+| test an idea, tested | проверить идею, проверена | what Pug does with it |
+| hold up | подтверждаться | what an idea does whose people did better than others like them |
+| others like them | похожие на них | the people whom those of an idea are compared with |
+| visit | визит | in an idea, one visitor on one day |
 | surge | всплеск | |
 | next step | следующий шаг | |
 | new content | новый контент | |
@@ -501,6 +520,12 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | top 10 | 前10 | |
 | target line, target | 目标线, 目标值 | |
 | goal | 转化目标 | what the team wants visitors to do. Never 目标 alone, which is a target |
+| idea | 想法 | what the team thinks brings people back or to a goal |
+| test an idea, tested | 验证 | what Pug does with it |
+| hold up | 成立 | what an idea does whose people did better than others like them |
+| others like them | 类似的人 | the people whom those of an idea are compared with |
+| visit | 访问 | in an idea, one visitor on one day: 3次访问 |
+| do an event | 触发事件 | did it is 这样做过 |
 | average per user | 人均次数 | the measure |
 | rolling average | 移动平均 | |
 | running total | 累计 | |

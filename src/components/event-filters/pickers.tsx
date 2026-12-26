@@ -145,7 +145,7 @@ export const PropertyPickerList = ({
   )
 }
 
-const EventPopoverList = ({
+export const EventPopoverList = ({
   events,
   value,
   loaded,

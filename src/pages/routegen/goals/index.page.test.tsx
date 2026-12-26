@@ -1,8 +1,16 @@
+import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, screen } from '@testing-library/react'
+import type { createStore } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { GoalView } from '@/api/genproto/shared/goals/v1/goals_pb'
+import {
+  CreateResponseSchema,
+  DeleteResponseSchema,
+  type Goal,
+  GoalView,
+  UpdateResponseSchema,
+} from '@/api/genproto/shared/goals/v1/goals_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { buttonEvent, screenEvent } from '@/test/goal-events'
 import {
@@ -23,12 +31,13 @@ import {
 } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
-import { loadGoalNamesAtom, loadGoalsAtom } from './goals.atoms'
+import { createGoalAtom, deleteGoalAtom, loadGoalNamesAtom, loadGoalsAtom, updateGoalAtom } from './goals.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   const { goalsRPC, insightsRPC } = await import('@/test/goals-rpc')
-  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC) }
+  const { ideasRPC } = await import('@/test/ideas-rpc')
+  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC), ideasRPCAtom: atom(ideasRPC) }
 })
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),
@@ -296,6 +305,73 @@ it('never keeps the count of what a goal was before it changed', async () => {
   await act(async () => store.set(loadGoalsAtom))
 
   expect(cells('Pricing')).toEqual(['Pricing', 'Button', 'Book a call', ''])
+})
+
+// Reading them again can fail, or take long. So the list itself doesn't answer any more here.
+describe('a goal that was just written', () => {
+  const event = CALL.event as NonNullable<Goal['event']>
+  const answers = (stored: Goal) => ({ goal: { ...stored, counts: undefined } })
+  const write = async (send: (store: ReturnType<typeof createStore>) => Promise<unknown>) => {
+    have(PRICING)
+    const store = await mount()
+    expect(await screen.findByText('33 visitors')).toBeTruthy()
+    goalsRPC.list.mockReturnValue(held().call)
+    await act(async () => void send(store))
+    return store
+  }
+
+  it('is in the list, and still to be counted', async () => {
+    goalsRPC.create.mockResolvedValue(create(CreateResponseSchema, answers(CALL)))
+    await write(store => store.set(createGoalAtom, { displayName: 'Call us', event }))
+
+    expect(cells('Pricing').at(3)).toBe('33 visitors')
+    expect(cells('Call us')).toEqual(['Call us', 'Button', 'Book a call', ''])
+    expect(row('Call us').querySelector('[data-slot="skeleton"]')).toBeTruthy()
+  })
+
+  it('has its new name, and the count that this leaves as it was', async () => {
+    const plans = goal({ ...PRICING, displayName: 'Plans', etag: '2' })
+    goalsRPC.update.mockResolvedValue(create(UpdateResponseSchema, answers(plans)))
+    await write(store => store.set(updateGoalAtom, PRICING, { displayName: 'Plans' }))
+    expect(cells('Plans')).toEqual(['Plans', 'Page', '/pricing', '33 visitors'])
+  })
+
+  it('has its new event, and not the count of the one before', async () => {
+    const changed = goal({ ...PRICING, event, etag: '2' })
+    goalsRPC.update.mockResolvedValue(create(UpdateResponseSchema, answers(changed)))
+    await write(store => store.set(updateGoalAtom, PRICING, { event }))
+    expect(cells('Pricing')).toEqual(['Pricing', 'Button', 'Book a call', ''])
+  })
+
+  it('is gone when it was removed', async () => {
+    goalsRPC.delete.mockResolvedValue(create(DeleteResponseSchema))
+    await write(store => store.set(deleteGoalAtom, PRICING))
+    expect(screen.queryByText('Pricing')).toBeNull()
+  })
+
+  it('stands there once, also where the list had it before its own answer came', async () => {
+    const written = held()
+    goalsRPC.create.mockReturnValue(written.call)
+    const store = await write(each => each.set(createGoalAtom, { displayName: 'Call us', event }))
+    have(PRICING, CALL)
+    await act(async () => store.set(loadGoalsAtom))
+    goalsRPC.list.mockReturnValue(held().call)
+
+    await written.land(create(CreateResponseSchema, answers(CALL)))
+    expect(screen.getAllByText('Call us')).toHaveLength(1)
+  })
+
+  it('stays out of a project that was opened before its answer came', async () => {
+    const written = held()
+    goalsRPC.create.mockReturnValue(written.call)
+    const store = await write(each => each.set(createGoalAtom, { displayName: 'Call us', event }))
+    have(PAID)
+    await act(async () => store.set(activeProjectAtom, globex))
+    expect(await screen.findByText('1 visitor')).toBeTruthy()
+
+    await written.land(create(CreateResponseSchema, answers(CALL)))
+    expect(screen.queryByText('Call us')).toBeNull()
+  })
 })
 
 describe('another project', () => {
