@@ -147,13 +147,13 @@ const namesKind = (value: unknown) => {
   return typeof kind === 'string' && kind.trim() !== ''
 }
 
-// Only the Profiles page can ask about any event, which is an entry without a kind.
-const parseEventFilterEntry = (value: unknown, anyEvent: boolean): EventFilterEntry | null => {
+// Profiles can ask about any event. Cohort metrics can keep a place for an event that has yet to be picked.
+const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
   if (typeof v.kind !== 'string' || !Array.isArray(v.filters)) return null
   const kind = v.kind.trim()
-  if (!kind && !anyEvent) return null
+  if (!kind && !allowEmptyKind) return null
   const filters = v.filters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[]
   const aggregation =
     typeof v.aggregation === 'number' && VALID_AGGREGATIONS.includes(v.aggregation as AggregationType)
@@ -255,6 +255,7 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
   const rawInsightTypeParam = params.get(INSIGHT_TYPE_PARAM)
   const rawInsightType = rawInsightTypeParam === null ? NaN : Number(rawInsightTypeParam)
+  const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
   const { granularity, timeRange } = readTimeGranularityFromParams(params)
 
   const hasEf = params.has(EVENT_FILTERS_PARAM)
@@ -265,7 +266,8 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
-  const parsedEvents = rawEvents.map(event => parseEventFilterEntry(event, anyEvent))
+  const allowEmptyKind = anyEvent || insightType === InsightType.COHORT_METRICS
+  const parsedEvents = rawEvents.map(event => parseEventFilterEntry(event, allowEmptyKind))
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
   // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
   const droppedRows = parsedEvents
@@ -334,7 +336,6 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
       : undefined
   if (hasMp && params.get(MAP_PARAM) && !map) warnings.push(t`map`)
 
-  const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
   const rawUserFlow = parseJSONParam(params.get(USER_FLOW_PARAM))
   const restoredUserFlow = parseSerializedUserFlowConfig(rawUserFlow)
   const userFlowConfig = restoredUserFlow ?? DEFAULT_USER_FLOW_CONFIG

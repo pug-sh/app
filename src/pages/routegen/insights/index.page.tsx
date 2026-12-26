@@ -245,9 +245,11 @@ const Insights = () => {
   const maxEvents = eventEntryCap(insightType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
+  // Keep each picked cohort event in its own row when the URL is reopened.
+  const linkedEntries = isCohortMetrics && validEntries.length > 0 ? eventFilters.entries : validEntries
 
   useEffect(() => {
-    writeFilterQueryParams(validEntries, propFilters, {
+    writeFilterQueryParams(linkedEntries, propFilters, {
       insightType,
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
@@ -260,7 +262,7 @@ const Insights = () => {
     })
     writeIncludeBotsParam(includeBots)
   }, [
-    validEntries,
+    linkedEntries,
     formulas.formulas,
     isTrends,
     propFilters,

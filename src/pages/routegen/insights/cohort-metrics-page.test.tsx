@@ -85,7 +85,7 @@ const open = (rows: object[], insightType = COHORT_METRICS) => {
     tt: String(Date.parse('2026-12-26T00:00:00Z')),
   }
   window.history.replaceState(null, '', `/insights?${new URLSearchParams(params)}`)
-  render(<Insights />)
+  return render(<Insights />)
 }
 
 const asked = (times: number) => waitFor(() => expect(query).toHaveBeenCalledTimes(times))
@@ -208,15 +208,25 @@ describe('the form of a cohort metrics chart', () => {
     expect(screen.getByText(START)).toBeTruthy()
   })
 
+  it('keeps an event in Then when the page reloads with First still empty', async () => {
+    const page = open([])
+    await pickEvent('Then', /^purchase/)
+    page.unmount()
+
+    render(<Insights />)
+    expect(inRow('First').getByRole('button', { name: 'Event' })).toBeTruthy()
+    expect(inRow('Then').getByText('purchase')).toBeTruthy()
+    expect(screen.getByText(START)).toBeTruthy()
+  })
+
   it('gives a sum alone the second row, and a reload the same', async () => {
     const warning = vi.spyOn(toast, 'warning')
     open([AMOUNT])
     expect(inRow('Then').getByText('purchase')).toBeTruthy()
     expect(inRow('First').getByRole('button', { name: 'Event' })).toBeTruthy()
 
-    // What a reload reads: an entry without an event would be warned about.
     const kept = JSON.parse(new URLSearchParams(window.location.search).get('ef') ?? '')
-    expect(kept.map(({ kind }: { kind: string }) => kind)).toEqual(['purchase'])
+    expect(kept.map(({ kind }: { kind: string }) => kind)).toEqual(['', 'purchase'])
     expect(warning).not.toHaveBeenCalled()
   })
 
