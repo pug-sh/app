@@ -9,6 +9,7 @@ import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/anno
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { QueryRequestSchema, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { ScreenObserver, watchScreen } from '@/test/on-screen'
 import { DeferredTile } from './deferred-tile'
 
 const { getFilterSchema, list, query } = vi.hoisted(() => ({
@@ -30,36 +31,11 @@ vi.mock('@/api/rpc', async () => {
 const Overview = (await import('./index.page')).default
 const { overviewModeAtom } = await import('./overview.atoms')
 
-// Reports what a test tells it, for whatever is being watched.
-class ScreenObserver {
-  static watching = new Set<ScreenObserver>()
-  callback: IntersectionObserverCallback
-  options?: IntersectionObserverInit
-
-  constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-    this.callback = callback
-    this.options = options
-  }
-
-  observe() {
-    ScreenObserver.watching.add(this)
-  }
-
-  disconnect() {
-    ScreenObserver.watching.delete(this)
-  }
+const report = (isIntersecting: boolean) => {
+  for (const observer of [...ScreenObserver.watching]) observer.report(isIntersecting)
 }
-const report = (isIntersecting: boolean) =>
-  act(() => {
-    for (const observer of [...ScreenObserver.watching]) {
-      observer.callback([{ isIntersecting } as IntersectionObserverEntry], observer as unknown as IntersectionObserver)
-    }
-  })
 
-beforeEach(() => {
-  ScreenObserver.watching.clear()
-  vi.stubGlobal('IntersectionObserver', ScreenObserver)
-})
+beforeEach(watchScreen)
 afterEach(() => vi.unstubAllGlobals())
 
 describe('a tile held back', () => {

@@ -14,19 +14,31 @@ import { listParts, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { formatDateTime } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { FINE, type Finding, type Mark, type Place, type StoppedEvent } from './findings'
+import {
+  FINE,
+  type Finding,
+  type Mark,
+  type OtherName,
+  type OtherNames,
+  type Place,
+  type StoppedEvent,
+} from './findings'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
+  TrackingCheckKind
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const UPGRADE_URL = 'https://docs.pug.sh/sdks/web/#upgrading'
 const REDACT_URL = 'https://docs.pug.sh/sdks/web/#redacting-pii'
 const EVENTS_API_URL = 'https://docs.pug.sh/api/events/'
 const AUTO_TRACKING_URL = 'https://docs.pug.sh/sdks/web/#auto-tracking'
+const NAMES_URL = 'https://docs.pug.sh/reference/well-known-events/'
 
 // Names in code, kept out of the sentences that hold them, or a translation could change them.
 const NO_CAPTURE = 'data-pug-no-capture'
 const EMAIL_PARAMETER = 'email'
+const PAGE_VIEW = 'page_view'
+const SCREEN_VIEW = 'screen_view'
 
 // The most places the server lists.
 const MAX_PLACES = 20
@@ -35,6 +47,7 @@ const TITLES: Partial<Record<TrackingCheckKind, MessageDescriptor>> = {
   [OLD_BROWSER_SDK]: msg`Browser SDK version`,
   [EMAIL_ADDRESSES]: msg`Email addresses in events`,
   [CLOCKS_AHEAD]: msg`Event times`,
+  [NONSTANDARD_NAMES]: msg`Event and property names`,
   [STOPPED_EVENTS]: msg`Events that stopped`,
   [BEFORE_PROJECT]: msg`Events from before this project`,
 }
@@ -229,6 +242,113 @@ const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean;
   )
 }
 
+// What to do about the names of each group, which stands above them.
+const NAME_ADVICE: [group: 'instead' | 'drop' | 'look', text: ReactNode][] = [
+  ['instead', <Trans>Send Pug's name instead.</Trans>],
+  [
+    'drop',
+    <Trans>
+      Pug's name comes as often from the same visitors, so this is probably the same action twice. If it is, stop
+      sending the other one.
+    </Trans>,
+  ],
+  [
+    'look',
+    <Trans>
+      Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order,
+      stop sending one of the two, because a single name would count it twice. If only old versions of your app still
+      send the other name, there's nothing left to do.
+    </Trans>,
+  ],
+]
+
+const NameRow = ({ name, own, on, lastSeen, now }: OtherName & { now: number }) => (
+  <tr className="border-b border-border/50 align-baseline last:border-b-0">
+    <td className="py-2 pr-4">
+      {on ? (
+        <Trans>
+          <Code>{name}</Code>{' '}
+          <span className="text-muted-foreground">
+            on <Code>{on}</Code>
+          </span>
+        </Trans>
+      ) : (
+        <Code>{name}</Code>
+      )}
+    </td>
+    <td className="py-2 pr-4">
+      <Code>{own}</Code>
+    </td>
+    <td className="whitespace-nowrap py-2 text-right text-xs text-muted-foreground">
+      {lastSeen && <HoverSwap primary={formatRelative(lastSeen, now)} secondary={formatDateTime(lastSeen)} />}
+    </td>
+  </tr>
+)
+
+const Names = ({ names, now }: { names: OtherNames; now: number }) => {
+  const groups = NAME_ADVICE.filter(([group]) => names[group].length > 0)
+  const views = groups.some(([group]) =>
+    names[group].some(({ own, on }) => !on && (own === PAGE_VIEW || own === SCREEN_VIEW)),
+  )
+  return (
+    <>
+      <table className="mt-2 w-full">
+        <thead>
+          <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            <th className="py-2 pr-4 text-left font-medium">
+              <Trans>You send</Trans>
+            </th>
+            <th className="py-2 pr-4 text-left font-medium">
+              <Trans>Pug's name</Trans>
+            </th>
+            {/* On a phone it takes only what it needs, so that a name beside it stays in one piece. Without break-keep,
+                Chinese would break between two letters. */}
+            <th className="break-keep py-2 text-right font-medium max-sm:w-px sm:whitespace-nowrap">
+              <Trans context="an event or an address">Last seen</Trans>
+            </th>
+          </tr>
+        </thead>
+        {groups.map(([group, advice]) => (
+          <tbody key={group}>
+            <tr>
+              <th colSpan={3} scope="rowgroup" className="pt-3 text-left font-normal">
+                {advice}
+              </th>
+            </tr>
+            {names[group].map(found => (
+              <NameRow key={`${found.on} ${found.name}`} {...found} now={now} />
+            ))}
+          </tbody>
+        ))}
+      </table>
+      {names.more && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          <Trans>There may be more.</Trans>
+        </p>
+      )}
+      {views && (
+        <p className="mt-3">
+          <Trans>
+            Pug counts arrivals, pages and where visitors come from by <Code>{PAGE_VIEW}</Code> and{' '}
+            <Code>{SCREEN_VIEW}</Code> alone.
+          </Trans>
+        </p>
+      )}
+      {/* 2 days is the server's rule. */}
+      <p className="mt-3 text-muted-foreground">
+        <Trans>
+          Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's
+          name comes, the other one leaves this list after 2 days.
+        </Trans>
+        {sentenceGap()}
+        <Docs href={NAMES_URL}>
+          <Trans>All of Pug's names</Trans>
+        </Docs>
+      </p>
+    </>
+  )
+}
+
 const Row = ({ kind, icon, children }: { kind: TrackingCheckKind; icon: ReactNode; children: ReactNode }) => {
   const title = TITLES[kind]
   return (
@@ -264,7 +384,7 @@ type Props = { findings: Finding[]; now: number; checking: boolean; onTryAgain: 
 
 export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
   <List>
-    {findings.map(({ kind, mark, text, lastSeen, fixedIn, places, stopped }) => (
+    {findings.map(({ kind, mark, text, lastSeen, fixedIn, places, stopped, names }) => (
       <Row key={kind} kind={kind} icon={<Icon mark={mark} />}>
         <p className="mt-1 text-muted-foreground">
           <span>{text}</span>
@@ -303,6 +423,7 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
             </Trans>
           </p>
         )}
+        {names && <Names names={names} now={now} />}
         {stopped && <Stopped {...stopped} now={now} />}
         {places && <Places places={places} now={now} />}
         {places && mark === 'warn' && (
@@ -336,6 +457,7 @@ const WAITING: [kind: TrackingCheckKind, text: () => string, width: string][] = 
   [OLD_BROWSER_SDK, () => FINE.oldBrowserSdk('0.0.4'), 'w-3/5'],
   [EMAIL_ADDRESSES, FINE.emailAddresses, 'w-3/4'],
   [CLOCKS_AHEAD, FINE.clocksAhead, 'w-1/2'],
+  [NONSTANDARD_NAMES, FINE.nonstandardNames, 'w-3/5'],
   [STOPPED_EVENTS, FINE.stoppedEvents, 'w-3/5'],
   [BEFORE_PROJECT, () => FINE.beforeProject(new Date('2026-09-02T00:00:00Z'), 'UTC'), 'w-2/3'],
 ]

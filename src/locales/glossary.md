@@ -39,6 +39,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | --- | --- | --- |
 | event | evento | |
 | property | propiedad | |
+| Pug's name for an event or a property | nombre que usa Pug | “Nombre en Pug” over a column. The one that a site sends instead is “Nombre enviado” there, and “el otro nombre” in a sentence |
 | Overview | Resumen | |
 | Live | Tiempo real | the page |
 | Insights, insight | Análisis, análisis | the page, and one chart with its query |
@@ -196,6 +197,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | --- | --- | --- |
 | event | evento | |
 | property | propriedade | |
+| Pug's name for an event or a property | nome usado pelo Pug | “Nome no Pug” over a column. The one that a site sends instead is “Nome enviado” there, and “o outro nome” in a sentence |
 | Overview | Visão geral | |
 | Live | Tempo real | the page |
 | Insights, insight | Análises, análise | the page, and one chart with its query |
@@ -340,6 +342,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | --- | --- | --- |
 | event | событие | |
 | property | свойство | |
+| Pug's name for an event or a property | название, принятое в Pug | over a column «Название в Pug». The one that a site sends instead is «ваше название» |
 | Overview | Обзор | |
 | Live | Сейчас | the page |
 | Insights | Аналитика | the page: «Открыть в Аналитике» |
@@ -442,6 +445,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | --- | --- | --- |
 | event | 事件 | |
 | property | 属性 | |
+| Pug's name for an event or a property | Pug 使用的名称 | the one that a site sends instead is 你发送的名称 over a column, 另一个名称 in a sentence |
 | Overview | 概览 | |
 | Live | 实时 | the page |
 | Insights, insight | 分析 | the page, and one chart with its query |

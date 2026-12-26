@@ -14,6 +14,7 @@ import {
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { showEverything } from '@/test/on-screen'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { fetchDashboardsAtom } from './dashboard.atoms'
 
@@ -116,6 +117,7 @@ const pick = (name: string) => act(async () => fireEvent.click(screen.getByRole(
 const select = (tile: string) => act(async () => fireEvent.mouseDown(screen.getByText(tile)))
 
 beforeEach(() => {
+  showEverything()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   speakTestLanguage()

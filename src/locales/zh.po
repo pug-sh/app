@@ -326,6 +326,10 @@ msgid "{count, plural, one {Pug can't spot bots in it, so bots count as people.}
 msgstr "{count, plural, other {Pug 无法识别其中的机器人，因此机器人会被计为真人。}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "{count, plural, one {Pug has its own name for # thing you send.} other {Pug has its own name for # things you send.}}"
+msgstr "{count, plural, other {你发送的事件和属性中，有#个在 Pug 中另有名称。}}"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, other {看起来是网站自己的邮箱地址，例如联系链接中的地址。很可能无需修复。}}"
 
@@ -1447,6 +1451,10 @@ msgid "< 1s"
 msgstr "不到1秒"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
+msgstr "<0>{name}</0><1>（<2>{on}</2> 的属性）</1>"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>property</1>"
 msgstr "<1>属性</1> <0>{name}</0>"
 
@@ -1968,6 +1976,10 @@ msgstr "所有事件"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
 msgstr "所有备注"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "All of Pug's names"
+msgstr "Pug 使用的所有名称"
 
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "All sources ({total})"
@@ -4087,6 +4099,10 @@ msgstr "事件"
 msgid "Event"
 msgstr "事件"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Event and property names"
+msgstr "事件和属性名称"
+
 #: src/components/event-cards/peek.tsx
 msgid "Event details"
 msgstr "事件详情"
@@ -4188,6 +4204,10 @@ msgstr "所有 IP 验证均未通过：如果网站使用 CDN，你的服务器�
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "Everything outside the top results, aggregated into a single bucket."
 msgstr "除排名靠前的结果外，其余全部合并为一项。"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Everything you send that Pug has a name for goes by that name."
+msgstr "你发送的事件和属性中，凡是 Pug 有对应名称的，都使用了该名称。"
 
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
@@ -5145,6 +5165,10 @@ msgstr "它自称“{appName}”。"
 msgid "It can work in every project in your orgs"
 msgstr "它可以在你所有组织的每个项目中执行操作"
 
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "It knows what its own names mean, and can only guess at others."
+msgstr "Pug 知道自己使用的名称代表什么，对其他名称则只能猜测。"
+
 #: src/components/map-unavailable.tsx
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持。"
@@ -5593,6 +5617,10 @@ msgstr "位置"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Locations"
 msgstr "地理位置"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
+msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "Low"
@@ -6417,7 +6445,7 @@ msgstr "不等于"
 msgid "not in"
 msgstr "不属于"
 
-#: src/pages/routegen/overview/deferred-tile.tsx
+#: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "尚未加载。请滚动到此处，然后重新打印。"
 
@@ -6708,6 +6736,10 @@ msgstr "也可以将 Claude 或其他 AI 助手连接到 Pug 的 MCP 服务器�
 msgid "or continue with email"
 msgstr "或使用邮箱继续"
 
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "或没有用户档案"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "或者，在严格的 CSP 下（不允许内联脚本）"
@@ -6871,6 +6903,10 @@ msgstr "{domain} 已关闭密码和邮件链接登录。"
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Passwords do not match"
 msgstr "两次输入的密码不一致"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's name comes, the other one leaves this list after 2 days."
+msgstr "过去的事件会保留原来的名称，因此使用该名称的图表、看板和转化目标也需要加上 Pug 使用的名称。一旦只发送 Pug 使用的名称，另一个名称就会在2天后从此列表中消失。"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "Paste it into ChatGPT, Claude or any AI chat to ask about this session."
@@ -7297,6 +7333,10 @@ msgstr "Pug 无法加载此应用的信息，因此无法确认其身份。请�
 msgid "Pug couldn't load the app's details to confirm who it is. Try again."
 msgstr "Pug 无法加载此应用的信息，因此无法确认其身份。请重试。"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug counts arrivals, pages and where visitors come from by <0>{PAGE_VIEW}</0> and <1>{SCREEN_VIEW}</1> alone."
+msgstr "Pug 只根据 <0>{PAGE_VIEW}</0> 和 <1>{SCREEN_VIEW}</1> 统计来访、页面和访客来源。"
+
 #: src/pages/oauth-authorize.tsx
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug 不会在其他网站内显示此页面，以免有网站诱骗你授权。"
@@ -7312,6 +7352,14 @@ msgstr "Claude 目录中的 Pug"
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
 msgstr "此备注由 Pug 撰写。你可以忽略它，但不能编辑。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name"
+msgstr "Pug 使用的名称"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name comes as often from the same visitors, so this is probably the same action twice. If it is, stop sending the other one."
+msgstr "同一批访客也发送了 Pug 使用的名称，且次数相当，因此很可能是同一行为被发送了两次。如果是这样，请停止发送另一个名称。"
 
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Purpose"
@@ -8016,6 +8064,10 @@ msgstr "选择属性"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "请在属性中发送 ID，而不是邮箱地址。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Send Pug's name instead."
+msgstr "请改为发送 Pug 使用的名称。"
 
 #: src/lib/property-values.ts
 msgid "SEO tools"
@@ -9052,6 +9104,10 @@ msgstr "主题"
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "There are no emails to turn on or off here."
 msgstr "这里没有可以开启或关闭的邮件。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "There may be more."
+msgstr "可能还有更多。"
 
 #: src/pages/routegen/insights/formula.ts
 msgid "There's a \")\" with no \"(\" before it."
@@ -10669,6 +10725,10 @@ msgstr "你为此项目选择了 {picked}，因此显示的是该主题。"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "You picked another theme for this project, so that’s what you see."
 msgstr "你为此项目选择了其他主题，因此显示的是该主题。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "You send"
+msgstr "你发送的名称"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."

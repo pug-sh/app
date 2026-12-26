@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-model'
-import { getAllowedOperators, getPropertyMeta } from './filter-operators'
+import { getAllowedOperators, getPropertyMeta, matchesWithoutProfile } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
 import { DisabledAddChip, PropertyPickerList } from './pickers'
@@ -58,6 +58,7 @@ export const FilterBuilder = ({
   onUserIdSet,
   sort,
   disabled,
+  withProfile = true,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -69,6 +70,8 @@ export const FilterBuilder = ({
   sort?: FilterBuilderSort
   // Set once the filters it adds to are full: it turns faint, or stays open for its sorts and User ID.
   disabled?: { reason: string }
+  // Whether it also offers what the project knows about people.
+  withProfile?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -263,6 +266,7 @@ export const FilterBuilder = ({
               onUserIdSet ? { heading: t`Identity`, items: [{ label: t`User ID`, onSelect: pickUserId }] } : undefined
             }
             trailingGroup={activityGroup}
+            withProfile={withProfile}
           />
         )}
 
@@ -282,6 +286,11 @@ export const FilterBuilder = ({
                   {o.symbol}
                 </span>
                 <span>{i18n._(o.label)}</span>
+                {matchesWithoutProfile(propSource, o.value) && (
+                  <span className="ml-auto text-muted-foreground">
+                    <Trans>or no profile</Trans>
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -118,6 +118,7 @@ export const DashboardInsightContent = ({
   onAnswerAge,
   onShown,
   editing = false,
+  held = false,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -158,6 +159,9 @@ export const DashboardInsightContent = ({
   onShown?: (shown: ShownAnswer | undefined) => void
   // Its board is, so nothing in the chart leads away from it.
   editing?: boolean
+  // The page hasn't scrolled near it, so it asks for no answer yet, and looks as it does while it waits for one. Held in
+  // here rather than mounted later, so that it knows of a Refresh that came before.
+  held?: boolean
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -250,7 +254,8 @@ export const DashboardInsightContent = ({
   // A tile over a limit sends nothing, its comparison included: the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
   const limitReason = useMemo(() => tileLimitReason(savedSpec, query?.spec), [savedSpec, query?.spec])
-  const runs = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
+  const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
+  const runs = canRun && !held
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
@@ -394,7 +399,7 @@ export const DashboardInsightContent = ({
           coveredRange={data?.coveredRange}
           error={error}
           limitReason={limitReason}
-          pending={runs && data === undefined && error === null}
+          pending={canRun && data === undefined && error === null}
           onRetry={retry}
           compare={compare}
           comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}

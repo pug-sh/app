@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { Checks, WaitingChecks } from './checks'
 import { type Health, readHealth } from './findings'
 
-// The server runs its checks in turn, 12 seconds each at most, and the transport's own limit is that same minute.
+// The server runs its six checks in turn, 9 seconds each at most, and the transport's own limit is a minute.
 const TIMEOUT_MS = 75_000
 
 const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: string }) => {

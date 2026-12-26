@@ -634,7 +634,6 @@ describe('tileLinks', () => {
       expect(listed(anyEvent())).toMatchObject({ event: '', filters: ['$country', '$browser'] })
     })
 
-    // Among the page's own filters, one that mustn't match takes in people without a profile, whom the tile leaves out.
     it("keeps a trait's filter on the event", () => {
       const notPro = {
         property: 'plan',

@@ -39,7 +39,7 @@ A deploy reaches Cloudflare's servers one by one, so for up to half a minute a p
 
 A dashboard built with `VITE_AIR_GAP=true` contacts nothing on its own: only its own origin, its API, and addresses its data or its members name.
 
-- It turns off what Pug hosts: the theme catalog, `favicons.pug.sh`, the changelog feed and the preconnects. What a deployment names itself still applies, such as `VITE_THEME_REPOSITORY`, `VITE_MAP_ASSETS_URL`, a Sentry DSN or a Turnstile key. The hard guarantee is a Content-Security-Policy on the server that serves it.
+- It turns off what Pug hosts: the theme catalog, `favicons.pug.sh`, the changelog feed and the preconnects to pug.sh. What a deployment names itself still applies, such as its API, `VITE_THEME_REPOSITORY`, `VITE_MAP_ASSETS_URL`, a Sentry DSN or a Turnstile key. The hard guarantee is a Content-Security-Policy on the server that serves it.
 - **Read the switch beside the host, in one expression:** `(import.meta.env.VITE_AIR_GAP ?? '').trim() === 'true' ? null : 'https://...'`. Vite inlines the value and the minifier drops the branch. A shared `airGapped()` from another module keeps the host in the bundle.
 - `defaultRepository()` (`theme/repository.ts`) gives an address or null, never `''`, which builds same-origin paths and matches anything.
 - A new outside host fails `scripts/outside-hosts.test.ts` until it says why it's safe. `bun run check:air-gap` fails a `dist` that holds one of Pug's.

@@ -130,8 +130,6 @@ const EventPicker = ({ entry, onChange }: { entry: EventFilterEntry; onChange: (
   const eventsError = useAtomValue(filterSchemaErrorAtom)
   const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
   const { schema, schemaError } = useScopedSchema(kind)
-  // A goal is something visitors do, so the server refuses one that goes by who they are.
-  const ownSchema = useMemo(() => schema && { ...schema, profilePropertyKeys: [] }, [schema])
 
   useEffect(() => {
     void ensureSchema()
@@ -159,11 +157,13 @@ const EventPicker = ({ entry, onChange }: { entry: EventFilterEntry; onChange: (
         ))}
       {kind && (
         <FilterBuilder
-          schema={ownSchema}
+          schema={schema}
           schemaError={schemaError}
           kindFilter={kind}
           onAdd={filter => onChange({ ...entry, filters: [...filters, filter] })}
           disabled={limitReached(filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+          // A goal is something visitors do, so the server refuses one that goes by who they are.
+          withProfile={false}
         />
       )}
     </>
