@@ -20,15 +20,18 @@ import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insi
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { NotLoadedPrint } from '@/components/not-loaded-print'
 import { ShareChartButton } from '@/components/share-chart-button'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { useNearScreen } from '@/hooks/use-near-screen'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { tileLinks } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
+import { readNoteParam } from '@/lib/note-link'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
 import { NotesMenuItem } from '../insights/charts/notes-control'
@@ -157,6 +160,9 @@ export const DashboardMarkdownTile = ({ tile, editing, onPatch }: TileContentPro
   )
 }
 
+// A link to a note opens it on the first chart to read it, wherever that is, and its numbers need that chart's answer.
+const opensNote = () => readNoteParam(window.location.search) !== undefined
+
 const DashboardInsightTile = ({
   tile,
   editing,
@@ -183,6 +189,7 @@ const DashboardInsightTile = ({
   }, [savedSpec, filters])
   const overlap = dashboardFilterOverlap(savedSpec, filters)
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
+  const { near, watch } = useNearScreen(opensNote)
 
   const [age, setAge] = useState<AnswerAge>()
   const report = storedAnswers?.report
@@ -208,21 +215,26 @@ const DashboardInsightTile = ({
         ) : null
       }
     >
-      <DashboardInsightContent
-        tile={tile}
-        query={query}
-        filters={filters}
-        defaultTimeRange={undefined}
-        timeRangeOverride={globalTimeRange}
-        granularityOverride={globalGranularity}
-        queryKeyPrefix={tile.id}
-        emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
-        refreshes={storedAnswers?.refreshes}
-        onAnswerAge={storedAnswers ? setAge : undefined}
-        onShown={onShown}
-        editing={editing}
-        compact
-      />
+      {/* A placeholder that pulsed below the screen would keep the browser drawing for as long as nobody scrolls. */}
+      <div ref={watch} className={near ? 'h-full' : 'h-full **:animate-none print:hidden'}>
+        <DashboardInsightContent
+          tile={tile}
+          query={query}
+          filters={filters}
+          defaultTimeRange={undefined}
+          timeRangeOverride={globalTimeRange}
+          granularityOverride={globalGranularity}
+          queryKeyPrefix={tile.id}
+          emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
+          refreshes={storedAnswers?.refreshes}
+          onAnswerAge={storedAnswers ? setAge : undefined}
+          onShown={onShown}
+          editing={editing}
+          compact
+          held={!near}
+        />
+      </div>
+      {near ? null : <NotLoadedPrint />}
     </TileShell>
   )
 }

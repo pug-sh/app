@@ -1,6 +1,10 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import type { Release } from '@/api/genproto/common/releases/v1/releases_pb'
+import type {
+  NonstandardEventName,
+  NonstandardNameDetails,
+} from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type BeforeProjectDetails,
   type ClocksAheadDetails,
@@ -18,10 +22,11 @@ import { dateFormat, formatList, formatPercent, sentenceGap } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { knownZone } from '@/lib/timezone'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
+  TrackingCheckKind
 
-// In the order they are drawn. The first three count the window's events, and the last two look back further.
-const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT]
+// In the order they are drawn. The first four go by the window's events, and the last two look back further.
+const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT]
 
 // `look` is a note that may be a problem, which Pug can't tell. `unsure` is a check that had too little to go on.
 export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unsure' | 'unknown'
@@ -33,6 +38,14 @@ export type Place = { kind: EmailAddressPlaceKind; name: string; external: numbe
 // `lastRelease` is the last new version before it stopped, if pug saw one.
 export type StoppedEvent = { name: string; people: number; bySdk: boolean; lastSeen?: Date; lastRelease?: Release }
 
+// An event, or a property of the event `on`, that came under another name than `own`, which is Pug's.
+export type OtherName = { name: string; own: string; on?: string; lastSeen?: Date }
+
+// By what to do about them. `instead`: send Pug's name, which never came. `drop`: Pug's name came as often from the same
+// visitors, so it's probably the same action twice. `look`: it came too, but not as often from them. There may be `more`
+// than the server lists.
+export type OtherNames = { instead: OtherName[]; drop: OtherName[]; look: OtherName[]; more: boolean }
+
 type Says = {
   mark: Mark
   text: string
@@ -43,6 +56,8 @@ type Says = {
   places?: Place[]
   // Stopped events' only, unless there are none. `more` stopped than the server lists.
   stopped?: { events: StoppedEvent[]; more: boolean }
+  // Names' only, unless there are none.
+  names?: OtherNames
 }
 export type Finding = Says & { kind: TrackingCheckKind }
 export type Health = { title: string; note: string; findings: Finding[] }
@@ -56,6 +71,9 @@ const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
 // The share of events ahead from which a device's clock no longer explains them. The server warns at the same share, but
 // only of a day with enough events and visitors to judge.
 const MANY_AHEAD = 0.05
+
+// The most events, and the most properties, the server lists under another name.
+const MAX_NAMES = 20
 
 const dateOf = (ts: Timestamp | undefined) => validDate(tsToDate(ts)) ?? undefined
 const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(sentenceGap())
@@ -80,6 +98,7 @@ export const FINE = {
   oldBrowserSdk: (firstFixedVersion: string) => t`No events from versions before ${firstFixedVersion}.`,
   emailAddresses: () => t`Found none in page URLs, and no property or clicked text that is an address.`,
   clocksAhead: () => t`No events were dated 5 minutes or more after they arrived.`,
+  nonstandardNames: () => t`Everything you send that Pug has a name for goes by that name.`,
   stoppedEvents: () => t`No event that enough people send stopped while people kept visiting.`,
   beforeProject: (projectCreated: Date, zone: string) => {
     const created = fullDay(projectCreated, zone)
@@ -207,6 +226,44 @@ const clocksAhead = (check: TrackingCheck, details: ClocksAheadDetails, mark: Ma
   return { mark: many && mark === 'note' ? 'look' : mark, text: sentences(text, future > 0 && more) }
 }
 
+const nonstandardNames = ({ events, properties }: NonstandardNameDetails, mark: Mark): Says | null => {
+  if (mark === 'fine') return { mark, text: FINE.nonstandardNames() }
+
+  const count = events.length + properties.length
+  if (count === 0) return null
+  const named = (found: NonstandardEventName[]) =>
+    found.map(event => ({
+      name: event.eventKind,
+      own: event.wellKnownEventKind,
+      lastSeen: dateOf(event.lastEventTime),
+    }))
+  const once = events.filter(event => !event.duplicate)
+  return {
+    mark,
+    text: sentences(
+      plural(count, {
+        one: 'Pug has its own name for # thing you send.',
+        other: 'Pug has its own name for # things you send.',
+      }),
+      t`It knows what its own names mean, and can only guess at others.`,
+    ),
+    names: {
+      instead: [
+        ...named(once.filter(event => event.wellKnownEventCount === 0n)),
+        ...properties.map(property => ({
+          name: property.name,
+          own: property.wellKnownName,
+          on: property.eventKind,
+          lastSeen: dateOf(property.lastEventTime),
+        })),
+      ],
+      drop: named(events.filter(event => event.duplicate)),
+      look: named(once.filter(event => event.wellKnownEventCount > 0n)),
+      more: events.length >= MAX_NAMES || properties.length >= MAX_NAMES,
+    },
+  }
+}
+
 const stoppedEvents = (details: StoppedEventDetails, mark: Mark): Says | null => {
   if (mark === 'fine') {
     return details.judgedEventKindCount > 0n
@@ -264,6 +321,7 @@ const read = (check: TrackingCheck, zone: string, now: Date) => {
   if (kind === OLD_BROWSER_SDK && details.case === 'oldBrowserSdk') return oldBrowserSdk(check, details.value, mark)
   if (kind === EMAIL_ADDRESSES && details.case === 'emailAddresses') return emailAddresses(details.value, mark)
   if (kind === CLOCKS_AHEAD && details.case === 'clocksAhead') return clocksAhead(check, details.value, mark, zone, now)
+  if (kind === NONSTANDARD_NAMES && details.case === 'nonstandardNames') return nonstandardNames(details.value, mark)
   if (kind === STOPPED_EVENTS && details.case === 'stoppedEvents') return stoppedEvents(details.value, mark)
   if (kind === BEFORE_PROJECT && details.case === 'beforeProject')
     return beforeProject(check, details.value, mark, zone)
