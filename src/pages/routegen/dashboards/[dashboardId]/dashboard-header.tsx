@@ -149,7 +149,10 @@ export const DashboardHeader = ({
                 >
                   <RefreshCw className="size-4" />
                 </Button>
-                <BoardAnswerTime times={answerTimes} />
+                <BoardAnswerTime
+                  times={answerTimes}
+                  hasCharts={dashboard.tiles.some(tile => tile.content.case === 'insight')}
+                />
               </div>
               <Can action="update" resource="dashboard">
                 <ShareControl shareId={shareId} sharing={sharing} onTogglePublic={onTogglePublic} />
