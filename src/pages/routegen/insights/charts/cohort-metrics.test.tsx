@@ -199,20 +199,27 @@ describe('the table', () => {
   })
 
   describe('on paper, which has no scrollbar', () => {
-    const RULE = /@container \((?:([\d.]+)rem<=)?width<([\d.]+)rem\){([^{]+){display:none}}/g
-    // What each row loses in a box this wide, by the rules that the tables come with.
-    const leftOut = (box: number) => {
-      const rules = [...document.querySelectorAll('style')].flatMap(({ textContent }) => [
-        ...(textContent ?? '').matchAll(RULE),
-      ])
-      const hidden = rules
-        .filter(([, from = '0', below]) => Number(from) * 16 <= box && box < Number(below) * 16)
-        .flatMap(([, , , cells]) => [...document.querySelectorAll(cells)])
-      return [...document.querySelectorAll('tr')].map(row =>
-        [...row.children].filter(cell => hidden.includes(cell)).map(cell => cell.textContent),
-      )
+    const template = () => screen.getByRole('table').style.getPropertyValue('--paper-columns')
+    // How wide the browser makes each column in a box of so many px, at the least. A space outside of all brackets is
+    // where the next one starts.
+    const widthsIn = (box: number): number[] => {
+      let depth = 0
+      const columns = [...template()].map(sign => {
+        depth += Number(sign === '(') - Number(sign === ')')
+        return sign === ' ' && depth === 0 ? ',' : sign
+      })
+      const sums = columns
+        .join('')
+        .replaceAll('100%', `${box}`)
+        .replace(/([\d.]+)rem/g, '($1*16)')
+        .replaceAll('px', '')
+      const clamp = (least: number, wanted: number, most: number) => Math.max(least, Math.min(wanted, most))
+      return new Function('clamp', 'minmax', `return [${sums}]`)(clamp, (least: number) => least)
     }
-    const headsLeftOut = (box: number) => leftOut(box)[0].join(' ')
+    const leftOut = (box: number) => {
+      const widths = widthsIn(box)
+      return read()[0].filter((_, i) => i > 1 && widths[i] === 0)
+    }
     const rising = (each: number, start = '2026-08-01') => {
       const values = Array.from({ length: 91 }, (_, n) => n * each)
       return answer(total(100, values), [day(start, 100, values)])
@@ -223,27 +230,30 @@ describe('the table', () => {
 
     // "$900.00" takes more room than "$4.50".
     it.each([
-      [0.05, '+4 +5 +6 +21 +45', '+4'],
-      [20, '+2 +4 +5 +6 +21 +45', '+4 +5 +6'],
+      [0.05, '+4 +5 +6 +21 +45', ''],
+      [20, '+2 +4 +5 +6 +21 +45', '+4 +5'],
     ])('leaves out what would be cut off, at %s a day', (each, upright, onItsSide) => {
       draw(rising(each))
-      expect(headsLeftOut(UPRIGHT)).toBe(upright)
-      expect(headsLeftOut(ON_ITS_SIDE)).toBe(onItsSide)
-      expect(headsLeftOut(1200)).toBe('')
+      expect(leftOut(UPRIGHT).join(' ')).toBe(upright)
+      expect(leftOut(ON_ITS_SIDE).join(' ')).toBe(onItsSide)
+      expect(leftOut(1200)).toEqual([])
     })
 
-    it('leaves out a whole column, and none of another table', () => {
-      render(
-        <>
-          {table(rising(20))}
-          {table(FIVE_DAYS)}
-        </>,
+    it('never runs over the edge', () => {
+      draw(rising(20))
+      const over = Array.from({ length: 1100 }, (_, i) => 160 + i).filter(
+        box => widthsIn(box).reduce((sum, width) => sum + width) > box,
       )
-      expect(leftOut(ON_ITS_SIDE).filter(row => row.length > 0)).toEqual([
-        ['+4', '+5', '+6'],
-        ['$80.00', '$100.00', '$120.00'],
-        ['$80.00', '$100.00', '$120.00'],
-      ])
+      expect(over).toEqual([])
+    })
+
+    it.each([
+      ['a day', FIVE_DAYS, asked()],
+      ['a split', BY_PLAN, asked(['plan', 'team'])],
+    ])('has a width for every cell of a row, for %s', (_, result, spec) => {
+      draw(result, { spec })
+      expect(widthsIn(UPRIGHT)).toHaveLength(read()[0].length)
+      expect(read()[1]).toHaveLength(read()[0].length)
     })
 
     // "27 mil" for 27K.
@@ -254,15 +264,15 @@ describe('the table', () => {
       i18n.loadAndActivate({ locale, messages: {} })
       onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
       draw(rising(300), { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
-      expect(headsLeftOut(ON_ITS_SIDE)).toBe(onItsSide)
+      expect(leftOut(ON_ITS_SIDE).join(' ')).toBe(onItsSide)
     })
 
     it('leaves a longer date its room', () => {
       const { unmount } = draw(rising(20))
-      const beside = leftOut(UPRIGHT)[0].length
+      const beside = leftOut(UPRIGHT).length
       unmount()
       draw(rising(20, '2025-08-01'))
-      expect(leftOut(UPRIGHT)[0]).toHaveLength(beside + 1)
+      expect(leftOut(UPRIGHT)).toHaveLength(beside + 1)
     })
 
     it.each([
@@ -274,39 +284,36 @@ describe('the table', () => {
         return { overall, currencyCodes: ['USD'], series: series.map(one => ({ ...one, breakdown: { plan } })) }
       }
       const { unmount } = draw(by('pro'), { spec: asked(['plan']) })
-      const beside = leftOut(UPRIGHT)[0].length
+      const beside = leftOut(UPRIGHT).length
       unmount()
       draw(by(value), { spec: asked([property]) })
-      expect(leftOut(UPRIGHT)[0]).toHaveLength(beside + 1)
+      expect(leftOut(UPRIGHT)).toHaveLength(beside + 1)
     })
 
     it('goes by rem, as its texts do', () => {
       const { unmount } = draw(rising(20))
-      const heads = headsLeftOut(UPRIGHT)
+      const columns = template()
       unmount()
       document.documentElement.style.fontSize = '20px'
       onTestFinished(() => {
         document.documentElement.style.fontSize = ''
       })
       draw(rising(20))
-      expect(headsLeftOut(UPRIGHT)).toBe(heads)
+      expect(template()).toBe(columns)
     })
 
     // In a narrow tile the number of people stands under the name, and leaves its room to two more values.
     it.each([
-      [518, '+2 +3 +4 +5 +6 +14 +21 +45 +60'],
-      [448, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60'],
-      [447, '+2 +3 +4 +5 +6 +14 +21 +45'],
-      [328, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60'],
-      [217, 'Start +1 +2 +3 +4 +5 +6 +7 +14 +21 +30 +45 +60'],
-    ])('fills a tile that is %i px wide', (box, heads) => {
+      [518, '+2 +3 +4 +5 +6 +14 +21 +45', true],
+      [448, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60', true],
+      [447, '+2 +3 +4 +5 +6 +14 +21 +45', false],
+      [328, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60', false],
+      [214, '+1 +2 +3 +4 +5 +6 +7 +14 +21 +30 +45 +60', false],
+      [213, 'Start +1 +2 +3 +4 +5 +6 +7 +14 +21 +30 +45 +60', false],
+    ])('fills a tile that is %i px wide', (box, heads, people) => {
       draw(rising(0.05))
-      expect(headsLeftOut(box)).toBe(heads)
-    })
-
-    it('still says of a running day that it is not over yet', () => {
-      draw(answer(total(120, [1, 2]), [day('2026-12-25', 100, [1, 2]), day('2026-12-26', 20, [])]))
-      expect(leftOut(200)).toEqual([['Start'], ['$1.00'], ['$1.00'], []])
+      expect(leftOut(box).join(' ')).toBe(heads)
+      expect(widthsIn(box)[1] > 0).toBe(people)
     })
   })
 

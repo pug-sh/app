@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
-import { Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
+import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
 import {
   AggregationType,
   CohortMetricsBasis,
@@ -17,7 +17,7 @@ import { formatCount, formatList, formatShare } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { boxNeeded, cohortMetricsColumns, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
+import { cohortMetricsColumns, holdsMoney, roomNeeded, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
 import { cohortMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
@@ -132,9 +132,9 @@ const nameWidth = (rows: Row[], properties: string[]) => {
 }
 
 // Paper can't be scrolled, so there a column goes where the table's box has no room for it and for those that say more.
-// The box can be a sheet or a tile of any width, and what a column needs depends on its texts: too much for a class.
-const paperStyle = (
-  titleId: string,
+// The rows are grids on paper, and each track asks that itself while it's laid out: 100% is the box, and what is left of it
+// times 9999 is either nothing or more than enough. Firefox answers a container query on paper only after the layout.
+const paperColumns = (
   granularity: Granularity,
   columns: number[],
   rows: Row[],
@@ -150,21 +150,20 @@ const paperStyle = (
       ),
     ]),
   )
-  const names = nameWidth(rows, properties)
-  // In a narrow box the number of people is under the name, and from @md on in a column of its own.
   const under = widest(rows.map(row => peopleText(row.people))) + (properties.length > 0 ? 18 : 0) + 24
+  const names = Math.max(nameWidth(rows, properties), under)
   const people = Math.max(headWidth(peopleHead()), widest(rows.map(row => formatCount(row.people)))) + 25
-  const narrow = boxNeeded(granularity, widths, Math.max(104, names, under))
-  const wide = boxNeeded(granularity, widths, Math.max(112, names) + people)
-  /* oxlint-disable lingui/no-unlocalized-strings -- CSS */
-  const rules = [...wide].map(([n, needed]) => {
-    const place = columns.indexOf(n) + 3
-    const rule = `table[aria-labelledby="${titleId}"] tr>:nth-child(${place}):not([colspan]){display:none}`
-    const below = Math.min(28, (narrow.get(n) ?? 0) / 16)
-    return `@container (width<${below}rem){${rule}}@container (28rem<=width<${needed / 16}rem){${rule}}`
+  const needed = roomNeeded(granularity, widths)
+  const rem = (px: number) => `${px / 16}rem`
+  // As on the screen: in a box narrower than @md the number of people is under the name.
+  const beside = `clamp(0px, (100% - 28rem + 1px) * 9999, ${rem(people)})`
+  const tracks = [...widths].map(([n, width]) => {
+    const room = needed.get(n)
+    if (room === undefined) return `minmax(${rem(width)}, 6rem)`
+    const fits = `(100% - ${rem(names + room)} - ${beside}) * 9999`
+    return `minmax(clamp(0px, ${fits}, ${rem(width)}), clamp(0px, ${fits}, 6rem))`
   })
-  return `@media print{${rules.join('')}}`
-  /* oxlint-enable lingui/no-unlocalized-strings */
+  return [rem(names), beside, ...tracks].join(' ')
 }
 
 const countedText = (counted: number, people: number) => {
@@ -231,6 +230,8 @@ const PointedValues = ({
     </div>
   )
 }
+
+const PAPER_ROW = 'print:grid print:break-inside-avoid print:grid-cols-(--paper-columns)'
 
 // How many currencies a line names, and how many it offers a button each.
 const NAMED = 4
@@ -448,14 +449,22 @@ export const CohortMetrics = ({
       </div>
       {mixed ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
       <PointedValues describe={describe}>
-        <div className="min-w-min">
-          <style>{paperStyle(titleId, granularity, columns, rows, cells, properties)}</style>
-          <table aria-labelledby={titleId} className="w-full text-xs">
+        <div className="min-w-min print:min-w-0">
+          <table
+            aria-labelledby={titleId}
+            className="w-full text-xs print:table-fixed"
+            style={{ '--paper-columns': paperColumns(granularity, columns, rows, cells, properties) } as CSSProperties}
+          >
             <thead>
-              <tr className="border-b border-border bg-muted/20 text-right tracking-wider text-muted-foreground uppercase">
+              <tr
+                className={cn(
+                  'border-b border-border bg-muted/20 text-right tracking-wider text-muted-foreground uppercase',
+                  PAPER_ROW,
+                )}
+              >
                 <th
                   className={cn(
-                    'sticky left-0 z-10 w-26 min-w-26 bg-background px-3 py-2 text-left font-medium @md:w-28 @md:min-w-28',
+                    'sticky left-0 z-10 w-26 min-w-26 bg-background px-3 py-2 text-left font-medium @md:w-28 @md:min-w-28 print:w-auto print:min-w-0',
                     split && '@md:w-40',
                   )}
                 >
@@ -475,24 +484,24 @@ export const CohortMetrics = ({
                   )}
                 </th>
                 {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
-                <th className="w-px border-r border-border/60 px-3 py-2 font-medium whitespace-nowrap @max-md:hidden">
-                  {peopleHead()}
+                <th className="w-px border-r border-border/60 font-medium whitespace-nowrap @max-md:hidden print:block print:w-auto print:overflow-hidden">
+                  <div className="px-3 py-2">{peopleHead()}</div>
                 </th>
                 {columns.map(n => (
-                  <th key={n} className="w-24 min-w-15 px-2 py-2 font-medium print:min-w-0">
-                    {columnName(n)}
+                  <th key={n} className="w-24 min-w-15 font-medium print:w-auto print:min-w-0 print:overflow-hidden">
+                    <div className="p-2">{columnName(n)}</div>
                   </th>
                 ))}
-                <th aria-hidden />
+                <th aria-hidden className="print:hidden" />
               </tr>
             </thead>
             <tbody>
               {rows.map((row, at) => (
-                <tr key={row.key} className={at === 0 ? 'border-b border-border' : undefined}>
+                <tr key={row.key} className={cn(at === 0 && 'border-b border-border', PAPER_ROW)}>
                   <th
                     scope="row"
                     className={cn(
-                      'sticky left-0 z-10 bg-background px-3 py-1 text-left font-normal whitespace-nowrap',
+                      'sticky left-0 z-10 bg-background px-3 py-1 text-left font-normal whitespace-nowrap print:content-center',
                       row.indented ? 'text-muted-foreground' : 'text-foreground',
                     )}
                   >
@@ -509,23 +518,23 @@ export const CohortMetrics = ({
                       </span>
                     </div>
                   </th>
-                  <td className="border-r border-border/60 px-3 text-right text-muted-foreground tabular-nums @max-md:hidden">
-                    {formatCount(row.people)}
+                  <td className="border-r border-border/60 text-right text-muted-foreground tabular-nums @max-md:hidden print:block print:content-center print:overflow-hidden">
+                    <div className="px-3">{formatCount(row.people)}</div>
                   </td>
                   {row.values.length === 0 ? (
-                    <td colSpan={columns.length} className="p-px">
+                    <td colSpan={columns.length} className="p-px print:col-start-3 print:-col-end-1">
                       <div className="flex h-10 items-center px-2 text-muted-foreground @md:h-7">
                         <Trans>Not over yet</Trans>
                       </div>
                     </td>
                   ) : (
                     columns.map((n, i) => (
-                      <td key={n} className="p-px">
+                      <td key={n} className="print:overflow-hidden">
                         {cells[at][i] !== undefined ? (
                           <div
                             data-row={at}
                             data-column={n}
-                            className="flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7"
+                            className="m-px flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7"
                             style={shadeStyle(row, at, n)}
                           >
                             {cells[at][i]}
@@ -534,7 +543,7 @@ export const CohortMetrics = ({
                       </td>
                     ))
                   )}
-                  <td aria-hidden />
+                  <td aria-hidden className="print:hidden" />
                 </tr>
               ))}
             </tbody>

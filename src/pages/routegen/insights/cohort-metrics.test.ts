@@ -11,12 +11,12 @@ import {
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import {
-  boxNeeded,
   cohortMetricsColumns,
   cohortMetricsHint,
   cohortMetricsMissing,
   holdsMoney,
   onlyCurrency,
+  roomNeeded,
   shadeOf,
   shadeTop,
   totalsFall,
@@ -53,46 +53,32 @@ describe('cohortMetricsColumns', () => {
 })
 
 // Paper has no scrollbar: a column past the edge of its box is lost, and the last one says most.
-describe('boxNeeded', () => {
+describe('roomNeeded', () => {
   const allOf = (px: number, granularity = DAY) => new Map(cohortMetricsColumns(granularity, 1000).map(n => [n, px]))
-  const printed = (box: number, widths: Map<number, number>, beside: number, granularity = DAY) => {
-    const needed = boxNeeded(granularity, widths, beside)
-    return [...widths.keys()].filter(n => (needed.get(n) ?? 0) <= box)
+  const printed = (room: number, widths: Map<number, number>, granularity = DAY) => {
+    const needed = roomNeeded(granularity, widths)
+    return [...widths.keys()].filter(n => (needed.get(n) ?? 0) <= room)
   }
 
-  // What a sheet of A4 upright and one of Letter on its side leave the table.
+  // What a sheet of A4 upright and one of Letter on its side leave the values.
   it.each([
     [53, [0, 1, 2, 3, 7, 14, 30, 60, 90], [0, 1, 2, 3, 4, 5, 6, 7, 14, 21, 30, 45, 60, 90]],
     [67, [0, 1, 3, 7, 30, 60, 90], [0, 1, 2, 3, 7, 14, 21, 30, 45, 60, 90]],
     [88, [0, 1, 7, 30, 90], [0, 1, 3, 7, 14, 30, 60, 90]],
   ])('fills a sheet with the columns that say most, at %i px each', (px, upright, onItsSide) => {
-    expect(printed(712, allOf(px), 206)).toEqual(upright)
-    expect(printed(958, allOf(px), 206)).toEqual(onItsSide)
+    expect(printed(506, allOf(px))).toEqual(upright)
+    expect(printed(752, allOf(px))).toEqual(onItsSide)
   })
 
-  it('fills a narrow tile too', () => {
-    expect(printed(518, allOf(53), 206)).toEqual([0, 1, 7, 30, 90])
-    expect(printed(328, allOf(53), 104)).toEqual([0, 7, 30, 90])
-  })
-
-  it('fills a tile with the last value of a shorter table too', () => {
+  it('fills a narrow tile with the last value of a shorter table too', () => {
     const month = new Map(cohortMetricsColumns(DAY, 30).map(n => [n, 53]))
-    expect(printed(518, month, 206)).toEqual([0, 1, 3, 7, 21])
-  })
-
-  it('leaves the values less room beside long names', () => {
-    expect(printed(712, allOf(70), 206)).toHaveLength(7)
-    expect(printed(712, allOf(70), 255)).toHaveLength(6)
+    expect(printed(312, month)).toEqual([0, 1, 3, 7, 21])
   })
 
   it('counts each column as wide as it is', () => {
     const widths = new Map([...allOf(40), [0, 100], [90, 80]])
     // 326 px are left beside Start and the last one.
-    expect(printed(712, widths, 206)).toEqual([0, 1, 2, 3, 7, 14, 21, 30, 60, 90])
-  })
-
-  it('goes to the last px', () => {
-    expect(boxNeeded(DAY, allOf(53), 206).get(7)).toBe(206 + 3 * 53)
+    expect(printed(506, widths)).toEqual([0, 1, 2, 3, 7, 14, 21, 30, 60, 90])
   })
 
   it.each([
@@ -101,13 +87,13 @@ describe('boxNeeded', () => {
     [WEEK, [0, 1, 4, 12, 52]],
     [MONTH, [0, 1, 6, 12, 24]],
   ])('keeps the last column on the narrowest sheet, for granularity %s', (granularity, upright) => {
-    expect(printed(712, allOf(88, granularity), 206, granularity)).toEqual(upright)
+    expect(printed(506, allOf(88, granularity), granularity)).toEqual(upright)
   })
 
-  it('leaves out the start before it cuts off the last one, which stays however little room there is', () => {
-    expect(printed(206 + 106, allOf(53), 206)).toEqual([0, 90])
-    expect(printed(206 + 105, allOf(53), 206)).toEqual([90])
-    expect(printed(100, allOf(53), 206)).toEqual([90])
+  it('leaves out the start before the last one, which stays however little room there is', () => {
+    expect(printed(106, allOf(53))).toEqual([0, 90])
+    expect(printed(105, allOf(53))).toEqual([90])
+    expect(printed(0, allOf(53))).toEqual([90])
   })
 })
 

@@ -21,19 +21,19 @@ export const cohortMetricsColumns = (granularity: Granularity, count: number) =>
   (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
 
 /**
- * How wide a box has to be for each column to be printed: paper has no scrollbar, so a column needs room for itself and
- * for those that say more. `widths` has what each of them takes, and `beside` is what the columns before the values do.
- * Without the last one, which always stays: it counts all that came before it.
+ * How much room each column needs beside the names to be printed: paper has no scrollbar, so a column needs its own and that
+ * of the columns that say more. `widths` has what each of them takes. Without the last one, which always stays: it counts
+ * all that came before it.
  */
-export const boxNeeded = (granularity: Granularity, widths: ReadonlyMap<number, number>, beside: number) => {
+export const roomNeeded = (granularity: Granularity, widths: ReadonlyMap<number, number>) => {
   const last = Math.max(...widths.keys())
   const needed = new Map<number, number>()
-  let box = beside + (widths.get(last) ?? 0)
+  let room = widths.get(last) ?? 0
   for (const n of COLUMNS[granularity] ?? []) {
     const width = widths.get(n)
     if (n === last || width === undefined) continue
-    box += width
-    needed.set(n, box)
+    room += width
+    needed.set(n, room)
   }
   return needed
 }
