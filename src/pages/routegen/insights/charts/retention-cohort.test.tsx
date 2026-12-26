@@ -1,11 +1,12 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Granularity, RetentionCohortSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { RetentionCohort } from './retention-cohort'
 
-const rowLabels = (granularity: Granularity, starts: string[]) => {
+// What the first cell of each row holds for a wide box, then for a narrow one.
+const firstCells = (granularity: Granularity, starts: string[]) => {
   const { container } = render(
     <RetentionCohort
       cohorts={starts.map(cohort => create(RetentionCohortSchema, { cohort, cohortSize: 10, points: [{ value: 1 }] }))}
@@ -14,10 +15,18 @@ const rowLabels = (granularity: Granularity, starts: string[]) => {
       seriesColors={[]}
     />,
   )
-  return [...container.querySelectorAll('tbody tr')].map(row => row.querySelector('td')?.textContent)
+  return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
+    const [wide, narrow] = cell.children
+    return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
+  })
 }
+const rowLabels = (granularity: Granularity, starts: string[]) => firstCells(granularity, starts).map(cell => cell.wide)
 
 describe('retention cohort labels', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('name the hour of an hourly cohort, so no two rows of a day read the same', () => {
     expect(
       rowLabels(Granularity.HOUR, [
@@ -33,6 +42,18 @@ describe('retention cohort labels', () => {
       'Nov 11, 2026',
       'Nov 12, 2026',
     ])
+  })
+
+  it('in a narrow box, name the people under the date, and the year only where it is another', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-20T12:00:00+05:30'))
+    const narrow = (granularity: Granularity, starts: string[]) =>
+      firstCells(granularity, starts).map(cell => cell.narrow)
+    expect(narrow(Granularity.DAY, ['2026-12-31T00:00:00+05:30', '2027-01-01T00:00:00+05:30'])).toEqual([
+      ['Dec 31, 2026', '10 people'],
+      ['Jan 1', '10 people'],
+    ])
+    expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '10 people']])
   })
 })
 
