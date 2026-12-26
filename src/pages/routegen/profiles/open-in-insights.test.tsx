@@ -112,10 +112,10 @@ it.each([
   expect(chart().spec.includeBots).toBe(charted)
 })
 
-it("isn't there for a list that takes in people without a profile", async () => {
+it('charts a list that takes in people without a profile', async () => {
   await open([param('pf', [notPro])])
-  expect(list).toHaveBeenCalled()
-  expect(screen.queryByText('Open in Insights')).toBeNull()
+  const same = { property: 'plan', source: PropertySource.PROFILE, operator: FilterOperator.NOT_EQUALS, value: 'pro' }
+  expect(chart().spec.filterGroups).toMatchObject([{ filters: [same] }])
 })
 
 it("keeps its room until the project's events are known, and stays while a refresh reads them again", async () => {

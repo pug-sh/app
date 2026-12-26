@@ -285,32 +285,16 @@ describe('peopleChartHref', () => {
     expect(hrefOf({ propFilters: [gptBot] })).not.toContain('bots=')
   })
 
-  // Profiles then lists everybody without a profile too, and a chart leaves them out.
-  describe.each([
+  // Some match people without a profile too, in the chart as in the list.
+  it.each([
     ['not equals', FilterOperator.NOT_EQUALS, 'pro'],
     ['not contains', FilterOperator.NOT_CONTAINS, 'pro'],
     ['not in', FilterOperator.NOT_IN, ['pro', 'team']],
     ['is not set', FilterOperator.IS_NOT_SET, undefined],
-  ])('%s', (_name, operator, value) => {
-    it("leaves the list without a chart where it is asked of a person's property", () => {
-      const onPlan = createFilter('plan', PropertySource.PROFILE, operator, value)
-      expect(hrefOf({ propFilters: [inIndia, onPlan] })).toBeUndefined()
-      expect(hrefOf({ propFilters: [onPlan], projectEvents: null })).toBeUndefined()
-    })
-
-    it('comes along where it is asked of anything else', () => {
-      const elsewhere = createFilter('$country', PropertySource.AUTO, operator, value)
-      expect(chartOfPeople({ propFilters: [elsewhere] })?.spec.filterGroups[0].filters).toMatchObject(
-        toProtoFilters([elsewhere]),
-      )
-    })
-  })
-
-  it('takes along a range that a number of a person must not be in', () => {
-    const outside = createFilter('seats', PropertySource.PROFILE, FilterOperator.NOT_BETWEEN, ['2', '10'])
-    expect(chartOfPeople({ propFilters: [outside] })?.spec.filterGroups[0].filters).toMatchObject(
-      toProtoFilters([outside]),
-    )
+    ['not between', FilterOperator.NOT_BETWEEN, ['2', '10']],
+  ])("takes along %s, asked of a person's property", (_name, operator, value) => {
+    const asked = [inIndia, createFilter('plan', PropertySource.PROFILE, operator, value)]
+    expect(chartOfPeople({ propFilters: asked })?.spec.filterGroups[0].filters).toMatchObject(toProtoFilters(asked))
   })
 
   it("is null until the project's events are known, and missing where there are none", () => {

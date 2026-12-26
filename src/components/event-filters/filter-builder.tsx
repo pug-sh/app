@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-model'
-import { getAllowedOperators, getPropertyMeta } from './filter-operators'
+import { getAllowedOperators, getPropertyMeta, matchesWithoutProfile } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
 import { DisabledAddChip, PropertyPickerList } from './pickers'
@@ -286,6 +286,11 @@ export const FilterBuilder = ({
                   {o.symbol}
                 </span>
                 <span>{i18n._(o.label)}</span>
+                {matchesWithoutProfile(propSource, o.value) && (
+                  <span className="ml-auto text-muted-foreground">
+                    <Trans>or no profile</Trans>
+                  </span>
+                )}
               </button>
             ))}
           </div>
