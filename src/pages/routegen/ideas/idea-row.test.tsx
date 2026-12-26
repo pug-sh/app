@@ -14,6 +14,7 @@ import {
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { TIME_FROM_PARAM, TIME_TO_PARAM } from '@/hooks/use-filter-query-params'
 import { COMPOSING } from '@/test/composing'
@@ -191,13 +192,24 @@ describe('opening a row', () => {
     expect([insights, events, people].map(({ pathname }) => pathname)).toEqual([
       '/p/p1/insights',
       '/p/p1/events',
-      '/p/p1/insights',
+      '/p/p1/profiles',
     ])
     for (const { search } of [insights, events, people]) expect(decodeURIComponent(search)).toContain('friend_invited')
     // A chart leaves out who has no cookies unless it is asked.
     expect(insights.searchParams.get('cookieless')).toBe('1')
     // The day on which its first ones came.
-    expect(startsAt(events)).toBe('2026-06-22')
+    expect([events, people].map(startsAt)).toEqual(['2026-06-22', '2026-06-22'])
+  })
+
+  // The two lists share a switch, which can be on from before.
+  it.each(['See events', 'See people'])('lists no bots, since an idea counts none: %s', async name => {
+    const store = inAcme()
+    store.set(includeBotsAtom, true)
+    window.history.replaceState(null, '', '/p/p1/ideas?open=i1')
+    haveIdeas(INVITED)
+    await mount(store)
+    fireEvent.click(screen.getByRole('link', { name }))
+    expect(store.get(includeBotsAtom)).toBe(false)
   })
 
   // Its own test hasn't said since when there are people.

@@ -1,15 +1,15 @@
 import { type KeyboardEvent, type MouseEvent, use, useCallback, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
-import type { ChartPart, TileLinks } from '@/lib/insights-link'
+import type { ChartPart, PartLinks } from '@/lib/insights-link'
 import { isSelectedIn } from '@/lib/selection'
 import { cn } from '@/lib/utils'
-import { SeeEventsItem } from '../../dashboards/tile-links'
-import { countSeeEvents, PartLinksContext } from './part-links'
+import { SeeEventsItem, SeePeopleItem } from '../../dashboards/tile-links'
+import { countSeeEvents, countSeePeople, PartLinksContext } from './part-links'
 
 // All of it as it was then: an answer that comes in later changes nothing under the pointer, and can take away the row.
 interface Opened {
   part: ChartPart
-  events: TileLinks['events']
+  links: PartLinks
   name: string
   // Where it stands: under this.
   under: DOMRect
@@ -22,6 +22,8 @@ const focusFirst = (popup: HTMLElement | null) => {
   requestAnimationFrame(() => popup?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true }))
 }
 
+const leadsSomewhere = ({ events, people }: PartLinks = {}) => events !== undefined || people !== undefined
+
 // A menu with where one part of a chart leads: one for all of a chart's rows, or its countries, opened by the one that
 // was clicked. `shown` is that part for as long as the menu is open. A part that `leads` nowhere is to have none.
 export const usePartMenu = (openedFrom: 'row' | 'country') => {
@@ -29,13 +31,13 @@ export const usePartMenu = (openedFrom: 'row' | 'country') => {
   // It keeps what it was opened for until it has faded out.
   const [opened, setOpened] = useState<Opened>()
   const [isOpen, setIsOpen] = useState(false)
-  const events = opened?.events
+  const { events, people } = opened?.links ?? {}
 
   return {
-    leads: useCallback((part: ChartPart) => linksTo?.(part).events !== undefined, [linksTo]),
+    leads: useCallback((part: ChartPart) => leadsSomewhere(linksTo?.(part)), [linksTo]),
     shown: isOpen ? opened?.part : undefined,
     open: (part: ChartPart, name: string, under: DOMRect, byKeyboard = false) => {
-      setOpened({ part, events: linksTo?.(part).events, name, under, byKeyboard })
+      setOpened({ part, links: linksTo?.(part) ?? {}, name, under, byKeyboard })
       setIsOpen(true)
     },
     menu: (
@@ -50,6 +52,7 @@ export const usePartMenu = (openedFrom: 'row' | 'country') => {
             {/* A row says what it is by itself, and stays lit. */}
             {openedFrom === 'country' ? <DropdownMenuLabel>{opened?.name}</DropdownMenuLabel> : null}
             {events ? <SeeEventsItem to={events} onClick={() => countSeeEvents(openedFrom)} /> : null}
+            {people ? <SeePeopleItem to={people} onClick={() => countSeePeople(openedFrom)} /> : null}
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>

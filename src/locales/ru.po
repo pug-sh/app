@@ -2218,6 +2218,11 @@ msgstr "Для ответов"
 msgid "Antarctica"
 msgstr "Антарктида"
 
+#: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Any event"
+msgstr "Любое событие"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
 msgstr "Этот дашборд может посмотреть любой, у кого есть ссылка."
@@ -2404,6 +2409,10 @@ msgstr "Среднее"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "Среднее по свойству {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Average of <0>{property}</0>"
+msgstr "Среднее: <0>{property}</0>"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4278,6 +4287,7 @@ msgstr "событие"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
 msgstr "Событие"
@@ -5942,6 +5952,10 @@ msgstr "Не больше 150 символов"
 msgid "Max of {property}: {label}"
 msgstr "Максимум по свойству {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Max of <0>{property}</0>"
+msgstr "Макс.: <0>{property}</0>"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "Возможное объяснение спада: <0>{label}</0> ({moved} из общего спада на {whole})."
@@ -6023,6 +6037,10 @@ msgstr "Минимум не может быть больше максимума"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Min of {property}: {label}"
 msgstr "Минимум по свойству {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Min of <0>{property}</0>"
+msgstr "Мин.: <0>{property}</0>"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Minutes"
@@ -7050,6 +7068,10 @@ msgstr "Или подключите Claude либо другого ИИ-асси
 #: src/pages/sign-in.tsx
 msgid "or continue with email"
 msgstr "или по эл. почте"
+
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "или нет профиля"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
@@ -8412,6 +8434,7 @@ msgstr "Показать заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/ideas/idea-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "See people"
 msgstr "Показать людей"
 
@@ -9262,6 +9285,10 @@ msgstr "Сумма"
 msgid "Sum of {property}: {label}"
 msgstr "Сумма по свойству {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Sum of <0>{property}</0>"
+msgstr "Сумма: <0>{property}</0>"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "Сумма свойства amount по времени."
@@ -9612,6 +9639,10 @@ msgstr "Здесь только те, кто пришёл с {day}, когда �
 msgid "These are the visits since the idea was written down on {day}."
 msgstr "Здесь только визиты с {day}, когда идею записали."
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "These dates hold too many events to list. Pick a shorter time range."
+msgstr "За эти даты слишком много событий для списка. Выберите период короче."
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "These days"
 msgstr "Эти дни"
@@ -9956,6 +9987,10 @@ msgstr "Запрос читает данные, которые есть толь
 #: src/lib/error-reasons.ts
 msgid "This query took too long. Pick a shorter time range or fewer breakdowns."
 msgstr "Запрос выполнялся слишком долго. Выберите период короче или уберите часть разбивок."
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list people by an event yet"
+msgstr "Этот сервер пока не умеет отбирать людей по событию"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11117,6 +11152,10 @@ msgstr "Вернётся через SSO, пока включено автома�
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "While it ran"
 msgstr "За это время"
+
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Все, кто это сделал"
 
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx

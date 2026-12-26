@@ -2,21 +2,26 @@ import { create, type JsonValue } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type EventNameMeta, EventNameMetaSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilter, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
-import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
+import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
-import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
+import { browserTimezone } from '@/lib/timezone'
+import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
 import { opened } from '@/test/insights-address'
-import { eventChartHref, eventListChartHref, peopleChartHref, traitChartHref } from './open-in-insights'
+import { eventChartHref, eventListChartHref, peopleChartHref, traitChartHref, whoDidLink } from './open-in-insights'
 
 const NOW = new Date(2026, 4, 20, 15, 30)
 const DAY_MS = 86_400_000
 const MAY = { from: new Date(2026, 4, 1), to: new Date(2026, 4, 15, 23, 59, 59, 999) }
 const LAST_30_DAYS = { from: new Date(2026, 3, 20), to: NOW }
+// The project's zone, in which those are whole days.
+const HERE = browserTimezone()
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -161,6 +166,13 @@ describe('eventListChartHref', () => {
   })
 })
 
+// An event about one page, button or screen as it was sent, and what its links ask for.
+const ABOUT_ONE: [string, Pick<ActivityEvent, 'kind'> & Partial<ActivityEvent>, EventFilter][] = [
+  ['page', { kind: 'page_view', autoProperties: { $pathname: '/pricing' } }, pageEvent('/pricing', '/pricing/')],
+  ['button', { kind: 'click', customProperties: { text: 'Book a call' } }, buttonEvent('Book a call')],
+  ['screen', { kind: 'screen_view', customProperties: { screenName: 'Checkout' } }, screenEvent('Checkout')],
+]
+
 describe('eventChartHref', () => {
   const eventAt = (time: Date, autoProperties = {}) => ({
     kind: 'purchase',
@@ -188,11 +200,7 @@ describe('eventChartHref', () => {
   })
 
   // As a filter of the event, which the insights page shows and can remove.
-  it.each([
-    ['page', { kind: 'page_view', autoProperties: { $pathname: '/pricing' } }, pageEvent('/pricing', '/pricing/')],
-    ['button', { kind: 'click', customProperties: { text: 'Book a call' } }, buttonEvent('Book a call')],
-    ['screen', { kind: 'screen_view', customProperties: { screenName: 'Checkout' } }, screenEvent('Checkout')],
-  ])('charts only the %s that the event is about', (_name, sent, event) => {
+  it.each(ABOUT_ONE)('charts only the %s that the event is about', (_name, sent, event) => {
     const chart = chartIt({ ...eventAt(NOW), ...sent })
     expect(chart?.spec).toMatchObject({ events: [{ event, aggregation: AggregationType.TOTAL }], filterGroups: [] })
   })
@@ -248,10 +256,98 @@ describe('eventChartHref', () => {
   })
 })
 
+describe('whoDidLink', () => {
+  const eventAt = (time: Date, kind = 'purchase') => ({ kind, occurTime: timestampFromDate(time) })
+  const MAY_10 = eventAt(new Date(2026, 4, 10))
+  type Args = Parameters<typeof whoDidLink>
+  const whoDid = (event: Args[0], page: Partial<Args[1]> = {}) =>
+    whoDidLink(event, { range: MAY, timeZone: HERE, includeBots: false, ...page })
+  const listOf = (link: ReturnType<typeof whoDidLink>) => readFilterQueryParams(`?${link?.href.split('?')[1]}`)
+
+  it("lists everybody who did the event, over the page's dates", () => {
+    const link = whoDid(MAY_10)
+    expect(link?.href).toMatch(/^\/profiles\?/)
+    expect(link?.includeBots).toBe(false)
+
+    const { eventFilters, propFilters, timeRange, parseWarning } = listOf(link)
+    expect(parseWarning).toBeNull()
+    expect(eventFilters).toMatchObject([{ kind: 'purchase', filters: [] }])
+    expect(propFilters).toEqual([])
+    expect(timeRange).toEqual(MAY)
+  })
+
+  // The first bar of a chart is a whole one. In Nepal an hour starts a quarter past UTC's.
+  it.each([
+    ["longer ago than the page's dates", '2026-03-03T08:00:00Z', '2026-03-02T18:15:00Z'],
+    ['of this very moment', '2026-05-20T15:30:00Z', '2026-05-19T15:15:00Z'],
+    ['from a device whose clock runs ahead', '2026-05-20T18:00:00Z', '2026-05-19T15:15:00Z'],
+  ])('starts where the first bar does on the chart of an event %s, and ends with it', (_event, at, from) => {
+    vi.setSystemTime(new Date('2026-05-20T15:30:00Z'))
+    const event = eventAt(new Date(at))
+    const page = { range: preset('Last 24 hours'), includeBots: false }
+    const chart = opened(eventChartHref(event, page)?.replace('/insights?', '') ?? '')
+    const { timeRange } = listOf(whoDid(event, { ...page, timeZone: 'Asia/Kathmandu' }))
+    expect(timeRange).toEqual({ from: new Date(from), to: chart.timeRange?.to })
+    expect(timeRange?.to.getTime()).toBeGreaterThan(new Date(at).getTime())
+  })
+
+  // The same one as its chart, and as a filter of the event here too, which Profiles shows and can remove.
+  it.each(ABOUT_ONE)('lists only the people of the %s that the event is about', (_name, sent, event) => {
+    const { eventFilters } = listOf(whoDid({ ...MAY_10, ...sent }))
+    expect(toProtoEventFilters(eventFilters)).toEqual([plainEvent(event)])
+  })
+
+  it.each([true, false])('lists bots as the page does: %s', includeBots => {
+    const link = whoDid(MAY_10, { includeBots })
+    expect(link?.includeBots).toBe(includeBots)
+    expect(readIncludeBotsParam(`?${link?.href.split('?')[1]}`)).toBe(includeBots)
+  })
+
+  it("lists bots for a bot's event, or the bot would be missing", () => {
+    const link = whoDid({ ...MAY_10, autoProperties: { $bot: true } })
+    expect(link?.includeBots).toBe(true)
+    expect(readIncludeBotsParam(`?${link?.href.split('?')[1]}`)).toBe(true)
+  })
+
+  it("is missing for a bot's event on a page that has no bots switch, as its chart is", () => {
+    expect(whoDid({ ...MAY_10, autoProperties: { $bot: true } }, { includeBots: undefined })).toBeUndefined()
+  })
+
+  it('says nothing about bots on a page that has no switch', () => {
+    const link = whoDid(MAY_10, { includeBots: undefined })
+    expect(link).toBeTruthy()
+    expect(link?.includeBots).toBeUndefined()
+  })
+
+  // It would list everybody who viewed or clicked anything. The chart counts all of them too, and says so.
+  it.each([
+    ['page view without its page', { kind: 'page_view' }],
+    ['click without its text', { kind: 'click' }],
+    ['screen view without its name', { kind: 'screen_view' }],
+    ['click on a button that has an email address', { kind: 'click', customProperties: { text: 'ada@example.com' } }],
+  ])('is missing for a %s, though its chart is there', (_name, sent) => {
+    const event = { ...MAY_10, ...sent }
+    expect(whoDid(event)).toBeUndefined()
+    expect(eventChartHref(event, { range: MAY, includeBots: false })).toBeTruthy()
+  })
+
+  it('is missing for the requests of crawlers, who are never people', () => {
+    expect(whoDid(eventAt(NOW, CRAWLER_REQUEST_EVENT), { includeBots: true })).toBeUndefined()
+  })
+
+  it('is missing, as the chart is, for an event longer ago than a chart goes back', () => {
+    expect(whoDid(eventAt(new Date(2010, 0, 1)))).toBeUndefined()
+  })
+})
+
 describe('peopleChartHref', () => {
   const hrefOf = (list: Partial<Parameters<typeof peopleChartHref>[0]> = {}) =>
     peopleChartHref({
+      entry: undefined,
+      range: MAY,
+      timeZone: HERE,
       propFilters: [],
+      includeBots: false,
       projectEvents: project({ purchase: 90, page_view: 10 }),
       ...list,
     })
@@ -277,45 +373,88 @@ describe('peopleChartHref', () => {
     const now = new Date(2026, 4, 20, 15, 30, 40, 250)
     vi.setSystemTime(now)
     expect(chartOfPeople()?.timeRange?.to).toEqual(now)
+    expect(chartOfPeople({ entry: createEntry('purchase'), range: preset('Today') })?.timeRange?.to).toEqual(now)
   })
 
+  // The Overview, whose visitors it charts, never counts them.
   it('leaves bots to Insights, which shows them for a filter that fits nobody else', () => {
-    expect(chartOfPeople({ propFilters: [inIndia] })?.spec.includeBots).toBe(false)
+    expect(chartOfPeople({ propFilters: [inIndia], includeBots: true })?.spec.includeBots).toBe(false)
     expect(chartOfPeople({ propFilters: [gptBot] })?.spec.includeBots).toBe(true)
-    expect(hrefOf({ propFilters: [gptBot] })).not.toContain('bots=')
+    expect(hrefOf({ propFilters: [gptBot], includeBots: true })).not.toContain('bots=')
   })
 
-  // Profiles then lists everybody without a profile too, and a chart leaves them out.
-  describe.each([
+  // Its chart counts the very people in the list.
+  it.each([true, false])('shows bots as a list about an event does: %s', includeBots => {
+    expect(chartOfPeople({ entry: createEntry('purchase'), includeBots })?.spec.includeBots).toBe(includeBots)
+  })
+
+  it('charts the event that a list is about, with its filters, over its dates', () => {
+    const notPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.NOT_EQUALS, 'pro')
+    const chart = chartOfPeople({
+      entry: createEntry('purchase', { filters: [over100, notPro] }),
+      propFilters: [inIndia],
+    })
+
+    expect(chart?.spec).toMatchObject({
+      events: [
+        {
+          event: { kind: 'purchase', filters: toProtoFilters([over100, notPro]) },
+          aggregation: AggregationType.UNIQUE_USERS,
+        },
+      ],
+      filterGroups: [{ filters: toProtoFilters([inIndia]) }],
+    })
+    expect(chart?.timeRange).toEqual(MAY)
+  })
+
+  // The first bar is a whole one, whatever the address says.
+  it.each([
+    ['hour', '2026-05-19T15:30:00Z', '2026-05-19T15:15:00Z', Granularity.HOUR],
+    // With all of its first day it is over 90 days long, which are drawn by week.
+    ['day', '2026-02-19T17:00:00Z', '2026-02-18T18:15:00Z', Granularity.DAY],
+  ])('names the start that the chart counts from: a whole %s', (_name, from, start, granularity) => {
+    const to = new Date('2026-05-20T15:30:00Z')
+    const list = { entry: createEntry('purchase'), range: { from: new Date(from), to }, timeZone: 'Asia/Kathmandu' }
+    expect(chartOfPeople(list)).toMatchObject({ granularity, timeRange: { from: new Date(start), to } })
+  })
+
+  it.each([
+    [AggregationType.SUM, 'amount'],
+    [AggregationType.TOTAL, ''],
+  ])('keeps the measure that the list came with: %s', (aggregation, aggregationProperty) => {
+    const entry = createEntry('purchase', { aggregation, aggregationProperty })
+    expect(chartOfPeople({ entry })?.spec.events).toMatchObject([{ aggregation, aggregationProperty }])
+  })
+
+  it('counts people where that measure has no property yet', () => {
+    const entry = createEntry('purchase', { aggregation: AggregationType.SUM })
+    expect(chartOfPeople({ entry })?.spec.events).toMatchObject([{ aggregation: AggregationType.UNIQUE_USERS }])
+  })
+
+  // Some match people without a profile too, in the chart as in the list.
+  it.each([
     ['not equals', FilterOperator.NOT_EQUALS, 'pro'],
     ['not contains', FilterOperator.NOT_CONTAINS, 'pro'],
     ['not in', FilterOperator.NOT_IN, ['pro', 'team']],
     ['is not set', FilterOperator.IS_NOT_SET, undefined],
-  ])('%s', (_name, operator, value) => {
-    it("leaves the list without a chart where it is asked of a person's property", () => {
-      const onPlan = createFilter('plan', PropertySource.PROFILE, operator, value)
-      expect(hrefOf({ propFilters: [inIndia, onPlan] })).toBeUndefined()
-      expect(hrefOf({ propFilters: [onPlan], projectEvents: null })).toBeUndefined()
-    })
-
-    it('comes along where it is asked of anything else', () => {
-      const elsewhere = createFilter('$country', PropertySource.AUTO, operator, value)
-      expect(chartOfPeople({ propFilters: [elsewhere] })?.spec.filterGroups[0].filters).toMatchObject(
-        toProtoFilters([elsewhere]),
-      )
-    })
+    ['not between', FilterOperator.NOT_BETWEEN, ['2', '10']],
+  ])("takes along %s, asked of a person's property", (_name, operator, value) => {
+    const asked = [inIndia, createFilter('plan', PropertySource.PROFILE, operator, value)]
+    expect(chartOfPeople({ propFilters: asked })?.spec.filterGroups[0].filters).toMatchObject(toProtoFilters(asked))
+    const buyers = chartOfPeople({ propFilters: asked, entry: createEntry('purchase') })
+    expect(buyers?.spec.filterGroups[0].filters).toMatchObject(toProtoFilters(asked))
   })
 
-  it('takes along a range that a number of a person must not be in', () => {
-    const outside = createFilter('seats', PropertySource.PROFILE, FilterOperator.NOT_BETWEEN, ['2', '10'])
-    expect(chartOfPeople({ propFilters: [outside] })?.spec.filterGroups[0].filters).toMatchObject(
-      toProtoFilters([outside]),
-    )
+  it('is missing for any event, and for dates that no chart can cover', () => {
+    expect(hrefOf({ entry: createEntry('') })).toBeUndefined()
+    const range = { from: new Date(2014, 0, 1), to: NOW }
+    expect(hrefOf({ entry: createEntry('purchase'), range })).toBeUndefined()
   })
 
   it("is null until the project's events are known, and missing where there are none", () => {
     expect(hrefOf({ projectEvents: null })).toBeNull()
     expect(hrefOf({ projectEvents: [] })).toBeUndefined()
+    expect(chartOfPeople({ projectEvents: null, entry: createEntry('purchase') })?.timeRange).toEqual(MAY)
   })
 })
 

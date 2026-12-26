@@ -13,7 +13,7 @@ import {
   GetProfileSessionsResponseSchema,
   GetProfileStatsResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { ProfileEventSummarySchema, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -132,6 +132,26 @@ it('marks the list’s own text', async () => {
   expect(unmarkedTexts()).toEqual(values)
   press('in')
   expect(unmarkedTexts()).toEqual(values)
+})
+
+it.each([
+  ['a count', { kind: 'purchase' }],
+  ['any event', { kind: '' }],
+  ['a sum', { kind: 'purchase', aggregation: 4, aggregationProperty: 'amount' }],
+  ['an average', { kind: 'purchase', aggregation: 5, aggregationProperty: 'amount' }],
+  ['a minimum', { kind: 'purchase', aggregation: 6, aggregationProperty: 'amount' }],
+  ['a maximum', { kind: 'purchase', aggregation: 7, aggregationProperty: 'amount' }],
+])('marks a list by event’s own text: %s', async (_, event) => {
+  const eventSummary = create(ProfileEventSummarySchema, { count: 3n, value: 12 })
+  rpc.list.mockImplementation(async function* () {
+    yield { profiles: [{ ...ada, eventSummary }], nextPageToken: 'more' }
+  })
+  const params = { ef: JSON.stringify([{ filters: [], ...event }]), sort: '{"column":"event","dir":"asc"}' }
+  window.history.replaceState(null, '', `/profiles?${new URLSearchParams(params)}`)
+  await visit()
+  await screen.findByText('Ada')
+  expect(screen.getByText(wide('time'))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual(['Pune'])
 })
 
 // Each with a text only its own tab draws, since the header and the tabs are there without it.

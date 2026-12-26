@@ -12,9 +12,12 @@ import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
+import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
+import { EventQueryRow } from '@/components/event-filters/event-query-row'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { EventChip } from '@/components/event-filters/pickers'
 import type { FilterBuilderSort, SortValueKind } from '@/components/event-filters/sort-options'
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
@@ -28,27 +31,33 @@ import ProjectLink from '@/components/project-link'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Button } from '@/components/ui/button'
-import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { Skeleton } from '@/components/ui/skeleton'
+import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey } from '@/hooks/use-debounced-query'
+import { createEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { CRAWLER_REQUEST_EVENT, readsBotOnlyData } from '@/lib/crawlers'
+import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { compactNumber } from '@/lib/format'
 import { peopleChartHref } from '@/lib/open-in-insights'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
-import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
 import { ProfilesEmptyState } from './_cookieless'
+import { addressRange, eventConditionRequest, eventNumbers } from './_event'
+import { EventLabel } from './_event-label'
 import { resolveIdentity } from './_identity'
 import { PropertiesTooltip } from './_properties-tooltip'
 import {
   columnHeaderSort,
-  DEFAULT_PROFILE_SORT,
+  defaultProfileSort,
   flipProfileSort,
   PROFILE_AUTO_PROPERTIES,
   type ProfileSort,
@@ -99,11 +108,14 @@ const ShrinkableCell = ({ children }: { children: ReactNode }) => (
 // Memoized, so Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
 const ProfileRow = memo(function ProfileRow({
   profile,
+  eventNumber,
   sortedTrait,
   sortKind,
   now,
 }: {
   profile: Profile
+  // Undefined on a list that isn't about an event, and null until the number arrives.
+  eventNumber: string | null | undefined
   sortedTrait: string | undefined
   sortKind: SortValueKind
   now: number
@@ -147,6 +159,11 @@ const ProfileRow = memo(function ProfileRow({
           </DetailTooltip>
         </ShrinkableCell>
       </td>
+      {eventNumber !== undefined && (
+        <td className="py-3 pr-8 text-right text-sm tabular-nums">
+          {eventNumber ?? <Skeleton className="ml-auto h-3 w-8 bg-muted-foreground/15" />}
+        </td>
+      )}
       <td className="py-3 pr-3 text-sm text-muted-foreground">
         <ShrinkableCell>
           {location.city || location.country ? (
@@ -214,27 +231,43 @@ const SKELETON_BLOCKS = [
 
 const Profiles = () => {
   const project = useAtomValue(activeProjectAtom)
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const profilesRPC = useAtomValue(profilesRPCAtom)
-  const initialFilterState = useMemo(() => readFilterQueryParams(), [])
-  const [, keep] = useKeptPage<null>()
+  const initialFilterState = useMemo(() => readFilterQueryParams(undefined, { anyEvent: true }), [])
+  const [keptRange, keep] = useKeptPage<TimeRange>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
+  // The event the list is about, if any, and its dates: only who did it in them is listed.
+  const { entries, filtersAtom, reset: setEntries } = useEventFilters(initialFilterState.eventFilters.slice(0, 1))
+  const entry = entries.at(0)
+  const [range, setRange] = useState(
+    () => refreshTimeRange(keptRange) ?? initialFilterState.timeRange ?? defaultRange(),
+  )
   const [includeBots, setIncludeBots] = useIncludeBots()
-  // Most recently active first unless the URL carries a sort.
-  const [sort, setSort] = useState(initialFilterState.profileSort ?? DEFAULT_PROFILE_SORT)
+  const botsForced = !!entry && readsBotOnlyData([entry.kind], entry.filters)
+  // The sort someone picked, on this visit or in the URL. A sort by the event goes when the event does.
+  const [picked, setPicked] = useState(initialFilterState.profileSort)
+  const defaultSort = defaultProfileSort(!!entry)
+  const sort = picked && (entry || sortedTableColumn(picked) !== 'event') ? picked : defaultSort
   const request = useMemo(
     () => ({
       filterGroups:
         propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : [],
       filterGroupsOperator: LogicalOperator.AND,
-      includeBots,
+      includeBots: includeBots || botsForced,
+      // One page a request: without a size the server starts on the next one, which nobody reads.
+      pageSize: 100,
       ...profileSortRequest(sort),
     }),
-    [propFilters, includeBots, sort],
+    [propFilters, includeBots, botsForced, sort],
   )
-  const query = stringifyQueryKey({ projectId: project?.id, request })
-  const { rows: profiles, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
+  // Made of what is asked, since the entry's own id is new on every visit. A preset by its name, since its dates move
+  // with the clock.
+  const eventKey =
+    entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: range.label ?? range })
+  const query = stringifyQueryKey({ projectId: project?.id, request, eventKey })
+  const { rows: profiles, about, dates, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own page token: a filter or toggle change re-runs page one while
   // nextToken still holds the previous query's cursor, so retrying off nextToken would append page
@@ -251,6 +284,9 @@ const Profiles = () => {
   const lastUpdatedLabel = useRelativeTime(lastUpdated) || formatRelative(new Date())
   const now = useNow()
   const latestProfilesRequestRef = useRef(0)
+  // The dates page one was asked with. A preset's move with the clock, and the server takes a page token only with the
+  // dates it was issued for.
+  const askedRangeRef = useRef(range)
 
   // Measure the sticky filter bar so the sticky table header can sit just below it.
   const filterRef = useRef<HTMLDivElement>(null)
@@ -262,6 +298,15 @@ const Profiles = () => {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // An event's column or a trait's can make the table wider than the page, by as much as its name is long.
+  const [fits, setFits] = useState(true)
+  const boxRef = useCallback((box: HTMLDivElement) => {
+    const table = box.firstElementChild as HTMLTableElement
+    const ro = new ResizeObserver(() => setFits(table.offsetWidth <= box.clientWidth))
+    ro.observe(box)
+    ro.observe(table)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     if (initialFilterState.parseWarning) {
@@ -270,9 +315,10 @@ const Profiles = () => {
   }, []) // Fire on mount; explicit toast id dedupes the StrictMode double-call in dev.
 
   useEffect(() => {
-    writeFilterQueryParams([], propFilters, { profileSort: sort })
-  }, [propFilters, sort])
-  useEffect(() => keep(null))
+    const timeRange = entries.length > 0 ? addressRange(range) : undefined
+    writeFilterQueryParams(entries, propFilters, { profileSort: sort, timeRange })
+  }, [entries, propFilters, sort, range])
+  useEffect(() => keep(range))
 
   useEffect(() => {
     if (!project || !headers) {
@@ -317,6 +363,9 @@ const Profiles = () => {
     }
   }, [schema])
 
+  // Crawlers are never people, so their requests would list nobody.
+  const events = useMemo(() => schema?.events.filter(event => event.name !== CRAWLER_REQUEST_EVENT) ?? [], [schema])
+
   const fetchProfilesPage = useCallback(
     async (pageToken = '') => {
       if (!headers) return
@@ -324,16 +373,26 @@ const Profiles = () => {
       const requestId = ++latestProfilesRequestRef.current
       setLoading(true)
       setError(null)
+      if (!pageToken) askedRangeRef.current = refreshTimeRange(range, { exactEnd: true }) ?? range
+      const eventCondition = entry && eventConditionRequest(entry, askedRangeRef.current)
 
       try {
         // A stream that ends without a message holds no profiles.
         let response: { profiles: Profile[]; nextPageToken: string } = { profiles: [], nextPageToken: '' }
-        for await (const resp of profilesRPC.list({ ...request, pageToken }, { headers })) {
+        for await (const resp of profilesRPC.list({ ...request, eventCondition, pageToken }, { headers })) {
           response = resp
           break
         }
 
         if (requestId !== latestProfilesRequestRef.current) return
+
+        // A server from before lists by event drops what it doesn't know in the JSON, the condition and the sort by the
+        // event alike, and lists everybody. Whoever did the event has their count, so one missing gives it away.
+        if (eventCondition && response.profiles.some(profile => !profile.eventSummary)) {
+          setError({ message: t`This server can't list people by an event yet`, pageToken: '' })
+          setAnswer(null)
+          return
+        }
 
         const nextToken = response.nextPageToken
         if (pageToken) {
@@ -347,7 +406,15 @@ const Profiles = () => {
         } else {
           // Only a fresh load restamps `updated`. "Load more" appends rows below ones still fetched at the
           // original time, so bumping it there would overstate how current the list is.
-          setAnswer({ query, rows: response.profiles, nextToken, updated: new Date() })
+          const { from, to } = askedRangeRef.current
+          setAnswer({
+            query,
+            about: eventKey,
+            dates: { from, to },
+            rows: response.profiles,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (requestId !== latestProfilesRequestRef.current) return
@@ -360,16 +427,28 @@ const Profiles = () => {
           toast.error(t`The list changed since it loaded. Retry reloads it from the top.`)
           return
         }
-        const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
-        setError({ message: rpcErrorMessage(err, fallback), pageToken })
-        toastRPCError(err, fallback)
+        // The usual words for these two also offer fewer breakdowns, which a list has none of.
+        const reason = errorReason(err)
+        if (eventCondition && (reason === 'QUERY_TOO_SLOW' || reason === 'QUERY_TOO_MUCH_MEMORY')) {
+          const message = t`These dates hold too many events to list. Pick a shorter time range.`
+          console.error('These dates hold too many events to list:', err)
+          setError({ message, pageToken })
+          toast.error(message)
+        } else {
+          const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
+          setError({ message: rpcErrorMessage(err, fallback), pageToken })
+          toastRPCError(err, fallback)
+        }
+        // Rows asked for under another event, or under none, go: those people may never have done this one. After the
+        // error, since setAnswer draws at once and takes it along.
+        setAnswer(prev => (prev?.about === eventKey ? prev : null))
       } finally {
         if (requestId === latestProfilesRequestRef.current) {
           setLoading(false)
         }
       }
     },
-    [headers, profilesRPC, request, query, setAnswer],
+    [headers, profilesRPC, request, entry, range, eventKey, query, setAnswer],
   )
 
   useEffect(() => {
@@ -398,7 +477,15 @@ const Profiles = () => {
   const handleSort = (next: ProfileSort) => {
     if (sameProfileSort(next, sort)) return
     trackFeature({ featureId: 'profiles.sort', featureName: 'Sort profiles' })
-    setSort(next)
+    setPicked(next)
+  }
+
+  // Starts over with who did it most in the last 30 days, whatever sort was picked before.
+  const addEvent = (kind: string) => {
+    trackFeature({ featureId: 'profiles.add_event', featureName: 'Add event to profiles' })
+    setEntries([createEntry(kind)])
+    setRange(defaultRange())
+    setPicked(undefined)
   }
 
   // + Filter offers a sort only where toProfileSort makes one, so it never asks for a sort the server refuses.
@@ -425,6 +512,13 @@ const Profiles = () => {
   // A trait has no column of its own, so the table adds one showing the sorted trait's values.
   const sortedTrait = sortedColumn === 'trait' && sort.key.kind === 'property' ? sort.key.property : undefined
 
+  const numbers = useMemo(() => (entry && profiles ? eventNumbers(profiles, entry) : []), [entry, profiles])
+  // Rows stay up while another event loads, and their numbers mustn't stand under its name.
+  const eventNumber = (row: number) => {
+    if (!entry) return undefined
+    return about === eventKey ? numbers[row] : null
+  }
+
   if (!project) return <NoProject title={t`Profiles`} icon={ContactRound} />
 
   return (
@@ -433,6 +527,19 @@ const Profiles = () => {
         ref={filterRef}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
       >
+        {entry && (
+          <EventQueryRow
+            key={entry.id}
+            filtersAtom={filtersAtom}
+            entry={entry}
+            events={events}
+            eventsLoaded={schema !== null}
+            schema={schema}
+            schemaError={schemaError}
+            anyEvent
+            dates={<DateRangePicker value={range} onChange={next => next && setRange(next)} />}
+          />
+        )}
         <div className="flex items-center gap-2 flex-wrap">
           {propFilters.map((filter, idx) => (
             <FilterChip
@@ -442,14 +549,23 @@ const Profiles = () => {
               onRemove={() => removeFilter(idx)}
             />
           ))}
-          {!sameProfileSort(sort, DEFAULT_PROFILE_SORT) && (
+          {!sameProfileSort(sort, defaultSort) && (
             <SortChip
-              label={profileSortLabel(sort)}
+              label={entry && sortedColumn === 'event' ? <EventLabel entry={entry} /> : profileSortLabel(sort)}
               mono={sort.key.kind === 'property'}
               direction={sort.direction}
               valueKind={sortKind}
               onFlip={() => handleSort(flipProfileSort(sort))}
-              onRemove={() => handleSort(DEFAULT_PROFILE_SORT)}
+              onRemove={() => handleSort(defaultSort)}
+            />
+          )}
+          {!entry && (
+            <EventChip
+              value=""
+              onChange={addEvent}
+              events={events}
+              eventsLoaded={schema !== null}
+              schemaError={schemaError}
             />
           )}
           <FilterBuilder
@@ -459,7 +575,7 @@ const Profiles = () => {
             sort={filterSort}
             disabled={limitReached(propFilters.length, QUERY_LIMITS.profileFilters, 'filters')}
           />
-          <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
+          <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as
               one of their controls rather than an action on the table. The timestamp is the only
@@ -488,7 +604,14 @@ const Profiles = () => {
             )}
           </div>
           <OnwardLink
-            href={peopleChartHref({ propFilters, projectEvents })}
+            href={peopleChartHref({
+              entry,
+              range: dates ?? range,
+              timeZone,
+              propFilters,
+              includeBots,
+              projectEvents,
+            })}
             onClick={() =>
               trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
             }
@@ -502,30 +625,47 @@ const Profiles = () => {
       {error && !profiles?.length ? (
         <div className="flex flex-col items-center justify-center py-16">
           <ContactRound className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">{error.message}</p>
+          <p className="text-sm font-medium mb-1 text-center">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={reloadFromTop}>
             <Trans>Retry</Trans>
           </Button>
         </div>
       ) : profiles?.length === 0 ? (
-        <ProfilesEmptyState filtered={propFilters.length > 0} schema={schema} schemaFailed={schemaError !== null} />
+        <ProfilesEmptyState
+          filtered={propFilters.length > 0 || !!entry}
+          schema={schema}
+          schemaFailed={schemaError !== null}
+        />
       ) : (
         <>
           <div className="mt-4 mb-2 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <Trans>Profiles</Trans>
             </span>
-            <span className="text-xs text-muted-foreground">{profiles?.length}</span>
+            <span className="text-xs text-muted-foreground">
+              {profiles?.length}
+              {nextToken && '+'}
+            </span>
           </div>
           <CookielessNote className="mb-3" />
-          {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
-          <div className="overflow-x-auto xl:overflow-x-clip">
+          {/* Only clip keeps overflow-y visible for the sticky header. Where the table doesn't fit, reach beats
+              sticking. */}
+          <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'}>
             <table className="w-full border-collapse">
-              <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
+              <thead className={cn('z-9 bg-background', fits && 'sticky')} style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <th className="min-w-35 py-2 pr-3 text-left font-medium">
                     <Trans>User</Trans>
                   </th>
+                  {/* Beside the name: at the end, where a sorted trait goes, a laptop's screen may not show it. */}
+                  {entry && (
+                    <SortHeader
+                      label={<EventLabel entry={entry} />}
+                      {...activityHeader('event')}
+                      align="right"
+                      className="w-[11%] pr-8"
+                    />
+                  )}
                   <SortHeader label={t`Country`} {...propertyHeader('country')} className="w-[14%] min-w-35 pr-3" />
                   <SortHeader label={t`Platform`} {...propertyHeader('platform')} className="w-[14%] min-w-35 pr-3" />
                   <SortHeader label={t`Views`} {...activityHeader('views')} align="right" className="w-[6%] pl-4" />
@@ -565,12 +705,18 @@ const Profiles = () => {
                   )}
                 </tr>
               </thead>
-              {!profiles && <SkeletonRows className="h-[63.5px]" blocks={SKELETON_BLOCKS} />}
+              {!profiles && (
+                <SkeletonRows
+                  className="h-[63.5px]"
+                  blocks={entry ? SKELETON_BLOCKS.toSpliced(1, 0, 'mr-8 ml-auto h-3 w-8') : SKELETON_BLOCKS}
+                />
+              )}
               <tbody>
-                {profiles?.map(profile => (
+                {profiles?.map((profile, row) => (
                   <ProfileRow
                     key={profile.id}
                     profile={profile}
+                    eventNumber={eventNumber(row)}
                     sortedTrait={sortedTrait}
                     sortKind={sortKind}
                     now={now}

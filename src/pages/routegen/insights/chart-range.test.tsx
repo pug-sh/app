@@ -4,12 +4,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
-import { trackFeature } from '@/analytics/pug'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PerEntry } from '@/lib/page-entry'
-import { eventsAsked } from '@/test/events-asked'
+import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
@@ -248,7 +247,7 @@ it('leads from a day of its chart to the events of that day', async () => {
 })
 
 // It stays up while the page's next query runs, and leads to what it shows.
-it('leads from all of its chart to its events, over the dates it was counted for', async () => {
+it('leads from all of its chart to its events and people, over the dates it was counted for', async () => {
   query.mockReset().mockReturnValue(new Promise(() => {}))
   query.mockResolvedValueOnce(result('page_view', [[jan(4), 5]]))
   open({ kind: 'page_view' })
@@ -262,12 +261,10 @@ it('leads from all of its chart to its events, over the dates it was counted for
 
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   const events = await screen.findByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
-  expect(eventsAsked(events)).toEqual({ events: ['page_view'], filters: [], range: { from: jan(1), to: jan(8) } })
-  vi.mocked(trackFeature).mockClear()
-  fireEvent.click(events)
-  expect(vi.mocked(trackFeature).mock.calls).toEqual([
-    [{ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom: 'chart' }],
-  ])
+  const people = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See people' })
+  const range = { from: jan(1), to: jan(8) }
+  expect(eventsAsked(events)).toEqual({ events: ['page_view'], filters: [], range })
+  expect(peopleAsked(people)).toEqual({ did: [['page_view']], range })
 })
 
 // "Everyone who did step 2" is not what a funnel counts.

@@ -25,7 +25,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
-import { eventsAsked } from '@/test/events-asked'
+import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
 
 const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
@@ -516,6 +516,7 @@ describe('the events behind a part of the chart', () => {
     )
     // It has a bar for every hour from five to the end of the day.
     expect(await clickBar(total, 2, 19)).toEqual({ events: ['signup'], filters: [], range: SEVEN })
+    expect(peopleAsked(screen.getByRole('link', { name: 'See people' }))).toEqual({ did: [['signup']], range: SEVEN })
   })
 })
 

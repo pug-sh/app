@@ -1,7 +1,8 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type GetFilterSchemaResponse,
   GetFilterSchemaResponseSchema,
@@ -29,10 +30,13 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { browserTimezone } = await import('@/lib/timezone')
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    // So that the dates here are whole days in the project too.
+    activeProjectTimezoneAtom: atom(browserTimezone()),
   }
 })
 
@@ -47,6 +51,7 @@ vi.mock('@/analytics/pug', () => ({
 
 const Profiles = (await import('./index.page')).default
 
+const { SUM, UNIQUE_USERS } = AggregationType
 const schema = create(GetFilterSchemaResponseSchema, {
   events: [
     { name: 'purchase', count: 9n },
@@ -54,7 +59,8 @@ const schema = create(GetFilterSchemaResponseSchema, {
   ],
 })
 
-const ada = { profiles: [create(ProfileSchema, { id: 'ada' })], nextPageToken: '' }
+// Whoever did the event has their count, without which the page takes the server for one that can't list by event.
+const ada = { profiles: [create(ProfileSchema, { id: 'ada', eventSummary: { count: 2n } })], nextPageToken: '' }
 
 beforeEach(() => {
   list.mockReset().mockImplementation(async function* () {
@@ -65,6 +71,8 @@ beforeEach(() => {
 })
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
+const DATES = `tf=${Date.UTC(2026, 2, 4, 9)}&tt=${Date.UTC(2026, 2, 12, 21, 30)}`
+const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
 const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
 const notPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.NOT_EQUALS, 'pro')
 const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
@@ -82,6 +90,10 @@ const open = async (params: string[] = [], bots = false) => {
   })
 }
 const asked = () => list.mock.lastCall?.[0]
+const askedDates = () => {
+  const { from, to } = asked().eventCondition.timeRange
+  return { from: timestampDate(from), to: timestampDate(to) }
+}
 const link = () => screen.queryByRole<HTMLAnchorElement>('link', { name: 'Open in Insights' })
 const chart = () => {
   const { pathname, search } = new URL(link()?.href ?? '')
@@ -96,7 +108,7 @@ it.each(Object.keys(PROFILE_AUTO_PROPERTIES))("charts the visitors with the list
   const same = { property, source: PropertySource.AUTO, operator: FilterOperator.EQUALS, value }
   expect(asked().filterGroups).toMatchObject([{ filters: [same] }])
   expect(chart().spec).toMatchObject({
-    events: [{ event: { kind: 'page_view', filters: [] }, aggregation: AggregationType.UNIQUE_USERS }],
+    events: [{ event: { kind: 'page_view', filters: [] }, aggregation: UNIQUE_USERS }],
     filterGroups: [{ filters: [same] }],
   })
 })
@@ -112,8 +124,80 @@ it.each([
   expect(chart().spec.includeBots).toBe(charted)
 })
 
-it("isn't there for a list that takes in people without a profile", async () => {
-  await open([param('pf', [notPro])])
+const purchases = { kind: 'purchase', filters: [over100], aggregation: SUM, aggregationProperty: 'amount' }
+it.each([
+  { name: 'with bots hidden', shown: false, filters: [over100], bots: false },
+  { name: 'with bots shown', shown: true, filters: [over100], bots: true },
+  // It lists bots by itself.
+  { name: 'by what only bots have', shown: false, filters: [gptBot], bots: true },
+])('charts the event that a list is about just as the list asks for it, $name', async ({ shown, filters, bots }) => {
+  await open([DATES, param('ef', [{ ...purchases, filters }]), param('pf', [onPro])], shown)
+
+  const { spec, timeRange } = chart()
+  const { eventCondition, filterGroups, includeBots } = asked()
+  expect(includeBots).toBe(bots)
+  expect(spec.includeBots).toBe(bots)
+  expect(spec.events).toMatchObject([
+    { event: eventCondition.event, aggregation: SUM, aggregationProperty: eventCondition.measure.property },
+  ])
+  expect(spec.filterGroups).toMatchObject(filterGroups)
+  // By day, so from the start of the first one.
+  expect(timeRange).toEqual({ ...askedDates(), from: new Date(2026, 2, 4) })
+})
+
+describe('the chart of a list about an event', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 12, 23, 50) }))
+  afterEach(() => vi.useRealTimers())
+
+  const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })))
+  const pick = async (dates: string) => {
+    await press(/^time/)
+    await act(async () => void fireEvent.click(await screen.findByText(dates)))
+  }
+
+  // The rows of a day stay up past midnight, and past a refresh that fails.
+  it('has the dates that its rows were asked with, when yesterday has become another day', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await open([param('ef', [purchases])])
+    await pick('Yesterday')
+    const listed = askedDates()
+    expect(chart().timeRange).toEqual(listed)
+
+    vi.setSystemTime(new Date(2026, 2, 13, 0, 10))
+    list.mockImplementationOnce(async function* () {
+      yield await Promise.reject(new Error('offline'))
+    })
+    await press('Refresh profiles')
+    expect(askedDates()).not.toEqual(listed)
+    expect(chart().timeRange).toEqual(listed)
+
+    await press('Refresh profiles')
+    expect(chart().timeRange).toEqual(askedDates())
+    expect(chart().timeRange).not.toEqual(listed)
+  })
+
+  it('has the dates just picked, before their rows are there', async () => {
+    await open([DATES, param('ef', [purchases])])
+    list.mockImplementation(async function* () {
+      yield await new Promise(() => {})
+    })
+    await pick('Last 7 days')
+    expect(askedDates().from).toEqual(new Date(2026, 2, 5))
+    expect(chart().timeRange).toEqual(askedDates())
+  })
+})
+
+it.each([
+  { name: 'a list', params: [] },
+  { name: 'a list about an event', params: [param('ef', [purchases])] },
+])('charts $name that takes in people without a profile', async ({ params }) => {
+  await open([...params, param('pf', [notPro])])
+  const same = { property: 'plan', source: PropertySource.PROFILE, operator: FilterOperator.NOT_EQUALS, value: 'pro' }
+  expect(chart().spec.filterGroups).toMatchObject([{ filters: [same] }])
+})
+
+it("isn't there for a list about any event", async () => {
+  await open([param('ef', [{ kind: '', filters: [] }])])
   expect(list).toHaveBeenCalled()
   expect(screen.queryByText('Open in Insights')).toBeNull()
 })

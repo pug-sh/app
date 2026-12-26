@@ -2218,6 +2218,11 @@ msgstr "Para respostas"
 msgid "Antarctica"
 msgstr "Antártida"
 
+#: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Any event"
+msgstr "Qualquer evento"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
 msgstr "Qualquer pessoa com o link pode ver este painel."
@@ -2404,6 +2409,10 @@ msgstr "Média"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "Média de {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Average of <0>{property}</0>"
+msgstr "Média de <0>{property}</0>"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4278,6 +4287,7 @@ msgstr "evento"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
 msgstr "Evento"
@@ -5942,6 +5952,10 @@ msgstr "No máximo 150 caracteres"
 msgid "Max of {property}: {label}"
 msgstr "Máximo de {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Max of <0>{property}</0>"
+msgstr "Máximo de <0>{property}</0>"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "Pode explicar a queda de {whole}: <0>{label}</0> responde por {moved}."
@@ -6023,6 +6037,10 @@ msgstr "O mínimo não pode ser maior que o máximo"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Min of {property}: {label}"
 msgstr "Mínimo de {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Min of <0>{property}</0>"
+msgstr "Mínimo de <0>{property}</0>"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Minutes"
@@ -7050,6 +7068,10 @@ msgstr "Ou conecte o Claude ou outro assistente de IA ao servidor MCP do Pug e p
 #: src/pages/sign-in.tsx
 msgid "or continue with email"
 msgstr "ou continue com seu e-mail"
+
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "ou sem perfil"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
@@ -8412,6 +8434,7 @@ msgstr "Ver notas"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/ideas/idea-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "See people"
 msgstr "Ver pessoas"
 
@@ -9262,6 +9285,10 @@ msgstr "Soma"
 msgid "Sum of {property}: {label}"
 msgstr "Soma de {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Sum of <0>{property}</0>"
+msgstr "Soma de <0>{property}</0>"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "Soma do valor ao longo do tempo."
@@ -9612,6 +9639,10 @@ msgstr "Aqui estão só as pessoas que chegaram desde {day}, quando a ideia foi 
 msgid "These are the visits since the idea was written down on {day}."
 msgstr "Aqui estão só as visitas desde {day}, quando a ideia foi registrada."
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "These dates hold too many events to list. Pick a shorter time range."
+msgstr "Há eventos demais nestas datas para gerar a lista. Escolha um período menor."
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "These days"
 msgstr "Estes dias"
@@ -9956,6 +9987,10 @@ msgstr "Esta consulta lê dados que só os bots têm, então sempre inclui bots"
 #: src/lib/error-reasons.ts
 msgid "This query took too long. Pick a shorter time range or fewer breakdowns."
 msgstr "Esta consulta demorou demais. Escolha um período menor ou menos detalhamentos."
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list people by an event yet"
+msgstr "Este servidor ainda não consegue listar pessoas por evento"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11117,6 +11152,10 @@ msgstr "Com a entrada automática ativada, a pessoa volta no próximo login com 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "While it ran"
 msgstr "Enquanto durou"
+
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Quem já fez isso"
 
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx

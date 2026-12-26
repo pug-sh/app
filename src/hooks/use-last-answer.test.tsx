@@ -5,6 +5,8 @@ import { flushSync } from 'react-dom'
 import { expect, it } from 'vitest'
 import { useLastAnswer } from './use-last-answer'
 
+const DATES = { from: new Date(2026, 4, 19), to: new Date(2026, 4, 20) }
+
 const visit = (store = createStore()) => {
   let list = {} as ReturnType<typeof useLastAnswer<string>>
   let setQuery: (query: string) => void = () => {}
@@ -25,7 +27,7 @@ const visit = (store = createStore()) => {
     ),
   )
   const load = (...rows: string[]) =>
-    act(() => list.setAnswer({ query: 'q', rows, nextToken: 'page 2', updated: new Date() }))
+    act(() => list.setAnswer({ query: 'q', dates: DATES, rows, nextToken: 'page 2', updated: new Date() }))
   const loadMore = (...rows: string[]) =>
     act(() => list.setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...rows], nextToken: 'page 3' }))
   const ask = (query: string) => act(() => setQuery(query))
@@ -66,14 +68,16 @@ it('comes back to the first page and its token, however far Load more went', () 
   expect(back.nextToken).toBe('page 2')
 })
 
-it('says whether its rows answer the query in force, or are left from the one before', () => {
+it('says whether its rows answer the query in force, and by which dates, or are left from the one before', () => {
   const { load, ask, list } = visit()
-  expect(list()).toMatchObject({ rows: null, isCurrent: false })
+  const left = { isCurrent: false, dates: undefined }
+  const current = { isCurrent: true, dates: DATES }
+  expect(list()).toMatchObject({ rows: null, ...left })
   load('ana')
-  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: true })
+  expect(list()).toMatchObject({ rows: ['ana'], ...current })
 
   ask('another')
-  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: false })
+  expect(list()).toMatchObject({ rows: ['ana'], ...left })
   ask('q')
-  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: true })
+  expect(list()).toMatchObject({ rows: ['ana'], ...current })
 })

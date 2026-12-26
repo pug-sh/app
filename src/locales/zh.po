@@ -2218,6 +2218,11 @@ msgstr "用于回答"
 msgid "Antarctica"
 msgstr "南极洲"
 
+#: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Any event"
+msgstr "任意事件"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
 msgstr "知道链接的任何人都可以查看此看板。"
@@ -2404,6 +2409,10 @@ msgstr "平均值"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "{property} 的平均值：{label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Average of <0>{property}</0>"
+msgstr "<0>{property}</0> 的平均值"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4278,6 +4287,7 @@ msgstr "事件"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
 msgstr "事件"
@@ -5942,6 +5952,10 @@ msgstr "最多150个字符"
 msgid "Max of {property}: {label}"
 msgstr "{property} 的最大值：{label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Max of <0>{property}</0>"
+msgstr "<0>{property}</0> 的最大值"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "可能的下降原因：减少的{whole}中有{moved}来自“<0>{label}</0>”。"
@@ -6023,6 +6037,10 @@ msgstr "最小值不能大于最大值"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Min of {property}: {label}"
 msgstr "{property} 的最小值：{label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Min of <0>{property}</0>"
+msgstr "<0>{property}</0> 的最小值"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Minutes"
@@ -7050,6 +7068,10 @@ msgstr "也可以将 Claude 或其他 AI 助手连接到 Pug 的 MCP 服务器�
 #: src/pages/sign-in.tsx
 msgid "or continue with email"
 msgstr "或使用邮箱继续"
+
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "或没有用户档案"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
@@ -8412,6 +8434,7 @@ msgstr "查看备注"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/ideas/idea-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "See people"
 msgstr "查看用户"
 
@@ -9262,6 +9285,10 @@ msgstr "总和"
 msgid "Sum of {property}: {label}"
 msgstr "{property} 的总和：{label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Sum of <0>{property}</0>"
+msgstr "<0>{property}</0> 的总和"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "金额总和随时间的变化。"
@@ -9612,6 +9639,10 @@ msgstr "这里只统计{day}写下想法之后到来的人。"
 msgid "These are the visits since the idea was written down on {day}."
 msgstr "这里只统计{day}写下想法之后的访问。"
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "These dates hold too many events to list. Pick a shorter time range."
+msgstr "这些日期内的事件过多，无法生成列表。请选择更短的时间范围。"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "These days"
 msgstr "这几天"
@@ -9956,6 +9987,10 @@ msgstr "此查询读取的数据只有机器人才有，因此始终包含机器
 #: src/lib/error-reasons.ts
 msgid "This query took too long. Pick a shorter time range or fewer breakdowns."
 msgstr "此查询耗时过长。请选择更短的时间范围或减少细分。"
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list people by an event yet"
+msgstr "此服务器尚不支持按事件列出用户"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11117,6 +11152,10 @@ msgstr "自动加入开启期间，对方下次通过 SSO 登录或刷新登录�
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "While it ran"
 msgstr "持续期间"
+
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "所有这样做过的人"
 
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx

@@ -249,7 +249,8 @@ describe("a list's links", () => {
     renderPanel({ filters: [createFilter('$referrerDomain', PropertySource.AUTO, FilterOperator.EQUALS, 'x.dev')] })
 
     expect((await linkOf('Open in Insights')).propFilters).toEqual([])
-    for (const name of ['See events', 'See people']) expect((await linkOf(name)).propFilters).toHaveLength(1)
+    expect((await linkOf('See events')).propFilters).toHaveLength(1)
+    expect((await linkOf('See people')).eventFilters[0].filters).toHaveLength(1)
   })
 })
 

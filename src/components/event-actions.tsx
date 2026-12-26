@@ -1,12 +1,14 @@
 import { Trans } from '@lingui/react/macro'
+import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { OnwardLink } from '@/components/onward-link'
+import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { botOf } from '@/lib/auto-properties'
 import { listedEvent, saysWhich } from '@/lib/listed-event'
-import { eventChartHref } from '@/lib/open-in-insights'
+import { eventChartHref, whoDidLink } from '@/lib/open-in-insights'
 import { countGoalLink, useGoalLink } from '@/pages/routegen/goals/use-goal-link'
 
 type Place = 'events' | 'profile' | 'session'
@@ -38,14 +40,26 @@ export const EventActions = ({
   // The page's bots switch. A person's pages have none.
   includeBots?: boolean
   place: Place
-}) => (
-  <>
-    <OnwardLink
-      href={eventChartHref(event, { range, includeBots })}
-      onClick={() => trackFeature({ featureId: `${place}.chart_event`, featureName: 'Chart an event' })}
-    >
-      <Trans>Chart it</Trans>
-    </OnwardLink>
-    <GoalAction event={event} place={place} />
-  </>
-)
+}) => {
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const page = { range, includeBots }
+  const people = whoDidLink(event, { ...page, timeZone })
+  return (
+    <>
+      <OnwardLink
+        href={eventChartHref(event, page)}
+        onClick={() => trackFeature({ featureId: `${place}.chart_event`, featureName: 'Chart an event' })}
+      >
+        <Trans>Chart it</Trans>
+      </OnwardLink>
+      <OnwardLink
+        href={people?.href}
+        includeBots={people?.includeBots}
+        onClick={() => trackFeature({ featureId: `${place}.who_did`, featureName: 'See who did an event' })}
+      >
+        <Trans>Who did this</Trans>
+      </OnwardLink>
+      <GoalAction event={event} place={place} />
+    </>
+  )
+}

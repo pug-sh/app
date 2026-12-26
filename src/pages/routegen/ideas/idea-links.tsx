@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai'
 import { trackFeature } from '@/analytics/pug'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { EventsLink } from '@/components/events-link'
+import { ListLink } from '@/components/list-link'
 import ProjectLink from '@/components/project-link'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { defaultRange } from '@/lib/date-presets'
@@ -48,23 +48,22 @@ export const IdeaLinks = ({ event, idea }: { event: EventFilter; idea: Idea }) =
         </ProjectLink>
       )}
       {events && (
-        <EventsLink
+        <ListLink
           to={events}
           className={LINK}
           onClick={() => trackFeature({ featureId: 'ideas.see_events', featureName: 'See idea events' })}
         >
           <Trans>See events</Trans>
-        </EventsLink>
+        </ListLink>
       )}
       {people && (
-        <ProjectLink
-          href={people}
-          state={chartEntry()}
+        <ListLink
+          to={people}
           className={LINK}
           onClick={() => trackFeature({ featureId: 'ideas.see_people', featureName: 'See idea people' })}
         >
           <Trans>See people</Trans>
-        </ProjectLink>
+        </ListLink>
       )}
     </>
   )

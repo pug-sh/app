@@ -45,7 +45,8 @@ Then run the tests that see what a type check can't: `vendored-date-labels`, `ve
 
 - **An axis label is its tick's identity, so it has to be unique.** Upstream skips a tick whose text it has already drawn. That is why hour labels carry the day once the window crosses one: don't shorten them to `HH:MM`.
 - **A tooltip label gets at most two space-separated parts.** Up to 60 buckets the pill drops the rest, so `Jul 22, 02:00` showed as `Jul 22,`. `asTickerLabel` (the first word, then the rest) and `asWholeTickerLabel` (a range) join a label so that it fits.
-- **The shell files its children by `displayName`**, and minification mangles function names, so set it on every wrapper. `XAxis`, `YAxis` and `Grid` stand in for upstream's. `Weekends` (`StillBands`) is drawn under the series and outside the reveal. `Band` (`GoalLines`) is what the y axis has to reach.
+- **The shell files its children by `displayName`**, and minification mangles function names, so set it on every wrapper. `XAxis`, `YAxis`, `Grid` and `SeriesBar` stand in for upstream's. `Weekends` (`StillBands`) is drawn under the series and outside the reveal. `Band` (`GoalLines`) is what the y axis has to reach.
+- **What asks where a bar is goes by `useSpacedBars`**, never by the chart's own numbers: a day's bars stand closer together than upstream draws them.
 - **The y-domain's tick count is in two places**, the build patch and `Y_TICK_COUNT` (`common.ts`). Change both, or a plot no longer ends on a labelled line.
 - **Label columns are sized from the font's measured widths** (`helpers.ts`). A change of face needs them measured again (`typography.md`).
 - No `scale` or `zoom` above a chart: the notes layer places its hover with `getBoundingClientRect`, and a scale takes the type under 12px.

@@ -17,9 +17,11 @@ import type { SortDirection, SortTarget } from '@/components/event-filters/sort-
 import {
   columnHeaderSort,
   DEFAULT_PROFILE_SORT,
+  defaultProfileSort,
   flipProfileSort,
   type ProfileSort,
   type ProfileSortColumn,
+  profileSortColumns,
   profileSortRequest,
   profileSortValueKind,
   sameProfileSort,
@@ -167,9 +169,27 @@ describe('changing a sort', () => {
   })
 })
 
+// A list by event leads with each person's number, and any other list with who was here last.
+describe('defaultProfileSort', () => {
+  it('is the number while the list is by event, highest first, and last seen otherwise', () => {
+    expect(defaultProfileSort(true)).toEqual(column('event', 'desc'))
+    expect(defaultProfileSort(false)).toEqual(DEFAULT_PROFILE_SORT)
+    expect(profileSortRequest(defaultProfileSort(true))).toEqual({
+      sort: ProfileListSort.EVENT,
+      sortDirection: ProfileListSortDirection.DESCENDING,
+    })
+  })
+
+  // + Filter's Activity group is there without an event too.
+  it("isn't offered in + Filter", () => {
+    expect(profileSortColumns().map(({ id }) => id)).toEqual(['lastSeen', 'firstSeen', 'views', 'events', 'sessions'])
+  })
+})
+
 describe('sortedTableColumn', () => {
   it.each([
     ['views', 'views', column('views')],
+    ["the event's number", 'event', column('event')],
     ['first seen', 'firstSeen', column('firstSeen', 'asc')],
     ['$country', 'country', system('$country')],
     ['$region', 'country', system('$region')],
