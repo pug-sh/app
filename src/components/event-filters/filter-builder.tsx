@@ -58,6 +58,7 @@ export const FilterBuilder = ({
   onUserIdSet,
   sort,
   disabled,
+  withProfile = true,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -69,6 +70,8 @@ export const FilterBuilder = ({
   sort?: FilterBuilderSort
   // Set once the filters it adds to are full: it turns faint, or stays open for its sorts and User ID.
   disabled?: { reason: string }
+  // Whether it also offers what the project knows about people.
+  withProfile?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -263,6 +266,7 @@ export const FilterBuilder = ({
               onUserIdSet ? { heading: t`Identity`, items: [{ label: t`User ID`, onSelect: pickUserId }] } : undefined
             }
             trailingGroup={activityGroup}
+            withProfile={withProfile}
           />
         )}
 
