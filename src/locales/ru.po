@@ -3014,6 +3014,7 @@ msgid "Closed the app"
 msgstr "Приложение закрыто"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Cohort"
 msgstr "Когорта"
 
@@ -3763,6 +3764,7 @@ msgid "Data colours are drawn solid; its alpha was ignored"
 msgstr "Цвета данных рисуются непрозрачными, поэтому прозрачность этого цвета не учтена"
 
 #: src/pages/routegen/insights/charts/data-table.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Date"
 msgstr "Дата"
 
@@ -3977,6 +3979,10 @@ msgstr "Готово"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "глубина прокрутки"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Download CSV"
+msgstr "Скачать CSV"
 
 #: src/components/share-chart-button.tsx
 msgid "Download PNG"
@@ -7376,6 +7382,10 @@ msgstr "Процент"
 msgid "Percent stack"
 msgstr "Доли в процентах"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset} (%)"
+msgstr "Период {offset} (%)"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "телефон"
@@ -9133,6 +9143,10 @@ msgctxt "of a note"
 msgid "Start"
 msgstr "Начало"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Start (%)"
+msgstr "Начало (%)"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
 msgstr "Дата начала"
@@ -10257,6 +10271,7 @@ msgid "Total events"
 msgstr "Всего событий"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Total profiles"
 msgstr "Всего профилей"
 

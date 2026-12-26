@@ -346,7 +346,12 @@ describe('an answer covering empty days the chart leaves out', () => {
     const averaged = over(rows, users, rolling)
     expect(values(averaged, 0)).toEqual([40 / 3, 30, 50])
     expect(values(averaged, 2)).toEqual([20 / 3, 20, 35])
-    expect({ ...averaged, chartData: undefined }).toEqual({ ...plain, chartData: undefined })
+    expect(averaged.tableData).toEqual(averaged.chartData)
+    expect({ ...averaged, chartData: undefined, tableData: undefined }).toEqual({
+      ...plain,
+      chartData: undefined,
+      tableData: undefined,
+    })
   })
 
   it('keeps the second of the only two days it draws, though that one is still filling', () => {
