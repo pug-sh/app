@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import type { CSSProperties } from 'react'
 import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
@@ -132,10 +133,15 @@ export const RetentionCohort = ({
             {!near && (
               <tr>
                 <td colSpan={columnCount + 2} data-not-drawn className="p-0 print:p-3">
-                  {/* A row is 2.75rem and a line, which the last one lacks. */}
+                  {/* A row is 2.75rem and a line, which the last one lacks. In a narrow box it is 2.5rem and 2px. */}
                   <Skeleton
-                    className="animate-none rounded-none bg-muted-foreground/8 print:hidden"
-                    style={{ height: `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)` }}
+                    className="h-(--wide) animate-none rounded-none bg-muted-foreground/8 @max-2xl:h-(--narrow) print:hidden"
+                    style={
+                      {
+                        '--wide': `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)`,
+                        '--narrow': `calc(${cohorts.length * 2.5}rem + ${cohorts.length * 2}px)`,
+                      } as CSSProperties
+                    }
                   />
                   <NotLoadedPrint />
                 </td>
