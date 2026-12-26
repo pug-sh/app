@@ -1530,6 +1530,30 @@ msgstr "De <0>{sourceName}</0> para <1>{targetName}</1>: {sessions, plural, one 
 msgid "<0>from</0>{source}"
 msgstr "<0>origem:</0>{source}"
 
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this can't be tested any more: almost everybody does it now, so too few others are left to compare with."
+msgstr "<0>Sua ideia</0> sobre isso já não pode ser testada: agora quase todo mundo faz isso, e as outras pessoas são poucas demais para uma comparação."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this holds up: people who did it came back more often, {did} against {others}."
+msgstr "<0>Sua ideia</0> sobre isso se confirma: quem fez isso voltou em mais casos, {did} contra {others}."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this holds up: people who did it reached {result} more often later that day, {did} against {others}."
+msgstr "<0>Sua ideia</0> sobre isso se confirma: quem fez isso chegou ao resultado “{result}” mais tarde no mesmo dia em mais casos, {did} contra {others}."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this no longer holds up the whole time."
+msgstr "<0>Sua ideia</0> sobre isso já não se confirma o tempo todo."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this stopped holding up: people who do it no longer come back more often."
+msgstr "<0>Sua ideia</0> sobre isso deixou de se confirmar: quem faz isso já não volta em mais casos que pessoas semelhantes."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this stopped holding up: people who do it no longer reach {result} more often later that day."
+msgstr "<0>Sua ideia</0> sobre isso deixou de se confirmar: quem faz isso já não chega ao resultado “{result}” no mesmo dia em mais casos que pessoas semelhantes."
+
 #: src/auth/auth-wall.tsx
 msgid "$21.7k"
 msgstr "US$ 21,7 mil"
@@ -7623,6 +7647,10 @@ msgstr "O Pug ainda não consegue desenhar esse emoji. Escolha outro."
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't say yet what brings people back here."
 msgstr "O Pug ainda não consegue dizer o que traz as pessoas de volta para cá."
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "Pug can't tell any more whether <0>your idea</0> about this holds up."
+msgstr "O Pug já não consegue saber se <0>sua ideia</0> sobre isso se confirma."
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here."

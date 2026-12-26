@@ -18,6 +18,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { isSelectedIn } from '@/lib/selection'
 import { cn } from '@/lib/utils'
 import { RemoveControl } from '@/pages/routegen/settings/organization/domain-row'
+import { GoalIdea, useGoalIdeas } from '../ideas/goal-idea'
 import { uncountable, visitorsOf } from './goal-count'
 import { choiceOf, pagePath, TYPE_LABELS } from './goal-event'
 import { GoalForm } from './goal-form'
@@ -70,12 +71,13 @@ export const GoalRow = ({
   const name = useRef<HTMLButtonElement>(null)
   const problem = counts && event && uncountable(counts, event.kind)
   const canOpen = !!event && hasLinks(event)
+  const { holding, before } = useGoalIdeas(event)
 
   // A press anywhere in the row opens and closes it, as one on its name does, which ends up here. One on another button
-  // doesn't, nor one that selected some of the row's text.
+  // or a link doesn't, nor one that selected some of the row's text.
   const toggle = ({ currentTarget, target }: MouseEvent<HTMLElement>) => {
-    const button = (target as Element).closest('button')
-    if (button ? button !== name.current : isSelectedIn(currentTarget)) return
+    const control = (target as Element).closest('a,button')
+    if (control ? control !== name.current : isSelectedIn(currentTarget)) return
     onToggle()
   }
 
@@ -197,10 +199,22 @@ export const GoalRow = ({
           </td>
         </tr>
       )}
+      {before.map(idea => (
+        <tr key={idea.id} {...row}>
+          <td colSpan={5} className="pb-2.5 text-xs text-muted-foreground">
+            <GoalIdea idea={idea} />
+          </td>
+        </tr>
+      ))}
       {isOpen && (
         <tr className="print:hidden">
           <td colSpan={5} className="pb-3">
             <GoalLinks id={goal.id} event={event} noted={noted} explained={!!problem} />
+            {holding.map(idea => (
+              <p key={idea.id} className="mt-1 text-xs text-muted-foreground">
+                <GoalIdea idea={idea} />
+              </p>
+            ))}
           </td>
         </tr>
       )}

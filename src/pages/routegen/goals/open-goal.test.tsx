@@ -22,8 +22,14 @@ import { inZoneAsync } from '@/test/timezone'
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   const { goalsRPC, insightsRPC } = await import('@/test/goals-rpc')
+  const { ideasRPC } = await import('@/test/ideas-rpc')
   const { rpc } = await import('@/test/annotations-rpc')
-  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC), annotationsRPCAtom: atom(rpc) }
+  return {
+    goalsRPCAtom: atom(goalsRPC),
+    insightsRPCAtom: atom(insightsRPC),
+    ideasRPCAtom: atom(ideasRPC),
+    annotationsRPCAtom: atom(rpc),
+  }
 })
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),

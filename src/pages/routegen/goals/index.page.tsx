@@ -19,6 +19,7 @@ import { dropGoalEvent, readGoalEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
+import { loadIdeasAtom } from '../ideas/ideas.atoms'
 import { GoalForm } from './goal-form'
 import { hasLinks } from './goal-links'
 import { GoalRow } from './goal-row'
@@ -91,15 +92,18 @@ const givenGoal = (): NewGoal | null => {
 const ProjectGoals = () => {
   const found = useAtomValue(goalsAtom)
   const load = useSetAtom(loadGoalsAtom)
+  const loadIdeas = useSetAtom(loadIdeasAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const canAdd = useCan()('create', 'goal')
   const [adding, setAdding] = useState(givenGoal)
   const [retrying, setRetrying] = useState(false)
   const newGoal = useRef<HTMLButtonElement>(null)
 
+  // The ideas along with them, since a goal's row says how those about it stand.
   useEffect(() => {
     void load()
-  }, [load])
+    void loadIdeas()
+  }, [load, loadIdeas])
   useEffect(dropGoalEvent, [])
   // What the project sends decides how New goal opens, so that is read before anyone presses it.
   useEffect(() => {

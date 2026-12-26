@@ -1530,6 +1530,30 @@ msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{sessions, plural, other {
 msgid "<0>from</0>{source}"
 msgstr "<0>来自</0>{source}"
 
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this can't be tested any more: almost everybody does it now, so too few others are left to compare with."
+msgstr "<0>你对此的想法</0>已无法验证：现在几乎人人都这样做，剩下可以比较的人太少。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this holds up: people who did it came back more often, {did} against {others}."
+msgstr "<0>你对此的想法</0>成立：这样做的人回来的比例更高，为{did}，类似的人为{others}。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this holds up: people who did it reached {result} more often later that day, {did} against {others}."
+msgstr "<0>你对此的想法</0>成立：这样做的人当天稍后达成“{result}”的比例更高，为{did}，类似的人为{others}。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this no longer holds up the whole time."
+msgstr "<0>你对此的想法</0>不再始终成立。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this stopped holding up: people who do it no longer come back more often."
+msgstr "<0>你对此的想法</0>不再成立：这样做的人回来的比例已不再高于类似的人。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "<0>Your idea</0> about this stopped holding up: people who do it no longer reach {result} more often later that day."
+msgstr "<0>你对此的想法</0>不再成立：这样做的人当天稍后达成“{result}”的比例已不再高于类似的人。"
+
 #: src/auth/auth-wall.tsx
 msgid "$21.7k"
 msgstr "US$2.17万"
@@ -7623,6 +7647,10 @@ msgstr "Pug 还无法显示这个表情符号。请换一个。"
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't say yet what brings people back here."
 msgstr "Pug 暂时无法判断是什么让人们回来。"
+
+#: src/pages/routegen/ideas/goal-idea.tsx
+msgid "Pug can't tell any more whether <0>your idea</0> about this holds up."
+msgstr "Pug 已无法判断<0>你对此的想法</0>是否成立。"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here."
