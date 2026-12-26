@@ -1,16 +1,15 @@
 import type { TierUsage } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { formatEvents } from '@/lib/billing'
 import { compactNumber } from '@/lib/format'
+import { numberFormat } from '@/lib/intl'
 
 // Compact only where that is exact: the catalog's bounds are round, but an allowance override (a deal's,
 // or a comp that rode onto the plan) can be any number, and "1.2M" for 1,234,567 would misstate where its
-// billing starts. compactNumber keeps one decimal, so that is a multiple of 100M in billions, of 100K in
-// millions, of 100 in thousands, and never below.
+// billing starts.
 const boundLabel = (n: bigint) => {
-  if (n >= 1_000_000_000n) return n % 100_000_000n === 0n ? compactNumber(n) : formatEvents(n)
-  if (n >= 1_000_000n) return n % 100_000n === 0n ? compactNumber(n) : formatEvents(n)
-  if (n >= 1_000n) return n % 100n === 0n ? compactNumber(n) : formatEvents(n)
-  return formatEvents(n)
+  const compact = compactNumber(n)
+  const exact = numberFormat({ notation: 'compact', maximumFractionDigits: 20 }).format(n)
+  return compact === exact ? compact : formatEvents(n)
 }
 
 // Numbered in the server's order, the tier meters' keys (t1, t2, …), so Tier k is always the provider's

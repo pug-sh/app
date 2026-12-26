@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { capitalized, dateFormat, formatLocal } from '@/lib/intl'
 import { zonedCivil } from '@/lib/timezone'
+import { wideLetters } from '@/lib/wide-letters'
 import type { TextFont } from '@/theme/fonts'
 
 // Bucket boundaries are computed server-side in the project's reporting timezone, so
@@ -35,7 +36,7 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
     const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
     const c = zonedCivil(d, zone)
     const cal = new Date(Date.UTC(c.year, c.month - 1, c.day + days))
-    const sameYear = String(cal.getUTCFullYear()) === yearIn(new Date(), zone)
+    const sameYear = yearIn(cal, 'UTC') === yearIn(new Date(), zone)
     return fmtInZone(cal, 'UTC', { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
   } catch {
     const shifted = new Date(d)
@@ -70,11 +71,15 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 // ("May 22") 7.1, well above the 5 to 6 of a label with spaces. Fitting to the average overprints exactly
 // the labels that are hardest to read, so this tracks the widest; the 16px gap absorbs the date's extra
 // tenth, and the little more a date takes in another font a theme can name (label-fonts.test.ts). Re-measure on a
-// face change.
-// Exported because the Sankey sizes its label gutters off the same figure: every face needs it measured again
-// (.claude/rules/typography.md), and two private copies is one of them silently keeping the old value.
-export const AXIS_LABEL_PX_PER_CHAR = 7.0
+// face change (.claude/rules/typography.md).
+const AXIS_LABEL_PX_PER_CHAR = 7.0
+// All of text-xs.
+const WIDE_LETTER_PX = 12
 const AXIS_LABEL_MIN_GAP_PX = 16
+
+/** How wide a label at text-xs is, counted by its letters. */
+export const axisLabelWidth = (label: string) =>
+  label.length * AXIS_LABEL_PX_PER_CHAR + wideLetters(label) * (WIDE_LETTER_PX - AXIS_LABEL_PX_PER_CHAR)
 
 const byGlyph = (groups: readonly (readonly [px: number, glyphs: string])[]): Record<string, number> =>
   Object.fromEntries(groups.flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])))
@@ -150,10 +155,15 @@ const OTHER_FONTS_GLYPH_PX = byGlyph([
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
-// Any other glyph outside ASCII (an emoji, a CJK unit) counts as 16px, which none reaches.
+const unlistedGlyphPx = (glyph: string) => {
+  if (glyph <= '~') return 8
+  // The rest is mostly emoji, drawn about 15px wide.
+  return wideLetters(glyph) > 0 ? WIDE_LETTER_PX : 16
+}
+
 export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
   const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
-  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? unlistedGlyphPx(glyph)), 0)
 }
 
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
@@ -182,7 +192,7 @@ export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], 
     picked.every((index, k) => {
       if (k === 0) return true
       const prev = picked[k - 1]
-      const room = ((labels[prev].length + labels[index].length) / 2) * AXIS_LABEL_PX_PER_CHAR + AXIS_LABEL_MIN_GAP_PX
+      const room = (axisLabelWidth(labels[prev]) + axisLabelWidth(labels[index])) / 2 + AXIS_LABEL_MIN_GAP_PX
       return xs[index] - xs[prev] >= room
     })
 

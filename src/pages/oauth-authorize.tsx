@@ -18,6 +18,7 @@ import { AuthPending, AuthStatus } from '@/auth/auth-status'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { Button } from '@/components/ui/button'
 import { usePageHeld } from '@/hooks/use-page-held'
+import { nameComma, sentenceGap } from '@/lib/intl'
 import { errorReason } from '@/lib/rpc-error'
 
 type AuthorizationQuery = MessageInitShape<typeof AuthorizationRequestSchema>
@@ -144,7 +145,9 @@ const AccountLine = ({ disabled, onSwitch }: { disabled: boolean; onSwitch: () =
     )
     return (
       <p className="wrap-break-word">
-        <Trans>Signed in as {account}.</Trans> {switchAccount}
+        <Trans>Signed in as {account}.</Trans>
+        {sentenceGap()}
+        {switchAccount}
       </p>
     )
   }
@@ -156,13 +159,17 @@ const AccountLine = ({ disabled, onSwitch }: { disabled: boolean; onSwitch: () =
     )
     return (
       <p className="wrap-break-word">
-        <Trans>Couldn't load your email.</Trans> {retry} <span aria-hidden>·</span> {switchAccount}
+        <Trans>Couldn't load your email.</Trans>
+        {sentenceGap()}
+        {retry} <span aria-hidden>·</span> {switchAccount}
       </p>
     )
   }
   return (
     <p className="wrap-break-word">
-      <Trans>Signed in.</Trans> {switchAccount}
+      <Trans>Signed in.</Trans>
+      {sentenceGap()}
+      {switchAccount}
     </p>
   )
 }
@@ -254,7 +261,7 @@ const ConsentForm = ({
               <li key={orgId} translate="no" className="wrap-break-word">
                 <div className="font-medium">{group.name}</div>
                 <div className="text-muted-foreground">
-                  {group.projects.map(project => project.displayName).join(', ')}
+                  {group.projects.map(project => project.displayName).join(nameComma())}
                 </div>
               </li>
             ))}

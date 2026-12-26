@@ -96,7 +96,7 @@ export const DomainRow = ({
         ) : (
           <>
             <StatusLabel tone="caution">
-              <Trans>Pending</Trans>
+              <Trans context="a domain">Pending</Trans>
             </StatusLabel>
             <Button variant="outline" size="sm" className="shrink-0" onClick={onVerify} disabled={verifying}>
               <BusyLabel busy={verifying}>

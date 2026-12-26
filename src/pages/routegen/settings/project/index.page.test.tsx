@@ -128,6 +128,13 @@ describe('deleting a project', () => {
     expect(screen.queryByRole('button', { name: 'Delete project' })).toBeNull()
   })
 
+  it.each(COMPOSING)('goes on asking for the name after the Escape pressed while %s', (_, composing) => {
+    mountPage(OrgRole.ADMIN)
+    fireEvent.click(deleteButton())
+    fireEvent.keyDown(screen.getByLabelText(CONFIRM_LABEL), { key: 'Escape', ...composing })
+    expect(screen.getByLabelText(CONFIRM_LABEL)).toBeTruthy()
+  })
+
   it("stays disabled until the typed name matches the project's exactly", () => {
     mountPage(OrgRole.ADMIN)
     fireEvent.click(deleteButton())
@@ -241,6 +248,15 @@ describe('the name', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
     expect(input.value).toBe('Renamed')
     expect(input.readOnly).toBe(true)
+  })
+
+  // An input method has an Escape of its own, which only drops what it was composing.
+  it.each(COMPOSING)('keeps a draft on the Escape pressed while %s', (_, composing) => {
+    mountPage(OrgRole.ADMIN)
+    const input = screen.getByLabelText('Name') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '草稿' } })
+    fireEvent.keyDown(input, { key: 'Escape', ...composing })
+    expect(input.value).toBe('草稿')
   })
 
   it('is read, not edited, by anyone but an admin', () => {

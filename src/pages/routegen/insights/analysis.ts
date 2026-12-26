@@ -155,6 +155,7 @@ const commaGroups = (text: string) =>
   GROUPED.test(text) && (formatCount(1000).includes(',') || text.indexOf(',') !== text.lastIndexOf(','))
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {
-  const text = typed.replace(/\s/g, '')
+  // NFKC turns a Chinese input method's wide １，５００ into 1,500.
+  const text = typed.normalize('NFKC').replace(/\s/g, '')
   return Number.parseFloat(commaGroups(text) ? text.replaceAll(',', '') : text.replace(',', '.')) / goalScale(format)
 }

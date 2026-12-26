@@ -2941,8 +2941,12 @@ msgstr "Подтвердить удаление"
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
 msgstr "Подключите Claude или ChatGPT со страницы Pug в их каталоге или добавьте URL сервера в другой MCP-клиент, который умеет выполнять вход, и нажмите «Разрешить», когда Pug спросит."
 
-#: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/settings/account/ai-connections.tsx
+msgid "Connected"
+msgstr "Подключено"
+
+#: src/components/event-cards/hero-views.tsx
+msgctxt "an integration"
 msgid "Connected"
 msgstr "Подключено"
 
@@ -2998,8 +3002,12 @@ msgstr "Контраст"
 msgid "Control and direction-override characters were removed"
 msgstr "Управляющие символы и символы направления текста удалены"
 
-#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
+msgid "Conversion"
+msgstr "Конверсия"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgctxt "a funnel's rate"
 msgid "Conversion"
 msgstr "Конверсия"
 
@@ -3373,10 +3381,14 @@ msgstr "Создайте организацию или попросите адм
 msgid "Create organization"
 msgstr "Создать организацию"
 
-#: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgid "Created"
+msgstr "Создано"
+
+#: src/components/event-cards/hero-views.tsx
+msgctxt "a workspace"
 msgid "Created"
 msgstr "Создано"
 
@@ -3711,8 +3723,12 @@ msgstr "Что делают сейчас"
 msgid "Domains"
 msgstr "Домены"
 
-#: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgid "Done"
+msgstr "Готово"
+
+#: src/components/event-cards/hero-views.tsx
+msgctxt "a password reset"
 msgid "Done"
 msgstr "Готово"
 
@@ -4622,8 +4638,12 @@ msgstr "с {at}"
 msgid "from {day}"
 msgstr "с {day}"
 
-#: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
+msgid "from {from}"
+msgstr "с {from}"
+
+#: src/components/event-cards/hero-views.tsx
+msgctxt "where a seek started"
 msgid "from {from}"
 msgstr "с {from}"
 
@@ -6775,7 +6795,11 @@ msgid "peak"
 msgstr "пик"
 
 #: src/pages/routegen/members/index.page.tsx
+msgid "Pending"
+msgstr "Ожидает"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
+msgctxt "a domain"
 msgid "Pending"
 msgstr "Ожидает"
 
@@ -9766,8 +9790,12 @@ msgstr "Обновить способ оплаты"
 msgid "Update the SDK on your site to {fixedIn} or later. Read the <0>upgrade notes</0> first: newer versions change what's stored about visitors."
 msgstr "Обновите SDK на своём сайте до версии {fixedIn} или новее. Сначала прочитайте <0>инструкцию по обновлению</0>: новые версии меняют то, что хранится о посетителях."
 
-#: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/dashboards/list-row.tsx
+msgid "Updated"
+msgstr "Обновлено"
+
+#: src/components/event-cards/hero-views.tsx
+msgctxt "an app"
 msgid "Updated"
 msgstr "Обновлено"
 

@@ -1,6 +1,7 @@
 import { Trans } from '@lingui/react/macro'
 import { Loader2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { sentenceGap } from '@/lib/intl'
 
 export type DashboardDeleteTarget = { type: 'dashboard'; dashboardId: string; displayName: string }
 
@@ -21,7 +22,8 @@ export const DashboardDeleteConfirmation = ({
       <p className="min-w-0 text-sm">
         <span className="font-medium">
           {target.displayName ? <Trans>Delete {name}?</Trans> : <Trans>Delete dashboard?</Trans>}
-        </span>{' '}
+        </span>
+        {sentenceGap()}
         <span className="text-muted-foreground">
           <Trans>This cannot be undone.</Trans>
         </span>

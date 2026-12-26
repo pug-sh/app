@@ -11,12 +11,16 @@ export const MAX_NAME_LENGTH = 100
 const LOOKALIKES = 'АВСЕНКМОРТХ'
 const LOOKED_LIKE = 'ABCEHKMOPTX'
 
-/** An expression as someone typed it, in letters and spaces a formula takes. */
+/** An expression as someone typed it, in letters, signs and spaces a formula takes. */
 export const cleanExpression = (typed: string) =>
-  typed.replace(/\s/g, ' ').replace(/[АВСЕНКМОРТХ]/gi, letter => {
-    const row = LOOKED_LIKE[LOOKALIKES.indexOf(letter.toUpperCase())]
-    return letter === letter.toUpperCase() ? row : row.toLowerCase()
-  })
+  typed
+    // A Chinese input method types a wide （ or ＋.
+    .normalize('NFKC')
+    .replace(/\s/g, ' ')
+    .replace(/[АВСЕНКМОРТХ]/gi, letter => {
+      const row = LOOKED_LIKE[LOOKALIKES.indexOf(letter.toUpperCase())]
+      return letter === letter.toUpperCase() ? row : row.toLowerCase()
+    })
 
 type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '**'
 

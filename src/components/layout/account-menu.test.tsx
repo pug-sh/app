@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
-import type { Language } from '@/lib/languages'
+import { LANGUAGES, type Language } from '@/lib/languages'
 import { twemojiFlagSrc } from '@/lib/twemoji'
 import { jwtFor } from '@/test/jwt'
 import { speak } from '@/test/speak'
@@ -76,10 +76,12 @@ describe('the account menu', () => {
     expect(getMe).toHaveBeenCalledTimes(2)
   })
 
-  it.each<[Language, string, Language, string, string]>([
-    ['en', 'Русский', 'ru', 'RU', 'Sign out'],
-    ['ru', 'English', 'en', 'GB', 'Выйти'],
-  ])('offers the other language to a page in %s, in its own words', async (current, name, other, flag, signOut) => {
+  it.each<[Language, string[], Language, string, string]>([
+    ['en', ['Русский', '简体中文'], 'zh', 'CN', 'Sign out'],
+    ['ru', ['English', '简体中文'], 'en', 'GB', 'Выйти'],
+    ['zh', ['English', 'Русский'], 'ru', 'RU', '退出登录'],
+  ])('offers the other languages to a page in %s, in their own words', async (current, names, other, flag, signOut) => {
+    const name = LANGUAGES[other]
     getMe.mockResolvedValue(me)
     chooseLanguage.mockReset().mockReturnValueOnce(true).mockReturnValueOnce(false)
     speak(current)
@@ -91,7 +93,7 @@ describe('the account menu', () => {
 
     const item = await open()
     const items = screen.getAllByRole('menuitem').map(({ textContent }) => textContent)
-    expect(items.slice(-2)).toEqual([name, signOut])
+    expect(items.slice(-3)).toEqual([...names, signOut])
     expect(item.querySelector('img')?.getAttribute('src')).toBe(twemojiFlagSrc(flag))
     fireEvent.click(item)
     expect(chooseLanguage).toHaveBeenCalledExactlyOnceWith(other)

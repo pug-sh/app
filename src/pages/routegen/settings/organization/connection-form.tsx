@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { isComposing } from '@/lib/composing'
 
 const pickADomain = () => t`Pick at least one domain`
 
@@ -105,7 +106,7 @@ export const ConnectionForm = ({
       noValidate
       onSubmit={form.handleSubmit(save)}
       onKeyDown={e => {
-        if (e.key === 'Escape' && !saving) onCancel()
+        if (e.key === 'Escape' && !saving && !isComposing(e)) onCancel()
       }}
       className="space-y-4 border-b border-border/50 py-3"
     >

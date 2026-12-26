@@ -18,6 +18,7 @@ import {
   TopKRowSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventsAsked } from '@/test/events-asked'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import type { ValueFormat } from '../value-format'
 
@@ -122,6 +123,20 @@ describe('TopKList', () => {
     ['1,312.4', '920.15', '912', '20,512.33'].map(
       exact => screen.getByTitle(title => title === exact || title.startsWith(`${exact}.`)).textContent,
     )
+
+  it('leaves its values room for Chinese units, which are wider than a digit', () => {
+    speak('zh')
+    render(
+      <TopKList
+        rows={[create(TopKRowSchema, { dimensionValue: '/', value: 147 })]}
+        dimension={TopKQuery_Dimension.PROPERTY}
+        property="$pathname"
+        metric={AggregationType.AVG}
+        valueFormat={{ kind: VisualizationOptions_YAxisFormat.DURATION_SECONDS }}
+      />,
+    )
+    expect(screen.getByText('2分27秒').style.minWidth).toBe('7ch')
+  })
 
   // The catch-all outweighed every product, so each product's bar was a sliver.
   it('sizes the bars against the top ranked value, not the catch-all', () => {

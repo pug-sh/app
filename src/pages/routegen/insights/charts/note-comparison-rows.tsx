@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { formatList } from '@/lib/intl'
+import { formatList, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { explainableEvents } from '../explain/explain-request'
 import { spanOf } from '../explain/explain-words'
@@ -116,7 +116,7 @@ function Rows({ note, chart, figure, prefs, timeZone, onExplain }: Asked) {
               </Fragment>
             ))}
           </dl>
-          {words.closing.length > 0 ? <p>{words.closing.join(' ')}</p> : null}
+          {words.closing.length > 0 ? <p>{words.closing.join(sentenceGap())}</p> : null}
         </>
       ) : null}
       {others.length > 0 ? <OtherNotes notes={others} timeZone={timeZone} /> : null}

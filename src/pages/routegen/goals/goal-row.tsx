@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { filterLabel } from '@/lib/chart-query-label'
 import { getSeriesColor } from '@/lib/event-colors'
+import { nameComma } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { isSelectedIn } from '@/lib/selection'
@@ -26,7 +27,7 @@ import { deleteGoalAtom } from './goals.atoms'
 // What visitors do to reach a goal, whole in its title: an assistant can set one with many filters.
 const What = ({ event }: { event: EventFilter }) => {
   const choice = choiceOf(event)
-  let label = [event.kind, ...event.filters.map(filterLabel)].join(', ')
+  let label = [event.kind, ...event.filters.map(filterLabel)].join(nameComma())
   if (choice.type === 'page') label = pagePath(choice.path)
   if (choice.type === 'button') label = choice.text
 
