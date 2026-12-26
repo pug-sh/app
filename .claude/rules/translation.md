@@ -18,7 +18,7 @@ paths:
 
 # Text and translation
 
-The app is in English, Russian and Simplified Chinese. All its text is marked for Lingui. Unmarked text fails `bun run lint`, and so CI, in a new file too. Only vendored code is ignored.
+The app is in English, Brazilian Portuguese, Russian and Simplified Chinese. All its text is marked for Lingui. Unmarked text fails `bun run lint`, and so CI, in a new file too. Only vendored code is ignored.
 
 **After adding, rewording, moving or removing text, run `bun run text:extract` and translate what it adds** (the `translate` skill). CI runs `bun run text:check`, which fails while a language lacks a text, or while `text:extract` would change its file. That file names where each text is used, so using one in another file changes it too.
 
@@ -31,7 +31,7 @@ In a merge conflict in `src/locales/<language>.po`, keep both sides and run `tex
 - Put a value in a variable first: ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`, and a call inside the text shows `{0}`.
 - **An English word with two meanings gets a `context` where it has the second one**, or every language has to say both with one word: `<Trans context="a part of the whole">Share</Trans>`. Leave the first place as it is, since a new context empties the translation there. It has to be written out, not a variable, or it is dropped without a word. Nobody sees it. A word that is a label in one place and a state in another, such as Connected or Updated, needs one too: Chinese has no tense to read as both.
 - A text that needs shorter words in one place gets a context too: `'where there is little room'`.
-- A count that prints shortened picks its plural with `countRead` (`lib/format.ts`). Russian takes the singular for 1,001, as for 21, but it prints as `1 тыс.`, which takes the plural.
+- A count that prints shortened picks its plural with `countRead` (`lib/format.ts`). Russian takes the singular for 1,001, as for 21, but it prints as `1 тыс.`, which takes the plural. Portuguese has a form for whole millions, and `1,2 mi` takes it too.
 - **An error only we see stays in English**, so that Sentry's reports don't split by language. What the person reads instead is a text of its own, as `ExportRefused` keeps apart in `lib/capture-chart.ts`.
 - **Format a date, a number, a percentage or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`). It can't see a percentage put together by hand, such as `${n.toFixed(1)}%`.
 - **Between two sentences in a line put `sentenceGap()`, and between two names `nameComma()`** (`lib/intl.ts`), never `{' '}` or `', '`. Inside one `<Trans>` leave the space: the translation drops it. Chinese puts no space after a full stop, and `、` between names. A list that ends in "and" is `formatList`.
@@ -49,6 +49,7 @@ In a merge conflict in `src/locales/<language>.po`, keep both sides and run `tex
 
 - It is the first of the browser's languages that the app has, or else English (`lib/languages.ts`). One chosen in the account menu, in Appearance or on the sign-in page wins, and is kept in the browser. Choosing one reloads the page, or half of it could stay in the old language. So the menu is left out at `/magic-link` and `/oauth/callback`, whose address works once.
 - **A browser set to Traditional Chinese doesn't open in Simplified**, but in its next language or in English (`withoutCountries`, `lib/language.ts`). The person can still choose it.
+- **A browser set to European Portuguese does open in the Brazilian**, the only Portuguese there is. The map is the other way round: its tiles have one Portuguese, the European, so it says Moscovo and Vietname.
 - `main.tsx` waits for the language's file before it draws, and English has none. **A file that doesn't load in ten seconds leaves the page in English.** The menu shows the language the page is in, so choosing the one that is missing tries again.
 - `src/locales/<language>.ts` also holds what libraries say: the calendar, the emoji picker and zod.
 - `index.html` names the page's language before the first paint, or a browser would offer to translate Russian into Russian. It also says that the page's files are missing, in words of its own that a test holds equal to the app's.

@@ -33,7 +33,7 @@ const AUTH_DOCS_URL = 'https://docs.pug.sh/docs/get-started/authentication'
 // Total over ApiKeyKind so a new kind must declare a label (same compile-safety as ROLE_LABEL).
 const KIND_LABEL: Record<ApiKeyKind, MessageDescriptor | null> = {
   [ApiKeyKind.UNSPECIFIED]: null,
-  [ApiKeyKind.PUBLIC]: msg`Public`,
+  [ApiKeyKind.PUBLIC]: msg({ message: 'Public', context: 'an API key' }),
   [ApiKeyKind.PRIVATE]: msg`Private`,
 }
 
@@ -242,7 +242,7 @@ const ApiKeys = () => {
                       <Trans>Key</Trans>
                     </th>
                     <th className="py-2 pr-4 text-left font-medium">
-                      <Trans>Created</Trans>
+                      <Trans context="a column of API keys">Created</Trans>
                     </th>
                     <th className="w-8" />
                   </tr>

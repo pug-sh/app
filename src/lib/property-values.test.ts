@@ -155,6 +155,30 @@ it.each([
   expect(resolvePropertyValue('$country', typed)).toBe(code)
 })
 
+it.each([
+  ['EUA', 'US'],
+  ['estados unidos', 'US'],
+  ['Emirados', 'AE'],
+  ['Inglaterra', 'GB'],
+  ['Coreia', 'KR'],
+  ['holanda', 'NL'],
+  ['República Tcheca', 'CZ'],
+  ['são tomé e príncipe', 'ST'],
+  // As they write them in Portugal.
+  ['Vietname', 'VN'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Portuguese', (typed, code) => {
+  speak('pt')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
+})
+
+it("searches a country's other names in English and the language in use alone", () => {
+  expect(propertyValueKeywords('$country', 'US')).not.toContain('EUA')
+  speak('pt')
+  expect(propertyValueKeywords('$country', 'US')).toEqual(expect.arrayContaining(['USA', 'EUA']))
+  expect(propertyValueKeywords('$country', 'US')).not.toContain('США')
+})
+
 // The browser calls the first two 中国香港特别行政区 and 阿拉伯联合酋长国.
 it.each([
   ['香港', 'HK'],

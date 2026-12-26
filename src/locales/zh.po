@@ -3388,7 +3388,11 @@ msgstr "创建组织"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
+msgid "Created"
+msgstr "创建时间"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "a column of API keys"
 msgid "Created"
 msgstr "创建时间"
 
@@ -7142,7 +7146,11 @@ msgstr "通过 DNS 记录证明某个域名归你的组织所有。如果支持 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/list-row.tsx
+msgid "Public"
+msgstr "公开"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "an API key"
 msgid "Public"
 msgstr "公开"
 

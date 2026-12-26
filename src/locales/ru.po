@@ -3388,7 +3388,11 @@ msgstr "Создать организацию"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
+msgid "Created"
+msgstr "Создано"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "a column of API keys"
 msgid "Created"
 msgstr "Создано"
 
@@ -7142,7 +7146,11 @@ msgstr "Подтвердите DNS-записью, что домен прина�
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/list-row.tsx
+msgid "Public"
+msgstr "Публичный"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "an API key"
 msgid "Public"
 msgstr "Публичный"
 

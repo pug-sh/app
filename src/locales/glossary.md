@@ -11,6 +11,151 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 - These stay in English: Pug, product and company names, SDK, SSO, DNS, CSP, MCP, KPI, URL, UTM, JSON, Markdown, code, and the names of keys such as Esc and Delete.
 - No em dash.
 
+## Portuguese
+
+Brazilian. A browser set to European Portuguese opens the app in it too.
+
+### Style
+
+- Leave the pronoun out where the sentence reads well without it, else “você”.
+- A button is an infinitive: Salvar. A step to take, in a sentence, is an imperative: Escolha um período. Something under way is a gerund with “…”: Carregando…. The name a screen reader gives a loading block is the same without “…”: Carregando eventos.
+- An error starts with “Não foi possível”. An empty state says what isn't there: Nenhuma nota ainda.
+- No word tells the gender of the reader or of a visitor: “Você entrou como {account}”, never “conectado”.
+- A name or value is dropped in as it is, so nothing beside it may agree with it. Put a noun before it (o painel “{name}”), or put it after a colon (Tema instalado: {name}).
+- In a `plural`, write one, many and other. `one` also covers 0 and 1,5, so it always shows the number: `#`, or the value the English shows. For exactly one, use `=1`. `many` is a whole number of millions, and takes “de”: 1.000.000 de eventos.
+- Only the first word of a title takes a capital: Visão geral. Months and weekdays take none.
+- “ ” for quotes. Straight quotes only around a key of a JSON file, as it is written there.
+- An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
+- A no-break space (U+00A0) goes before a unit, and none before %: 5 min, 12%.
+- A date without a year ends in a full stop (26 de dez.), so no sentence ends in one.
+- A decimal is written with a comma, and a dot marks thousands.
+
+### Words
+
+| English | Portuguese | Note |
+| --- | --- | --- |
+| event | evento | |
+| property | propriedade | |
+| Overview | Visão geral | |
+| Live | Tempo real | the page |
+| Insights, insight | Análises, análise | the page, and one chart with its query |
+| Research | Explorar | the sidebar's group of Insights, Events, Profiles and Goals. “Pesquisa” would be read as Search |
+| chart | gráfico | |
+| dashboard | painel | |
+| tile | bloco | |
+| line, area, bar, pie | linhas, áreas, barras, pizza | the charts |
+| Profiles, profile | Perfis, perfil | |
+| Notes, note | Notas, nota | |
+| Members, member | Membros, membro | |
+| Viewer, Member, Admin | Leitor, Membro, Administrador | the roles |
+| role | função | |
+| Settings | Configurações | |
+| Appearance | Aparência | |
+| trends | tendências | |
+| funnel | funil | |
+| retention | retenção | |
+| cohort | coorte | feminine |
+| user flow, flow | fluxo de usuários, fluxo | |
+| ranking, Top K | ranking | |
+| breakdown, break down by | detalhamento, detalhar por | |
+| granularity | granularidade | |
+| time range, window, span | período | |
+| prior period | período anterior | |
+| measure, metric, aggregation | métrica | |
+| total events, unique users | total de eventos, usuários únicos | the measures |
+| average, sum, max, min | média, soma, máximo, mínimo | |
+| conversion | conversão | “taxa de conversão” in a sentence |
+| completed, drop-off | concluíram, abandono | in a funnel |
+| step | etapa | of a funnel or a flow. A next step is “próximo passo” |
+| session | sessão | a visit |
+| visitor | visitante | |
+| user | usuário | |
+| people | pessoas | |
+| trait | atributo | what an app says about its user |
+| first seen, last seen | primeira visita, última visita | of a person. An event or an address is “último registro” |
+| anonymous | anônimo | |
+| OS | SO | |
+| cookieless | sem cookies | |
+| bot | bot | |
+| crawler | crawler | never “rastreador”, which is also a tracker |
+| request | solicitação | |
+| automated traffic | tráfego automatizado | |
+| AI | IA | assistente de IA, crawler de IA |
+| AI answers, AI training, SEO tools | Respostas IA, Treino de IA, SEO | what a crawler is for, where there is little room |
+| visits from AI | visitas via IA | |
+| referrer | referenciador | |
+| source, medium, campaign | origem, mídia, campanha | |
+| channel | canal | |
+| pageviews, screen views | visualizações de página, visualizações de tela | “visualizações” where there is little room |
+| screen | tela | |
+| journey, timeline | jornada, linha do tempo | |
+| landing page | página de destino | |
+| entry, exit | entrada, saída | the pages a session starts and ends on |
+| bounce rate | taxa de rejeição | |
+| visit duration | tempo de visita | |
+| pages / session, screens / session | páginas/sessão, telas/sessão | |
+| top 10 | top 10 | |
+| goal | objetivo | what the team wants visitors to do |
+| target line, target | linha de meta, meta | |
+| analysis | cálculos | the chart options, since “análise” is an insight |
+| rolling average | média móvel | |
+| running total | total acumulado | |
+| usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal |
+| not seen, not counted | não detectado, não contado | |
+| to look at | a conferir | |
+| surge | pico | |
+| next step | próximo passo | |
+| what worked, what went wrong | o que funcionou, o que deu errado | |
+| new content | novo conteúdo | |
+| release, incident, experiment, audience | lançamento, incidente, experimento, audiência | the kinds of note |
+| start, end | início, término | of a note. One without an end is “em curso” |
+| share | participação | of a whole. “% do total” over a column, “porcentagem” in a sentence. The button is “Compartilhar” |
+| organization, org | organização | |
+| workspace | espaço de trabalho | |
+| invite, invitation | convite | |
+| account | conta | |
+| Sign in, Sign out, Sign up | Entrar, Sair, Criar conta | |
+| API key | chave de API | |
+| public key, private key | chave pública, chave privada | |
+| identity provider | provedor de identidade | |
+| SSO connection, sign in through SSO | conexão SSO, entrar com SSO | |
+| issuer, client secret | emissor, segredo do cliente | |
+| domain | domínio | |
+| auto-join, Require SSO | entrada automática, exigir SSO | |
+| plan | plano | the Usage & billing tab is “Uso e cobrança” |
+| free allowance | cota gratuita | “Cota” in the sidebar |
+| usage | uso | |
+| billing period, billing portal | período de cobrança, portal de cobrança | |
+| tier | faixa | |
+| invoice, payment provider | fatura, provedor de pagamentos | |
+| trial | período de teste | |
+| theme | tema | |
+| light, dark | claro, escuro | |
+| project default | tema padrão do projeto | the theme |
+| variant, version | versão | of a theme |
+| contrast, colour vision | contraste, visão de cores | |
+| accent colour | cor de destaque | |
+| colourblind-safe | para daltonismo | |
+| tracking | coleta de dados | collecting events, and the Tracking health tab. Consent to it is “rastreamento” |
+| reporting timezone | fuso horário dos relatórios | |
+| email | e-mail | |
+| link by email | link por e-mail | |
+| filter | filtro, filtrar | |
+| is set, is not set | tem valor, não tem valor | in a filter |
+| edits | alterações | |
+| Discard | Descartar | |
+| Undo, Redo | Desfazer, Refazer | |
+| Retry, Try again | Tentar novamente | “Tente novamente.” in a sentence |
+| Dismiss | Dispensar | |
+| Copy, Duplicate | Copiar, Duplicar | |
+| Revoke | Revogar | |
+| pending | pendente | |
+| live demo | demonstração | |
+| activity | atividade | |
+| URL, thread | a URL, a thread | feminine |
+| direct message, broadcast | conversa direta, transmissão | the kinds of chat |
+| foreground, background | primeiro plano, segundo plano | of an app |
+
 ## Russian
 
 ### Style
