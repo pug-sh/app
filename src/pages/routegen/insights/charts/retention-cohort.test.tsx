@@ -30,11 +30,19 @@ const draw = (
 }
 
 describe('retention cohort labels', () => {
-  const rowLabels = (granularity: Granularity, starts: string[]) => {
+  afterEach(() => vi.useRealTimers())
+
+  // What the first cell of each row holds for a wide box, then for a narrow one.
+  const firstCells = (granularity: Granularity, starts: string[]) => {
     const cohorts = starts.map(start => cohortOf(start, [[new Date(start), 1]]))
-    const rows = draw(cohorts, { granularity, timeZone: 'Asia/Kolkata' }).querySelectorAll('tbody tr')
-    return [...rows].map(row => row.querySelector('td')?.textContent)
+    const container = draw(cohorts, { granularity, timeZone: 'Asia/Kolkata' })
+    return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
+      const [wide, narrow] = cell.children
+      return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
+    })
   }
+  const rowLabels = (granularity: Granularity, starts: string[]) =>
+    firstCells(granularity, starts).map(cell => cell.wide)
 
   it('name the hour of an hourly cohort, so no two rows of a day read the same', () => {
     expect(
@@ -51,6 +59,17 @@ describe('retention cohort labels', () => {
       'Nov 11, 2026',
       'Nov 12, 2026',
     ])
+  })
+
+  it('in a narrow box, name the people under the date, and the year only where it is another', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T12:00:00+05:30') })
+    const narrow = (granularity: Granularity, starts: string[]) =>
+      firstCells(granularity, starts).map(cell => cell.narrow)
+    expect(narrow(Granularity.DAY, ['2026-12-31T00:00:00+05:30', '2027-01-01T00:00:00+05:30'])).toEqual([
+      ['Dec 31, 2026', '36 people'],
+      ['Jan 1', '36 people'],
+    ])
+    expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '36 people']])
   })
 })
 
@@ -143,6 +162,17 @@ describe('a cohort with gaps', () => {
     const today = { granularity: Granularity.HOUR, to: new Date(day(27).getTime() - 1) }
     expect(table([cohort()], today).rows).toEqual([['100%', '0%', '–']])
     expect(table([cohort([day(26, 12), 5])], today).rows).toEqual([['100%', '0%', '–', '–', '5%']])
+  })
+
+  it('names the cohort in each title as its row does, not as the server writes it', () => {
+    const cohorts = [24, 25].map(d => cohortOf(day(d).toISOString(), [[day(d), 100]]))
+    const cells = draw(cohorts, { to: day(26) }).querySelectorAll<HTMLElement>('tbody [title]')
+    expect([...cells].map(cell => cell.title)).toEqual([
+      'Dec 24, 2026 · Dec 24 · 100.0%',
+      'Dec 24, 2026 · Dec 25 · 0.0%',
+      'Dec 25, 2026 · Dec 25 · 100.0%',
+      'Dec 25, 2026 · N/A',
+    ])
   })
 
   // Its first return is two buckets on, as when the return event isn't the one that starts it.
