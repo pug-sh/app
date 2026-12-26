@@ -4,6 +4,7 @@ import { formatOsName } from './brand-icons'
 import { CRAWLER_CATEGORY_PROPERTY, CRAWLER_VERIFIED_PROPERTY } from './crawlers'
 import { displayNames, englishNames } from './intl'
 import { i18n } from './language'
+import type { Language } from './languages'
 import { formatCountryName } from './location'
 
 export const COUNTRY_PROPERTY = '$country'
@@ -28,81 +29,147 @@ const COUNTRY_CODES = `
 
 const KNOWN_COUNTRIES = new Set(COUNTRY_CODES)
 
-// Names people type that aren't the whole CLDR name, in each language on offer.
+// Names people type that aren't the whole CLDR name. Only those in English and in the language in use are searched: the
+// picker matches scattered letters too, so each name a country has makes it turn up for more of the others.
 /* oxlint-disable lingui/no-unlocalized-strings -- matched with what someone types */
-const COUNTRY_ALIASES = new Map([
-  ['AE', ['UAE', 'Эмираты', 'Объединённые Арабские Эмираты', '阿联酋']],
-  ['AU', ['澳洲']],
-  ['BA', ['Bosnia', 'Босния', '波黑']],
-  ['BM', ['Бермуды']],
-  ['BY', ['Белоруссия']],
-  [
-    'CD',
-    [
-      'DR Congo',
-      'Democratic Republic of the Congo',
-      'ДР Конго',
-      'ДРК',
-      'Демократическая Республика Конго',
-      '刚果民主共和国',
-    ],
-  ],
-  ['CF', ['ЦАР', '中非']],
-  ['CG', ['Republic of the Congo', 'Республика Конго', '刚果共和国']],
-  ['CI', ['Ivory Coast', 'Берег Слоновой Кости', '象牙海岸']],
-  ['CN', ['КНР', '中华人民共和国', '中国大陆']],
-  ['CV', ['Cabo Verde']],
-  ['CZ', ['Czech Republic', 'Чешская Республика', '捷克共和国']],
-  ['DO', ['Доминикана', '多米尼加']],
-  ['FK', ['Falklands', 'Фолкленды', '马尔维纳斯群岛']],
-  ['FO', ['Фареры']],
-  [
-    'GB',
-    [
-      'UK',
-      'Great Britain',
-      'Britain',
-      'England',
-      'Scotland',
-      'Wales',
-      'Northern Ireland',
-      'Британия',
-      'Соединённое Королевство',
-      'Англия',
-      'Шотландия',
-      'Уэльс',
-      'Северная Ирландия',
-      '大不列颠',
-      '英格兰',
-      '苏格兰',
-      '威尔士',
-      '北爱尔兰',
-    ],
-  ],
-  ['HK', ['Hong Kong', 'Гонконг', '香港', '中国香港']],
-  ['ID', ['印尼']],
-  ['KG', ['Кыргызстан']],
-  ['KP', ['Северная Корея', '北韩', '北朝鲜']],
-  ['KR', ['Южная Корея', 'Корея', '南韩', '大韩民国']],
-  ['KY', ['Каймановы острова']],
-  ['MD', ['Молдавия']],
-  ['MK', ['Macedonia', 'Македония', '马其顿']],
-  ['MM', ['Myanmar', 'Burma', 'Мьянма', 'Бирма']],
-  ['MO', ['Macao', 'Macau', 'Макао', '澳门', '中国澳门']],
-  ['NL', ['Holland', 'Голландия']],
-  ['PS', ['Palestine', 'Палестина', '巴勒斯坦']],
-  ['RU', ['РФ', 'Российская Федерация', '俄国', '俄罗斯联邦']],
-  ['SA', ['沙特']],
-  ['SC', ['Сейшелы']],
-  ['SZ', ['Swaziland', 'Свазиленд']],
-  ['TL', ['East Timor']],
-  ['TM', ['Туркмения']],
-  ['TR', ['Turkey']],
-  ['TW', ['中国台湾']],
-  ['US', ['USA', 'America', 'United States of America', 'США', 'Америка', 'Соединённые Штаты Америки', '美利坚合众国']],
-  ['VA', ['Vatican']],
-  ['ZA', ['ЮАР', 'Южная Африка']],
-])
+const COUNTRY_ALIASES: Record<Language, Map<string, string[]>> = {
+  en: new Map([
+    ['AE', ['UAE']],
+    ['BA', ['Bosnia']],
+    ['CD', ['DR Congo', 'Democratic Republic of the Congo']],
+    ['CG', ['Republic of the Congo']],
+    ['CI', ['Ivory Coast']],
+    ['CV', ['Cabo Verde']],
+    ['CZ', ['Czech Republic']],
+    ['FK', ['Falklands']],
+    ['GB', ['UK', 'Great Britain', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland']],
+    ['HK', ['Hong Kong']],
+    ['MK', ['Macedonia']],
+    ['MM', ['Myanmar', 'Burma']],
+    ['MO', ['Macao', 'Macau']],
+    ['NL', ['Holland']],
+    ['PS', ['Palestine']],
+    ['SZ', ['Swaziland']],
+    ['TL', ['East Timor']],
+    ['TR', ['Turkey']],
+    ['US', ['USA', 'America', 'United States of America']],
+    ['VA', ['Vatican']],
+  ]),
+  es: new Map([
+    ['AE', ['Emiratos', 'EAU']],
+    ['BH', ['Bahréin']],
+    ['CD', ['RD Congo', 'RDC']],
+    ['CG', ['República del Congo']],
+    ['CI', ['Costa de Marfil']],
+    ['CN', ['República Popular China']],
+    ['CZ', ['República Checa']],
+    ['FK', ['Malvinas']],
+    ['GB', ['Gran Bretaña', 'Inglaterra', 'Escocia', 'Gales', 'Irlanda del Norte']],
+    ['KG', ['Kirguizistán']],
+    ['KR', ['Corea']],
+    ['KZ', ['Kazajstán']],
+    ['MM', ['Birmania']],
+    ['NL', ['Holanda']],
+    ['NZ', ['Nueva Zelandia']],
+    ['PS', ['Palestina']],
+    ['RU', ['Federación Rusa', 'Federación de Rusia']],
+    ['SA', ['Arabia Saudita']],
+    ['SZ', ['Suazilandia']],
+    ['TL', ['Timor Oriental']],
+    ['US', ['EE. UU.', 'EUA', 'Estados Unidos de América']],
+    ['VA', ['Vaticano']],
+    ['ZA', ['Suráfrica']],
+  ]),
+  pt: new Map([
+    ['AE', ['Emirados', 'EAU']],
+    ['BD', ['Bangladeche']],
+    ['BH', ['Bahrein', 'Barém']],
+    ['BJ', ['Benim']],
+    ['CD', ['República Democrática do Congo', 'RD Congo', 'RDC']],
+    ['CN', ['República Popular da China']],
+    ['CZ', ['República Tcheca', 'República Checa', 'Chéquia']],
+    ['FK', ['Malvinas']],
+    ['GB', ['Grã-Bretanha', 'Inglaterra', 'Escócia', 'País de Gales', 'Irlanda do Norte']],
+    ['GL', ['Gronelândia']],
+    ['IR', ['Irão']],
+    ['KG', ['Quirguízia']],
+    ['KR', ['Coreia']],
+    ['KW', ['Koweit']],
+    ['MM', ['Mianmar', 'Birmânia']],
+    ['MU', ['Ilhas Maurício', 'Maurícia']],
+    ['NL', ['Holanda']],
+    ['PS', ['Palestina']],
+    ['RU', ['Federação Russa']],
+    ['SG', ['Cingapura']],
+    ['SM', ['São Marinho']],
+    ['SZ', ['Suazilândia']],
+    ['TJ', ['Tajiquistão']],
+    ['TM', ['Turquemenistão']],
+    ['TT', ['Trindade e Tobago']],
+    ['US', ['EUA', 'Estados Unidos da América']],
+    ['UZ', ['Usbequistão']],
+    ['VA', ['Vaticano']],
+    ['VN', ['Vietname']],
+  ]),
+  ru: new Map([
+    ['AE', ['Эмираты', 'Объединённые Арабские Эмираты']],
+    ['BA', ['Босния']],
+    ['BM', ['Бермуды']],
+    ['BY', ['Белоруссия']],
+    ['CD', ['ДР Конго', 'ДРК', 'Демократическая Республика Конго']],
+    ['CF', ['ЦАР']],
+    ['CG', ['Республика Конго']],
+    ['CI', ['Берег Слоновой Кости']],
+    ['CN', ['КНР']],
+    ['CZ', ['Чешская Республика']],
+    ['DO', ['Доминикана']],
+    ['FK', ['Фолкленды']],
+    ['FO', ['Фареры']],
+    ['GB', ['Британия', 'Соединённое Королевство', 'Англия', 'Шотландия', 'Уэльс', 'Северная Ирландия']],
+    ['HK', ['Гонконг']],
+    ['KG', ['Кыргызстан']],
+    ['KP', ['Северная Корея']],
+    ['KR', ['Южная Корея', 'Корея']],
+    ['KY', ['Каймановы острова']],
+    ['MD', ['Молдавия']],
+    ['MK', ['Македония']],
+    ['MM', ['Мьянма', 'Бирма']],
+    ['MO', ['Макао']],
+    ['NL', ['Голландия']],
+    ['PS', ['Палестина']],
+    ['RU', ['РФ', 'Российская Федерация']],
+    ['SC', ['Сейшелы']],
+    ['SZ', ['Свазиленд']],
+    ['TM', ['Туркмения']],
+    ['US', ['США', 'Америка', 'Соединённые Штаты Америки']],
+    ['ZA', ['ЮАР', 'Южная Африка']],
+  ]),
+  zh: new Map([
+    ['AE', ['阿联酋']],
+    ['AU', ['澳洲']],
+    ['BA', ['波黑']],
+    ['CD', ['刚果民主共和国']],
+    ['CF', ['中非']],
+    ['CG', ['刚果共和国']],
+    ['CI', ['象牙海岸']],
+    ['CN', ['中华人民共和国', '中国大陆']],
+    ['CZ', ['捷克共和国']],
+    ['DO', ['多米尼加']],
+    ['FK', ['马尔维纳斯群岛']],
+    ['GB', ['大不列颠', '英格兰', '苏格兰', '威尔士', '北爱尔兰']],
+    ['HK', ['香港', '中国香港']],
+    ['ID', ['印尼']],
+    ['KP', ['北韩', '北朝鲜']],
+    ['KR', ['南韩', '大韩民国']],
+    ['MK', ['马其顿']],
+    ['MO', ['澳门', '中国澳门']],
+    ['PS', ['巴勒斯坦']],
+    ['RU', ['俄国', '俄罗斯联邦']],
+    ['SA', ['沙特']],
+    ['TW', ['中国台湾']],
+    ['US', ['美利坚合众国']],
+  ]),
+}
 /* oxlint-enable lingui/no-unlocalized-strings */
 
 // Cloudflare's CF-IPContinent codes.
@@ -157,7 +224,7 @@ type ValueDomain = {
   english: (value: string) => string | undefined
   // The closed set, if any: the picker lists it and typed text resolves against it.
   values?: readonly string[]
-  aliases?: ReadonlyMap<string, readonly string[]>
+  aliases?: (value: string) => string[]
 }
 
 const namedDomain = (names: ReadonlyMap<string, MessageDescriptor>) => ({
@@ -176,7 +243,8 @@ const DOMAINS = new Map<string, ValueDomain>([
       label: value => (KNOWN_COUNTRIES.has(value) ? formatCountryName(value) : value),
       english: value => (KNOWN_COUNTRIES.has(value) ? englishNames({ type: 'region' }).of(value) : undefined),
       values: COUNTRY_CODES,
-      aliases: COUNTRY_ALIASES,
+      aliases: value =>
+        [COUNTRY_ALIASES.en, COUNTRY_ALIASES[i18n.locale as Language]].flatMap(names => names?.get(value) ?? []),
     },
   ],
   ['$continent', namedDomain(CONTINENTS)],
@@ -230,7 +298,7 @@ export const propertyValueKeywords = (property: string, value: string) => {
   const spelled = names.map(name =>
     SPELLED_OUT.reduce((text, [short, long]) => text.replace(short, long), withoutAccents(name)),
   )
-  return [...new Set([...names, ...spelled, ...(domain.aliases?.get(value) ?? [])])]
+  return [...new Set([...names, ...spelled, ...(domain.aliases?.(value) ?? [])])]
 }
 
 // By language too, since what a value is called depends on it.

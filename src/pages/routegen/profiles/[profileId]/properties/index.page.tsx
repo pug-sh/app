@@ -133,7 +133,7 @@ const PropertiesSection = ({
                     onClick={() =>
                       trackFeature({ featureId: 'profile.chart_property', featureName: "Chart a person's property" })
                     }
-                    className="h-auto justify-self-start whitespace-nowrap opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
+                    className="h-auto justify-self-start opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                   >
                     <Trans context="where there is little room">Chart it</Trans>
                   </OnwardLink>

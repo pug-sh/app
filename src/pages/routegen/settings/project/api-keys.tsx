@@ -19,6 +19,7 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useApiKeys } from '@/hooks/use-api-keys'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
@@ -32,7 +33,7 @@ const AUTH_DOCS_URL = 'https://docs.pug.sh/docs/get-started/authentication'
 // Total over ApiKeyKind so a new kind must declare a label (same compile-safety as ROLE_LABEL).
 const KIND_LABEL: Record<ApiKeyKind, MessageDescriptor | null> = {
   [ApiKeyKind.UNSPECIFIED]: null,
-  [ApiKeyKind.PUBLIC]: msg`Public`,
+  [ApiKeyKind.PUBLIC]: msg({ message: 'Public', context: 'an API key' }),
   [ApiKeyKind.PRIVATE]: msg`Private`,
 }
 
@@ -131,6 +132,7 @@ const ApiKeys = () => {
   const [creating, setCreating] = useState(false)
   const [newPrivateKey, setNewPrivateKey] = useState<string | null>(null)
   const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null)
+  const question = useTakeBack(confirmingRevoke !== null, () => setConfirmingRevoke(null))
   const [revoking, setRevoking] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -240,7 +242,7 @@ const ApiKeys = () => {
                       <Trans>Key</Trans>
                     </th>
                     <th className="py-2 pr-4 text-left font-medium">
-                      <Trans>Created</Trans>
+                      <Trans context="a column of API keys">Created</Trans>
                     </th>
                     <th className="w-8" />
                   </tr>
@@ -279,6 +281,7 @@ const ApiKeys = () => {
                               <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                             ) : confirmingRevoke === k.id ? (
                               <button
+                                ref={question}
                                 type="button"
                                 onClick={() => handleRevoke(k.id)}
                                 className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"

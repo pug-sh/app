@@ -35,7 +35,7 @@ Change the code, not only the translation:
 3. In `index.html`, add it to the list that sets the page's language and to `FAILED`, which is what a page says when its files are missing. A test holds those words equal to the app's own.
 4. Write its part of `glossary.md` first, then translate everything as above. Settle the words in its list before the rest.
 5. Run the whole test suite. `label-fonts.test.ts` fails if a letter in a chart's axis labels has no measured width (Chinese, Japanese and Korean ones need none), `locales.test.ts` if a plural form is missing.
-6. Go through what no test asks for: letters wider than Latin ones and typing through an input method (`translation.md`), the country names people type (`COUNTRY_ALIASES` in `src/lib/property-values.ts`), how it marks thousands (`parseGoal` in `insights/analysis.ts`), letters drawn like a formula's (`insights/formula.ts`), and its code where a library has another one (the calendar, the emoji picker, the support chat, the map).
-7. Open every page in it. Look for cut words, a chart's labels, an exported chart and the map's place names.
+6. Go through what no test asks for: letters wider than Latin ones and typing through an input method (`translation.md`), the country names people type (`COUNTRY_ALIASES` in `src/lib/property-values.ts`), how it marks thousands and decimals, and from how many digits (`parseGoal` in `insights/analysis.ts`), letters drawn like a formula's (`insights/formula.ts`), and its code where a library has another one (the calendar, the emoji picker, the support chat, the map).
+7. Open every page in it. Look for cut words, a chart's labels, an exported chart and the map's place names. The names on the Overview's small tiles have the least room at 1024px and between 1152 and 1250px, where a few are cut in English too. The tabs of Settings have to fit in 768px, Notifications among them.
 
 A language written from right to left needs work on the layout first.

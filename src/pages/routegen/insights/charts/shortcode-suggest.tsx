@@ -42,7 +42,10 @@ export function ShortcodeTextarea({
   readOnly,
   onChange,
   ...props
-}: Pick<ComponentProps<typeof Textarea>, 'aria-label' | 'placeholder' | 'rows' | 'maxLength' | 'readOnly'> & {
+}: Pick<
+  ComponentProps<typeof Textarea>,
+  'aria-label' | 'aria-describedby' | 'placeholder' | 'rows' | 'maxLength' | 'readOnly'
+> & {
   ref: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (text: string) => void

@@ -9,13 +9,15 @@ import { i18n, withoutCountries } from './language'
 /* oxlint-disable lingui/no-unlocalized-strings -- a language's own name */
 export const LANGUAGES = {
   en: 'English',
+  es: 'Español',
+  pt: 'Português (Brasil)',
   ru: 'Русский',
   zh: '简体中文',
 }
 /* oxlint-enable lingui/no-unlocalized-strings */
 export type Language = keyof typeof LANGUAGES
 
-export const LANGUAGE_FLAGS: Record<Language, string> = { en: 'GB', ru: 'RU', zh: 'CN' }
+export const LANGUAGE_FLAGS: Record<Language, string> = { en: 'GB', es: 'ES', pt: 'BR', ru: 'RU', zh: 'CN' }
 
 /** The app's text in a language, and what the libraries it draws with say in it. */
 export type LanguagePack = {
@@ -28,6 +30,8 @@ export type LanguagePack = {
 
 // English needs none: its texts are in the code, and libraries speak it by themselves.
 const PACKS = {
+  es: () => import('@/locales/es'),
+  pt: () => import('@/locales/pt'),
   ru: () => import('@/locales/ru'),
   zh: () => import('@/locales/zh'),
 } satisfies Record<Exclude<Language, 'en'>, unknown>
