@@ -6718,6 +6718,10 @@ msgstr "Или подключите Claude либо другого ИИ-асси
 msgid "or continue with email"
 msgstr "или по эл. почте"
 
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "или нет профиля"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "Или при строгом CSP (без встроенного скрипта)"

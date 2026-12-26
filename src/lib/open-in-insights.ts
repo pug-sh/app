@@ -60,17 +60,6 @@ const countsHref = (
 const mainEvent = (events: readonly EventNameMeta[]) =>
   resolveNavEvent(events)?.name ?? pickBindings(events.filter(({ name }) => name !== CRAWLER_REQUEST_EVENT))?.primary
 
-// The visitors that the Overview counts, over the last 30 days: no bots, though Insights adds them by itself where a
-// filter fits nobody else, and no cookieless visitors, who are never listed as people. Null while the project's events
-// aren't known yet.
-const visitorsHref = (filters: readonly ActiveFilter[], projectEvents: readonly EventNameMeta[] | null) => {
-  if (!projectEvents) return null
-  const kind = mainEvent(projectEvents)
-  if (!kind) return undefined
-  const visitors = { kind, filters: [], aggregation: AggregationType.UNIQUE_USERS }
-  return trendsHref([visitors], filters, upToNow(defaultRange()), { includeBots: false, includeCookieless: false })
-}
-
 const mostListed = (listed: readonly { kind: string }[]) => {
   const counts = new Map<string, number>()
   for (const { kind } of listed) counts.set(kind, (counts.get(kind) ?? 0) + 1)
@@ -148,19 +137,10 @@ export const eventChartHref = (event: ListedEvent, { range, includeBots }: Page)
   return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], window, includeBots || isBots)
 }
 
-// Asked of a person's property, these fit whoever has no profile too. Profiles lists those people, and a chart leaves
-// them out.
-const FITS_WITHOUT_PROFILE = new Set([
-  FilterOperator.NOT_EQUALS,
-  FilterOperator.NOT_CONTAINS,
-  FilterOperator.NOT_IN,
-  FilterOperator.IS_NOT_SET,
-])
-
 /**
  * The insights page counting the people in a list, with its filters: the visitors that the Overview counts, over the
- * last 30 days, so without bots. None where a filter fits people that a chart leaves out. Null while the project's
- * events aren't known yet.
+ * last 30 days. No bots, though Insights adds them by itself where a filter fits nobody else, and no cookieless
+ * visitors, who are never listed as people. Null while the project's events aren't known yet.
  */
 export const peopleChartHref = ({
   propFilters,
@@ -169,9 +149,11 @@ export const peopleChartHref = ({
   propFilters: readonly ActiveFilter[]
   projectEvents: readonly EventNameMeta[] | null
 }) => {
-  const isProfiles = ({ source, operator }: ActiveFilter) =>
-    source === PropertySource.PROFILE && FITS_WITHOUT_PROFILE.has(operator)
-  return propFilters.some(isProfiles) ? undefined : visitorsHref(propFilters, projectEvents)
+  if (!projectEvents) return null
+  const kind = mainEvent(projectEvents)
+  if (!kind) return undefined
+  const visitors = { kind, filters: [], aggregation: AggregationType.UNIQUE_USERS }
+  return trendsHref([visitors], propFilters, upToNow(defaultRange()), { includeBots: false, includeCookieless: false })
 }
 
 /**
@@ -187,5 +169,5 @@ export const traitChartHref = (
   const text = typeof value === 'object' ? '' : String(value)
   if (!text || !PROPERTY_NAME.test(key) || namesOnePerson(key, text)) return undefined
   const same = createFilter(key, PropertySource.PROFILE, FilterOperator.EQUALS, text)
-  return visitorsHref([same], projectEvents)
+  return peopleChartHref({ propFilters: [same], projectEvents })
 }

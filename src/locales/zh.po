@@ -6718,6 +6718,10 @@ msgstr "也可以将 Claude 或其他 AI 助手连接到 Pug 的 MCP 服务器�
 msgid "or continue with email"
 msgstr "或使用邮箱继续"
 
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "或没有用户档案"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "或者，在严格的 CSP 下（不允许内联脚本）"
