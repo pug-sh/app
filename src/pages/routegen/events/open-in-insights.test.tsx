@@ -1,9 +1,9 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
 import { useLayoutEffect } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   type GetFilterSchemaResponse,
   GetFilterSchemaResponseSchema,
@@ -307,7 +307,7 @@ describe('an opened row', () => {
     expect(getDefaultStore().get(includeBotsAtom)).toBe(isBot)
   })
 
-  it.each([false, true])('leads to everybody who did it, over the same dates, with bots as listed: %s', async bots => {
+  it.each([false, true])('leads to everybody whom its chart counts, with bots as listed: %s', async bots => {
     getDefaultStore().set(includeBotsAtom, bots)
     await open(DATES, purchases, param('pf', [inIndia]))
     await openRow()
@@ -317,8 +317,30 @@ describe('an opened row', () => {
     const people = readFilterQueryParams(search)
     expect(people.eventFilters).toMatchObject([{ kind: 'purchase', filters: [] }])
     expect(people.propFilters).toEqual([])
-    expect(people.timeRange).toEqual(chart('Chart it').timeRange)
+    // From the start of the chart's first day.
+    expect(people.timeRange).toEqual({ ...chart('Chart it').timeRange, from: new Date(Date.UTC(2026, 2, 4)) })
     expect(readIncludeBotsParam(search)).toBe(bots)
+  })
+
+  // The rows of a day stay up past midnight, and past a refresh that fails.
+  it("leads to the day that is listed when yesterday has become another one, as the page's link does", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 9, 23, 50) })
+    onTestFinished(() => void vi.useRealTimers())
+    const press = (element: HTMLElement) => act(async () => void fireEvent.click(element))
+    await open()
+    await press(screen.getByRole('button', { name: /^time/ }))
+    await press(await screen.findByText('Yesterday'))
+    const { timeRange } = lastAsked()
+    const listed = { from: timestampDate(timeRange.from), to: timestampDate(timeRange.to) }
+
+    vi.setSystemTime(new Date(2026, 2, 10, 0, 10))
+    getEventExplorer.mockRejectedValueOnce(new Error('offline'))
+    await press(screen.getByRole('button', { name: 'Refresh events' }))
+    await openRow()
+    expect(chart().timeRange).toEqual(listed)
+    expect(chart('Chart it').timeRange).toEqual(listed)
+    expect(readFilterQueryParams(new URL(link('Who did this')?.href ?? '').search).timeRange?.to).toEqual(listed.to)
   })
 
   it("charts one person's event for everybody too", async () => {

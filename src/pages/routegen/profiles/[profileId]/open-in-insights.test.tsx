@@ -19,6 +19,7 @@ import {
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { includeBotsAtom } from '@/data/bots.atoms'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { opened } from '@/test/insights-address'
@@ -44,10 +45,13 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { browserTimezone } = await import('@/lib/timezone')
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    // So that the dates here are whole days in the project too.
+    activeProjectTimezoneAtom: atom(browserTimezone()),
   }
 })
 
@@ -97,9 +101,10 @@ afterEach(() => vi.useRealTimers())
 
 const open = async (Page: ComponentType) => {
   window.history.replaceState(null, '', '/p/p1/profiles/user-1')
+  const store = createStore()
   await act(async () => {
     render(
-      <Provider store={createStore()}>
+      <Provider store={store}>
         <Suspense fallback={null}>
           <TooltipProvider>
             <Page />
@@ -108,6 +113,7 @@ const open = async (Page: ComponentType) => {
       </Provider>,
     )
   })
+  return store
 }
 // A session names its events above its rows as well.
 const openRow = async () => fireEvent.click((await screen.findAllByText('purchase')).at(-1) as HTMLElement)
@@ -164,6 +170,16 @@ it.each(PAGES)('an opened event of a bot has neither link on $name', async ({ pa
   expect(screen.queryByText('Who did this')).toBeNull()
 })
 
+// A person's pages have no switch, while Events, Live and Profiles share one.
+it.each(PAGES)('who did an event leaves the bots switch as it was chosen on a list, on $name', async ({ page }) => {
+  const store = await open(page)
+  await act(async () => store.set(includeBotsAtom, true))
+  await openRow()
+  fireEvent.click(linksOf()[1])
+  expect(trackFeature).toHaveBeenCalledOnce()
+  expect(store.get(includeBotsAtom)).toBe(true)
+})
+
 it('has the dates chosen on the Events tab, before their events are in', async () => {
   getActivityFeed.mockResolvedValueOnce(feed(purchase(YESTERDAY))).mockReturnValue(new Promise(() => {}))
   await open(Events)
@@ -176,6 +192,21 @@ it('has the dates chosen on the Events tab, before their events are in', async (
   const [chart, people] = linksOf()
   expect(chartOf(chart).timeRange).toEqual({ from, to })
   expect(peopleOf(people).timeRange).toEqual({ from, to })
+})
+
+// The rows of a day stay up past midnight.
+it('has the day that the Events tab lists, when yesterday has become another one', async () => {
+  await open(Events)
+  await press('All time')
+  // A day of the list is headed so too.
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Yesterday/ })))
+  vi.setSystemTime(new Date(2026, 4, 21, 0, 10))
+  await openRow()
+
+  const listed = { from: new Date(2026, 4, 19), to: new Date(2026, 4, 19, 23, 59, 59, 999) }
+  const [chart, people] = linksOf()
+  expect(chartOf(chart).timeRange).toEqual(listed)
+  expect(peopleOf(people).timeRange).toEqual(listed)
 })
 
 const row = (key: string) => within(screen.getByText(key).closest('tr') as HTMLElement)

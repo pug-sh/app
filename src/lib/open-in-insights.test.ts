@@ -11,6 +11,7 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { browserTimezone } from '@/lib/timezone'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
 import { opened } from '@/test/insights-address'
 import { eventChartHref, eventListChartHref, peopleChartHref, traitChartHref, whoDidLink } from './open-in-insights'
@@ -19,6 +20,8 @@ const NOW = new Date(2026, 4, 20, 15, 30)
 const DAY_MS = 86_400_000
 const MAY = { from: new Date(2026, 4, 1), to: new Date(2026, 4, 15, 23, 59, 59, 999) }
 const LAST_30_DAYS = { from: new Date(2026, 3, 20), to: NOW }
+// The project's zone, in which those are whole days.
+const HERE = browserTimezone()
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -256,56 +259,64 @@ describe('eventChartHref', () => {
 describe('whoDidLink', () => {
   const eventAt = (time: Date, kind = 'purchase') => ({ kind, occurTime: timestampFromDate(time) })
   const MAY_10 = eventAt(new Date(2026, 4, 10))
+  type Args = Parameters<typeof whoDidLink>
+  const whoDid = (event: Args[0], page: Partial<Args[1]> = {}) =>
+    whoDidLink(event, { range: MAY, timeZone: HERE, includeBots: false, ...page })
+  const listOf = (link: ReturnType<typeof whoDidLink>) => readFilterQueryParams(`?${link?.href.split('?')[1]}`)
 
   it("lists everybody who did the event, over the page's dates", () => {
-    const { href, includeBots } = whoDidLink(MAY_10, { range: MAY, includeBots: false }) ?? {}
-    const [path, search] = href?.split('?') ?? []
-    expect(path).toBe('/profiles')
-    expect(includeBots).toBe(false)
+    const link = whoDid(MAY_10)
+    expect(link?.href).toMatch(/^\/profiles\?/)
+    expect(link?.includeBots).toBe(false)
 
-    const { eventFilters, propFilters, timeRange, parseWarning } = readFilterQueryParams(`?${search}`)
+    const { eventFilters, propFilters, timeRange, parseWarning } = listOf(link)
     expect(parseWarning).toBeNull()
     expect(eventFilters).toMatchObject([{ kind: 'purchase', filters: [] }])
     expect(propFilters).toEqual([])
     expect(timeRange).toEqual(MAY)
   })
 
+  // The first bar of a chart is a whole one. In Nepal an hour starts a quarter past UTC's.
   it.each([
-    ["longer ago than the page's dates", new Date(2026, 2, 3, 8)],
-    ['of this very moment', NOW],
-    ['from a device whose clock runs ahead', new Date(2026, 4, 20, 18, 0)],
-  ])('is over the same dates as the chart of an event %s', (_event, time) => {
-    const event = eventAt(time)
+    ["longer ago than the page's dates", '2026-03-03T08:00:00Z', '2026-03-02T18:15:00Z'],
+    ['of this very moment', '2026-05-20T15:30:00Z', '2026-05-19T15:15:00Z'],
+    ['from a device whose clock runs ahead', '2026-05-20T18:00:00Z', '2026-05-19T15:15:00Z'],
+  ])('starts where the first bar does on the chart of an event %s, and ends with it', (_event, at, from) => {
+    vi.setSystemTime(new Date('2026-05-20T15:30:00Z'))
+    const event = eventAt(new Date(at))
     const page = { range: preset('Last 24 hours'), includeBots: false }
     const chart = opened(eventChartHref(event, page)?.replace('/insights?', '') ?? '')
-    const { timeRange } = readFilterQueryParams(`?${whoDidLink(event, page)?.href.split('?')[1]}`)
-    expect(timeRange).toEqual(chart.timeRange)
-    expect(timeRange?.from.getTime()).toBeLessThanOrEqual(time.getTime())
-    expect(timeRange?.to.getTime()).toBeGreaterThan(time.getTime())
+    const { timeRange } = listOf(whoDid(event, { ...page, timeZone: 'Asia/Kathmandu' }))
+    expect(timeRange).toEqual({ from: new Date(from), to: chart.timeRange?.to })
+    expect(timeRange?.to.getTime()).toBeGreaterThan(new Date(at).getTime())
   })
 
   // The same one as its chart, and as a filter of the event here too, which Profiles shows and can remove.
   it.each(ABOUT_ONE)('lists only the people of the %s that the event is about', (_name, sent, event) => {
-    const link = whoDidLink({ ...MAY_10, ...sent }, { range: MAY, includeBots: false })
-    const { eventFilters } = readFilterQueryParams(`?${link?.href.split('?')[1]}`)
+    const { eventFilters } = listOf(whoDid({ ...MAY_10, ...sent }))
     expect(toProtoEventFilters(eventFilters)).toEqual([plainEvent(event)])
   })
 
   it.each([true, false])('lists bots as the page does: %s', includeBots => {
-    const link = whoDidLink(MAY_10, { range: MAY, includeBots })
+    const link = whoDid(MAY_10, { includeBots })
     expect(link?.includeBots).toBe(includeBots)
     expect(readIncludeBotsParam(`?${link?.href.split('?')[1]}`)).toBe(includeBots)
   })
 
   it("lists bots for a bot's event, or the bot would be missing", () => {
-    const link = whoDidLink({ ...MAY_10, autoProperties: { $bot: true } }, { range: MAY, includeBots: false })
+    const link = whoDid({ ...MAY_10, autoProperties: { $bot: true } })
     expect(link?.includeBots).toBe(true)
     expect(readIncludeBotsParam(`?${link?.href.split('?')[1]}`)).toBe(true)
   })
 
   it("is missing for a bot's event on a page that has no bots switch, as its chart is", () => {
-    expect(whoDidLink({ ...MAY_10, autoProperties: { $bot: true } }, { range: MAY })).toBeUndefined()
-    expect(whoDidLink(MAY_10, { range: MAY })?.includeBots).toBe(false)
+    expect(whoDid({ ...MAY_10, autoProperties: { $bot: true } }, { includeBots: undefined })).toBeUndefined()
+  })
+
+  it('says nothing about bots on a page that has no switch', () => {
+    const link = whoDid(MAY_10, { includeBots: undefined })
+    expect(link).toBeTruthy()
+    expect(link?.includeBots).toBeUndefined()
   })
 
   // It would list everybody who viewed or clicked anything. The chart counts all of them too, and says so.
@@ -316,17 +327,16 @@ describe('whoDidLink', () => {
     ['click on a button that has an email address', { kind: 'click', customProperties: { text: 'ada@example.com' } }],
   ])('is missing for a %s, though its chart is there', (_name, sent) => {
     const event = { ...MAY_10, ...sent }
-    const page = { range: MAY, includeBots: false }
-    expect(whoDidLink(event, page)).toBeUndefined()
-    expect(eventChartHref(event, page)).toBeTruthy()
+    expect(whoDid(event)).toBeUndefined()
+    expect(eventChartHref(event, { range: MAY, includeBots: false })).toBeTruthy()
   })
 
   it('is missing for the requests of crawlers, who are never people', () => {
-    expect(whoDidLink(eventAt(NOW, CRAWLER_REQUEST_EVENT), { range: MAY, includeBots: true })).toBeUndefined()
+    expect(whoDid(eventAt(NOW, CRAWLER_REQUEST_EVENT), { includeBots: true })).toBeUndefined()
   })
 
   it('is missing, as the chart is, for an event longer ago than a chart goes back', () => {
-    expect(whoDidLink(eventAt(new Date(2010, 0, 1)), { range: MAY, includeBots: false })).toBeUndefined()
+    expect(whoDid(eventAt(new Date(2010, 0, 1)))).toBeUndefined()
   })
 })
 
@@ -335,6 +345,7 @@ describe('peopleChartHref', () => {
     peopleChartHref({
       entry: undefined,
       range: MAY,
+      timeZone: HERE,
       propFilters: [],
       includeBots: false,
       projectEvents: project({ purchase: 90, page_view: 10 }),
@@ -394,6 +405,17 @@ describe('peopleChartHref', () => {
       filterGroups: [{ filters: toProtoFilters([inIndia]) }],
     })
     expect(chart?.timeRange).toEqual(MAY)
+  })
+
+  // The first bar is a whole one, whatever the address says.
+  it.each([
+    ['hour', '2026-05-19T15:30:00Z', '2026-05-19T15:15:00Z', Granularity.HOUR],
+    // With all of its first day it is over 90 days long, which are drawn by week.
+    ['day', '2026-02-19T17:00:00Z', '2026-02-18T18:15:00Z', Granularity.DAY],
+  ])('names the start that the chart counts from: a whole %s', (_name, from, start, granularity) => {
+    const to = new Date('2026-05-20T15:30:00Z')
+    const list = { entry: createEntry('purchase'), range: { from: new Date(from), to }, timeZone: 'Asia/Kathmandu' }
+    expect(chartOfPeople(list)).toMatchObject({ granularity, timeRange: { from: new Date(start), to } })
   })
 
   it.each([

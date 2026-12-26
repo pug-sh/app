@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type GetFilterSchemaResponse,
   GetFilterSchemaResponseSchema,
@@ -30,10 +30,13 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { browserTimezone } = await import('@/lib/timezone')
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    // So that the dates here are whole days in the project too.
+    activeProjectTimezoneAtom: atom(browserTimezone()),
   }
 })
 
@@ -87,6 +90,10 @@ const open = async (params: string[] = [], bots = false) => {
   })
 }
 const asked = () => list.mock.lastCall?.[0]
+const askedDates = () => {
+  const { from, to } = asked().eventCondition.timeRange
+  return { from: timestampDate(from), to: timestampDate(to) }
+}
 const link = () => screen.queryByRole<HTMLAnchorElement>('link', { name: 'Open in Insights' })
 const chart = () => {
   const { pathname, search } = new URL(link()?.href ?? '')
@@ -134,8 +141,50 @@ it.each([
     { event: eventCondition.event, aggregation: SUM, aggregationProperty: eventCondition.measure.property },
   ])
   expect(spec.filterGroups).toMatchObject(filterGroups)
-  expect(timeRange?.from.getTime()).toBe(timestampMs(eventCondition.timeRange.from))
-  expect(timeRange?.to.getTime()).toBe(timestampMs(eventCondition.timeRange.to))
+  // By day, so from the start of the first one.
+  expect(timeRange).toEqual({ ...askedDates(), from: new Date(2026, 2, 4) })
+})
+
+describe('the chart of a list about an event', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 12, 23, 50) }))
+  afterEach(() => vi.useRealTimers())
+
+  const press = (name: string | RegExp) => act(async () => void fireEvent.click(screen.getByRole('button', { name })))
+  const pick = async (dates: string) => {
+    await press(/^time/)
+    await act(async () => void fireEvent.click(await screen.findByText(dates)))
+  }
+
+  // The rows of a day stay up past midnight, and past a refresh that fails.
+  it('has the dates that its rows were asked with, when yesterday has become another day', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await open([param('ef', [purchases])])
+    await pick('Yesterday')
+    const listed = askedDates()
+    expect(chart().timeRange).toEqual(listed)
+
+    vi.setSystemTime(new Date(2026, 2, 13, 0, 10))
+    list.mockImplementationOnce(async function* () {
+      yield await Promise.reject(new Error('offline'))
+    })
+    await press('Refresh profiles')
+    expect(askedDates()).not.toEqual(listed)
+    expect(chart().timeRange).toEqual(listed)
+
+    await press('Refresh profiles')
+    expect(chart().timeRange).toEqual(askedDates())
+    expect(chart().timeRange).not.toEqual(listed)
+  })
+
+  it('has the dates just picked, before their rows are there', async () => {
+    await open([DATES, param('ef', [purchases])])
+    list.mockImplementation(async function* () {
+      yield await new Promise(() => {})
+    })
+    await pick('Last 7 days')
+    expect(askedDates().from).toEqual(new Date(2026, 2, 5))
+    expect(chart().timeRange).toEqual(askedDates())
+  })
 })
 
 it.each([

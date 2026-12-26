@@ -1,9 +1,11 @@
 import { Trans } from '@lingui/react/macro'
+import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { OnwardLink } from '@/components/onward-link'
+import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { botOf } from '@/lib/auto-properties'
 import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { eventChartHref, whoDidLink } from '@/lib/open-in-insights'
@@ -39,8 +41,9 @@ export const EventActions = ({
   includeBots?: boolean
   place: Place
 }) => {
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const page = { range, includeBots }
-  const people = whoDidLink(event, page)
+  const people = whoDidLink(event, { ...page, timeZone })
   return (
     <>
       <OnwardLink
