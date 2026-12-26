@@ -5,7 +5,7 @@ import { formatColor } from '../lib/color/parse'
 import { BUILTINS } from './builtin'
 import { compileVariant } from './compile'
 import { parseThemeObject } from './format'
-import { type StyleSpec, statTileAt } from './style'
+import { onScreen, type StyleSpec, statTileAt } from './style'
 import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from './tokens'
 
 const [, HIGH, COLOURBLIND, BOTH] = ACCESS_MODES
@@ -21,7 +21,7 @@ const COLORS = {
 }
 const CATEGORICAL = ['#ca4800', '#096af7', '#8149f5', '#007ab6', '#a96300', '#cb0025', '#143888', '#7b3c17']
 const BRIGHT = ['#ff7a1f', '#2b7dff', '#9468ff', '#17b1f7', '#f7a814', '#ff5166', '#4a68d8', '#d98247']
-const EVERY: StyleSpec = { page: 'inset', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+const EVERY: StyleSpec = { page: 'inset', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45, icons: 1.25 }
 
 const compile = (
   variant: { colors?: Record<string, string>; data?: object; style?: StyleSpec },
@@ -38,7 +38,7 @@ const compile = (
 const vivid = (style: StyleSpec, options?: Parameters<typeof compile>[1]) =>
   compile({ colors: COLORS, data: { categorical: CATEGORICAL, bright: BRIGHT }, style }, options)
 
-const TODAY = { page: 'full', tiles: 'outline', stats: [], line: null, area: null, bars: 0.2 }
+const TODAY = { page: 'full', tiles: 'outline', stats: [], line: null, area: null, bars: 0.2, icons: 2 }
 
 it.each(['light', 'dark'] as const)('draws Pug %s edge to edge and at every other default, in every mode', polarity => {
   for (const access of ACCESS_MODES) {
@@ -64,6 +64,7 @@ describe('modes', () => {
   // A thin line is a matter of looks, and whoever picks high contrast needs to see it.
   it('draws no line thinner than Pug’s in high contrast', () => {
     for (const access of [HIGH, BOTH]) {
+      expect(vivid({ line: 0.6 }, { access }).style.line).toBeNull()
       expect(vivid({ line: 1.5 }, { access }).style.line).toBeNull()
       expect(vivid({ line: 2.5 }, { access }).style.line).toBe(2.5)
     }
@@ -73,7 +74,7 @@ describe('modes', () => {
 
   it('keeps everything but the brighter colours in colourblind-safe', () => {
     const { style, data } = vivid({ ...EVERY, stats: 'lines' }, { access: COLOURBLIND })
-    expect(style).toMatchObject({ page: 'inset', tiles: 'card', line: 3, area: 0.42, bars: 0.45 })
+    expect(style).toMatchObject({ page: 'inset', tiles: 'card', line: 3, area: 0.42, bars: 0.45, icons: 1.25 })
     expect(style.stats.length).toBeGreaterThan(3)
     expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
   })
@@ -85,6 +86,43 @@ describe('modes', () => {
       expect(style).toEqual({ ...TODAY, page: 'inset', line: 3 })
       expect(data.categorical[0]).toMatchObject({ line: '#ff7a1f', ink: '#ca4800' })
     }
+  })
+})
+
+describe('on a screen', () => {
+  const thin = vivid({ line: 0.6, area: 0.1, icons: 1.25 }).style
+
+  // A coarser screen can't draw it thinner, only fainter.
+  it.each([
+    [1, 1],
+    [1.5, 2 / 3],
+    [2, 0.6],
+    [3, 0.6],
+  ])('draws a line of 0.6 at least one of its pixels wide, at a ratio of %d', (ratio, drawn) => {
+    expect(onScreen(thin, ratio).line).toBeCloseTo(drawn, 10)
+  })
+
+  // Zoomed out, one of the screen's pixels is wider than one of the page's, and would pass a line of 1.
+  it('never draws it thicker than 1px', () => {
+    expect(onScreen(thin, 0.5).line).toBe(1)
+  })
+
+  it.each([0, -1, Number.NaN])('draws it at 1px on a screen that gives its ratio as %d', ratio => {
+    expect(onScreen(thin, ratio).line).toBe(1)
+  })
+
+  it('changes nothing but the line', () => {
+    expect(onScreen(thin, 1)).toEqual({ ...thin, line: 1 })
+  })
+
+  // The same object, so that nothing reading it draws again.
+  it.each([1, 1.5, 3, null])('leaves a line of %s alone on every screen', line => {
+    const style = { ...thin, line }
+    for (const ratio of [0.5, 1, 1.5, 2, 3, Number.NaN]) expect(onScreen(style, ratio)).toBe(style)
+  })
+
+  it('leaves a thin line alone where the screen can draw it', () => {
+    expect(onScreen(thin, 2)).toBe(thin)
   })
 })
 

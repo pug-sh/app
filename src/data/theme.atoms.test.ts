@@ -8,6 +8,7 @@ import { fakeResponse } from '@/test/fake-response'
 import { serveByUrl } from '@/test/serve'
 import { MOSS } from '@/test/theme-gallery'
 import { clayFile } from '@/test/theme-repository'
+import { wearTheme } from '@/test/wear-theme'
 import type { InstalledTheme } from '@/theme/library'
 import { FETCH_TIMEOUT_MS } from '@/theme/remote'
 import {
@@ -31,6 +32,7 @@ import {
   themeModeAtom,
   themeRevisionAtom,
   themeSelectionAtom,
+  themeStyleAtom,
   themeVisionAtom,
 } from './theme.atoms'
 
@@ -832,5 +834,113 @@ describe('the member’s own theme by URL', () => {
       mode: 'dark',
       scope: 'project',
     })
+  })
+})
+
+// A chart's line under 1px is drawn at least one of the screen's own pixels wide (onScreen), and which screen that is
+// can change under an open page.
+describe('a thin line on this screen', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  // A screen the test moves the page off, as a zoom does too. A query asks about one ratio, and tells its listeners
+  // when that one no longer holds.
+  const fakeScreen = (ratio: number) => {
+    const screen = { ratio }
+    const listeners = new Map<string, Set<() => void>>()
+    const asked = () => [...listeners].filter(([query]) => query.includes('resolution'))
+    vi.stubGlobal('devicePixelRatio', ratio)
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: false,
+      addEventListener: (_: string, fn: () => void) => {
+        if (!listeners.has(query)) listeners.set(query, new Set())
+        listeners.get(query)?.add(fn)
+      },
+      removeEventListener: (_: string, fn: () => void) => listeners.get(query)?.delete(fn),
+    }))
+    return {
+      moveTo: (next: number) => {
+        const told = [...(listeners.get(`(resolution: ${screen.ratio}dppx)`) ?? [])]
+        screen.ratio = next
+        vi.stubGlobal('devicePixelRatio', next)
+        for (const fn of told) fn()
+      },
+      // Every listener, as the OS of the tests above tells them all of any change.
+      tellAll: () => {
+        for (const fn of asked().flatMap(([, fns]) => [...fns])) fn()
+      },
+      listening: () => asked().flatMap(([query, fns]) => [...fns].map(() => query)),
+    }
+  }
+
+  const wearing = (line: number) => {
+    const store = createStore()
+    wearTheme(store, { line })
+    return store
+  }
+
+  it.each([
+    [1, 1],
+    [2, 0.6],
+  ])('is one of its pixels wide at least, at a ratio of %d', (ratio, drawn) => {
+    fakeScreen(ratio)
+    const store = wearing(0.6)
+    const unsubscribe = store.sub(themeStyleAtom, () => {})
+    expect(store.get(themeStyleAtom).line).toBe(drawn)
+    expect(store.get(compiledThemeAtom).style.line).toBe(0.6)
+    unsubscribe()
+  })
+
+  // From a ratio of 1, which is what the atoms read when they were loaded.
+  it('follows the page to another screen, and back', () => {
+    const screen = fakeScreen(1)
+    const store = wearing(0.6)
+    const drawn: (number | null)[] = []
+    const unsubscribe = store.sub(themeStyleAtom, () => drawn.push(store.get(themeStyleAtom).line))
+    screen.moveTo(2)
+    screen.moveTo(1)
+    screen.moveTo(1.25)
+    expect(drawn).toEqual([0.6, 1, 0.8])
+    unsubscribe()
+  })
+
+  it('asks about one ratio at a time, and nothing once no one reads it', () => {
+    const screen = fakeScreen(2)
+    const store = wearing(0.6)
+    const unsubscribe = store.sub(themeStyleAtom, () => {})
+    expect(screen.listening()).toEqual(['(resolution: 2dppx)'])
+    screen.moveTo(1)
+    screen.moveTo(3)
+    expect(screen.listening()).toEqual(['(resolution: 3dppx)'])
+    unsubscribe()
+    expect(screen.listening()).toEqual([])
+  })
+
+  it('keeps one listener when told of a change that isn’t one', () => {
+    const screen = fakeScreen(2)
+    const store = wearing(0.6)
+    const unsubscribe = store.sub(themeStyleAtom, () => {})
+    screen.tellAll()
+    screen.tellAll()
+    expect(screen.listening()).toEqual(['(resolution: 2dppx)'])
+    expect(store.get(themeStyleAtom).line).toBe(0.6)
+    unsubscribe()
+  })
+
+  // The same object, so a change of screen draws nothing again.
+  it.each([
+    ['Pug', null],
+    ['a line of 1px', 1],
+    ['a line of 3px', 3],
+  ])('leaves %s as it is', (_, line) => {
+    const screen = fakeScreen(1)
+    const store = line === null ? createStore() : wearing(line)
+    const drawn = vi.fn()
+    const unsubscribe = store.sub(themeStyleAtom, drawn)
+    expect(store.get(themeStyleAtom)).toBe(store.get(compiledThemeAtom).style)
+    screen.moveTo(2)
+    screen.moveTo(1)
+    expect(drawn).not.toHaveBeenCalled()
+    unsubscribe()
   })
 })
