@@ -8,6 +8,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { loadValidator } from '@/network/load-validator'
 import { fakeResponse } from '@/test/fake-response'
 import { serveByUrl } from '@/test/serve'
+import { tap } from '@/test/tap'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { applyTheme, findTile, MOSS, openTheme, panel, themeList, tile } from '@/test/theme-gallery'
 import { CLAY_LIST, clayFile, LIST_URL, listOf } from '@/test/theme-repository'
@@ -974,6 +975,15 @@ describe('Project default', () => {
     fireEvent.click(within(block()).getByRole('button', { name: 'Clear the default?' }))
     await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe(''))
     expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: '' }, headers)
+  })
+
+  it('stops asking whether to clear it once something else is tapped', () => {
+    asAdmin('pug')
+    fireEvent.click(within(block()).getByRole('button', { name: 'Clear default' }))
+
+    tap(within(block()).getByText('Project default'))
+
+    expect(within(block()).getByRole('button', { name: 'Clear default' })).toBeTruthy()
   })
 
   it.each(['pug-colorblind', 'https://themes.pug.sh:99999/t.json'])(

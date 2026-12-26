@@ -174,6 +174,7 @@ export const GoalRow = ({
                 removing={removing}
                 onConfirm={() => setConfirming(true)}
                 onRemove={remove}
+                onCancel={() => setConfirming(false)}
               />
             </Can>
             {/* Keeps its room in a row that doesn't open, so the buttons line up. On a phone the question gets it. */}

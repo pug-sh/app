@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { compiledTheme, type GalleryTheme, sourceLabel, tunedIn } from '@/pages/routegen/settings/gallery-themes'
@@ -56,8 +57,10 @@ export type ThemeActions = { buttons: ThemeButton[]; note?: ReactNode }
 // Confirmation by button state, not a dialog: the first click arms it, the second removes.
 const RemoveButton = ({ onRemove }: { onRemove: () => void }) => {
   const [armed, setArmed] = useState(false)
+  const button = useTakeBack(armed, () => setArmed(false))
   return (
     <Button
+      ref={button}
       variant="ghost"
       size="xs"
       aria-label={armed ? t`Confirm remove` : t`Remove theme`}

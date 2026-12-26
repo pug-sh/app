@@ -9,6 +9,7 @@ import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { nameComma, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -71,6 +72,7 @@ const AiConnections = () => {
   const load = useSetAtom(loadGrantsAtom)
   const revoke = useSetAtom(revokeGrantAtom)
   const [confirming, setConfirming] = useState<string | null>(null)
+  const question = useTakeBack(confirming !== null, () => setConfirming(null))
   const [revoking, setRevoking] = useState<string | null>(null)
 
   useEffect(() => {
@@ -160,6 +162,7 @@ const AiConnections = () => {
                     <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                   ) : confirming === grant.id ? (
                     <button
+                      ref={question}
                       type="button"
                       onClick={() => disconnect(grant)}
                       className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
