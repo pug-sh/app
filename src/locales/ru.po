@@ -10569,6 +10569,10 @@ msgstr "Вернётся через SSO, пока включено автома�
 msgid "While it ran"
 msgstr "За это время"
 
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Все, кто это сделал"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"

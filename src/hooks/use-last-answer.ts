@@ -3,7 +3,15 @@ import { type SetStateAction, useCallback, useDeferredValue, useEffect, useState
 import { flushSync } from 'react-dom'
 
 // `about` says what the rows were asked about, such as an event, for a page that mustn't show them under another.
-type Answer<Row> = { query: string; about?: string; rows: Row[]; nextToken: string; updated: Date }
+// `dates` carry no preset's name, or a link would look up what that name means by now.
+type Answer<Row> = {
+  query: string
+  about?: string
+  dates?: { from: Date; to: Date }
+  rows: Row[]
+  nextToken: string
+  updated: Date
+}
 
 export const lastAnswersAtom = atom<Record<string, Answer<unknown> | null>>({})
 
@@ -25,11 +33,14 @@ export const useLastAnswer = <Row>(page: string, query: string) => {
   const drawn = opened || answer !== kept ? answer : null
   // Null until answered. Rows stay up while a changed filter loads, but an empty list would read as its answer.
   const shown = drawn && (drawn.rows.length > 0 || drawn.query === query) ? drawn : null
+  // False while the rows are still those of the query before.
+  const isCurrent = shown?.query === query
   return {
     rows: shown?.rows ?? null,
-    // False while the rows are still those of the query before.
-    isCurrent: shown?.query === query,
+    isCurrent,
     about: shown?.about,
+    // What its rows were asked with. A preset such as Yesterday means other dates by the next day, while they stay up.
+    dates: isCurrent ? shown?.dates : undefined,
     nextToken: shown?.nextToken ?? '',
     lastUpdated: answer?.updated ?? null,
     // Flushed, or React finishes drawing the rows it kept before it turns to the answer that replaces them.

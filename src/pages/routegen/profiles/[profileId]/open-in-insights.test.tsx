@@ -19,6 +19,8 @@ import {
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { includeBotsAtom } from '@/data/bots.atoms'
+import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { opened } from '@/test/insights-address'
 
@@ -43,10 +45,13 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { browserTimezone } = await import('@/lib/timezone')
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    // So that the dates here are whole days in the project too.
+    activeProjectTimezoneAtom: atom(browserTimezone()),
   }
 })
 
@@ -96,9 +101,10 @@ afterEach(() => vi.useRealTimers())
 
 const open = async (Page: ComponentType) => {
   window.history.replaceState(null, '', '/p/p1/profiles/user-1')
+  const store = createStore()
   await act(async () => {
     render(
-      <Provider store={createStore()}>
+      <Provider store={store}>
         <Suspense fallback={null}>
           <TooltipProvider>
             <Page />
@@ -107,55 +113,100 @@ const open = async (Page: ComponentType) => {
       </Provider>,
     )
   })
+  return store
 }
 // A session names its events above its rows as well.
 const openRow = async () => fireEvent.click((await screen.findAllByText('purchase')).at(-1) as HTMLElement)
 const press = (name: string) => act(async () => void fireEvent.click(screen.getByText(name)))
-const chartIt = () => screen.getByRole<HTMLAnchorElement>('link', { name: 'Chart it' })
+const linksOf = () => screen.getAllByRole<HTMLAnchorElement>('link', { name: /^(Chart it|Who did this)$/ })
 const chartOf = ({ href }: HTMLAnchorElement) => {
   const { pathname, search } = new URL(href)
   expect(pathname).toBe('/p/p1/insights')
   return opened(search.slice(1))
 }
+const peopleOf = ({ href }: HTMLAnchorElement) => {
+  const { pathname, search } = new URL(href)
+  expect(pathname).toBe('/p/p1/profiles')
+  return { ...readFilterQueryParams(search), includeBots: readIncludeBotsParam(search) }
+}
+
 const PAGES = [
   { name: 'the overview', page: Overview, place: 'profile' },
   { name: 'the Events tab', page: Events, place: 'profile' },
   { name: 'a session', page: Session, place: 'session' },
 ]
 
-it.each(PAGES)('an opened event leads to its chart, for everybody, on $name', async ({ page, place }) => {
+it.each(PAGES)('an opened event leads to its chart and to who did it, on $name', async ({ page, place }) => {
   await open(page)
   await openRow()
+  const [chart, people] = linksOf()
 
-  const { spec, timeRange } = chartOf(chartIt())
+  const { spec, timeRange } = chartOf(chart)
   expect(spec.events).toMatchObject([{ event: { kind: 'purchase', filters: [] }, aggregation: AggregationType.TOTAL }])
   expect(spec.filterGroups).toEqual([])
   expect(spec.includeBots).toBe(false)
   expect(timeRange).toEqual(LAST_30_DAYS)
 
-  fireEvent.click(chartIt())
-  expect(trackFeature.mock.calls).toEqual([[{ featureId: `${place}.chart_event`, featureName: 'Chart an event' }]])
+  const { eventFilters, propFilters, ...list } = peopleOf(people)
+  expect(eventFilters).toMatchObject([{ kind: 'purchase', filters: [] }])
+  expect(propFilters).toEqual([])
+  expect(list).toMatchObject({ timeRange, includeBots: false })
+
+  fireEvent.click(chart)
+  fireEvent.click(people)
+  expect(trackFeature.mock.calls).toEqual([
+    [{ featureId: `${place}.chart_event`, featureName: 'Chart an event' }],
+    [{ featureId: `${place}.who_did`, featureName: 'See who did an event' }],
+  ])
 })
 
 // Without bots it wouldn't be in its own chart, and no switch here says whether to count them.
-it.each(PAGES)('an opened event of a bot has no chart on $name', async ({ page }) => {
+it.each(PAGES)('an opened event of a bot has neither link on $name', async ({ page }) => {
   getActivityFeed.mockResolvedValue(feed(purchase(YESTERDAY, { $bot: 'true' })))
   await open(page)
   await openRow()
   expect(screen.getByRole('button', { name: 'Copy raw JSON' })).toBeTruthy()
   expect(screen.queryByText('Chart it')).toBeNull()
+  expect(screen.queryByText('Who did this')).toBeNull()
+})
+
+// A person's pages have no switch, while Events, Live and Profiles share one.
+it.each(PAGES)('who did an event leaves the bots switch as it was chosen on a list, on $name', async ({ page }) => {
+  const store = await open(page)
+  await act(async () => store.set(includeBotsAtom, true))
+  await openRow()
+  fireEvent.click(linksOf()[1])
+  expect(trackFeature).toHaveBeenCalledOnce()
+  expect(store.get(includeBotsAtom)).toBe(true)
 })
 
 it('has the dates chosen on the Events tab, before their events are in', async () => {
   getActivityFeed.mockResolvedValueOnce(feed(purchase(YESTERDAY))).mockReturnValue(new Promise(() => {}))
   await open(Events)
   await openRow()
-  expect(chartOf(chartIt()).timeRange).toEqual(LAST_30_DAYS)
+  expect(chartOf(linksOf()[0]).timeRange).toEqual(LAST_30_DAYS)
 
   await press('All time')
   await press('Last 7 days')
   const { from, to } = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(NOW)
-  expect(chartOf(chartIt()).timeRange).toEqual({ from, to })
+  const [chart, people] = linksOf()
+  expect(chartOf(chart).timeRange).toEqual({ from, to })
+  expect(peopleOf(people).timeRange).toEqual({ from, to })
+})
+
+// The rows of a day stay up past midnight.
+it('has the day that the Events tab lists, when yesterday has become another one', async () => {
+  await open(Events)
+  await press('All time')
+  // A day of the list is headed so too.
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^Yesterday/ })))
+  vi.setSystemTime(new Date(2026, 4, 21, 0, 10))
+  await openRow()
+
+  const listed = { from: new Date(2026, 4, 19), to: new Date(2026, 4, 19, 23, 59, 59, 999) }
+  const [chart, people] = linksOf()
+  expect(chartOf(chart).timeRange).toEqual(listed)
+  expect(peopleOf(people).timeRange).toEqual(listed)
 })
 
 const row = (key: string) => within(screen.getByText(key).closest('tr') as HTMLElement)

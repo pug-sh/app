@@ -325,7 +325,14 @@ const EventExplorer = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, isCurrent, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
+  const {
+    rows: events,
+    isCurrent,
+    dates,
+    nextToken,
+    lastUpdated,
+    setAnswer,
+  } = useLastAnswer<ActivityEvent>('events', query)
   // How many of a sorted list's events show; Load more adds a page of them without asking again.
   const [shown, setShown] = useState(EVENT_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
@@ -399,7 +406,13 @@ const EventExplorer = () => {
           setShown(EVENT_PAGE_SIZE)
           // Only a fresh load restamps `updated`. "Load more" appends older rows below rows still fetched
           // at the original time, so bumping it there would overstate how current the list is.
-          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
+          setAnswer({
+            query,
+            dates: range && { from: range.from, to: range.to },
+            rows: resp.events,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (seq !== requestRef.current) return
@@ -493,7 +506,7 @@ const EventExplorer = () => {
     : eventListChartHref({
         entries: eventFilters.entries,
         propFilters,
-        range: timeRange,
+        range: dates ?? timeRange,
         includeBots,
         projectEvents,
         listed: isCurrent ? events : null,
@@ -678,7 +691,7 @@ const EventExplorer = () => {
                     event={event}
                     sortedField={sortedField}
                     now={now}
-                    range={timeRange}
+                    range={dates ?? timeRange}
                     includeBots={includeBots}
                   />
                 ))}

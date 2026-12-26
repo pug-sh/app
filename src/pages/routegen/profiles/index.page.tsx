@@ -32,7 +32,7 @@ import { SkeletonRows } from '@/components/skeleton-rows'
 import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { createEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -231,6 +231,7 @@ const SKELETON_BLOCKS = [
 
 const Profiles = () => {
   const project = useAtomValue(activeProjectAtom)
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const profilesRPC = useAtomValue(profilesRPCAtom)
@@ -266,7 +267,7 @@ const Profiles = () => {
   const eventKey =
     entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: range.label ?? range })
   const query = stringifyQueryKey({ projectId: project?.id, request, eventKey })
-  const { rows: profiles, about, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
+  const { rows: profiles, about, dates, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own page token: a filter or toggle change re-runs page one while
   // nextToken still holds the previous query's cursor, so retrying off nextToken would append page
@@ -405,7 +406,15 @@ const Profiles = () => {
         } else {
           // Only a fresh load restamps `updated`. "Load more" appends rows below ones still fetched at the
           // original time, so bumping it there would overstate how current the list is.
-          setAnswer({ query, about: eventKey, rows: response.profiles, nextToken, updated: new Date() })
+          const { from, to } = askedRangeRef.current
+          setAnswer({
+            query,
+            about: eventKey,
+            dates: { from, to },
+            rows: response.profiles,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (requestId !== latestProfilesRequestRef.current) return
@@ -595,8 +604,14 @@ const Profiles = () => {
             )}
           </div>
           <OnwardLink
-            // The chart counts every visitor, which isn't who a list about an event has.
-            href={entry ? undefined : peopleChartHref({ propFilters, projectEvents })}
+            href={peopleChartHref({
+              entry,
+              range: dates ?? range,
+              timeZone,
+              propFilters,
+              includeBots,
+              projectEvents,
+            })}
             onClick={() =>
               trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
             }

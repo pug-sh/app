@@ -10569,6 +10569,10 @@ msgstr "Com a entrada automática ativada, a pessoa volta no próximo login com 
 msgid "While it ran"
 msgstr "Enquanto durou"
 
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Quem já fez isso"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
