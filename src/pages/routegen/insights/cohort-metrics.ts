@@ -20,29 +20,22 @@ const COLUMNS: Partial<Record<Granularity, number[]>> = {
 export const cohortMetricsColumns = (granularity: Granularity, count: number) =>
   (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
 
-// What a sheet leaves the table, in px: A4 upright and Letter on its side, each the narrower of the two.
-const UPRIGHT = 712
-const ON_ITS_SIDE = 958
-
 /**
- * Those of its columns that fit on paper, the most telling first. `widths` has the px each of them takes, and `beside`
- * is what the columns before the values do.
+ * How wide a box has to be for each column to be printed: paper has no scrollbar, so a column needs room for itself and
+ * for those that say more. `widths` has what each of them takes, and `beside` is what the columns before the values do.
+ * Without the last one, which always stays: it counts all that came before it.
  */
-export const columnsOnPaper = (granularity: Granularity, widths: ReadonlyMap<number, number>, beside: number) => {
-  const fitting = (room: number) => {
-    const fit = new Set<number>()
-    let left = room - beside
-    for (const n of COLUMNS[granularity] ?? [0]) {
-      const width = widths.get(n)
-      if (width === undefined) continue
-      left -= width
-      // The first and the last stay, whatever a sheet cuts off.
-      if (left < 0 && fit.size > 1) break
-      fit.add(n)
-    }
-    return fit
+export const boxNeeded = (granularity: Granularity, widths: ReadonlyMap<number, number>, beside: number) => {
+  const last = Math.max(...widths.keys())
+  const needed = new Map<number, number>()
+  let box = beside + (widths.get(last) ?? 0)
+  for (const n of COLUMNS[granularity] ?? []) {
+    const width = widths.get(n)
+    if (n === last || width === undefined) continue
+    box += width
+    needed.set(n, box)
   }
-  return { upright: fitting(UPRIGHT), onItsSide: fitting(ON_ITS_SIDE) }
+  return needed
 }
 
 // Whole sentences, since a language can decline the limit in them.

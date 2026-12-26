@@ -199,62 +199,102 @@ describe('the table', () => {
   })
 
   describe('on paper, which has no scrollbar', () => {
-    // The heads of the columns left out of every sheet, and of those left out of an upright one, the same in each row.
-    const leftOut = () => {
-      const rows = screen.getAllByRole('row').map(row => [...row.children])
-      const having = (className: string) => {
-        const heads = rows.map(row =>
-          row.flatMap((cell, i) => (cell.classList.contains(className) ? rows[0][i].textContent : [])).join(' '),
-        )
-        return [...new Set(heads)]
-      }
-      return { always: having('print:hidden'), upright: having('print:@max-[56rem]:hidden') }
+    const RULE = /@container \((?:([\d.]+)rem<=)?width<([\d.]+)rem\){([^{]+){display:none}}/g
+    // What each row loses in a box this wide, by the rules that the tables come with.
+    const leftOut = (box: number) => {
+      const rules = [...document.querySelectorAll('style')].flatMap(({ textContent }) => [
+        ...(textContent ?? '').matchAll(RULE),
+      ])
+      const hidden = rules
+        .filter(([, from = '0', below]) => Number(from) * 16 <= box && box < Number(below) * 16)
+        .flatMap(([, , , cells]) => [...document.querySelectorAll(cells)])
+      return [...document.querySelectorAll('tr')].map(row =>
+        [...row.children].filter(cell => hidden.includes(cell)).map(cell => cell.textContent),
+      )
     }
+    const headsLeftOut = (box: number) => leftOut(box)[0].join(' ')
     const rising = (each: number, start = '2026-08-01') => {
       const values = Array.from({ length: 91 }, (_, n) => n * each)
       return answer(total(100, values), [day(start, 100, values)])
     }
+    // What the sheets leave the table: A4 upright, and Letter on its side.
+    const UPRIGHT = 712
+    const ON_ITS_SIDE = 958
 
     // "$900.00" takes more room than "$4.50".
     it.each([
-      [0.05, '+4', '+5 +6 +21 +45'],
-      [20, '+4 +5 +6', '+2 +21 +45'],
-    ])('leaves out what would be cut off, at %s a day', (each, always, upright) => {
+      [0.05, '+4 +5 +6 +21 +45', '+4'],
+      [20, '+2 +4 +5 +6 +21 +45', '+4 +5 +6'],
+    ])('leaves out what would be cut off, at %s a day', (each, upright, onItsSide) => {
       draw(rising(each))
-      expect(leftOut()).toEqual({ always: [always], upright: [upright] })
+      expect(headsLeftOut(UPRIGHT)).toBe(upright)
+      expect(headsLeftOut(ON_ITS_SIDE)).toBe(onItsSide)
+      expect(headsLeftOut(1200)).toBe('')
+    })
+
+    it('leaves out a whole column, and none of another table', () => {
+      render(
+        <>
+          {table(rising(20))}
+          {table(FIVE_DAYS)}
+        </>,
+      )
+      expect(leftOut(ON_ITS_SIDE).filter(row => row.length > 0)).toEqual([
+        ['+4', '+5', '+6'],
+        ['$80.00', '$100.00', '$120.00'],
+        ['$80.00', '$100.00', '$120.00'],
+      ])
     })
 
     // "27 mil" for 27K.
     it.each([
       ['en', ''],
       ['pt', '+4 +5'],
-    ])('goes by how %s shortens a number', (locale, always) => {
+    ])('goes by how %s shortens a number', (locale, onItsSide) => {
       i18n.loadAndActivate({ locale, messages: {} })
       onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
       draw(rising(300), { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
-      expect(leftOut().always).toEqual([always])
+      expect(headsLeftOut(ON_ITS_SIDE)).toBe(onItsSide)
     })
-
-    // How many are left out of an upright sheet.
-    const missing = (...shown: Parameters<typeof draw>) => {
-      const { unmount } = draw(...shown)
-      const { always, upright } = leftOut()
-      unmount()
-      return [...always, ...upright].join(' ').split(' ').length
-    }
 
     it('leaves a longer date its room', () => {
-      expect(missing(rising(20, '2025-08-01'))).toBe(missing(rising(20)) + 1)
+      const { unmount } = draw(rising(20))
+      const beside = leftOut(UPRIGHT)[0].length
+      unmount()
+      draw(rising(20, '2025-08-01'))
+      expect(leftOut(UPRIGHT)[0]).toHaveLength(beside + 1)
     })
 
-    it("leaves a split's longer names their room", () => {
+    it.each([
+      ['value', 'a plan for the whole team', 'plan'],
+      ['property', 'pro', 'subscription_plan_identifier'],
+    ])("leaves a split's longer %s its room", (_, value, property) => {
       const by = (plan: string) => {
         const { overall, series = [] } = rising(20)
         return { overall, currencyCodes: ['USD'], series: series.map(one => ({ ...one, breakdown: { plan } })) }
       }
-      const short = missing(by('pro'), { spec: asked(['plan']) })
-      expect(missing(by('a plan for the whole team'), { spec: asked(['plan']) })).toBe(short + 1)
-      expect(missing(by('pro'), { spec: asked(['subscription_plan_identifier']) })).toBe(short + 1)
+      const { unmount } = draw(by('pro'), { spec: asked(['plan']) })
+      const beside = leftOut(UPRIGHT)[0].length
+      unmount()
+      draw(by(value), { spec: asked([property]) })
+      expect(leftOut(UPRIGHT)[0]).toHaveLength(beside + 1)
+    })
+
+    // In a narrow tile the number of people stands under the name, and leaves its room to two more values.
+    it.each([
+      [518, '+2 +3 +4 +5 +6 +14 +21 +45 +60'],
+      [448, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60'],
+      [447, '+2 +3 +4 +5 +6 +14 +21 +45'],
+      [328, '+1 +2 +3 +4 +5 +6 +14 +21 +45 +60'],
+      [217, 'Start +1 +2 +3 +4 +5 +6 +7 +14 +21 +30 +45 +60'],
+    ])('fills a tile that is %i px wide', (box, heads) => {
+      draw(rising(0.05))
+      expect(headsLeftOut(box)).toBe(heads)
+    })
+
+    it('still says of a running day that it is not over yet', () => {
+      draw(answer(total(120, [1, 2]), [day('2026-12-25', 100, [1, 2]), day('2026-12-26', 20, [])]))
+      expect(leftOut(200)).toEqual([['Start'], ['$1.00'], ['$1.00'], []])
     })
   })
 

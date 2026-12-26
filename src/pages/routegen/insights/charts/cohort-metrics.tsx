@@ -17,11 +17,11 @@ import { formatCount, formatList, formatShare } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { cohortMetricsColumns, columnsOnPaper, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
+import { boxNeeded, cohortMetricsColumns, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
 import { cohortMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
-import { fmtDay, formatRowDay, formatTooltipDate, labelWidth } from './helpers'
+import { fmtDay, formatRowDay, formatTooltipDate, labelWidth, rootScale } from './helpers'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
 
@@ -107,28 +107,27 @@ const totalRow = (key: string, name: string, total: CohortMetricsRow | undefined
 
 const columnName = (n: number) => (n === 0 ? t`Start` : `+${n}`)
 
-// How wide the columns come out on paper, in px: their text by the browser's own ruler, and the padding around it. In a
-// table every digit is as wide as a 0, which also leaves few texts to measure.
+const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
+
+// How narrow the columns can get on paper, with 16 px to a rem: their text by the browser's own ruler, and the padding
+// around it. In a table every digit is as wide as a 0, which also leaves few texts to measure.
 const widest = (texts: string[]) =>
-  Math.max(0, ...Array.from(new Set(texts.map(text => text.replace(/\d/g, '0'))), labelWidth))
+  Math.max(0, ...Array.from(new Set(texts.map(text => text.replace(/\d/g, '0'))), labelWidth)) / rootScale()
 
 // In capitals, each with the space of tracking-wider after it.
-const headWidth = (head: string) => labelWidth(head.toUpperCase()) + 0.6 * head.length
+const headWidth = (head: string) => widest([head.toUpperCase()]) + 0.6 * head.length
 
 const valueWidth = (head: string, texts: string[]) => Math.max(headWidth(head) + 16, widest(texts) + 19)
 
-const widthBeside = (rows: Row[], properties: string[], peopleHead: string) => {
+const nameWidth = (rows: Row[], properties: string[]) => {
   // Cut at max-w-34, and a letter of a font for code is 0.6 of its size wide.
   const head = Math.min(136, 7.3 * Math.max(0, ...properties.map(({ length }) => length)))
   const values = widest(rows.flatMap(({ open, name }) => (open === undefined ? [] : name)))
   const others = widest(rows.flatMap(({ open, name }) => (open === undefined ? name : [])))
   // A value's name is cut there too, with its arrow, and the days below it are set in as far.
   const names = values > 0 ? 18 + Math.max(others, Math.min(118, values)) : others
-  const people = Math.max(headWidth(peopleHead), widest(rows.map(row => formatCount(row.people))))
-  return Math.max(112, head + 24, names + 24) + people + 25
+  return Math.max(head, names) + 24
 }
-
-const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
 
 const countedText = (counted: number, people: number) => {
   if (counted >= people) return plural(people, { one: 'From # person', other: 'From # people' })
@@ -353,7 +352,20 @@ export const CohortMetrics = ({
       ),
     ]),
   )
-  const { upright, onItsSide } = columnsOnPaper(granularity, widths, widthBeside(rows, properties, peopleHead))
+  // In a narrow box the number of people is under the name, and from @md on in a column of its own.
+  const names = nameWidth(rows, properties)
+  const under = widest(rows.map(row => peopleText(row.people))) + (split ? 18 : 0) + 24
+  const people = Math.max(headWidth(peopleHead), widest(rows.map(row => formatCount(row.people)))) + 25
+  const narrow = boxNeeded(granularity, widths, Math.max(104, names, under))
+  const wide = boxNeeded(granularity, widths, Math.max(112, names) + people)
+  // oxlint-disable lingui/no-unlocalized-strings -- CSS
+  const paperRules = [...wide].map(([n, needed]) => {
+    const place = columns.indexOf(n) + 3
+    const rule = `table[aria-labelledby="${titleId}"] tr>:nth-child(${place}):not([colspan]){display:none}`
+    const below = Math.min(28, (narrow.get(n) ?? 0) / 16)
+    return `@container (width<${below}rem){${rule}}@container (28rem<=width<${needed / 16}rem){${rule}}`
+  })
+  // oxlint-enable lingui/no-unlocalized-strings
   const drawn = (row: CohortMetricsRow | undefined) => columns.flatMap(n => row?.values[n] ?? [])
   const totals = series.map(value => value.overall)
   const days = series.flatMap(({ cohorts }) => cohorts)
@@ -370,11 +382,6 @@ export const CohortMetrics = ({
 
   const toggle = (key: string) =>
     setOpened(keys => (keys.includes(key) ? keys.filter(other => other !== key) : [...keys, key]))
-
-  const paperClass = (n: number) => {
-    if (upright.has(n)) return undefined
-    return onItsSide.has(n) ? 'print:@max-[56rem]:hidden' : 'print:hidden'
-  }
 
   // The number behind a colon, or a language would have to decline "times" by 1.1 and 2.6.
   const valueText = (value: number, total: boolean) => {
@@ -428,6 +435,7 @@ export const CohortMetrics = ({
       {mixed ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
       <PointedValues describe={describe}>
         <div className="min-w-min">
+          <style>{`@media print{${paperRules.join('')}}`}</style>
           <table aria-labelledby={titleId} className="w-full text-xs">
             <thead>
               <tr className="border-b border-border bg-muted/20 text-right tracking-wider text-muted-foreground uppercase">
@@ -457,7 +465,7 @@ export const CohortMetrics = ({
                   {peopleHead}
                 </th>
                 {columns.map(n => (
-                  <th key={n} className={cn('w-24 min-w-15 px-2 py-2 font-medium print:min-w-0', paperClass(n))}>
+                  <th key={n} className="w-24 min-w-15 px-2 py-2 font-medium print:min-w-0">
                     {columnName(n)}
                   </th>
                 ))}
@@ -498,7 +506,7 @@ export const CohortMetrics = ({
                     </td>
                   ) : (
                     columns.map((n, i) => (
-                      <td key={n} className={cn('p-px', paperClass(n))}>
+                      <td key={n} className="p-px">
                         {cells[at][i] !== undefined ? (
                           <div
                             data-row={at}
