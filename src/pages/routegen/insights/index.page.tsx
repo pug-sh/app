@@ -1,8 +1,9 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { BarChart3, CircleHelp, Clock, Loader2, TrendingUp } from 'lucide-react'
+import { BarChart3, CircleHelp, Clock, History, Loader2, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
@@ -18,6 +19,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
+  TrendSeriesSchema,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { insightsRPCAtom } from '@/api/rpc'
@@ -57,7 +59,9 @@ import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { compareBlockedReason } from '../dashboards/compare-query'
 import { buildInsightSpec } from '../dashboards/query'
+import { tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis } from './analysis'
@@ -88,7 +92,7 @@ import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
-import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
+import { drawnSpec, drawTrendComparison, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import {
   breakdownLabel,
@@ -105,6 +109,7 @@ import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
+import { usePriorPeriod } from './use-prior-period'
 import { buildUserFlowQuery, isUserFlowConfigValid, userFlowIncompleteReason, userFlowNodeProperty } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
 
@@ -172,6 +177,7 @@ const Insights = () => {
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
   const [viewMode, setViewMode] = useState<ViewMode>(kept?.viewMode ?? 'line')
+  const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
@@ -258,6 +264,7 @@ const Insights = () => {
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
+      comparePrior: isTrends && comparePrior,
       breakdowns,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       topK: isTopK ? topK : undefined,
@@ -273,6 +280,7 @@ const Insights = () => {
     insightType,
     granularity,
     timeRange,
+    comparePrior,
     breakdowns,
     isUserFlow,
     userFlowConfig,
@@ -383,6 +391,7 @@ const Insights = () => {
   }, [askedSpec])
 
   const queryKey = JSON.stringify({
+    project: project?.id,
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
     timeRange,
@@ -400,6 +409,19 @@ const Insights = () => {
   })
 
   const asks = !!project && !!timeRange && !limitReason && queryConfigured()
+  const request = useMemo(
+    () =>
+      create(QueryRequestSchema, {
+        granularity,
+        timeRange: toProtoTimeRange(
+          timeRange
+            ? { from: alignRangeStart(timeRange, granularity, reportingTimeZone), to: timeRange.to }
+            : undefined,
+        ),
+        spec: askedSpec,
+      }),
+    [askedSpec, granularity, timeRange, reportingTimeZone],
+  )
 
   // Remote query execution.
   const {
@@ -411,15 +433,6 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const request = create(QueryRequestSchema, {
-        granularity,
-        timeRange: toProtoTimeRange(
-          timeRange
-            ? { from: alignRangeStart(timeRange, granularity, reportingTimeZone), to: timeRange.to }
-            : undefined,
-        ),
-        spec,
-      })
       const resp = await insightsRPC.query(request, { headers, signal })
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
@@ -457,11 +470,6 @@ const Insights = () => {
     result.case !== 'retention' &&
     result.case !== 'userFlow' &&
     result.case !== 'topK'
-  let resultSeriesCount = 0
-  if (result.case === 'trends' || result.case === 'funnel' || result.case === 'retention') {
-    resultSeriesCount = result.value.series.length
-  }
-
   useEffect(() => {
     if (unknownResultCase) console.warn('Unrecognized insight result case:', result.case)
   }, [unknownResultCase, result.case])
@@ -489,13 +497,57 @@ const Insights = () => {
     [isTrends, formulas.formulas, validEntries],
   )
   const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
+  const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
+  // The page sends the raw events. A saved query also needs the formulas and which rows they hide.
+  const tileSpec = queryConfigured()
+    ? buildInsightSpec({
+        insightType,
+        validEntries,
+        formulas: formulas.formulas,
+        propFilters,
+        breakdowns,
+        userFlowConfig,
+        topK,
+        map,
+        includeCookieless,
+        includeBots,
+        breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+        conversionWindow: undefined,
+        savedGroups: undefined,
+      })
+    : undefined
+  const compareBlocked = compareBlockedReason(
+    tileViewModeFor(insightType, viewMode),
+    resultKey === queryKey ? noteChart : tileSpec,
+  )
+  const comparing = isTrends && comparePrior && !compareBlocked
+  const prior = usePriorPeriod(
+    comparing && asks && resultKey === queryKey ? request : undefined,
+    queried?.coveredRange,
+    timeRange,
+    reportingTimeZone,
+  )
+
+  // A count with no rows still means zero. If the prior window had data, draw that fall on the current window's axis.
+  const priorSeries = prior.trends?.series
+  const fillRange = queried?.fillRange
+  const chartSeries = useMemo(() => {
+    if (trendSeries.length > 0 || !priorSeries || !fillRange) return trendSeries
+    const time = timestampFromDate(fillRange.from)
+    return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>
+      create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }] }),
+    )
+  }, [trendSeries, priorSeries, fillRange])
+  let resultSeriesCount = 0
+  if (result.case === 'trends') resultSeriesCount = chartSeries.length
+  if (result.case === 'funnel' || result.case === 'retention') resultSeriesCount = result.value.series.length
   const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis
   const drawing = useMemo(
     () =>
       drawTrends(
-        trendSeries,
+        chartSeries,
         draw,
         resultGranularity,
         reportingTimeZone,
@@ -503,9 +555,22 @@ const Insights = () => {
         { rolling, runningTotal },
         queried?.coveredRange,
       ),
-    [trendSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
+    [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
   )
-  const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
+  const priorTrends = prior.trends
+  const comparison = useMemo(
+    () =>
+      priorTrends &&
+      drawTrendComparison(priorTrends, {
+        granularity: resultGranularity,
+        timeZone: reportingTimeZone,
+        draw,
+        bucketCount: drawing.chartData.length,
+        colors: drawing.colors,
+        analysis: { rolling, runningTotal },
+      }),
+    [priorTrends, resultGranularity, reportingTimeZone, draw, drawing, rolling, runningTotal],
+  )
 
   // Chart and table data shaping.
   const retentionSeriesList = useMemo(() => {
@@ -597,24 +662,6 @@ const Insights = () => {
   ])
 
   const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
-  // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
-  const tileSpec = () =>
-    buildInsightSpec({
-      insightType,
-      validEntries,
-      formulas: formulas.formulas,
-      propFilters,
-      breakdowns,
-      userFlowConfig,
-      topK,
-      map,
-      includeCookieless,
-      includeBots,
-      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
-      conversionWindow: undefined,
-      savedGroups: undefined,
-    })
-
   // Page render.
   if (!project) return <NoProject title={i18n._(SECTION_LABELS.insights)} icon={TrendingUp} />
 
@@ -635,10 +682,10 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {queryConfigured() ? (
+            {tileSpec ? (
               <AddToDashboardButton
                 title={chartTitle}
-                spec={tileSpec()}
+                spec={tileSpec}
                 limitReason={limitReason}
                 viewMode={viewMode}
                 visualization={isTrends ? visualization : undefined}
@@ -680,6 +727,19 @@ const Insights = () => {
                   options={viewModes()}
                   value={viewMode}
                   onChange={setViewMode}
+                />
+              )}
+              {isTrends && (
+                <OptionChip
+                  label={t`compare`}
+                  icon={History}
+                  options={[
+                    { label: t`Previous period`, value: 'prior' },
+                    { label: t`Off`, value: 'off' },
+                  ]}
+                  value={comparing ? 'prior' : 'off'}
+                  onChange={value => setComparePrior(value === 'prior')}
+                  isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
               {isTrends && viewMode !== 'pie' && (
@@ -813,7 +873,7 @@ const Insights = () => {
           object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
           box's width. */}
       <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
-        {loading && !pending && (
+        {((loading && !pending) || prior.loading) && (
           <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
         )}
         {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
@@ -849,6 +909,9 @@ const Insights = () => {
                 seriesAggregations={seriesAggregations}
                 seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
                 recorded={result.case === 'trends' ? drawing.recorded : undefined}
+                comparison={comparison}
+                comparisonEmpty={prior.empty}
+                comparisonFailed={prior.failed}
                 viewMode={viewMode}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}

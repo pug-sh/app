@@ -3075,6 +3075,7 @@ msgstr "Compacto (27 mil)"
 msgid "Company"
 msgstr "Empresa"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "comparar"
@@ -6879,6 +6880,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "El {did} de quienes hicieron esto volvió. De las personas similares, el {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "No"
@@ -7530,6 +7532,7 @@ msgstr "Hizo clic en “{name}”"
 msgid "Previous best"
 msgstr "Récord anterior"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Período anterior"

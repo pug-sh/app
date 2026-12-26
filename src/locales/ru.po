@@ -3075,6 +3075,7 @@ msgstr "Краткий (27 тыс.)"
 msgid "Company"
 msgstr "Компания"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "сравнение"
@@ -6879,6 +6880,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "Из тех, кто это сделал, вернулось {did}, а из похожих на них {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "Выкл."
@@ -7530,6 +7532,7 @@ msgstr "Нажата кнопка «{name}»"
 msgid "Previous best"
 msgstr "Прошлый рекорд"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Предыдущий период"
