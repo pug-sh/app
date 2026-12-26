@@ -79,7 +79,8 @@ const SingleFunnel = ({
   }
 
   return (
-    <div className={cn('relative', compact && 'h-full min-h-0')}>
+    // Its steps are placed in pixels.
+    <div className={cn('relative', compact && 'h-full min-h-0')} data-keeps-width>
       <div translate="no" className="contents">
         <VendoredFunnel
           className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}

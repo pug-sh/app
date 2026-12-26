@@ -45,6 +45,16 @@ describe('main', () => {
     expect(initAnalytics).toHaveBeenCalledOnce()
   })
 
+  // index.css scales the page by it, and the first print can come from the browser's own menu.
+  it('notes how wide a page with a chart is shown as a print starts', async () => {
+    await load()
+    document.body.insertAdjacentHTML('beforeend', '<main data-fits-paper><svg width="800" /></main>')
+    const page = document.querySelector('main') as HTMLElement
+    vi.spyOn(page, 'offsetWidth', 'get').mockReturnValue(1173)
+    window.dispatchEvent(new Event('beforeprint'))
+    expect(page.style.getPropertyValue('--shown-width')).toBe('1173px')
+  })
+
   it('draws nothing in English while another language is on its way', async () => {
     let arrive = () => {}
     loadLanguage.mockReturnValue(

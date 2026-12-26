@@ -346,6 +346,20 @@ html:has([data-slot="shared-dashboard"]) {
   scrollbar-gutter: stable;
 }
 
+/* The two widths a print is scaled by. Declared as lengths, both are in pixels when they are divided. Before version
+   136 Chrome took the bare numbers of two units, so 100cqw by 1173px was 100 by 1173, and a page came out tiny. */
+@property --shown-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --paper-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* The PDF a session page saves, and Cmd+P anywhere: the page panel as shown, edge to edge, in the theme's colours.
    Every portal (popovers, tooltips, hover cards, the mobile sidebar) is left off, and so are toasts, which sonner draws
    inside #root, fixed, so a printed one would land on every page. */
@@ -363,6 +377,18 @@ html:has([data-slot="shared-dashboard"]) {
   [data-sonner-toaster],
   body > :not(#root) {
     display: none !important;
+  }
+
+  /* A chart keeps the width it was drawn to on the screen, so the box around it is scaled to the paper as a whole,
+     never larger than shown. --shown-width is noted as a print starts (lib/print-width.ts), and without it nothing is
+     scaled. The tangent stands in for a division, which calc() has only since Chrome 140. */
+  :has(> [data-fits-paper]) {
+    container-type: inline-size;
+  }
+
+  [data-fits-paper] {
+    --paper-width: 100cqw;
+    zoom: min(1, tan(atan2(var(--paper-width), var(--shown-width))));
   }
 
   /* A note's number in the list under the charts (NotesPrint): first in the pill of those that cover the window, and
