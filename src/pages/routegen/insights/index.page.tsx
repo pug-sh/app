@@ -868,6 +868,7 @@ const Insights = () => {
                 retentionSeriesList={retentionSeriesList}
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}
+                coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
                 userFlowResult={userFlowResult}
                 userFlowProperty={userFlowNodeProperty(userFlowConfig)}

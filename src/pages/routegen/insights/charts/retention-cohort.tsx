@@ -4,17 +4,18 @@ import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import type { SeriesColor } from '@/lib/event-colors'
 import { formatCount, formatPercent } from '@/lib/intl'
-import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { cohortName } from '../helpers'
+import { buildRetentionRows, cohortName } from '../helpers'
 import { fmtInZone, formatTooltipDate, yearIn } from './helpers'
 
 type CohortRow = {
   label: string
+  narrowLabel: string
   size: number
-  values: number[]
+  cells: { time: Date; value: number }[]
 }
 
 const clampPercent = (value: number) => Math.max(0, Math.min(100, value))
@@ -66,20 +67,28 @@ export const RetentionCohort = ({
   granularity,
   timeZone,
   seriesColors,
+  coveredRange,
 }: {
   cohorts: RetentionCohortProto[]
   granularity: Granularity
   timeZone: string
   seriesColors: SeriesColor[]
+  // How far the answer reaches. An empty bucket up to there is 0%, and one past it is unknown.
+  coveredRange?: TimeRange
 }) => {
   if (cohorts.length === 0) return null
 
-  const columnCount = Math.max(...cohorts.map(c => c.points.length), 0)
-  const rows: CohortRow[] = cohorts.map((c, i) => ({
-    label: c.cohort || cohortName(i + 1),
-    size: Math.max(0, Math.round(c.cohortSize)),
-    values: c.points.map(p => clampPercent(Number(p.value) || 0)),
-  }))
+  const cells = buildRetentionRows(cohorts, granularity, timeZone, coveredRange)
+  const columnCount = Math.max(...cells.map(row => row.length), 0)
+  const rows: CohortRow[] = cohorts.map((c, i) => {
+    const name = c.cohort || cohortName(i + 1)
+    return {
+      label: formatCohortLabel(name, granularity, timeZone),
+      narrowLabel: formatCohortLabel(name, granularity, timeZone, true),
+      size: Math.max(0, Math.round(c.cohortSize)),
+      cells: cells[i].map(({ time, value }) => ({ time, value: clampPercent(value) })),
+    }
+  })
 
   return (
     <div className="mt-4 flex flex-col max-h-full">
@@ -136,10 +145,10 @@ export const RetentionCohort = ({
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: seriesColors[ri]?.dot }}
                     />
-                    <span>{formatCohortLabel(row.label, granularity, timeZone)}</span>
+                    <span>{row.label}</span>
                   </div>
                   <div className="hidden @max-2xl:block">
-                    <p>{formatCohortLabel(row.label, granularity, timeZone, true)}</p>
+                    <p>{row.narrowLabel}</p>
                     <p className="text-muted-foreground tabular-nums">
                       {plural(row.size, { one: '# person', other: '# people' })}
                     </p>
@@ -149,21 +158,19 @@ export const RetentionCohort = ({
                   {formatCount(row.size)}
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
-                  const value = row.values[ci]
-                  const hasValue = value !== undefined
-                  const cellDate = cohorts[ri]?.points[ci]?.time
-                  const cellDateParsed = cellDate ? tsToDate(cellDate) : null
-                  const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
+                  const cell = row.cells[ci]
                   const { label } = row
-                  const title = hasValue ? `${label} · ${dateLabel} · ${formatShare(value, 1)}` : t`${label} · N/A`
+                  const title = cell
+                    ? `${label} · ${formatTooltipDate(cell.time, granularity, timeZone)} · ${formatShare(cell.value, 1)}`
+                    : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
-                        style={hasValue ? heatStyle(value) : EMPTY_CELL_STYLE}
+                        style={cell ? heatStyle(cell.value) : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {hasValue ? formatShare(value) : '–'}
+                        {cell ? formatShare(cell.value) : '–'}
                       </div>
                     </td>
                   )

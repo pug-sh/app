@@ -3,12 +3,14 @@ import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import {
   AggregationType,
+  type DataPoint,
   type FunnelSeries,
   type Granularity,
   type InsightQuerySpec,
   InsightType,
   type QueryRequest,
   type QueryResponse,
+  type RetentionCohort,
   SessionMetric,
   TopKQuery_Dimension,
   type TrendSeries,
@@ -387,6 +389,15 @@ const fillBucketGrid = (instants: number[], granularity: Granularity, timeZone: 
   return grid
 }
 
+const valuesByTime = (points: readonly DataPoint[]) => {
+  const byInstant = new Map<number, number>()
+  for (const point of points) {
+    const date = tsToDate(point.time)
+    if (date) byInstant.set(date.getTime(), Number(point.value) || 0)
+  }
+  return byInstant
+}
+
 // Trends drop empty buckets, and the vendored chart sizes bars by row count but places them by time, so a gapped
 // axis overlaps them: rebuild a continuous grid, out to the queried range (up to now) when given one.
 // `empty` is what a series reads in a bucket it has no point for.
@@ -399,15 +410,7 @@ export const buildChartData = (
 ): ChartPoint[] => {
   if (trendSeries.length === 0) return []
 
-  const valuesByInstant = trendSeries.map(series => {
-    const byInstant = new Map<number, number>()
-    for (const point of series.points) {
-      const date = tsToDate(point.time)
-      if (date) byInstant.set(date.getTime(), Number(point.value) || 0)
-    }
-    return byInstant
-  })
-
+  const valuesByInstant = trendSeries.map(series => valuesByTime(series.points))
   const instants = [...new Set(valuesByInstant.flatMap(byInstant => [...byInstant.keys()]))].sort((a, b) => a - b)
   if (instants.length === 0) return []
 
@@ -423,6 +426,29 @@ export const buildChartData = (
     date: new Date(ms),
     values: valuesByInstant.map((byInstant, index) => byInstant.get(ms) ?? empty(index)),
   }))
+}
+
+// Retention drops the buckets nobody came back in, so a point's place among the others doesn't say how long after its
+// cohort it is. Each cohort gets one cell for every bucket from its own on, as far as the answer and the clock reach.
+export const buildRetentionRows = (
+  cohorts: readonly RetentionCohort[],
+  granularity: Granularity,
+  timeZone: string,
+  covered?: TimeRange,
+) => {
+  const starts = cohorts.map(({ cohort }) => Date.parse(cohort))
+  const shares = cohorts.map(({ points }) => valuesByTime(points))
+  const instants = new Set([...starts, ...shares.flatMap(byInstant => [...byInstant.keys()])])
+  const end = covered ? Math.min(covered.to.getTime(), Date.now()) : Number.NEGATIVE_INFINITY
+  const grid = fillBucketGrid(
+    [...instants].filter(Number.isFinite).sort((a, b) => a - b),
+    granularity,
+    timeZone,
+    end,
+  )
+  return starts.map((start, i) =>
+    grid.filter(ms => ms >= start).map(ms => ({ time: new Date(ms), value: shares[i].get(ms) ?? 0 })),
+  )
 }
 
 // Lay a comparison window's points over the current one's buckets, so both shapes read against one

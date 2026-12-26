@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -24,7 +25,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 400 }),
 }))
 
-// content.tsx reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport,
+// content.tsx reads activeProjectTimezoneAtom, which pulls in workspace.atoms, api/rpc and transport,
 // and that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom; the
 // stubs exist only to keep transport out of the graph.
 vi.mock('@/api/rpc', async () => {
@@ -523,6 +524,51 @@ describe('InsightsContent completed but empty', () => {
     const { container } = render(<InsightsContent {...map} emptyQualifier="dashboard" />)
     expect(shows(container, 'No location data in this period under the dashboard filters')).toBe(true)
   })
+})
+
+// Safari's first cohort is two days after Chrome's, and nobody of it came back on the day after.
+it("counts the days of each group's retention from its own cohorts", () => {
+  const day = (date: number) => new Date(Date.UTC(2026, 10, date))
+  const group = (start: number, shares: [number, number][]) =>
+    create(RetentionSeriesSchema, {
+      cohorts: [
+        {
+          cohort: day(start).toISOString(),
+          cohortSize: 20,
+          points: shares.map(([date, value]) => ({ time: timestampFromDate(day(date)), value })),
+        },
+      ],
+    })
+  const groups = [
+    group(9, [
+      [9, 100],
+      [10, 50],
+    ]),
+    group(11, [
+      [11, 100],
+      [13, 5],
+    ]),
+  ]
+  const { container } = render(
+    <InsightsContent
+      {...base}
+      isTrends={false}
+      isRetention
+      resultCase="retention"
+      breakdowns={['$browser']}
+      retentionSeriesList={groups}
+      retentionLabels={['Chrome', 'Safari']}
+      chartData={[]}
+      granularity={Granularity.DAY}
+      timeZone="UTC"
+      coveredRange={{ from: day(9), to: day(15) }}
+    />,
+  )
+  const rows = [...container.querySelectorAll('tbody tr')]
+  expect(rows.map(row => [...row.querySelectorAll('[title]')].map(cell => cell.textContent))).toEqual([
+    ['100%', '50%', '0%', '0%', '0%', '0%'],
+    ['100%', '0%', '5%', '0%'],
+  ])
 })
 
 // The Insights page passes no zone, so the content reads it off the active project.

@@ -6,7 +6,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  QueryResponseSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PerEntry } from '@/lib/page-entry'
 import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
@@ -72,12 +77,12 @@ const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
 
 const axisDays = () => screen.queryAllByText(/^[A-Z][a-z]{2} \d{1,2}$/).map(el => el.textContent ?? '')
 
-const open = (entry: object) => {
+const open = (entry: object, search = '') => {
   const ef = encodeURIComponent(JSON.stringify([{ filters: [], ...entry }]))
   window.history.replaceState(
     null,
     '',
-    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}`,
+    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}${search}`,
   )
   return render(<Insights />, { wrapper: PerEntry })
 }
@@ -139,6 +144,19 @@ it('keeps an average to the days that hold data', async () => {
 
   await waitFor(() => expect(axisDays()).toContain('Jan 4'))
   expect(axisDays()).toEqual(['Jan 4', 'Jan 5'])
+})
+
+// Nobody came back, so the answer has the cohort's own day alone.
+it('draws a retention table out to the range it answers', async () => {
+  const points = [{ time: timestampFromDate(jan(4)), value: 100 }]
+  const cohorts = [{ cohort: jan(4).toISOString(), cohortSize: 20, points }]
+  query.mockResolvedValue(
+    create(QueryResponseSchema, { result: { case: 'retention', value: { series: [{ cohorts }] } } }),
+  )
+  open({ kind: 'signup' }, `&it=${InsightType.RETENTION}`)
+
+  await screen.findByText('Start')
+  expect(screen.queryAllByText(/^\+\d+$/).map(head => head.textContent)).toEqual(['+1', '+2', '+3'])
 })
 
 it('reads the notes of the window it charts', async () => {

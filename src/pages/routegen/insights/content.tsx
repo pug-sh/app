@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
+import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
@@ -130,6 +131,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList,
   retentionLabels,
   retentionCohorts,
+  coveredRange,
   funnelSeriesData,
   userFlowResult,
   userFlowProperty,
@@ -193,6 +195,8 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList: RetentionSeries[]
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
+  // The range the answer covers. A retention table is drawn out to its end.
+  coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
   userFlowResult?: UserFlowResult
   userFlowProperty?: string
@@ -602,6 +606,7 @@ export const InsightsContent = memo(function InsightsContent({
                   granularity={granularity}
                   timeZone={timeZone}
                   seriesColors={cohortColors}
+                  coveredRange={coveredRange}
                 />
               </div>
             )
@@ -617,6 +622,7 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         seriesColors={seriesColors}
+        coveredRange={coveredRange}
       />
     )
   }

@@ -12,13 +12,14 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionResultSchema,
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
 
-// The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport, and
+// The tile reads activeProjectTimezoneAtom, which pulls in workspace.atoms, api/rpc and transport, and
 // that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -172,6 +173,26 @@ it.each([
     </Provider>,
   )
   expect(container.textContent).toBe('Loading')
+})
+
+// Nobody came back, so the answer has the cohort's own hour alone.
+it('draws a retention grid out to the range it covers', () => {
+  const points = [{ time: timestampFromDate(at(2)), value: 100 }]
+  const series = [{ cohorts: [{ cohort: at(2).toISOString(), cohortSize: 20, points }] }]
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.TABLE}
+        spec={create(InsightQuerySpecSchema, { insightType: InsightType.RETENTION })}
+        result={{ case: 'retention', value: create(RetentionResultSchema, { series }) }}
+        granularity={Granularity.HOUR}
+        timeZone="UTC"
+        coveredRange={{ from: at(0), to: at(5) }}
+        compact
+      />
+    </Provider>,
+  )
+  expect([...container.querySelectorAll('td [title]')].map(cell => cell.textContent)).toEqual(['100%', '0%', '0%'])
 })
 
 // Two Asia/Kolkata days at IST midnight (18:30 UTC the day before), as the server buckets them.

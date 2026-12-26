@@ -345,6 +345,7 @@ export const InsightTileView = ({
         retentionSeriesList={retentionSeriesList}
         retentionLabels={retentionLabels}
         retentionCohorts={retentionCohorts}
+        coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
         userFlowResult={userFlowResult}
         userFlowProperty={spec?.userFlow?.nodeProperty}
