@@ -13,7 +13,7 @@ import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { autoGranularity, MAX_SUPPORTED_RANGE_MS, rangeDurationMs } from '@/lib/granularity'
 import { namesOnePerson } from '@/lib/identity-traits'
 import { chartHref, listTarget } from '@/lib/insights-link'
-import { listedEvent } from '@/lib/listed-event'
+import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation } from '@/pages/routegen/insights/constants'
@@ -161,10 +161,12 @@ export const eventChartHref = (event: ListedEvent, page: Page) => {
 
 /**
  * Profiles, with everybody who did what a listed event's chart counts, over the same dates. None for crawlers, who
- * aren't people.
+ * aren't people, and none for a page view, a click or a screen view that doesn't say which one it was: that would list
+ * everybody who viewed or clicked anything.
  */
 export const whoDidLink = (event: ListedEvent, page: Page) => {
-  const asked = event.kind === CRAWLER_REQUEST_EVENT ? undefined : askedAbout(event, page)
+  if (event.kind === CRAWLER_REQUEST_EVENT || !saysWhich(event)) return undefined
+  const asked = askedAbout(event, page)
   if (!asked) return undefined
   const state = { eventFilters: [asked.entry], propFilters: [], timeRange: asked.window }
   return listTarget('/profiles', state, asked.showBots)

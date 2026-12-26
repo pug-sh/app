@@ -308,6 +308,19 @@ describe('whoDidLink', () => {
     expect(whoDidLink(MAY_10, { range: MAY })?.includeBots).toBe(false)
   })
 
+  // It would list everybody who viewed or clicked anything. The chart counts all of them too, and says so.
+  it.each([
+    ['page view without its page', { kind: 'page_view' }],
+    ['click without its text', { kind: 'click' }],
+    ['screen view without its name', { kind: 'screen_view' }],
+    ['click on a button that has an email address', { kind: 'click', customProperties: { text: 'ada@example.com' } }],
+  ])('is missing for a %s, though its chart is there', (_name, sent) => {
+    const event = { ...MAY_10, ...sent }
+    const page = { range: MAY, includeBots: false }
+    expect(whoDidLink(event, page)).toBeUndefined()
+    expect(eventChartHref(event, page)).toBeTruthy()
+  })
+
   it('is missing for the requests of crawlers, who are never people', () => {
     expect(whoDidLink(eventAt(NOW, CRAWLER_REQUEST_EVENT), { range: MAY, includeBots: true })).toBeUndefined()
   })
