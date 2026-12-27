@@ -47,7 +47,7 @@ import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { TileLinkItems } from './tile-links'
-import { isKpiTile, tileDrawsNotes } from './tile-settings'
+import { isKpiTile, isUnreadableTile, tileDrawsNotes } from './tile-settings'
 import { unsavableTile } from './upsert-dashboard'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
@@ -160,6 +160,17 @@ export const DashboardMarkdownTile = ({ tile, editing, onPatch }: TileContentPro
     </TileShell>
   )
 }
+
+export const DashboardUnreadableTile = ({ tile, editing, onPatch }: TileContentProps) => (
+  <TileShell tile={tile} editing={editing} onPatch={onPatch}>
+    {/* Centered by its margins, so that a tile too small for it scrolls from the first line on. */}
+    <div className="flex h-full overflow-auto text-muted-foreground">
+      <p className="m-auto max-w-sm text-center text-sm wrap-anywhere">
+        <Trans>This chart can't be shown right now. It's still saved.</Trans>
+      </p>
+    </div>
+  </TileShell>
+)
 
 // A link to a note opens it on the first chart to read it, wherever that is, and its numbers need that chart's answer.
 const opensNote = () => readNoteParam(window.location.search) !== undefined
@@ -338,6 +349,7 @@ export const DashboardTileBody = ({
   const chartRef = useRef<HTMLDivElement>(null)
   const insight = tile.content.case === 'insight'
   const canShare = !editing && insight
+  const canDuplicate = !!editing && !!onDuplicate && !isUnreadableTile(tile)
 
   // This tile's own Refreshes, on top of the board's, and the range and buckets the last one moved it to while the
   // board's stand.
@@ -360,26 +372,29 @@ export const DashboardTileBody = ({
   const canRefresh = !editing && insight && !!storedAnswers
 
   // The demo's viewer can edit, but never saves.
-  const canCopy = useAtomValue(canAtom)('update', 'dashboard') && !!editing && !!onDuplicate
+  const canCopy = useAtomValue(canAtom)('update', 'dashboard') && canDuplicate
   const [menuOpen, setMenuOpen] = useState(false)
-  const [copying, setCopying] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const copying = copyOpen && canCopy
   const handleCopy = () => {
     const unsavable = unsavableTile({ tiles: [tile] })
     if (unsavable) {
       toast.error(unsavable.error)
       return
     }
-    setCopying(true)
+    setCopyOpen(true)
   }
 
   const notes = tileDrawsNotes(tile)
-  const menu = editing ? !!onDuplicate || !!onRemove : insight || !!onEdit
+  const menu = editing ? canDuplicate || !!onRemove : insight || !!onEdit
 
   return (
     <div className="group @container relative h-full min-h-0">
       <div className="h-full min-h-0">
         {tile.content.case === 'markdown' ? (
           <DashboardMarkdownTile tile={tile} editing={editing} onPatch={onPatch} />
+        ) : isUnreadableTile(tile) ? (
+          <DashboardUnreadableTile tile={tile} editing={editing} onPatch={onPatch} />
         ) : (
           <DashboardInsightTile
             tile={tile}
@@ -421,7 +436,7 @@ export const DashboardTileBody = ({
           open={menuOpen}
           onOpenChange={open => {
             setMenuOpen(open)
-            if (open) setCopying(false)
+            if (open) setCopyOpen(false)
           }}
         >
           <DropdownMenuTrigger
@@ -456,7 +471,7 @@ export const DashboardTileBody = ({
               </div>
             ) : (
               <>
-                {editing && onDuplicate ? (
+                {canDuplicate ? (
                   <DropdownMenuItem onClick={() => onDuplicate(tile)}>
                     <Copy className="size-4" />
                     <Trans>Duplicate</Trans>

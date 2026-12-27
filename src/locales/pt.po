@@ -1770,6 +1770,10 @@ msgstr "Um gráfico pode ter no máximo {max} grupos de filtros"
 msgid "A chart can have at most {max} filters"
 msgstr "Um gráfico pode ter no máximo {max} filtros"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "A chart you edited can't be shown right now. Your edits are kept."
+msgstr "Um gráfico que você editou não pode ser exibido agora. Suas alterações estão guardadas."
+
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "Uma versão escura precisa de um fundo escuro"
@@ -8521,6 +8525,10 @@ msgstr "Retomar mesmo assim"
 msgid "Resumed"
 msgstr "Assinatura retomada"
 
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "Resuming drops your edits to charts that can't be shown right now."
+msgstr "Ao retomar, você perde suas alterações nos gráficos que não podem ser exibidos agora."
+
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
@@ -9590,6 +9598,10 @@ msgid "started {ago}"
 msgstr "iniciadas {ago}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "started {ago}."
+msgstr "iniciadas {ago}."
+
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}. Saving your edits replaces that change."
 msgstr "({ago}). Salvar suas alterações substitui essa mudança."
 
@@ -10267,6 +10279,10 @@ msgstr "Os números não dizem se foi isso que levou as pessoas a esse resultado
 msgid "This cannot be undone."
 msgstr "Isso não pode ser desfeito."
 
+#: src/pages/routegen/dashboards/tiles.tsx
+msgid "This chart can't be shown right now. It's still saved."
+msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Este pagamento não é desta organização."
@@ -10274,6 +10290,10 @@ msgstr "Este pagamento não é desta organização."
 #: src/pages/routegen/settings/billing/checkout.ts
 msgid "This checkout link expired"
 msgstr "Este link de pagamento expirou"
+
+#: src/pages/routegen/dashboards/dashboard.atoms.ts
+msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
+msgstr "Este painel não pode ser duplicado agora, porque o bloco “{name}” não pode ser exibido."
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."
