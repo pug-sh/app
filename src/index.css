@@ -386,6 +386,16 @@ html:has([data-slot="shared-dashboard"]) {
     body {
       width: 100.5%;
     }
+
+    /* A dashboard's tiles are moved to their places. Those that land on a later page would lie under its ground, or be
+       cut off by a box around them. */
+    .react-grid-layout {
+      z-index: 1;
+    }
+
+    :has(.react-grid-layout) {
+      overflow: visible;
+    }
   }
 
   /* A box that the paper has no room for is scaled to it as a whole, never larger than shown: a page with a chart,
