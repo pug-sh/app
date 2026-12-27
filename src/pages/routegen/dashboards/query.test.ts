@@ -1,24 +1,36 @@
-import { create } from '@bufbuild/protobuf'
+import { create, isFieldSet } from '@bufbuild/protobuf'
 import { DurationSchema } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
+import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   type DashboardTile,
   DashboardTileSchema,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  InsightQuerySpecSchema,
+  InsightType,
+  RetentionJoin,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
+import { validator } from '@/network/validator'
+import { asks } from '@/test/insights-address'
+import { DAY_RANGES, FIRST_TIME_EVER, ON_OR_AFTER, RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
+import { parseSpecRetention } from '../insights/retention-options'
 import { DEFAULT_USER_FLOW_CONFIG } from '../insights/user-flow'
 import { buildInsightSpec, getInsightEditorDefaults } from './query'
 
 const build = (insightType: InsightType, includeCookieless: boolean, includeBots = false, kind = 'page_view') =>
   buildInsightSpec({
     insightType,
-    validEntries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
+    entries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
     formulas: [],
     propFilters: [],
     breakdowns: [],
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+    retention: parseSpecRetention(),
     includeCookieless,
     includeBots,
     breakdownLimit: 0,
@@ -69,11 +81,12 @@ describe('buildInsightSpec conversion window', () => {
     const spec = (insightType: InsightType) =>
       buildInsightSpec({
         insightType,
-        validEntries: [createEntry('signup'), createEntry('purchase')],
+        entries: [createEntry('signup'), createEntry('purchase')],
         formulas: [],
         propFilters: [],
         breakdowns: [],
         userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+        retention: parseSpecRetention(),
         includeCookieless: false,
         includeBots: false,
         breakdownLimit: 0,
@@ -124,11 +137,12 @@ describe('buildInsightSpec formulas', () => {
   const spec = (insightType: InsightType, ...expressions: string[]) =>
     buildInsightSpec({
       insightType,
-      validEntries: [createEntry('visit', { hidden: true }), createEntry('signup', { hidden: true })],
+      entries: [createEntry('visit', { hidden: true }), createEntry('signup', { hidden: true })],
       formulas: expressions.map(expression => ({ expression, name: '' })),
       propFilters: [],
       breakdowns: [],
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      retention: parseSpecRetention(),
       includeCookieless: false,
       includeBots: false,
       breakdownLimit: 0,
@@ -144,5 +158,122 @@ describe('buildInsightSpec formulas', () => {
     expect(hidden(spec(InsightType.TRENDS, ' '))).toEqual([false, false])
     expect(spec(InsightType.FUNNEL, 'B / A').formulas).toEqual([])
     expect(hidden(spec(InsightType.FUNNEL, 'B / A'))).toEqual([false, false])
+  })
+})
+
+describe('buildInsightSpec retention', () => {
+  const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+  const purchase = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const build = (retentionMeasure?: RetentionMeasure, [first, second] = ['signup', 'purchase']) =>
+    buildInsightSpec({
+      insightType: InsightType.RETENTION,
+      entries: [createEntry(first), createEntry(second, { ...purchase, retentionMeasure })],
+      formulas: [{ expression: 'B / A', name: '' }],
+      propFilters: [],
+      breakdowns: ['plan'],
+      userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      retention: parseSpecRetention(),
+      includeCookieless: false,
+      includeBots: false,
+      breakdownLimit: 0,
+      conversionWindow: create(DurationSchema, { seconds: 3600n }),
+      savedGroups: undefined,
+    })
+  const built = build(PER_PERSON)
+  const openedOn = (spec: typeof built) =>
+    getInsightEditorDefaults(create(DashboardTileSchema, { content: { case: 'insight', value: { spec } } }))
+
+  it('counts the first event and adds up the second, as the server asks', () => {
+    expect(built.events.map(entry => [entry.event?.kind, entry.aggregation, entry.aggregationProperty])).toEqual([
+      ['signup', AggregationType.TOTAL, ''],
+      ['purchase', AggregationType.SUM, 'amount'],
+    ])
+    expect(built.breakdowns.map(({ property }) => property)).toEqual(['plan'])
+    expect(validator.validate(InsightQuerySpecSchema, built).kind).toBe('valid')
+  })
+
+  // A kind the editor doesn't know opens as a trend, and the next edit saves it as one.
+  it('opens in the editor as it was saved', () => {
+    const { insightType, eventEntries, breakdowns } = openedOn(built)
+    expect(insightType).toBe(InsightType.RETENTION)
+    expect(eventEntries.map(entry => [entry.kind, entry.aggregation, entry.aggregationProperty])).toEqual([
+      ['signup', AggregationType.TOTAL, ''],
+      ['purchase', AggregationType.SUM, 'amount'],
+    ])
+    expect(breakdowns).toEqual(['plan'])
+  })
+
+  // Written alone, the other row couldn't say whether it comes first or second.
+  it.each([
+    ['', 'purchase'],
+    ['signup', ''],
+    ['', ''],
+  ])('opens a draft as it was left, with “%s”, then “%s”', (...kinds) => {
+    const { eventEntries } = openedOn(build(PER_PERSON, kinds))
+    expect(eventEntries.map(({ kind, retentionMeasure }) => [kind, retentionMeasure])).toEqual([
+      [kinds[0], undefined],
+      [kinds[1], PER_PERSON],
+    ])
+  })
+
+  it('leaves a row without an event out of who came back', () => {
+    expect(build(undefined, ['signup', '']).events.map(({ event }) => event?.kind)).toEqual(['signup'])
+  })
+
+  it('keeps how the second event is added up, and opens with that', () => {
+    for (const measure of [PER_PERSON, PER_CONVERTED_PERSON, IN_TOTAL]) {
+      const spec = build(measure)
+      expect(spec.retentionMeasure).toBe(measure)
+      expect(validator.validate(InsightQuerySpecSchema, spec).kind).toBe('valid')
+      expect(openedOn(spec).eventEntries.map(entry => entry.retentionMeasure)).toEqual([undefined, measure])
+    }
+  })
+
+  it('keeps who came back then or later, with one event as with two', () => {
+    for (const events of [ON_OR_AFTER.spec.events, ON_OR_AFTER.spec.events.slice(0, 1)]) {
+      const saved = create(InsightQuerySpecSchema, {
+        ...ON_OR_AFTER.spec,
+        events,
+        filterGroupsOperator: LogicalOperator.AND,
+      })
+      expect(validator.validate(InsightQuerySpecSchema, saved).kind).toBe('valid')
+      const { eventEntries, ...state } = openedOn(saved)
+      expect(asks(buildInsightSpec({ ...state, entries: eventEntries }))).toEqual(asks(saved))
+    }
+  })
+
+  it.each([
+    ['that people start the first time ever', FIRST_TIME_EVER],
+    ['24-hour days', ROLLING_DAYS],
+    ['ranges of days', DAY_RANGES],
+  ])('keeps %s, for who came back', (_, { spec }) => {
+    const saved = create(InsightQuerySpecSchema, { ...spec, filterGroupsOperator: LogicalOperator.AND })
+    expect(validator.validate(InsightQuerySpecSchema, saved).kind).toBe('valid')
+    const { eventEntries, ...state } = openedOn(saved)
+    expect(asks(buildInsightSpec({ ...state, entries: eventEntries }))).toEqual(asks(saved))
+  })
+
+  // Saved without the spend, the next edit would leave a tile that the server refuses.
+  it('keeps the ad spend, and opens with it', () => {
+    const saved = create(InsightQuerySpecSchema, {
+      ...RETURN_BY_CAMPAIGN.spec,
+      filterGroupsOperator: LogicalOperator.AND,
+      breakdownLimit: 25,
+      retentionJoin: RetentionJoin.FIRST_EVER,
+    })
+    expect(validator.validate(InsightQuerySpecSchema, saved).kind).toBe('valid')
+    const { eventEntries, ...state } = openedOn(saved)
+    expect(asks(buildInsightSpec({ ...state, entries: eventEntries }))).toEqual(asks(saved))
+  })
+
+  // As it did before it could add up, so that an edit of such a tile changes nothing else in it.
+  it('counts both events and leaves the measure out, for who came back', () => {
+    const cameBack = build()
+    expect(cameBack.events.map(entry => [entry.aggregation, entry.aggregationProperty])).toEqual([
+      [AggregationType.TOTAL, ''],
+      [AggregationType.TOTAL, ''],
+    ])
+    expect(isFieldSet(cameBack, InsightQuerySpecSchema.field.retentionMeasure)).toBe(false)
+    expect(openedOn(cameBack).eventEntries.map(entry => entry.retentionMeasure)).toEqual([undefined, undefined])
   })
 })

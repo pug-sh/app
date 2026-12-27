@@ -1,9 +1,9 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
@@ -12,7 +12,10 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  type QueryResponse,
   QueryResponseSchema,
+  RetentionMeasure,
+  RetentionResultSchema,
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
@@ -92,13 +95,23 @@ it('re-colours its series when switching between two dark themes', () => {
   expect(container.innerHTML).toContain(ember)
 })
 
-it("passes the caller's empty-state condition through to an empty result", () => {
+it.each<[MessageInitShape<typeof InsightQuerySpecSchema>, QueryResponse['result']]>([
+  [{ insightType: InsightType.TRENDS }, { case: 'trends', value: create(TrendsResultSchema) }],
+  [
+    {
+      insightType: InsightType.RETENTION,
+      retentionMeasure: RetentionMeasure.PER_PERSON,
+      events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }],
+    },
+    { case: 'retention', value: create(RetentionResultSchema, { overall: {} }) },
+  ],
+])("passes the caller's empty-state condition through to an empty result", (spec, result) => {
   const { container } = render(
     <Provider store={createStore()}>
       <InsightTileView
         viewMode={DashboardTileViewMode.LINE}
-        spec={create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS })}
-        result={{ case: 'trends', value: create(TrendsResultSchema) }}
+        spec={create(InsightQuerySpecSchema, spec)}
+        result={result}
         granularity={Granularity.DAY}
         emptyQualifier="dashboard"
       />
@@ -217,6 +230,45 @@ it.each([
     </Provider>,
   )
   expect(container.textContent).toBe('Loading')
+})
+
+describe('a retention that adds up', () => {
+  const signUp = { event: { kind: 'signup' } }
+  const amount = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
+  const cohorts = [{ cohort: at(0).toISOString(), cohortSize: 100, values: [1, 2.5] }]
+  const spent = create(RetentionResultSchema, {
+    overall: everyone,
+    series: [{ overall: everyone, cohorts }],
+    currencyCodes: ['EUR', 'USD'],
+  })
+
+  // An assistant can store any view beside any kind.
+  it.each([
+    ['its own', DashboardTileViewMode.TABLE],
+    ["a number's", DashboardTileViewMode.KPI],
+    ["a trend's", DashboardTileViewMode.LINE],
+  ])('is its table in %s view, with nothing to press and without the lines that are always true', (_, viewMode) => {
+    render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={create(DashboardTileSchema, { viewMode })}
+          spec={create(InsightQuerySpecSchema, {
+            insightType: InsightType.RETENTION,
+            retentionMeasure: RetentionMeasure.PER_PERSON,
+            events: [signUp, amount],
+          })}
+          result={{ case: 'retention', value: spent }}
+          granularity={Granularity.DAY}
+          compact
+        />
+      </Provider>,
+    )
+    expect(screen.getByRole('table', { name: 'Sum of amount per person' })).toBeTruthy()
+    expect(screen.getAllByText('2.50').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText(/count too/)).toBeNull()
+  })
 })
 
 // Two Asia/Kolkata days at IST midnight (18:30 UTC the day before), as the server buckets them.

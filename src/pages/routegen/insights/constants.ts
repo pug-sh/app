@@ -1,6 +1,11 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
 import { chartEventLimit, formatLimit, limitReason } from '@/lib/query-limits'
 
@@ -29,6 +34,34 @@ const AGGREGATIONS = [
 ] as const
 
 export const aggregations = () => translated(AGGREGATIONS)
+
+export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?: RetentionMeasure }
+
+const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL, RETURN_ON_SPEND, CAME_BACK_ON_OR_AFTER } = RetentionMeasure
+
+/** The measures that add the second event up, which its row keeps. */
+export const ADDED_UP: ReadonlySet<unknown> = new Set([PER_PERSON, PER_CONVERTED_PERSON, TOTAL, RETURN_ON_SPEND])
+
+// What Retention can say of its second event. Where it adds one up, the server takes no other aggregation.
+const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor })[] = [
+  { label: msg`Came back`, aggregation: AggregationType.TOTAL },
+  { label: msg`Came back on or after`, aggregation: AggregationType.TOTAL, retentionMeasure: CAME_BACK_ON_OR_AFTER },
+  { label: msg`Sum per person`, aggregation: AggregationType.SUM, retentionMeasure: PER_PERSON },
+  { label: msg`Sum per person who did it`, aggregation: AggregationType.SUM, retentionMeasure: PER_CONVERTED_PERSON },
+  { label: msg`Sum divided by another event`, aggregation: AggregationType.SUM, retentionMeasure: RETURN_ON_SPEND },
+  { label: msg`Times per person`, aggregation: AggregationType.TOTAL, retentionMeasure: PER_PERSON },
+  {
+    label: msg`Times per person who did it`,
+    aggregation: AggregationType.TOTAL,
+    retentionMeasure: PER_CONVERTED_PERSON,
+  },
+  { label: msg`Share of people so far`, aggregation: AggregationType.UNIQUE_USERS, retentionMeasure: PER_PERSON },
+  { label: msg`Sum`, aggregation: AggregationType.SUM, retentionMeasure: TOTAL },
+  { label: msg`Total events`, aggregation: AggregationType.TOTAL, retentionMeasure: TOTAL },
+  { label: msg`Number of people`, aggregation: AggregationType.UNIQUE_USERS, retentionMeasure: TOTAL },
+]
+
+export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
 
 export const AGGREGATION_VALUES = AGGREGATIONS.map(x => x.value) as AggregationType[]
 
@@ -115,7 +148,7 @@ export const EMPTY_ARRAY: never[] = []
 
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
-  if (insightType === InsightType.RETENTION) return t`Analyze cohort retention over time`
+  if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`

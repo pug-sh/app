@@ -427,9 +427,9 @@ export type IdeaTest = Message<"dashboard.ideas.v1.IdeaTest"> & {
 
   /**
    * From when on new people count, when the outcome is coming back: 28 days after the project's first ones came, since
-   * everybody looks new at first. Nobody counts while it is still to come, or less than 14 days ago. Unset when the
-   * outcome is an event, and when nobody came in that time whom pug can recognize later, as in a project whose visitors
-   * all come without cookies.
+   * everybody looks new at first. A test looks at whole days, so the first that can have somebody in it is on the 15th
+   * day after this one. Unset when the outcome is an event, and when nobody came in that time whom pug can recognize
+   * later, as in a project whose visitors all come without cookies.
    *
    * @generated from field: google.protobuf.Timestamp counting_start_time = 10;
    */

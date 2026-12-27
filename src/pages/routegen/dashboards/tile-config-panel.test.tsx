@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tap } from '@/test/tap'
 import { TileConfigPanel } from './tile-config-panel'
 
@@ -14,7 +15,7 @@ const tile = create(DashboardTileSchema, {
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-const mount = () => {
+const mount = (shown = tile, granularity?: Granularity) => {
   const heard: string[] = []
   const root = document.createElement('div')
   root.id = 'root'
@@ -26,9 +27,9 @@ const mount = () => {
       </button>
       <div className="react-grid-item">Another tile</div>
       <TileConfigPanel
-        tile={tile}
+        tile={shown}
         anchor={50}
-        granularity={undefined}
+        granularity={granularity}
         onClose={() => heard.push('the strip folds')}
         onPatch={() => {}}
         onWidth={() => {}}
@@ -51,6 +52,12 @@ const pressWithoutClick = (on: Element) => {
 }
 
 describe('TileConfigPanel', () => {
+  it("names what a retention's columns are by the board's granularity", () => {
+    const spec = { insightType: InsightType.RETENTION, events: [{ event: { kind: 'signup' } }] }
+    mount(create(DashboardTileSchema, { id: 't2', content: { case: 'insight', value: { spec } } }), Granularity.WEEK)
+    expect(screen.getByText('Each week')).toBeTruthy()
+  })
+
   // Folding moves Add tile, which a finger's click finds only once the finger is up. But a tile that is still selected
   // when Add tile hears the click gets the new one beside it.
   it('folds away with the click of a press elsewhere on the board, just before that lands', () => {

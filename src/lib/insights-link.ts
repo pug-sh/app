@@ -31,8 +31,10 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
+import { hasValues } from '@/pages/routegen/insights/retention-totals'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
@@ -97,8 +99,12 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   // It writes every group's filters as one, which takes only so many.
   if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
-  // These have a row for each event, and none for every event at once.
-  return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
+  // These have a row for each event, and none for every event at once. A retention's can be filters alone.
+  if (spec.insightType === RETENTION) {
+    const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
+    return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
+  }
+  return [TRENDS, FUNNEL].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.
@@ -203,6 +209,8 @@ const subjectsOf = (spec: InsightQuerySpec) => {
 
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
 const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
+  // Its second event counts up to now, so a list that ends with the chart's range could leave some out.
+  if (hasValues(spec)) return undefined
   const subjects = subjectsOf(spec)
   const any = subjects.find(({ kind }) => !kind)
   // It lists the events it names, or any event, never both.

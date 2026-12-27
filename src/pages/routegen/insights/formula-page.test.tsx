@@ -94,3 +94,17 @@ it('shows every event, and no eye, while the only formula does not parse', async
   expect(await screen.findByText('Add a row or a number after "/".')).toBeTruthy()
   expect(screen.queryAllByRole('button', { name: 'Hide from the chart' })).toEqual([])
 })
+
+it('takes the eye with the formula, before Retention has an answer', async () => {
+  const search = `${param('ef', [row('visit'), row('signup')])}&${param('fm', [{ expression: 'B / A' }])}`
+  window.history.replaceState(null, '', `/insights?${search}`)
+  render(<Insights />)
+  const eyes = () => screen.queryAllByRole('button', { name: 'Hide from the chart' })
+  await waitFor(() => expect(eyes()).toHaveLength(2))
+
+  query.mockReturnValue(new Promise(() => {}))
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: 'Retention' }))
+  expect(await screen.findByText(/^Retention supports up to 2 events/)).toBeTruthy()
+  expect(eyes()).toEqual([])
+})

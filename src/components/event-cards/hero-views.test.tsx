@@ -140,6 +140,24 @@ describe('Hero: blocks and recordings', () => {
   })
 })
 
+describe('Hero: ads', () => {
+  it('says what a campaign cost, then how often its ads were shown and clicked', () => {
+    const drawn = draw({ type: 'ad-spend', cost: '$20.00', campaign: 'spring', shown: 12400, clicks: 310 })
+    expect(drawn.querySelector('.lucide-megaphone')).not.toBeNull()
+    expect(drawn.textContent).toBe('$20.00spring12,400 shown · 310 clicks')
+  })
+
+  it('leaves out how often where the event has neither', () => {
+    expect(draw({ type: 'ad-spend', cost: '$20.00' }).textContent).toBe('$20.00')
+  })
+
+  it('draws an ad on its device, beside what it earned', () => {
+    const drawn = draw({ type: 'ad', device: 'phone', earned: '$0.0042', format: 'rewarded', placement: 'level_end' })
+    expect(drawn.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 26 44')
+    expect(drawn.textContent).toBe('$0.0042rewardedlevel_end')
+  })
+})
+
 describe('Hero: a kind by its family', () => {
   it("draws a well-known kind its fields can't draw as its family's icon, beside its name", () => {
     const drawn = draw({ type: 'family', family: 'commerce', name: 'Add to cart' })

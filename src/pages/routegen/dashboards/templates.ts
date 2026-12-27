@@ -1,8 +1,20 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import type { LucideIcon } from 'lucide-react'
-import { BarChart3, Bot, DollarSign, FileText, Hash, LineChart, ListOrdered, Repeat, Trophy } from 'lucide-react'
+import {
+  BarChart3,
+  Bot,
+  DollarSign,
+  FileText,
+  HandCoins,
+  Hash,
+  LineChart,
+  ListOrdered,
+  Megaphone,
+  Repeat,
+  Trophy,
+} from 'lucide-react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -20,6 +32,8 @@ import {
   EventQuerySchema,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionJoin,
+  RetentionMeasure,
   TopKQuery_Dimension,
   TopKQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -39,6 +53,8 @@ export type TileTemplateId =
   | 'day-7-retention'
   | 'top-events'
   | 'revenue'
+  | 'lifetime-value'
+  | 'return-on-spend'
   | 'crawler-requests'
   | 'top-crawlers'
   | 'text-note'
@@ -61,16 +77,19 @@ export type TemplateContext = {
 
 export const EMPTY_TEMPLATE_CONTEXT: TemplateContext = { bindings: null, topEventKinds: [], hasCrawlerRequests: false }
 
+// Crawler requests are bot-only, so a people tile seeded with one counts nothing. An ad's cost has nobody behind it
+// either, and an app can show more ads than anything else.
+const NO_STEPS: ReadonlySet<string> = new Set([CRAWLER_REQUEST_EVENT, 'ad_spend', 'ad_impression'])
+
 // Derive a TemplateContext from the project's filter schema. Reuses pickBindings
 // (shared with the overview page) so both surfaces resolve the same canonical
 // events from the same conventions.
 export const buildTemplateContext = (schema: GetFilterSchemaResponse | null): TemplateContext => {
   if (!schema || schema.events.length === 0) return EMPTY_TEMPLATE_CONTEXT
-  // Crawler requests are bot-only, so a people tile seeded with one counts nothing.
   const topEventKinds = [...schema.events]
     .sort((a, b) => Number(b.count - a.count))
     .map(event => event.name)
-    .filter(kind => kind !== CRAWLER_REQUEST_EVENT)
+    .filter(kind => !NO_STEPS.has(kind))
   return {
     bindings: pickBindings(schema.events),
     topEventKinds,
@@ -96,10 +115,15 @@ const positionFor = (w: number, h: number) => create(GridPositionSchema, { x: 0,
 
 type SeedEvent = { kind: string; aggregation?: AggregationType; aggregationProperty?: string }
 
-const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => ({
+const insightContent = (
+  insightType: InsightType,
+  events: SeedEvent[] = [],
+  options: MessageInitShape<typeof InsightQuerySpecSchema> = {},
+) => ({
   case: 'insight' as const,
   value: create(InsightTileContentSchema, {
     spec: create(InsightQuerySpecSchema, {
+      ...options,
       insightType,
       events: events.map(({ kind, aggregation, aggregationProperty }) =>
         create(EventQuerySchema, {
@@ -111,6 +135,11 @@ const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => (
     }),
   }),
 })
+
+const paidAfter = (start: string | undefined, bindings: Bindings | null): SeedEvent[] => [
+  { kind: start ?? '' },
+  { kind: bindings?.revenueLike ?? '', aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+]
 
 // Registry keyed by id so adding a new TileTemplateId forces a matching entry
 // at compile time (TS errors on missing keys).
@@ -238,6 +267,54 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
         position: positionFor(36, 18),
       }),
   },
+  'lifetime-value': {
+    id: 'lifetime-value',
+    group: 'suggested',
+    displayName: msg`Lifetime value (LTV)`,
+    description: msg`What people spend from their first day on.`,
+    icon: HandCoins,
+    isAvailable: ({ bindings }) => !!bindings?.revenueLike,
+    build: ({ bindings }) =>
+      create(DashboardTileInputSchema, {
+        displayName: t`Lifetime value (LTV)`,
+        content: insightContent(InsightType.RETENTION, paidAfter(bindings?.signupLike ?? bindings?.primary, bindings), {
+          retentionMeasure: RetentionMeasure.PER_PERSON,
+          // Where nobody signs up they start with the project's main event, which they do again and again.
+          retentionJoin: bindings?.signupLike ? undefined : RetentionJoin.FIRST_EVER,
+        }),
+        viewMode: DashboardTileViewMode.TABLE,
+        position: positionFor(36, 18),
+      }),
+  },
+  'return-on-spend': {
+    id: 'return-on-spend',
+    group: 'suggested',
+    displayName: msg`Return on ad spend (ROAS)`,
+    description: msg`What people spend, against what the ads cost.`,
+    icon: Megaphone,
+    isAvailable: ({ bindings }) => !!bindings?.revenueLike && !!bindings.spendLike,
+    build: ({ bindings }) => {
+      // A visit carries the campaign that brought somebody, and a sign-up mostly doesn't. An app has no visits.
+      const visit = bindings?.visitLike
+      return create(DashboardTileInputSchema, {
+        displayName: t`Return on ad spend (ROAS)`,
+        content: insightContent(InsightType.RETENTION, paidAfter(visit ?? bindings?.primary, bindings), {
+          retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+          // A later visit can carry a campaign that didn't bring them.
+          retentionJoin: RetentionJoin.FIRST_EVER,
+          breakdowns: visit ? [{ property: '$utmCampaign' }] : [],
+          breakdownLimit: visit ? BREAKDOWN_RESPONSE_LIMIT : 0,
+          retentionSpend: {
+            event: { kind: bindings?.spendLike ?? '' },
+            amountProperty: 'amount',
+            breakdownProperties: visit ? ['campaign'] : [],
+          },
+        }),
+        viewMode: DashboardTileViewMode.TABLE,
+        position: positionFor(36, 18),
+      })
+    },
+  },
   'crawler-requests': {
     id: 'crawler-requests',
     group: 'suggested',
@@ -340,6 +417,8 @@ const TEMPLATE_ORDER: readonly TileTemplateId[] = [
   'day-7-retention',
   'top-events',
   'revenue',
+  'lifetime-value',
+  'return-on-spend',
   'crawler-requests',
   'top-crawlers',
   'text-note',

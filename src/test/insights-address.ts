@@ -8,13 +8,17 @@ import {
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { buildInsightSpec } from '@/pages/routegen/dashboards/query'
 
+// An event with no aggregation is counted in total, and a retention with no measure says who came back.
+const IMPLIED: Record<string, string> = {
+  aggregation: 'AGGREGATION_TYPE_TOTAL',
+  retentionMeasure: 'RETENTION_MEASURE_CAME_BACK',
+}
+
 /** What a query asks for, whether its defaults are written out or left out. */
 export const asks = (of: InsightQuerySpec) =>
-  JSON.parse(JSON.stringify(toJson(InsightQuerySpecSchema, of)), (field, value) => {
-    // An event with no aggregation is counted in total.
-    if (field === 'aggregation' && value === 'AGGREGATION_TYPE_TOTAL') return undefined
-    return value || undefined
-  })
+  JSON.parse(JSON.stringify(toJson(InsightQuerySpecSchema, of)), (field, value) =>
+    value === IMPLIED[field] ? undefined : value || undefined,
+  )
 
 /** The state the insights page starts from at an address, and the query it sends for it. */
 export const opened = (search: string) => {
@@ -26,7 +30,7 @@ export const opened = (search: string) => {
     spec: buildInsightSpec({
       ...state,
       insightType,
-      validEntries: eventFilters,
+      entries: eventFilters,
       includeBots,
       breakdownLimit: 0,
       conversionWindow: undefined,

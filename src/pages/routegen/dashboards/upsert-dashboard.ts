@@ -14,6 +14,7 @@ import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insigh
 import { limitViolation } from '@/lib/query-limits'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
+import { totalsMissing } from '../insights/retention-totals'
 import { untitledTile } from './constants'
 import { tilePosition } from './draft-state'
 
@@ -51,6 +52,10 @@ export const tileMissingAggregationProperty = (draft: Pick<Dashboard, 'tiles'>) 
       ),
   )
 
+// The first tile whose retention lacks this to be added up, which the server refuses.
+const tileLacking = (draft: Pick<Dashboard, 'tiles'>, lacks: ReturnType<typeof totalsMissing>) =>
+  draft.tiles.find(tile => tile.content.case === 'insight' && totalsMissing(tile.content.value.spec) === lacks)
+
 // The first tile with a formula that won't parse, which the server would refuse too, and what is wrong with it.
 export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
   for (const tile of draft.tiles) {
@@ -73,7 +78,17 @@ export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
 // The first tile the server would refuse, and what to say about it.
 export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const nameOf = (tile: DashboardTile) => tile.displayName.trim() || untitledTile()
-  const incomplete = tileMissingAggregationProperty(draft)
+  const lacking = tileLacking(draft, 'events')
+  if (lacking) {
+    const name = nameOf(lacking)
+    return { tile: lacking, error: t`Pick both events in ${name}` }
+  }
+  const spendless = tileLacking(draft, 'spend')
+  if (spendless) {
+    const name = nameOf(spendless)
+    return { tile: spendless, error: t`Pick the event to divide by in ${name}` }
+  }
+  const incomplete = tileMissingAggregationProperty(draft) ?? tileLacking(draft, 'property')
   if (incomplete) {
     const name = nameOf(incomplete)
     return { tile: incomplete, error: t`Select a numeric property for the aggregation in ${name}` }

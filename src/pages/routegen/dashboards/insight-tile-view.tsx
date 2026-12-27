@@ -35,6 +35,7 @@ import {
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
@@ -121,8 +122,8 @@ export const InsightTileView = ({
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
   fillRange?: TimeRange
-  // The range the answer covers. An average counts its empty buckets, which the axis can leave out, and a retention
-  // table's columns run to its end.
+  // The range the answer covers. An average counts its empty buckets, which the axis can leave out, and the columns of
+  // who came back run to its end.
   coveredRange?: TimeRange
 }) => {
   const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)
@@ -313,6 +314,9 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
+        retentionLacks={totalsMissing(spec)}
+        retentionResult={result.case === 'retention' ? result.value : undefined}
+        resultSpec={spec}
         userFlowResult={userFlowResult}
         userFlowProperty={spec?.userFlow?.nodeProperty}
         isMap={isMap}

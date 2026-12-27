@@ -13,8 +13,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
 import {
   analysisLabel,
   type Goal,
@@ -28,6 +26,7 @@ import {
   typedGoal,
   VIEW_ANALYSIS,
 } from './analysis'
+import { Choice } from './choice'
 import type { ViewMode } from './constants'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
@@ -121,44 +120,6 @@ export function AnalysisControls({ viz, view, granularity, spec, onChange }: Ana
         </div>
       ) : null}
     </div>
-  )
-}
-
-function Choice({
-  label,
-  selected,
-  blockedReason,
-  onSelect,
-}: {
-  label: string
-  selected: boolean
-  blockedReason?: string | null
-  onSelect: () => void
-}) {
-  const blocked = blockedReason != null
-  const button = (
-    <button
-      type="button"
-      aria-pressed={selected}
-      aria-disabled={blocked}
-      onClick={() => {
-        if (!blocked) onSelect()
-      }}
-      className={cn(
-        'h-7 rounded-md border px-2 text-xs transition-colors',
-        selected ? 'border-primary bg-primary/10' : 'border-border',
-        blocked ? 'cursor-not-allowed text-faint' : !selected && 'hover:bg-muted/60',
-      )}
-    >
-      {label}
-    </button>
-  )
-  if (!blocked) return button
-  return (
-    <Tooltip>
-      <TooltipTrigger render={button} />
-      <TooltipContent>{blockedReason}</TooltipContent>
-    </Tooltip>
   )
 }
 

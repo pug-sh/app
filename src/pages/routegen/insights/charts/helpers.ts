@@ -249,3 +249,9 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
 
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>
   capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+
+// The same for a row, which can be of another year and then says which.
+export const formatRowDay = (d: Date, timeZone?: string) => {
+  const year = yearIn(d, timeZone) === yearIn(new Date(), timeZone) ? undefined : 'numeric'
+  return capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric', year }))
+}

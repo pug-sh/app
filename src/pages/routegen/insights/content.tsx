@@ -1,11 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { TrendingUp } from 'lucide-react'
+import { Divide, TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
+  type InsightQuerySpec,
+  type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
@@ -36,6 +38,7 @@ import {
   PieChart,
   RetentionCohort,
   RetentionSplits,
+  RetentionTotals,
   SankeyChart,
   SummaryStats,
   TopKList,
@@ -45,6 +48,7 @@ import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -135,6 +139,10 @@ export const InsightsContent = memo(function InsightsContent({
   retentionCohorts,
   coveredRange,
   funnelSeriesData,
+  retentionLacks,
+  retentionResult,
+  resultSpec,
+  onCurrency,
   userFlowResult,
   userFlowProperty,
   hideLegend,
@@ -198,9 +206,17 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList: RetentionSeries[]
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
-  // The range the answer covers, whose end a retention table's columns run to.
+  // The range the answer covers, whose end the columns of who came back run to.
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
+  // What keeps a retention from being added up (see totalsMissing).
+  retentionLacks?: ReturnType<typeof totalsMissing>
+  // The whole answer, for a retention with values by position.
+  retentionResult?: RetentionResult
+  // What the answer was asked with: whether it has values by position, and the words of their table.
+  resultSpec?: InsightQuerySpec
+  // Adds up one currency alone, where a person can change the chart.
+  onCurrency?: (code: string) => void
   userFlowResult?: UserFlowResult
   userFlowProperty?: string
   // Hides the shared series-summary legend. The traffic-analytics
@@ -297,17 +313,19 @@ export const InsightsContent = memo(function InsightsContent({
     () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
     [userFlowResult, userFlowProperty],
   )
+  const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
   const buckets = useMemo(() => {
-    const cohorts = retentionSeriesList.flatMap(series => series.cohorts)
+    const cohorts = byPosition ? [] : retentionSeriesList.flatMap(series => series.cohorts)
     return retentionBuckets(cohorts, granularity, timeZone, coveredRange)
-  }, [retentionSeriesList, granularity, timeZone, coveredRange])
+  }, [byPosition, retentionSeriesList, granularity, timeZone, coveredRange])
 
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
     // exists, so the loading branch must not reintroduce the sentence that fix removed.
     if (showUserFlow) return compact ? t`Loading flow` : t`Adjust the query above to explore transitions`
     if (isTopK) return t`Loading ranking`
+    if (retentionLacks) return t`Pick both events to start`
     if (!compact) return t`Pick an event above to start`
     return awaitingEvent ? t`Pick an event to start` : t`Loading chart`
   }
@@ -325,6 +343,31 @@ export const InsightsContent = memo(function InsightsContent({
         <Trans>No data yet</Trans>
       </p>
       <p className="text-xs">{emptyStateHint()}</p>
+    </div>
+  )
+
+  const renderReason = (reason: string) => (
+    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+      <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm">{reason}</p>
+    </div>
+  )
+
+  const renderSpendMissing = () => (
+    <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+      <Divide className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm font-medium mb-1">
+        <Trans>Pick the event to divide by</Trans>
+      </p>
+      <p className="max-w-sm text-xs">
+        <Trans>
+          Any event with a number will do. For what your ads cost, send{' '}
+          <span translate="no" className="font-mono">
+            ad_spend
+          </span>{' '}
+          from your server, one per campaign and day.
+        </Trans>
+      </p>
     </div>
   )
 
@@ -354,6 +397,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
+    if (byPosition && !emptyQualifier) return t`Nobody did the first event in this period`
     if (emptyQualifier === 'both') {
       return showUserFlow
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
@@ -539,14 +583,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderTopKContent = () => {
-    if (topKIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{topKIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (topKIncompleteReason) return renderReason(topKIncompleteReason)
     if (topKRows.length > 0) {
       return (
         <TopKList
@@ -565,14 +602,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderMapContent = () => {
-    if (mapIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{mapIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (mapIncompleteReason) return renderReason(mapIncompleteReason)
     const countries = countryCountsFromTopKRows(topKRows)
     const map = (
       <CountryMap
@@ -594,8 +624,26 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const renderRetentionTotals = (spec: InsightQuerySpec) => {
+    if (!retentionResult || isOlderAnswer(retentionResult, spec))
+      return renderReason(t`This server doesn't support this kind of chart yet`)
+    return (
+      <RetentionTotals
+        result={retentionResult}
+        spec={spec}
+        granularity={granularity}
+        timeZone={timeZone}
+        compact={compact}
+        onCurrency={onCurrency}
+      />
+    )
+  }
+
   const renderRetentionContent = () => {
-    if (retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
+    if (retentionLacks === 'spend') return renderSpendMissing()
+    if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (resultSpec && byPosition) return renderRetentionTotals(resultSpec)
     if (breakdowns.length > 0) {
       const splits = (
         <div className="space-y-6 mt-2">
@@ -649,16 +697,7 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  if (unknownResultCase) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">
-          <Trans>Unsupported result type</Trans>
-        </p>
-      </div>
-    )
-  }
+  if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
   if ((resultCase === 'retention' || resultCase === 'funnel') && resultSeriesCount === 0) return renderNoEvents()
 
@@ -667,16 +706,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
   if (!isTrends) return renderFunnelContent()
-  if (hasIncompleteNumericAggregation) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">
-          <Trans>Select a numeric property to run this aggregation</Trans>
-        </p>
-      </div>
-    )
-  }
+  if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0) {

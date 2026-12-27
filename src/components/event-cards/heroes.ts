@@ -179,6 +179,8 @@ export type CardHero =
   | { type: 'support-chat'; topic: string }
   | { type: 'survey'; done: boolean; name: string; questions?: number }
   | { type: 'feature'; name: string; id?: string }
+  | { type: 'ad-spend'; cost: string; campaign?: string; shown?: number; clicks?: number }
+  | { type: 'ad'; device: DeviceKind; earned?: string; format?: string; placement?: string }
   // A well-known kind whose own drawing the event didn't send enough for: the kind in words, beside its family's icon.
   | { type: 'family'; family: EventFamily; name: string }
 
@@ -1164,6 +1166,28 @@ const featureHero = (r: Reader) => {
   return name ? { type: 'feature' as const, name, id: named ? id : undefined } : undefined
 }
 
+// --- Ads --------------------------------------------------------------------
+
+const adSpendHero = (r: Reader) => {
+  const cost = moneyOf(r, 'amount')
+  if (!cost) return undefined
+  return {
+    type: 'ad-spend' as const,
+    cost,
+    campaign: r.take('campaign'),
+    shown: r.takeCount('impressions'),
+    clicks: r.takeCount('clicks'),
+  }
+}
+
+const adHero = (r: Reader, autoProperties: JsonObject | undefined) => {
+  const earned = moneyOf(r, 'amount')
+  const format = r.take('format')
+  const placement = r.take('placement')
+  if (!earned && !format && !placement) return undefined
+  return { type: 'ad' as const, device: deviceKindOf(autoProperties), earned, format, placement }
+}
+
 // --- Properties card --------------------------------------------------------
 
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
@@ -1314,6 +1338,10 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return featureHero(r)
     case 'share':
       return shareHero(r)
+    case 'ad_spend':
+      return adSpendHero(r)
+    case 'ad_impression':
+      return adHero(r, autoProperties)
   }
 
   const account = ACCOUNT_ACTIONS.get(kind)

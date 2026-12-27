@@ -31,6 +31,7 @@ import {
   LogIn,
   LogOut,
   type LucideIcon,
+  Megaphone,
   MessageCircle,
   Minus,
   MonitorOff,
@@ -2512,10 +2513,56 @@ const FeatureHero = ({ hero, accent }: Drawn<'feature'>) => (
   </div>
 )
 
+// ── Ads ─────────────────────────────────────────────────────────────────────
+
+const AdSpendHero = ({ hero, accent }: Drawn<'ad-spend'>) => {
+  const { shown, clicks } = hero
+  const reach = [
+    shown !== undefined && plural(shown, { one: '# shown', other: '# shown' }),
+    clicks !== undefined && plural(clicks, { one: '# click', other: '# clicks' }),
+  ].filter(Boolean)
+  return (
+    <Beside glyph={<IconTile icon={Megaphone} color={accent} />}>
+      <Figure>{hero.cost}</Figure>
+      {hero.campaign && (
+        <Note sent className="text-foreground">
+          {hero.campaign}
+        </Note>
+      )}
+      {reach.length > 0 && (
+        <Note className="tabular-nums">
+          <Facts facts={reach} />
+        </Note>
+      )}
+    </Beside>
+  )
+}
+
+// A screen of the app with an ad along its foot.
+const adScreen: Content = (a, accent) => (
+  <>
+    {contentLines(a)}
+    <rect x={a.x} y={a.y + a.h * 0.7} width={a.w} height={a.h * 0.3} rx={1.5} style={{ fill: accent }} />
+  </>
+)
+
+const AdHero = ({ hero, accent }: Drawn<'ad'>) => (
+  <Beside glyph={<DeviceDrawing device={hero.device} accent={accent} content={adScreen} />}>
+    {hero.earned && <Figure>{hero.earned}</Figure>}
+    {hero.format && (
+      <Note sent className="text-foreground">
+        {hero.format}
+      </Note>
+    )}
+    {hero.placement && <Code>{hero.placement}</Code>}
+  </Beside>
+)
+
 // ── A kind by its family ────────────────────────────────────────────────────
 
 // The icon a well-known event's card shows when the event didn't send what its own drawing needs.
 const FAMILY_ICONS: Record<EventFamily, LucideIcon> = {
+  ad: Megaphone,
   api: KeyRound,
   app: AppWindow,
   auth: LockKeyhole,
@@ -2646,6 +2693,10 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <SurveyHero hero={hero} accent={accent} />
     case 'feature':
       return <FeatureHero hero={hero} accent={accent} />
+    case 'ad-spend':
+      return <AdSpendHero hero={hero} accent={accent} />
+    case 'ad':
+      return <AdHero hero={hero} accent={accent} />
     case 'family':
       return <FamilyHero hero={hero} accent={accent} />
     // JSX takes `undefined`, so a hero type with no case above would compile and draw an empty card. This fails the
