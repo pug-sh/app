@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { refusedBecause } from '@/test/rpc-errors'
+import { refusedBecause, refusedOn } from '@/test/rpc-errors'
 import { useDebouncedQuery } from './use-debounced-query'
 
 const pendingQuery = (signals: AbortSignal[]) => (signal: AbortSignal) => {
@@ -41,6 +41,31 @@ it("shows a refused query in the server's own words, without its code", async ()
   const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
 
   await waitFor(() => expect(result.current.error).toBe('refused'))
+})
+
+const measureRefused = (where: string) =>
+  new ConnectError(
+    `validation error: spec: SUM/AVG/MIN/MAX aggregation types are only supported for ${where}`,
+    Code.InvalidArgument,
+  )
+
+it.each([
+  [
+    'a sum in Retention that it is too old for',
+    measureRefused('trends and segmentation'),
+    "This server doesn't support this kind of chart yet",
+  ],
+  [
+    'an average there, which no server takes',
+    measureRefused('trends and segmentation, and SUM for the second event of retention'),
+    'validation error: spec: SUM/AVG/MIN/MAX aggregation types are only supported for trends and segmentation, and SUM for the second event of retention',
+  ],
+  ['anything else in a chart', refusedOn(Code.InvalidArgument, 'spec.events'), 'validation errors'],
+])('says why a server refuses %s', async (_, refusal, message) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
+
+  await waitFor(() => expect(result.current.error).toBe(message))
 })
 
 it("says a reason in the app's words, without its code", async () => {

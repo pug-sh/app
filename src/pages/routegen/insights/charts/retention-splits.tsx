@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Granularity, RetentionSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { countColumns, type RetentionBucket } from './retention-buckets'
+import { countColumns, type RetentionBucket, topShare } from './retention-buckets'
 import { RetentionCohort } from './retention-cohort'
 
 // Drawing every table at once can freeze the page, so past this many cells all but the first wait to be scrolled near.
@@ -24,6 +24,7 @@ export const RetentionSplits = ({
   const [answer, setAnswer] = useState({ seriesList, number: 0 })
   if (answer.seriesList !== seriesList) setAnswer({ seriesList, number: answer.number + 1 })
   const cellCount = seriesList.reduce((sum, { cohorts }) => sum + cohorts.length * countColumns(cohorts, buckets), 0)
+  const top = topShare(seriesList.flatMap(({ cohorts }) => cohorts))
 
   return seriesList.map((series, si) => {
     const held = cellCount > MAX_CELLS && si > 0
@@ -42,6 +43,7 @@ export const RetentionSplits = ({
           buckets={buckets}
           granularity={granularity}
           timeZone={timeZone}
+          top={top}
         />
       </div>
     )

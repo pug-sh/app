@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity, RetentionCohortSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { shadeOfCell } from '@/test/shade'
 import { retentionBuckets } from './retention-buckets'
 import { RetentionCohort } from './retention-cohort'
 
@@ -75,12 +76,73 @@ describe('retention cohort labels', () => {
     ])
     // The number's own column goes, with its heading.
     const gone = [...document.querySelectorAll('tr > .\\@max-2xl\\:hidden')]
-    expect(gone.map(cell => cell.textContent)).toEqual(['Total profiles', '36', '36'])
+    expect(gone.map(cell => cell.textContent)).toEqual(['People', '36', '36'])
     expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '36 people']])
   })
 })
 
 const day = (d: number, hour = 0) => new Date(Date.UTC(2026, 11, d, hour))
+
+// A cohort for each row, from the 1st on, with a share for its own day and each after it.
+const daily = (...rows: number[][]) =>
+  rows.map((shares, at) =>
+    cohortOf(
+      day(1 + at).toISOString(),
+      shares.map((share, i) => [day(1 + at + i), share]),
+    ),
+  )
+
+describe('the names', () => {
+  it.each([
+    [Granularity.HOUR, 'Hour'],
+    [Granularity.DAY, 'Day'],
+    [Granularity.WEEK, 'Week'],
+    [Granularity.MONTH, 'Month'],
+  ])('are those of the other tables of who came back, for granularity %s', (granularity, head) => {
+    const container = draw(daily([100]), { granularity })
+    expect(screen.getByText('Came back')).toBeTruthy()
+    expect([...container.querySelectorAll('th')].map(cell => cell.textContent)).toEqual([head, 'People', 'Start'])
+  })
+})
+
+describe('the shades', () => {
+  const shades = (container: HTMLElement) =>
+    [...container.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll<HTMLElement>('[title]')].map(shadeOfCell),
+    )
+
+  it('are darkest at the highest share after the start, however low that is', () => {
+    expect(shades(draw(daily([100, 8, 4, 1], [100, 6, 2], [100, 5]), {}))).toEqual([
+      [100, 100, 50, 13],
+      [100, 75, 25, undefined],
+      [100, 63, undefined, undefined],
+    ])
+    expect(screen.getByText('Low')).toBeTruthy()
+    expect(screen.getByText('High')).toBeTruthy()
+  })
+
+  it('go by the start where nobody came back after it', () => {
+    expect(shades(draw(daily([100, 0], [40]), {}))).toEqual([
+      [100, 0],
+      [40, undefined],
+    ])
+  })
+
+  // Or two people of two would leave every other row pale.
+  it('go by how many people a share is of', () => {
+    const cohorts = daily([100, 100, 10, 10], [100, 40, 10])
+    cohorts[0].cohortSize = 2
+    expect(shades(draw(cohorts, {}))).toEqual([
+      [100, 100, 25, 25],
+      [100, 100, 25, undefined],
+    ])
+  })
+
+  it('are not explained where nobody came back at all', () => {
+    expect(shades(draw(daily([0, 0]), {}))).toEqual([[0, 0]])
+    expect(screen.queryByText('Low')).toBeNull()
+  })
+})
 
 describe('a share', () => {
   // What each cell prints, and what its title does.

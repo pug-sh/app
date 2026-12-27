@@ -10,15 +10,17 @@ import {
   type TrendSeries,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
-import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import { fadedSeriesColor, getIndexedColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { type Analysis, rowTransform } from './analysis'
+import type { ChartComparison } from './charts/common'
 import type { ChartPoint } from './charts/types'
 import { EMPTY_ARRAY } from './constants'
 import { evaluateFormula, type FormulaNode, parseFormula, rowsRead } from './formula'
 import type { WrittenFormula } from './formula-state'
 import {
   aggregationReadsAsZero,
+  alignComparisonValues,
   breakdownLabel,
   buildChartData,
   collapseValues,
@@ -156,10 +158,9 @@ export const drawTrends = (
     buckets: ChartPoint[],
     rowGroups: RowGroup[],
     change: (values: number[]) => number[],
-    changeForFormula = change,
   ): ChartPoint[] => {
     const lines = shown.map(si => change(buckets.map(point => point.values[si])))
-    const read = rowGroups.map(group => ({ ...group, rows: group.rows.map(changeForFormula) }))
+    const read = rowGroups.map(group => ({ ...group, rows: group.rows.map(change) }))
     return buckets.map((point, t) => ({
       date: point.date,
       values: [
@@ -168,11 +169,13 @@ export const drawTrends = (
       ],
     }))
   }
-  const points = layOut(
-    grid,
-    groups,
-    values => values.map(value => (Number.isNaN(value) ? 0 : value)),
-    values => values,
+  const tablePoints = layOut(grid, groups, values => values)
+  const missingRow = (value: number, index: number) => index < shown.length && Number.isNaN(value)
+  // The chart's own rows draw gaps at zero. The data table and CSV distinguish an unavailable measure from a zero.
+  const points = tablePoints.map(point =>
+    point.values.some(missingRow)
+      ? { ...point, values: point.values.map((value, index) => (missingRow(value, index) ? 0 : value)) }
+      : point,
   )
 
   // An average counts every empty bucket the answer covers, and the chart can start after some of them.
@@ -189,6 +192,7 @@ export const drawTrends = (
     // Each bucket's own values, which the legend and the pie add up, and what the chart draws of them.
     points,
     chartData,
+    tableData: transform ? chartData : tablePoints,
     names: [
       ...shown.map(si => rowNames[si]),
       ...formulas.map(({ formula, group }) =>
@@ -220,6 +224,37 @@ export const drawTrends = (
 }
 
 export type FormulaFigure = { total: number; points: { time: Timestamp; value: number }[] }
+
+type PriorTrends = {
+  series: readonly TrendSeries[]
+  label: string
+  granularity: Granularity
+  fillRange?: TimeRange
+}
+
+// Use the same transforms and formula for both periods. A dashed series needs a single counterpart on the live chart.
+export const drawTrendComparison = (
+  prior: PriorTrends,
+  current: {
+    granularity: Granularity
+    timeZone: string
+    draw: TrendsDraw
+    bucketCount: number
+    colors: readonly SeriesColor[]
+    analysis: Pick<Analysis, 'rolling' | 'runningTotal'>
+  },
+): ChartComparison | undefined => {
+  const { granularity, timeZone, draw, bucketCount, colors, analysis } = current
+  if (prior.granularity !== granularity || bucketCount === 0 || colors.length !== 1) return
+  const drawing = drawTrends(prior.series, draw, granularity, timeZone, prior.fillRange, analysis)
+  if (drawing.names.length !== 1) return
+  const values = alignComparisonValues(
+    drawing.chartData.slice(0, bucketCount).map(point => point.values[0]),
+    bucketCount,
+  )
+  if (values.every(Number.isNaN)) return
+  return { label: prior.label, values, color: fadedSeriesColor(colors[0]) }
+}
 
 // A KPI's formula over every breakdown value at once: each row's values added up, then the formula, over the window
 // and for each bucket where it has a value.

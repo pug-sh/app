@@ -3,11 +3,14 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { tsToDate } from '@/lib/timestamp'
 import { endsPartway } from '../analysis'
 import { fillBucketGrid } from '../helpers'
+import { shareTop } from '../retention-totals'
 import { formatTooltipDate } from './helpers'
 
 export type RetentionBucket = { start: number; name: string; over: boolean }
 
 const instantOf = ({ time }: DataPoint) => tsToDate(time)?.getTime() ?? Number.NaN
+
+const shareOf = ({ value }: DataPoint) => Math.max(0, Math.min(100, value || 0))
 
 // One grid for all of an answer's tables: a year by day would take 67,000 steps of the calendar, cohort by cohort.
 export const retentionBuckets = (
@@ -41,7 +44,7 @@ export const countColumns = (cohorts: readonly RetentionCohort[], buckets: reado
 // only keeps the cohort listed. A bucket that is over then reads 0, and any other has no value yet.
 export const cohortShares = ({ cohort, points }: RetentionCohort, buckets: readonly RetentionBucket[]) => {
   const first = Date.parse(cohort)
-  const shares = new Map(points.map(point => [instantOf(point), Math.max(0, Math.min(100, point.value || 0))]))
+  const shares = new Map(points.map(point => [instantOf(point), shareOf(point)]))
   return buckets
     .filter(({ start }) => start >= first)
     .map(({ start, name, over }) => {
@@ -49,3 +52,11 @@ export const cohortShares = ({ cohort, points }: RetentionCohort, buckets: reado
       return over || share > 0 ? { name, share } : undefined
     })
 }
+
+export const topShare = (cohorts: readonly RetentionCohort[]) =>
+  shareTop(
+    cohorts.flatMap(({ cohort, cohortSize: people, points }) => {
+      const first = Date.parse(cohort)
+      return points.map(point => ({ share: shareOf(point), people, atStart: instantOf(point) <= first }))
+    }),
+  )

@@ -15,6 +15,8 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionJoin,
+  RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
@@ -105,6 +107,13 @@ const addToGrowth = async () => {
 }
 const filter = (property: string) => createFilter(property, PropertySource.CUSTOM, FilterOperator.EQUALS, ['x'])
 const signup = { ...row('signup'), hidden: false, filters: [filter('plan')] }
+const amount = {
+  ...row('purchase'),
+  hidden: false,
+  aggregation: AggregationType.SUM,
+  aggregationProperty: 'amount',
+  retentionMeasure: RetentionMeasure.PER_PERSON,
+}
 const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
 
 // A field sent as false, 0 or '' asks for the same as one left out.
@@ -121,6 +130,60 @@ it.each([
   ['trend', TRENDS, DashboardTileViewMode.LINE, param('bd', ['$os']), { breakdowns: [{ property: '$os' }] }],
   ['funnel', FUNNEL, DashboardTileViewMode.BAR_GROUPED, param('bd', ['$os']), { breakdowns: [{ property: '$os' }] }],
   ['retention', RETENTION, DashboardTileViewMode.TABLE, '', { events: [{ event: { kind: 'signup' } }] }],
+  [
+    'sum in retention',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('ef', [signup, amount]),
+    {
+      retentionMeasure: RetentionMeasure.PER_PERSON,
+      events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' }, aggregationProperty: 'amount' }],
+    },
+  ],
+  [
+    'count of who came back then or later',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('rt', { onOrAfter: true }),
+    { retentionMeasure: RetentionMeasure.CAME_BACK_ON_OR_AFTER, events: [{ event: { kind: 'signup' } }] },
+  ],
+  [
+    'count of who came back in ranges of 24-hour days',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('rt', { rollingDays: true, dayRanges: [[1, 3]] }),
+    { retentionRollingDays: true, retentionDayRanges: [{ firstDay: 1, lastDay: 3 }] },
+  ],
+  [
+    'sum per person who did it',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('ef', [signup, { ...amount, retentionMeasure: RetentionMeasure.PER_CONVERTED_PERSON }]),
+    { retentionMeasure: RetentionMeasure.PER_CONVERTED_PERSON },
+  ],
+  [
+    'return on ad spend',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    [
+      param('ef', [signup, { ...amount, retentionMeasure: RetentionMeasure.RETURN_ON_SPEND }]),
+      param('bd', ['$utmCampaign']),
+      param('rt', {
+        join: RetentionJoin.FIRST_EVER,
+        spend: { kind: 'ad_spend', filters: [filter('source')], aggregationProperty: 'amount' },
+        spendProperties: { $utmCampaign: 'campaign_name' },
+      }),
+    ].join('&'),
+    {
+      retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+      retentionJoin: RetentionJoin.FIRST_EVER,
+      retentionSpend: {
+        event: { kind: 'ad_spend', filters: [{ property: 'source' }] },
+        amountProperty: 'amount',
+        breakdownProperties: ['campaign_name'],
+      },
+    },
+  ],
   [
     'ranking',
     TOP_K,
@@ -148,7 +211,8 @@ it.each([
     { userFlow: { nodeProperty: 'screen', scope: { kind: 'page_view' } } },
   ],
 ])('sends a %s as the page asked for it', async (_, type, viewMode, settings, expected) => {
-  await open(`it=${type}&${param('ef', [signup])}&${param('pf', [filter('team')])}&bots=1&cookieless=1&${settings}`)
+  // The first of a name counts, so a chart can bring events of its own.
+  await open(`${settings}&it=${type}&${param('ef', [signup])}&${param('pf', [filter('team')])}&bots=1&cookieless=1`)
   await waitFor(() => expect(rpc.query).toHaveBeenCalled())
   const tile = await addToGrowth()
   const { spec } = tile.content.value
@@ -208,6 +272,14 @@ it('waits for a chart over a limit to be fixed', async () => {
 
 it('is not there before an event is picked', async () => {
   await open('')
+  expect(button()).toBeNull()
+})
+
+it.each([
+  ['its second event', [signup, { ...amount, kind: '' }]],
+  ['the property to add up', [signup, { ...amount, aggregationProperty: '' }]],
+])('is not there for a retention that adds up without %s', async (_, events) => {
+  await open(`it=${RETENTION}&${param('ef', events)}`)
   expect(button()).toBeNull()
 })
 

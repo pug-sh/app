@@ -19,7 +19,12 @@ import {
   GetActivityFeedRequestSchema,
   GetEventExplorerRequestSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { FilterGroupSchema, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  FilterGroupSchema,
+  InsightQuerySpecSchema,
+  InsightType,
+  RetentionDayRangeSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FilterGroupSchema as ProfileFilterGroupSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { formatCount } from './intl'
 
@@ -47,6 +52,13 @@ export const maxLength = (field: DescField) => {
   return Number(type.value.maxLen)
 }
 
+// An int32 field's `lte`, or undefined where the proto sets none.
+const maxNumber = (field: DescField) => {
+  const { type } = rulesOf(field)
+  if (type.case !== 'int32' || type.value.lessThan.case !== 'lte') return undefined
+  return type.value.lessThan.value
+}
+
 // The strictest of the server's rules for a property's name. Ingest takes any name, so one this refuses is never
 // offered.
 const { type: propertyRules } = rulesOf(PropertyFilterSchema.field.property)
@@ -66,6 +78,8 @@ export const QUERY_LIMITS = {
   explorerEvents: maxItems(GetEventExplorerRequestSchema.field.events),
   feedFilters: maxItems(GetActivityFeedRequestSchema.field.propertyFilters),
   feedEvents: maxItems(GetActivityFeedRequestSchema.field.events),
+  dayRanges: maxItems(InsightQuerySpecSchema.field.retentionDayRanges),
+  lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
 }
 
 // The one limit no field option holds: it sits in the CEL rule `insight_query_spec.funnel_max_steps` on
@@ -121,7 +135,7 @@ const LIST_SENTENCES = new Map<DescField, (max: string, groups: number) => strin
 const lengthSentence = (field: DescField, max: string) => {
   if (field.name === 'value' || field.name === 'values') return t`A value can be at most ${max} characters`
   if (field.name === 'kind' || field.name === 'event_kind') return t`An event name can be at most ${max} characters`
-  if (field.name === 'property' || field.name === 'property_key' || field.name.endsWith('_property')) {
+  if (/^property(_key)?$|_propert(y|ies)$/.test(field.name)) {
     return t`A property name can be at most ${max} characters`
   }
   return undefined

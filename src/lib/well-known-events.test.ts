@@ -255,6 +255,19 @@ describe('resolveInlineProps', () => {
     )
   })
 
+  it('headlines what a campaign cost by the campaign, and an ad by its format beside what it earned', () => {
+    const spent = { campaign: 'spring', amount: 20, currency: 'USD', source: 'google', medium: 'cpc' }
+    expect(resolveInlineProps('ad_spend', spent)).toMatchObject({
+      headline: 'spring · $20.00',
+      props: [
+        ['source', 'google'],
+        ['medium', 'cpc'],
+      ],
+    })
+    const shown = { format: 'rewarded', amount: 0.0042, currency: 'USD' }
+    expect(resolveInlineProps('ad_impression', shown).headline).toBe('rewarded · $0.0042')
+  })
+
   it('reads a number sent under the camelCase name', () => {
     expect(resolveInlineProps('rage_click', { element: 'Buy', clickCount: 4 }).headline).toBe('Buy ×4')
   })

@@ -1,7 +1,7 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -26,8 +26,10 @@ import {
   Granularity,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ROLLING_DAYS } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
@@ -554,6 +556,102 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   await waitFor(() => expect(screen.getAllByText('Updated just now').length).toBeGreaterThan(0))
   await waitFor(() => expect(container.textContent).toContain('Nov 12'))
   expect(container.textContent).toContain('floor4')
+})
+
+it('draws the table of a retention that adds up, with nothing to press but its groups', async () => {
+  const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
+  const cohorts = [{ cohort: '2026-11-11T00:00:00+05:30', cohortSize: 100, values: [1, 2.5] }]
+  const groups = ['free', 'pro'].map(plan => ({ breakdown: { plan }, overall: everyone, cohorts }))
+  const spend = create(RenderedTileSchema, {
+    tile: {
+      id: 'spend',
+      displayName: 'Spend',
+      viewMode: DashboardTileViewMode.TABLE,
+      content: {
+        case: 'insight',
+        value: {
+          spec: {
+            insightType: InsightType.RETENTION,
+            retentionMeasure: RetentionMeasure.PER_PERSON,
+            events: [
+              { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
+              { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+            ],
+            breakdowns: [{ property: 'plan' }],
+          },
+        },
+      },
+    },
+    outcome: {
+      case: 'result',
+      value: {
+        result: {
+          case: 'retention',
+          value: { overall: everyone, series: groups, currencyCodes: ['EUR', 'USD'], skippedEventCount: 3n },
+        },
+      },
+    },
+  })
+  const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  if (answered.dashboard) answered.dashboard.tiles = [spend]
+  query.mockResolvedValue(answered)
+  mount()
+
+  const table = await screen.findByRole('table')
+  expect(
+    within(table)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['free', 'pro'])
+  fireEvent.click(within(table).getByRole('button', { name: 'free' }))
+  // The day in the zone the response names.
+  expect(within(table).getByText(/Nov 11/)).toBeTruthy()
+
+  const tileOf = within(table.closest('.group') as HTMLElement)
+  expect(tileOf.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
+  expect(tileOf.getByText(/^3 events aren't counted/)).toBeTruthy()
+  expect(tileOf.queryByRole('button', { name: /^Only/ })).toBeNull()
+})
+
+describe('a tile of 24-hour days', () => {
+  const NEEDS_DAYS =
+    "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile."
+  const { spec, answer: value } = ROLLING_DAYS
+  const refused = {
+    outcome: { case: 'errorMessage', value: 'invalid query parameters: retention_rolling_days needs GRANULARITY_DAY' },
+    errorReason: ErrorReason.INVALID_INSIGHT_QUERY,
+  } as const
+  const answered = {
+    outcome: { case: 'result', value: { result: { case: 'retention', value } } },
+  } as const
+  const openOn = (defaultGranularity: Granularity, outcome: typeof refused | typeof answered) => {
+    const content = { case: 'insight', value: { spec } } as const
+    const rendered = create(RenderedTileSchema, { tile: { id: 'back', displayName: 'Back', content }, ...outcome })
+    query.mockResolvedValue(
+      create(SharedDashboardsServiceQueryResponseSchema, {
+        dashboard: { id: 'traffic', displayName: 'Traffic', defaultGranularity, tiles: [rendered] },
+        reportingTimezone: 'UTC',
+      }),
+    )
+    mount()
+  }
+
+  it('says what to change where the server refuses it on its board, and not what the server was asked', async () => {
+    openOn(Granularity.WEEK, refused)
+    expect(await screen.findByText(NEEDS_DAYS)).toBeTruthy()
+    expect(screen.queryByText(/GRANULARITY_DAY/)).toBeNull()
+  })
+
+  it('says nothing of the kind of one that failed for another reason, or was answered', async () => {
+    openOn(Granularity.DAY, refused)
+    expect(await screen.findByText(/^invalid query parameters/)).toBeTruthy()
+    expect(screen.queryByText(NEEDS_DAYS)).toBeNull()
+    cleanup()
+
+    openOn(Granularity.WEEK, answered)
+    expect(await screen.findByRole('table', { name: 'Came back' })).toBeTruthy()
+    expect(screen.queryByText(NEEDS_DAYS)).toBeNull()
+  })
 })
 
 describe('in another language', () => {

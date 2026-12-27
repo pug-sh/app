@@ -146,9 +146,11 @@ msgid "{0, plural, one {# free event each month} other {# free events each month
 msgstr "{0, plural, one {# evento gratuito por mês} many {# de eventos gratuitos por mês} other {# eventos gratuitos por mês}}"
 
 #. placeholder {0}: hero.people
+#. placeholder {0}: row.people
 #. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {# person} other {# people}}"
 msgstr "{0, plural, one {# pessoa} many {# de pessoas} other {# pessoas}}"
 
@@ -166,6 +168,11 @@ msgstr "{0, plural, one {# item a corrigir} many {# de itens a corrigir} other {
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{0, plural, one {# usage row fell outside the requested window and is missing from these totals.} other {# usage rows fell outside the requested window and are missing from these totals.}}"
 msgstr "{0, plural, one {# linha de uso ficou fora do período solicitado e não entra nestes totais.} many {# de linhas de uso ficaram fora do período solicitado e não entram nestes totais.} other {# linhas de uso ficaram fora do período solicitado e não entram nestes totais.}}"
+
+#. placeholder {0}: codes.length
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "{0, plural, one {Amounts in # currency are added up without converting them.} other {Amounts in # currencies are added up without converting them.}}"
+msgstr "{0, plural, one {Valores em # moeda são somados sem conversão.} many {Valores em # de moedas são somados sem conversão.} other {Valores em # moedas são somados sem conversão.}}"
 
 #. placeholder {0}: hero.questions
 #: src/components/event-cards/hero-views.tsx
@@ -238,6 +245,10 @@ msgstr "{all, plural, one {{share} de # visitante} many {{share} de # de visitan
 msgid "{all, plural, one {# new visitor, likely automated} other {# new visitors, likely automated}}"
 msgstr "{all, plural, one {# novo visitante, provavelmente automatizado} many {# de novos visitantes, provavelmente automatizados} other {# novos visitantes, provavelmente automatizados}}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{amount} divided by {divisor}"
+msgstr "{amount} dividido por {divisor}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "{app} voltou ao primeiro plano"
@@ -281,6 +292,10 @@ msgstr "{author} via {clientHost}"
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {Até # detalhamentos}}"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "{clicks, plural, one {# click} other {# clicks}}"
+msgstr "{clicks, plural, one {# clique} many {# de cliques} other {# cliques}}"
 
 #: src/components/live-map/map-popover.tsx
 msgid "{clock} local"
@@ -326,6 +341,10 @@ msgstr "{count, plural, one {# em cada {of} novas pessoas} many {# em cada {of} 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{count, plural, one {# of {of} visits does} other {# of {of} visits do}}"
 msgstr "{count, plural, one {# em cada {of} visitas} many {# em cada {of} visitas} other {# em cada {of} visitas}}"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "{count, plural, one {# range} other {# ranges}}"
+msgstr "{count, plural, one {# intervalo} many {# de intervalos} other {# intervalos}}"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 msgid "{count, plural, one {# tile} other {# tiles}}"
@@ -406,6 +425,14 @@ msgstr "limite excedido: {count}"
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "{count} refused"
 msgstr "recusado: {count}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{counted, plural, one {{count} of # person did it in that time.} other {{count} of # people did it in that time.}}"
+msgstr "{counted, plural, one {Pessoas que fizeram isso nesse intervalo: {count} de #.} many {Pessoas que fizeram isso nesse intervalo: {count} de #.} other {Pessoas que fizeram isso nesse intervalo: {count} de #.}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{counted, plural, one {{count} of # person had done it.} other {{count} of # people had done it.}}"
+msgstr "{counted, plural, one {Pessoas que já tinham feito isso: {count} de #.} many {Pessoas que já tinham feito isso: {count} de #.} other {Pessoas que já tinham feito isso: {count} de #.}}"
 
 #: src/pages/routegen/overview/usual-range.ts
 msgid "{counted} by {clock}, usually about {usual}"
@@ -624,6 +651,10 @@ msgstr "{first} – {last}"
 msgid "{first} to {last}, {length}"
 msgstr "{first} – {last}, {length}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{first}, then {second}"
+msgstr "{first} e depois {second}"
+
 #: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "{firstDay} – {lastDay}"
 msgstr "{firstDay} – {lastDay}"
@@ -743,6 +774,10 @@ msgstr "{last, plural, other {{first} a # dias antes}}"
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "{last}, {length}"
 msgstr "{last}, {length}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{later, plural, one {# more started too recently.} other {# more started too recently.}}"
+msgstr "{later, plural, one {Mais # pessoa começou há muito pouco tempo.} many {Mais # de pessoas começaram há muito pouco tempo.} other {Mais # pessoas começaram há muito pouco tempo.}}"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "{length} so far"
@@ -1008,6 +1043,18 @@ msgstr "{people, plural, one {# pessoa abriu esta página, mas entrou no site po
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, one {# pessoa abriu esta tela, mas entrou no app por ela. Só conta quem chega a ela por outra tela.} many {# de pessoas abriram esta tela, mas todas entraram no app por ela. Só conta quem chega a ela por outra tela.} other {# pessoas abriram esta tela, mas todas entraram no app por ela. Só conta quem chega a ela por outra tela.}}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{people, plural, one {From {count} of # person. The others started too recently, or there was nothing to divide by.} other {From {count} of # people. The others started too recently, or there was nothing to divide by.}}"
+msgstr "{people, plural, one {Com dados de {count} de # pessoa. As demais começaram há muito pouco tempo ou não havia divisor.} many {Com dados de {count} de # de pessoas. As demais começaram há muito pouco tempo ou não havia divisor.} other {Com dados de {count} de # pessoas. As demais começaram há muito pouco tempo ou não havia divisor.}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{people, plural, one {From {count} of # person. The others started too recently.} other {From {count} of # people. The others started too recently.}}"
+msgstr "{people, plural, one {Com dados de {count} de # pessoa. As demais começaram há muito pouco tempo.} many {Com dados de {count} de # de pessoas. As demais começaram há muito pouco tempo.} other {Com dados de {count} de # pessoas. As demais começaram há muito pouco tempo.}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{people, plural, one {From # person} other {From # people}}"
+msgstr "{people, plural, one {Com dados de # pessoa} many {Com dados de # de pessoas} other {Com dados de # pessoas}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{pixels} from the top"
 msgstr "{pixels} a partir do topo"
@@ -1068,6 +1115,10 @@ msgstr "Documentação: {platformName}"
 msgid "{priority} priority"
 msgstr "Prioridade: {priority}"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "{range} (%)"
+msgstr "{range} (%)"
+
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{ranked} of total"
 msgstr "{ranked} do total"
@@ -1119,6 +1170,10 @@ msgstr "Visitantes sem cookies: {share}, alta em relação a {shareBefore}"
 msgid "{share} so far"
 msgstr "{share} até agora"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "{shown, plural, one {# shown} other {# shown}}"
+msgstr "{shown, plural, one {# impressão} many {# de impressões} other {# impressões}}"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "{since} to {until}"
 msgstr "{since} – {until}"
@@ -1155,6 +1210,14 @@ msgstr "{size} MB"
 msgid "{size} TB"
 msgstr "{size} TB"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
+msgstr "{skipped, plural, one {# evento não é contado: não tem um número para somar.} many {# de eventos não são contados: não têm um número para somar.} other {# eventos não são contados: não têm um número para somar.}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{skippedSpend, plural, one {# event to divide by isn't counted: it has no number to add up.} other {# events to divide by aren't counted: they have no number to add up.}}"
+msgstr "{skippedSpend, plural, one {# evento divisor não é contado: não tem um número para somar.} many {# de eventos divisores não são contados: não têm um número para somar.} other {# eventos divisores não são contados: não têm um número para somar.}}"
+
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
 msgstr "{span} depois"
@@ -1178,6 +1241,10 @@ msgstr "{title} ({day})"
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "{title} ({filters})"
 msgstr "{title} ({filters})"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{title}: {amount}"
+msgstr "{title}: {amount}"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1627,6 +1694,26 @@ msgstr "2 semanas"
 msgid "⅔ width"
 msgstr "⅔ da largura"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "24 hours"
+msgstr "24 horas"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "24-hour days"
+msgstr "Dias de 24 horas"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile."
+msgstr "Os dias de 24 horas exigem um painel com dados por dia. Mude a granularidade do painel para Dia ou use intervalos de dias neste bloco."
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a row for each day"
+msgstr "Os dias de 24 horas exigem uma linha para cada dia"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
+msgstr "Os dias de 24 horas exigem um período de no máximo 365 dias. Escolha um mais curto ou use intervalos de dias."
+
 #: src/lib/date-presets.ts
 msgid "3 months"
 msgstr "3 meses"
@@ -1663,6 +1750,10 @@ msgstr "7 dias antes do pico"
 msgid "a {words}"
 msgstr "{words}"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "A calendar day"
+msgstr "Um dia do calendário"
+
 #: src/lib/query-limits.ts
 msgid "A chart can have at most {max} breakdowns"
 msgstr "Um gráfico pode ter no máximo {max} detalhamentos"
@@ -1686,6 +1777,14 @@ msgstr "Uma versão escura precisa de um fundo escuro"
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
 msgstr "Um painel comporta no máximo 100 blocos."
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "A day is"
+msgstr "Um dia é"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "A day is 24 hours from the moment somebody starts, so a row gets its first number a day later."
+msgstr "Um dia são 24 horas a partir do momento em que cada pessoa começa, então cada linha recebe o primeiro número um dia depois."
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "A day with no events is stored as no row at all."
@@ -1890,6 +1989,10 @@ msgstr "Adicionar nota, {bucket}"
 msgid "Add a row or a number after {before}."
 msgstr "Adicione uma linha ou um número depois de {before}."
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "Add a second event first"
+msgstr "Adicione primeiro um segundo evento"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 msgid "Add a short description for what this dashboard tracks"
 msgstr "Adicione uma descrição curta do que este painel acompanha"
@@ -1918,6 +2021,10 @@ msgstr "Adicionar término"
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add connection"
 msgstr "Adicionar conexão"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Add days"
+msgstr "Adicionar dias"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add domain"
@@ -2048,6 +2155,11 @@ msgstr "todos"
 msgid "All"
 msgstr "Tudo"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgctxt "everybody"
+msgid "All"
+msgstr "Todas as pessoas"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -2062,6 +2174,10 @@ msgstr "Todas continuaram"
 msgid "All countries"
 msgstr "Todos os países"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "All days"
+msgstr "Período inteiro"
+
 #: src/lib/chart-query-label.ts
 msgid "all events"
 msgstr "todos os eventos"
@@ -2070,6 +2186,14 @@ msgstr "todos os eventos"
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All events"
 msgstr "Todos os eventos"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "All hours"
+msgstr "Período inteiro"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "All months"
+msgstr "Período inteiro"
 
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
@@ -2094,6 +2218,10 @@ msgstr "Todos os fusos horários"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "all values shown"
 msgstr "todos os valores aparecem"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "All weeks"
+msgstr "Período inteiro"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Allow"
@@ -2134,6 +2262,22 @@ msgstr "Sempre claro"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "Amount"
 msgstr "Valor"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts in {codes} are divided by amounts in {others} without converting them."
+msgstr "Valores em {codes} são divididos por valores em {others} sem conversão."
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts in {codes} are divided by amounts that don't say their currency."
+msgstr "Valores em {codes} são divididos por valores que não informam a moeda."
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts in {list} are added up without converting them."
+msgstr "Valores em {list} são somados sem conversão."
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts that don't say their currency are divided by amounts in {others}."
+msgstr "Valores que não informam a moeda são divididos por valores em {others}."
 
 #: src/components/event-cards/heroes.ts
 msgid "an {words}"
@@ -2181,12 +2325,12 @@ msgid "Analysis"
 msgstr "Cálculos"
 
 #: src/pages/routegen/insights/constants.ts
-msgid "Analyze cohort retention over time"
-msgstr "Analise a retenção das coortes ao longo do tempo"
-
-#: src/pages/routegen/insights/constants.ts
 msgid "Analyze event trends"
 msgstr "Analise as tendências dos eventos"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Analyze retention over time"
+msgstr "Analise a retenção ao longo do tempo"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
@@ -2221,9 +2365,14 @@ msgid "Antarctica"
 msgstr "Antártida"
 
 #: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "Qualquer evento"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend</0> from your server, one per campaign and day."
+msgstr "Serve qualquer evento com um número. Para o custo dos seus anúncios, envie <0>ad_spend</0> do seu servidor, um por campanha e dia."
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
@@ -2715,6 +2864,32 @@ msgstr "bytes"
 msgid "Call"
 msgstr "Chamada"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/constants.ts
+msgid "Came back"
+msgstr "Voltaram"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Came back on or after"
+msgstr "Voltaram nessa data ou depois"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that day or later"
+msgstr "Voltaram nesse dia ou depois"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that hour or later"
+msgstr "Voltaram nessa hora ou depois"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that month or later"
+msgstr "Voltaram nesse mês ou depois"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that week or later"
+msgstr "Voltaram nessa semana ou depois"
+
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -3013,10 +3188,6 @@ msgstr "Fechou {app}"
 msgid "Closed the app"
 msgstr "Fechou o app"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "Cohort"
-msgstr "Coorte"
-
 #: src/pages/routegen/insights/helpers.ts
 msgid "Cohort {number}"
 msgstr "Coorte {number}"
@@ -3044,6 +3215,14 @@ msgstr "Daltonismo"
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgid "Colourblind-safe"
 msgstr "Para daltonismo"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "columns"
+msgstr "colunas"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Columns"
+msgstr "Colunas"
 
 #: src/pages/routegen/insights/formula-editor.tsx
 msgid "Combine row letters with + - * / and ( ). B / A * 100 is B as a % of A."
@@ -3075,6 +3254,7 @@ msgstr "Compacto (27 mil)"
 msgid "Company"
 msgstr "Empresa"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "comparar"
@@ -3542,6 +3722,10 @@ msgid "Counting visitors who declined cookies. Their id never recurs after the d
 msgstr "Contando visitantes que recusaram cookies. O ID deles nunca se repete depois do dia em que foi criado, então só podem aparecer como abandono: as taxas de retenção e do funil caem."
 
 #: src/components/include-cookieless-toggle.tsx
+msgid "Counting visitors who declined cookies. Their id never recurs after the day it was issued, so what they do later is missing: the numbers fall."
+msgstr "Contando visitantes que recusaram cookies. O ID deles nunca se repete depois do dia em que foi criado, então falta o que fazem depois: os números caem."
+
+#: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id rotates daily, so one person counts once per day."
 msgstr "Contando visitantes que recusaram cookies. O ID deles muda todo dia, então uma pessoa conta uma vez por dia."
 
@@ -3762,6 +3946,7 @@ msgid "Data colours are drawn solid; its alpha was ignored"
 msgstr "As cores dos dados são desenhadas sem transparência; o alfa desta foi ignorado"
 
 #: src/pages/routegen/insights/charts/data-table.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Date"
 msgstr "Data"
 
@@ -3769,9 +3954,42 @@ msgstr "Data"
 msgid "Day"
 msgstr "Dia"
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "over dates"
+msgid "Day"
+msgstr "Dia"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day {lastDay}"
+msgstr "Dia {lastDay}"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Day ranges don't go with “Came back on or after”"
+msgstr "Os intervalos de dias não podem ser usados com “Voltaram nessa data ou depois”"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day ranges need a board by day, week or month. Set the board's granularity to one of these."
+msgstr "Os intervalos de dias exigem um painel com dados por dia, semana ou mês. Escolha uma dessas granularidades para o painel."
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day ranges need a row for each day, week or month"
+msgstr "Os intervalos de dias exigem uma linha para cada dia, semana ou mês"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Day-7 retention"
 msgstr "Retenção no dia 7"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Days {firstDay}–{lastDay}"
+msgstr "Dias {firstDay}–{lastDay}"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Days <0/> to <1/>"
+msgstr "Do dia <0/> ao <1/>"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Days 1–3, 4–7, 8–14, 15–30"
+msgstr "Dias 1–3, 4–7, 8–14, 15–30"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "decimals"
@@ -3947,6 +4165,12 @@ msgstr "distinct ID"
 msgid "Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone."
 msgstr "Eventos distintos registrados em todos os projetos desta organização. A contagem é em UTC, então os dias e períodos daqui não coincidem com os de um projeto que usa outro fuso horário."
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/spend-row.tsx
+msgid "Divided by"
+msgstr "Divisor"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "do {name}"
 msgstr "acionar {name}"
@@ -3954,6 +4178,10 @@ msgstr "acionar {name}"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Do an event"
 msgstr "Acionar um evento"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "Doesn't go with day ranges"
+msgstr "Não pode ser usado com intervalos de dias"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -3976,6 +4204,10 @@ msgstr "Concluída"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "de rolagem da página"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Download CSV"
+msgstr "Baixar CSV"
 
 #: src/components/share-chart-button.tsx
 msgid "Download PNG"
@@ -4029,9 +4261,33 @@ msgstr "Duração"
 msgid "During:"
 msgstr "Durante:"
 
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."
+msgstr "Cada coluna conta apenas os próprios dias. Um dia são 24 horas a partir do momento em que cada pessoa começa, e o dia 0 é o primeiro."
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Each column counts only its own days. Day 0 is the day somebody starts."
+msgstr "Cada coluna conta apenas os próprios dias. O dia 0 é o dia em que cada pessoa começa."
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each day"
+msgstr "Cada dia"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each hour"
+msgstr "Cada hora"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each month"
+msgstr "Cada mês"
+
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Each person chooses their own."
 msgstr "Cada pessoa escolhe os seus."
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each week"
+msgstr "Cada semana"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Each works in every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
@@ -4395,6 +4651,10 @@ msgstr "Eventos que pararam"
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's"
 msgstr "Todas as verificações de IP falharam: atrás de uma CDN, seu servidor pode estar vendo o endereço da CDN, não o do crawler"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown."
+msgstr "Contam todas as pessoas que acionaram o primeiro evento. Se o evento divisor só tem a ver com algumas delas, filtre o primeiro evento ou adicione um detalhamento."
 
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "Everything outside the top results, aggregated into a single bucket."
@@ -4762,6 +5022,10 @@ msgstr "filtro: {property}"
 msgid "Filters"
 msgstr "Filtros"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
+msgstr "Os filtros escolhem pessoas, não o evento divisor, então estes números podem ficar baixos demais. Filtre também esse evento na linha dele."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "Tudo certo"
@@ -4770,6 +5034,11 @@ msgstr "Tudo certo"
 msgid "Finished"
 msgstr "Terminou"
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "the event that comes first"
+msgid "First"
+msgstr "Primeiro"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First {mark}-visitor day"
 msgstr "Primeiro dia com {mark} visitantes"
@@ -4777,6 +5046,14 @@ msgstr "Primeiro dia com {mark} visitantes"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First 24 hours"
 msgstr "Primeiras 24 horas"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "First 7, 30 and 90 days"
+msgstr "Primeiros 7, 30 e 90 dias"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "First day"
+msgstr "Primeiro dia"
 
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
@@ -4791,6 +5068,14 @@ msgstr "Primeira abertura"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "First Seen"
 msgstr "1ª visita"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "First time ever"
+msgstr "Primeira vez de todas"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "First time in these dates"
+msgstr "Primeira vez nestas datas"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First view"
@@ -5098,9 +5383,10 @@ msgstr "Ocultar minigráfico"
 msgid "Hide title"
 msgstr "Ocultar título"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/shade-key.tsx
+msgctxt "amount"
 msgid "High"
-msgstr "Alta"
+msgstr "Alto"
 
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgctxt "contrast"
@@ -5132,6 +5418,11 @@ msgid "Hostname"
 msgstr "Nome do host"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Hour"
+msgstr "Hora"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "over dates"
 msgid "Hour"
 msgstr "Hora"
 
@@ -5574,6 +5865,10 @@ msgstr "A última verificação falhou: o servidor não retornou o arquivo."
 msgid "Last check failed: the host took too long to answer."
 msgstr "A última verificação falhou: o servidor demorou demais para responder."
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Last day"
+msgstr "Último dia"
+
 #: src/lib/date-presets.ts
 msgid "Last hour"
 msgstr "Última hora"
@@ -5692,6 +5987,10 @@ msgstr "Permite entrar sem um link por e-mail."
 #: src/components/event-cards/sections.ts
 msgid "Lib"
 msgstr "Biblioteca"
+
+#: src/pages/routegen/dashboards/templates.ts
+msgid "Lifetime value (LTV)"
+msgstr "Valor do cliente (LTV)"
 
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgid "Light"
@@ -5872,9 +6171,10 @@ msgstr "Locais"
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "Confira primeiro, já que o nome usado pelo Pug também chega. Se o seu site e o seu servidor enviam a mesma ação, por exemplo um pedido, pare de enviá-la em um dos dois, porque com um único nome ela seria contada duas vezes. Se só versões antigas do seu app ainda enviam o outro nome, não há mais nada a fazer."
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/shade-key.tsx
+msgctxt "amount"
 msgid "Low"
-msgstr "Baixa"
+msgstr "Baixo"
 
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
@@ -6073,6 +6373,11 @@ msgstr "Segundas"
 msgid "Month"
 msgstr "Mês"
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "over dates"
+msgid "Month"
+msgstr "Mês"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Month by month"
 msgstr "Mês a mês"
@@ -6212,6 +6517,10 @@ msgstr "Exige uma única fórmula, todos os eventos ocultos e nenhum detalhament
 #: src/pages/routegen/insights/analysis.ts
 msgid "Needs totals or sums"
 msgstr "Exige totais ou somas"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Neither of the two sums says its currency."
+msgstr "Nenhuma das duas somas informa a moeda."
 
 #: src/components/event-cards/sections.ts
 msgid "Network type"
@@ -6654,6 +6963,10 @@ msgstr "Nenhum visitante corresponde a esses filtros."
 msgid "Nobody did it so far."
 msgstr "Ninguém fez isso até agora."
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Nobody did the first event in this period"
+msgstr "Ninguém acionou o primeiro evento neste período"
+
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -6734,6 +7047,10 @@ msgstr "não está em"
 #: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Ainda não carregou. Role até aqui e imprima de novo."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Not over yet"
+msgstr "Ainda não terminou"
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Not seen"
@@ -6829,6 +7146,10 @@ msgstr "Não há com o que comparar: há notas que marcam as semanas anteriores 
 msgid "Nothing to compare with: the weeks before have no data yet, or a note marks them as unusual."
 msgstr "Não há com o que comparar: as semanas anteriores ainda não têm dados, ou uma nota as marca como fora do normal."
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Nothing to divide by"
+msgstr "Sem divisor"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Nothing to fix"
 msgstr "Nada a corrigir"
@@ -6862,6 +7183,14 @@ msgstr "Número"
 msgid "Number format"
 msgstr "Formato do número"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Number of people"
+msgstr "Número de pessoas"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Number of people: {amount}"
+msgstr "Número de pessoas: {amount}"
+
 #: src/lib/property-values.ts
 msgid "Oceania"
 msgstr "Oceania"
@@ -6879,6 +7208,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "Quem fez isso voltou em {did} dos casos. As pessoas semelhantes, em {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "Não"
@@ -6890,6 +7220,10 @@ msgstr "Offline"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "Older notes aren't shown"
 msgstr "Notas mais antigas não aparecem"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Older rows have had longer to come back."
+msgstr "As pessoas das linhas mais antigas tiveram mais tempo para voltar."
 
 #: src/components/event-filters/sort-options.ts
 msgid "Oldest first, sort Newest first instead"
@@ -6966,6 +7300,10 @@ msgstr "Um destes blocos foi excluído."
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Online now"
 msgstr "Online agora"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Only {code}"
+msgstr "Só {code}"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
@@ -7302,6 +7640,17 @@ msgstr "Pendente"
 msgid "People"
 msgstr "Pessoas"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "how many"
+msgid "People"
+msgstr "Pessoas"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "People count once they have done the second event, so a number falls when somebody joins with less."
+msgstr "Cada pessoa conta a partir do momento em que aciona o segundo evento, então um número cai quando entra alguém com menos."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "People in the 4 weeks before"
 msgstr "Pessoas nas 4 semanas anteriores"
@@ -7314,6 +7663,14 @@ msgstr "Pessoas dos seus domínios"
 msgid "People see it on the sign-in button."
 msgstr "É o que as pessoas veem no botão de login."
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "People start the first time they ever do the first event. “Ever” goes back as far as Pug has your events, so in your first weeks everybody looks new."
+msgstr "Cada pessoa começa na primeira vez de todas em que aciona o primeiro evento. “De todas” abrange todo o histórico de eventos que o Pug tem, então nas suas primeiras semanas todo mundo parece estar chegando pela primeira vez."
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "People start when they do the first event in the time range, even if it isn't their first time."
+msgstr "Cada pessoa começa quando aciona o primeiro evento dentro do período, mesmo que não seja a primeira vez."
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who do {what} more often {then} later that day."
 msgstr "Quem aciona {what} tem mais chance de {then} mais tarde no mesmo dia."
@@ -7321,6 +7678,10 @@ msgstr "Quem aciona {what} tem mais chance de {then} mais tarde no mesmo dia."
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who do {what} on their first day {then} more often."
 msgstr "Quem aciona {what} no primeiro dia tem mais chance de {then}."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "People who never did the second event count too."
+msgstr "Quem nunca acionou o segundo evento também conta."
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who open {what} more often {then} later that day."
@@ -7374,6 +7735,14 @@ msgstr "Porcentagem"
 msgid "Percent stack"
 msgstr "100% empilhado"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset}"
+msgstr "Período {offset}"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset} (%)"
+msgstr "Período {offset} (%)"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "celular"
@@ -7426,6 +7795,26 @@ msgstr "Escolha no máximo 35 dias"
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick at most 6 hours by the minute"
 msgstr "Por minuto, escolha no máximo 6 horas"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick both events in {name}"
+msgstr "Escolha os dois eventos no bloco “{name}”"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick both events to start"
+msgstr "Escolha os dois eventos para começar"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick the event to divide by"
+msgstr "Escolha por qual evento dividir"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick the event to divide by in {name}"
+msgstr "Escolha por qual evento dividir no bloco “{name}”"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick the property to add up"
+msgstr "Escolha qual propriedade somar"
 
 #: src/pages/routegen/goals/pick-goals.tsx
 msgid "Pick what counts"
@@ -7530,6 +7919,7 @@ msgstr "Clicou em “{name}”"
 msgid "Previous best"
 msgstr "Recorde anterior"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Período anterior"
@@ -7919,6 +8309,10 @@ msgstr "Atualizar uso"
 msgid "Refund failed"
 msgstr "Falha no reembolso"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Refunds aren't taken off."
+msgstr "Os reembolsos não são descontados."
+
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Region"
@@ -7967,6 +8361,10 @@ msgstr "Remover linha de meta"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Remove theme"
 msgstr "Remover tema"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Remove these days"
+msgstr "Remover estes dias"
 
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Remove threshold rule"
@@ -8129,13 +8527,13 @@ msgstr "Assinatura retomada"
 msgid "Retention"
 msgstr "Retenção"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "Retention by cohort"
-msgstr "Retenção por coorte"
+#: src/hooks/use-filter-query-params.ts
+msgid "retention options"
+msgstr "opções de retenção"
 
 #: src/pages/routegen/insights/index.page.tsx
-msgid "Retention supports up to 2 events (A = cohort, B = return)."
-msgstr "A retenção aceita até 2 eventos (A = coorte, B = retorno)."
+msgid "Retention supports up to 2 events (A = start, B = return)."
+msgstr "A retenção aceita até 2 eventos (A = início, B = retorno)."
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
 msgid "Retention supports up to 2 events."
@@ -8176,6 +8574,10 @@ msgstr "recarregar propriedades"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "Retrying…"
 msgstr "Tentando novamente…"
+
+#: src/pages/routegen/dashboards/templates.ts
+msgid "Return on ad spend (ROAS)"
+msgstr "Retorno sobre o gasto com anúncios (ROAS)"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Returning you to {host}…"
@@ -8507,6 +8909,7 @@ msgstr "Selecione uma propriedade numérica"
 msgid "Select project"
 msgstr "Selecionar projeto"
 
+#: src/pages/routegen/insights/spend-row.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "Select property"
@@ -8679,6 +9082,18 @@ msgstr "Compartilhar painel"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Participação no app"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Share of people"
+msgstr "Porcentagem de pessoas"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Share of people so far"
+msgstr "Porcentagem acumulada de pessoas"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Share of people: {amount}"
+msgstr "Porcentagem de pessoas: {amount}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared"
@@ -9121,7 +9536,14 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "Padrão"
 
+#: src/pages/routegen/insights/controls.tsx
+msgctxt "when somebody is first counted"
+msgid "start"
+msgstr "início"
+
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Start"
 msgstr "Início"
 
@@ -9129,6 +9551,10 @@ msgstr "Início"
 msgctxt "of a note"
 msgid "Start"
 msgstr "Início"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Start (%)"
+msgstr "Início (%)"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
@@ -9283,17 +9709,63 @@ msgstr "Sugestões"
 msgid "Sum"
 msgstr "Soma"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum divided by another event"
+msgstr "Soma dividida por outro evento"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum divided by another event: {share}"
+msgstr "Soma dividida por outro evento: {share}"
+
+#: src/pages/routegen/insights/controls.tsx
+#: src/pages/routegen/insights/spend-row.tsx
+msgid "sum of"
+msgstr "soma de"
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Sum of {property}: {label}"
 msgstr "Soma de {property}: {label}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Sum of <0>{property}</0>"
 msgstr "Soma de <0>{property}</0>"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum of <0>{property}</0> divided by {event}"
+msgstr "Soma de <0>{property}</0> dividida por {event}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum of <0>{property}</0> per person"
+msgstr "Soma de <0>{property}</0> por pessoa"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum of <0>{property}</0> per person who did it"
+msgstr "Soma de <0>{property}</0> por pessoa que fez isso"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "Soma do valor ao longo do tempo."
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum per person"
+msgstr "Soma por pessoa"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum per person who did it"
+msgstr "Soma por pessoa que fez isso"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum per person who did it: {amount}"
+msgstr "Soma por pessoa que fez isso: {amount}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum per person: {amount}"
+msgstr "Soma por pessoa: {amount}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum: {amount}"
+msgstr "Soma: {amount}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
@@ -9469,6 +9941,18 @@ msgstr "O término deve ficar entre 1 minuto e 400 dias depois do início."
 msgid "The end must be after the start."
 msgstr "O término deve ser depois do início."
 
+#: src/pages/routegen/insights/retention-totals-hint.tsx
+msgid "The event you divide by counts on the dates people start, whoever did it."
+msgstr "O evento divisor é contado nas datas em que as pessoas começam, não importa quem o acionou."
+
+#: src/pages/routegen/insights/retention-totals-hint.tsx
+msgid "The filters and the breakdown below look at A. To narrow B, filter its own row."
+msgstr "Os filtros e o detalhamento abaixo se aplicam a A. Para restringir B, filtre na linha dele."
+
+#: src/pages/routegen/insights/retention-totals-hint.tsx
+msgid "The filters and the breakdown below look at the first event. To narrow the second one, filter its own row. With the same event in both, the first one counts too."
+msgstr "Os filtros e o detalhamento abaixo se aplicam ao primeiro evento. Para restringir o segundo, filtre na linha dele. Com o mesmo evento nas duas linhas, a primeira vez também conta."
+
 #: src/lib/goal-link.ts
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Os filtros são longos demais. Use menos valores ou valores mais curtos."
@@ -9542,6 +10026,26 @@ msgstr "Mesmos dias {without, plural, =0 {{weeks, plural, other {das # semanas}}
 msgid "The saved default can’t be used. Members see their own theme."
 msgstr "Não é possível usar o tema padrão salvo. Cada membro vê o próprio tema."
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 24 months after the start."
+msgstr "O segundo evento é contado até agora, no máximo até 24 meses depois do início."
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 48 hours after the start."
+msgstr "O segundo evento é contado até agora, no máximo até 48 horas depois do início."
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 52 weeks after the start."
+msgstr "O segundo evento é contado até agora, no máximo até 52 semanas depois do início."
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 90 days after the start."
+msgstr "O segundo evento é contado até agora, no máximo até 90 dias depois do início."
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now."
+msgstr "O segundo evento é contado até agora."
+
 #: src/lib/error-reasons.ts
 msgid "The server isn't available right now. Try again in a few minutes."
 msgstr "O servidor não está disponível agora. Tente novamente em alguns minutos."
@@ -9597,6 +10101,11 @@ msgstr "URL do tema"
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Themes"
 msgstr "Temas"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "the event that comes after it"
+msgid "Then"
+msgstr "Depois"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "There are no emails to turn on or off here."
@@ -10019,6 +10528,11 @@ msgstr "Este servidor ainda não tem suporte a conexões SSO."
 msgid "This server doesn't support that role."
 msgstr "Este servidor não aceita essa função."
 
+#: src/hooks/use-debounced-query.ts
+#: src/pages/routegen/insights/content.tsx
+msgid "This server doesn't support this kind of chart yet"
+msgstr "Este servidor ainda não tem suporte a este tipo de gráfico"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "This session has no recorded events"
 msgstr "Esta sessão não tem eventos registrados"
@@ -10116,6 +10630,22 @@ msgstr "Fuso horário"
 msgid "Timeline"
 msgstr "Linha do tempo"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Times per person"
+msgstr "Vezes por pessoa"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Times per person who did it"
+msgstr "Vezes por pessoa que fez isso"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Times per person who did it: {amount}"
+msgstr "Vezes por pessoa que fez isso: {amount}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Times per person: {amount}"
+msgstr "Vezes por pessoa: {amount}"
+
 #: src/components/share-chart-button.tsx
 msgid "Title"
 msgstr "Título"
@@ -10124,6 +10654,10 @@ msgstr "Título"
 msgid "Title hidden"
 msgstr "Título oculto"
 
+#: src/pages/routegen/insights/index.page.tsx
+msgid "To add up what people spend or do instead, change the measure of B."
+msgstr "Se preferir somar o que as pessoas gastam ou fazem, mude a métrica de B."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "A corrigir"
@@ -10131,6 +10665,10 @@ msgstr "A corrigir"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To look at"
 msgstr "A conferir"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "To see one of them, filter the second event by its currency."
+msgstr "Para ver só uma, filtre o segundo evento pela moeda."
 
 #: src/lib/date-presets.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
@@ -10253,9 +10791,41 @@ msgstr "Total"
 msgid "Total events"
 msgstr "Total de eventos"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "Total profiles"
-msgstr "Total de perfis"
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Total events: {amount}"
+msgstr "Total de eventos: {amount}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can fall, since a column counts only the days that are old enough for it."
+msgstr "Os totais podem cair, porque cada coluna só conta os dias desde os quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can fall, since a column counts only the hours that are old enough for it."
+msgstr "Os totais podem cair, porque cada coluna só conta as horas desde as quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can fall, since a column counts only the months that are old enough for it."
+msgstr "Os totais podem cair, porque cada coluna só conta os meses desde os quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can fall, since a column counts only the weeks that are old enough for it."
+msgstr "Os totais podem cair, porque cada coluna só conta as semanas desde as quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the days that are old enough for it."
+msgstr "Os totais podem subir, porque cada coluna só conta os dias desde os quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the hours that are old enough for it."
+msgstr "Os totais podem subir, porque cada coluna só conta as horas desde as quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the months that are old enough for it."
+msgstr "Os totais podem subir, porque cada coluna só conta os meses desde os quais já passou tempo suficiente."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the weeks that are old enough for it."
+msgstr "Os totais podem subir, porque cada coluna só conta as semanas desde as quais já passou tempo suficiente."
 
 #: src/components/layout/sections.ts
 msgid "Track the metrics and notes your team checks repeatedly"
@@ -10682,12 +11252,12 @@ msgid "Use this theme"
 msgstr "Usar este tema"
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
-msgid "Use up to two events: A defines the cohort entry event, B defines the return event."
-msgstr "Use até dois eventos: A define o evento de entrada na coorte e B define o evento de retorno."
+msgid "Use up to two events: people start with A and come back with B."
+msgstr "Use até dois eventos: as pessoas começam com A e voltam com B."
 
 #: src/pages/routegen/insights/index.page.tsx
-msgid "Use up to two events: A defines the cohort entry event, B defines the return event. If B is omitted, A is used for both cohort and return."
-msgstr "Use até dois eventos: A define o evento de entrada na coorte e B define o evento de retorno. Sem B, A vale para os dois."
+msgid "Use up to two events: people start with A and come back with B. Without B, A counts for both."
+msgstr "Use até dois eventos: as pessoas começam com A e voltam com B. Sem B, A vale para os dois."
 
 #: src/auth/sso-required-screen.tsx
 msgid "Use your {domain} account."
@@ -11052,6 +11622,11 @@ msgstr "Quartas"
 msgid "Week"
 msgstr "Semana"
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgctxt "over dates"
+msgid "Week"
+msgstr "Semana"
+
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"
 msgstr "Coortes semanais"
@@ -11083,6 +11658,18 @@ msgstr "O que aconteceu neste projeto e no que deu"
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "What happened? Link the tweet, launch or campaign. Supports Markdown."
 msgstr "O que aconteceu? Inclua o link do post, do lançamento ou da campanha. Aceita Markdown."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "What people do today counts too, so these numbers can still rise."
+msgstr "O que as pessoas fazem hoje também conta, então estes números ainda podem subir."
+
+#: src/pages/routegen/dashboards/templates.ts
+msgid "What people spend from their first day on."
+msgstr "Quanto as pessoas gastam desde o primeiro dia."
+
+#: src/pages/routegen/dashboards/templates.ts
+msgid "What people spend, against what the ads cost."
+msgstr "Quanto as pessoas gastam em relação ao custo dos anúncios."
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "What someone who joins this way starts with."

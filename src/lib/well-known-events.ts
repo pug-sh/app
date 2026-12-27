@@ -1,5 +1,6 @@
 import type { DescMessage, JsonObject } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
+import { AdImpressionPropertiesSchema, AdSpendPropertiesSchema } from '@/api/genproto/common/events/v1/ad_events_pb'
 import {
   ApiKeyCreatedPropertiesSchema,
   ApiKeyRevokedPropertiesSchema,
@@ -763,6 +764,18 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: WorkspaceSettingsUpdatedPropertiesSchema,
     headlines: ['setting'],
     format: fmtField('setting'),
+  },
+
+  // ads
+  ad_spend: {
+    schema: AdSpendPropertiesSchema,
+    headlines: ['campaign', 'amount', 'currency'],
+    format: fmtJoin(['campaign', fmtAmount]),
+  },
+  ad_impression: {
+    schema: AdImpressionPropertiesSchema,
+    headlines: ['format', 'amount', 'currency'],
+    format: fmtJoin(['format', fmtAmount]),
   },
 }
 

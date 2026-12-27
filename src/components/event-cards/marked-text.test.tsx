@@ -136,6 +136,7 @@ const EVENTS: [kind: string, custom?: Record<string, string | number | boolean>,
   ['survey_started', { survey_id: 'q1' }],
   ['survey_completed', { survey_id: 'q1' }],
   ['survey_completed', { survey_id: 'q1', question_count: 5 }],
+  ['ad_spend', { ...MONEY, impressions: 12400, clicks: 310 }],
   ['add_to_cart'],
   ['purchase', { ...MONEY, page_type: 'Product' }],
 ]

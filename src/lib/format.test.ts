@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { speak } from '@/test/speak'
-import { compactNumber, countRead } from './format'
+import { compactNumber, countRead, formatMoney } from './format'
 import { formatPercent } from './intl'
 
 describe('compactNumber', () => {
@@ -68,6 +68,29 @@ describe('countRead', () => {
 
   it('takes a long number printed whole as it is', () => {
     expect(countRead(1001, '1,001')).toBe(1001)
+  })
+})
+
+describe('formatMoney', () => {
+  it.each([
+    [49.99, 'USD', '$49.99'],
+    [0.8, 'USD', '$0.80'],
+    [0.05, 'USD', '$0.05'],
+    [0, 'USD', '$0.00'],
+    [1250, 'JPY', '¥1,250'],
+    [2.5, 'PUG', 'PUG\u00a02.50'],
+    [2.5, 'bones', '2.5 bones'],
+  ])('prints %s %s as %s', (amount, currency, text) => {
+    expect(formatMoney(amount, currency)).toBe(text)
+  })
+
+  // What showing one ad earns.
+  it.each([
+    [0.0042, '$0.0042'],
+    [0.01425, '$0.014'],
+    [-0.0042, '-$0.0042'],
+  ])('keeps two figures of %s, which cents alone would lose', (amount, text) => {
+    expect(formatMoney(amount, 'USD')).toBe(text)
   })
 })
 

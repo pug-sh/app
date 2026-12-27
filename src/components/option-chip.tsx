@@ -35,12 +35,13 @@ export const OptionChip = <T extends string | number>({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors">
-        <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs gap-1">
+      {/* On a phone a long value takes two lines, and the chip grows with it. */}
+      <PopoverTrigger className="inline-flex min-h-7 text-left text-xs border border-border rounded-md overflow-hidden hover:bg-muted/40 transition-colors">
+        <span className="px-2 text-muted-foreground bg-muted/50 flex items-center text-xs gap-1">
           {Icon && <Icon className="w-3 h-3" />}
           {label}
         </span>
-        <span className="px-2 h-full flex items-center" style={{ minWidth: valueMinWidth }}>
+        <span className="px-2 py-1 flex items-center" style={{ minWidth: valueMinWidth }}>
           {displayLabel}
         </span>
       </PopoverTrigger>
