@@ -1,4 +1,5 @@
 import { getOption, hasOption } from '@bufbuild/protobuf'
+import { file_common_events_v1_ad_events } from '@/api/genproto/common/events/v1/ad_events_pb'
 import { file_common_events_v1_api_events } from '@/api/genproto/common/events/v1/api_events_pb'
 import { file_common_events_v1_app_events } from '@/api/genproto/common/events/v1/app_events_pb'
 import { file_common_events_v1_auth_events } from '@/api/genproto/common/events/v1/auth_events_pb'
@@ -23,6 +24,7 @@ import { resolveKind } from '@/lib/event-aliases'
 // The protos group the well-known kinds into families, a file each: `add_to_cart` is defined in commerce_events.proto.
 // A file new to the protos fails `every-kind-draws.test.ts` until it is listed here and its family has an icon.
 export const EVENT_FAMILY_FILES = {
+  ad: file_common_events_v1_ad_events,
   api: file_common_events_v1_api_events,
   app: file_common_events_v1_app_events,
   auth: file_common_events_v1_auth_events,

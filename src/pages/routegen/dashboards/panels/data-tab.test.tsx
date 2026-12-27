@@ -15,10 +15,13 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
+  Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionJoin,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
 import { filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
@@ -446,7 +449,8 @@ it("leaves a tile the view it has as a trend when it's switched to a funnel", ()
 
 describe('a retention tile that adds up', () => {
   const { TRENDS, RETENTION } = InsightType
-  const { UNSPECIFIED, PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+  const { UNSPECIFIED, CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON } = RetentionMeasure
+  const { TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
   const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
   const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
@@ -473,14 +477,6 @@ describe('a retention tile that adds up', () => {
       expect(spec.patches).toEqual([])
       cleanup()
     }
-  })
-
-  // An assistant can leave out the measure of a sum, which says it by itself.
-  it('opens a sum without its measure as one per person', () => {
-    const spec = renderTile(tileIn([signUp, amount], RETENTION, UNSPECIFIED))
-    expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
-    expect(inRow('Then').getByText('amount')).toBeTruthy()
-    expect(spec.patches).toEqual([])
   })
 
   // As it does after another tab of the editor.
@@ -536,6 +532,20 @@ describe('a retention tile that adds up', () => {
     expect(spec()?.retentionMeasure).toBe(UNSPECIFIED)
   })
 
+  it('leaves out those who never do the second event', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Sum per person who did it')
+    expect(spec()?.retentionMeasure).toBe(PER_CONVERTED_PERSON)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', SUM, 'amount'],
+    ])
+    cleanup()
+
+    renderTile(tileIn([signUp, amount], RETENTION, PER_CONVERTED_PERSON))
+    expect(inRow('Then').getByText('Sum per person who did it')).toBeTruthy()
+  })
+
   // As a retention has always been saved, whatever its events were measured by before.
   it('says who came back once it has that for a measure', () => {
     const spec = renderTile(tileIn([signUp, amount]))
@@ -549,10 +559,130 @@ describe('a retention tile that adds up', () => {
     expect(inRow('B').getByText('Came back')).toBeTruthy()
   })
 
-  describe('from Lifetime value (LTV) in the list of charts', () => {
+  // An assistant can save such an event.
+  it('keeps an event that is only a filter through an edit, and shows it', () => {
+    const { CUSTOM: source } = PropertySource
+    const filters = [{ property: 'plan', source, operator: FilterOperator.EQUALS, value: 'pro' }]
+    const onlyPro = { event: { kind: '', filters }, aggregation: TOTAL }
+    for (const measure of [PER_PERSON, UNSPECIFIED]) {
+      const spec = renderTile(tileIn([onlyPro, amount], RETENTION, measure))
+      expect(screen.getByText('Any event')).toBeTruthy()
+      expect(screen.getByText('pro')).toBeTruthy()
+      measureTo('Came back on or after')
+      expect(spec()?.events).toMatchObject([{ event: { kind: '', filters } }, { event: { kind: 'purchase' } }])
+      cleanup()
+    }
+  })
+
+  it('counts who came back later too, on two events and on one', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Came back on or after')
+    expect(spec()?.retentionMeasure).toBe(CAME_BACK_ON_OR_AFTER)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+    expect(inRow('B').getByText('Came back on or after')).toBeTruthy()
+    cleanup()
+
+    const ofOne = renderTile(tileIn([signUp], RETENTION, CAME_BACK_ON_OR_AFTER))
+    expect(ofOne.patches).toEqual([])
+    expect(inRow('A').getByText('Came back on or after')).toBeTruthy()
+    measureTo('Came back')
+    expect(ofOne()?.retentionMeasure).toBe(UNSPECIFIED)
+  })
+
+  it('starts with the first time ever once that is chosen, on the first row alone', () => {
+    const ever = () => {
+      fireEvent.click(screen.getByText('start'))
+      fireEvent.click(screen.getByRole('button', { name: 'First time ever' }))
+    }
+    const spec = renderTile(tileIn([signUp, amount]))
+    expect(inRow('First').getByText('First time in these dates')).toBeTruthy()
+    expect(inRow('Then').queryByText('start')).toBeNull()
+    ever()
+    expect(spec()).toMatchObject({ retentionMeasure: PER_PERSON, retentionJoin: RetentionJoin.FIRST_EVER })
+    expect(screen.getByText(/^People start the first time they ever do the first event\./)).toBeTruthy()
+    cleanup()
+
+    const ofOne = renderTile(tileIn([signUp], RETENTION, UNSPECIFIED))
+    expect(screen.getByText('Retention supports up to 2 events.')).toBeTruthy()
+    ever()
+    expect(ofOne()?.retentionJoin).toBe(RetentionJoin.FIRST_EVER)
+    expect(inRow('A').getByText('First time ever')).toBeTruthy()
+    expect(screen.getByText(/^People start the first time they ever do the first event\./)).toBeTruthy()
+  })
+
+  it('has columns of its own once they are chosen, and names the usual ones by its board', () => {
+    const columns = () => screen.getByText('columns').closest('button') as HTMLElement
+    const spec = renderTile(tileIn([signUp, amount]))
+    expect(columns().textContent).toBe('columnsEach day')
+    fireEvent.click(columns())
+    fireEvent.click(screen.getByRole('button', { name: '24 hours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'First 7, 30 and 90 days' }))
+    expect(spec()).toMatchObject({
+      retentionMeasure: PER_PERSON,
+      retentionRollingDays: true,
+      retentionDayRanges: [6, 29, 89].map(lastDay => ({ firstDay: 0, lastDay })),
+    })
+    expect(columns().textContent).toBe('columns24-hour days, 3 ranges')
+    expect(screen.getByText(/Each column counts only its own days\./)).toBeTruthy()
+    cleanup()
+
+    render(<DataTab tile={tileIn([signUp])} onPatch={() => {}} granularity={Granularity.WEEK} />)
+    expect(columns().textContent).toBe('columnsEach week')
+  })
+
+  // Of who came back the filters look at both events, and of who came back later at the first alone.
+  it.each([
+    [UNSPECIFIED, /B defines the return event\.$/],
+    [CAME_BACK_ON_OR_AFTER, /B defines the return event\. The filters and the breakdown below look at A\./],
+  ])('says what the filters look at, for measure %s', async (measure, text) => {
+    renderTile(tileIn([signUp, amount], RETENTION, measure))
+    fireEvent.focus(document.querySelector('.cursor-help') as HTMLElement)
+    expect((await screen.findByText(/^Use up to two events/)).textContent).toMatch(text)
+  })
+
+  describe('and divides that by what the ads cost', () => {
+    const { CUSTOM } = PropertySource
+    const filters = [{ property: 'source', source: CUSTOM, operator: FilterOperator.EQUALS, value: 'google' }]
+    const { retentionSpend } = RETURN_BY_CAMPAIGN.spec
+    const saved = create(InsightQuerySpecSchema, {
+      ...RETURN_BY_CAMPAIGN.spec,
+      breakdownLimit: 25,
+      retentionJoin: RetentionJoin.FIRST_EVER,
+      retentionSpend: {
+        ...retentionSpend,
+        event: { ...retentionSpend.event, filters },
+        breakdownProperties: ['campaign_name'],
+      },
+    })
+    const tile = create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec: saved } } })
+
+    it('keeps the event with the spend, and who starts, through an edit', () => {
+      const spec = renderTile(tile)
+      expect(spec.patches).toEqual([])
+      expect(inRow('Spend').getByText('ad_spend')).toBeTruthy()
+
+      fireEvent.click(screen.getByText('Bots hidden'))
+      expect(spec()?.includeBots).toBe(true)
+      expect(spec()?.retentionSpend).toEqual(saved.retentionSpend)
+      expect(spec()?.retentionJoin).toBe(RetentionJoin.FIRST_EVER)
+    })
+
+    it('writes no spend beside another measure', () => {
+      const spec = renderTile(tile)
+      measureTo('Sum')
+      expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
+      expect(spec()?.retentionSpend).toBeUndefined()
+      expect(screen.queryByText('Spend')).toBeNull()
+    })
+  })
+
+  describe('from a shortcut in the list of charts', () => {
     const LTV = 'Lifetime value (LTV)'
     const visits = { event: { kind: 'page_view' }, aggregation: TOTAL }
-    const events = ['page_view', 'signup', 'purchase', 'order'].map(name => ({ name }))
+    const events = ['page_view', 'signup', 'purchase', 'order', 'ad_spend'].map(name => ({ name }))
     const loadEvents = () =>
       act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
     afterEach(() => getDefaultStore().set(filterSchemaAtom, null))
@@ -573,12 +703,32 @@ describe('a retention tile that adds up', () => {
       ])
     })
 
+    it('divides what people pay by what the ads cost, in one write', () => {
+      const spec = renderTile(trend(signUp))
+      loadEvents()
+      pickType('Return on ad spend (ROAS)')
+      expect(spec.patches).toHaveLength(1)
+      expect(asks(spec.patches[0])).toEqual([
+        ['page_view', TOTAL, ''],
+        ['purchase', SUM, 'amount'],
+      ])
+      expect(spec()).toMatchObject({
+        insightType: RETENTION,
+        retentionMeasure: RETURN_ON_SPEND,
+        retentionJoin: RetentionJoin.FIRST_EVER,
+        breakdowns: [{ property: '$utmCampaign' }],
+        retentionSpend: { event: { kind: 'ad_spend' }, amountProperty: 'amount', breakdownProperties: ['campaign'] },
+      })
+    })
+
     it('waits for the events of the project', () => {
       const spec = renderTile(trend(visits))
       pickType(LTV)
       expect(spec.patches).toEqual([])
+      const isDisabled = () => screen.getByRole('button', { name: LTV }).getAttribute('aria-disabled')
+      expect(isDisabled()).toBe('true')
       loadEvents()
-      expect(screen.getByRole('button', { name: LTV }).getAttribute('aria-disabled')).toBe('false')
+      expect(isDisabled()).toBe('false')
     })
   })
 

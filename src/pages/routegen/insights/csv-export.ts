@@ -10,7 +10,8 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { zoneOffsetMs } from '@/lib/timezone'
 import { cohortShares, countColumns, retentionBuckets } from './charts/retention-buckets'
 import type { ChartPoint } from './charts/types'
-import { totalsMeasure } from './retention-totals'
+import { rangeName } from './retention-days'
+import { hasValues, totalsMeasure } from './retention-totals'
 
 type Cell = string | number | undefined
 
@@ -63,12 +64,21 @@ export const retentionCsv = (
   const breakdowns = spec.breakdowns.map(({ property }) => property)
   const cohorts = series.flatMap(entry => entry.cohorts)
   const buckets = retentionBuckets(cohorts, granularity, timeZone, coveredRange)
+  const byPosition = hasValues(spec)
   const measure = totalsMeasure(spec)
-  const columns = measure ? Math.max(0, ...cohorts.map(({ values }) => values.length)) : countColumns(cohorts, buckets)
+  const ranges = spec.retentionDayRanges.map(rangeName)
+  const columns = byPosition
+    ? ranges.length || Math.max(0, ...cohorts.map(({ values }) => values.length))
+    : countColumns(cohorts, buckets)
+  const ofSpend = measure === RetentionMeasure.RETURN_ON_SPEND
   const isShare =
-    measure === RetentionMeasure.PER_PERSON && spec.events[1]?.aggregation === AggregationType.UNIQUE_USERS
+    !measure ||
+    ofSpend ||
+    (measure === RetentionMeasure.PER_PERSON && spec.events[1]?.aggregation === AggregationType.UNIQUE_USERS)
   const head = (offset: number) => {
-    if (!measure || isShare) return offset === 0 ? t`Start (%)` : t`Period ${offset} (%)`
+    const range = ranges[offset]
+    if (range) return isShare ? t`${range} (%)` : range
+    if (isShare) return offset === 0 ? t`Start (%)` : t`Period ${offset} (%)`
     return offset === 0 ? t`Start` : t`Period ${offset}`
   }
   return csv(
@@ -76,6 +86,7 @@ export const retentionCsv = (
       yield [
         t`Cohort`,
         t`Total profiles`,
+        ...(ofSpend ? [t`Spend`] : []),
         ...breakdowns,
         ...Array.from({ length: columns }, (_, offset) => head(offset)),
       ]
@@ -83,10 +94,14 @@ export const retentionCsv = (
         for (const cohort of entry.cohorts) {
           const date = new Date(cohort.cohort)
           const label = Number.isNaN(date.getTime()) ? cohort.cohort : bucketDate(date, granularity, timeZone)
-          const values = measure ? cohort.values : cohortShares(cohort, buckets).map(cell => cell?.share)
+          const { convertedPersonCounts: did } = cohort
+          const values = byPosition
+            ? cohort.values.map((value, i) => (did[i] === 0n ? undefined : value))
+            : cohortShares(cohort, buckets).map(cell => cell?.share)
           yield [
             label,
             Math.max(0, Math.round(cohort.cohortSize)),
+            ...(ofSpend ? [cohort.spend] : []),
             ...breakdowns.map(property => entry.breakdown[property]),
             ...Array.from({ length: columns }, (_, column) => values[column]),
           ]

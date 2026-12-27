@@ -65,6 +65,7 @@ import { compareBlockedReason } from '../dashboards/compare-query'
 import { buildInsightSpec } from '../dashboards/query'
 import { tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
+import { pickBindings } from '../overview/tile-bindings'
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
@@ -73,6 +74,7 @@ import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
 import { PartLinksProvider } from './charts/part-links'
+import { ColumnsMenu } from './columns-menu'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -92,7 +94,7 @@ import { InsightsContent } from './content'
 import { InsightsRowAggregationControls, InsightTypeChip } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import { retentionCsv, trendsCsv } from './csv-export'
-import { lifetimeValueRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrendComparison, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -109,8 +111,12 @@ import {
 } from './helpers'
 import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
-import { onlyCurrency, totalsMeasure, totalsMissing, totalsRowNames } from './retention-totals'
-import { RetentionTotalsHint, RowsHint } from './retention-totals-hint'
+import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
+import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
+import { fillIn, type RetentionShortcut } from './retention-shortcuts'
+import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
+import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
+import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
 import { usePriorPeriod } from './use-prior-period'
@@ -158,12 +164,14 @@ const Insights = () => {
   // Local query state.
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
   const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom)
+  const retention = useRetentionOptions(initialFilterState.retention)
+  const { options: retentionOptions, update: updateRetention } = retention
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
   const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
   // Clamped, since This month can outgrow hours while the page is left.
-  const [granularity, setGranularity] = useState(() =>
+  const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
   const [viewMode, setViewMode] = useState<ViewMode>(kept?.viewMode ?? 'line')
@@ -194,6 +202,11 @@ const Insights = () => {
   const isRetention = insightType === InsightType.RETENTION
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
+  const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
+  const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retentionOptions)
+  const retentionDays = formDays(eventFilters.entries, retentionOptions)
+  // 24-hour days and day ranges don't go with every size of the rows.
+  const granularity = isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -226,16 +239,19 @@ const Insights = () => {
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
 
-  const fillInLifetimeValue = () => {
-    setInsightType(InsightType.RETENTION)
-    resetFilters(lifetimeValueRows(insightType, eventFilters.entries, schema?.events ?? []))
+  const takeShortcut = (shortcut: RetentionShortcut) => {
+    const form = { insightType, entries: eventFilters.entries, breakdowns, retention: retentionOptions }
+    const filled = fillIn(shortcut, form, pickBindings(schema?.events ?? []))
+    setInsightType(filled.insightType)
+    resetFilters(filled.entries)
+    setBreakdowns(filled.breakdowns)
+    updateRetention(filled.retention)
   }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
-    // The filters and the breakdown of a retention that adds up choose people by its first event.
-    selectedEventKinds: addsUp ? chartEventKinds().slice(0, 1) : chartEventKinds(),
+    selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
   })
 
   useEffect(() => {
@@ -254,8 +270,7 @@ const Insights = () => {
   const maxEvents = eventEntryCap(insightType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
-  // A retention that adds up keeps its two rows, whichever has yet to get its event.
-  const sentEntries = addsUp ? eventFilters.entries : validEntries
+  const sentEntries = useMemo(() => askedRows(insightType, eventFilters.entries), [insightType, eventFilters.entries])
 
   useEffect(() => {
     writeFilterQueryParams(sentEntries, propFilters, {
@@ -268,6 +283,7 @@ const Insights = () => {
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       topK: isTopK ? topK : undefined,
       map: isMap ? map : undefined,
+      retention: retentionOptions,
       includeCookieless: cookielessMatters ? includeCookieless : undefined,
     })
     writeIncludeBotsParam(includeBots)
@@ -287,6 +303,7 @@ const Insights = () => {
     topK,
     isMap,
     map,
+    retentionOptions,
     includeCookieless,
     cookielessMatters,
     includeBots,
@@ -311,7 +328,7 @@ const Insights = () => {
     if (isTopK) return !topKIncomplete
     if (isMap) return !mapIncomplete
     if (addsUp) return !retentionLacks
-    return validEntries.length > 0 && !hasIncompleteNumericAggregation
+    return sentEntries.length > 0 && !hasIncompleteNumericAggregation
   }
 
   // Built at render, not in the query fn, so the bots chip reads the spec that is actually sent.
@@ -354,7 +371,7 @@ const Insights = () => {
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: isUserFlow ? [] : breakdowns.map(property => ({ property })),
         breakdownLimit: isUserFlow || breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
-        retentionMeasure,
+        ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
     }
@@ -370,7 +387,7 @@ const Insights = () => {
     map,
     validEntries,
     sentEntries,
-    retentionMeasure,
+    retentionOptions,
     userFlowConfig,
     breakdowns,
     includeCookieless,
@@ -381,10 +398,11 @@ const Insights = () => {
   const retentionLacks = totalsMissing(askedSpec)
   // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
   // than the controls add.
-  const limitReason = useMemo(() => {
+  const overLimit = useMemo(() => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
+  const limitReason = overLimit ?? (isRetention ? datesBlockedReason(retentionDays, granularity) : null)
 
   const queryKey = JSON.stringify({
     project: project?.id,
@@ -398,6 +416,7 @@ const Insights = () => {
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     topK: isTopK ? topK : undefined,
     map: isMap ? map : undefined,
+    retention: isRetention ? retentionOptions : undefined,
     includeCookieless,
     includeBots: spec.includeBots,
     // The query's floored `from` depends on the project zone, so a zone change must refetch.
@@ -442,7 +461,7 @@ const Insights = () => {
       // category rather than a value.
       trackEvent('insight_queried', {
         insightType: InsightType[insightType]?.toLowerCase() ?? 'unknown',
-        eventCount: isUserFlow ? 0 : isTopK || isMap ? 1 : validEntries.length,
+        eventCount: isUserFlow ? 0 : isTopK || isMap ? 1 : sentEntries.length,
         breakdownCount: isUserFlow || isMap || isTopK ? 0 : breakdowns.length,
         hasGlobalFilters: spec.filterGroups.length > 0,
         includeCookieless,
@@ -450,7 +469,9 @@ const Insights = () => {
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
           : {}),
-        ...(retentionMeasure ? { retentionMeasure: RetentionMeasure[retentionMeasure].toLowerCase() } : {}),
+        ...(askedSpec.retentionMeasure
+          ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
+          : {}),
       })
       return resultFor(request, resp)
     },
@@ -482,11 +503,11 @@ const Insights = () => {
     return sortTrendSeries(result.value.series, resultKinds)
   }, [result, resultKinds])
 
-  // A retention that adds up has none where nobody did its first event.
+  // One with values by position has none where nobody did its first event.
   const emptySeriesResult =
     (result.case === 'retention' || result.case === 'funnel') &&
     result.value.series.length === 0 &&
-    !totalsMeasure(resultSpec)
+    !hasValues(resultSpec)
 
   useEffect(() => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
@@ -509,6 +530,7 @@ const Insights = () => {
         userFlowConfig,
         topK,
         map,
+        retention: retentionOptions,
         includeCookieless,
         includeBots,
         breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
@@ -617,8 +639,9 @@ const Insights = () => {
     (code: string) => {
       const [first, second] = store.get(filtersAtom)
       resetFilters([first, onlyCurrency(second, code)])
+      if (ofSpend) updateRetention({ spend: onlyCurrency(retentionOptions.spend, code) })
     },
-    [store, filtersAtom, resetFilters],
+    [store, filtersAtom, resetFilters, ofSpend, retentionOptions, updateRetention],
   )
 
   // Render helpers.
@@ -628,9 +651,11 @@ const Insights = () => {
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
+  const isOlder = result.case === 'retention' && isOlderAnswer(result.value, resultSpec)
+  const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType,
-    resultCase: result.case,
+    resultCase: drawnCase,
     drawnCount,
     loading,
     error,
@@ -638,7 +663,7 @@ const Insights = () => {
     resultKey,
   })
   const canExportTrends = result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0
-  const canExportRetention = retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)
+  const canExportRetention = drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)
   const canExport = resultKey === queryKey && asks && !loading && !error && (canExportTrends || canExportRetention)
 
   const exportCsv = () => {
@@ -667,6 +692,7 @@ const Insights = () => {
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
           filtersAtom={eventFilters.filtersAtom}
+          optionsAtom={retention.optionsAtom}
           setAggregation={eventFilters.setAggregation}
           setAggregationProperty={eventFilters.setAggregationProperty}
         />
@@ -683,6 +709,7 @@ const Insights = () => {
     eventFilters.setAggregation,
     eventFilters.setAggregationProperty,
     eventFilters.setHidden,
+    retention.optionsAtom,
     hasFormulas,
     insightType,
     isTrends,
@@ -742,7 +769,7 @@ const Insights = () => {
           <InsightTypeChip
             value={insightType}
             onChange={setInsightType}
-            onLifetimeValue={schema || schemaError ? fillInLifetimeValue : undefined}
+            onShortcut={schema || schemaError ? takeShortcut : undefined}
           />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
@@ -756,8 +783,19 @@ const Insights = () => {
                 options={granularities()}
                 value={granularity}
                 onChange={setGranularity}
-                isOptionDisabled={v => granularityDisabledReason(v, timeRange)}
+                isOptionDisabled={v =>
+                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ?? granularityDisabledReason(v, timeRange)
+                }
               />
+              {isRetention && (
+                <ColumnsMenu
+                  value={retentionDays}
+                  onChange={updateRetention}
+                  isOpenEnded={isOpenEnded(eventFilters.entries, retentionOptions)}
+                  granularity={granularity}
+                  timeRange={timeRange}
+                />
+              )}
               {isTrends && (
                 <OptionChip
                   label={t`view`}
@@ -812,29 +850,53 @@ const Insights = () => {
                 schemaError={schemaError}
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
+                anyEvent={isRetention}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
                 capReason={eventCapReason(insightType)}
-                extraRows={isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
+                extraRows={
+                  <>
+                    {isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
+                    {ofSpend ? (
+                      <SpendRow
+                        retention={retention}
+                        breakdowns={breakdowns}
+                        events={schema?.events}
+                        schema={schema}
+                        schemaError={schemaError}
+                        getEventColor={getEventColorDot}
+                      />
+                    ) : null}
+                  </>
+                }
                 addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
               {isRetention && !addsUp && (
                 <RowsHint
                   more={
-                    <Trans>
-                      Use up to two events: A defines the cohort entry event, B defines the return event. If B is
-                      omitted, A is used for both cohort and return.
-                    </Trans>
+                    <>
+                      <Trans>
+                        Use up to two events: A defines the cohort entry event, B defines the return event. If B is
+                        omitted, A is used for both cohort and return.
+                      </Trans>
+                      {filtersLookAtFirst ? <FiltersLookAtA /> : null}
+                    </>
                   }
                 >
-                  <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
-                  {sentenceGap()}
-                  <Trans>To add up what people spend or do instead, change the measure of B.</Trans>
+                  {optionsHint(retentionOptions.join, retentionDays) ?? (
+                    <>
+                      <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
+                      {sentenceGap()}
+                      <Trans>To add up what people spend or do instead, change the measure of B.</Trans>
+                    </>
+                  )}
                 </RowsHint>
               )}
-              {addsUp && <RetentionTotalsHint granularity={granularity} />}
+              {addsUp && (
+                <RetentionTotalsHint join={retentionOptions.join} days={retentionDays} granularity={granularity} />
+              )}
               {(isTopK || isMap) && (
                 <RowsHint
                   more={

@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightType, RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event-filters'
 import type { FilterStateController } from '@/hooks/use-filter-state'
@@ -13,8 +13,10 @@ import { rowsMeasure } from '../../insights/event-rows'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
-import { totalsRowNames } from '../../insights/retention-totals'
-import { RetentionTotalsHint, RowsHint } from '../../insights/retention-totals-hint'
+import { asksForValues, formDays, type RetentionOptionsController } from '../../insights/retention-options'
+import { optionsHint, totalsRowNames } from '../../insights/retention-totals'
+import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from '../../insights/retention-totals-hint'
+import { SpendRow } from '../../insights/spend-row'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
 
@@ -38,6 +40,7 @@ export type InsightFieldsProps = {
     rowSchemaError: string | null,
   ) => ReactNode
   formulas?: FormulasController
+  retention: RetentionOptionsController
 }
 
 export const InsightFields = ({
@@ -54,9 +57,13 @@ export const InsightFields = ({
   topKEditor,
   renderRowExtra,
   formulas,
+  retention,
 }: InsightFieldsProps) => {
   const isRetention = insightType === InsightType.RETENTION
-  const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
+  const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
+  const addsUp = !!retentionMeasure
+  const { join } = retention.options
+  const retentionDays = formDays(eventFilters.entries, retention.options)
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
@@ -65,6 +72,7 @@ export const InsightFields = ({
   const maxEvents = eventEntryCap(insightType)
   const rows = eventFilters.validEntries.length
   const formulaEditor = insightType === InsightType.TRENDS ? formulas : undefined
+  const getEventColor = (eventName: string) => getSeriesColor(eventName).dot
 
   return (
     <div className="space-y-3">
@@ -89,28 +97,46 @@ export const InsightFields = ({
               schemaError={schemaError}
               showLetters={!isTopK && !isMap && !addsUp}
               rowNames={addsUp ? totalsRowNames() : undefined}
+              anyEvent={isRetention}
               seriesColors={eventRowColors(
                 eventFilters.entries,
                 eventFilters.validEntries,
                 insightType === InsightType.TRENDS,
               )}
-              getEventColor={eventName => getSeriesColor(eventName).dot}
+              getEventColor={getEventColor}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
               capReason={eventCapReason(insightType)}
-              extraRows={formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
+              extraRows={
+                <>
+                  {formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
+                  {retentionMeasure === RetentionMeasure.RETURN_ON_SPEND ? (
+                    <SpendRow
+                      retention={retention}
+                      breakdowns={breakdowns}
+                      events={schema?.events}
+                      schema={schema}
+                      schemaError={schemaError}
+                      getEventColor={getEventColor}
+                    />
+                  ) : null}
+                </>
+              }
               addActions={formulaEditor && rows > 0 ? <AddFormulaButton formulas={formulaEditor} /> : null}
             />
             {isRetention && !addsUp ? (
               <RowsHint
                 more={
-                  <Trans>Use up to two events: A defines the cohort entry event, B defines the return event.</Trans>
+                  <>
+                    <Trans>Use up to two events: A defines the cohort entry event, B defines the return event.</Trans>
+                    {asksForValues(insightType, eventFilters.entries, retention.options) ? <FiltersLookAtA /> : null}
+                  </>
                 }
               >
-                <Trans>Retention supports up to 2 events.</Trans>
+                {optionsHint(join, retentionDays) ?? <Trans>Retention supports up to 2 events.</Trans>}
               </RowsHint>
             ) : null}
-            {addsUp ? <RetentionTotalsHint /> : null}
+            {addsUp ? <RetentionTotalsHint join={join} days={retentionDays} /> : null}
             {isTopK || isMap ? (
               <RowsHint
                 more={

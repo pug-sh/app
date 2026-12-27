@@ -5,7 +5,7 @@ import {
   VisualizationOptions_YAxisFormat,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, losesFigures } from '@/lib/format'
 import { formatCount, formatDecimal, formatPercent, formatShare, formatShort, numberFormat } from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
@@ -87,14 +87,13 @@ const money = (currency: string) => (value: number, room: Room) => {
 // room is short it shortens from 1,000.
 const inColumn = (value: number, unit: Intl.NumberFormatOptions, digits: number, room: Room) => {
   // What adding up leaves of 0, as in 0.1 + 0.2 - 0.3, is 0.
-  const amount = Number(value.toFixed(6)) || 0
+  const amount = Number(value.toFixed(9)) || 0
   const rounded = Number(amount.toFixed(digits))
   if (room === 'short' && Math.abs(rounded) >= 1000) {
     return numberFormat({ ...unit, notation: 'compact', maximumFractionDigits: 1 }).format(rounded)
   }
-  // Where its own decimals would leave less than two figures. PRECISION's rule for that prints 0.80 as 0.8.
-  const figures = Math.abs(Number(amount.toPrecision(2)))
-  if (figures > 0 && figures < 10 ** (1 - digits)) {
+  // PRECISION's rule for this prints 0.80 as 0.8.
+  if (losesFigures(amount, digits)) {
     return numberFormat({ ...unit, maximumSignificantDigits: 2 }).format(amount)
   }
   return numberFormat({ ...unit, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)

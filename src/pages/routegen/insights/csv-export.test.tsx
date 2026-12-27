@@ -6,11 +6,21 @@ import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_s
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
   RetentionMeasure,
+  RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { trendsCsv } from './csv-export'
+import {
+  DAY_RANGES,
+  ON_OR_AFTER,
+  PER_PAYING_PERSON,
+  RETURN_BY_CAMPAIGN,
+  RETURN_ON_SPEND,
+  ROLLING_DAYS,
+} from '@/test/retention-answers'
+import { retentionCsv, trendsCsv } from './csv-export'
 
 const { query, getFilterSchema, downloadBlob } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -156,6 +166,49 @@ it.each([
   expect(await readDownload('pug-insights-retention.csv')).toBe(
     `Cohort,Total profiles,plan,${heads}\r\n2026-12-05,80,Trial,10,0,31.25\r\n2026-12-06,25,Trial,20.5,20,\r\n`,
   )
+})
+
+// The first number of a row is its people. In a return the second is what was spent to get them.
+it.each([
+  [
+    'a return on ad spend',
+    RETURN_ON_SPEND,
+    'Spend,Start (%),Period 1 (%)',
+    ['2026-01-01,2,20,50,70', '2026-01-02,1,10,0,'],
+  ],
+  [
+    'a return by campaign',
+    RETURN_BY_CAMPAIGN,
+    'Spend,$utmCampaign,Start (%),Period 1 (%)',
+    ['2026-01-01,2,20,spring,50,70', '2026-01-02,1,10,summer,0,', '2026-01-01,1,0,,,'],
+  ],
+  [
+    'a sum per person who did it, blank where nobody had',
+    PER_PAYING_PERSON,
+    'Start,Period 1',
+    ['2026-01-01,2,10,8', '2026-01-02,1,,'],
+  ],
+  [
+    'who came back then or later',
+    ON_OR_AFTER,
+    'Start (%),Period 1 (%),Period 2 (%),Period 3 (%)',
+    ['2026-01-01,4,75,50,50,25'],
+  ],
+  ['who came back by 24-hour days', ROLLING_DAYS, 'Start (%),Period 1 (%)', ['2026-01-01,2,50,50']],
+  ['who came back in ranges of days', DAY_RANGES, 'Days 1–3 (%),Days 4–7 (%)', ['2026-01-01,4,50,0']],
+  [
+    'an amount in ranges of days, with a column for the one still to come',
+    {
+      spec: { ...PER_PAYING_PERSON.spec, retentionDayRanges: [...DAY_RANGES.spec.retentionDayRanges, { lastDay: 29 }] },
+      answer: PER_PAYING_PERSON.answer,
+    },
+    'Days 1–3,Days 4–7,Days 0–29',
+    ['2026-01-01,2,10,8,', '2026-01-02,1,,,'],
+  ],
+])('exports %s', async (_, { spec, answer }, heads, lines) => {
+  const { series } = create(RetentionResultSchema, answer)
+  const csv = retentionCsv(series, create(InsightQuerySpecSchema, spec), Granularity.DAY, 'UTC')
+  expect(await csv.text()).toBe(['\uFEFFCohort,Total profiles,' + heads, ...lines, ''].join('\r\n'))
 })
 
 it('keeps both offsets when a local hour repeats', async () => {

@@ -1,15 +1,25 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
+  type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   RetentionMeasure,
   RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
+import {
+  DAY_RANGES,
+  ON_OR_AFTER,
+  PER_PAYING_PERSON,
+  RETURN_BY_CAMPAIGN,
+  RETURN_ON_SPEND,
+  ROLLING_DAYS,
+} from '@/test/retention-answers'
 import { sentence } from '@/test/sentence'
 import { speak } from '@/test/speak'
 import { RetentionTotals } from './retention-totals'
@@ -89,6 +99,16 @@ const table = (result: Answer, shown: Shown = {}) => (
 )
 const draw = (result: Answer, shown?: Shown) => render(table(result, shown))
 
+type Spec = Exclude<MessageInitShape<typeof InsightQuerySpecSchema>, Message>
+type Example = { at: string; spec: Spec; answer: Answer }
+const drawExample = ({ at, spec, answer: result }: Example, more: Answer = {}, shown: Shown = {}, asks: Spec = {}) => {
+  vi.setSystemTime(new Date(at))
+  return draw(
+    { ...result, ...more },
+    { spec: create(InsightQuerySpecSchema, { ...spec, ...asks }), timeZone: 'UTC', ...shown },
+  )
+}
+
 // The table as a wide box shows it. happy-dom knows no container queries, so it also has the number of people that
 // only a narrow one draws, under the day.
 const read = () =>
@@ -99,6 +119,32 @@ const read = () =>
       return wide.textContent
     }),
   )
+const linesAt = async (row: number, column: number, heading: string) => {
+  fireEvent.pointerOver(document.querySelector(`[data-row="${row}"][data-column="${column}"]`) as Element)
+  const head = await screen.findByText(heading)
+  return [...(head.parentElement?.children ?? [])].slice(1).map(line => line.textContent)
+}
+const template = () => screen.getByRole('table').style.getPropertyValue('--paper-columns')
+// How wide the browser makes each column on paper in a box of so many px, at the least. A space outside of all brackets
+// is where the next one starts.
+const widthsIn = (box: number, rem = 16): number[] => {
+  let depth = 0
+  const columns = [...template()].map(sign => {
+    depth += Number(sign === '(') - Number(sign === ')')
+    return sign === ' ' && depth === 0 ? ',' : sign
+  })
+  const sums = columns
+    .join('')
+    .replaceAll('100%', `${box}`)
+    .replace(/([\d.]+)rem/g, `($1*${rem})`)
+    .replaceAll('px', '')
+  const clamp = (least: number, wanted: number, most: number) => Math.max(least, Math.min(wanted, most))
+  return new Function('clamp', 'minmax', `return [${sums}]`)(clamp, (least: number) => least)
+}
+const leftOut = (box: number) => {
+  const widths = widthsIn(box)
+  return read()[0].filter((_, i) => i > 1 && widths[i] === 0)
+}
 const names = () => read().map(([name]) => name)
 const shade = (text: string) => screen.getAllByText(text)[0].style.backgroundColor
 
@@ -200,27 +246,6 @@ describe('the table', () => {
   })
 
   describe('on paper, which has no scrollbar', () => {
-    const template = () => screen.getByRole('table').style.getPropertyValue('--paper-columns')
-    // How wide the browser makes each column in a box of so many px, at the least. A space outside of all brackets is
-    // where the next one starts.
-    const widthsIn = (box: number, rem = 16): number[] => {
-      let depth = 0
-      const columns = [...template()].map(sign => {
-        depth += Number(sign === '(') - Number(sign === ')')
-        return sign === ' ' && depth === 0 ? ',' : sign
-      })
-      const sums = columns
-        .join('')
-        .replaceAll('100%', `${box}`)
-        .replace(/([\d.]+)rem/g, `($1*${rem})`)
-        .replaceAll('px', '')
-      const clamp = (least: number, wanted: number, most: number) => Math.max(least, Math.min(wanted, most))
-      return new Function('clamp', 'minmax', `return [${sums}]`)(clamp, (least: number) => least)
-    }
-    const leftOut = (box: number) => {
-      const widths = widthsIn(box)
-      return read()[0].filter((_, i) => i > 1 && widths[i] === 0)
-    }
     const rising = (each: number, start = '2026-08-01') => {
       const values = Array.from({ length: 91 }, (_, n) => n * each)
       return answer(total(100, values), [day(start, 100, values)])
@@ -262,10 +287,11 @@ describe('the table', () => {
       }
     })
 
-    it.each([
-      ['a day', FIVE_DAYS, asked()],
-      ['a split', BY_PLAN, asked(['plan', 'team'])],
-    ])('has a width for every cell of a row, for %s', (_, result, spec) => {
+    it.each<[string, Answer, InsightQuerySpec, number]>([
+      ['a day', FIVE_DAYS, asked(), 1],
+      ['a split', BY_PLAN, asked(['plan', 'team']), 1],
+      ['a return on ad spend', RETURN_ON_SPEND.answer, create(InsightQuerySpecSchema, RETURN_ON_SPEND.spec), 2],
+    ])('has a width for every cell of a row, for %s', (_, result, spec, beside) => {
       draw(result, { spec })
       expect(widthsIn(UPRIGHT)).toHaveLength(read()[0].length)
       expect(read()[1]).toHaveLength(read()[0].length)
@@ -273,7 +299,7 @@ describe('the table', () => {
         expect(row.classList).toContain('print:grid-cols-(--paper-columns)')
         // A cell that goes on the screen has to stay here, or those after it would move up into its width.
         const goes = [...row.children].filter(cell => /(^| )(@\S+:)?hidden( |$)/.test(cell.className))
-        expect(goes.map(cell => cell.classList.contains('print:block'))).toEqual([true])
+        expect(goes.map(cell => cell.classList.contains('print:block'))).toEqual(Array(beside).fill(true))
       }
     })
 
@@ -606,6 +632,433 @@ describe('the lines under the table', () => {
     // Without a currency nothing says that it is money.
     draw({ ...FIVE_DAYS, currencyCodes: [] })
     expect(screen.queryByText(/Refunds/)).toBeNull()
+  })
+})
+
+describe('a sum per person who did it', () => {
+  const JOINED = 'People count once they have done the second event, so a number falls when somebody joins with less.'
+
+  it('has a dash where nobody has done it yet, in no shade', () => {
+    drawExample(PER_PAYING_PERSON)
+    expect(read()).toEqual([
+      ['Day', 'People', 'Start', '+1'],
+      ['All days', '3', '$10.00', '$8.00'],
+      ['Thu, Jan 1', '2', '$10.00', '$8.00'],
+      ['Fri, Jan 2', '1', '–', ''],
+    ])
+    expect(shade('$8.00')).not.toBe('')
+    expect(shade('–')).toBe('')
+    expect(screen.getByText('–').className).toContain('text-muted-foreground')
+    expect(screen.getByText('$8.00', { selector: '[data-row="1"]' }).className).not.toContain('text-muted-foreground')
+    expect(screen.getByRole('table', { name: 'Sum of amount per person who did it' })).toBeTruthy()
+  })
+
+  it('says how many had done it by then, whose sum it is', async () => {
+    drawExample(PER_PAYING_PERSON)
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toEqual([
+      'Sum per person who did it: $10.00',
+      'Sum: $10.00',
+      '1 of 2 people had done it.',
+    ])
+    expect(await linesAt(0, 1, 'All days · +1')).toEqual([
+      'Sum per person who did it: $8.00',
+      'Sum: $16.00',
+      '2 of 2 people had done it. 1 more started too recently.',
+    ])
+    expect(await linesAt(2, 0, 'Fri, Jan 2 · Start')).toEqual(['0 of 1 person had done it.'])
+  })
+
+  it('says how often they have done it, where that is counted', async () => {
+    const [first, { event }] = PER_PAYING_PERSON.spec.events
+    drawExample(PER_PAYING_PERSON, { currencyCodes: [] }, {}, { events: [first, { event, aggregation: TOTAL }] })
+    expect(screen.getByRole('table', { name: 'Times per person who did it' })).toBeTruthy()
+    expect((await linesAt(0, 1, 'All days · +1')).slice(0, 2)).toEqual([
+      'Times per person who did it: 8',
+      'Total events: 16',
+    ])
+  })
+
+  it('says why a number falls, and not that those who never did it count', () => {
+    drawExample(PER_PAYING_PERSON)
+    expect(screen.getByText(`${JOINED} Refunds aren't taken off.`)).toBeTruthy()
+    expect(screen.queryByText(/count too|Totals can fall/)).toBeNull()
+  })
+
+  it('says so in a tile where one falls that is on screen', () => {
+    const rises = { ...PER_PAYING_PERSON.answer.overall, values: [6, 8] }
+    const { series } = PER_PAYING_PERSON.answer
+    const { unmount } = drawExample(PER_PAYING_PERSON, {}, { compact: true })
+    expect(screen.getByText(JOINED)).toBeTruthy()
+    unmount()
+
+    const byPlan = { overall: rises, series: [{ ...series[0], breakdown: { plan: 'pro' }, overall: rises }] }
+    drawExample(PER_PAYING_PERSON, byPlan, { compact: true }, { breakdowns: [{ property: 'plan' }] })
+    expect(screen.queryByText(JOINED)).toBeNull()
+    // The days of the value, one of which falls.
+    fireEvent.click(screen.getByRole('button', { name: 'pro' }))
+    expect(screen.getByText(JOINED)).toBeTruthy()
+  })
+
+  // Fewer days are old enough for the second column, so fewer people had done it, and that is another reason.
+  it('says of a total over fewer people that it falls for that too', () => {
+    const overall = { ...PER_PAYING_PERSON.answer.overall, convertedPersonCounts: [2n, 1n] }
+    drawExample(PER_PAYING_PERSON, { overall })
+    expect(screen.getByText(/^Totals can fall, since a column counts only the days/)).toBeTruthy()
+  })
+})
+
+describe('who came back then or later', () => {
+  const TODAY = 'What people do today counts too, so these numbers can still rise.'
+
+  it('is a share of the people, in the shades of who came back', () => {
+    drawExample(ON_OR_AFTER)
+    expect(read()).toEqual([
+      ['Day', 'People', 'Start', '+1', '+2', '+3'],
+      ['All days', '4', '75%', '50%', '50%', '25%'],
+      ['Thu, Jan 1', '4', '75%', '50%', '50%', '25%'],
+    ])
+    expect(screen.getByRole('table', { name: 'Came back that day or later' })).toBeTruthy()
+    expect(screen.getByText(sentence('sign_up, then app_open'))).toBeTruthy()
+    // The highest isn't the darkest.
+    expect([shade('75%'), shade('25%')]).toEqual(['var(--heat-6)', 'var(--heat-3)'])
+  })
+
+  it('says how many they are', async () => {
+    drawExample(ON_OR_AFTER)
+    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual([
+      'Came back that day or later: 50.0%',
+      'Number of people: 2',
+      'From 4 people',
+    ])
+  })
+
+  it.each([
+    [Granularity.HOUR, 'Came back that hour or later'],
+    [Granularity.WEEK, 'Came back that week or later'],
+    [Granularity.MONTH, 'Came back that month or later'],
+  ])('is named by its columns, for granularity %s', (granularity, name) => {
+    drawExample(ON_OR_AFTER, {}, { granularity })
+    expect(screen.getByRole('table', { name })).toBeTruthy()
+  })
+
+  it('names one event twice, which people come back to', () => {
+    drawExample(ON_OR_AFTER, {}, {}, { events: [ON_OR_AFTER.spec.events[1]] })
+    expect(screen.getByText(sentence('app_open, then app_open'))).toBeTruthy()
+  })
+
+  it('says on the page alone that its numbers can still rise', () => {
+    const { unmount } = drawExample(ON_OR_AFTER)
+    expect(screen.getByText(`${TODAY} Older rows have had longer to come back.`)).toBeTruthy()
+    // Every row goes down, which is no surprise.
+    expect(screen.queryByText(/^Totals can|count too/)).toBeNull()
+    unmount()
+    drawExample(ON_OR_AFTER, {}, { compact: true })
+    expect(screen.queryByText(/today/)).toBeNull()
+  })
+
+  // Only a row of several days can, where the younger ones drop out.
+  it('explains a total that rises, also in a tile', () => {
+    const overall = { personCount: 6n, values: [75, 50, 60], maturePersonCounts: [6n, 6n, 5n] }
+    drawExample(ON_OR_AFTER, { overall }, { compact: true })
+    expect(
+      screen.getByText('Totals can rise, since a column counts only the days that are old enough for it.'),
+    ).toBeTruthy()
+  })
+})
+
+describe('who came back by 24-hour days', () => {
+  it('has the shares of the people by position, in the shades of who came back', async () => {
+    drawExample(ROLLING_DAYS)
+    expect(read()).toEqual([
+      ['Day', 'People', 'Start', '+1'],
+      ['All days', '2', '50%', '50%'],
+      ['Thu, Jan 1', '2', '50%', '50%'],
+    ])
+    expect(screen.getByRole('table', { name: 'Came back' })).toBeTruthy()
+    expect(shade('50%')).toBe('var(--heat-5)')
+    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(['Came back: 50.0%', 'Number of people: 1', 'From 2 people'])
+  })
+})
+
+describe('ranges of days', () => {
+  const RANGES = { retentionDayRanges: DAY_RANGES.spec.retentionDayRanges }
+  const { series, overall } = DAY_RANGES.answer
+
+  it('have a column each, whose name says which days it counts', async () => {
+    drawExample(DAY_RANGES)
+    expect(read()).toEqual([
+      ['Day', 'People', 'Days 1–3', 'Days 4–7'],
+      ['All days', '4', '50%', '0%'],
+      ['Thu, Jan 1', '4', '50%', '0%'],
+    ])
+    expect(screen.getByRole('table', { name: 'Came back' })).toBeTruthy()
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 1–3')).toEqual([
+      'Came back: 50.0%',
+      'Number of people: 2',
+      'From 4 people',
+    ])
+  })
+
+  // Somebody chose it, so it says that it is still to come.
+  it('have a column that is not over for anybody too', () => {
+    const young = { ...overall, values: [50], maturePersonCounts: [4n] }
+    const cohorts = [{ ...series[0].cohorts[0], values: [50] }]
+    drawExample(DAY_RANGES, { overall: young, series: [{ overall: young, cohorts }] })
+    expect(read()).toEqual([
+      ['Day', 'People', 'Days 1–3', 'Days 4–7'],
+      ['All days', '4', '50%', ''],
+      ['Thu, Jan 1', '4', '50%', ''],
+    ])
+  })
+
+  it('can go up and down, which is no surprise', () => {
+    const twice = { ...overall, values: [2, 1, 3], maturePersonCounts: [4n, 3n, 2n] }
+    const retentionDayRanges = [...RANGES.retentionDayRanges, { firstDay: 30, lastDay: 30 }]
+    const times = {
+      retentionDayRanges,
+      retentionMeasure: PER_PERSON,
+      events: [DAY_RANGES.spec.events[0], { event: { kind: 'purchase' }, aggregation: TOTAL }],
+    }
+    drawExample(DAY_RANGES, { overall: twice, series: [{ ...series[0], overall: twice }] }, {}, times)
+    expect(read()[0]).toEqual(['Day', 'People', 'Days 1–3', 'Days 4–7', 'Day 30'])
+    expect(screen.getByRole('table', { name: 'Times per person' })).toBeTruthy()
+    expect(screen.queryByText(/^Totals can/)).toBeNull()
+  })
+
+  // "So far" would take in the days before.
+  it('name a share of people by its own days', () => {
+    const counted = { ...DAY_RANGES.spec.events[1], aggregation: UNIQUE_USERS }
+    const events = [DAY_RANGES.spec.events[0], counted]
+    drawExample(DAY_RANGES, {}, {}, { events, retentionMeasure: PER_PERSON })
+    expect(screen.getByRole('table', { name: 'Share of people' })).toBeTruthy()
+  })
+
+  it('count only who did it on those days', async () => {
+    drawExample(PER_PAYING_PERSON, {}, {}, RANGES)
+    expect(await linesAt(0, 1, 'All days · Days 4–7')).toEqual([
+      'Sum per person who did it: $8.00',
+      'Sum: $16.00',
+      '2 of 2 people did it in that time. 1 more started too recently.',
+    ])
+    // On other days other people do it, whether anybody joins or not.
+    expect(screen.queryByText(/^People count once they have done the second event/)).toBeNull()
+  })
+
+  it.each([
+    [
+      'the last but one first, and never the last',
+      6,
+      ['Days 500–550'],
+      ['Days 300–350', 'Days 400–450', 'Days 500–550'],
+    ],
+    ["those that aren't over for anybody first", 4, ['Days 600–650'], ['Days 300–350', 'Days 500–550', 'Days 600–650']],
+  ])('leave out %s where paper has no room', (_, over, one, three) => {
+    const retentionDayRanges = [1, 2, 3, 4, 5, 6].map(n => ({ firstDay: 100 * n, lastDay: 100 * n + 50 }))
+    const values = Array<number>(over).fill(1234.5)
+    const wide = { ...overall, values, maturePersonCounts: values.map(() => 4n) }
+    const summed = { events: PER_PAYING_PERSON.spec.events, retentionMeasure: PER_PERSON, retentionDayRanges }
+    const cohorts = [{ ...series[0].cohorts[0], values }]
+    drawExample(DAY_RANGES, { overall: wide, series: [{ overall: wide, cohorts }] }, {}, summed)
+    expect(leftOut(760)).toEqual(one)
+    expect(leftOut(600)).toEqual(three)
+    expect(leftOut(1200)).toEqual([])
+  })
+})
+
+describe('a return on ad spend', () => {
+  const inIndia = { property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }
+  const filtered = { filterGroups: [{ operator: LogicalOperator.AND, filters: [inIndia] }] }
+
+  it('has what was spent beside the people, and what they brought in as a share of it', () => {
+    drawExample(RETURN_ON_SPEND)
+    expect(read()).toEqual([
+      ['Day', 'People', 'Spend', 'Start', '+1'],
+      ['All days', '3', '$30.00', '33%', '70%'],
+      ['Thu, Jan 1', '2', '$20.00', '50%', '70%'],
+      ['Fri, Jan 2', '1', '$10.00', '0%', ''],
+    ])
+    expect(screen.getByRole('table', { name: 'Return on ad spend' })).toBeTruthy()
+    expect(screen.getByText(sentence('sign_up, then purchase'))).toBeTruthy()
+  })
+
+  // By spend, the most first, as the server sends them.
+  it('keeps the order of the campaigns, and says of people nothing was spent on that there was no spend', () => {
+    drawExample(RETURN_BY_CAMPAIGN)
+    expect(read()).toEqual([
+      ['$utmCampaign', 'People', 'Spend', 'Start', '+1'],
+      ['All', '4', '$30.00', '33%', '70%'],
+      ['spring', '2', '$20.00', '50%', '70%'],
+      ['summer', '1', '$10.00', '0%', ''],
+      ['(not set)', '1', '$0.00', 'No spend'],
+    ])
+    fireEvent.click(screen.getByRole('button', { name: '(not set)' }))
+    expect(read().at(-1)).toEqual(['Thu, Jan 1', '1', '$0.00', 'No spend'])
+  })
+
+  it('keeps a campaign that cost money and brought nobody, and waits for a day that is still going', () => {
+    const wasted = {
+      breakdown: { $utmCampaign: 'wasted' },
+      overall: { personCount: 0n, spend: 50, values: [0], matureSpends: [50], maturePersonCounts: [0n] },
+      cohorts: [
+        { cohort: '2026-01-02T00:00:00Z', cohortSize: 0, spend: 50, values: [0] },
+        { cohort: '2026-01-03T00:00:00Z', cohortSize: 0, spend: 5, values: [] },
+      ],
+    }
+    drawExample(RETURN_BY_CAMPAIGN, { series: [wasted] })
+    fireEvent.click(screen.getByRole('button', { name: 'wasted' }))
+    expect(read().slice(2)).toEqual([
+      ['wasted', '0', '$50.00', '0%', ''],
+      ['Fri, Jan 2', '0', '$50.00', '0%', ''],
+      ['Sat, Jan 3', '0', '$5.00', 'Not over yet'],
+    ])
+  })
+
+  it('goes past 100%, and is darkest at the highest of its rows', () => {
+    drawExample(RETURN_ON_SPEND, {
+      series: [{ cohorts: [{ cohort: '2026-01-01T00:00:00Z', cohortSize: 2, spend: 20, values: [50, 1250.4] }] }],
+    })
+    expect(read()[2]).toEqual(['Thu, Jan 1', '2', '$20.00', '50%', '1250%'])
+    expect([shade('1250%'), shade('50%')]).toEqual(['var(--heat-7)', 'var(--heat-1)'])
+  })
+
+  it('says what people brought in, of what was spent on them', async () => {
+    drawExample(RETURN_BY_CAMPAIGN)
+    // The people nothing was spent on aren't too recent.
+    expect(await linesAt(0, 0, 'All · Start')).toEqual([
+      'Return on ad spend: 33.3%',
+      'Brought in: $10.00 for $30.00 spent',
+      'From 3 of 4 people. The others started too recently, or nothing was spent on them.',
+    ])
+    // Of the cohorts old enough, not of all that was spent.
+    expect(await linesAt(0, 1, 'All · +1')).toEqual([
+      'Return on ad spend: 70.0%',
+      'Brought in: $14.00 for $20.00 spent',
+      'From 2 of 4 people. The others started too recently, or nothing was spent on them.',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'spring' }))
+    expect(await linesAt(2, 0, 'spring · Thu, Jan 1 · Start')).toEqual([
+      'Return on ad spend: 50.0%',
+      'Brought in: $10.00 for $20.00 spent',
+      'From 2 people',
+    ])
+  })
+
+  it('names the spend under the people, for a box with no room for either column', () => {
+    drawExample(RETURN_ON_SPEND)
+    expect(screen.getByText('2 people · $20.00')).toBeTruthy()
+  })
+
+  describe('in other currencies', () => {
+    const warning = () => screen.queryByText(/without converting|(say|name) (its|their|a) currency/)?.textContent
+    const cells = () => [read()[2][2], read()[2][3]]
+
+    it.each<[string[], string[], string | undefined, string]>([
+      [['USD'], ['USD'], undefined, '$20.00'],
+      [['INR'], ['USD'], 'Amounts in INR are divided by spend in USD without converting them.', '$20.00'],
+      [
+        ['EUR', 'USD'],
+        ['USD'],
+        'Amounts in EUR and USD are divided by spend in USD without converting them.',
+        '$20.00',
+      ],
+      [['USD'], ['EUR', 'USD'], 'Amounts in USD are divided by spend in EUR and USD without converting them.', '20.00'],
+      [
+        ['EUR', 'USD'],
+        ['EUR', 'USD'],
+        'Amounts in EUR and USD are divided by spend in EUR and USD without converting them.',
+        '20.00',
+      ],
+      [['USD'], [], "Amounts are in USD, and the spend doesn't say its currency.", '20.00'],
+      [[], ['USD'], "The spend is in USD, and the amounts don't say their currency.", '$20.00'],
+      [[], [], 'Neither the amounts nor the spend name a currency.', '20.00'],
+    ])('says of %j over %j: %s', (currencyCodes, spendCurrencyCodes, line, spend) => {
+      drawExample(RETURN_ON_SPEND, { currencyCodes, spendCurrencyCodes })
+      expect(warning()).toBe(line)
+      expect(cells()).toEqual([spend, '50%'])
+    })
+
+    // There is no currency in an answer without a payment, and nothing is divided where nothing was spent.
+    it('says nothing while nobody has paid, or nothing was spent', () => {
+      const unpaid = { overall: { personCount: 1n, spend: 10, values: [0], matureSpends: [10] }, series: [] }
+      const { unmount } = drawExample(RETURN_ON_SPEND, { ...unpaid, currencyCodes: [] })
+      expect(warning()).toBeUndefined()
+      unmount()
+      const unspent = { overall: { personCount: 1n }, series: [] }
+      drawExample(RETURN_ON_SPEND, { ...unspent, currencyCodes: ['INR'], spendCurrencyCodes: [] })
+      expect(warning()).toBeUndefined()
+    })
+
+    it('says what people brought in and what was spent each in its own', async () => {
+      drawExample(RETURN_ON_SPEND, { currencyCodes: ['INR'] })
+      expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toContain('Brought in: ₹10.00 for $20.00 spent')
+    })
+
+    it('offers those that both sides have, where the chart can be changed', () => {
+      const onCurrency = vi.fn()
+      const codes = { currencyCodes: ['EUR', 'INR', 'USD'], spendCurrencyCodes: ['EUR', 'GBP', 'USD'] }
+      const { unmount } = drawExample(RETURN_ON_SPEND, codes)
+      expect(screen.queryByRole('button')).toBeNull()
+      unmount()
+      drawExample(RETURN_ON_SPEND, codes, { onCurrency })
+      expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Only EUR', 'Only USD'])
+      fireEvent.click(screen.getByText('Only USD'))
+      expect(onCurrency).toHaveBeenCalledExactlyOnceWith('USD')
+    })
+  })
+
+  describe('that reads too low', () => {
+    const LOW = 'Filters choose people, not spend, so these numbers read too low. Filter the spend in its own row too.'
+    const { retentionSpend } = RETURN_ON_SPEND.spec
+
+    it('says so where the chart has filters and the spend has none, also in a tile', () => {
+      for (const compact of [false, true]) {
+        const { unmount } = drawExample(RETURN_ON_SPEND, {}, { compact }, filtered)
+        expect(screen.getByText(LOW)).toBeTruthy()
+        unmount()
+      }
+    })
+
+    it('says nothing without filters, or where the spend has its own', () => {
+      const { unmount } = drawExample(RETURN_ON_SPEND)
+      expect(screen.queryByText(LOW)).toBeNull()
+      unmount()
+      const event = { ...retentionSpend.event, filters: [inIndia] }
+      drawExample(RETURN_ON_SPEND, {}, {}, { ...filtered, retentionSpend: { ...retentionSpend, event } })
+      expect(screen.queryByText(LOW)).toBeNull()
+    })
+  })
+
+  describe('under its table', () => {
+    const NO_AD = 'People no ad brought count too. To leave them out, break down by campaign or filter the first event.'
+    const REFUNDS = "Refunds aren't taken off."
+
+    it('says that people no ad brought count too, on the page alone', () => {
+      const { unmount } = drawExample(RETURN_ON_SPEND)
+      expect(screen.getByText(`${NO_AD} ${REFUNDS}`)).toBeTruthy()
+      expect(screen.queryByText(/never did the second event/)).toBeNull()
+      unmount()
+      drawExample(RETURN_ON_SPEND, {}, { compact: true })
+      expect(screen.queryByText(/count too|Refunds/)).toBeNull()
+    })
+
+    it('leaves that out by campaign, and where the first event is filtered', () => {
+      const { unmount } = drawExample(RETURN_BY_CAMPAIGN)
+      expect(screen.getByText(REFUNDS)).toBeTruthy()
+      unmount()
+      const [first, second] = RETURN_ON_SPEND.spec.events
+      const fromAds = [{ event: { ...first.event, filters: [inIndia] } }, second]
+      drawExample(RETURN_ON_SPEND, {}, {}, { events: fromAds })
+      expect(screen.getByText(REFUNDS)).toBeTruthy()
+    })
+
+    it('says how much of the spend could not be read, apart from the payments', () => {
+      const { unmount } = drawExample(RETURN_ON_SPEND, { skippedSpendEventCount: 1n, skippedEventCount: 3n })
+      expect(screen.getByText("1 spend event isn't counted: it has no number to add up.")).toBeTruthy()
+      expect(screen.getByText("3 events aren't counted: they have no number to add up.")).toBeTruthy()
+      unmount()
+      drawExample(RETURN_ON_SPEND, { skippedSpendEventCount: 2n }, { compact: true })
+      expect(screen.getByText("2 spend events aren't counted: they have no number to add up.")).toBeTruthy()
+    })
   })
 })
 

@@ -33,7 +33,7 @@ import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
-import { totalsMeasure } from '@/pages/routegen/insights/retention-totals'
+import { hasValues } from '@/pages/routegen/insights/retention-totals'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
@@ -98,7 +98,9 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   // It writes every group's filters as one, which takes only so many.
   if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
-  // These have a row for each event, and none for every event at once.
+  // These have a row for each event, that of an ad's spend too, and none for every event at once.
+  const { retentionSpend } = spec
+  if (retentionSpend && !retentionSpend.event?.kind) return false
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
@@ -204,8 +206,8 @@ const subjectsOf = (spec: InsightQuerySpec) => {
 
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
 const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
-  // Added up, its second event counts up to now, so a list that ends with the chart's range could leave some out.
-  if (totalsMeasure(spec)) return undefined
+  // Its second event counts up to now, so a list that ends with the chart's range could leave some out.
+  if (hasValues(spec)) return undefined
   const subjects = subjectsOf(spec)
   const any = subjects.find(({ kind }) => !kind)
   // It lists the events it names, or any event, never both.

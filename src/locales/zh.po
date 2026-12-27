@@ -146,9 +146,11 @@ msgid "{0, plural, one {# free event each month} other {# free events each month
 msgstr "{0, plural, other {每月#个免费事件}}"
 
 #. placeholder {0}: hero.people
+#. placeholder {0}: row.people
 #. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {# person} other {# people}}"
 msgstr "{0, plural, other {#人}}"
 
@@ -168,7 +170,7 @@ msgid "{0, plural, one {# usage row fell outside the requested window and is mis
 msgstr "{0, plural, other {有#行用量数据不在所请求的时间范围内，未计入这些总数。}}"
 
 #. placeholder {0}: codes.length
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "{0, plural, one {Amounts in # currency are added up without converting them.} other {Amounts in # currencies are added up without converting them.}}"
 msgstr "{0, plural, other {#种货币的金额未经换算直接相加。}}"
 
@@ -287,6 +289,10 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "{clicks, plural, one {# click} other {# clicks}}"
+msgstr "{clicks, plural, other {#次点击}}"
+
 #: src/components/live-map/map-popover.tsx
 msgid "{clock} local"
 msgstr "当地时间{clock}"
@@ -332,9 +338,9 @@ msgstr "{count, plural, other {每{of}个新来的人中有#人}}"
 msgid "{count, plural, one {# of {of} visits does} other {# of {of} visits do}}"
 msgstr "{count, plural, other {每{of}次访问中有#次}}"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "{count, plural, one {# person} other {# people}}"
-msgstr "{count, plural, other {#人}}"
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "{count, plural, one {# range} other {# ranges}}"
+msgstr "{count, plural, other {#个区间}}"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 msgid "{count, plural, one {# tile} other {# tiles}}"
@@ -415,6 +421,14 @@ msgstr "{count}次被限流"
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "{count} refused"
 msgstr "{count}次被拒绝"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{counted, plural, one {{count} of # person did it in that time.} other {{count} of # people did it in that time.}}"
+msgstr "{counted, plural, other {#人中有{count}人在此期间触发过。}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{counted, plural, one {{count} of # person had done it.} other {{count} of # people had done it.}}"
+msgstr "{counted, plural, other {截至当时，#人中有{count}人触发过。}}"
 
 #: src/pages/routegen/overview/usual-range.ts
 msgid "{counted} by {clock}, usually about {usual}"
@@ -757,6 +771,10 @@ msgstr "{last, plural, other {之前第{first}–#天}}"
 msgid "{last}, {length}"
 msgstr "{last}，{length}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{later, plural, one {# more started too recently.} other {# more started too recently.}}"
+msgstr "{later, plural, other {另有#人距第一个事件的时间还不够长。}}"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "{length} so far"
 msgstr "目前已持续{length}"
@@ -1022,6 +1040,10 @@ msgid "{people, plural, one {# person opened this screen, but landed on it. Only
 msgstr "{people, plural, other {有#人打开过此屏幕，但访问就是从此屏幕开始的。只统计从其他屏幕来到这里的人。}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{people, plural, one {From {count} of # person. The others started too recently, or nothing was spent on them.} other {From {count} of # people. The others started too recently, or nothing was spent on them.}}"
+msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长，或没有对应的支出。}}"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently.} other {From {count} of # people. The others started too recently.}}"
 msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长。}}"
 
@@ -1089,6 +1111,10 @@ msgstr "{platformName} 文档"
 msgid "{priority} priority"
 msgstr "优先级：{priority}"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "{range} (%)"
+msgstr "{range}（%）"
+
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{ranked} of total"
 msgstr "占总量{ranked}"
@@ -1140,6 +1166,10 @@ msgstr "无 Cookie 访客占比升至{share}，此前为{shareBefore}"
 msgid "{share} so far"
 msgstr "目前{share}"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "{shown, plural, one {# shown} other {# shown}}"
+msgstr "{shown, plural, other {#次展示}}"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "{since} to {until}"
 msgstr "{since} – {until}"
@@ -1180,6 +1210,10 @@ msgstr "{size} TB"
 msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
 msgstr "{skipped, plural, other {#个事件未计入：没有可累加的数值。}}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{skippedSpend, plural, one {# spend event isn't counted: it has no number to add up.} other {# spend events aren't counted: they have no number to add up.}}"
+msgstr "{skippedSpend, plural, other {#个支出事件未计入：没有可累加的数值。}}"
+
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
 msgstr "之后{span}"
@@ -1203,6 +1237,10 @@ msgstr "{title}（{day}）"
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "{title} ({filters})"
 msgstr "{title}（{filters}）"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{title}: {amount}"
+msgstr "{title}：{amount}"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1652,6 +1690,26 @@ msgstr "2周"
 msgid "⅔ width"
 msgstr "⅔宽"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "24 hours"
+msgstr "24小时"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "24-hour days"
+msgstr "24小时为一天"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile."
+msgstr "“24小时为一天”需要按天显示的看板。请将看板的粒度设为“天”，或在此卡片中使用天数区间。"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a row for each day"
+msgstr "“24小时为一天”需要每天一行"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
+msgstr "“24小时为一天”仅适用于不超过365天的时间范围。请选择更短的时间范围，或使用天数区间。"
+
 #: src/lib/date-presets.ts
 msgid "3 months"
 msgstr "3个月"
@@ -1688,6 +1746,10 @@ msgstr "激增前7天"
 msgid "a {words}"
 msgstr "{words}"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "A calendar day"
+msgstr "自然日"
+
 #: src/lib/query-limits.ts
 msgid "A chart can have at most {max} breakdowns"
 msgstr "一个图表最多可有{max}个细分"
@@ -1711,6 +1773,14 @@ msgstr "深色版本需要深色背景"
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
 msgstr "一个看板最多可有100张卡片。"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "A day is"
+msgstr "一天的定义"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "A day is 24 hours from the moment somebody starts, so a row gets its first number a day later."
+msgstr "一天指每个人触发第一个事件后的24小时，因此每一行要晚一天才有第一个数字。"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "A day with no events is stored as no row at all."
@@ -1915,6 +1985,10 @@ msgstr "添加备注，{bucket}"
 msgid "Add a row or a number after {before}."
 msgstr "请在{before}后添加行或数字。"
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "Add a second event first"
+msgstr "请先添加第二个事件"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 msgid "Add a short description for what this dashboard tracks"
 msgstr "简短描述此看板跟踪的内容"
@@ -1943,6 +2017,10 @@ msgstr "添加结束时间"
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add connection"
 msgstr "添加连接"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Add days"
+msgstr "添加天数区间"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add domain"
@@ -2181,7 +2259,15 @@ msgstr "始终浅色"
 msgid "Amount"
 msgstr "金额"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts are in {amounts}, and the spend doesn't say its currency."
+msgstr "金额以 {amounts} 计，支出未注明货币。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts in {amounts} are divided by spend in {spend} without converting them."
+msgstr "{amounts} 的金额未经换算直接除以 {spend} 的支出。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "Amounts in {list} are added up without converting them."
 msgstr "{list} 的金额未经换算直接相加。"
 
@@ -2684,6 +2770,10 @@ msgstr "细分"
 msgid "Breakdowns"
 msgstr "细分"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Brought in: {amount} for {spent} spent"
+msgstr "带来收入：{amount}，支出：{spent}"
+
 #: src/components/layout/sections.ts
 msgid "Browse profiles collected for this project"
 msgstr "浏览为此项目收集的用户档案"
@@ -2766,9 +2856,30 @@ msgstr "字节"
 msgid "Call"
 msgstr "通话"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back"
 msgstr "回访"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Came back on or after"
+msgstr "当期或之后回访"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that day or later"
+msgstr "当天或之后回访"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that hour or later"
+msgstr "当小时或之后回访"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that month or later"
+msgstr "当月或之后回访"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Came back that week or later"
+msgstr "当周或之后回访"
 
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
@@ -3100,6 +3211,14 @@ msgstr "色盲友好"
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgid "Colourblind-safe"
 msgstr "色盲友好"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "columns"
+msgstr "列"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Columns"
+msgstr "列"
 
 #: src/pages/routegen/insights/formula-editor.tsx
 msgid "Combine row letters with + - * / and ( ). B / A * 100 is B as a % of A."
@@ -3836,9 +3955,37 @@ msgctxt "over dates"
 msgid "Day"
 msgstr "日期"
 
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day {lastDay}"
+msgstr "第{lastDay}天"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Day ranges don't go with “Came back on or after”"
+msgstr "天数区间不能与“当期或之后回访”一起使用"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day ranges need a board by day, week or month. Set the board's granularity to one of these."
+msgstr "天数区间需要按天、周或月显示的看板。请将看板的粒度设为其中之一。"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Day ranges need a row for each day, week or month"
+msgstr "天数区间需要每天、每周或每月一行"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Day-7 retention"
 msgstr "第7天留存"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Days {firstDay}–{lastDay}"
+msgstr "第{firstDay}–{lastDay}天"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Days <0/> to <1/>"
+msgstr "第<0/>至<1/>天"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Days 1–3, 4–7, 8–14, 15–30"
+msgstr "第1–3、4–7、8–14、15–30天"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "decimals"
@@ -4022,6 +4169,10 @@ msgstr "触发 {name}"
 msgid "Do an event"
 msgstr "触发事件"
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "Doesn't go with day ranges"
+msgstr "不能与天数区间一起使用"
+
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
 msgstr "当前行为"
@@ -4100,9 +4251,33 @@ msgstr "时长"
 msgid "During:"
 msgstr "期间："
 
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."
+msgstr "每一列只统计自己区间内的数据。一天指每个人触发第一个事件后的24小时，最初的24小时是第0天。"
+
+#: src/pages/routegen/insights/retention-days.ts
+msgid "Each column counts only its own days. Day 0 is the day somebody starts."
+msgstr "每一列只统计自己区间内的数据。第0天是每个人触发第一个事件的那一天。"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each day"
+msgstr "每天"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each hour"
+msgstr "每小时"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each month"
+msgstr "每月"
+
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Each person chooses their own."
 msgstr "每个人各自选择。"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Each week"
+msgstr "每周"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Each works in every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
@@ -4833,6 +5008,10 @@ msgstr "按 {property} 筛选"
 msgid "Filters"
 msgstr "筛选条件"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filters choose people, not spend, so these numbers read too low. Filter the spend in its own row too."
+msgstr "筛选条件只筛选人，不筛选支出，因此这些数值偏低。请在支出那一行也添加筛选条件。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "正常"
@@ -4854,6 +5033,14 @@ msgstr "单日访客首次达到{mark}位"
 msgid "First 24 hours"
 msgstr "最初24小时"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "First 7, 30 and 90 days"
+msgstr "前7、30和90天"
+
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "First day"
+msgstr "起始天"
+
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "First seen"
@@ -4867,6 +5054,14 @@ msgstr "首次出现"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "First Seen"
 msgstr "首次访问"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "First time ever"
+msgstr "历史首次"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "First time in these dates"
+msgstr "所选日期内首次"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First view"
@@ -5659,6 +5854,10 @@ msgstr "上次检查失败：主机没有返回该文件。"
 msgid "Last check failed: the host took too long to answer."
 msgstr "上次检查失败：主机响应时间过长。"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Last day"
+msgstr "结束天"
+
 #: src/lib/date-presets.ts
 msgid "Last hour"
 msgstr "最近1小时"
@@ -6314,6 +6513,10 @@ msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的
 msgid "Needs totals or sums"
 msgstr "需要事件总数或总和"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Neither the amounts nor the spend name a currency."
+msgstr "金额和支出均未注明货币。"
+
 #: src/components/event-cards/sections.ts
 msgid "Network type"
 msgstr "网络类型"
@@ -6706,6 +6909,10 @@ msgstr "此爬虫没有请求"
 msgid "No sessions yet for this profile."
 msgstr "此用户档案暂无会话。"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "No spend"
+msgstr "无支出"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "no status codes reported"
 msgstr "未上报状态码"
@@ -7009,6 +7216,10 @@ msgstr "离线"
 msgid "Older notes aren't shown"
 msgstr "更早的备注未显示"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Older rows have had longer to come back."
+msgstr "日期较早的行，其中的人有更长的时间可以回访。"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Oldest first, sort Newest first instead"
 msgstr "当前从旧到新排序，点击改为从新到旧"
@@ -7085,7 +7296,7 @@ msgstr "其中一张卡片已被删除。"
 msgid "Online now"
 msgstr "当前在线"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "Only {code}"
 msgstr "仅看 {code}"
 
@@ -7429,9 +7640,17 @@ msgctxt "how many"
 msgid "People"
 msgstr "人数"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "People count once they have done the second event, so a number falls when somebody joins with less."
+msgstr "每个人从触发第二个事件起才计算在内，因此有数值较低的人加入时，数字会下降。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "People in the 4 weeks before"
 msgstr "此前4周的人数"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "People no ad brought count too. To leave them out, break down by campaign or filter the first event."
+msgstr "并非由广告带来的人也计算在内。要排除他们，请按营销活动细分，或筛选第一个事件。"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "People on your domains"
@@ -7442,24 +7661,12 @@ msgid "People see it on the sign-in button."
 msgstr "显示在登录按钮上。"
 
 #: src/pages/routegen/insights/retention-totals.ts
-msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 24 months after the start."
-msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后24个月。"
+msgid "People start the first time they ever do the first event. “Ever” goes back as far as Pug has your events, so in your first weeks everybody looks new."
+msgstr "从每个人历史首次触发第一个事件时开始计算。“历史”以 Pug 保存的事件为限，因此在最初几周，所有人看起来都是新用户。"
 
 #: src/pages/routegen/insights/retention-totals.ts
-msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 48 hours after the start."
-msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后48小时。"
-
-#: src/pages/routegen/insights/retention-totals.ts
-msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 52 weeks after the start."
-msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后52周。"
-
-#: src/pages/routegen/insights/retention-totals.ts
-msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 90 days after the start."
-msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后90天。"
-
-#: src/pages/routegen/insights/retention-totals.ts
-msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now."
-msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止。"
+msgid "People start when they do the first event in the time range, even if it isn't their first time."
+msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "People who do {what} more often {then} later that day."
@@ -7527,11 +7734,11 @@ msgstr "百分比堆叠"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
-msgstr "第 {offset} 期"
+msgstr "第{offset}期"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset} (%)"
-msgstr "第 {offset} 期 (%)"
+msgstr "第{offset}期（%）"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
@@ -7593,6 +7800,14 @@ msgstr "请为“{name}”选择两个事件"
 #: src/pages/routegen/insights/content.tsx
 msgid "Pick both events to start"
 msgstr "请先选择两个事件"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick the event that has the ad spend in {name}"
+msgstr "请为“{name}”选择记录广告支出的事件"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Pick the event that has your ad spend"
+msgstr "请选择记录广告支出的事件"
 
 #: src/pages/routegen/insights/content.tsx
 msgid "Pick the property to add up"
@@ -8144,6 +8359,10 @@ msgstr "移除目标线"
 msgid "Remove theme"
 msgstr "移除主题"
 
+#: src/pages/routegen/insights/columns-menu.tsx
+msgid "Remove these days"
+msgstr "移除此天数区间"
+
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Remove threshold rule"
 msgstr "移除阈值规则"
@@ -8309,6 +8528,10 @@ msgstr "留存"
 msgid "Retention by cohort"
 msgstr "各同期群的留存"
 
+#: src/hooks/use-filter-query-params.ts
+msgid "retention options"
+msgstr "留存选项"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "Retention supports up to 2 events (A = cohort, B = return)."
 msgstr "留存最多支持2个事件（A = 同期群，B = 回访）。"
@@ -8352,6 +8575,20 @@ msgstr "重新加载属性"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "Retrying…"
 msgstr "正在重试…"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Return on ad spend"
+msgstr "广告支出回报率"
+
+#: src/pages/routegen/dashboards/templates.ts
+#: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/controls.tsx
+msgid "Return on ad spend (ROAS)"
+msgstr "广告支出回报率（ROAS）"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Return on ad spend: {share}"
+msgstr "广告支出回报率：{share}"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Returning you to {host}…"
@@ -8683,10 +8920,15 @@ msgstr "选择数值属性"
 msgid "Select project"
 msgstr "选择项目"
 
+#: src/pages/routegen/insights/spend-row.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "Select property"
 msgstr "选择属性"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Send <0>ad_spend</0> from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row."
+msgstr "请从你的服务器发送 <0>ad_spend</0>，每个营销活动每天一个，并附上花费的金额。也可以在“支出”一行选择你自己的事件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
@@ -8855,6 +9097,10 @@ msgstr "分享看板"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "占应用访客"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Share of people"
+msgstr "人数占比"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Share of people so far"
@@ -9271,6 +9517,12 @@ msgstr "访客激增的来源。Pug 在此网站上没有看到任何人采取�
 msgid "South America"
 msgstr "南美洲"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/spend-row.tsx
+msgid "Spend"
+msgstr "支出"
+
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
 msgstr "按 <0>{property}</0> 细分，而看板已按它筛选。"
@@ -9305,6 +9557,11 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "标准"
 
+#: src/pages/routegen/insights/controls.tsx
+msgctxt "when somebody is first counted"
+msgid "start"
+msgstr "起点"
+
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -9318,7 +9575,7 @@ msgstr "开始"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Start (%)"
-msgstr "起始 (%)"
+msgstr "起始（%）"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
@@ -9474,6 +9731,7 @@ msgid "Sum"
 msgstr "总和"
 
 #: src/pages/routegen/insights/controls.tsx
+#: src/pages/routegen/insights/spend-row.tsx
 msgid "sum of"
 msgstr "总和"
 
@@ -9490,6 +9748,10 @@ msgstr "<0>{property}</0> 的总和"
 msgid "Sum of <0>{property}</0> per person"
 msgstr "<0>{property}</0> 的人均值"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum of <0>{property}</0> per person who did it"
+msgstr "触发者的 <0>{property}</0> 人均值"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "金额总和随时间的变化。"
@@ -9497,6 +9759,14 @@ msgstr "金额总和随时间的变化。"
 #: src/pages/routegen/insights/constants.ts
 msgid "Sum per person"
 msgstr "人均值"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum per person who did it"
+msgstr "触发者人均值"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum per person who did it: {amount}"
+msgstr "触发者人均值：{amount}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum per person: {amount}"
@@ -9681,6 +9951,10 @@ msgid "The end must be after the start."
 msgstr "结束时间必须晚于开始时间。"
 
 #: src/pages/routegen/insights/retention-totals-hint.tsx
+msgid "The filters and the breakdown below look at A. To narrow B, filter its own row."
+msgstr "下方的筛选条件和细分只针对 A。要缩小 B 的范围，请在它自己的那一行添加筛选条件。"
+
+#: src/pages/routegen/insights/retention-totals-hint.tsx
 msgid "The filters and the breakdown below look at the first event. To narrow the second one, filter its own row. With the same event in both, the first one counts too."
 msgstr "下方的筛选条件和细分只针对第一个事件。要缩小第二个事件的范围，请在它自己的那一行添加筛选条件。如果两行是同一个事件，第一次触发也计算在内。"
 
@@ -9757,6 +10031,26 @@ msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{we
 msgid "The saved default can’t be used. Members see their own theme."
 msgstr "已保存的默认主题无法使用。成员看到的是各自的主题。"
 
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 24 months after the start."
+msgstr "第二个事件统计到现在为止，但不超过开始后24个月。"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 48 hours after the start."
+msgstr "第二个事件统计到现在为止，但不超过开始后48小时。"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 52 weeks after the start."
+msgstr "第二个事件统计到现在为止，但不超过开始后52周。"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now, at most 90 days after the start."
+msgstr "第二个事件统计到现在为止，但不超过开始后90天。"
+
+#: src/pages/routegen/insights/retention-totals.ts
+msgid "The second event counts up to now."
+msgstr "第二个事件统计到现在为止。"
+
 #: src/lib/error-reasons.ts
 msgid "The server isn't available right now. Try again in a few minutes."
 msgstr "服务器目前不可用。请几分钟后重试。"
@@ -9772,6 +10066,10 @@ msgstr "服务端 SDK 使用私有密钥进行身份验证。<0>在设置中创�
 #: src/lib/error-reasons.ts
 msgid "The server took too long to answer. Try again in a moment."
 msgstr "服务器响应时间过长。请稍后重试。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "The spend is in {spend}, and the amounts don't say their currency."
+msgstr "支出以 {spend} 计，金额未注明货币。"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "The start of this session isn't shown: only its last {cap} events are."
@@ -10345,6 +10643,14 @@ msgstr "时间线"
 msgid "Times per person"
 msgstr "人均次数"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Times per person who did it"
+msgstr "触发者人均次数"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Times per person who did it: {amount}"
+msgstr "触发者人均次数：{amount}"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Times per person: {amount}"
 msgstr "人均次数：{amount}"
@@ -10369,7 +10675,7 @@ msgstr "需要修复"
 msgid "To look at"
 msgstr "建议查看"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "To see one of them, filter the second event by its currency."
 msgstr "要只看其中一种，请按货币筛选第二个事件。"
 
@@ -10518,6 +10824,22 @@ msgstr "合计可能下降，因为每一列只统计距今足够久的月份。
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the weeks that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的周。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the days that are old enough for it."
+msgstr "合计可能上升，因为每一列只统计距今足够久的日期。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the hours that are old enough for it."
+msgstr "合计可能上升，因为每一列只统计距今足够久的小时。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the months that are old enough for it."
+msgstr "合计可能上升，因为每一列只统计距今足够久的月份。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Totals can rise, since a column counts only the weeks that are old enough for it."
+msgstr "合计可能上升，因为每一列只统计距今足够久的周。"
 
 #: src/components/layout/sections.ts
 msgid "Track the metrics and notes your team checks repeatedly"
@@ -11351,9 +11673,17 @@ msgstr "此项目发生了什么，带来了什么结果"
 msgid "What happened? Link the tweet, launch or campaign. Supports Markdown."
 msgstr "发生了什么？可附上推文、产品发布或营销活动的链接。支持 Markdown。"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "What people do today counts too, so these numbers can still rise."
+msgstr "今天的行为也计算在内，因此这些数字仍可能上升。"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "What people spend from their first day on."
 msgstr "用户从第一天起的累计消费。"
+
+#: src/pages/routegen/dashboards/templates.ts
+msgid "What people spend, against what the ads cost."
+msgstr "用户的消费与广告支出的对比。"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "What someone who joins this way starts with."

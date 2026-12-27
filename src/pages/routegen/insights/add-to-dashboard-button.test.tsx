@@ -15,6 +15,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionJoin,
   RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_GroupBy,
@@ -137,6 +138,50 @@ it.each([
     {
       retentionMeasure: RetentionMeasure.PER_PERSON,
       events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' }, aggregationProperty: 'amount' }],
+    },
+  ],
+  [
+    'count of who came back then or later',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('rt', { onOrAfter: true }),
+    { retentionMeasure: RetentionMeasure.CAME_BACK_ON_OR_AFTER, events: [{ event: { kind: 'signup' } }] },
+  ],
+  [
+    'count of who came back in ranges of 24-hour days',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('rt', { rollingDays: true, dayRanges: [[1, 3]] }),
+    { retentionRollingDays: true, retentionDayRanges: [{ firstDay: 1, lastDay: 3 }] },
+  ],
+  [
+    'sum per person who did it',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    param('ef', [signup, { ...amount, retentionMeasure: RetentionMeasure.PER_CONVERTED_PERSON }]),
+    { retentionMeasure: RetentionMeasure.PER_CONVERTED_PERSON },
+  ],
+  [
+    'return on ad spend',
+    RETENTION,
+    DashboardTileViewMode.TABLE,
+    [
+      param('ef', [signup, { ...amount, retentionMeasure: RetentionMeasure.RETURN_ON_SPEND }]),
+      param('bd', ['$utmCampaign']),
+      param('rt', {
+        join: RetentionJoin.FIRST_EVER,
+        spend: { kind: 'ad_spend', filters: [filter('source')], aggregationProperty: 'amount' },
+        spendProperties: { $utmCampaign: 'campaign_name' },
+      }),
+    ].join('&'),
+    {
+      retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+      retentionJoin: RetentionJoin.FIRST_EVER,
+      retentionSpend: {
+        event: { kind: 'ad_spend', filters: [{ property: 'source' }] },
+        amountProperty: 'amount',
+        breakdownProperties: ['campaign_name'],
+      },
     },
   ],
   [

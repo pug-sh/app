@@ -4,13 +4,16 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   Granularity,
   InsightType,
+  RetentionJoin,
   RetentionMeasure,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import { createFormula } from '@/pages/routegen/insights/formula-state'
 import { DEFAULT_MAP } from '@/pages/routegen/insights/map'
+import { parseSpecRetention, spendProperty } from '@/pages/routegen/insights/retention-options'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from '@/pages/routegen/insights/user-flow'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
@@ -130,15 +133,19 @@ describe('formulas in a link', () => {
 })
 
 describe('an event that retention adds up', () => {
-  const eventFilters = [createEntry('signup'), createEntry('purchase', { retentionMeasure: RetentionMeasure.TOTAL })]
-  const searchOf = (insightType: InsightType) =>
-    filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [], insightType })
+  const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL } = RetentionMeasure
+  const searchOf = (insightType: InsightType, retentionMeasure = TOTAL) =>
+    filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('signup'), createEntry('purchase', { retentionMeasure })],
+      propFilters: [],
+      insightType,
+    })
 
-  it('comes back from its address', () => {
-    const restored = readFilterQueryParams(searchOf(InsightType.RETENTION)).eventFilters
+  it.each([PER_PERSON, PER_CONVERTED_PERSON, TOTAL])('comes back from its address, for measure %i', measure => {
+    const restored = readFilterQueryParams(searchOf(InsightType.RETENTION, measure)).eventFilters
     expect(restored.map(({ kind, retentionMeasure }) => [kind, retentionMeasure])).toEqual([
       ['signup', undefined],
-      ['purchase', RetentionMeasure.TOTAL],
+      ['purchase', measure],
     ])
   })
 
@@ -157,10 +164,148 @@ describe('an event that retention adds up', () => {
       const { eventFilters: restored, parseWarning } = readFilterQueryParams(`?${params}`)
       return { kinds: restored.map(({ kind }) => kind), warns: parseWarning !== null }
     }
-    expect(read(RetentionMeasure.PER_PERSON)).toEqual({ kinds: ['', 'purchase'], warns: false })
-    for (const none of [undefined, RetentionMeasure.CAME_BACK, 99, '2']) {
+    expect(read(PER_PERSON)).toEqual({ kinds: ['', 'purchase'], warns: false })
+    // Of these the second is an option of the chart, and no row's.
+    for (const none of [undefined, RetentionMeasure.CAME_BACK_ON_OR_AFTER, RetentionMeasure.CAME_BACK, 99, '2']) {
       expect(read(none)).toEqual({ kinds: ['purchase'], warns: true })
     }
+  })
+
+  // An assistant can save an event that is only a filter.
+  it('can be only a filter, whatever a retention measures, and in no other chart', () => {
+    const onlyPro = createEntry('', {
+      filters: [
+        {
+          kind: 'single',
+          property: 'plan',
+          source: PropertySource.CUSTOM,
+          operator: FilterOperator.EQUALS,
+          value: 'pro',
+        },
+      ],
+    })
+    const read = (insightType: InsightType, retentionMeasure?: RetentionMeasure) => {
+      const eventFilters = [onlyPro, createEntry('purchase', { retentionMeasure })]
+      const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [], insightType })
+      const { eventFilters: restored, parseWarning } = readFilterQueryParams(search)
+      return { rows: restored.map(({ kind, filters }) => [kind, filters.length]), warns: parseWarning !== null }
+    }
+    const both = [
+      ['', 1],
+      ['purchase', 0],
+    ]
+    expect(read(InsightType.RETENTION)).toEqual({ rows: both, warns: false })
+    expect(read(InsightType.RETENTION, PER_PERSON)).toEqual({ rows: both, warns: false })
+    expect(read(InsightType.TRENDS)).toEqual({ rows: [both[1]], warns: true })
+  })
+})
+
+describe('the options of a retention', () => {
+  const { RETURN_ON_SPEND, PER_PERSON } = RetentionMeasure
+  const { FIRST_EVER } = RetentionJoin
+  const inGoogle = createFilter('source', PropertySource.CUSTOM, FilterOperator.EQUALS, 'google')
+  const spend = createEntry('ad_spend', { filters: [inGoogle], aggregationProperty: 'amount' })
+  // In the order somebody typed them, and not the server's.
+  const days = {
+    rollingDays: true,
+    dayRanges: [
+      { firstDay: 4, lastDay: 7 },
+      { firstDay: 1, lastDay: 3 },
+    ],
+  }
+  const options = { ...parseSpecRetention(), ...days, spend, spendProperties: { $utmTerm: 'word' }, join: FIRST_EVER }
+  const searchOf = (retentionMeasure = RETURN_ON_SPEND, insightType = InsightType.RETENTION) =>
+    filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('page_view'), createEntry('purchase', { retentionMeasure })],
+      propFilters: [],
+      insightType,
+      breakdowns: ['$utmCampaign', '$utmTerm'],
+      retention: options,
+    })
+  const told = (search: string) => {
+    const { retention, eventFilters, parseWarning } = readFilterQueryParams(search)
+    const { kind, filters, aggregationProperty } = retention.spend
+    return {
+      measure: eventFilters.at(-1)?.retentionMeasure,
+      spend: [kind, filters.length, aggregationProperty],
+      pairs: ['$utmCampaign', '$utmTerm'].map(breakdown => spendProperty(retention, breakdown)),
+      join: retention.join,
+      onOrAfter: retention.onOrAfter,
+      days: { rollingDays: retention.rollingDays, dayRanges: retention.dayRanges },
+      parseWarning,
+    }
+  }
+  const nothing = {
+    spend: ['', 0, undefined],
+    pairs: ['campaign', 'term'],
+    join: RetentionJoin.UNSPECIFIED,
+    onOrAfter: false,
+    days: { rollingDays: false, dayRanges: [] },
+  }
+
+  it('come back from its address', () => {
+    expect(told(searchOf())).toEqual({
+      measure: RETURN_ON_SPEND,
+      spend: ['ad_spend', 1, 'amount'],
+      pairs: ['campaign', 'word'],
+      join: FIRST_EVER,
+      onOrAfter: false,
+      days,
+      parseWarning: null,
+    })
+  })
+
+  it('say that who came back later counts too, which a row that adds up knows nothing of', () => {
+    const later = (...rows: ReturnType<typeof createEntry>[]) =>
+      told(
+        filterQuerySearch(new URL(window.location.origin), {
+          eventFilters: rows,
+          propFilters: [],
+          insightType: InsightType.RETENTION,
+          retention: { ...parseSpecRetention(), ...days, onOrAfter: true },
+        }),
+      )
+    // A range has an end, so none goes with that.
+    const chosen = { onOrAfter: true, days: { rollingDays: true, dayRanges: [] } }
+    expect(later(createEntry('signup'))).toEqual({ ...nothing, ...chosen, parseWarning: null })
+    expect(later(createEntry('signup'), createEntry('app_open'))).toMatchObject(chosen)
+    const summed = createEntry('purchase', { retentionMeasure: PER_PERSON })
+    expect(later(createEntry('signup'), summed)).toMatchObject({ onOrAfter: false, days })
+  })
+
+  it('leave the spend out where nothing is divided by it', () => {
+    expect(told(searchOf(PER_PERSON))).toEqual({
+      ...nothing,
+      measure: PER_PERSON,
+      join: FIRST_EVER,
+      days,
+      parseWarning: null,
+    })
+  })
+
+  it('are in the address of no other chart, nor while none is chosen', () => {
+    expect(searchOf(RETURN_ON_SPEND, InsightType.TRENDS)).not.toContain('rt=')
+    const plain = filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('signup')],
+      propFilters: [],
+      insightType: InsightType.RETENTION,
+      retention: parseSpecRetention(),
+    })
+    expect(plain).not.toContain('rt=')
+  })
+
+  it.each([
+    'nonsense',
+    '[]',
+    '{"join":9}',
+    '{"onOrAfter":1}',
+    '{"rollingDays":1}',
+    '{"dayRanges":[[3,1]]}',
+    '{"spend":{"kind":"ad_spend"}}',
+    '{"spendProperties":{"$utmCampaign":3}}',
+  ])('are said to be lost where the address has %s', rt => {
+    const search = `?${new URLSearchParams({ it: String(InsightType.RETENTION), rt })}`
+    expect(told(search)).toEqual({ ...nothing, parseWarning: 'Could not restore retention options from URL' })
   })
 })
 

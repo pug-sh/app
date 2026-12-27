@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertyPickerList } from '@/components/event-filters'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -14,7 +14,7 @@ export const InsightPropertyChip = ({
   schemaError,
   onSelect,
 }: {
-  label: string
+  label: ReactNode
   value: string
   placeholder: string
   schema: GetFilterSchemaResponse | null

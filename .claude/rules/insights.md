@@ -19,7 +19,7 @@ paths:
 ## Filters
 
 - Send `filter_groups` and `filter_groups_operator` in `QueryRequest` and `SegmentUsersRequest`, never the legacy top-level `filters`.
-- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only. Of a retention that adds up only the first event counts as selected.
+- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only. Of a retention whose answer has values only the first event counts as selected, and the filters of its ad spend offer nothing of a profile.
 - A value can always be typed. Suggestions are optional.
 - `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
 - **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
@@ -60,15 +60,26 @@ Rolling average, running total, percent stack and target lines (`analysis.ts`) r
 
 ## Retention
 
-- **Of who came back, the server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
-- `retentionBuckets` lays every table of who came back out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
+- **An answer comes in one of two shapes.** Who came back in each bucket has points, within the dates of the chart. Everything else has `values`, one for each column, and counts until now: every other measure, and who came back too once a day is 24 hours or the columns are ranges. Ask `hasValues` of a query and `asksForValues` of a form.
+- **Whether it adds its second event up is another question**: `totalsMeasure` of a query, `rowsMeasure` of a form. Who came back on or after a day has values, and adds nothing up.
+- **An event can be filters alone**, as an assistant can save one. A retention asks for it and shows its row as Any event (`isChosen`, `askedRows`). Every other chart leaves such a row out until it has a name.
 - A share is a percentage, also in a table where none is over 1%.
-- **Splits of who came back with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
-- **A retention can add its second event up instead**: a sum, a count or the people, per person or in total. Ask `totalsMeasure` whether a query does, and `rowsMeasure` for a form, never the field alone.
-- **Added up, `values` go by position.** One that is missing isn't over yet, and is never a 0. A total leaves out the cohorts too young for a column, so it can fall.
-- **Its first event chooses the people.** The filters and the breakdown of the whole chart look at that one, and the second is narrowed in its own row.
+
+Points:
+
+- **The server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
+- `retentionBuckets` lays every such table out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
+- **Splits with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
+
+Values:
+
+- **They go by position.** One that is missing isn't over yet, or has no spend to be divided by (`hasSpend`), and is never a 0. The one 0 that is no number is for each person who did the second event, where nobody has yet (`convertedPersonCounts`): it draws as a dash. A total leaves out the cohorts too young for a column, so a sum can fall and who came back on or after a day can rise.
+- **The first event chooses the people.** The filters and the breakdown of the whole chart look at that one, and the second is narrowed in its own row. They don't reach the ad spend, so a filtered ROAS reads too low, and the table says so.
 - The server follows somebody for 48 hours, 90 days, 52 weeks or 24 months, which no proto rule says. `COLUMNS` and `HINTS` (`retention-totals.ts`) copy these: change them together.
-- **Lifetime value is a shortcut that fills in the two events, never a kind of chart.** It is saved as a plain retention, so nothing can ask later whether a chart is one.
+- **A range counts its own days alone**, so lifetime value by day 7 is days 0 to 6. The form keeps its ranges while it asks who came back on or after a day, and doesn't send them (`formDays`).
+- **24-hour days need a row for each day, and ranges one for each day, week or month**, or the server refuses. The page then draws days and keeps the granularity somebody picked (`rowsGranularity`). A board has one for all its tiles, so a tile that doesn't go with it isn't asked for, and says what to change (`boardBlockedReason`).
+- **ROAS starts from the first visit ever.** A sign-up mostly has no `$utmCampaign`, and a later visit can have one that didn't bring the person. The spend names its campaign in a property of its own (`spendProperty`).
+- **Lifetime value and ROAS are shortcuts that fill in the form, never kinds of chart.** They are saved as plain retentions, so nothing can ask later whether a chart is one.
 
 ## Links out of a tile
 

@@ -25,6 +25,7 @@ export const EventQueryRow = memo(
     rowName,
     color,
     anyEvent = false,
+    withProfile = true,
     dates,
     renderExtra,
     getEventColor,
@@ -41,6 +42,8 @@ export const EventQueryRow = memo(
     color?: string
     // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
     anyEvent?: boolean
+    // Off for an event that nobody does, such as what an ad cost: it has no person to filter by.
+    withProfile?: boolean
     // Drawn after the event, where it has dates of its own.
     dates?: ReactNode
     renderExtra?: (
@@ -143,6 +146,7 @@ export const EventQueryRow = memo(
                 onAdd={onAddFilter}
                 kindFilter={entry.kind}
                 disabled={limitReached(entry.filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+                withProfile={withProfile}
               />
               {scopedSchemaError && (
                 <button

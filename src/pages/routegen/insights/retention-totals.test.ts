@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -7,13 +7,19 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionJoin,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
+import { RETURN_ON_SPEND as RETURN_ON_SPEND_EXAMPLE } from '@/test/retention-answers'
 import {
+  columnOrder,
+  hasSpend,
+  hasValues,
   holdsMoney,
   onlyCurrency,
+  optionsHint,
   roomNeeded,
   shadeOf,
   shadeTop,
@@ -25,9 +31,11 @@ import {
 } from './retention-totals'
 
 const { HOUR, DAY, WEEK, MONTH } = Granularity
-const { UNSPECIFIED, CAME_BACK, PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+const { UNSPECIFIED, CAME_BACK, CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON } = RetentionMeasure
+const { TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
+const CALENDAR = { rollingDays: false, dayRanges: [] }
+const FIRST_WEEK = { firstDay: 0, lastDay: 6 }
 
-// The server reads a query the same way, so that a tile an assistant saved draws what it answers.
 describe('totalsMeasure', () => {
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
   const { RETENTION, TRENDS } = InsightType
@@ -37,15 +45,43 @@ describe('totalsMeasure', () => {
     ['who came back, as every retention did before', undefined, RETENTION, UNSPECIFIED, [TOTAL, TOTAL]],
     ['who came back to one event', undefined, RETENTION, UNSPECIFIED, [TOTAL]],
     ['who came back, by name', undefined, RETENTION, CAME_BACK, [TOTAL, TOTAL]],
-    ['a sum per person, by itself', PER_PERSON, RETENTION, UNSPECIFIED, [TOTAL, SUM]],
-    ['a sum per person, by name', PER_PERSON, RETENTION, PER_PERSON, [TOTAL, SUM]],
+    ['who came back then or later', undefined, RETENTION, CAME_BACK_ON_OR_AFTER, [TOTAL, TOTAL]],
+    // The server refuses it.
+    ['a sum that nothing says how to add up', undefined, RETENTION, UNSPECIFIED, [TOTAL, SUM]],
+    ['a sum per person', PER_PERSON, RETENTION, PER_PERSON, [TOTAL, SUM]],
+    ['a sum per person who did it', PER_CONVERTED_PERSON, RETENTION, PER_CONVERTED_PERSON, [TOTAL, SUM]],
     ['a sum', IN_TOTAL, RETENTION, IN_TOTAL, [TOTAL, SUM]],
     ['how often', PER_PERSON, RETENTION, PER_PERSON, [TOTAL, TOTAL]],
     ['how many people', IN_TOTAL, RETENTION, IN_TOTAL, [TOTAL, UNIQUE_USERS]],
+    ['a return on ad spend', RETURN_ON_SPEND, RETENTION, RETURN_ON_SPEND, [TOTAL, SUM]],
     ['a sum over time', undefined, TRENDS, UNSPECIFIED, [TOTAL, SUM]],
   ])('reads %s', (_, expected, insightType, retentionMeasure, aggregations) => {
     const events = aggregations.map((aggregation, i) => ({ ...[signUp, purchase][i], aggregation }))
     expect(totalsMeasure(create(InsightQuerySpecSchema, { insightType, retentionMeasure, events }))).toBe(expected)
+  })
+})
+
+describe('hasValues', () => {
+  const { RETENTION, TRENDS } = InsightType
+  const asks = (fields: Exclude<MessageInitShape<typeof InsightQuerySpecSchema>, Message>) =>
+    hasValues(create(InsightQuerySpecSchema, { insightType: RETENTION, ...fields }))
+
+  it('is so of every measure but who came back, whose answer has points', () => {
+    for (const measure of [CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, IN_TOTAL, RETURN_ON_SPEND]) {
+      expect(asks({ retentionMeasure: measure })).toBe(true)
+    }
+    for (const measure of [UNSPECIFIED, CAME_BACK]) expect(asks({ retentionMeasure: measure })).toBe(false)
+  })
+
+  it('is so of who came back too, by 24-hour days or ranges of days', () => {
+    expect(asks({ retentionRollingDays: true })).toBe(true)
+    expect(asks({ retentionMeasure: CAME_BACK, retentionDayRanges: [FIRST_WEEK] })).toBe(true)
+  })
+
+  it('is so of no other chart, nor before there is one', () => {
+    expect(asks({ insightType: TRENDS, retentionMeasure: PER_PERSON })).toBe(false)
+    expect(asks({ insightType: TRENDS, retentionRollingDays: true, retentionDayRanges: [FIRST_WEEK] })).toBe(false)
+    expect(hasValues(undefined)).toBe(false)
   })
 })
 
@@ -73,7 +109,9 @@ describe('totalsColumns', () => {
     [MONTH, 'months'],
   ])('goes as far as the line under the form says, by %s', (granularity, unit) => {
     const last = totalsColumns(granularity, 1000).at(-1)
-    expect(totalsHint(granularity)).toContain(`, at most ${last} ${unit} after the start.`)
+    expect(totalsHint(RetentionJoin.UNSPECIFIED, CALENDAR, granularity)).toContain(
+      `, at most ${last} ${unit} after the start.`,
+    )
   })
 })
 
@@ -81,7 +119,7 @@ describe('totalsColumns', () => {
 describe('roomNeeded', () => {
   const allOf = (px: number, granularity = DAY) => new Map(totalsColumns(granularity, 1000).map(n => [n, px]))
   const printed = (room: number, widths: Map<number, number>, granularity = DAY) => {
-    const needed = roomNeeded(granularity, widths)
+    const needed = roomNeeded(columnOrder(granularity), widths)
     return [...widths.keys()].filter(n => (needed.get(n) ?? 0) <= room)
   }
 
@@ -98,12 +136,58 @@ describe('roomNeeded', () => {
   ])('keeps the last column on the narrowest sheet, for granularity %s', (granularity, upright) => {
     expect(printed(506, allOf(88, granularity), granularity)).toEqual(upright)
   })
+
+  // No range says more than another by its number, so they go in the order they have.
+  it('keeps the first ranges and the last one', () => {
+    const needed = roomNeeded([0, 1, 2, 3], new Map([0, 1, 2, 3].map(n => [n, 100])))
+    expect([...needed]).toEqual([
+      [0, 200],
+      [1, 300],
+      [2, 400],
+    ])
+  })
 })
 
-it("leaves the limit out of the line where the unit isn't known", () => {
-  expect(totalsHint()).toBe(
-    "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now.",
-  )
+describe('the line under the form', () => {
+  const { UNSPECIFIED: NOT_CHOSEN, FIRST_IN_RANGE, FIRST_EVER } = RetentionJoin
+  const EVER =
+    'People start the first time they ever do the first event. “Ever” goes back as far as Pug has your events, so in your first weeks everybody looks new.'
+
+  it("leaves the limit out where the unit isn't known", () => {
+    for (const join of [NOT_CHOSEN, FIRST_IN_RANGE]) {
+      expect(totalsHint(join, CALENDAR)).toBe(
+        "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now.",
+      )
+    }
+  })
+
+  it('says how far back "ever" goes', () => {
+    expect(totalsHint(FIRST_EVER, CALENDAR, DAY)).toBe(
+      `${EVER} The second event counts up to now, at most 90 days after the start.`,
+    )
+    expect(optionsHint(FIRST_EVER, CALENDAR)).toBe(EVER)
+    for (const join of [NOT_CHOSEN, FIRST_IN_RANGE]) expect(optionsHint(join, CALENDAR)).toBeUndefined()
+  })
+
+  it('says what a day is once that is 24 hours', () => {
+    const rolling = { rollingDays: true, dayRanges: [] }
+    const hint = 'A day is 24 hours from the moment somebody starts, so a row gets its first number a day later.'
+    expect(optionsHint(NOT_CHOSEN, rolling)).toBe(hint)
+    expect(totalsHint(FIRST_EVER, rolling, DAY)).toBe(
+      `${EVER} The second event counts up to now, at most 90 days after the start. ${hint}`,
+    )
+  })
+
+  // A range has an end of its own, which is mostly long before now.
+  it('says what a range counts, and not how long the second event does', () => {
+    const ranges = { rollingDays: false, dayRanges: [FIRST_WEEK] }
+    const hint = 'Each column counts only its own days. Day 0 is the day somebody starts.'
+    expect(totalsHint(FIRST_EVER, ranges, DAY)).toBe(`${EVER} ${hint}`)
+    expect(optionsHint(FIRST_EVER, ranges)).toBe(`${EVER} ${hint}`)
+    expect(optionsHint(NOT_CHOSEN, { ...ranges, rollingDays: true })).toBe(
+      'Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first.',
+    )
+  })
 })
 
 describe('totalsMissing', () => {
@@ -137,11 +221,40 @@ describe('totalsMissing', () => {
     expect(asked([{ event: { filters: [inGoa] } }, purchase])).toBeUndefined()
   })
 
+  it('waits for the event with the ad spend too, and its amount, once the rest is there', () => {
+    const { spec } = RETURN_ON_SPEND_EXAMPLE
+    const { event, amountProperty } = spec.retentionSpend
+    const [first, second] = spec.events
+    const lacks = (more: Exclude<MessageInitShape<typeof InsightQuerySpecSchema>, Message>) =>
+      totalsMissing(create(InsightQuerySpecSchema, { ...spec, ...more }))
+    expect(lacks({})).toBeUndefined()
+    expect(lacks({ retentionSpend: undefined })).toBe('spend')
+    expect(lacks({ retentionSpend: { event: {}, amountProperty } })).toBe('spend')
+    expect(lacks({ retentionSpend: { event: { filters: [inGoa] }, amountProperty } })).toBeUndefined()
+    expect(lacks({ retentionSpend: { event, amountProperty: ' ' } })).toBe('property')
+    expect(lacks({ retentionSpend: undefined, events: [first] })).toBe('events')
+    expect(lacks({ retentionSpend: undefined, events: [first, { ...second, aggregationProperty: '' }] })).toBe(
+      'property',
+    )
+  })
+
   it('has nothing to say about who came back, or another chart', () => {
     for (const insightType of [InsightType.RETENTION, InsightType.FUNNEL]) {
       expect(totalsMissing(create(InsightQuerySpecSchema, { insightType, events: [signUp] }))).toBeUndefined()
     }
   })
+})
+
+// The server takes less than a hundredth of a cent for nothing, such as what is left of 0.1 + 0.2 - 0.3.
+it('has spend from the least that the server counts', () => {
+  expect([undefined, 0, 0.1 + 0.2 - 0.3, 0.0001, 0.0002, 30].map(hasSpend)).toEqual([
+    false,
+    false,
+    false,
+    false,
+    true,
+    true,
+  ])
 })
 
 // A purchase in dollars has a quantity too, and the answer names its currency either way.
@@ -205,6 +318,24 @@ describe('totalsFall', () => {
     ).toBe(true)
   })
 
+  it('takes a value over more people than the one before for no fall, where they are given', () => {
+    expect(totalsFall([[10, 8]], [[1, 2]])).toBe(false)
+    expect(totalsFall([[10, 8]], [[2, 2]])).toBe(true)
+    expect(totalsFall([[10, 8]], [[2, 1]])).toBe(true)
+    expect(
+      totalsFall(
+        [
+          [10, 8],
+          [10, 8],
+        ],
+        [
+          [1, 2],
+          [2, 1],
+        ],
+      ),
+    ).toBe(true)
+  })
+
   // Three people who paid 0.1 each come to 0.10000000000000002 a person, two of them to 0.1.
   it("doesn't take what adding up leaves over for a fall", () => {
     expect(totalsFall([[(0.1 + 0.1 + 0.1) / 3, (0.1 + 0.1) / 2]])).toBe(false)
@@ -240,5 +371,11 @@ describe('onlyCurrency', () => {
   it('takes the place of a currency filter that is there', () => {
     const purchase = createEntry('purchase', { filters: [single('currency', 'eur'), single('plan', 'pro')] })
     expect(onlyCurrency(purchase, 'USD').filters).toEqual([single('plan', 'pro'), inDollars])
+  })
+
+  it('leaves a filter on the currency that a person has, which says who counts', () => {
+    const paidInEuros = { ...single('currency', 'EUR'), source: PropertySource.PROFILE }
+    const purchase = createEntry('purchase', { filters: [paidInEuros] })
+    expect(onlyCurrency(purchase, 'USD').filters).toEqual([paidInEuros, inDollars])
   })
 })

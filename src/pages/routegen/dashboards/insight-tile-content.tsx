@@ -32,6 +32,7 @@ import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { boardBlockedReason } from '../insights/retention-days'
 import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
@@ -253,9 +254,13 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  // A tile over a limit sends nothing, its comparison included: the server would refuse it.
+  // A tile over a limit, or one that doesn't go with its board's granularity, sends nothing, its comparison included:
+  // the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
-  const limitReason = useMemo(() => tileLimitReason(savedSpec, query?.spec), [savedSpec, query?.spec])
+  const limitReason = useMemo(
+    () => tileLimitReason(savedSpec, query?.spec) ?? boardBlockedReason(query?.spec, effectiveGranularity),
+    [savedSpec, query?.spec, effectiveGranularity],
+  )
   const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const runs = canRun && !held
   const projectId = headers?.['x-project-id'] ?? ''

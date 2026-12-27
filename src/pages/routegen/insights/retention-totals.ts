@@ -1,28 +1,48 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
-  AggregationType,
   Granularity,
   type InsightQuerySpec,
   InsightType,
+  RetentionJoin,
   RetentionMeasure,
+  type RetentionResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter, propertySource } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
-import { isIncompleteNumericAggregation } from './constants'
+import { ADDED_UP, isIncompleteNumericAggregation } from './constants'
+import { isChosen } from './event-rows'
+import { columnsHint, type RetentionDays } from './retention-days'
 
-const { UNSPECIFIED, PER_PERSON, TOTAL } = RetentionMeasure
+const { CAME_BACK, RETURN_ON_SPEND } = RetentionMeasure
+
+type Asked = Partial<Pick<InsightQuerySpec, 'insightType' | 'retentionMeasure' | 'retentionRollingDays'>> & {
+  retentionDayRanges?: readonly unknown[]
+}
+
+/**
+ * Whether the answer of a retention has a value for each column, by position. Only that of who came back in each bucket
+ * has points, with gaps between them. Where there are values, the filters of the whole chart choose people by their
+ * first event, and look at no other.
+ */
+export const hasValues = (spec: Asked | undefined) => {
+  if (spec?.insightType !== InsightType.RETENTION) return false
+  if (spec.retentionRollingDays || spec.retentionDayRanges?.length) return true
+  return !!spec.retentionMeasure && spec.retentionMeasure !== CAME_BACK
+}
+
+/** Whether a server from before there were values answered. It says who came back in each bucket instead. */
+export const isOlderAnswer = (result: RetentionResult, spec: InsightQuerySpec | undefined) =>
+  hasValues(spec) && !result.overall
 
 /** How a retention adds its second event up. `undefined` where it says who came back, and for every other chart. */
 export const totalsMeasure = (spec: InsightQuerySpec | undefined) => {
   if (spec?.insightType !== InsightType.RETENTION) return undefined
-  const { retentionMeasure, events } = spec
-  if (retentionMeasure === PER_PERSON || retentionMeasure === TOTAL) return retentionMeasure
-  // As the server reads a sum without one.
-  const sums = retentionMeasure === UNSPECIFIED && events[1]?.aggregation === AggregationType.SUM
-  return sums ? PER_PERSON : undefined
+  return ADDED_UP.has(spec.retentionMeasure) ? spec.retentionMeasure : undefined
 }
 
 // How many hours, days, weeks or months after the first each column stands for, the most telling first. The highest is
@@ -34,16 +54,24 @@ const COLUMNS: Partial<Record<Granularity, number[]>> = {
   [Granularity.MONTH]: [0, 24, 1, 6, 12, 3, 2, 18, 9, 4, 5, 8, 7],
 }
 
+/** Every column that a table can have, the most telling first. */
+export const columnOrder = (granularity: Granularity) => COLUMNS[granularity] ?? [0]
+
 /** The columns of a table whose longest row has this many values. */
 export const totalsColumns = (granularity: Granularity, count: number) =>
-  (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
+  columnOrder(granularity)
+    .filter(n => n === 0 || n < count)
+    .toSorted((a, b) => a - b)
 
 /** The room each column but the last needs on paper: its own, and that of those that say more. The last one stays. */
-export const roomNeeded = (granularity: Granularity, widths: ReadonlyMap<number, number>) => {
-  const last = Math.max(...widths.keys())
+export const roomNeeded = (
+  order: readonly number[],
+  widths: ReadonlyMap<number, number>,
+  last = Math.max(...widths.keys()),
+) => {
   const needed = new Map<number, number>()
   let room = widths.get(last) ?? 0
-  for (const n of COLUMNS[granularity] ?? []) {
+  for (const n of order) {
     const width = widths.get(n)
     if (n === last || width === undefined) continue
     room += width
@@ -54,17 +82,37 @@ export const roomNeeded = (granularity: Granularity, widths: ReadonlyMap<number,
 
 // Whole sentences, since a language can decline the limit in them.
 const HINTS: Partial<Record<Granularity, MessageDescriptor>> = {
-  [Granularity.HOUR]: msg`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 48 hours after the start.`,
-  [Granularity.DAY]: msg`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 90 days after the start.`,
-  [Granularity.WEEK]: msg`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 52 weeks after the start.`,
-  [Granularity.MONTH]: msg`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 24 months after the start.`,
+  [Granularity.HOUR]: msg`The second event counts up to now, at most 48 hours after the start.`,
+  [Granularity.DAY]: msg`The second event counts up to now, at most 90 days after the start.`,
+  [Granularity.WEEK]: msg`The second event counts up to now, at most 52 weeks after the start.`,
+  [Granularity.MONTH]: msg`The second event counts up to now, at most 24 months after the start.`,
 }
 
-/** Who is in the chart, and for how long they count. A tile's editor doesn't know the granularity it is drawn in. */
-export const totalsHint = (granularity = Granularity.UNSPECIFIED) => {
+/** Who is in the chart, where that isn't everybody who does its first event in its dates. */
+const startHint = (join: RetentionJoin) => {
+  if (join !== RetentionJoin.FIRST_EVER) return undefined
+  return t`People start the first time they ever do the first event. “Ever” goes back as far as Pug has your events, so in your first weeks everybody looks new.`
+}
+
+/** What a retention of who came back is about, where somebody chose more than its two events. */
+export const optionsHint = (join: RetentionJoin, days: RetentionDays) =>
+  [startHint(join), columnsHint(days)].filter(Boolean).join(sentenceGap()) || undefined
+
+/**
+ * Who is in the chart, and for how long they count. A tile goes by its board's granularity, which can change, so its
+ * editor names none.
+ */
+export const totalsHint = (join: RetentionJoin, days: RetentionDays, granularity = Granularity.UNSPECIFIED) => {
   const limited = HINTS[granularity]
-  if (limited) return i18n._(limited)
-  return t`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now.`
+  const upToNow = limited ? i18n._(limited) : t`The second event counts up to now.`
+  return [
+    startHint(join) ??
+      t`People start when they do the first event in the time range, even if it isn't their first time.`,
+    days.dayRanges.length === 0 && upToNow,
+    columnsHint(days),
+  ]
+    .filter(Boolean)
+    .join(sentenceGap())
 }
 
 /** What stands in front of its events, in their order. */
@@ -73,14 +121,23 @@ export const totalsRowNames = () => [
   t({ context: 'the event that comes after it', message: 'Then' }),
 ]
 
-/** What a retention still lacks to be added up: one of its events, or the property. */
+/** What a retention still lacks to be added up: one of its events, the one with the ad spend, or a property. */
 export const totalsMissing = (spec: InsightQuerySpec | undefined) => {
   if (!spec || !totalsMeasure(spec)) return undefined
-  const chosen = spec.events.filter(({ event }) => event?.kind || event?.filters.length)
+  const chosen = spec.events.filter(({ event }) => isChosen(event))
   if (chosen.length < 2) return 'events'
   const { aggregation, aggregationProperty } = chosen[1]
-  return isIncompleteNumericAggregation(aggregation, aggregationProperty) ? 'property' : undefined
+  if (isIncompleteNumericAggregation(aggregation, aggregationProperty)) return 'property'
+  if (spec.retentionMeasure !== RETURN_ON_SPEND) return undefined
+  if (!isChosen(spec.retentionSpend?.event)) return 'spend'
+  return spec.retentionSpend?.amountProperty.trim() ? undefined : 'property'
 }
+
+// The server counts no less than this as spend, since adding up leaves over a little.
+const LEAST_SPEND = 1e-4
+
+/** Whether anything was spent to get the people of a row. Without it there is no return on it. */
+export const hasSpend = (spend = 0) => spend > LEAST_SPEND
 
 const MONEY = /^(amount|price|revenue|total|subtotal|value|tax|shipping|discount|fee|cost|refund)(s|es)?$/
 const NO_MONEY = /^(quantity|qty|count|number|item|unit|percent|percentage|rate|index)(s|es)?$/
@@ -122,17 +179,28 @@ export const shadeOf = (value: number, top: number) => {
 // What adding up leaves over isn't a fall: 0.1 spent by each of three people comes to 0.10000000000000002 a person.
 const NOISE = 1e-9
 
-/** Whether a total is lower somewhere than in the column before it. */
-export const totalsFall = (totals: number[][]) =>
-  totals.some(row => row.some((value, i) => i > 0 && row[i - 1] - value > NOISE * Math.max(1, Math.abs(value))))
+/**
+ * Whether a total is lower somewhere than in the column before it. `over` is how many people each is over, for one that
+ * more of them can lower as well: such a fall is none.
+ */
+export const totalsFall = (totals: number[][], over: number[][] = []) =>
+  totals.some((row, at) =>
+    row.some((value, i) => {
+      const joined = over[at]?.[i] > over[at]?.[i - 1]
+      return i > 0 && !joined && row[i - 1] - value > NOISE * Math.max(1, Math.abs(value))
+    }),
+  )
 
 const CURRENCY = 'currency'
 
-/** The event in one currency. The server reads a code in either case, and a filter goes by the letter. */
+/**
+ * The event in one currency. The server reads a code in either case, and a filter goes by the letter. One on what a
+ * person has stays: it says who counts.
+ */
 export const onlyCurrency = (entry: EventFilterEntry, code: string): EventFilterEntry => ({
   ...entry,
   filters: [
-    ...entry.filters.filter(({ property }) => property !== CURRENCY),
+    ...entry.filters.filter(({ property, source }) => property !== CURRENCY || source === PropertySource.PROFILE),
     createFilter(CURRENCY, propertySource(CURRENCY), FilterOperator.IN, [code, code.toLowerCase()]),
   ],
 })

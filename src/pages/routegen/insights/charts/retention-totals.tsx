@@ -2,7 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
 import {
   AggregationType,
@@ -14,12 +14,15 @@ import {
   type RetentionResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { compactNumber } from '@/lib/format'
-import { formatCount, formatList, formatShare, sentenceGap } from '@/lib/intl'
+import { formatCount, formatShare, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { retentionMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
+import { rangeName } from '../retention-days'
 import {
+  columnOrder,
+  hasSpend,
   holdsMoney,
   roomNeeded,
   shadeOf,
@@ -30,33 +33,44 @@ import {
 } from '../retention-totals'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
 import { fmtDay, formatRowDay, formatTooltipDate, labelWidth, rootScale } from './helpers'
-import { heatStyle } from './retention-cohort'
+import { CurrencyLine, SpendCautions } from './retention-cautions'
+import { heatStop, heatStyle } from './retention-cohort'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
 
-type Words = { head: MessageDescriptor; all: MessageDescriptor; fall: MessageDescriptor }
+type Words = Record<'head' | 'all' | 'orLater', MessageDescriptor> &
+  // Why a total goes down where it shouldn't, and up where that is as odd.
+  Record<'fall' | 'rise', MessageDescriptor>
 
 const BY_DAY: Words = {
   head: msg({ context: 'over dates', message: 'Day' }),
   all: msg`All days`,
+  orLater: msg`Came back that day or later`,
   fall: msg`Totals can fall, since a column counts only the days that are old enough for it.`,
+  rise: msg`Totals can rise, since a column counts only the days that are old enough for it.`,
 }
 
 const WORDS: Partial<Record<Granularity, Words>> = {
   [Granularity.HOUR]: {
     head: msg({ context: 'over dates', message: 'Hour' }),
     all: msg`All hours`,
+    orLater: msg`Came back that hour or later`,
     fall: msg`Totals can fall, since a column counts only the hours that are old enough for it.`,
+    rise: msg`Totals can rise, since a column counts only the hours that are old enough for it.`,
   },
   [Granularity.WEEK]: {
     head: msg({ context: 'over dates', message: 'Week' }),
     all: msg`All weeks`,
+    orLater: msg`Came back that week or later`,
     fall: msg`Totals can fall, since a column counts only the weeks that are old enough for it.`,
+    rise: msg`Totals can rise, since a column counts only the weeks that are old enough for it.`,
   },
   [Granularity.MONTH]: {
     head: msg({ context: 'over dates', message: 'Month' }),
     all: msg`All months`,
+    orLater: msg`Came back that month or later`,
     fall: msg`Totals can fall, since a column counts only the months that are old enough for it.`,
+    rise: msg`Totals can rise, since a column counts only the months that are old enough for it.`,
   },
 }
 
@@ -68,9 +82,14 @@ type Row = {
   // Whether the name is the customer's word, and not to be translated.
   theirs?: boolean
   people: number
+  // What was spent to get them, for a return on it.
+  spend: number
   values: number[]
-  // Of a total: how many people each value is over.
+  // Of a total: how many people each value is over, and how much spend.
   counted?: number[]
+  spends?: number[]
+  // How many had done the second event, for a value over those alone.
+  did: number[]
   // Of a value of the split, whose days open below it.
   open?: boolean
   // Of a day under one.
@@ -95,7 +114,9 @@ const dayRows = (cohorts: RetentionCohort[], granularity: Granularity, timeZone:
       fullName: under ? `${under.name} · ${whole}` : whole,
       theirs: under?.theirs,
       people: cohort.cohortSize,
+      spend: cohort.spend,
       values: cohort.values,
+      did: cohort.convertedPersonCounts.map(Number),
       indented: !!under,
     }
   })
@@ -105,15 +126,32 @@ const totalRow = (key: string, name: string, total: RetentionOverall | undefined
   name,
   fullName: name,
   people: Number(total?.personCount ?? 0),
+  spend: total?.spend ?? 0,
   values: total?.values ?? [],
   counted: total?.maturePersonCounts.map(Number),
+  spends: total?.matureSpends,
+  did: total?.convertedPersonCounts.map(Number) ?? [],
 })
 
-const columnName = (n: number) => (n === 0 ? t`Start` : `+${n}`)
+// What stands between a row's name and its values: in columns, or under the name where the box is narrow.
+type Beside = { head: string; inColumn: (row: Row) => string; underName: (row: Row) => string }
 
-const peopleHead = () => t({ context: 'how many', message: 'People' })
+const besideColumns = (spend: { currency: string | undefined } | undefined): Beside[] => {
+  const people = {
+    head: t({ context: 'how many', message: 'People' }),
+    inColumn: (row: Row) => formatCount(row.people),
+    underName: (row: Row) => plural(row.people, { one: '# person', other: '# people' }),
+  }
+  if (!spend) return [people]
+  const spent = {
+    head: t`Spend`,
+    inColumn: (row: Row) => formatAmount(row.spend, spend.currency, 'full'),
+    underName: (row: Row) => formatAmount(row.spend, spend.currency, 'short'),
+  }
+  return [people, spent]
+}
 
-const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
+const underName = (beside: Beside[], row: Row) => beside.map(column => column.underName(row)).join(' · ')
 
 // How narrow the columns can get on paper, with 16 px to a rem: their text by the browser's own ruler, and a little
 // more than the padding around it. In a table every digit is as wide as a 0, which also leaves few texts to measure.
@@ -139,52 +177,89 @@ const nameWidth = (rows: Row[], properties: string[]) => {
 // The rows are grids on paper, and each track asks that itself while it's laid out, since Firefox answers a container
 // query on paper only after the layout. 100% is the box.
 const paperColumns = (
-  granularity: Granularity,
-  columns: number[],
+  order: number[],
+  heads: ReadonlyMap<number, string>,
   rows: Row[],
   cells: (string | undefined)[][],
   properties: string[],
+  beside: Beside[],
 ) => {
   const widths = new Map(
-    columns.map((n, i) => [
+    Array.from(heads, ([n, head], i) => [
       n,
       valueWidth(
-        columnName(n),
+        head,
         cells.flatMap(row => row[i] ?? []),
       ),
     ]),
   )
-  const under = widest(rows.map(row => peopleText(row.people))) + (properties.length > 0 ? 18 : 0) + 24
+  const under = widest(rows.map(row => underName(beside, row))) + (properties.length > 0 ? 18 : 0) + 24
   const names = Math.max(nameWidth(rows, properties), under)
-  const people = Math.max(headWidth(peopleHead()), widest(rows.map(row => formatCount(row.people)))) + 25
-  const needed = roomNeeded(granularity, widths)
+  const besideWidths = beside.map(({ head, inColumn }) => Math.max(headWidth(head), widest(rows.map(inColumn))) + 25)
+  // A range that isn't over for anybody has no number, and gives its room to those that have.
+  const last = [...widths.keys()].findLast((_, i) => cells.some(row => row[i] !== undefined))
+  const needed = roomNeeded(order, widths, last)
   const rem = (px: number) => `${px / 16}rem`
   // All of a width where any room is left, down to a thousandth of a px, and none of it elsewhere.
   const where = (left: string, width: string) => `clamp(0px, (${left}) * 1e8, ${width})`
-  // As on the screen: in a box narrower than @md the number of people is under the name.
+  // As on the screen: in a box narrower than @md they are under the name.
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS length calculation
-  const beside = where('100% - 28rem + 1px', rem(people))
+  const besideTracks = besideWidths.map(width => where('100% - 28rem + 1px', rem(width)))
   const tracks = [...widths].map(([n, width]) => {
     const room = needed.get(n)
     if (room === undefined) return `minmax(${rem(width)}, 6rem)`
-    const left = `100% - ${rem(names + room)} - ${beside}`
+    const left = ['100%', rem(names + room), ...besideTracks].join(' - ')
     return `minmax(${where(left, rem(width))}, ${where(left, '6rem')})`
   })
-  return [rem(names), beside, ...tracks].join(' ')
+  return [rem(names), ...besideTracks, ...tracks].join(' ')
 }
 
-const countedText = (counted: number, people: number) => {
+const countedText = (counted: number, people: number, ofSpend: boolean) => {
   if (counted >= people) return plural(people, { one: 'From # person', other: 'From # people' })
   const count = formatCount(counted)
+  if (ofSpend) {
+    return plural(people, {
+      one: `From ${count} of # person. The others started too recently, or nothing was spent on them.`,
+      other: `From ${count} of # people. The others started too recently, or nothing was spent on them.`,
+    })
+  }
   return plural(people, {
     one: `From ${count} of # person. The others started too recently.`,
     other: `From ${count} of # people. The others started too recently.`,
   })
 }
 
-type Measured = { aggregation: AggregationType; retentionMeasure: RetentionMeasure | undefined; property: string }
+const didText = (did: number, counted: number, people: number, byRange: boolean) => {
+  const count = formatCount(did)
+  const text = byRange
+    ? plural(counted, {
+        one: `${count} of # person did it in that time.`,
+        other: `${count} of # people did it in that time.`,
+      })
+    : plural(counted, {
+        one: `${count} of # person had done it.`,
+        other: `${count} of # people had done it.`,
+      })
+  const later = people - counted
+  if (later <= 0) return text
+  return [text, plural(later, { one: '# more started too recently.', other: '# more started too recently.' })].join(
+    sentenceGap(),
+  )
+}
 
-const Title = ({ aggregation, retentionMeasure, property }: Measured) => {
+type Measured = {
+  aggregation: AggregationType
+  retentionMeasure: RetentionMeasure | undefined
+  property: string
+  byRange: boolean
+}
+
+const Title = ({ aggregation, retentionMeasure, property, byRange }: Measured) => {
+  if (retentionMeasure === RetentionMeasure.RETURN_ON_SPEND) return <Trans>Return on ad spend</Trans>
+  // On its own days alone, not so far.
+  if (byRange && aggregation === UNIQUE_USERS && retentionMeasure === RetentionMeasure.PER_PERSON) {
+    return <Trans>Share of people</Trans>
+  }
   if (aggregation !== SUM) {
     return retentionMeasures().find(
       choice => choice.aggregation === aggregation && choice.retentionMeasure === retentionMeasure,
@@ -194,6 +269,13 @@ const Title = ({ aggregation, retentionMeasure, property }: Measured) => {
     return (
       <Trans>
         Sum of <span translate="no">{property}</span>
+      </Trans>
+    )
+  }
+  if (retentionMeasure === RetentionMeasure.PER_CONVERTED_PERSON) {
+    return (
+      <Trans>
+        Sum of <span translate="no">{property}</span> per person who did it
       </Trans>
     )
   }
@@ -252,46 +334,6 @@ const PointedValues = ({
 
 const PAPER_ROW = 'print:grid print:break-inside-avoid print:grid-cols-(--paper-columns)'
 
-// How many currencies a line names, and how many it offers a button each.
-const NAMED = 4
-const OFFERED = 6
-
-const CurrencyLine = ({ codes, onCurrency }: { codes: string[]; onCurrency?: (code: string) => void }) => {
-  const list = formatList(codes)
-  return (
-    <div className="flex shrink-0 gap-1.5 border-b border-border/50 px-3 py-2 text-xs">
-      <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0 text-caution" />
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
-        <span className="text-caution">
-          {onCurrency || codes.length > NAMED
-            ? plural(codes.length, {
-                one: 'Amounts in # currency are added up without converting them.',
-                other: 'Amounts in # currencies are added up without converting them.',
-              })
-            : t`Amounts in ${list} are added up without converting them.`}
-        </span>
-        {onCurrency && codes.length > OFFERED ? (
-          <span className="text-muted-foreground">
-            <Trans>To see one of them, filter the second event by its currency.</Trans>
-          </span>
-        ) : null}
-        {onCurrency && codes.length <= OFFERED
-          ? codes.map(code => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => onCurrency(code)}
-                className="text-link underline-offset-4 hover:underline print:hidden"
-              >
-                <Trans>Only {code}</Trans>
-              </button>
-            ))
-          : null}
-      </div>
-    </div>
-  )
-}
-
 const ShadeKey = () => (
   <div className="flex items-center gap-1.5 @max-2xl:hidden">
     <span>
@@ -330,7 +372,8 @@ const RowName = ({ row, onToggle }: { row: Row; onToggle: () => void }) => {
 }
 
 /**
- * What people have done since their first event, per person or in total. For who came back, see RetentionCohort.
+ * What people have done since their first event, with values by position (see hasValues). For who came back in each
+ * bucket, see RetentionCohort.
  * `spec` is the one the answer was asked with. The box around it has to be a `@container`: one in here would cut off
  * the exported picture in Safari before 18.4.
  */
@@ -359,20 +402,28 @@ export const RetentionTotals = ({
   const properties = spec.breakdowns.map(({ property }) => property)
   const split = properties.length > 0
   const [firstEvent, secondEvent] = spec.events
-  const measure = secondEvent?.aggregation || TOTAL
   const retentionMeasure = totalsMeasure(spec)
+  // What adds nothing up says who came back, as a share of the people.
+  const cameBack = !retentionMeasure
+  const orLater = spec.retentionMeasure === RetentionMeasure.CAME_BACK_ON_OR_AFTER
+  const ranges = spec.retentionDayRanges
+  const byRange = ranges.length > 0
+  const measure = cameBack ? UNIQUE_USERS : secondEvent?.aggregation || TOTAL
   const inTotal = retentionMeasure === RetentionMeasure.TOTAL
+  const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
+  // Over those who had done the second event by then.
+  const perDoer = retentionMeasure === RetentionMeasure.PER_CONVERTED_PERSON
   const added = secondEvent?.aggregationProperty ?? ''
   const isMoney = measure === SUM && holdsMoney(added)
   const currency = isMoney && currencyCodes.length === 1 ? currencyCodes[0] : undefined
+  const spendCodes = result.spendCurrencyCodes
+  const spendIsMoney = holdsMoney(spec.retentionSpend?.amountProperty ?? '')
+  const spendCurrency = spendIsMoney && spendCodes.length === 1 ? spendCodes[0] : undefined
   // Also where the name doesn't say: yen and dollars added up without a word would be the worse mistake.
   const mixed = currencyCodes.length > 1 && isMoney !== false
   const skipped = Number(result.skippedEventCount)
-  const remarks: string[] = []
-  // Not said of a share, whose name says it, nor of a total, where such people change nothing.
-  if (!compact && !inTotal && measure !== UNIQUE_USERS)
-    remarks.push(t`People who never did the second event count too.`)
-  if (!compact && isMoney && currencyCodes.length > 0) remarks.push(t`Refunds aren't taken off.`)
+  const skippedSpend = Number(result.skippedSpendEventCount)
+  const choosesPeople = split || [...spec.filterGroups, firstEvent?.event].some(group => group?.filters.length)
 
   const rows = [totalRow('all', split ? t({ context: 'everybody', message: 'All' }) : i18n._(words.all), overall)]
   for (const { breakdown, overall: total, cohorts } of series) {
@@ -391,6 +442,7 @@ export const RetentionTotals = ({
   }
 
   const print = (value: number, room: Room, total = inTotal) => {
+    if (ofSpend) return room === 'full' ? formatShare(value) : shareInCell(value)
     if (measure === SUM) return formatAmount(value, currency, room)
     // Worked out from a value per person, a count has decimals that say nothing.
     if (total) return room === 'full' ? formatCount(Math.round(value)) : compactNumber(value)
@@ -398,19 +450,59 @@ export const RetentionTotals = ({
     return formatTimes(value, room)
   }
 
-  const columns = totalsColumns(granularity, overall?.values.length ?? 0)
-  const cells = rows.map(({ values }) => columns.map(n => (n < values.length ? print(values[n], 'short') : undefined)))
-  const drawn = (row: { values: number[] } | undefined) => columns.flatMap(n => row?.values[n] ?? [])
-  const totals = series.map(value => value.overall)
+  const beside = besideColumns(ofSpend ? { currency: spendCurrency } : undefined)
+  const order = byRange ? ranges.map((_, i) => i) : columnOrder(granularity)
+  // Somebody chose the ranges, so each has its column, also while it isn't over for anybody.
+  const columns = byRange ? order : totalsColumns(granularity, overall?.values.length ?? 0)
+  const nameOf = (n: number) => {
+    if (byRange) return rangeName(ranges[n])
+    return n === 0 ? t`Start` : `+${n}`
+  }
+  const heads = new Map(columns.map(n => [n, nameOf(n)]))
+  const cells = rows.map(({ values, did }) =>
+    columns.map(n => {
+      if (n >= values.length) return undefined
+      return did[n] === 0 ? '–' : print(values[n], 'short')
+    }),
+  )
+  const shown = (values: number[] = []) => columns.flatMap(n => values[n] ?? [])
+  const drawn = (row: { values: number[] } | undefined) => shown(row?.values)
+  const totals = [overall, ...series.map(value => value.overall)]
   const days = series.flatMap(({ cohorts }) => cohorts)
-  const top = shadeTop((split ? totals : days).map(drawn))
+  const top = shadeTop((split ? totals.slice(1) : days).map(drawn))
   // In total a day is a part of its value's row, and would be pale beside it whatever it holds.
   const dayTop = split && inTotal ? shadeTop(days.map(drawn)) : top
-  const falls = totalsFall([overall, ...totals].map(drawn))
+  // Who came back, or did something on some days alone, can be fewer than before.
+  const falls =
+    !cameBack &&
+    !byRange &&
+    totalsFall(
+      totals.map(drawn),
+      totals.map(total => shown(total?.convertedPersonCounts.map(Number))),
+    )
+  const rises = orLater && totalsFall(totals.map(total => drawn(total).toReversed()))
+
+  const remarks: string[] = []
+  if (!compact && ofSpend && !choosesPeople)
+    remarks.push(
+      t`People no ad brought count too. To leave them out, break down by campaign or filter the first event.`,
+    )
+  // Not said of a share, whose name says it, nor of a total, where such people change nothing.
+  if (!compact && !ofSpend && !perDoer && !inTotal && measure !== UNIQUE_USERS)
+    remarks.push(t`People who never did the second event count too.`)
+  if (perDoer && !byRange && (!compact || totalsFall(rows.map(drawn))))
+    remarks.push(t`People count once they have done the second event, so a number falls when somebody joins with less.`)
+  if (!compact && isMoney && currencyCodes.length > 0) remarks.push(t`Refunds aren't taken off.`)
+  if (!compact && orLater)
+    remarks.push(
+      t`What people do today counts too, so these numbers can still rise.`,
+      t`Older rows have had longer to come back.`,
+    )
 
   const shadeStyle = (row: Row, at: number, n: number) => {
     // In total the first row adds up those below it, so it has nothing to be compared with.
-    if (inTotal && at === 0) return undefined
+    if (row.did[n] === 0 || (inTotal && at === 0)) return undefined
+    if (cameBack) return heatStyle(heatStop(row.values[n]))
     return heatStyle(shadeOf(row.values[n], row.indented ? dayTop : top))
   }
 
@@ -418,11 +510,16 @@ export const RetentionTotals = ({
     setOpened(keys => (keys.includes(key) ? keys.filter(other => other !== key) : [...keys, key]))
 
   // The number behind a colon, or a language would have to decline "times" by 1.1 and 2.6.
+  const title = orLater ? i18n._(words.orLater) : t`Came back`
   const valueText = (value: number, total: boolean) => {
     const amount = print(value, 'full', total)
-    if (measure === SUM) return total ? t`Sum: ${amount}` : t`Sum per person: ${amount}`
+    if (cameBack && !total) return t`${title}: ${amount}`
     if (measure === UNIQUE_USERS) return total ? t`Number of people: ${amount}` : t`Share of people: ${amount}`
-    return total ? t`Total events: ${amount}` : t`Times per person: ${amount}`
+    if (total) return measure === SUM ? t`Sum: ${amount}` : t`Total events: ${amount}`
+    if (perDoer) {
+      return measure === SUM ? t`Sum per person who did it: ${amount}` : t`Times per person who did it: ${amount}`
+    }
+    return measure === SUM ? t`Sum per person: ${amount}` : t`Times per person: ${amount}`
   }
 
   // From a value per person to the one in total, and back. A share is of 100.
@@ -431,31 +528,51 @@ export const RetentionTotals = ({
     return inTotal ? value / each : value * each
   }
 
+  const returnLines = (value: number, spend: number) => {
+    const share = print(value, 'full')
+    const amount = formatAmount((value * spend) / 100, currency, 'full')
+    const spent = formatAmount(spend, spendCurrency, 'full')
+    return [t`Return on ad spend: ${share}`, t`Brought in: ${amount} for ${spent} spent`]
+  }
+
   const describe = (at: number, n: number) => {
     const row = rows[at]
     const value = row?.values[n]
     if (value === undefined) return null
     const counted = row.counted?.[n] ?? row.people
+    const did = row.did[n]
+    let lines = [valueText(value, inTotal), valueText(otherWay(value, did ?? counted), !inTotal)]
+    if (ofSpend) lines = returnLines(value, row.spends?.[n] ?? row.spend)
+    if (did === 0) lines = []
     return (
       <div className="space-y-0.5">
         <p translate={row.theirs ? 'no' : undefined} className="text-muted-foreground wrap-anywhere">
-          {`${row.fullName} · ${columnName(n)}`}
+          {`${row.fullName} · ${heads.get(n)}`}
         </p>
-        <p className="tabular-nums">{valueText(value, inTotal)}</p>
-        <p className="tabular-nums">{valueText(otherWay(value, counted), !inTotal)}</p>
-        <p className="text-muted-foreground">{countedText(counted, row.people)}</p>
+        {lines.map(line => (
+          <p key={line} className="tabular-nums">
+            {line}
+          </p>
+        ))}
+        <p className="text-muted-foreground">
+          {did === undefined ? countedText(counted, row.people, ofSpend) : didText(did, counted, row.people, byRange)}
+        </p>
       </div>
     )
   }
 
   const first = <EventName kind={firstEvent?.event?.kind} />
-  const second = <EventName kind={secondEvent?.event?.kind} />
+  const second = <EventName kind={(secondEvent ?? firstEvent)?.event?.kind} />
 
   return (
     <div className="flex max-h-full flex-col">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-border bg-muted/15 px-3 py-2 text-xs text-muted-foreground">
         <p id={titleId} className="text-foreground wrap-anywhere">
-          <Title aggregation={measure} retentionMeasure={retentionMeasure} property={added} />
+          {cameBack ? (
+            title
+          ) : (
+            <Title aggregation={measure} retentionMeasure={retentionMeasure} property={added} byRange={byRange} />
+          )}
         </p>
         <div className="flex min-w-0 items-center gap-4">
           <p className="wrap-anywhere">
@@ -466,13 +583,18 @@ export const RetentionTotals = ({
           {top > 0 ? <ShadeKey /> : null}
         </div>
       </div>
-      {mixed ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
+      {ofSpend ? <SpendCautions result={result} spec={spec} onCurrency={onCurrency} /> : null}
+      {mixed && !ofSpend ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
       <PointedValues describe={describe}>
         <div className="min-w-min print:min-w-0">
           <table
             aria-labelledby={titleId}
             className="w-full text-xs print:table-fixed"
-            style={{ '--paper-columns': paperColumns(granularity, columns, rows, cells, properties) } as CSSProperties}
+            style={
+              {
+                '--paper-columns': paperColumns(order, heads, rows, cells, properties, beside),
+              } as CSSProperties
+            }
           >
             <thead>
               <tr
@@ -503,12 +625,20 @@ export const RetentionTotals = ({
                   )}
                 </th>
                 {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
-                <th className="w-px border-r border-border/60 font-medium whitespace-nowrap @max-md:hidden print:block print:w-auto print:overflow-hidden">
-                  <div className="px-3 py-2">{peopleHead()}</div>
-                </th>
+                {beside.map(({ head }, i) => (
+                  <th
+                    key={head}
+                    className={cn(
+                      'w-px font-medium whitespace-nowrap @max-md:hidden print:block print:w-auto print:overflow-hidden',
+                      i === beside.length - 1 && 'border-r border-border/60',
+                    )}
+                  >
+                    <div className="px-3 py-2">{head}</div>
+                  </th>
+                ))}
                 {columns.map(n => (
                   <th key={n} className="w-24 min-w-15 font-medium print:w-auto print:min-w-0 print:overflow-hidden">
-                    <div className="p-2">{columnName(n)}</div>
+                    <div className="p-2 whitespace-nowrap">{heads.get(n)}</div>
                   </th>
                 ))}
                 <th aria-hidden className="print:hidden" />
@@ -527,23 +657,37 @@ export const RetentionTotals = ({
                     {/* The customer's names can be long. A date has to show its year. */}
                     <div className={cn(row.open !== undefined && 'max-w-34')}>
                       <RowName row={row} onToggle={() => toggle(row.key)} />
-                      <span
-                        className={cn(
-                          'block text-muted-foreground tabular-nums @md:hidden',
-                          (row.indented || row.open !== undefined) && 'pl-4.5',
-                        )}
-                      >
-                        {peopleText(row.people)}
-                      </span>
                     </div>
+                    <span
+                      className={cn(
+                        'block text-muted-foreground tabular-nums @md:hidden',
+                        (row.indented || row.open !== undefined) && 'pl-4.5',
+                      )}
+                    >
+                      {underName(beside, row)}
+                    </span>
                   </th>
-                  <td className="border-r border-border/60 text-right text-muted-foreground tabular-nums @max-md:hidden print:block print:content-center print:overflow-hidden">
-                    <div className="px-3">{formatCount(row.people)}</div>
-                  </td>
+                  {beside.map(({ head, inColumn }, i) => (
+                    <td
+                      key={head}
+                      className={cn(
+                        'text-right text-muted-foreground tabular-nums @max-md:hidden print:block print:content-center print:overflow-hidden',
+                        i === beside.length - 1 && 'border-r border-border/60',
+                      )}
+                    >
+                      <div className="px-3">{inColumn(row)}</div>
+                    </td>
+                  ))}
                   {row.values.length === 0 ? (
-                    <td colSpan={columns.length} className="p-px print:col-start-3 print:-col-end-1">
+                    <td
+                      colSpan={columns.length}
+                      className={cn(
+                        'p-px print:-col-end-1',
+                        beside.length > 1 ? 'print:col-start-4' : 'print:col-start-3',
+                      )}
+                    >
                       <div className="flex h-10 items-center px-2 text-muted-foreground @md:h-7">
-                        <Trans>Not over yet</Trans>
+                        {ofSpend && !hasSpend(row.spend) ? <Trans>No spend</Trans> : <Trans>Not over yet</Trans>}
                       </div>
                     </td>
                   ) : (
@@ -553,7 +697,10 @@ export const RetentionTotals = ({
                           <div
                             data-row={at}
                             data-column={n}
-                            className="m-px flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7"
+                            className={cn(
+                              'm-px flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7',
+                              row.did[n] === 0 && 'text-muted-foreground',
+                            )}
                             style={shadeStyle(row, at, n)}
                           >
                             {cells[at][i]}
@@ -567,15 +714,24 @@ export const RetentionTotals = ({
               ))}
             </tbody>
           </table>
-          {falls || skipped > 0 || remarks.length > 0 ? (
+          {falls || rises || skipped > 0 || skippedSpend > 0 || remarks.length > 0 ? (
             // Less the 10px of a scrollbar down the side, or the notes alone would have the table scroll sideways.
             <div className="sticky left-0 w-[calc(100cqi-10px)] space-y-1 px-3 pt-3 text-xs text-muted-foreground">
               {falls ? <p>{i18n._(words.fall)}</p> : null}
+              {rises ? <p>{i18n._(words.rise)}</p> : null}
               {skipped > 0 ? (
                 <p>
                   {plural(skipped, {
                     one: "# event isn't counted: it has no number to add up.",
                     other: "# events aren't counted: they have no number to add up.",
+                  })}
+                </p>
+              ) : null}
+              {skippedSpend > 0 ? (
+                <p>
+                  {plural(skippedSpend, {
+                    one: "# spend event isn't counted: it has no number to add up.",
+                    other: "# spend events aren't counted: they have no number to add up.",
                   })}
                 </p>
               ) : null}

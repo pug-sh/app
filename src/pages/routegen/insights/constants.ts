@@ -37,17 +37,28 @@ export const aggregations = () => translated(AGGREGATIONS)
 
 export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?: RetentionMeasure }
 
-const { PER_PERSON, TOTAL } = RetentionMeasure
+const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL, RETURN_ON_SPEND, CAME_BACK_ON_OR_AFTER } = RetentionMeasure
+
+/** The measures that add the second event up, which its row keeps. */
+export const ADDED_UP: ReadonlySet<unknown> = new Set([PER_PERSON, PER_CONVERTED_PERSON, TOTAL, RETURN_ON_SPEND])
 
 // What Retention can say of its second event. Where it adds one up, the server takes no other aggregation.
 const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor })[] = [
   { label: msg`Came back`, aggregation: AggregationType.TOTAL },
+  { label: msg`Came back on or after`, aggregation: AggregationType.TOTAL, retentionMeasure: CAME_BACK_ON_OR_AFTER },
   { label: msg`Sum per person`, aggregation: AggregationType.SUM, retentionMeasure: PER_PERSON },
+  { label: msg`Sum per person who did it`, aggregation: AggregationType.SUM, retentionMeasure: PER_CONVERTED_PERSON },
   { label: msg`Times per person`, aggregation: AggregationType.TOTAL, retentionMeasure: PER_PERSON },
+  {
+    label: msg`Times per person who did it`,
+    aggregation: AggregationType.TOTAL,
+    retentionMeasure: PER_CONVERTED_PERSON,
+  },
   { label: msg`Share of people so far`, aggregation: AggregationType.UNIQUE_USERS, retentionMeasure: PER_PERSON },
   { label: msg`Sum`, aggregation: AggregationType.SUM, retentionMeasure: TOTAL },
   { label: msg`Total events`, aggregation: AggregationType.TOTAL, retentionMeasure: TOTAL },
   { label: msg`Number of people`, aggregation: AggregationType.UNIQUE_USERS, retentionMeasure: TOTAL },
+  { label: msg`Return on ad spend (ROAS)`, aggregation: AggregationType.SUM, retentionMeasure: RETURN_ON_SPEND },
 ]
 
 export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))

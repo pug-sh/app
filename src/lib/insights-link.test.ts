@@ -10,6 +10,7 @@ import {
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionJoin,
   RetentionMeasure,
   SessionMetric,
   TopKQuery_Dimension,
@@ -23,6 +24,15 @@ import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 import { plainEvent } from '@/test/goal-events'
 import { asks, opened } from '@/test/insights-address'
 import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
+import {
+  DAY_RANGES,
+  FIRST_TIME_EVER,
+  ON_OR_AFTER,
+  PER_PAYING_PERSON,
+  RETURN_BY_CAMPAIGN,
+  RETURN_ON_SPEND,
+  ROLLING_DAYS,
+} from '@/test/retention-answers'
 import {
   type ChartPart,
   chartEvent,
@@ -128,6 +138,18 @@ const SPENT_SINCE_FIRST = spec({
   ],
 })
 
+// With a filter that only the spend has, and a name of its own for the campaign.
+const RETURN = spec({
+  ...RETURN_BY_CAMPAIGN.spec,
+  breakdownLimit: 25,
+  retentionJoin: RetentionJoin.FIRST_EVER,
+  retentionSpend: {
+    event: { kind: 'ad_spend', filters: [is('source', 'google')] },
+    amountProperty: 'amount',
+    breakdownProperties: ['campaign_name'],
+  },
+})
+
 const signupsWith = (filters: number) => ({
   insightType: TRENDS,
   events: [{ event: { kind: 'signup', filters: groupsOf(filters).filterGroups[0].filters } }],
@@ -178,6 +200,17 @@ describe('insightsSearchFromSpec', () => {
     ['times per person', addedUp(AggregationType.TOTAL)],
     ['a share of people so far', addedUp(AggregationType.UNIQUE_USERS)],
     ['a number of people', addedUp(AggregationType.UNIQUE_USERS, IN_TOTAL)],
+    ['a sum per person who did it', spec(PER_PAYING_PERSON.spec)],
+    ['who came back then or later', spec(ON_OR_AFTER.spec)],
+    [
+      'who came back to one event then or later',
+      spec({ ...ON_OR_AFTER.spec, events: ON_OR_AFTER.spec.events.slice(1) }),
+    ],
+    ['people who did it for the first time ever', spec(FIRST_TIME_EVER.spec)],
+    ['24-hour days', spec(ROLLING_DAYS.spec)],
+    ['ranges of days', spec(DAY_RANGES.spec)],
+    ['a return on ad spend', RETURN],
+    ['a return without a breakdown', spec(RETURN_ON_SPEND.spec)],
     ['a funnel', STEPS],
     ['top K', TOP_PAGES],
     ['a map', BY_COUNTRY],
@@ -382,6 +415,10 @@ describe('noteChartHref', () => {
         retentionMeasure: PER_PERSON,
         events: [{ event: { filters: [is('$country', 'IN')] } }, ...rowsOf(1)],
       },
+    ],
+    [
+      'the spend of any event',
+      { ...RETURN_ON_SPEND.spec, retentionSpend: { event: { filters: [is('ad', 'yes')] }, amountProperty: 'cost' } },
     ],
     // It writes them as one group, where a tile's own and its board's are two.
     ['more filters than one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 21) }],
@@ -800,8 +837,13 @@ describe('tileLinks', () => {
     })
   })
 
-  it('has only Open in Insights for a retention that adds up', () => {
-    expect(tileLinks(SPENT_SINCE_FIRST, WINDOW)).toEqual({ insights: expect.stringMatching(/^\/insights\?/) })
+  it.each([
+    ['a retention that adds up', SPENT_SINCE_FIRST],
+    ['a return on ad spend', RETURN],
+    ['who came back then or later', spec(ON_OR_AFTER.spec)],
+    ['who came back by 24-hour days', spec(ROLLING_DAYS.spec)],
+  ])('has only Open in Insights for %s', (_, of) => {
+    expect(tileLinks(of, WINDOW)).toEqual({ insights: expect.stringMatching(/^\/insights\?/) })
   })
 
   it('reads events and people from what the page asks, where a list leaves a filter of its own out', () => {

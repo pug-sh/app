@@ -52,9 +52,9 @@ export const tileMissingAggregationProperty = (draft: Pick<Dashboard, 'tiles'>) 
       ),
   )
 
-// The first tile whose retention adds up without both of its events, which the server refuses.
-const tileMissingRetentionEvent = (draft: Pick<Dashboard, 'tiles'>) =>
-  draft.tiles.find(tile => tile.content.case === 'insight' && totalsMissing(tile.content.value.spec) === 'events')
+// The first tile whose retention lacks this to be added up, which the server refuses.
+const tileLacking = (draft: Pick<Dashboard, 'tiles'>, lacks: ReturnType<typeof totalsMissing>) =>
+  draft.tiles.find(tile => tile.content.case === 'insight' && totalsMissing(tile.content.value.spec) === lacks)
 
 // The first tile with a formula that won't parse, which the server would refuse too, and what is wrong with it.
 export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
@@ -78,12 +78,17 @@ export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
 // The first tile the server would refuse, and what to say about it.
 export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const nameOf = (tile: DashboardTile) => tile.displayName.trim() || untitledTile()
-  const lacking = tileMissingRetentionEvent(draft)
+  const lacking = tileLacking(draft, 'events')
   if (lacking) {
     const name = nameOf(lacking)
     return { tile: lacking, error: t`Pick both events in ${name}` }
   }
-  const incomplete = tileMissingAggregationProperty(draft)
+  const spendless = tileLacking(draft, 'spend')
+  if (spendless) {
+    const name = nameOf(spendless)
+    return { tile: spendless, error: t`Pick the event that has the ad spend in ${name}` }
+  }
+  const incomplete = tileMissingAggregationProperty(draft) ?? tileLacking(draft, 'property')
   if (incomplete) {
     const name = nameOf(incomplete)
     return { tile: incomplete, error: t`Select a numeric property for the aggregation in ${name}` }

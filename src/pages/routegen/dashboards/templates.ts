@@ -11,6 +11,7 @@ import {
   Hash,
   LineChart,
   ListOrdered,
+  Megaphone,
   Repeat,
   Trophy,
 } from 'lucide-react'
@@ -31,7 +32,6 @@ import {
   EventQuerySchema,
   InsightQuerySpecSchema,
   InsightType,
-  RetentionMeasure,
   TopKQuery_Dimension,
   TopKQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -41,8 +41,10 @@ import {
   CRAWLER_REQUEST_EVENT,
   crawlerRequestScope,
 } from '@/lib/crawlers'
-import { type Bindings, composeFunnelSteps, lifetimeValueEvents, pickBindings } from '../overview/tile-bindings'
+import { fillIn, type RetentionShortcut } from '../insights/retention-shortcuts'
+import { type Bindings, composeFunnelSteps, pickBindings } from '../overview/tile-bindings'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
+import { buildInsightSpec, getInsightEditorDefaults } from './query'
 
 export type TileTemplateId =
   | 'kpi-big-number'
@@ -52,6 +54,7 @@ export type TileTemplateId =
   | 'top-events'
   | 'revenue'
   | 'lifetime-value'
+  | 'return-on-spend'
   | 'crawler-requests'
   | 'top-crawlers'
   | 'text-note'
@@ -74,16 +77,19 @@ export type TemplateContext = {
 
 export const EMPTY_TEMPLATE_CONTEXT: TemplateContext = { bindings: null, topEventKinds: [], hasCrawlerRequests: false }
 
+// Crawler requests are bot-only, so a people tile seeded with one counts nothing. An ad's cost has nobody behind it
+// either, and an app can show more ads than anything else.
+const NO_STEPS: ReadonlySet<string> = new Set([CRAWLER_REQUEST_EVENT, 'ad_spend', 'ad_impression'])
+
 // Derive a TemplateContext from the project's filter schema. Reuses pickBindings
 // (shared with the overview page) so both surfaces resolve the same canonical
 // events from the same conventions.
 export const buildTemplateContext = (schema: GetFilterSchemaResponse | null): TemplateContext => {
   if (!schema || schema.events.length === 0) return EMPTY_TEMPLATE_CONTEXT
-  // Crawler requests are bot-only, so a people tile seeded with one counts nothing.
   const topEventKinds = [...schema.events]
     .sort((a, b) => Number(b.count - a.count))
     .map(event => event.name)
-    .filter(kind => kind !== CRAWLER_REQUEST_EVENT)
+    .filter(kind => !NO_STEPS.has(kind))
   return {
     bindings: pickBindings(schema.events),
     topEventKinds,
@@ -109,12 +115,11 @@ const positionFor = (w: number, h: number) => create(GridPositionSchema, { x: 0,
 
 type SeedEvent = { kind: string; aggregation?: AggregationType; aggregationProperty?: string }
 
-const insightContent = (insightType: InsightType, events: SeedEvent[] = [], retentionMeasure?: RetentionMeasure) => ({
+const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => ({
   case: 'insight' as const,
   value: create(InsightTileContentSchema, {
     spec: create(InsightQuerySpecSchema, {
       insightType,
-      retentionMeasure,
       events: events.map(({ kind, aggregation, aggregationProperty }) =>
         create(EventQuerySchema, {
           event: create(EventFilterSchema, { kind }),
@@ -125,6 +130,16 @@ const insightContent = (insightType: InsightType, events: SeedEvent[] = [], rete
     }),
   }),
 })
+
+// What the shortcut of the same name fills in.
+const shortcutContent = (shortcut: RetentionShortcut, bindings: Bindings | null) => {
+  const { eventEntries, ...blank } = getInsightEditorDefaults()
+  const form = fillIn(shortcut, { ...blank, entries: eventEntries }, bindings)
+  return {
+    case: 'insight' as const,
+    value: create(InsightTileContentSchema, { spec: buildInsightSpec({ ...blank, ...form }) }),
+  }
+}
 
 // Registry keyed by id so adding a new TileTemplateId forces a matching entry
 // at compile time (TS errors on missing keys).
@@ -262,7 +277,22 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
         displayName: t`Lifetime value (LTV)`,
-        content: insightContent(InsightType.RETENTION, lifetimeValueEvents(bindings), RetentionMeasure.PER_PERSON),
+        content: shortcutContent('lifetime-value', bindings),
+        viewMode: DashboardTileViewMode.TABLE,
+        position: positionFor(36, 18),
+      }),
+  },
+  'return-on-spend': {
+    id: 'return-on-spend',
+    group: 'suggested',
+    displayName: msg`Return on ad spend (ROAS)`,
+    description: msg`What people spend, against what the ads cost.`,
+    icon: Megaphone,
+    isAvailable: ({ bindings }) => !!bindings?.revenueLike && !!bindings.spendLike,
+    build: ({ bindings }) =>
+      create(DashboardTileInputSchema, {
+        displayName: t`Return on ad spend (ROAS)`,
+        content: shortcutContent('return-on-spend', bindings),
         viewMode: DashboardTileViewMode.TABLE,
         position: positionFor(36, 18),
       }),
@@ -370,6 +400,7 @@ const TEMPLATE_ORDER: readonly TileTemplateId[] = [
   'top-events',
   'revenue',
   'lifetime-value',
+  'return-on-spend',
   'crawler-requests',
   'top-crawlers',
   'text-note',

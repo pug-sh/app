@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { TrendingUp } from 'lucide-react'
+import { Megaphone, TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
@@ -48,7 +48,7 @@ import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { totalsMeasure } from './retention-totals'
+import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -210,10 +210,10 @@ export const InsightsContent = memo(function InsightsContent({
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
   // What keeps a retention from being added up (see totalsMissing).
-  retentionLacks?: 'events' | 'property'
-  // The whole answer, for a retention that adds up.
+  retentionLacks?: ReturnType<typeof totalsMissing>
+  // The whole answer, for a retention with values by position.
   retentionResult?: RetentionResult
-  // What the answer was asked with: whether it adds up, and the words of that table.
+  // What the answer was asked with: whether it has values by position, and the words of their table.
   resultSpec?: InsightQuerySpec
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
@@ -313,12 +313,12 @@ export const InsightsContent = memo(function InsightsContent({
     () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
     [userFlowResult, userFlowProperty],
   )
-  const addsUp = !!totalsMeasure(resultSpec)
+  const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
   const buckets = useMemo(() => {
-    const cohorts = addsUp ? [] : retentionSeriesList.flatMap(series => series.cohorts)
+    const cohorts = byPosition ? [] : retentionSeriesList.flatMap(series => series.cohorts)
     return retentionBuckets(cohorts, granularity, timeZone, coveredRange)
-  }, [addsUp, retentionSeriesList, granularity, timeZone, coveredRange])
+  }, [byPosition, retentionSeriesList, granularity, timeZone, coveredRange])
 
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
@@ -353,6 +353,24 @@ export const InsightsContent = memo(function InsightsContent({
     </div>
   )
 
+  const renderSpendMissing = () => (
+    <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+      <Megaphone className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm font-medium mb-1">
+        <Trans>Pick the event that has your ad spend</Trans>
+      </p>
+      <p className="max-w-sm text-xs">
+        <Trans>
+          Send{' '}
+          <span translate="no" className="font-mono">
+            ad_spend
+          </span>{' '}
+          from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row.
+        </Trans>
+      </p>
+    </div>
+  )
+
   const compareFailedRow =
     drawsLines && comparisonFailed ? (
       <p className="shrink-0 text-xs text-muted-foreground">
@@ -379,7 +397,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
-    if (addsUp && !emptyQualifier) return t`Nobody did the first event in this period`
+    if (byPosition && !emptyQualifier) return t`Nobody did the first event in this period`
     if (emptyQualifier === 'both') {
       return showUserFlow
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
@@ -607,8 +625,8 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderRetentionTotals = (spec: InsightQuerySpec) => {
-    // A server from before retention could add up says who came back.
-    if (!retentionResult?.overall) return renderReason(t`This server doesn't support this kind of chart yet`)
+    if (!retentionResult || isOlderAnswer(retentionResult, spec))
+      return renderReason(t`This server doesn't support this kind of chart yet`)
     return (
       <RetentionTotals
         result={retentionResult}
@@ -623,8 +641,9 @@ export const InsightsContent = memo(function InsightsContent({
 
   const renderRetentionContent = () => {
     if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
+    if (retentionLacks === 'spend') return renderSpendMissing()
     if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
-    if (resultSpec && addsUp) return renderRetentionTotals(resultSpec)
+    if (resultSpec && byPosition) return renderRetentionTotals(resultSpec)
     if (breakdowns.length > 0) {
       const splits = (
         <div className="space-y-6 mt-2">

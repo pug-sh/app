@@ -5,7 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
@@ -17,7 +18,9 @@ import {
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
@@ -234,6 +237,58 @@ it.each([
     expect(unmarked()).toEqual(kept)
   },
 )
+
+it('marks the text of a sum per person who did it', async () => {
+  const { spec, answer: value } = PER_PAYING_PERSON
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const [first, second] = rows()
+  const paid = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const events = [first, { ...second, ...paid, retentionMeasure: spec.retentionMeasure }]
+  await open(`it=${InsightType.RETENTION}`, param('ef', events))
+  await answered()
+  fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="1"]') as Element, { pointerType: 'mouse' })
+  await screen.findByText(wide('Sum per person who did it: $8.00'))
+  expect(screen.getByText(new RegExp(wide('1 more started too recently.')))).toBeTruthy()
+  expect(unmarked()).toEqual([])
+})
+
+it('marks the text of a return on ad spend, and of one without its spend', async () => {
+  const { spec, answer } = RETURN_ON_SPEND
+  const value = { ...answer, currencyCodes: ['EUR', 'USD'], spendCurrencyCodes: ['USD'], skippedSpendEventCount: 1n }
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const [first, second] = rows()
+  const paid = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const events = param('ef', [first, { ...second, ...paid, retentionMeasure: spec.retentionMeasure }])
+  const spend = { kind: 'ad_spend', filters: [], aggregationProperty: 'amount' }
+  const country = createFilter('$country', PropertySource.AUTO, FilterOperator.IS_SET, [])
+
+  await open(`it=${InsightType.RETENTION}`, events, param('pf', [country]), param('rt', { spend }))
+  await answered()
+  fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="0"]') as Element, { pointerType: 'mouse' })
+  await screen.findByText(wide('Return on ad spend: 33.3%'))
+  // The codes read the same in every language.
+  expect(unmarked()).toEqual(['EUR、USD', 'USD'])
+  cleanup()
+
+  await open(`it=${InsightType.RETENTION}`, events)
+  expect(screen.getByText(wide('Pick the event that has your ad spend'))).toBeTruthy()
+  expect(unmarked()).toEqual([])
+})
+
+it('marks the text of ranges of 24-hour days, and of the menu they are chosen in', async () => {
+  const { answer: value } = DAY_RANGES
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const dayRanges = [
+    [1, 3],
+    [7, 7],
+  ]
+  await open(`it=${InsightType.RETENTION}`, param('ef', rows()), param('rt', { rollingDays: true, dayRanges }))
+  await answered()
+  expect(screen.getByText(wide('Days 1–3'))).toBeTruthy()
+  await press('^columns')
+  expect(screen.getAllByRole('textbox')).toHaveLength(4)
+  expect(unmarked()).toEqual(LETTERS)
+})
 
 it('marks the text of a formula, and of one that does not parse', async () => {
   await open(param('ef', rows()), param('fm', [{ expression: 'B / A' }, { expression: 'B /' }]))

@@ -1,8 +1,10 @@
 import { Trans } from '@lingui/react/macro'
 import { CircleHelp } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { Granularity, RetentionJoin } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { sentenceGap } from '@/lib/intl'
+import type { RetentionDays } from './retention-days'
 import { totalsHint } from './retention-totals'
 
 /** A line under the event rows, which says more on its icon. */
@@ -20,8 +22,24 @@ export const RowsHint = ({ more, children }: { more: ReactNode; children: ReactN
   </div>
 )
 
+/** Said of rows A and B, where the filters of the whole chart don't look at both (see hasValues). */
+export const FiltersLookAtA = () => (
+  <>
+    {sentenceGap()}
+    <Trans>The filters and the breakdown below look at A. To narrow B, filter its own row.</Trans>
+  </>
+)
+
 /** The one of a retention that adds up: who is in it, and for how long they count. */
-export const RetentionTotalsHint = ({ granularity }: { granularity?: Granularity }) => (
+export const RetentionTotalsHint = ({
+  join,
+  days,
+  granularity,
+}: {
+  join: RetentionJoin
+  days: RetentionDays
+  granularity?: Granularity
+}) => (
   <RowsHint
     more={
       <Trans>
@@ -30,6 +48,6 @@ export const RetentionTotalsHint = ({ granularity }: { granularity?: Granularity
       </Trans>
     }
   >
-    {totalsHint(granularity)}
+    {totalsHint(join, days, granularity)}
   </RowsHint>
 )

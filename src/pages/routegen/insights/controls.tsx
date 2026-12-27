@@ -1,42 +1,51 @@
 import { t } from '@lingui/core/macro'
-import type { PrimitiveAtom } from 'jotai'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { atom, type PrimitiveAtom, useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 import { Ruler } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
 import { type GetFilterSchemaResponse, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
-import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  InsightType,
+  RetentionJoin,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PropertyPickerList } from '@/components/event-filters'
 import { OptionChip } from '@/components/option-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { EntryId, EventFilterEntry } from '@/hooks/use-event-filters'
 import { cn } from '@/lib/utils'
-import { aggregations, insightTypes, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
+import { ADDED_UP, aggregations, insightTypes, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
 import { measuredAs, rowMeasure } from './event-rows'
+import { formMeasure, type RetentionOptions } from './retention-options'
+import type { RetentionShortcut } from './retention-shortcuts'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
-const LIFETIME_VALUE = 'lifetime-value'
+const isShortcut = (option: InsightType | RetentionShortcut): option is RetentionShortcut => typeof option === 'string'
 
-/** The kinds of chart, with a lifetime value under Retention: not a kind, but that one with its events filled in. */
+/** The kinds of chart. Under Retention are its shortcuts: not kinds, but that one with its form filled in. */
 export const InsightTypeChip = ({
   value,
   onChange,
-  onLifetimeValue,
+  onShortcut,
 }: {
   value: InsightType
   onChange: (insightType: InsightType) => void
   // Not there while the project's events load, which it fills in.
-  onLifetimeValue: (() => void) | undefined
+  onShortcut: ((shortcut: RetentionShortcut) => void) | undefined
 }) => {
-  const lifetimeValue = { label: t`Lifetime value (LTV)`, value: LIFETIME_VALUE, indented: true } as const
+  const shortcuts = [
+    { label: t`Lifetime value (LTV)`, value: 'lifetime-value', indented: true },
+    { label: t`Return on ad spend (ROAS)`, value: 'return-on-spend', indented: true },
+  ] as const
   return (
-    <OptionChip<InsightType | typeof LIFETIME_VALUE>
+    <OptionChip<InsightType | RetentionShortcut>
       label={t`insight`}
-      options={insightTypes().flatMap(type => (type.value === InsightType.RETENTION ? [type, lifetimeValue] : [type]))}
+      options={insightTypes().flatMap(type => (type.value === InsightType.RETENTION ? [type, ...shortcuts] : [type]))}
       value={value}
-      onChange={picked => (picked === LIFETIME_VALUE ? onLifetimeValue?.() : onChange(picked))}
-      isOptionDisabled={option => (option === LIFETIME_VALUE && !onLifetimeValue ? t`Loading events` : null)}
+      onChange={picked => (isShortcut(picked) ? onShortcut?.(picked) : onChange(picked))}
+      isOptionDisabled={option => (isShortcut(option) && !onShortcut ? t`Loading events` : null)}
     />
   )
 }
@@ -69,31 +78,72 @@ const RowAggregationPicker = memo(
   },
 )
 
-type RetentionMeasureProps = { entryId: EntryId; filtersAtom: PrimitiveAtom<EventFilterEntry[]> }
+const { UNSPECIFIED: FIRST_IN_DATES, FIRST_EVER } = RetentionJoin
 
-const RetentionMeasurePicker = memo(({ entryId, filtersAtom }: RetentionMeasureProps) => {
+const RetentionStartPicker = memo(({ optionsAtom }: { optionsAtom: PrimitiveAtom<RetentionOptions> }) => {
+  const [{ join }, setOptions] = useAtom(optionsAtom)
+  return (
+    <OptionChip
+      label={t({ context: 'when somebody is first counted', message: 'start' })}
+      options={[
+        { label: t`First time in these dates`, value: FIRST_IN_DATES },
+        { label: t`First time ever`, value: FIRST_EVER },
+      ]}
+      value={join === FIRST_EVER ? FIRST_EVER : FIRST_IN_DATES}
+      onChange={picked => setOptions(options => ({ ...options, join: picked }))}
+    />
+  )
+})
+
+type RetentionRowProps = {
+  entryId: EntryId
+  filtersAtom: PrimitiveAtom<EventFilterEntry[]>
+  optionsAtom: PrimitiveAtom<RetentionOptions>
+}
+
+const RetentionMeasurePicker = memo(({ entryId, filtersAtom, optionsAtom }: RetentionRowProps) => {
   const measures = retentionMeasures()
   const setEntries = useSetAtom(filtersAtom)
+  const setOptions = useSetAtom(optionsAtom)
+  const isAlone = useAtomValue(useMemo(() => selectAtom(filtersAtom, ({ length }) => length < 2), [filtersAtom]))
+  const hasRanges = useAtomValue(
+    useMemo(() => selectAtom(optionsAtom, ({ dayRanges }) => dayRanges.length > 0), [optionsAtom]),
+  )
   // Its index: a choice is a new object each time, so any edit of another row would draw this one again.
   const chosenAtom = useMemo(
     () =>
-      selectAtom(filtersAtom, entries => {
+      atom(get => {
+        const entries = get(filtersAtom)
+        const measure = formMeasure(entries, get(optionsAtom))
         const entry = entries.find(e => e.id === entryId)
         const measured = entry && rowMeasure(InsightType.RETENTION, entry).aggregation
         return retentionMeasures().findIndex(
           ({ aggregation, retentionMeasure }) =>
-            retentionMeasure === entry?.retentionMeasure && aggregation === (measured || AggregationType.TOTAL),
+            retentionMeasure === measure && aggregation === (measured || AggregationType.TOTAL),
         )
       }),
-    [filtersAtom, entryId],
+    [filtersAtom, optionsAtom, entryId],
   )
+  const choose = (picked: number) => {
+    const choice = measures[picked]
+    setEntries(entries => measuredAs(entries, choice))
+    const onOrAfter = choice.retentionMeasure === RetentionMeasure.CAME_BACK_ON_OR_AFTER
+    setOptions(options => ({ ...options, onOrAfter }))
+  }
+  const blockedReason = (picked: number) => {
+    const { retentionMeasure } = measures[picked]
+    if (isAlone && ADDED_UP.has(retentionMeasure)) return t`Add a second event first`
+    const isOpen = retentionMeasure === RetentionMeasure.CAME_BACK_ON_OR_AFTER
+    return isOpen && hasRanges ? t`Doesn't go with day ranges` : null
+  }
   return (
     <OptionChip
       label={t`measure`}
       icon={Ruler}
       options={measures.map(({ label }, value) => ({ label, value }))}
       value={useAtomValue(chosenAtom)}
-      onChange={picked => setEntries(entries => measuredAs(entries, measures[picked]))}
+      onChange={choose}
+      isOptionDisabled={blockedReason}
     />
   )
 })
@@ -107,7 +157,7 @@ export const filterNumericSchema = (schema: GetFilterSchemaResponse | null): Get
   }
 }
 
-const RowAggregationPropertyPicker = memo(
+export const RowAggregationPropertyPicker = memo(
   ({
     label,
     entryId,
@@ -165,6 +215,7 @@ export const InsightsRowAggregationControls = ({
   rowSchema,
   rowSchemaError,
   filtersAtom,
+  optionsAtom,
   setAggregation,
   setAggregationProperty,
 }: {
@@ -173,20 +224,22 @@ export const InsightsRowAggregationControls = ({
   rowSchema: GetFilterSchemaResponse | null
   rowSchemaError: string | null
   filtersAtom: PrimitiveAtom<EventFilterEntry[]>
+  // Of a retention.
+  optionsAtom: PrimitiveAtom<RetentionOptions>
   setAggregation: (id: EntryId, agg: AggregationType) => void
   setAggregationProperty: (id: EntryId, property: string) => void
 }) => {
   const { id } = entry
   const isRetention = insightType === InsightType.RETENTION
-  const comesFirst = useAtomValue(
-    useMemo(() => selectAtom(filtersAtom, ([first]) => first?.id === id), [filtersAtom, id]),
-  )
-  // The first event of a retention only says when somebody starts.
-  if (isRetention && comesFirst) return null
+  // The first event of a retention says when somebody starts, and the last what they did after. One alone says both.
+  const isFirst = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows[0]?.id === id), [filtersAtom, id]))
+  const isLast = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows.at(-1)?.id === id), [filtersAtom, id]))
+  if (isRetention && !isLast) return <RetentionStartPicker optionsAtom={optionsAtom} />
   return (
     <>
+      {isRetention && isFirst ? <RetentionStartPicker optionsAtom={optionsAtom} /> : null}
       {isRetention ? (
-        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} />
+        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} optionsAtom={optionsAtom} />
       ) : (
         <RowAggregationPicker entryId={id} filtersAtom={filtersAtom} setAggregation={setAggregation} />
       )}

@@ -25,6 +25,8 @@ describe('event groups', () => {
     expect(groupOf('subscription_started')).toBe('billing')
     expect(groupOf('coupon_applied')).toBe('commerce')
     expect(groupOf('feature_used')).toBe('lifecycle')
+    expect(groupOf('ad_spend')).toBe('sharing')
+    expect(groupOf('add_to_cart')).toBe('commerce')
   })
 })
 

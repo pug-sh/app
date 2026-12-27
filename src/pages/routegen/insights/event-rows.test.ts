@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, InsightType, RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
-import { lifetimeValueRows, measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
+import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX } = AggregationType
 const { TRENDS, FUNNEL, RETENTION, TOP_K } = InsightType
-const { PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+const { CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
 
 const inGoa: ActiveFilter = {
   kind: 'single',
@@ -92,6 +92,14 @@ describe('another measure for the second event of a retention', () => {
     expect(read(measuredAs(rows, { ...sum, aggregation: TOTAL }))).toEqual(['signup', '+purchase'])
   })
 
+  // That one is an option of the chart, which has it without a second event too.
+  it('leaves who came back then or later out of the rows', () => {
+    const later = { aggregation: TOTAL, retentionMeasure: CAME_BACK_ON_OR_AFTER }
+    expect(read(measuredAs([row('signup'), added('purchase', SUM, 'amount')], later))).toEqual(['signup', 'purchase'])
+    const alone = [row('signup')]
+    expect(measuredAs(alone, later)).toBe(alone)
+  })
+
   it('says who came back again, which needs no second event', () => {
     expect(read(measuredAs([row('signup'), added('purchase', SUM, 'amount')], cameBack))).toEqual([
       'signup',
@@ -115,63 +123,6 @@ describe('the rows of a saved retention that adds up', () => {
   })
 })
 
-describe('the rows of a lifetime value', () => {
-  const project = (...names: string[]) => names.map(name => ({ name, count: 1n }) as EventNameMeta)
-  const SHOP = project('page_view', 'signup', 'purchase')
-
-  it.each<[string, InsightType, EventFilterEntry[], string[]]>([
-    ['an empty form', RETENTION, [], ['signup', '+sum of amount in purchase']],
-    ['other events', TRENDS, [row('page_view'), row('add_to_cart')], ['signup', '+sum of amount in purchase']],
-    // What the form has in its place already stays.
-    ['a sum', TRENDS, [row('order', SUM, 'total')], ['signup', '+sum of total in order']],
-    ['an average', TRENDS, [row('signup'), row('order', AVG, 'total')], ['signup', '+sum of total in order']],
-    ['a first event', RETENTION, [row('trial'), row('add_to_cart')], ['trial', '+sum of amount in purchase']],
-    ['a sum of nothing yet', RETENTION, [row('trial'), added('order', SUM)], ['trial', '+sum of amount in purchase']],
-    ['a sum in total', RETENTION, [row('trial'), added('order', SUM, 'total')], ['trial', '+sum of total in order']],
-  ])('are filled in over %s', (_, insightType, rows, expected) => {
-    expect(read(lifetimeValueRows(insightType, rows, SHOP))).toEqual(expected)
-  })
-
-  it('are two rows, over the one that a trend added up', () => {
-    const [first, second] = lifetimeValueRows(RETENTION, [row('order', SUM, 'total')], SHOP)
-    expect([first.kind, second.kind]).toEqual(['order', 'purchase'])
-    expect(first.id).not.toBe(second.id)
-  })
-
-  it('keep the filters that the form has on either event', () => {
-    const inUSD = createFilter('currency', PropertySource.CUSTOM, FilterOperator.EQUALS, 'USD')
-    const paid = createEntry('purchase', { filters: [inUSD] })
-    const filtersFrom = (insightType: InsightType, first: EventFilterEntry) =>
-      lifetimeValueRows(insightType, [first, paid], SHOP).map(({ kind, filters }) => [kind, filters])
-    expect(filtersFrom(TRENDS, createEntry('signup', { filters: [inGoa] }))).toEqual([
-      ['signup', [inGoa]],
-      ['purchase', [inUSD]],
-    ])
-    // The same event in both rows, each with its own.
-    expect(filtersFrom(RETENTION, createEntry('purchase', { filters: [inGoa] }))).toEqual([
-      ['purchase', [inGoa]],
-      ['purchase', [inUSD]],
-    ])
-  })
-
-  it('ask for the payment where no event has a known name for it', () => {
-    const events = project('signup', 'order')
-    expect(read(lifetimeValueRows(TRENDS, [], events))).toEqual(['signup', '+sum of ? in ?'])
-    // Unless the form has an event there, of which only the sum is new.
-    for (const begun of [row('order'), added('order', SUM)]) {
-      expect(read(lifetimeValueRows(RETENTION, [row('signup'), begun], events))).toEqual([
-        'signup',
-        '+sum of ? in order',
-      ])
-    }
-  })
-
-  it('count per person, whatever the chart did before', () => {
-    const total = createEntry('order', { aggregation: SUM, aggregationProperty: 'total', retentionMeasure: IN_TOTAL })
-    expect(rowsMeasure(RETENTION, lifetimeValueRows(RETENTION, [row('signup'), total], SHOP))).toBe(PER_PERSON)
-  })
-})
-
 describe('what a row asks of its events', () => {
   const NOTHING = { aggregation: TOTAL, aggregationProperty: '' }
   const amount = { aggregation: SUM, aggregationProperty: 'amount' }
@@ -192,6 +143,27 @@ describe('what a row asks of its events', () => {
     ['the highest', MAX, amount],
   ])('is the nearest that a retention adds up, for %s of a trend', (_, aggregation, expected) => {
     expect(rowMeasure(RETENTION, added('purchase', aggregation, 'amount'))).toEqual(expected)
+  })
+
+  // The server refuses the number of people of this one, which Trends can leave in the row.
+  it('is how often, for the number of people among those who did it', () => {
+    const ofDoers = (aggregation: AggregationType) =>
+      createEntry('purchase', { aggregation, aggregationProperty: 'amount', retentionMeasure: PER_CONVERTED_PERSON })
+    expect(rowMeasure(RETENTION, ofDoers(UNIQUE_USERS))).toEqual(NOTHING)
+    expect(rowMeasure(RETENTION, ofDoers(SUM))).toEqual(amount)
+    expect(rowMeasure(RETENTION, ofDoers(AVG))).toEqual(amount)
+  })
+
+  // The server takes nothing else, and Trends can leave any measure in the row.
+  it('is always a sum for a return on ad spend', () => {
+    for (const aggregation of [undefined, TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG]) {
+      const paid = createEntry('purchase', {
+        aggregation,
+        aggregationProperty: 'amount',
+        retentionMeasure: RETURN_ON_SPEND,
+      })
+      expect(rowMeasure(RETENTION, paid)).toEqual(amount)
+    }
   })
 
   // A link can hold both.

@@ -20,9 +20,10 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation } from '../insights/constants'
-import { rowMeasure, rowsMeasure, totalsEntries } from '../insights/event-rows'
+import { askedRows, rowMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
+import { parseSpecRetention, type RetentionOptions, retentionFields } from '../insights/retention-options'
 import { totalsMeasure } from '../insights/retention-totals'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
@@ -41,6 +42,7 @@ export type InsightEditorState = {
   userFlowConfig: UserFlowConfig
   topK: TopKState
   map: MapState
+  retention: RetentionOptions
   includeCookieless: boolean
   includeBots: boolean
   breakdownLimit: number
@@ -138,6 +140,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     userFlowConfig: parseUserFlowConfig(spec?.userFlow),
     topK: parseTopKFromSpec(spec),
     map: parseMapFromSpec(spec),
+    retention: parseSpecRetention(spec),
     includeCookieless: spec?.includeCookieless ?? false,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
@@ -171,6 +174,8 @@ type InsightSpecInput = {
   userFlowConfig: UserFlowConfig
   topK?: TopKState
   map?: MapState
+  // Required, or a saved tile would lose them.
+  retention: RetentionOptions
   // Both required for the same reason as userFlowConfig: an omitted flag reads as "exclude", which
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
@@ -218,15 +223,14 @@ const buildSpecBody = ({
   userFlowConfig,
   topK,
   map,
+  retention,
   includeCookieless,
   breakdownLimit,
   conversionWindow,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
-  const retentionMeasure = rowsMeasure(insightType, entries)
-  // Added up, both rows are written: read back alone, one couldn't say whether it comes first or second.
-  const rows = retentionMeasure ? entries : entries.filter(({ kind }) => kind)
+  const rows = askedRows(insightType, entries)
 
   // Top-k specs carry no events/breakdowns (the backend rejects them); the
   // scope event rides inside topK instead.
@@ -276,7 +280,7 @@ const buildSpecBody = ({
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
-    retentionMeasure,
+    ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,
     includeCookieless,
     includeStepTiming: false,

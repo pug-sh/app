@@ -19,12 +19,20 @@ export const countRead = (count: number, printed: string) => {
   return Math.round(count / unit) * unit
 }
 
-// Money in its currency's own sign (`$49.99`, `€74.00`). A currency Intl can't format (it takes three-letter codes only)
-// is printed beside the number instead.
+/** Whether an amount keeps less than two figures at this many decimals: 0.0042 would read 0.00. */
+export const losesFigures = (amount: number, digits: number) => {
+  const figures = Math.abs(Number(amount.toPrecision(2)))
+  return figures > 0 && figures < 10 ** (1 - digits)
+}
+
+// Money in its currency's own sign (`$49.99`, `€74.00`), or two figures of it where that says less: showing an ad earns
+// `$0.0042`. A currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
 export const formatMoney = (amount: number, currency: string | undefined) => {
   if (!currency) return formatCount(amount)
+  const unit = { style: 'currency', currency } as const
   try {
-    return numberFormat({ style: 'currency', currency }).format(amount)
+    const digits = numberFormat(unit).resolvedOptions().maximumFractionDigits ?? 2
+    return numberFormat(losesFigures(amount, digits) ? { ...unit, maximumSignificantDigits: 2 } : unit).format(amount)
   } catch {
     return `${formatCount(amount)} ${currency}`
   }

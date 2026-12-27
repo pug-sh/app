@@ -14,6 +14,7 @@ import {
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
+import { RETURN_ON_SPEND } from '@/test/retention-answers'
 import {
   buildUpsertRequest,
   tileMissingAggregationProperty,
@@ -118,6 +119,37 @@ describe('the check of a retention that adds up', () => {
   it('asks for the property of a sum once both are picked', () => {
     const unfinished = draft(signUp, { ...amount, aggregationProperty: '' })
     expect(unsavableTile(unfinished)?.error).toBe('Select a numeric property for the aggregation in Spend')
+  })
+})
+
+describe('the check of a return on ad spend', () => {
+  const draft = (retentionSpend?: Partial<typeof RETURN_ON_SPEND.spec.retentionSpend>) =>
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Ads',
+      tiles: [
+        {
+          id: 't1',
+          displayName: 'ROAS',
+          content: { case: 'insight', value: { spec: { ...RETURN_ON_SPEND.spec, retentionSpend } } },
+        },
+      ],
+    })
+  const valid = (board: Dashboard) =>
+    validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(board)).kind === 'valid'
+
+  it.each([
+    ['no spend', undefined, 'Pick the event that has the ad spend in ROAS'],
+    ['a spend without its event', { amountProperty: 'amount' }, 'Pick the event that has the ad spend in ROAS'],
+    [
+      'a spend without its amount',
+      { event: { kind: 'ad_spend' } },
+      'Select a numeric property for the aggregation in ROAS',
+    ],
+    ['both', RETURN_ON_SPEND.spec.retentionSpend, undefined],
+  ])('says what is missing with %s, as the request validator refuses it', (_, spend, error) => {
+    expect(unsavableTile(draft(spend))?.error).toBe(error)
+    expect(valid(draft(spend))).toBe(!error)
   })
 })
 

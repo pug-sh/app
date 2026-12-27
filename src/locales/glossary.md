@@ -63,9 +63,14 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | user flow, flow | flujo de usuarios, flujo | |
 | ranking, Top K | ranking | |
 | came back | volvieron | what retention measures by itself |
+| came back on or after, that day or later | volvieron en esa fecha o después, ese día o después | |
+| first time ever, first time in these dates | primera vez de todas, primera vez en estas fechas | when somebody starts in a retention |
+| 24-hour days, day ranges | días de 24 horas, intervalos de días | the columns of a retention. Between day numbers the dash has no spaces: Días 1–3 |
 | sum per person, times per person, share of people so far | suma por persona, veces por persona, porcentaje acumulado de personas | its other measures |
 | number of people | número de personas | its unique users in total. “Personas únicas” are exceptional people |
 | lifetime value | valor del cliente (LTV) | retention when it adds up what people pay |
+| return on ad spend | retorno de la inversión publicitaria (ROAS) | as the ad platforms call it |
+| ad spend, spend | gasto publicitario, gasto | what the ads cost |
 | amount, refund | importe, reembolso | |
 | breakdown, break down by | desglose, desglosar por | |
 | granularity | granularidad | |
@@ -232,9 +237,14 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | user flow, flow | fluxo de usuários, fluxo | |
 | ranking, Top K | ranking | |
 | came back | voltaram | what retention measures by itself |
+| came back on or after, that day or later | voltaram nessa data ou depois, nesse dia ou depois | |
+| first time ever, first time in these dates | primeira vez de todas, primeira vez nestas datas | when somebody starts in a retention |
+| 24-hour days, day ranges | dias de 24 horas, intervalos de dias | the columns of a retention. Between day numbers the dash has no spaces: Dias 1–3 |
 | sum per person, times per person, share of people so far | soma por pessoa, vezes por pessoa, porcentagem acumulada de pessoas | its other measures |
 | number of people | número de pessoas | its unique users in total. “Pessoas únicas” are exceptional people |
 | lifetime value | valor do cliente (LTV) | retention when it adds up what people pay |
+| return on ad spend | retorno sobre o gasto com anúncios (ROAS) | |
+| ad spend, spend | gasto com anúncios, gasto | what the ads cost |
 | amount, refund | valor, reembolso | |
 | breakdown, break down by | detalhamento, detalhar por | |
 | granularity | granularidade | |
@@ -387,9 +397,14 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | user flow, flow | пути пользователей, пути | |
 | ranking, Top K | рейтинг | |
 | came back | вернулись | what retention measures by itself |
+| came back on or after, that day or later | вернулись тогда или позже, в этот день или позже | |
+| first time ever, first time in these dates | самый первый раз, первый раз в эти даты | when somebody starts in a retention |
+| 24-hour days, day ranges | дни по 24 часа, интервалы дней | the columns of a retention. Between day numbers the dash has no spaces: Дни 1–3 |
 | sum per person, times per person, share of people so far | сумма на человека, событий на человека, накопленная доля людей | its other measures |
 | number of people | число людей | its unique users in total. “Уникальные люди” are exceptional people |
 | lifetime value | ценность клиента (LTV) | retention when it adds up what people pay |
+| return on ad spend | окупаемость рекламы (ROAS) | |
+| ad spend, spend | расходы на рекламу, расходы | what the ads cost |
 | amount, refund | сумма, возврат | |
 | breakdown | разбивка | |
 | granularity | детализация | |
@@ -424,6 +439,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | hold up | подтверждаться | what an idea does whose people did better than others like them |
 | others like them | похожие на них | the people whom those of an idea are compared with |
 | visit | визит | in an idea, one visitor on one day |
+| do an event | произойти, быть | «у кого второго события не было». Those who did it are «кто это сделал»: «на каждого, кто это сделал» |
 | surge | всплеск | |
 | next step | следующий шаг | |
 | new content | новый контент | |
@@ -501,9 +517,14 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
 | ranking, Top K | 排行 | |
 | came back | 回访 | what retention measures by itself |
+| came back on or after, that day or later | 当期或之后回访，当天或之后回访 | |
+| first time ever, first time in these dates | 历史首次，所选日期内首次 | when somebody starts in a retention |
+| 24-hour days, day ranges | 24小时为一天，天数区间 | the columns of a retention. A calendar day is 自然日. Between day numbers the dash has no spaces: 第1–3天 |
 | sum per person, times per person, share of people so far | 人均值, 人均次数, 累计人数占比 | its other measures |
 | number of people | 人数 | its unique users in total |
 | lifetime value | 生命周期价值（LTV） | retention when it adds up what people pay |
+| return on ad spend | 广告支出回报率（ROAS） | |
+| ad spend, spend | 广告支出, 支出 | what the ads cost |
 | amount, refund | 金额, 退款 | |
 | breakdown | 细分 | |
 | granularity | 粒度 | |
@@ -545,7 +566,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | hold up | 成立 | what an idea does whose people did better than others like them |
 | others like them | 类似的人 | the people whom those of an idea are compared with |
 | visit | 访问 | in an idea, one visitor on one day: 3次访问 |
-| do an event | 触发事件 | did it is 这样做过 |
+| do an event | 触发事件 | did it is 这样做过, and those who did it are 触发者 in a value for each of them: 触发者人均值 |
 | average per user | 人均次数 | the measure |
 | rolling average | 移动平均 | |
 | running total | 累计 | |

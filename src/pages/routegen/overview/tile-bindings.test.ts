@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
-import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { lifetimeValueEvents, pickBindings } from './tile-bindings'
+import { pickBindings } from './tile-bindings'
 
 const events = (...entries: [string, number][]) =>
   entries.map(([name, count]) => ({ name, count: BigInt(count) }) as EventNameMeta)
@@ -31,6 +30,21 @@ describe('pickBindings', () => {
     expect(pickBindings(events(['crawler_request', 90_000], ['click', 40]))?.primary).toBe('click')
   })
 
+  // An app can show more ads than anything else, and nobody does an ad's spend.
+  it('passes over ads for the primary event', () => {
+    const ads: [string, number][] = [
+      ['ad_impression', 90_000],
+      ['ad_spend', 80_000],
+    ]
+    expect(pickBindings(events(...ads, ['level_done', 40]))?.primary).toBe('level_done')
+  })
+
+  // What an app earns that lives on ads.
+  it('takes ads for the revenue of a project without payments alone', () => {
+    expect(pickBindings(events(['ad_impression', 900], ['level_done', 40]))?.revenueLike).toBe('ad_impression')
+    expect(pickBindings(events(['ad_impression', 900], ['invoice_paid', 2]))?.revenueLike).toBe('invoice_paid')
+  })
+
   it('resolves the other bindings by convention order', () => {
     const bindings = pickBindings(events(['page_view', 10], ['signup', 4], ['purchase', 2]))
     expect(bindings?.signinLike).toBe('signup')
@@ -40,58 +54,5 @@ describe('pickBindings', () => {
 
   it('is null for a project with no events', () => {
     expect(pickBindings([])).toBeNull()
-  })
-})
-
-describe('the events of a lifetime value', () => {
-  it.each<[string, [string, number][], string, string]>([
-    [
-      'a sign-up',
-      [
-        ['page_view', 900],
-        ['signin', 90],
-        ['signup', 4],
-        ['purchase', 2],
-      ],
-      'signup',
-      'purchase',
-    ],
-    [
-      'an account created',
-      [
-        ['signin', 90],
-        ['account_created', 4],
-        ['invoice_paid', 2],
-      ],
-      'account_created',
-      'invoice_paid',
-    ],
-    // Signing in is no start: the same person does it again and again.
-    [
-      'visits where nobody signs up',
-      [
-        ['page_view', 900],
-        ['signin', 90],
-        ['purchase', 2],
-      ],
-      'page_view',
-      'purchase',
-    ],
-    ['the first payment itself', [['purchase', 2]], 'purchase', 'purchase'],
-  ])('start with %s', (_, sent, first, payment) => {
-    expect(lifetimeValueEvents(pickBindings(events(...sent)))).toEqual([
-      { kind: first },
-      { kind: payment, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
-    ])
-  })
-
-  // Many a project calls its payments something else.
-  it('leave out what a project has no known event for', () => {
-    const adds = { kind: '', aggregation: AggregationType.SUM, aggregationProperty: '' }
-    expect(lifetimeValueEvents(pickBindings(events(['signup', 4], ['order_paid', 2])))).toEqual([
-      { kind: 'signup' },
-      adds,
-    ])
-    expect(lifetimeValueEvents(null)).toEqual([{ kind: '' }, adds])
   })
 })

@@ -96,6 +96,16 @@ const openList = (text: string) => fireEvent.click(screen.getByText(text).closes
 const offered = () =>
   screen.queryAllByRole('option').map(option => option.querySelector('[translate="no"]')?.textContent)
 
+const returnOn = (spend: { amountProperty?: string; breakdownProperties?: string[] }) => ({
+  insightType: RETENTION,
+  retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+  events: [
+    { event: { kind: 'visit' } },
+    { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'total' },
+  ],
+  retentionSpend: { event: { kind: 'ad_spend' }, amountProperty: 'cost', ...spend },
+})
+
 // Every list of properties but a filter's, each on a chart that uses one of a person's.
 const LISTS: {
   list: string
@@ -152,6 +162,20 @@ const LISTS: {
     opener: 'plan',
     offers: ['$browser', 'amount'],
   },
+  {
+    list: "an ad's cost",
+    spec: returnOn({ amountProperty: 'seats' }),
+    uses: spec => spec.retentionSpend?.amountProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: "what of an ad's spend stands for a split",
+    spec: { ...returnOn({ breakdownProperties: ['plan'] }), breakdowns: [{ property: '$utmCampaign' }] },
+    uses: spec => spec.retentionSpend?.breakdownProperties[0],
+    opener: 'plan',
+    offers: ['$browser', 'amount'],
+  },
 ]
 
 describe.each([
@@ -178,7 +202,11 @@ describe.each([
   })
 
   // They choose its people, whatever the second event holds.
-  it("offers the first event's properties for the filters of a retention that adds up", async () => {
+  it.each([
+    ['adds up', { retentionMeasure: RetentionMeasure.PER_PERSON }],
+    ['says who came back then or later', { retentionMeasure: RetentionMeasure.CAME_BACK_ON_OR_AFTER }],
+    ['says who came back by 24-hour days', { retentionRollingDays: true }],
+  ])("offers the first event's properties for the filters of a retention that %s", async (_, asks) => {
     const ofSignUp = create(GetFilterSchemaResponseSchema, {
       customPropertyKeys: [{ name: 'referral', valueType: PropertyValueType.STRING }],
     })
@@ -186,10 +214,17 @@ describe.each([
       eventKind === 'signup' ? ofSignUp : SCHEMA,
     )
     const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
-    const retentionMeasure = RetentionMeasure.PER_PERSON
-    open(create(InsightQuerySpecSchema, { insightType: RETENTION, retentionMeasure, events }))
+    open(create(InsightQuerySpecSchema, { insightType: RETENTION, ...asks, events }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Filter' }).at(-1) as HTMLElement)
     await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
+  })
+
+  // Nobody does an ad's spend, so the server refuses one of a person's on it.
+  it("offers none of a person's for the filters of an ad's spend", async () => {
+    open(create(InsightQuerySpecSchema, returnOn({})))
+    const [, , ofSpend] = screen.getAllByRole('button', { name: 'Filter' })
+    fireEvent.click(ofSpend)
+    await waitFor(() => expect(offered()).toEqual(['$browser', 'amount']))
   })
 })
 

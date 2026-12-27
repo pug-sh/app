@@ -12,7 +12,7 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -23,15 +23,19 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
+import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls, InsightTypeChip } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
-import { lifetimeValueRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
+import { rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
+import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
+import { fillIn, type RetentionShortcut } from '../../insights/retention-shortcuts'
 import { UserFlowControls } from '../../insights/user-flow-controls'
+import { pickBindings } from '../../overview/tile-bindings'
 import { compareBlockedReason } from '../compare-query'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
@@ -43,6 +47,8 @@ type DataTabProps = {
   tile: DashboardTile
   // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
   onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
+  // The board's, which the tile is drawn at.
+  granularity?: Granularity
 }
 
 // Each insight type puts something different in this section, and "Events" is actively wrong for
@@ -69,12 +75,12 @@ export const DataTab = (props: DataTabProps) => {
   return <DataTabInner key={props.tile.id} {...props} />
 }
 
-const DataTabInner = ({ tile, onPatch }: DataTabProps) => {
-  if (tile.content.case === 'markdown') return <MarkdownDataTab tile={tile} onPatch={onPatch} />
-  return <InsightDataTab tile={tile} onPatch={onPatch} />
+const DataTabInner = (props: DataTabProps) => {
+  if (props.tile.content.case === 'markdown') return <MarkdownDataTab {...props} />
+  return <InsightDataTab {...props} />
 }
 
-const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
+const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTabProps) => {
   const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
@@ -88,6 +94,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
   const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
+  const retention = useRetentionOptions(defaults.retention)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
   const [userFlowConfig, setUserFlowConfig] = useState(defaults.userFlowConfig)
@@ -109,12 +116,11 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   // User flow narrows by its scope event, if it has one; every other insight type narrows by the
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
   // event rows it no longer displays and never sends, silently truncating the property list with
-  // the event bar that would explain it off screen. A retention that adds up narrows by its first
-  // event alone, which its filters and breakdown look at. Same rules as the Insights page.
+  // the event bar that would explain it off screen. Same rules as the Insights page.
   const schemaEventKinds = () => {
     if (isUserFlow) return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
     const kinds = eventFilters.entries.map(entry => entry.kind)
-    return addsUp ? kinds.slice(0, 1) : kinds
+    return asksForValues(insightType, eventFilters.entries, retention.options) ? kinds.slice(0, 1) : kinds
   }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -134,6 +140,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         userFlowConfig,
         topK,
         map,
+        retention: retention.options,
         includeCookieless,
         includeBots,
         ...kept,
@@ -148,6 +155,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
       userFlowConfig,
       topK,
       map,
+      retention.options,
       includeCookieless,
       includeBots,
     ],
@@ -206,9 +214,13 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }
 
-  const fillInLifetimeValue = () => {
-    setInsightType(InsightType.RETENTION)
-    eventFilters.reset(lifetimeValueRows(insightType, eventFilters.entries, schema?.events ?? []))
+  const takeShortcut = (shortcut: RetentionShortcut) => {
+    const form = { insightType, entries: eventFilters.entries, breakdowns, retention: retention.options }
+    const filled = fillIn(shortcut, form, pickBindings(schema?.events ?? []))
+    setInsightType(filled.insightType)
+    eventFilters.reset(filled.entries)
+    setBreakdowns(filled.breakdowns)
+    retention.update(filled.retention)
   }
 
   const addBreakdown = (property: string) => {
@@ -234,6 +246,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
           filtersAtom={eventFilters.filtersAtom}
+          optionsAtom={retention.optionsAtom}
           setAggregation={eventFilters.setAggregation}
           setAggregationProperty={eventFilters.setAggregationProperty}
         />
@@ -254,6 +267,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     eventFilters.setAggregation,
     eventFilters.setAggregationProperty,
     eventFilters.setHidden,
+    retention.optionsAtom,
   ])
 
   const hasIncompleteNumericAggregation = useMemo(
@@ -275,11 +289,21 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label={t`Insight type`}>
-        <InsightTypeChip
-          value={insightType}
-          onChange={changeInsightType}
-          onLifetimeValue={schema || schemaError ? fillInLifetimeValue : undefined}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <InsightTypeChip
+            value={insightType}
+            onChange={changeInsightType}
+            onShortcut={schema || schemaError ? takeShortcut : undefined}
+          />
+          {isRetention ? (
+            <ColumnsMenu
+              value={formDays(eventFilters.entries, retention.options)}
+              onChange={retention.update}
+              isOpenEnded={isOpenEnded(eventFilters.entries, retention.options)}
+              granularity={granularity}
+            />
+          ) : null}
+        </div>
       </Section>
 
       <Section label={sectionLabel(insightType)}>
@@ -311,6 +335,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           renderRowExtra={renderRowExtra}
           topKEditor={{ value: topK, onChange: setTopK }}
           formulas={formulas}
+          retention={retention}
         />
         {hasIncompleteNumericAggregation ? (
           <p className="mt-2 text-xs text-muted-foreground">

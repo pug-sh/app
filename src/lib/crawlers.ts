@@ -75,6 +75,7 @@ export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQueryS
     spec.map?.scope,
     spec.userFlow?.scope,
     spec.session?.scope,
+    spec.retentionSpend?.event,
   ]
   return readsBotOnlyData(
     scopes.map(scope => scope?.kind),

@@ -292,6 +292,8 @@ describe('formatAmount', () => {
     [0.05, 'USD', '$0.05'],
     [0.0123, 'USD', '$0.012'],
     [0.004, 'USD', '$0.004'],
+    // One cent among 30,000 people.
+    [0.01 / 30_000, 'USD', '$0.00000033'],
     [0.4, 'JPY', '¥0.4'],
     [0.004, undefined, '0.004'],
   ])('keeps two figures of %s in %s', (value, currency, text) => {
