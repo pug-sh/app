@@ -11,6 +11,7 @@ import {
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -128,11 +129,13 @@ describe('shared dashboard properties', () => {
     expect(dashboardEventKinds(tiles)).toEqual(['flow', 'page_view', 'purchase', 'rank', 'signup', 'visit'])
   })
 
-  // A board's filters choose the people of cohort metrics by their first event, never by what follows.
-  it('collects the first event alone for cohort metrics', () => {
-    const { COHORT_METRICS } = InsightType
+  // A board's filters choose the people of a retention that adds up by their first event, never by what follows.
+  it('collects the first event alone for a retention that adds up', () => {
     const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
-    expect(dashboardEventKinds([tile({ insightType: COHORT_METRICS, events })])).toEqual(['signup'])
+    const kinds = (retentionMeasure?: RetentionMeasure) =>
+      dashboardEventKinds([tile({ insightType: InsightType.RETENTION, retentionMeasure, events })])
+    expect(kinds(RetentionMeasure.PER_PERSON)).toEqual(['signup'])
+    expect(kinds()).toEqual(['purchase', 'signup'])
   })
 })
 
@@ -153,14 +156,15 @@ describe('dashboard filter overlap', () => {
     expect(dashboardFilterOverlap(tileSpec, [browser]).filters.map(filter => filter.value)).toEqual(['Chrome'])
   })
 
-  it("finds the filters of the first event of cohort metrics, and none of the second one's", () => {
-    const cohortMetrics = (first: (typeof chrome)[], second: (typeof chrome)[]) =>
-      spec({
-        insightType: InsightType.COHORT_METRICS,
-        events: [{ event: { kind: 'signup', filters: first } }, { event: { kind: 'purchase', filters: second } }],
-      })
-    expect(dashboardFilterOverlap(cohortMetrics([chrome], []), [browser]).filters).toHaveLength(1)
-    expect(dashboardFilterOverlap(cohortMetrics([], [chrome]), [browser]).filters).toEqual([])
+  it("finds the filters of the first event of a retention that adds up, and none of the second one's", () => {
+    const filtered = (first: (typeof chrome)[], second: (typeof chrome)[], retentionMeasure?: RetentionMeasure) => {
+      const events = [{ event: { kind: 'signup', filters: first } }, { event: { kind: 'purchase', filters: second } }]
+      const retention = spec({ insightType: InsightType.RETENTION, retentionMeasure, events })
+      return dashboardFilterOverlap(retention, [browser]).filters
+    }
+    expect(filtered([chrome], [], RetentionMeasure.TOTAL)).toHaveLength(1)
+    expect(filtered([], [chrome], RetentionMeasure.TOTAL)).toEqual([])
+    expect(filtered([], [chrome])).toHaveLength(1)
   })
 
   it('matches event properties across sources, and profile traits only with each other', () => {

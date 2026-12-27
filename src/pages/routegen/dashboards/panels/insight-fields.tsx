@@ -10,12 +10,13 @@ import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event
 import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
-import { cohortMetricsRowNames } from '../../insights/cohort-metrics'
-import { CohortMetricsHint } from '../../insights/cohort-metrics-hint'
 import { eventCapReason, eventEntryCap } from '../../insights/constants'
+import { rowsMeasure } from '../../insights/event-rows'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
+import { totalsRowNames } from '../../insights/retention-totals'
+import { RetentionTotalsHint } from '../../insights/retention-totals-hint'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
 
@@ -57,7 +58,7 @@ export const InsightFields = ({
   formulas,
 }: InsightFieldsProps) => {
   const isRetention = insightType === InsightType.RETENTION
-  const isCohortMetrics = insightType === InsightType.COHORT_METRICS
+  const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
@@ -88,8 +89,8 @@ export const InsightFields = ({
               events={schema?.events}
               schema={schema}
               schemaError={schemaError}
-              showLetters={!isTopK && !isMap && !isCohortMetrics}
-              rowNames={isCohortMetrics ? cohortMetricsRowNames() : undefined}
+              showLetters={!isTopK && !isMap && !addsUp}
+              rowNames={addsUp ? totalsRowNames() : undefined}
               seriesColors={eventRowColors(
                 eventFilters.entries,
                 eventFilters.validEntries,
@@ -102,7 +103,7 @@ export const InsightFields = ({
               extraRows={formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
               addActions={formulaEditor && rows > 0 ? <AddFormulaButton formulas={formulaEditor} /> : null}
             />
-            {isRetention ? (
+            {isRetention && !addsUp ? (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tooltip>
                   <TooltipTrigger className="inline-flex cursor-help items-center">
@@ -117,7 +118,7 @@ export const InsightFields = ({
                 </span>
               </div>
             ) : null}
-            {isCohortMetrics ? <CohortMetricsHint /> : null}
+            {addsUp ? <RetentionTotalsHint /> : null}
             {isTopK || isMap ? (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tooltip>

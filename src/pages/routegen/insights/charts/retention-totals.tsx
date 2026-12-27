@@ -5,21 +5,29 @@ import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
 import {
   AggregationType,
-  CohortMetricsBasis,
-  type CohortMetricsResult,
-  type CohortMetricsRow,
   Granularity,
   type InsightQuerySpec,
+  type RetentionCohort,
+  RetentionMeasure,
+  type RetentionOverall,
+  type RetentionResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Tooltip, TooltipContent } from '@/components/ui/tooltip'
 import { compactNumber } from '@/lib/format'
 import { formatCount, formatList, formatShare } from '@/lib/intl'
 import { i18n } from '@/lib/language'
-import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { cohortMetricsColumns, holdsMoney, roomNeeded, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
-import { cohortMeasures } from '../constants'
+import { retentionMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
+import {
+  holdsMoney,
+  roomNeeded,
+  shadeOf,
+  shadeTop,
+  totalsColumns,
+  totalsFall,
+  totalsMeasure,
+} from '../retention-totals'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
 import { fmtDay, formatRowDay, formatTooltipDate, labelWidth, rootScale } from './helpers'
 
@@ -73,16 +81,16 @@ type Row = {
   indented?: boolean
 }
 
-// A week by its first day, as in Retention: both ends with their years wouldn't fit.
+// A week by its first day, as in the table of who came back: both ends with their years wouldn't fit.
 const startName = (start: Date, granularity: Granularity, timeZone: string) => {
   if (granularity === Granularity.DAY) return formatRowDay(start, timeZone)
   if (granularity === Granularity.WEEK) return fmtDay(start, timeZone)
   return formatTooltipDate(start, granularity, timeZone)
 }
 
-const dayRows = (cohorts: CohortMetricsRow[], granularity: Granularity, timeZone: string, under?: Row): Row[] =>
+const dayRows = (cohorts: RetentionCohort[], granularity: Granularity, timeZone: string, under?: Row): Row[] =>
   cohorts.map((cohort, i) => {
-    const start = tsToDate(cohort.startTime) ?? new Date(0)
+    const start = new Date(cohort.cohort)
     const name = startName(start, granularity, timeZone)
     const whole = granularity === Granularity.WEEK ? formatTooltipDate(start, granularity, timeZone) : name
     return {
@@ -90,13 +98,13 @@ const dayRows = (cohorts: CohortMetricsRow[], granularity: Granularity, timeZone
       name,
       fullName: under ? `${under.name} · ${whole}` : whole,
       theirs: under?.theirs,
-      people: Number(cohort.personCount),
+      people: cohort.cohortSize,
       values: cohort.values,
       indented: !!under,
     }
   })
 
-const totalRow = (key: string, name: string, total: CohortMetricsRow | undefined): Row => ({
+const totalRow = (key: string, name: string, total: RetentionOverall | undefined): Row => ({
   key,
   name,
   fullName: name,
@@ -179,13 +187,15 @@ const countedText = (counted: number, people: number) => {
   })
 }
 
-type Measured = { measure: AggregationType; inTotal: boolean; property: string }
+type Measured = { aggregation: AggregationType; retentionMeasure: RetentionMeasure | undefined; property: string }
 
-const Title = ({ measure, inTotal, property }: Measured) => {
-  if (measure !== SUM) {
-    return cohortMeasures().find(choice => choice.aggregation === measure && choice.inTotal === inTotal)?.label
+const Title = ({ aggregation, retentionMeasure, property }: Measured) => {
+  if (aggregation !== SUM) {
+    return retentionMeasures().find(
+      choice => choice.aggregation === aggregation && choice.retentionMeasure === retentionMeasure,
+    )?.label
   }
-  if (inTotal) {
+  if (retentionMeasure === RetentionMeasure.TOTAL) {
     return (
       <Trans>
         Sum of <span translate="no">{property}</span>
@@ -317,11 +327,11 @@ const RowName = ({ row, onToggle }: { row: Row; onToggle: () => void }) => {
 /**
  * What the people who did a first event in each hour, day, week or month have done since, per person or in total: how
  * much of something, how often, or how many of them did it at all. A split has a row for each of its values, which opens
- * its days.
+ * its days. For who came back in each of them, see RetentionCohort.
  * `spec` is the one the answer was asked with. The box around it has to be a `@container`: one of its own would cut the
  * picture that Share saves, in the browsers of two years ago.
  */
-export const CohortMetrics = ({
+export const RetentionTotals = ({
   result,
   spec,
   granularity,
@@ -329,7 +339,7 @@ export const CohortMetrics = ({
   compact = false,
   onCurrency,
 }: {
-  result: CohortMetricsResult
+  result: RetentionResult
   spec: InsightQuerySpec | undefined
   granularity: Granularity
   timeZone: string
@@ -347,7 +357,8 @@ export const CohortMetrics = ({
   const split = properties.length > 0
   const [firstEvent, secondEvent] = spec?.events ?? []
   const measure = secondEvent?.aggregation || TOTAL
-  const inTotal = spec?.cohortMetricsBasis === CohortMetricsBasis.TOTAL
+  const retentionMeasure = totalsMeasure(spec)
+  const inTotal = retentionMeasure === RetentionMeasure.TOTAL
   const added = secondEvent?.aggregationProperty ?? ''
   const isMoney = measure === SUM && holdsMoney(added)
   const currency = isMoney && currencyCodes.length === 1 ? currencyCodes[0] : undefined
@@ -383,9 +394,9 @@ export const CohortMetrics = ({
     return formatTimes(value, room)
   }
 
-  const columns = cohortMetricsColumns(granularity, overall?.values.length ?? 0)
+  const columns = totalsColumns(granularity, overall?.values.length ?? 0)
   const cells = rows.map(({ values }) => columns.map(n => (n < values.length ? print(values[n], 'short') : undefined)))
-  const drawn = (row: CohortMetricsRow | undefined) => columns.flatMap(n => row?.values[n] ?? [])
+  const drawn = (row: { values: number[] } | undefined) => columns.flatMap(n => row?.values[n] ?? [])
   const totals = series.map(value => value.overall)
   const days = series.flatMap(({ cohorts }) => cohorts)
   const top = shadeTop((split ? totals : days).map(drawn))
@@ -440,7 +451,7 @@ export const CohortMetrics = ({
     <div className="flex max-h-full flex-col">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-border bg-muted/15 px-3 py-2 text-xs text-muted-foreground">
         <p id={titleId} className="text-foreground wrap-anywhere">
-          <Title measure={measure} inTotal={inTotal} property={added} />
+          <Title aggregation={measure} retentionMeasure={retentionMeasure} property={added} />
         </p>
         <div className="flex min-w-0 items-center gap-4">
           <p className="wrap-anywhere">

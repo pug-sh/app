@@ -1,11 +1,29 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpec,
+  InsightType,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter, propertySource } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { i18n } from '@/lib/language'
 import { isIncompleteNumericAggregation } from './constants'
+
+const { UNSPECIFIED, PER_PERSON, TOTAL } = RetentionMeasure
+
+/** How a retention adds its second event up. `undefined` where it says who came back, and for every other chart. */
+export const totalsMeasure = (spec: InsightQuerySpec | undefined) => {
+  if (spec?.insightType !== InsightType.RETENTION) return undefined
+  const { retentionMeasure, events } = spec
+  if (retentionMeasure === PER_PERSON || retentionMeasure === TOTAL) return retentionMeasure
+  // As the server reads a sum without one.
+  const sums = retentionMeasure === UNSPECIFIED && events[1]?.aggregation === AggregationType.SUM
+  return sums ? PER_PERSON : undefined
+}
 
 // How many hours, days, weeks or months after the first each column stands for, the most telling first. The highest is
 // how long the server follows a person.
@@ -17,7 +35,7 @@ const COLUMNS: Partial<Record<Granularity, number[]>> = {
 }
 
 /** The columns of a table whose longest row has this many values. */
-export const cohortMetricsColumns = (granularity: Granularity, count: number) =>
+export const totalsColumns = (granularity: Granularity, count: number) =>
   (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
 
 /**
@@ -47,21 +65,21 @@ const HINTS: Partial<Record<Granularity, MessageDescriptor>> = {
 }
 
 /** Who is in the chart, and for how long they count. A tile's editor doesn't know the granularity it is drawn in. */
-export const cohortMetricsHint = (granularity = Granularity.UNSPECIFIED) => {
+export const totalsHint = (granularity = Granularity.UNSPECIFIED) => {
   const limited = HINTS[granularity]
   if (limited) return i18n._(limited)
   return t`People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now.`
 }
 
 /** What stands in front of its events, in their order. */
-export const cohortMetricsRowNames = () => [
+export const totalsRowNames = () => [
   t({ context: 'the event that comes first', message: 'First' }),
   t({ context: 'the event that comes after it', message: 'Then' }),
 ]
 
-/** What the chart still lacks to be asked: one of its events, or the property to add up. */
-export const cohortMetricsMissing = (spec: InsightQuerySpec | undefined) => {
-  if (spec?.insightType !== InsightType.COHORT_METRICS) return undefined
+/** What a retention still lacks to be added up: one of its events, or the property. */
+export const totalsMissing = (spec: InsightQuerySpec | undefined) => {
+  if (!spec || !totalsMeasure(spec)) return undefined
   const chosen = spec.events.filter(({ event }) => event?.kind || event?.filters.length)
   if (chosen.length < 2) return 'events'
   const { aggregation, aggregationProperty } = chosen[1]

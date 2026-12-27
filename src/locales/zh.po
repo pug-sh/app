@@ -168,7 +168,7 @@ msgid "{0, plural, one {# usage row fell outside the requested window and is mis
 msgstr "{0, plural, other {有#行用量数据不在所请求的时间范围内，未计入这些总数。}}"
 
 #. placeholder {0}: codes.length
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {Amounts in # currency are added up without converting them.} other {Amounts in # currencies are added up without converting them.}}"
 msgstr "{0, plural, other {#种货币的金额未经换算直接相加。}}"
 
@@ -332,7 +332,7 @@ msgstr "{count, plural, other {每{of}个新来的人中有#人}}"
 msgid "{count, plural, one {# of {of} visits does} other {# of {of} visits do}}"
 msgstr "{count, plural, other {每{of}次访问中有#次}}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{count, plural, one {# person} other {# people}}"
 msgstr "{count, plural, other {#人}}"
 
@@ -633,7 +633,7 @@ msgstr "{first} – {last}"
 msgid "{first} to {last}, {length}"
 msgstr "{first} – {last}，{length}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{first}, then {second}"
 msgstr "{first}，然后 {second}"
 
@@ -1021,11 +1021,11 @@ msgstr "{people, plural, other {有#人打开过此页面，但访问就是从�
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, other {有#人打开过此屏幕，但访问就是从此屏幕开始的。只统计从其他屏幕来到这里的人。}}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently.} other {From {count} of # people. The others started too recently.}}"
 msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长。}}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, other {根据#人计算}}"
 
@@ -1176,7 +1176,7 @@ msgstr "{size} MB"
 msgid "{size} TB"
 msgstr "{size} TB"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
 msgstr "{skipped, plural, other {#个事件未计入：没有可累加的数值。}}"
 
@@ -2073,7 +2073,7 @@ msgstr "全部"
 msgid "All"
 msgstr "全部"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "everybody"
 msgid "All"
 msgstr "所有人"
@@ -2092,7 +2092,7 @@ msgstr "全部继续"
 msgid "All countries"
 msgstr "所有国家/地区"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "All days"
 msgstr "全部日期"
 
@@ -2105,11 +2105,11 @@ msgstr "所有事件"
 msgid "All events"
 msgstr "所有事件"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "All hours"
 msgstr "全部小时"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "All months"
 msgstr "全部月份"
 
@@ -2137,7 +2137,7 @@ msgstr "所有时区"
 msgid "all values shown"
 msgstr "已显示所有值"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "All weeks"
 msgstr "全部周"
 
@@ -2181,7 +2181,7 @@ msgstr "始终浅色"
 msgid "Amount"
 msgstr "金额"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Amounts in {list} are added up without converting them."
 msgstr "{list} 的金额未经换算直接相加。"
 
@@ -2271,7 +2271,7 @@ msgid "Antarctica"
 msgstr "南极洲"
 
 #: src/components/event-filters/event-query-row.tsx
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "任意事件"
@@ -2766,6 +2766,10 @@ msgstr "字节"
 msgid "Call"
 msgstr "通话"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Came back"
+msgstr "回访"
+
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -3071,10 +3075,6 @@ msgstr "同期群"
 #: src/pages/routegen/insights/helpers.ts
 msgid "Cohort {number}"
 msgstr "同期群{number}"
-
-#: src/pages/routegen/insights/constants.ts
-msgid "Cohort metrics"
-msgstr "同期群指标"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Cohort retention curve."
@@ -3828,7 +3828,7 @@ msgstr "日期"
 msgid "Day"
 msgstr "天"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "over dates"
 msgid "Day"
 msgstr "日期"
@@ -4834,7 +4834,7 @@ msgstr "正常"
 msgid "Finished"
 msgstr "已完成"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "the event that comes first"
 msgid "First"
 msgstr "首先"
@@ -4924,10 +4924,6 @@ msgstr "跟随我的模式"
 #: src/pages/sign-in.tsx
 msgid "For accounts with a password. New to Pug? Sign up with an email link."
 msgstr "适用于已设置密码的账号。第一次使用 Pug？请用邮件链接注册。"
-
-#: src/pages/routegen/insights/index.page.tsx
-msgid "For what people spend or do in total, see <0>Cohort metrics</0>."
-msgstr "要查看用户累计的消费或行为，请打开“<0>同期群指标</0>”。"
 
 #: src/theme/validate.ts
 msgid "foreground on a bar of {worst} is {has}; needs {needs}"
@@ -5175,7 +5171,7 @@ msgstr "隐藏标题"
 msgid "High"
 msgstr "高"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "amount"
 msgid "High"
 msgstr "高"
@@ -5213,7 +5209,7 @@ msgstr "主机名"
 msgid "Hour"
 msgstr "小时"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "over dates"
 msgid "Hour"
 msgstr "小时"
@@ -5963,7 +5959,7 @@ msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果�
 msgid "Low"
 msgstr "低"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "amount"
 msgid "Low"
 msgstr "低"
@@ -6165,7 +6161,7 @@ msgstr "周一"
 msgid "Month"
 msgstr "月"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "over dates"
 msgid "Month"
 msgstr "月份"
@@ -6836,7 +6832,7 @@ msgstr "不属于"
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "尚未加载。请滚动到此处，然后重新打印。"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Not over yet"
 msgstr "尚未结束"
 
@@ -6971,7 +6967,7 @@ msgstr "数字格式"
 msgid "Number of people"
 msgstr "人数"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Number of people: {amount}"
 msgstr "人数：{amount}"
 
@@ -7080,7 +7076,7 @@ msgstr "其中一张卡片已被删除。"
 msgid "Online now"
 msgstr "当前在线"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Only {code}"
 msgstr "仅看 {code}"
 
@@ -7419,7 +7415,7 @@ msgstr "待验证"
 msgid "People"
 msgstr "成员"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "how many"
 msgid "People"
 msgstr "人数"
@@ -7436,23 +7432,23 @@ msgstr "你域名下的用户"
 msgid "People see it on the sign-in button."
 msgstr "显示在登录按钮上。"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 24 months after the start."
 msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后24个月。"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 48 hours after the start."
 msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后48小时。"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 52 weeks after the start."
 msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后52周。"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most 90 days after the start."
 msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止，但不超过开始后90天。"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgid "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now."
 msgstr "从每个人在时间范围内触发第一个事件时开始计算，即使之前已经触发过。第二个事件统计到现在为止。"
 
@@ -7464,7 +7460,7 @@ msgstr "触发 {what} 的人当天稍后更可能 {then}。"
 msgid "People who do {what} on their first day {then} more often."
 msgstr "第一天触发 {what} 的人更可能 {then}。"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People who never did the second event count too."
 msgstr "从未触发第二个事件的人也计算在内。"
 
@@ -8077,7 +8073,7 @@ msgstr "刷新用量"
 msgid "Refund failed"
 msgstr "退款失败"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Refunds aren't taken off."
 msgstr "退款未扣除。"
 
@@ -8607,10 +8603,6 @@ msgid "See their traffic in Overview"
 msgstr "在“概览”中查看其流量"
 
 #: src/pages/routegen/insights/constants.ts
-msgid "See what people spend or do after a first event"
-msgstr "查看用户在第一个事件之后的消费或行为"
-
-#: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "查看你的流量来自世界哪些地方"
 
@@ -8847,10 +8839,10 @@ msgid "Share of app"
 msgstr "占应用访客"
 
 #: src/pages/routegen/insights/constants.ts
-msgid "Share of people"
-msgstr "人数占比"
+msgid "Share of people so far"
+msgstr "累计人数占比"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people: {amount}"
 msgstr "人数占比：{amount}"
 
@@ -9295,8 +9287,8 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "标准"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Start"
 msgstr "起始"
 
@@ -9466,12 +9458,12 @@ msgstr "总和"
 msgid "Sum of {property}: {label}"
 msgstr "{property} 的总和：{label}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Sum of <0>{property}</0>"
 msgstr "<0>{property}</0> 的总和"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
 msgstr "<0>{property}</0> 的人均值"
 
@@ -9483,11 +9475,11 @@ msgstr "金额总和随时间的变化。"
 msgid "Sum per person"
 msgstr "人均值"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum per person: {amount}"
 msgstr "人均值：{amount}"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum: {amount}"
 msgstr "总和：{amount}"
 
@@ -9665,7 +9657,7 @@ msgstr "结束时间必须在开始时间之后1分钟到400天之间。"
 msgid "The end must be after the start."
 msgstr "结束时间必须晚于开始时间。"
 
-#: src/pages/routegen/insights/cohort-metrics-hint.tsx
+#: src/pages/routegen/insights/retention-totals-hint.tsx
 msgid "The filters and the breakdown below look at the first event. To narrow the second one, filter its own row. With the same event in both, the first one counts too."
 msgstr "下方的筛选条件和细分只针对第一个事件。要缩小第二个事件的范围，请在它自己的那一行添加筛选条件。如果两行是同一个事件，第一次触发也计算在内。"
 
@@ -9798,7 +9790,7 @@ msgstr "主题 URL"
 msgid "Themes"
 msgstr "主题"
 
-#: src/pages/routegen/insights/cohort-metrics.ts
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "the event that comes after it"
 msgid "Then"
 msgstr "然后"
@@ -10225,6 +10217,7 @@ msgid "This server doesn't support that role."
 msgstr "此服务器不支持该角色。"
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/routegen/insights/content.tsx
 msgid "This server doesn't support this kind of chart yet"
 msgstr "此服务器尚不支持此类图表"
 
@@ -10329,7 +10322,7 @@ msgstr "时间线"
 msgid "Times per person"
 msgstr "人均次数"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Times per person: {amount}"
 msgstr "人均次数：{amount}"
 
@@ -10341,6 +10334,10 @@ msgstr "标题"
 msgid "Title hidden"
 msgstr "标题已隐藏"
 
+#: src/pages/routegen/insights/index.page.tsx
+msgid "To add up what people spend or do instead, change the measure of B."
+msgstr "如需累计用户的消费或行为，请更改 B 的指标。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "需要修复"
@@ -10349,7 +10346,7 @@ msgstr "需要修复"
 msgid "To look at"
 msgstr "建议查看"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "To see one of them, filter the second event by its currency."
 msgstr "要只看其中一种，请按货币筛选第二个事件。"
 
@@ -10474,7 +10471,7 @@ msgstr "合计"
 msgid "Total events"
 msgstr "事件总数"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Total events: {amount}"
 msgstr "事件总数：{amount}"
 
@@ -10482,19 +10479,19 @@ msgstr "事件总数：{amount}"
 msgid "Total profiles"
 msgstr "用户档案总数"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the days that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的日期。"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the hours that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的小时。"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the months that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的月份。"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the weeks that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的周。"
 
@@ -11293,7 +11290,7 @@ msgstr "周三"
 msgid "Week"
 msgstr "周"
 
-#: src/pages/routegen/insights/charts/cohort-metrics.tsx
+#: src/pages/routegen/insights/charts/retention-totals.tsx
 msgctxt "over dates"
 msgid "Week"
 msgstr "周"

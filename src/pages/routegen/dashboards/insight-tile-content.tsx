@@ -28,11 +28,11 @@ import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
 import { PartLinksProvider } from '../insights/charts/part-links'
-import { cohortMetricsMissing } from '../insights/cohort-metrics'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { tileValueFormat } from '../insights/value-format'
@@ -78,8 +78,8 @@ export const PageZoomContext = createContext<((range: TimeRange) => void) | unde
 // User-flow, top-k, map and session specs all carry no events: user-flow runs once its flow
 // config is valid, top-k as soon as the ranking config is complete, map as soon as its measure
 // resolves, and session (traffic-analytics) specs as soon as `spec.session` is present; the
-// event-count gate would never let them run. Cohort metrics need both of their events, and the
-// property of a sum. Everything else needs at least one event and (for trends) a resolved
+// event-count gate would never let them run. A retention that adds up needs both of its events, and
+// the property of a sum. Everything else needs at least one event and (for trends) a resolved
 // numeric-aggregation property.
 const queryReady = (query: QueryRequest) => {
   const spec = query.spec
@@ -92,10 +92,7 @@ const queryReady = (query: QueryRequest) => {
   if (spec?.insightType === InsightType.MAP) {
     return !mapSpecIncompleteReason(spec)
   }
-  if (spec?.insightType === InsightType.COHORT_METRICS) {
-    return !cohortMetricsMissing(spec)
-  }
-  return !specHasNoSubject(spec) && !specHasIncompleteNumericAggregation(spec)
+  return !specHasNoSubject(spec) && !specHasIncompleteNumericAggregation(spec) && !totalsMissing(spec)
 }
 
 export const DashboardInsightContent = ({

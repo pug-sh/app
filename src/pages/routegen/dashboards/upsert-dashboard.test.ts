@@ -11,6 +11,7 @@ import {
   AggregationTypeSchema,
   type InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
 import {
@@ -59,7 +60,7 @@ const refusedByTheRule = (draft: Dashboard, rule = RULE) => {
 
 // Every aggregation the enum defines, so one added to the rule fails here until the check learns it. The rule
 // holds every event, whatever the insight type, so the check can't stop at trends.
-const TYPES = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION, InsightType.COHORT_METRICS]
+const TYPES = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION]
 const cases = TYPES.flatMap(insightType =>
   AggregationTypeSchema.values.flatMap(({ number: aggregation, localName }) =>
     ['', 'amount'].map(property => ({
@@ -75,7 +76,7 @@ describe('the save check', () => {
   })
 })
 
-describe('the check of cohort metrics', () => {
+describe('the check of a retention that adds up', () => {
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
   const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
   const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
@@ -90,7 +91,12 @@ describe('the check of cohort metrics', () => {
         {
           id: 't1',
           displayName: 'Spend',
-          content: { case: 'insight', value: { spec: { insightType: InsightType.COHORT_METRICS, events } } },
+          content: {
+            case: 'insight',
+            value: {
+              spec: { insightType: InsightType.RETENTION, retentionMeasure: RetentionMeasure.PER_PERSON, events },
+            },
+          },
         },
       ],
     })
@@ -105,7 +111,7 @@ describe('the check of cohort metrics', () => {
     { name: 'times', events: [signUp, times], misses: false },
     { name: 'a share', events: [signUp, people], misses: false },
   ])('agrees with the request validator on $name', ({ events, misses }) => {
-    expect(refusedByTheRule(draft(...events), 'insight_query_spec.cohort_metrics_two_events')).toBe(misses)
+    expect(refusedByTheRule(draft(...events), 'insight_query_spec.retention_adds_up_two_events')).toBe(misses)
     expect(unsavableTile(draft(...events))?.error).toBe(misses ? 'Pick both events in Spend' : undefined)
   })
 

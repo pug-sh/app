@@ -5,9 +5,9 @@ import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
-  type CohortMetricsResult,
   type Granularity,
   type InsightQuerySpec,
+  type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
@@ -30,7 +30,6 @@ import {
   type ChartBand,
   type ChartComparison,
   type ChartPoint,
-  CohortMetrics,
   DataTable,
   FunnelBreakdownView,
   FunnelChart,
@@ -39,6 +38,7 @@ import {
   PieChart,
   RetentionCohort,
   RetentionSplits,
+  RetentionTotals,
   SankeyChart,
   SummaryStats,
   TopKList,
@@ -48,6 +48,7 @@ import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { totalsMeasure } from './retention-totals'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -137,9 +138,8 @@ export const InsightsContent = memo(function InsightsContent({
   retentionCohorts,
   coveredRange,
   funnelSeriesData,
-  isCohortMetrics = false,
-  cohortMetricsLacks,
-  cohortMetricsResult,
+  retentionLacks,
+  retentionResult,
   resultSpec,
   onCurrency,
   userFlowResult,
@@ -207,11 +207,11 @@ export const InsightsContent = memo(function InsightsContent({
   // The range the answer covers, whose end a retention table's columns run to.
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
-  isCohortMetrics?: boolean
-  // What keeps cohort metrics from being asked (see cohortMetricsMissing).
-  cohortMetricsLacks?: 'events' | 'property'
-  cohortMetricsResult?: CohortMetricsResult
-  // What the answer was asked with, for the words of the cohort metrics table.
+  // What keeps a retention from being added up (see totalsMissing).
+  retentionLacks?: 'events' | 'property'
+  // The whole answer, for a retention that adds up.
+  retentionResult?: RetentionResult
+  // What the answer was asked with: whether it adds up, and the words of that table.
   resultSpec?: InsightQuerySpec
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
@@ -311,18 +311,19 @@ export const InsightsContent = memo(function InsightsContent({
     () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
     [userFlowResult, userFlowProperty],
   )
+  const addsUp = !!totalsMeasure(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
   const buckets = useMemo(() => {
-    const cohorts = retentionSeriesList.flatMap(series => series.cohorts)
+    const cohorts = addsUp ? [] : retentionSeriesList.flatMap(series => series.cohorts)
     return retentionBuckets(cohorts, granularity, timeZone, coveredRange)
-  }, [retentionSeriesList, granularity, timeZone, coveredRange])
+  }, [addsUp, retentionSeriesList, granularity, timeZone, coveredRange])
 
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
     // exists, so the loading branch must not reintroduce the sentence that fix removed.
     if (showUserFlow) return compact ? t`Loading flow` : t`Adjust the query above to explore transitions`
     if (isTopK) return t`Loading ranking`
-    if (isCohortMetrics) return t`Pick both events to start`
+    if (retentionLacks) return t`Pick both events to start`
     if (!compact) return t`Pick an event above to start`
     return awaitingEvent ? t`Pick an event to start` : t`Loading chart`
   }
@@ -377,7 +378,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
-    if (isCohortMetrics) return t`Nobody did the first event in this period`
+    if (addsUp) return t`Nobody did the first event in this period`
     if (emptyQualifier === 'both') {
       return showUserFlow
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
@@ -604,8 +605,25 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const renderRetentionTotals = () => {
+    // A server from before retention could add up says who came back.
+    if (!retentionResult?.overall) return renderReason(t`This server doesn't support this kind of chart yet`)
+    return (
+      <RetentionTotals
+        result={retentionResult}
+        spec={resultSpec}
+        granularity={granularity}
+        timeZone={timeZone}
+        compact={compact}
+        onCurrency={onCurrency}
+      />
+    )
+  }
+
   const renderRetentionContent = () => {
-    if (retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
+    if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (addsUp) return renderRetentionTotals()
     if (breakdowns.length > 0) {
       const splits = (
         <div className="space-y-6 mt-2">
@@ -625,22 +643,6 @@ export const InsightsContent = memo(function InsightsContent({
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
     return (
       <RetentionCohort cohorts={retentionCohorts} buckets={buckets} granularity={granularity} timeZone={timeZone} />
-    )
-  }
-
-  const renderCohortMetrics = () => {
-    if (cohortMetricsLacks === 'property') return renderReason(t`Pick the property to add up`)
-    if (cohortMetricsLacks || !cohortMetricsResult) return renderLoadingEmptyState()
-    if (cohortMetricsResult.series.length === 0) return renderNoEvents()
-    return (
-      <CohortMetrics
-        result={cohortMetricsResult}
-        spec={resultSpec}
-        granularity={granularity}
-        timeZone={timeZone}
-        compact={compact}
-        onCurrency={onCurrency}
-      />
     )
   }
 
@@ -683,7 +685,6 @@ export const InsightsContent = memo(function InsightsContent({
   if (isMap) return renderMapContent()
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
-  if (isCohortMetrics) return renderCohortMetrics()
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()

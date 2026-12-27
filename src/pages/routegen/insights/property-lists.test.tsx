@@ -11,6 +11,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -51,7 +52,7 @@ const Insights = (await import('./index.page')).default
 const { DataTab } = await import('../dashboards/panels/data-tab')
 const { insightsSearchFromSpec } = await import('@/lib/insights-link')
 
-const { TRENDS, COHORT_METRICS, TOP_K, MAP, USER_FLOW } = InsightType
+const { TRENDS, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
 const { SUM } = AggregationType
 const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
 
@@ -177,7 +178,7 @@ describe.each([
   })
 
   // They choose its people, whatever the second event holds.
-  it("offers the first event's properties for the filters of cohort metrics", async () => {
+  it("offers the first event's properties for the filters of a retention that adds up", async () => {
     const ofSignUp = create(GetFilterSchemaResponseSchema, {
       customPropertyKeys: [{ name: 'referral', valueType: PropertyValueType.STRING }],
     })
@@ -185,7 +186,8 @@ describe.each([
       eventKind === 'signup' ? ofSignUp : SCHEMA,
     )
     const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
-    open(create(InsightQuerySpecSchema, { insightType: COHORT_METRICS, events }))
+    const retentionMeasure = RetentionMeasure.PER_PERSON
+    open(create(InsightQuerySpecSchema, { insightType: RETENTION, retentionMeasure, events }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Filter' }).at(-1) as HTMLElement)
     await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
   })

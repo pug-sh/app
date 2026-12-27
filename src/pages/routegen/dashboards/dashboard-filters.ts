@@ -11,7 +11,6 @@ import {
   FilterGroupSchema,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
-  InsightType,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -19,13 +18,13 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import { limitViolation } from '@/lib/query-limits'
+import { totalsMeasure } from '../insights/retention-totals'
 
 const scopedQuery = (spec: InsightQuerySpec) => spec.session ?? spec.userFlow ?? spec.topK ?? spec.map
 
-// The events a filter on the whole chart looks at. On cohort metrics it chooses people by their first event, whatever
-// the second one holds.
-const filteredEvents = ({ insightType, events }: InsightQuerySpec) =>
-  insightType === InsightType.COHORT_METRICS ? events.slice(0, 1) : events
+// The events a filter on the whole chart looks at. On a retention that adds up it chooses people by their first event,
+// whatever the second one holds.
+const filteredEvents = (spec: InsightQuerySpec) => (totalsMeasure(spec) ? spec.events.slice(0, 1) : spec.events)
 
 // Unscoped tiles add no kinds: intersecting every project event costs a request each and leaves almost nothing.
 export const dashboardEventKinds = (tiles: DashboardTile[]) => {

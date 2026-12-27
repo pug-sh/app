@@ -6,11 +6,11 @@ import { EventFilterSchema, FilterOperator, LogicalOperator } from '@/api/genpro
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   AggregationType,
-  CohortMetricsBasis,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
   SessionMetric,
   TopKQuery_Dimension,
   UserFlowQuery_GroupBy,
@@ -36,7 +36,7 @@ import {
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
-const { TRENDS, FUNNEL, RETENTION, COHORT_METRICS, USER_FLOW, TOP_K, MAP, SEGMENTATION } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION } = InsightType
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 const spec = (init: SpecInit) => create(InsightQuerySpecSchema, { filterGroupsOperator: AND, ...init })
@@ -90,8 +90,11 @@ const RETURNING = spec({
   ...filteredBy(is('$country', 'IN')),
 })
 
+const { PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+
 const SPENT = spec({
-  insightType: COHORT_METRICS,
+  insightType: RETENTION,
+  retentionMeasure: PER_PERSON,
   events: [
     { event: { kind: 'signup', filters: [is('$country', 'IN')] }, aggregation: AggregationType.TOTAL },
     {
@@ -105,10 +108,10 @@ const SPENT = spec({
   breakdownLimit: 25,
 })
 
-const cohortsBy = (aggregation: AggregationType, cohortMetricsBasis?: CohortMetricsBasis) =>
+const addedUp = (aggregation: AggregationType, retentionMeasure = PER_PERSON) =>
   spec({
-    insightType: COHORT_METRICS,
-    cohortMetricsBasis,
+    insightType: RETENTION,
+    retentionMeasure,
     events: [
       { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
       { event: { kind: 'purchase' }, aggregation },
@@ -117,7 +120,8 @@ const cohortsBy = (aggregation: AggregationType, cohortMetricsBasis?: CohortMetr
 
 // From somebody's first purchase on, so it names one event only.
 const SPENT_SINCE_FIRST = spec({
-  insightType: COHORT_METRICS,
+  insightType: RETENTION,
+  retentionMeasure: PER_PERSON,
   events: [
     { event: { kind: 'purchase' }, aggregation: AggregationType.TOTAL },
     { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
@@ -171,9 +175,9 @@ describe('insightsSearchFromSpec', () => {
     ['trends', TRENDS_OF_TWO],
     ['retention', RETURNING],
     ['a sum per person', SPENT],
-    ['times per person', cohortsBy(AggregationType.TOTAL)],
-    ['a share of people', cohortsBy(AggregationType.UNIQUE_USERS)],
-    ['a number of people', cohortsBy(AggregationType.UNIQUE_USERS, CohortMetricsBasis.TOTAL)],
+    ['times per person', addedUp(AggregationType.TOTAL)],
+    ['a share of people so far', addedUp(AggregationType.UNIQUE_USERS)],
+    ['a number of people', addedUp(AggregationType.UNIQUE_USERS, IN_TOTAL)],
     ['a funnel', STEPS],
     ['top K', TOP_PAGES],
     ['a map', BY_COUNTRY],
@@ -371,10 +375,13 @@ describe('noteChartHref', () => {
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
-    ['more events than cohort metrics take', { insightType: COHORT_METRICS, events: rowsOf(3) }],
     [
-      'cohort metrics of any event',
-      { insightType: COHORT_METRICS, events: [{ event: { filters: [is('$country', 'IN')] } }, ...rowsOf(1)] },
+      'a sum after any event',
+      {
+        insightType: RETENTION,
+        retentionMeasure: PER_PERSON,
+        events: [{ event: { filters: [is('$country', 'IN')] } }, ...rowsOf(1)],
+      },
     ],
     // It writes them as one group, where a tile's own and its board's are two.
     ['more filters than one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 21) }],
@@ -793,7 +800,7 @@ describe('tileLinks', () => {
     })
   })
 
-  it('has only Open in Insights for cohort metrics', () => {
+  it('has only Open in Insights for a retention that adds up', () => {
     expect(tileLinks(SPENT_SINCE_FIRST, WINDOW)).toEqual({ insights: expect.stringMatching(/^\/insights\?/) })
   })
 
@@ -997,7 +1004,7 @@ describe('partLinks', () => {
   it.each<[string, InsightQuerySpec, ChartPart]>([
     ['a funnel', STEPS, {}],
     ['a retention', RETURNING, {}],
-    ['cohort metrics', SPENT_SINCE_FIRST, {}],
+    ['a retention that adds up', SPENT_SINCE_FIRST, {}],
     ['a user flow', PATHS, {}],
     [
       'what is outside the top values',

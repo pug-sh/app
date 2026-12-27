@@ -260,7 +260,7 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
         displayName: t`Lifetime value (LTV)`,
-        content: insightContent(InsightType.COHORT_METRICS, lifetimeValueEvents(bindings)),
+        content: insightContent(InsightType.RETENTION, lifetimeValueEvents(bindings)),
         viewMode: DashboardTileViewMode.TABLE,
         position: positionFor(36, 18),
       }),

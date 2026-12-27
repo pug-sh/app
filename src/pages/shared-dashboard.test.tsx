@@ -556,11 +556,11 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   expect(container.textContent).toContain('floor4')
 })
 
-it('draws the table of cohort metrics, with nothing to press but its groups', async () => {
+it('draws the table of a retention that adds up, with nothing to press but its groups', async () => {
   const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
-  const cohorts = [{ startTime: istDay(11), personCount: 100n, values: [1, 2.5] }]
+  const cohorts = [{ cohort: '2026-11-11T00:00:00+05:30', cohortSize: 100, values: [1, 2.5] }]
   const groups = ['free', 'pro'].map(plan => ({ breakdown: { plan }, overall: everyone, cohorts }))
-  const cohortMetrics = create(RenderedTileSchema, {
+  const spend = create(RenderedTileSchema, {
     tile: {
       id: 'spend',
       displayName: 'Spend',
@@ -569,7 +569,7 @@ it('draws the table of cohort metrics, with nothing to press but its groups', as
         case: 'insight',
         value: {
           spec: {
-            insightType: InsightType.COHORT_METRICS,
+            insightType: InsightType.RETENTION,
             events: [
               { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
               { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
@@ -583,14 +583,14 @@ it('draws the table of cohort metrics, with nothing to press but its groups', as
       case: 'result',
       value: {
         result: {
-          case: 'cohortMetrics',
+          case: 'retention',
           value: { overall: everyone, series: groups, currencyCodes: ['EUR', 'USD'], skippedEventCount: 3n },
         },
       },
     },
   })
   const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
-  if (answered.dashboard) answered.dashboard.tiles = [cohortMetrics]
+  if (answered.dashboard) answered.dashboard.tiles = [spend]
   query.mockResolvedValue(answered)
   mount()
 

@@ -329,12 +329,12 @@ describe("a viewed tile's links to its events and people", () => {
   })
 
   // Its second event counts up to now, and a list only holds what the board's range does.
-  it('are not there for cohort metrics, which only open in Insights', async () => {
+  it('are not there for a retention that adds up, which only opens in Insights', async () => {
     const events = [
       { event: { kind: 'purchase' }, aggregation: AggregationType.TOTAL },
       { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
     ]
-    await openView(signups(DashboardTileViewMode.TABLE, { insightType: InsightType.COHORT_METRICS, events }))
+    await openView(signups(DashboardTileViewMode.TABLE, { insightType: InsightType.RETENTION, events }))
     expect(items()).toEqual(['Open in Insights', 'Edit tile'])
   })
 

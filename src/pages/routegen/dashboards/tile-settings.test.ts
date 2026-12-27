@@ -194,7 +194,6 @@ describe('the view a chart from Insights takes as a tile', () => {
     expect(views.map(view => dashboardTileViewModeToViewMode(tileViewModeFor(InsightType.TRENDS, view)))).toEqual(views)
     expect(tileViewModeFor(InsightType.FUNNEL, 'line')).toBe(DashboardTileViewMode.BAR_GROUPED)
     expect(tileViewModeFor(InsightType.RETENTION, 'line')).toBe(DashboardTileViewMode.TABLE)
-    expect(tileViewModeFor(InsightType.COHORT_METRICS, 'line')).toBe(DashboardTileViewMode.TABLE)
     expect(tileViewModeFor(InsightType.TOP_K, 'pie')).toBe(DashboardTileViewMode.TABLE)
     expect(tileViewModeFor(InsightType.USER_FLOW, 'line')).toBe(DashboardTileViewMode.SANKEY)
     expect(tileViewModeFor(InsightType.MAP, 'line')).toBe(DashboardTileViewMode.MAP)

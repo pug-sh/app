@@ -26,7 +26,7 @@ import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from 
 import { eventCapNotice, eventShapeCap, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls, InsightTypeChip } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
-import { lifetimeValueRows, rowsFor } from '../../insights/event-rows'
+import { lifetimeValueRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
@@ -64,12 +64,6 @@ const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode>> = {
 
 const PINNED_VIEW_MODES = new Set(Object.values(PINNED_VIEW_MODE))
 
-// The rows a saved tile opens with. Those past the type's shape are dropped before the first spec, so opening such a
-// tile writes nothing either. Rows past a limit stay: the tile names the limit, and whoever opened it picks which to
-// remove.
-const openingRows = (insightType: InsightType, saved: EventFilterEntry[]) =>
-  insightType === InsightType.COHORT_METRICS ? rowsFor(insightType, saved) : saved.slice(0, eventShapeCap(insightType))
-
 export const DataTab = (props: DataTabProps) => {
   // Remount on tile change so useEventFilters/useFilterState re-seed cleanly.
   return <DataTabInner key={props.tile.id} {...props} />
@@ -90,7 +84,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
-  const eventFilters = useEventFilters(openingRows(defaults.insightType, defaults.eventEntries))
+  // Rows past the type's shape are dropped before the first spec, so opening such a tile writes nothing either. Rows
+  // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
+  const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
@@ -106,17 +102,20 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   })
 
   const isUserFlow = insightType === InsightType.USER_FLOW
-  const isCohortMetrics = insightType === InsightType.COHORT_METRICS
+  const isTrends = insightType === InsightType.TRENDS
+  const isRetention = insightType === InsightType.RETENTION
+  const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
+  const addsUp = !!retentionMeasure
 
   // User flow narrows by its scope event, if it has one; every other insight type narrows by the
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
   // event rows it no longer displays and never sends, silently truncating the property list with
-  // the event bar that would explain it off screen. Cohort metrics narrow by their first event
-  // alone, which its filters and breakdown look at. Same rules as the Insights page.
+  // the event bar that would explain it off screen. A retention that adds up narrows by its first
+  // event alone, which its filters and breakdown look at. Same rules as the Insights page.
   const schemaEventKinds = () => {
     if (isUserFlow) return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
     const kinds = eventFilters.entries.map(entry => entry.kind)
-    return isCohortMetrics ? kinds.slice(0, 1) : kinds
+    return addsUp ? kinds.slice(0, 1) : kinds
   }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -138,6 +137,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         map,
         includeCookieless,
         includeBots,
+        retentionMeasure,
         ...kept,
       }),
     [
@@ -152,6 +152,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
       map,
       includeCookieless,
       includeBots,
+      retentionMeasure,
     ],
   )
   const botsForced = specReadsBotOnlyData(spec)
@@ -209,7 +210,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   }
 
   const fillInLifetimeValue = () => {
-    setInsightType(InsightType.COHORT_METRICS)
+    setInsightType(InsightType.RETENTION)
     eventFilters.reset(lifetimeValueRows(insightType, eventFilters.entries, schema?.events ?? []))
   }
 
@@ -224,10 +225,10 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
   )
   // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
-  // supports every one of them; cohort metrics have their own, and funnel and retention always use total counts.
+  // supports every one of them; retention has its own for its second event, and a funnel always uses total counts.
   // With a formula, the eye that hides the row.
   const renderRowExtra = useMemo(() => {
-    if (insightType !== InsightType.TRENDS && !isCohortMetrics) return undefined
+    if (!isTrends && !isRetention) return undefined
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls
@@ -239,7 +240,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           setAggregation={eventFilters.setAggregation}
           setAggregationProperty={eventFilters.setAggregationProperty}
         />
-        {hasFormulas && !isCohortMetrics ? (
+        {hasFormulas && isTrends ? (
           <RowVisibilityToggle
             hidden={entry.hidden === true}
             onChange={hidden => eventFilters.setHidden(entry.id, hidden)}
@@ -249,7 +250,8 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     )
   }, [
     insightType,
-    isCohortMetrics,
+    isTrends,
+    isRetention,
     hasFormulas,
     eventFilters.filtersAtom,
     eventFilters.setAggregation,
@@ -321,7 +323,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           <IncludeCookielessToggle
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
-            isCohortMetrics={isCohortMetrics}
+            addsUp={addsUp}
             onChange={setIncludeCookieless}
           />
         ) : null}

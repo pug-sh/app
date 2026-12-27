@@ -15,6 +15,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
@@ -110,8 +111,9 @@ const amount = {
   hidden: false,
   aggregation: AggregationType.SUM,
   aggregationProperty: 'amount',
+  retentionMeasure: RetentionMeasure.PER_PERSON,
 }
-const { TRENDS, FUNNEL, RETENTION, COHORT_METRICS, TOP_K, MAP, USER_FLOW } = InsightType
+const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
 
 // A field sent as false, 0 or '' asks for the same as one left out.
 const asked = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
@@ -128,11 +130,14 @@ it.each([
   ['funnel', FUNNEL, DashboardTileViewMode.BAR_GROUPED, param('bd', ['$os']), { breakdowns: [{ property: '$os' }] }],
   ['retention', RETENTION, DashboardTileViewMode.TABLE, '', { events: [{ event: { kind: 'signup' } }] }],
   [
-    'cohort metrics',
-    COHORT_METRICS,
+    'sum in retention',
+    RETENTION,
     DashboardTileViewMode.TABLE,
     param('ef', [signup, amount]),
-    { events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' }, aggregationProperty: 'amount' }] },
+    {
+      retentionMeasure: RetentionMeasure.PER_PERSON,
+      events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' }, aggregationProperty: 'amount' }],
+    },
   ],
   [
     'ranking',
@@ -226,10 +231,10 @@ it('is not there before an event is picked', async () => {
 })
 
 it.each([
-  ['its second event', [signup]],
+  ['its second event', [signup, { ...amount, kind: '' }]],
   ['the property to add up', [signup, { ...amount, aggregationProperty: '' }]],
-])('is not there for cohort metrics without %s', async (_, events) => {
-  await open(`it=${COHORT_METRICS}&${param('ef', events)}`)
+])('is not there for a retention that adds up without %s', async (_, events) => {
+  await open(`it=${RETENTION}&${param('ef', events)}`)
   expect(button()).toBeNull()
 })
 

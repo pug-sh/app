@@ -97,7 +97,6 @@ const TILE_VIEW_OF: Record<ViewMode, DashboardTileViewMode> = {
 const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
   [InsightType.FUNNEL]: DashboardTileViewMode.BAR_GROUPED,
   [InsightType.RETENTION]: DashboardTileViewMode.TABLE,
-  [InsightType.COHORT_METRICS]: DashboardTileViewMode.TABLE,
   [InsightType.TOP_K]: DashboardTileViewMode.TABLE,
   [InsightType.USER_FLOW]: DashboardTileViewMode.SANKEY,
   [InsightType.MAP]: DashboardTileViewMode.MAP,

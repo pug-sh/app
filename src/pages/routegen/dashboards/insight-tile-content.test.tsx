@@ -21,6 +21,7 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
@@ -520,15 +521,18 @@ describe('the events behind a part of the chart', () => {
   })
 })
 
-it('asks for cohort metrics once they have both events, and what to add up', async () => {
-  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'cohortMetrics', value: {} } }))
+it('asks for a retention that adds up once it has both events, and what to add up', async () => {
+  const nobody = { result: { case: 'retention', value: { overall: {} } } } as const
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, nobody))
   const signUp = { event: { kind: 'signup' } }
   const purchase = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: '' }
   const asking = (...events: (typeof signUp | typeof purchase)[]) =>
     tile(
       DAY,
       Granularity.HOUR,
-      create(QueryRequestSchema, { spec: { insightType: InsightType.COHORT_METRICS, events } }),
+      create(QueryRequestSchema, {
+        spec: { insightType: InsightType.RETENTION, retentionMeasure: RetentionMeasure.PER_PERSON, events },
+      }),
     )
 
   const { rerender } = render(asking(signUp))

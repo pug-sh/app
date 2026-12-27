@@ -1,26 +1,26 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   AggregationType,
-  CohortMetricsBasis,
-  CohortMetricsResultSchema,
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
+  RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
 import { sentence } from '@/test/sentence'
-import { CohortMetrics } from './cohort-metrics'
+import { RetentionTotals } from './retention-totals'
 
 const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+const { PER_PERSON } = RetentionMeasure
 
-type Answer = Exclude<MessageInitShape<typeof CohortMetricsResultSchema>, Message>
+type Answer = Exclude<MessageInitShape<typeof RetentionResultSchema>, Message>
 
 const cohort = (start: string, people: number, values: number[]) => ({
-  startTime: timestampFromDate(new Date(`${start}+05:30`)),
-  personCount: BigInt(people),
+  cohort: `${start}+05:30`,
+  cohortSize: people,
   values,
 })
 const day = (date: string, people: number, values: number[]) => cohort(`${date}T00:00:00`, people, values)
@@ -65,10 +65,10 @@ type Second = { event?: { kind: string }; aggregation?: AggregationType; aggrega
 
 const sumOf = (aggregationProperty: string): Second => ({ aggregation: SUM, aggregationProperty })
 
-const asked = (breakdowns: string[] = [], second = sumOf('amount'), cohortMetricsBasis?: CohortMetricsBasis) =>
+const asked = (breakdowns: string[] = [], second = sumOf('amount'), retentionMeasure = PER_PERSON) =>
   create(InsightQuerySpecSchema, {
-    insightType: InsightType.COHORT_METRICS,
-    cohortMetricsBasis,
+    insightType: InsightType.RETENTION,
+    retentionMeasure,
     events: [
       { event: { kind: 'signup' }, aggregation: TOTAL },
       { event: { kind: 'purchase' }, ...second },
@@ -76,10 +76,10 @@ const asked = (breakdowns: string[] = [], second = sumOf('amount'), cohortMetric
     breakdowns: breakdowns.map(property => ({ property })),
   })
 
-type Shown = Partial<Omit<Parameters<typeof CohortMetrics>[0], 'result'>>
+type Shown = Partial<Omit<Parameters<typeof RetentionTotals>[0], 'result'>>
 const table = (result: Answer, shown: Shown = {}) => (
-  <CohortMetrics
-    result={create(CohortMetricsResultSchema, result)}
+  <RetentionTotals
+    result={create(RetentionResultSchema, result)}
     spec={asked()}
     granularity={Granularity.DAY}
     timeZone="Asia/Kolkata"
@@ -157,7 +157,7 @@ describe('the table', () => {
 
   it('has how many of them have done it', () => {
     draw(SHARES, { spec: asked([], { aggregation: UNIQUE_USERS }) })
-    expect(screen.getByRole('table', { name: 'Share of people' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Share of people so far' })).toBeTruthy()
     expect(read().slice(1)).toEqual([
       ['All days', '230', '7%', '11%', '21%'],
       ['Tue, Dec 22', '100', '8%', '14%', '21%'],
@@ -172,14 +172,14 @@ describe('the table', () => {
     ['how many people', { aggregation: UNIQUE_USERS }, PEOPLE, 'Number of people', ['14', '22', '21']],
   ])('has %s in total', (_, second, result, name, all) => {
     const currencyCodes = second.aggregation === SUM ? ['USD'] : []
-    draw({ ...result, currencyCodes }, { spec: asked([], second, CohortMetricsBasis.TOTAL) })
+    draw({ ...result, currencyCodes }, { spec: asked([], second, RetentionMeasure.TOTAL) })
     expect(screen.getByRole('table', { name })).toBeTruthy()
     expect(read()[1]).toEqual(['All days', '230', ...all])
     expect(read()[4]).toEqual(['Thu, Dec 24', '80', second.aggregation === SUM ? '$0.00' : '0', '', ''])
   })
 
   it('shortens a large number of events, and has it whole to point at', async () => {
-    const spec = asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL)
+    const spec = asked([], { aggregation: TOTAL }, RetentionMeasure.TOTAL)
     draw(answer(total(80, [12_345]), [day('2026-12-24', 80, [12_345])], { currencyCodes: [] }), { spec })
     fireEvent.pointerOver(screen.getAllByText('12.3K')[1])
     expect(await screen.findByText('Total events: 12,345')).toBeTruthy()
@@ -283,7 +283,7 @@ describe('the table', () => {
     ])('goes by how %s shortens a number', (locale, onItsSide) => {
       i18n.loadAndActivate({ locale, messages: {} })
       onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
-      draw(rising(300), { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
+      draw(rising(300), { spec: asked([], { aggregation: TOTAL }, RetentionMeasure.TOTAL) })
       expect(leftOut(ON_ITS_SIDE).join(' ')).toBe(onItsSide)
     })
 
@@ -456,7 +456,7 @@ describe('pointing at a value', () => {
     ['events', { aggregation: TOTAL }, TOTALS, ['Total events: 180', 'Times per person: 1.2']],
     ['people', { aggregation: UNIQUE_USERS }, PEOPLE, ['Number of people: 22', 'Share of people: 14.7%']],
   ])('says %s both ways, in total and per person', async (_, second, result, values) => {
-    draw(result, { spec: asked([], second, CohortMetricsBasis.TOTAL) })
+    draw(result, { spec: asked([], second, RetentionMeasure.TOTAL) })
     expect(await lines()).toEqual(['All days · +1', ...values, FROM])
   })
 
@@ -606,10 +606,10 @@ describe('the lines under the table', () => {
   })
 
   it('leave out who counts where nothing is per person', () => {
-    const { unmount } = draw(TOTALS, { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
+    const { unmount } = draw(TOTALS, { spec: asked([], { aggregation: TOTAL }, RetentionMeasure.TOTAL) })
     expect(screen.queryByText(/count too|Refunds/)).toBeNull()
     unmount()
-    const spec = asked([], sumOf('amount'), CohortMetricsBasis.TOTAL)
+    const spec = asked([], sumOf('amount'), RetentionMeasure.TOTAL)
     draw({ ...TOTALS, currencyCodes: ['USD'] }, { spec })
     expect(screen.getByText("Refunds aren't taken off.")).toBeTruthy()
   })
@@ -650,7 +650,7 @@ describe('the shades', () => {
 
   // In total it adds up the rows below it, so it would be the darkest whatever they are.
   it('leave out the first row of numbers in total', () => {
-    draw(TOTALS, { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
+    draw(TOTALS, { spec: asked([], { aggregation: TOTAL }, RetentionMeasure.TOTAL) })
     const cells = screen.getAllByText('260').map(cell => cell.style.backgroundColor)
     expect(cells).toEqual(['', 'var(--heat-7)'])
   })
@@ -661,7 +661,7 @@ describe('the shades', () => {
       { breakdown: { plan: 'free' }, overall: total(30, [300]), cohorts },
       { breakdown: { plan: 'pro' }, overall: total(5, [40]), cohorts: [day('2026-12-22', 5, [40])] },
     ]
-    const spec = asked(['plan'], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL)
+    const spec = asked(['plan'], { aggregation: TOTAL }, RetentionMeasure.TOTAL)
     draw({ overall: total(35, [340]), series: plans }, { spec })
     fireEvent.click(screen.getByRole('button', { name: 'free' }))
     expect([shade('300'), shade('200'), shade('100')]).toEqual(['var(--heat-7)', 'var(--heat-7)', 'var(--heat-4)'])

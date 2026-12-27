@@ -2,10 +2,10 @@ import { Trans } from '@lingui/react/macro'
 import { CircleHelp } from 'lucide-react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cohortMetricsHint } from './cohort-metrics'
+import { totalsHint } from './retention-totals'
 
-/** The line under the two events of cohort metrics: who is in it, and for how long they count. */
-export const CohortMetricsHint = ({ granularity }: { granularity?: Granularity }) => (
+/** The line under the two events of a retention that adds up: who is in it, and for how long they count. */
+export const RetentionTotalsHint = ({ granularity }: { granularity?: Granularity }) => (
   <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
     <Tooltip>
       <TooltipTrigger className="mt-px inline-flex shrink-0 cursor-help items-center">
@@ -18,6 +18,6 @@ export const CohortMetricsHint = ({ granularity }: { granularity?: Granularity }
         </Trans>
       </TooltipContent>
     </Tooltip>
-    <span>{cohortMetricsHint(granularity)}</span>
+    <span>{totalsHint(granularity)}</span>
   </div>
 )

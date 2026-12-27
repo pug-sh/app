@@ -4,7 +4,6 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
-  CohortMetricsBasis,
   type FilterGroup,
   FilterGroupSchema,
   Granularity,
@@ -12,6 +11,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
+  type RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -21,9 +21,10 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation } from '../insights/constants'
-import { basisOf, rowMeasure } from '../insights/event-rows'
+import { rowMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
+import { totalsMeasure } from '../insights/retention-totals'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -55,17 +56,18 @@ export const getProtoRange = (range?: ProtoTimeRange) => {
   return { from, to }
 }
 
-export const parseSpecEntries = (spec?: InsightQuerySpec) =>
-  (spec?.events ?? []).map((entry, i, { length }) =>
+export const parseSpecEntries = (spec?: InsightQuerySpec) => {
+  const entries = (spec?.events ?? []).map(entry =>
     createEntry(entry.event?.kind ?? '', {
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
       aggregationProperty: entry.aggregationProperty,
       hidden: entry.hidden,
-      // The chart has it, but it says how the last event counts, and is picked there.
-      inTotal: i === length - 1 && spec?.cohortMetricsBasis === CohortMetricsBasis.TOTAL,
     }),
   )
+  const retentionMeasure = totalsMeasure(spec)
+  return retentionMeasure ? totalsEntries(retentionMeasure, entries) : entries
+}
 
 export const parseSpecPropFilters = (spec?: Pick<InsightQuerySpec, 'filterGroups'>) =>
   (spec?.filterGroups ?? []).flatMap(group => group.filters.map(filter => fromProtoFilter(filter)))
@@ -95,7 +97,6 @@ export const getInitialInsightType = (spec?: InsightQuerySpec) => {
     spec?.insightType === InsightType.TRENDS ||
     spec?.insightType === InsightType.FUNNEL ||
     spec?.insightType === InsightType.RETENTION ||
-    spec?.insightType === InsightType.COHORT_METRICS ||
     spec?.insightType === InsightType.USER_FLOW ||
     spec?.insightType === InsightType.TOP_K ||
     spec?.insightType === InsightType.MAP
@@ -174,6 +175,8 @@ type InsightSpecInput = {
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
   includeBots: boolean
+  // Of all the rows (see rowsMeasure): the one it is on can still wait for its event, and `validEntries` leaves it out.
+  retentionMeasure: RetentionMeasure | undefined
   // The editor has no control for these, so a saved tile's own values ride through an edit. Required, as above.
   breakdownLimit: number
   conversionWindow: Duration | undefined
@@ -218,6 +221,7 @@ const buildSpecBody = ({
   topK,
   map,
   includeCookieless,
+  retentionMeasure,
   breakdownLimit,
   conversionWindow,
   savedGroups,
@@ -272,7 +276,7 @@ const buildSpecBody = ({
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
-    cohortMetricsBasis: basisOf(insightType, validEntries),
+    retentionMeasure,
     ...filters,
     includeCookieless,
     includeStepTiming: false,

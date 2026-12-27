@@ -1,6 +1,6 @@
 import { atom, type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
-import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, type RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 
 declare const entryIdBrand: unique symbol
@@ -14,8 +14,8 @@ export type EventFilterEntry = {
   readonly aggregationProperty?: string
   // Off the chart, and only while the chart has a formula.
   readonly hidden?: boolean
-  // Counted in total rather than per person, and only in cohort metrics.
-  readonly inTotal?: boolean
+  // How Retention adds this event up. Without it, Retention says who came back to it.
+  readonly retentionMeasure?: RetentionMeasure
 }
 
 const requiresAggregationProperty = (aggregation: AggregationType) =>
@@ -34,7 +34,7 @@ export const createEntry = (
     aggregation?: AggregationType
     aggregationProperty?: string
     hidden?: boolean
-    inTotal?: boolean
+    retentionMeasure?: RetentionMeasure
   },
 ): EventFilterEntry => ({
   id: newEntryId(),
@@ -43,7 +43,7 @@ export const createEntry = (
   ...(opts?.aggregation !== undefined && { aggregation: opts.aggregation }),
   ...(opts?.aggregationProperty !== undefined && { aggregationProperty: opts.aggregationProperty }),
   ...(opts?.hidden && { hidden: true }),
-  ...(opts?.inTotal && { inTotal: true }),
+  ...(opts?.retentionMeasure && { retentionMeasure: opts.retentionMeasure }),
 })
 
 export const serializeEntry = (e: EventFilterEntry) => ({
@@ -52,14 +52,14 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   ...(e.aggregation !== undefined && { aggregation: e.aggregation }),
   ...(e.aggregationProperty !== undefined && { aggregationProperty: e.aggregationProperty }),
   ...(e.hidden && { hidden: true }),
-  ...(e.inTotal && { inTotal: true }),
+  ...(e.retentionMeasure && { retentionMeasure: e.retentionMeasure }),
 })
 
 export type EventFiltersController = {
   readonly entries: EventFilterEntry[]
   readonly validEntries: EventFilterEntry[]
   readonly filtersAtom: PrimitiveAtom<EventFilterEntry[]>
-  readonly setAggregation: (id: EntryId, aggregation: AggregationType, inTotal?: boolean) => void
+  readonly setAggregation: (id: EntryId, aggregation: AggregationType) => void
   readonly setAggregationProperty: (id: EntryId, aggregationProperty: string) => void
   readonly setHidden: (id: EntryId, hidden: boolean) => void
   readonly reset: (nextEntries?: EventFilterEntry[]) => void
@@ -72,16 +72,16 @@ export const useEventFilters = (defaultEntries: EventFilterEntry[] = []): EventF
   const validEntries = useMemo(() => entries.filter(e => e.kind), [entries])
 
   const setAggregation = useCallback(
-    (id: EntryId, aggregation: AggregationType, inTotal = false) => {
+    (id: EntryId, aggregation: AggregationType) => {
       setEntries(prev =>
         prev.map(e => {
           if (e.id !== id) return e
 
           if (!requiresAggregationProperty(aggregation)) {
-            return { ...e, aggregation, aggregationProperty: '', inTotal }
+            return { ...e, aggregation, aggregationProperty: '' }
           }
 
-          return { ...e, aggregation, inTotal }
+          return { ...e, aggregation }
         }),
       )
     },

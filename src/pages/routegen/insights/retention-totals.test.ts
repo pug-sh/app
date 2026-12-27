@@ -7,38 +7,63 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import {
-  cohortMetricsColumns,
-  cohortMetricsHint,
-  cohortMetricsMissing,
   holdsMoney,
   onlyCurrency,
   roomNeeded,
   shadeOf,
   shadeTop,
+  totalsColumns,
   totalsFall,
-} from './cohort-metrics'
+  totalsHint,
+  totalsMeasure,
+  totalsMissing,
+} from './retention-totals'
 
 const { HOUR, DAY, WEEK, MONTH } = Granularity
+const { UNSPECIFIED, CAME_BACK, PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
 
-describe('cohortMetricsColumns', () => {
+// The server reads a query the same way, so that a tile an assistant saved draws what it answers.
+describe('totalsMeasure', () => {
+  const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+  const { RETENTION, TRENDS } = InsightType
+  const [signUp, purchase] = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
+
+  it.each<[string, RetentionMeasure | undefined, InsightType, RetentionMeasure, AggregationType[]]>([
+    ['who came back, as every retention did before', undefined, RETENTION, UNSPECIFIED, [TOTAL, TOTAL]],
+    ['who came back to one event', undefined, RETENTION, UNSPECIFIED, [TOTAL]],
+    ['who came back, by name', undefined, RETENTION, CAME_BACK, [TOTAL, TOTAL]],
+    ['a sum per person, by itself', PER_PERSON, RETENTION, UNSPECIFIED, [TOTAL, SUM]],
+    ['a sum per person, by name', PER_PERSON, RETENTION, PER_PERSON, [TOTAL, SUM]],
+    ['a sum', IN_TOTAL, RETENTION, IN_TOTAL, [TOTAL, SUM]],
+    ['how often', PER_PERSON, RETENTION, PER_PERSON, [TOTAL, TOTAL]],
+    ['how many people', IN_TOTAL, RETENTION, IN_TOTAL, [TOTAL, UNIQUE_USERS]],
+    ['a sum over time', undefined, TRENDS, UNSPECIFIED, [TOTAL, SUM]],
+  ])('reads %s', (_, expected, insightType, retentionMeasure, aggregations) => {
+    const events = aggregations.map((aggregation, i) => ({ ...[signUp, purchase][i], aggregation }))
+    expect(totalsMeasure(create(InsightQuerySpecSchema, { insightType, retentionMeasure, events }))).toBe(expected)
+  })
+})
+
+describe('totalsColumns', () => {
   const firstWeek = [0, 1, 2, 3, 4, 5, 6, 7]
 
   it('shows the first week whole, then further and further apart', () => {
-    expect(cohortMetricsColumns(DAY, 91)).toEqual([...firstWeek, 14, 21, 30, 45, 60, 90])
+    expect(totalsColumns(DAY, 91)).toEqual([...firstWeek, 14, 21, 30, 45, 60, 90])
   })
 
   it('ends where the values do', () => {
-    expect(cohortMetricsColumns(DAY, 30)).toEqual([...firstWeek, 14, 21])
-    expect(cohortMetricsColumns(DAY, 3)).toEqual([0, 1, 2])
+    expect(totalsColumns(DAY, 30)).toEqual([...firstWeek, 14, 21])
+    expect(totalsColumns(DAY, 3)).toEqual([0, 1, 2])
   })
 
   // As for today alone by day, which has people and no value yet.
   it('has a first column even without a value', () => {
-    expect(cohortMetricsColumns(DAY, 0)).toEqual([0])
+    expect(totalsColumns(DAY, 0)).toEqual([0])
   })
 
   it.each([
@@ -47,14 +72,14 @@ describe('cohortMetricsColumns', () => {
     [WEEK, 'weeks'],
     [MONTH, 'months'],
   ])('goes as far as the line under the form says, by %s', (granularity, unit) => {
-    const last = cohortMetricsColumns(granularity, 1000).at(-1)
-    expect(cohortMetricsHint(granularity)).toContain(`, at most ${last} ${unit} after the start.`)
+    const last = totalsColumns(granularity, 1000).at(-1)
+    expect(totalsHint(granularity)).toContain(`, at most ${last} ${unit} after the start.`)
   })
 })
 
 // Paper has no scrollbar: a column past the edge of its box is lost, and the last one says most.
 describe('roomNeeded', () => {
-  const allOf = (px: number, granularity = DAY) => new Map(cohortMetricsColumns(granularity, 1000).map(n => [n, px]))
+  const allOf = (px: number, granularity = DAY) => new Map(totalsColumns(granularity, 1000).map(n => [n, px]))
   const printed = (room: number, widths: Map<number, number>, granularity = DAY) => {
     const needed = roomNeeded(granularity, widths)
     return [...widths.keys()].filter(n => (needed.get(n) ?? 0) <= room)
@@ -71,7 +96,7 @@ describe('roomNeeded', () => {
   })
 
   it('fills a narrow tile with the last value of a shorter table too', () => {
-    const month = new Map(cohortMetricsColumns(DAY, 30).map(n => [n, 53]))
+    const month = new Map(totalsColumns(DAY, 30).map(n => [n, 53]))
     expect(printed(312, month)).toEqual([0, 1, 3, 7, 21])
   })
 
@@ -98,21 +123,23 @@ describe('roomNeeded', () => {
 })
 
 it("leaves the limit out of the line where the unit isn't known", () => {
-  expect(cohortMetricsHint()).toBe(
+  expect(totalsHint()).toBe(
     "People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now.",
   )
 })
 
-describe('cohortMetricsMissing', () => {
+describe('totalsMissing', () => {
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
   const inGoa = { property: '$region', operator: FilterOperator.EQUALS, value: 'Goa' }
   const signUp = { event: { kind: 'signup' } }
   const purchase = { event: { kind: 'purchase' } }
   const asked = (events: { event: object; aggregation?: AggregationType; aggregationProperty?: string }[]) =>
-    cohortMetricsMissing(create(InsightQuerySpecSchema, { insightType: InsightType.COHORT_METRICS, events }))
+    totalsMissing(
+      create(InsightQuerySpecSchema, { insightType: InsightType.RETENTION, retentionMeasure: PER_PERSON, events }),
+    )
 
   it('waits for both events', () => {
-    expect(cohortMetricsMissing(undefined)).toBeUndefined()
+    expect(totalsMissing(undefined)).toBeUndefined()
     expect(asked([])).toBe('events')
     expect(asked([signUp])).toBe('events')
     expect(asked([signUp, { event: {}, aggregation: SUM, aggregationProperty: 'amount' }])).toBe('events')
@@ -132,9 +159,10 @@ describe('cohortMetricsMissing', () => {
     expect(asked([{ event: { filters: [inGoa] } }, purchase])).toBeUndefined()
   })
 
-  it('has nothing to say about another chart', () => {
-    const funnel = create(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, events: [signUp] })
-    expect(cohortMetricsMissing(funnel)).toBeUndefined()
+  it('has nothing to say about who came back, or another chart', () => {
+    for (const insightType of [InsightType.RETENTION, InsightType.FUNNEL]) {
+      expect(totalsMissing(create(InsightQuerySpecSchema, { insightType, events: [signUp] }))).toBeUndefined()
+    }
   })
 })
 

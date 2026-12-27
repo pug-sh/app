@@ -33,12 +33,13 @@ import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
+import { totalsMeasure } from '@/pages/routegen/insights/retention-totals'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
-const { TRENDS, FUNNEL, RETENTION, COHORT_METRICS, USER_FLOW, TOP_K, MAP } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
 
 // What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
 // the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
@@ -98,7 +99,7 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
-  return [TRENDS, FUNNEL, RETENTION, COHORT_METRICS].includes(spec.insightType) && eventKinds(spec).length > 0
+  return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.
@@ -203,8 +204,8 @@ const subjectsOf = (spec: InsightQuerySpec) => {
 
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
 const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
-  // Its second event counts up to now, so a list over the chart's own time would leave most of it out.
-  if (spec.insightType === COHORT_METRICS) return undefined
+  // Added up, its second event counts up to now, so a list over the chart's own time would leave most of it out.
+  if (totalsMeasure(spec)) return undefined
   const subjects = subjectsOf(spec)
   const any = subjects.find(({ kind }) => !kind)
   // It lists the events it names, or any event, never both.
@@ -227,8 +228,7 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
 }
 
 // Whether a chart follows people from event to event, so that no list of events or people is what it counts.
-const followsPeople = ({ insightType }: InsightQuerySpec) =>
-  [FUNNEL, RETENTION, COHORT_METRICS, USER_FLOW].includes(insightType)
+const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
 
 // The drawn row whose measure each person gets a number by. None where the rows measure the event in several ways: of an
 // amount over a count, neither is what the chart shows. A row of unique users counts the people themselves, so it leaves

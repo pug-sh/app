@@ -7,6 +7,7 @@ import {
   AggregationType,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 
@@ -146,8 +147,12 @@ describe('insights cookieless visibility', () => {
   })
 
   // Such a person comes back as somebody else, whose events follow no first one.
-  it('names what is missing on a cohort metrics chart', async () => {
-    open(`it=${InsightType.COHORT_METRICS}&cookieless=1`)
+  it('names what is missing on a retention that adds up', async () => {
+    const rows = [
+      { kind: 'signup', filters: [] },
+      { kind: 'purchase', filters: [], retentionMeasure: RetentionMeasure.PER_PERSON },
+    ]
+    open(`it=${InsightType.RETENTION}&ef=${encodeURIComponent(JSON.stringify(rows))}&cookieless=1`)
     const chip = await screen.findByRole('button', { name: 'Cookieless counted' })
     expect(chip.getAttribute('title')).toContain('what they do later is missing: the numbers fall')
   })

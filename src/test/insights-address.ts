@@ -7,6 +7,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { buildInsightSpec } from '@/pages/routegen/dashboards/query'
+import { rowsMeasure } from '@/pages/routegen/insights/event-rows'
 
 /** What a query asks for, whether its defaults are written out or left out. */
 export const asks = (of: InsightQuerySpec) =>
@@ -28,6 +29,7 @@ export const opened = (search: string) => {
       insightType,
       validEntries: eventFilters,
       includeBots,
+      retentionMeasure: rowsMeasure(insightType, eventFilters),
       breakdownLimit: 0,
       conversionWindow: undefined,
       savedGroups: undefined,

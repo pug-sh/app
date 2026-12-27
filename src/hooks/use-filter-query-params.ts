@@ -1,7 +1,12 @@
 import { plural, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
@@ -29,7 +34,6 @@ const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
-  InsightType.COHORT_METRICS,
   InsightType.USER_FLOW,
   InsightType.TOP_K,
   InsightType.MAP,
@@ -147,7 +151,13 @@ const namesKind = (value: unknown) => {
   return typeof kind === 'string' && kind.trim() !== ''
 }
 
-// Profiles can ask about any event. Cohort metrics can keep a place for an event that has yet to be picked.
+// Of an event that Retention adds up. One without it asks who came back.
+const parseRetentionMeasure = (value: unknown) => {
+  const measure = value && typeof value === 'object' ? (value as Record<string, unknown>).retentionMeasure : undefined
+  return measure === RetentionMeasure.PER_PERSON || measure === RetentionMeasure.TOTAL ? measure : undefined
+}
+
+// Profiles can ask about any event. A retention that adds up can keep a place for an event that has yet to be picked.
 const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -165,7 +175,7 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
     hidden: v.hidden === true,
-    inTotal: v.inTotal === true,
+    retentionMeasure: parseRetentionMeasure(value),
   })
 }
 
@@ -266,7 +276,7 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
-  const allowEmptyKind = anyEvent || insightType === InsightType.COHORT_METRICS
+  const allowEmptyKind = anyEvent || (insightType === InsightType.RETENTION && rawEvents.some(parseRetentionMeasure))
   const parsedEvents = rawEvents.map(event => parseEventFilterEntry(event, allowEmptyKind))
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
   // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
@@ -403,14 +413,14 @@ export const filterQuerySearch = (
   }
 
   const formulas = writtenFormulas(opts.formulas ?? [])
-  // Without a formula no event is hidden, and only cohort metrics count one in total.
+  // Without a formula no event is hidden, and only Retention adds one up its own way.
   setJSONParam(
     EVENT_FILTERS_PARAM,
     eventFilters.map(entry =>
       serializeEntry({
         ...entry,
         hidden: formulas.length > 0 && entry.hidden,
-        inTotal: opts.insightType === InsightType.COHORT_METRICS && entry.inTotal,
+        retentionMeasure: opts.insightType === InsightType.RETENTION ? entry.retentionMeasure : undefined,
       }),
     ),
   )

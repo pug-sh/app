@@ -12,9 +12,9 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { limitViolation } from '@/lib/query-limits'
-import { cohortMetricsMissing } from '../insights/cohort-metrics'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
+import { totalsMissing } from '../insights/retention-totals'
 import { untitledTile } from './constants'
 import { tilePosition } from './draft-state'
 
@@ -52,11 +52,9 @@ export const tileMissingAggregationProperty = (draft: Pick<Dashboard, 'tiles'>) 
       ),
   )
 
-// The first cohort metrics tile that lacks one of its two events, neither of which the server saves it without.
-const tileMissingCohortMetricsEvent = (draft: Pick<Dashboard, 'tiles'>) =>
-  draft.tiles.find(
-    tile => tile.content.case === 'insight' && cohortMetricsMissing(tile.content.value.spec) === 'events',
-  )
+// The first tile whose retention adds up and lacks one of its two events, neither of which the server saves it without.
+const tileMissingRetentionEvent = (draft: Pick<Dashboard, 'tiles'>) =>
+  draft.tiles.find(tile => tile.content.case === 'insight' && totalsMissing(tile.content.value.spec) === 'events')
 
 // The first tile with a formula that won't parse, which the server would refuse too, and what is wrong with it.
 export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
@@ -80,7 +78,7 @@ export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
 // The first tile the server would refuse, and what to say about it.
 export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const nameOf = (tile: DashboardTile) => tile.displayName.trim() || untitledTile()
-  const lacking = tileMissingCohortMetricsEvent(draft)
+  const lacking = tileMissingRetentionEvent(draft)
   if (lacking) {
     const name = nameOf(lacking)
     return { tile: lacking, error: t`Pick both events in ${name}` }

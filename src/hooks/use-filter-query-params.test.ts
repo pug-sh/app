@@ -4,6 +4,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   Granularity,
   InsightType,
+  RetentionMeasure,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -128,21 +129,38 @@ describe('formulas in a link', () => {
   })
 })
 
-describe('an event that cohort metrics count in total', () => {
-  const eventFilters = [createEntry('signup'), createEntry('purchase', { inTotal: true })]
+describe('an event that retention adds up', () => {
+  const eventFilters = [createEntry('signup'), createEntry('purchase', { retentionMeasure: RetentionMeasure.TOTAL })]
   const searchOf = (insightType: InsightType) =>
     filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [], insightType })
 
-  it('comes back from their address', () => {
-    const restored = readFilterQueryParams(searchOf(InsightType.COHORT_METRICS)).eventFilters
-    expect(restored.map(({ kind, inTotal }) => [kind, inTotal])).toEqual([
+  it('comes back from its address', () => {
+    const restored = readFilterQueryParams(searchOf(InsightType.RETENTION)).eventFilters
+    expect(restored.map(({ kind, retentionMeasure }) => [kind, retentionMeasure])).toEqual([
       ['signup', undefined],
-      ['purchase', true],
+      ['purchase', RetentionMeasure.TOTAL],
     ])
   })
 
   it('is any other event in that of another chart', () => {
-    expect(searchOf(InsightType.TRENDS)).not.toContain('inTotal')
+    expect(searchOf(InsightType.TRENDS)).not.toContain('retentionMeasure')
+  })
+
+  // Every other chart loses such a row, and says so.
+  it('keeps the place of the one before it, which has yet to be picked', () => {
+    const read = (retentionMeasure?: unknown) => {
+      const rows = [
+        { kind: '', filters: [] },
+        { kind: 'purchase', filters: [], retentionMeasure },
+      ]
+      const params = new URLSearchParams({ it: String(InsightType.RETENTION), ef: JSON.stringify(rows) })
+      const { eventFilters: restored, parseWarning } = readFilterQueryParams(`?${params}`)
+      return { kinds: restored.map(({ kind }) => kind), warns: parseWarning !== null }
+    }
+    expect(read(RetentionMeasure.PER_PERSON)).toEqual({ kinds: ['', 'purchase'], warns: false })
+    for (const none of [undefined, RetentionMeasure.CAME_BACK, 99, '2']) {
+      expect(read(none)).toEqual({ kinds: ['purchase'], warns: true })
+    }
   })
 })
 

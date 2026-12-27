@@ -8,12 +8,13 @@ import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashb
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
-  CohortMetricsResultSchema,
   DataPointSchema,
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
+  RetentionResultSchema,
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
@@ -201,7 +202,6 @@ it.each([
   ['a trend', InsightType.TRENDS],
   ['a funnel', InsightType.FUNNEL],
   ['a retention grid', InsightType.RETENTION],
-  ['cohort metrics', InsightType.COHORT_METRICS],
   ['a ranking', InsightType.TOP_K],
   ['a flow', InsightType.USER_FLOW],
   ['a map', InsightType.MAP],
@@ -221,12 +221,12 @@ it.each([
   expect(container.textContent).toBe('Loading')
 })
 
-describe('cohort metrics', () => {
+describe('a retention that adds up', () => {
   const signUp = { event: { kind: 'signup' } }
   const amount = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
   const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
-  const cohorts = [{ startTime: timestampFromDate(at(0)), personCount: 100n, values: [1, 2.5] }]
-  const spent = create(CohortMetricsResultSchema, {
+  const cohorts = [{ cohort: at(0).toISOString(), cohortSize: 100, values: [1, 2.5] }]
+  const spent = create(RetentionResultSchema, {
     overall: everyone,
     series: [{ overall: everyone, cohorts }],
     currencyCodes: ['EUR', 'USD'],
@@ -236,8 +236,12 @@ describe('cohort metrics', () => {
       <Provider store={createStore()}>
         <InsightTileView
           tile={create(DashboardTileSchema, { viewMode })}
-          spec={create(InsightQuerySpecSchema, { insightType: InsightType.COHORT_METRICS, events })}
-          result={events.length < 2 ? pending : { case: 'cohortMetrics', value }}
+          spec={create(InsightQuerySpecSchema, {
+            insightType: InsightType.RETENTION,
+            retentionMeasure: RetentionMeasure.PER_PERSON,
+            events,
+          })}
+          result={events.length < 2 ? pending : { case: 'retention', value }}
           granularity={Granularity.DAY}
           compact
         />
@@ -271,8 +275,16 @@ describe('cohort metrics', () => {
     const { unmount } = draw([signUp])
     expect(screen.getByText('Pick both events to start')).toBeTruthy()
     unmount()
-    draw([signUp, amount], create(CohortMetricsResultSchema))
+    draw([signUp, amount], create(RetentionResultSchema, { overall: {} }))
     expect(screen.getByText('Nobody did the first event in this period')).toBeTruthy()
+  })
+
+  // A server from before it could add up skips the measure, and says who came back.
+  it('says so where the server is too old for it', () => {
+    const cameBack = { cohort: at(0).toISOString(), cohortSize: 100, points: [{ value: 25 }] }
+    draw([signUp, amount], create(RetentionResultSchema, { series: [{ cohorts: [cameBack] }] }))
+    expect(screen.getByText("This server doesn't support this kind of chart yet")).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 

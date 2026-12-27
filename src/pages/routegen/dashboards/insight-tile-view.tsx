@@ -22,7 +22,6 @@ import { fadedSeriesColor, getIndexedColor, type SeriesColor } from '@/lib/event
 import { tileAnalysis } from '../insights/analysis'
 import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
-import { cohortMetricsMissing } from '../insights/cohort-metrics'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
@@ -37,6 +36,7 @@ import {
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
@@ -189,7 +189,6 @@ export const InsightTileView = ({
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? [], [retentionSeriesList])
   const isTrends = spec?.insightType === InsightType.TRENDS
   const isRetention = spec?.insightType === InsightType.RETENTION
-  const isCohortMetrics = spec?.insightType === InsightType.COHORT_METRICS
   const isUserFlow = spec?.insightType === InsightType.USER_FLOW
   const isTopK = spec?.insightType === InsightType.TOP_K
   const isMap = spec?.insightType === InsightType.MAP
@@ -310,7 +309,7 @@ export const InsightTileView = ({
         error={error ?? null}
         retry={onRetry ?? noop}
         unknownResultCase={
-          !!result.case && !['trends', 'funnel', 'retention', 'cohortMetrics', 'topK', 'userFlow'].includes(result.case)
+          !!result.case && !['trends', 'funnel', 'retention', 'topK', 'userFlow'].includes(result.case)
         }
         resultCase={result.case}
         resultSeriesCount={
@@ -340,9 +339,8 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
-        isCohortMetrics={isCohortMetrics}
-        cohortMetricsLacks={cohortMetricsMissing(spec)}
-        cohortMetricsResult={result.case === 'cohortMetrics' ? result.value : undefined}
+        retentionLacks={totalsMissing(spec)}
+        retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlowResult={userFlowResult}
         userFlowProperty={spec?.userFlow?.nodeProperty}

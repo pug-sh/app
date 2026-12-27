@@ -4,23 +4,23 @@ import { chipActiveClass, chipIdleClass, chipTriggerClass } from '@/lib/chip-sty
 import { cn } from '@/lib/utils'
 
 // Off is the default and the quiet state, so it wears the other optional filters' dashed outline.
-// `personBased` and `isCohortMetrics` pick the consequence: a rotating id inflates a count, but a funnel can only drop
-// off, and cohort metrics lose what such a person does later.
+// `personBased` and `addsUp` pick the consequence: a rotating id inflates a count, but a funnel can only drop off, and a
+// retention that adds up loses what such a person does later.
 const IncludeCookielessToggle = ({
   includeCookieless,
   personBased,
-  isCohortMetrics = false,
+  addsUp = false,
   onChange,
   className,
 }: {
   includeCookieless: boolean
   personBased: boolean
-  isCohortMetrics?: boolean
+  addsUp?: boolean
   onChange: (includeCookieless: boolean) => void
   className?: string
 }) => {
   const countedTitle = () => {
-    if (isCohortMetrics) {
+    if (addsUp) {
       return t`Counting visitors who declined cookies. Their id never recurs after the day it was issued, so what they do later is missing: the numbers fall.`
     }
     if (personBased) {

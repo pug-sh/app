@@ -8,9 +8,9 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
-  CohortMetricsBasis,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
@@ -27,6 +27,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
     includeCookieless,
     includeBots,
+    retentionMeasure: undefined,
     breakdownLimit: 0,
     conversionWindow: undefined,
     savedGroups: undefined,
@@ -82,6 +83,7 @@ describe('buildInsightSpec conversion window', () => {
         userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
         includeCookieless: false,
         includeBots: false,
+        retentionMeasure: undefined,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
         savedGroups: undefined,
@@ -137,6 +139,7 @@ describe('buildInsightSpec formulas', () => {
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       includeCookieless: false,
       includeBots: false,
+      retentionMeasure: undefined,
       breakdownLimit: 0,
       conversionWindow: undefined,
       savedGroups: undefined,
@@ -153,29 +156,25 @@ describe('buildInsightSpec formulas', () => {
   })
 })
 
-describe('buildInsightSpec cohort metrics', () => {
-  const build = (more: { insightType?: InsightType; inTotal?: boolean } = {}) =>
+describe('buildInsightSpec retention', () => {
+  const { PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+  const purchase = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const build = (retentionMeasure?: RetentionMeasure) =>
     buildInsightSpec({
-      insightType: more.insightType ?? InsightType.COHORT_METRICS,
-      validEntries: [
-        createEntry('signup'),
-        createEntry('purchase', {
-          aggregation: AggregationType.SUM,
-          aggregationProperty: 'amount',
-          inTotal: more.inTotal,
-        }),
-      ],
+      insightType: InsightType.RETENTION,
+      validEntries: [createEntry('signup'), createEntry('purchase', { ...purchase, retentionMeasure })],
       formulas: [{ expression: 'B / A', name: '' }],
       propFilters: [],
       breakdowns: ['plan'],
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       includeCookieless: false,
       includeBots: false,
+      retentionMeasure,
       breakdownLimit: 0,
       conversionWindow: create(DurationSchema, { seconds: 3600n }),
       savedGroups: undefined,
     })
-  const built = build()
+  const built = build(PER_PERSON)
   const openedOn = (spec: typeof built) =>
     getInsightEditorDefaults(create(DashboardTileSchema, { content: { case: 'insight', value: { spec } } }))
 
@@ -191,7 +190,7 @@ describe('buildInsightSpec cohort metrics', () => {
   // A kind the editor doesn't know opens as a trend, and the next edit saves it as one.
   it('opens in the editor as it was saved', () => {
     const { insightType, eventEntries, breakdowns } = openedOn(built)
-    expect(insightType).toBe(InsightType.COHORT_METRICS)
+    expect(insightType).toBe(InsightType.RETENTION)
     expect(eventEntries.map(entry => [entry.kind, entry.aggregation, entry.aggregationProperty])).toEqual([
       ['signup', AggregationType.TOTAL, ''],
       ['purchase', AggregationType.SUM, 'amount'],
@@ -199,20 +198,23 @@ describe('buildInsightSpec cohort metrics', () => {
     expect(breakdowns).toEqual(['plan'])
   })
 
-  it('keeps in the chart that its numbers are in total, and opens with that', () => {
-    const inTotal = build({ inTotal: true })
-    expect([built, inTotal].map(({ cohortMetricsBasis }) => cohortMetricsBasis)).toEqual([
-      CohortMetricsBasis.UNSPECIFIED,
-      CohortMetricsBasis.TOTAL,
-    ])
-    expect(validator.validate(InsightQuerySpecSchema, inTotal).kind).toBe('valid')
-    expect(openedOn(inTotal).eventEntries.map(entry => !!entry.inTotal)).toEqual([false, true])
-    expect(openedOn(built).eventEntries.map(entry => !!entry.inTotal)).toEqual([false, false])
+  it('keeps how the second event is added up, and opens with that', () => {
+    for (const measure of [PER_PERSON, IN_TOTAL]) {
+      const spec = build(measure)
+      expect(spec.retentionMeasure).toBe(measure)
+      expect(validator.validate(InsightQuerySpecSchema, spec).kind).toBe('valid')
+      expect(openedOn(spec).eventEntries.map(entry => entry.retentionMeasure)).toEqual([undefined, measure])
+    }
   })
 
-  // The server refuses it there.
-  it('leaves that out of any other chart', () => {
-    const trends = build({ insightType: InsightType.TRENDS, inTotal: true })
-    expect(isFieldSet(trends, InsightQuerySpecSchema.field.cohortMetricsBasis)).toBe(false)
+  // As it did before it could add up, so that an edit of such a tile changes nothing else in it.
+  it('counts both events and leaves the measure out, for who came back', () => {
+    const cameBack = build()
+    expect(cameBack.events.map(entry => [entry.aggregation, entry.aggregationProperty])).toEqual([
+      [AggregationType.TOTAL, ''],
+      [AggregationType.TOTAL, ''],
+    ])
+    expect(isFieldSet(cameBack, InsightQuerySpecSchema.field.retentionMeasure)).toBe(false)
+    expect(openedOn(cameBack).eventEntries.map(entry => entry.retentionMeasure)).toEqual([undefined, undefined])
   })
 })

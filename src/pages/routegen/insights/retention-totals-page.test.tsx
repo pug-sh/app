@@ -1,5 +1,4 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
@@ -8,12 +7,12 @@ import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
-  CohortMetricsBasis,
-  type CohortMetricsResultSchema,
   Granularity,
   InsightType,
   type QueryResponse,
   QueryResponseSchema,
+  RetentionMeasure,
+  type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { sentence } from '@/test/sentence'
 
@@ -51,13 +50,20 @@ vi.mock('@/components/share-chart-button', () => ({
 const Insights = (await import('./index.page')).default
 const { filterSchemaAtom } = await import('../events/filter-schema.atoms')
 
-const { COHORT_METRICS, RETENTION, TRENDS } = InsightType
+const { RETENTION, TRENDS } = InsightType
 const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+const { UNSPECIFIED, PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
 const { STRING, FLOAT } = PropertyValueType
 
 const SIGN_UP = { kind: 'signup', filters: [] }
 const PURCHASE = { kind: 'purchase', filters: [] }
-const AMOUNT = { ...PURCHASE, aggregation: SUM, aggregationProperty: 'amount' }
+// As a trend has it, and as a retention adds it up.
+const SUMMED = { ...PURCHASE, aggregation: SUM, aggregationProperty: 'amount' }
+const AMOUNT = { ...SUMMED, retentionMeasure: PER_PERSON }
+const NO_EVENTS = [
+  { kind: '', filters: [] },
+  { kind: '', filters: [], retentionMeasure: PER_PERSON },
+]
 
 const EVENTS = [{ name: 'signup' }, { name: 'purchase' }]
 const PROPERTIES: Record<string, { name: string; valueType: PropertyValueType }[]> = {
@@ -68,15 +74,14 @@ const PROPERTIES: Record<string, { name: string; valueType: PropertyValueType }[
   ],
 }
 
-const answer = (more: Exclude<MessageInitShape<typeof CohortMetricsResultSchema>, Message> = {}) => {
+const answer = (more: Exclude<MessageInitShape<typeof RetentionResultSchema>, Message> = {}) => {
   const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
-  const startTime = timestampFromDate(new Date('2026-12-24T00:00:00Z'))
-  const cohorts = [{ startTime, personCount: 100n, values: [1, 2.5] }]
+  const cohorts = [{ cohort: '2026-12-24T00:00:00Z', cohortSize: 100, values: [1, 2.5] }]
   const value = { overall: everyone, series: [{ overall: everyone, cohorts }], currencyCodes: ['USD'], ...more }
-  return create(QueryResponseSchema, { result: { case: 'cohortMetrics', value } })
+  return create(QueryResponseSchema, { result: { case: 'retention', value } })
 }
 
-const open = (rows: object[], insightType = COHORT_METRICS) => {
+const open = (rows: object[], insightType = RETENTION) => {
   const params = {
     it: String(insightType),
     ef: JSON.stringify(rows),
@@ -108,6 +113,12 @@ const switchTo = async (kind: string) => {
   await act(async () => void fireEvent.click(screen.getByRole('button', { name: kind })))
 }
 
+// The second event's, since the first has none.
+const measureTo = async (name: string) => {
+  fireEvent.click(screen.getByText('measure'))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name })))
+}
+
 const START = 'Pick both events to start'
 
 beforeEach(() => {
@@ -123,12 +134,13 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-describe('the form of a cohort metrics chart', () => {
+describe('the form of a retention that adds up', () => {
   it('asks for the first events, and for a number in the second ones added up', async () => {
     open([SIGN_UP, AMOUNT])
     await asked(1)
     expect(lastSpec()).toMatchObject({
-      insightType: COHORT_METRICS,
+      insightType: RETENTION,
+      retentionMeasure: PER_PERSON,
       events: [
         { event: { kind: 'signup' }, aggregation: TOTAL, aggregationProperty: '' },
         { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' },
@@ -138,7 +150,7 @@ describe('the form of a cohort metrics chart', () => {
 
   it('has both rows from the start, and asks once both have an event', async () => {
     query.mockImplementation(async () => answer({ currencyCodes: [] }))
-    open([])
+    open(NO_EVENTS)
     expect(screen.getByText(START)).toBeTruthy()
 
     await pickEvent('First', /^signup/)
@@ -155,39 +167,39 @@ describe('the form of a cohort metrics chart', () => {
   })
 
   it('counts the second event per person or in total, and the first in no way', async () => {
-    open([SIGN_UP, PURCHASE])
+    open([SIGN_UP, AMOUNT])
     await asked(1)
     expect(inRow('First').queryByText('measure')).toBeNull()
 
     fireEvent.click(inRow('Then').getByText('measure'))
     const choices = within(await screen.findByRole('dialog')).getAllByRole('button')
     expect(choices.map(choice => choice.textContent)).toEqual([
+      'Came back',
       'Sum per person',
       'Times per person',
-      'Share of people',
+      'Share of people so far',
       'Sum',
       'Total events',
       'Number of people',
     ])
-    await act(async () => void fireEvent.click(choices[2]))
+    await act(async () => void fireEvent.click(choices[3]))
     await asked(2)
     const events = [
       { event: { kind: 'signup' }, aggregation: TOTAL },
       { event: { kind: 'purchase' }, aggregation: UNIQUE_USERS, aggregationProperty: '' },
     ]
-    expect(lastSpec()).toMatchObject({ events, cohortMetricsBasis: CohortMetricsBasis.UNSPECIFIED })
+    expect(lastSpec()).toMatchObject({ events, retentionMeasure: PER_PERSON })
 
-    fireEvent.click(inRow('Then').getByText('measure'))
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Number of people' })))
+    await measureTo('Number of people')
     await asked(3)
-    expect(lastSpec()).toMatchObject({ events, cohortMetricsBasis: CohortMetricsBasis.TOTAL })
+    expect(lastSpec()).toMatchObject({ events, retentionMeasure: IN_TOTAL })
     expect(await screen.findByRole('table', { name: 'Number of people' })).toBeTruthy()
     // A reload reads the same.
-    expect(new URLSearchParams(window.location.search).get('ef')).toContain('"inTotal":true')
+    expect(new URLSearchParams(window.location.search).get('ef')).toContain(`"retentionMeasure":${IN_TOTAL}`)
   })
 
   it('waits for the property of a sum', async () => {
-    open([SIGN_UP, { ...PURCHASE, aggregation: SUM }])
+    open([SIGN_UP, { ...AMOUNT, aggregationProperty: '' }])
     expect(screen.getByText('Pick the property to add up')).toBeTruthy()
     await askedNothing()
 
@@ -208,9 +220,24 @@ describe('the form of a cohort metrics chart', () => {
     expect(screen.getByText(START)).toBeTruthy()
   })
 
-  it('keeps an event in Then when the page reloads with First still empty', async () => {
-    const page = open([])
+  // Without its second event it would say who came back, which nobody asked for.
+  it('asks nothing while an event is missing, whichever', async () => {
+    const page = open([SIGN_UP, { ...AMOUNT, kind: '' }])
+    expect(screen.getByText(START)).toBeTruthy()
+    await askedNothing()
+    page.unmount()
+
+    open([{ ...SIGN_UP, kind: '' }, AMOUNT])
+    expect(screen.getByText(START)).toBeTruthy()
+    await askedNothing()
+  })
+
+  it('keeps its rows when the page reloads, whichever has no event yet', async () => {
+    const page = open(NO_EVENTS)
+    page.unmount()
+    const again = render(<Insights />)
     await pickEvent('Then', /^purchase/)
+    again.unmount()
     page.unmount()
 
     render(<Insights />)
@@ -230,26 +257,13 @@ describe('the form of a cohort metrics chart', () => {
     expect(warning).not.toHaveBeenCalled()
   })
 
-  it('puts the event whose number Trends adds up second', async () => {
-    open([AMOUNT, SIGN_UP], TRENDS)
-    await switchTo('Cohort metrics')
-    await waitFor(() => expect(lastSpec()?.insightType).toBe(COHORT_METRICS))
-    expect(lastSpec().events).toMatchObject([
-      { event: { kind: 'signup' }, aggregation: TOTAL, aggregationProperty: '' },
-      { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' },
-    ])
-  })
-
   it('takes the same event twice, to follow people from their first one', async () => {
     open([PURCHASE, AMOUNT])
     await asked(1)
-    expect(lastSpec()).toMatchObject({
-      insightType: COHORT_METRICS,
-      events: [
-        { event: { kind: 'purchase' }, aggregation: TOTAL },
-        { event: { kind: 'purchase' }, aggregation: SUM },
-      ],
-    })
+    expect(lastSpec().events).toMatchObject([
+      { event: { kind: 'purchase' }, aggregation: TOTAL },
+      { event: { kind: 'purchase' }, aggregation: SUM },
+    ])
   })
 
   it('leaves no row without an event to another chart, and says nothing of it', async () => {
@@ -257,7 +271,8 @@ describe('the form of a cohort metrics chart', () => {
     open([AMOUNT])
     await switchTo('Trends')
     await asked(1)
-    expect(lastSpec().events).toHaveLength(1)
+    // The server takes a retention's measure on no other chart.
+    expect(lastSpec()).toMatchObject({ insightType: TRENDS, retentionMeasure: UNSPECIFIED, events: [{}] })
     // The one that adds an event.
     expect(screen.getAllByRole('button', { name: 'Event' })).toHaveLength(1)
     expect(warning).not.toHaveBeenCalled()
@@ -273,23 +288,80 @@ describe('the form of a cohort metrics chart', () => {
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Hour' })))
     expect(screen.getByText(until('48 hours'))).toBeTruthy()
   })
+})
 
-  it('is offered under Retention, and takes its events along', async () => {
-    query.mockImplementation(async () => create(QueryResponseSchema, { result: { case: 'retention', value: {} } }))
-    open([SIGN_UP, PURCHASE], RETENTION)
+describe('a retention that says who came back', () => {
+  const cohorts = [{ cohort: '2026-12-24T00:00:00Z', cohortSize: 100, points: [{ value: 25 }] }]
+  // Without a measure, and with every event counted: what each retention asked before it could add up.
+  const CAME_BACK = {
+    insightType: RETENTION,
+    retentionMeasure: UNSPECIFIED,
+    events: [
+      { event: { kind: 'signup' }, aggregation: TOTAL, aggregationProperty: '' },
+      { event: { kind: 'purchase' }, aggregation: TOTAL, aggregationProperty: '' },
+    ],
+  }
+
+  beforeEach(() => {
+    const value = { series: [{ cohorts }] }
+    query.mockImplementation(async () => create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  })
+
+  it('is what two events ask for until B has another measure', async () => {
+    open([SIGN_UP, PURCHASE])
+    await asked(1)
+    expect(lastSpec()).toMatchObject(CAME_BACK)
+    expect(inRow('B').getByText('Came back')).toBeTruthy()
+    expect(inRow('A').queryByText('measure')).toBeNull()
     expect(
       screen.getByText(
         sentence(
-          'Retention supports up to 2 events (A = cohort, B = return). For what people spend or do in total, see Cohort metrics.',
+          'Retention supports up to 2 events (A = cohort, B = return). To add up what people spend or do instead, change the measure of B.',
         ),
       ),
     ).toBeTruthy()
-    await asked(1)
 
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Cohort metrics' })))
+    await measureTo('Times per person')
+    await asked(2)
+    expect(lastSpec()).toMatchObject({ ...CAME_BACK, retentionMeasure: PER_PERSON })
     expect(inRow('First').getByText('signup')).toBeTruthy()
     expect(inRow('Then').getByText('purchase')).toBeTruthy()
-    await waitFor(() => expect(lastSpec()).toMatchObject({ insightType: COHORT_METRICS, events: [{}, {}] }))
+  })
+
+  it('is one choice away from a sum, whose events it keeps', async () => {
+    open([SIGN_UP, AMOUNT])
+    await asked(1)
+    await measureTo('Came back')
+    await asked(2)
+    expect(lastSpec()).toMatchObject(CAME_BACK)
+    expect(inRow('B').queryByText('sum of')).toBeNull()
+    expect(new URLSearchParams(window.location.search).get('ef')).not.toContain('retentionMeasure')
+  })
+
+  // Links and forms carry a trend's sum along. It has never made a retention of them another chart.
+  it('is what the events of a trend ask for, whatever it measured', async () => {
+    const page = open([SIGN_UP, SUMMED], TRENDS)
+    await asked(1)
+    await switchTo('Retention')
+    await asked(2)
+    expect(lastSpec()).toMatchObject(CAME_BACK)
+    expect(inRow('B').getByText('Came back')).toBeTruthy()
+    page.unmount()
+
+    open([SIGN_UP, SUMMED])
+    await asked(3)
+    expect(lastSpec()).toMatchObject(CAME_BACK)
+    // Its amount is still there to be added up.
+    await measureTo('Sum per person')
+    await asked(4)
+    expect(lastSpec()).toMatchObject({ retentionMeasure: PER_PERSON, events: [{}, { aggregationProperty: 'amount' }] })
+  })
+
+  // Such a server doesn't know the measure, and skips it.
+  it('is not shown for a count that a server too old for one answers with it', async () => {
+    open([SIGN_UP, { ...PURCHASE, retentionMeasure: PER_PERSON }])
+    expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 
@@ -310,14 +382,15 @@ describe('Lifetime value (LTV) in the list of charts', () => {
     await switchTo(LTV)
     await asked(1)
     expect(lastSpec()).toMatchObject({
-      insightType: COHORT_METRICS,
+      insightType: RETENTION,
+      retentionMeasure: PER_PERSON,
       events: [
         { event: { kind: 'signup' }, aggregation: TOTAL, aggregationProperty: '' },
         { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' },
       ],
     })
     // It is a shortcut, so the chip names the chart.
-    expect(screen.getByText('insight').closest('button')?.textContent).toBe('insightCohort metrics')
+    expect(screen.getByText('insight').closest('button')?.textContent).toBe('insightRetention')
     expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
   })
 
@@ -334,7 +407,7 @@ describe('Lifetime value (LTV) in the list of charts', () => {
   })
 })
 
-describe('the answer of a cohort metrics chart', () => {
+describe('the answer of a retention that adds up', () => {
   it('keeps the words it was asked with while the next one loads', async () => {
     open([SIGN_UP, AMOUNT])
     expect(await screen.findByRole('table', { name: 'Sum of amount per person' })).toBeTruthy()
@@ -370,7 +443,7 @@ describe('the answer of a cohort metrics chart', () => {
   })
 
   it('says so when nobody did the first event', async () => {
-    query.mockImplementation(async () => answer({ overall: undefined, series: [], currencyCodes: [] }))
+    query.mockImplementation(async () => answer({ overall: {}, series: [], currencyCodes: [] }))
     open([SIGN_UP, AMOUNT])
     expect(await screen.findByText('Nobody did the first event in this period')).toBeTruthy()
     expect(screen.queryByText(/^Shared as/)).toBeNull()
@@ -378,6 +451,6 @@ describe('the answer of a cohort metrics chart', () => {
 
   it('names a shared picture after both events', async () => {
     open([SIGN_UP, AMOUNT])
-    expect(await screen.findByText('Shared as Cohort metrics · signup, purchase')).toBeTruthy()
+    expect(await screen.findByText('Shared as Retention · signup, purchase')).toBeTruthy()
   })
 })

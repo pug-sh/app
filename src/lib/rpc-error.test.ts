@@ -3,10 +3,9 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { REFRESH_KEY } from '@/auth/jwt.atoms'
-import refusal from '@/pages/routegen/overview/__fixtures__/session-stats-unknown-type.json'
-import { badRequest, errorFromBody, refusedBecause, refusedOn } from '@/test/rpc-errors'
+import { badRequest, refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, wide } from '@/test/test-language'
-import { errorReason, refusesInsightType, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
 
 const SLOW = 'The server took too long to answer. Try again in a moment.'
 const DOWN = "The server isn't available right now. Try again in a few minutes."
@@ -144,26 +143,5 @@ describe('violatedFields', () => {
     const truncated = new Uint8Array([0x0a, 0x10, 0x41])
 
     expect(violatedFields(refused('google.rpc.BadRequest', truncated))).toEqual([])
-  })
-})
-
-describe('refusesInsightType', () => {
-  // Captured from a server that predates SESSION_STATS: it reads the type's name as unset, so it refuses the type.
-  it("reads an older server's refusal of the type", () => {
-    expect(refusesInsightType(errorFromBody(refusal))).toBe(true)
-  })
-
-  it('leaves a refusal of anything else in the request alone', () => {
-    expect(refusesInsightType(refusedOn(Code.InvalidArgument, 'comparison_time_range'))).toBe(false)
-  })
-
-  it('reads only an InvalidArgument', () => {
-    expect(refusesInsightType(refusedOn(Code.FailedPrecondition, 'spec.insight_type'))).toBe(false)
-  })
-
-  it('leaves a refusal that names no field, an outage and a stray error alone', () => {
-    expect(refusesInsightType(new ConnectError('spec.insight_type: value is required', Code.Unknown))).toBe(false)
-    expect(refusesInsightType(new ConnectError('HTTP 503', Code.Unavailable))).toBe(false)
-    expect(refusesInsightType(new Error('spec.insight_type'))).toBe(false)
   })
 })

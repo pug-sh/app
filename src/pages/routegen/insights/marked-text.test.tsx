@@ -13,6 +13,7 @@ import {
   InsightType,
   type QueryRequest,
   QueryResponseSchema,
+  RetentionMeasure,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -53,6 +54,24 @@ const time = (ago: number) => timestampFromDate(day(ago))
 const points = (...values: number[]) => values.map((value, i) => ({ time: time(values.length - i), value }))
 
 type Result = MessageInitShape<typeof QueryResponseSchema>['result']
+// Two currencies, an event without a number and a total that falls bring all of its lines.
+const ADDED_UP: Result = {
+  case: 'retention',
+  value: {
+    overall: { personCount: 30n, values: [2, 1], maturePersonCounts: [30n, 10n] },
+    series: ['Chrome', '$others'].map(browser => ({
+      breakdown: { $browser: browser },
+      overall: { personCount: 15n, values: [2, 1], maturePersonCounts: [15n, 5n] },
+      cohorts: [
+        { cohort: day(2).toISOString(), cohortSize: 5, values: [1, 1] },
+        { cohort: day(0).toISOString(), cohortSize: 10 },
+      ],
+    })),
+    currencyCodes: ['EUR', 'USD'],
+    skippedEventCount: 1n,
+  },
+}
+
 const ANSWERS: Partial<Record<InsightType, Result>> = {
   [InsightType.TRENDS]: {
     case: 'trends',
@@ -86,23 +105,6 @@ const ANSWERS: Partial<Record<InsightType, Result>> = {
           ],
         },
       ],
-    },
-  },
-  // Two currencies, an event without a number and a total that falls bring all of its lines.
-  [InsightType.COHORT_METRICS]: {
-    case: 'cohortMetrics',
-    value: {
-      overall: { personCount: 30n, values: [2, 1], maturePersonCounts: [30n, 10n] },
-      series: ['Chrome', '$others'].map(browser => ({
-        breakdown: { $browser: browser },
-        overall: { personCount: 15n, values: [2, 1], maturePersonCounts: [15n, 5n] },
-        cohorts: [
-          { startTime: time(2), personCount: 5n, values: [1, 1] },
-          { startTime: time(0), personCount: 10n },
-        ],
-      })),
-      currencyCodes: ['EUR', 'USD'],
-      skippedEventCount: 1n,
     },
   },
   [InsightType.TOP_K]: {
@@ -216,10 +218,11 @@ it.each([
 ])(
   'marks the text of %s per person, opened to its days and with the text of a value',
   async (_, measure, text, kept) => {
+    query.mockResolvedValue(create(QueryResponseSchema, { result: ADDED_UP }))
     const [first, second] = rows()
     await open(
-      `it=${InsightType.COHORT_METRICS}`,
-      param('ef', [first, { ...second, ...measure }]),
+      `it=${InsightType.RETENTION}`,
+      param('ef', [first, { ...second, ...measure, retentionMeasure: RetentionMeasure.PER_PERSON }]),
       param('bd', ['$browser']),
     )
     await answered()

@@ -27,7 +27,7 @@ describe('the lifetime value tile', () => {
     const spec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
     if (!spec) throw new Error('no chart')
     expect(spec).toMatchObject({
-      insightType: InsightType.COHORT_METRICS,
+      insightType: InsightType.RETENTION,
       events: [
         { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
         { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },

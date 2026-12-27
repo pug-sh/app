@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import type { PrimitiveAtom } from 'jotai'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { selectAtom } from 'jotai/utils'
 import { Ruler } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
@@ -11,13 +11,14 @@ import { OptionChip } from '@/components/option-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { EntryId, EventFilterEntry } from '@/hooks/use-event-filters'
 import { cn } from '@/lib/utils'
-import { aggregations, cohortMeasures, insightTypes, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, insightTypes, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
+import { measuredAs, rowMeasure } from './event-rows'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
 const LIFETIME_VALUE = 'lifetime-value'
 
-/** The kinds of chart, with a lifetime value under cohort metrics: not a kind, but that one with its events filled in. */
+/** The kinds of chart, with a lifetime value under Retention: not a kind, but that one with its events filled in. */
 export const InsightTypeChip = ({
   value,
   onChange,
@@ -31,48 +32,56 @@ export const InsightTypeChip = ({
   return (
     <OptionChip<InsightType | typeof LIFETIME_VALUE>
       label={t`insight`}
-      options={insightTypes().flatMap(type =>
-        type.value === InsightType.COHORT_METRICS ? [type, lifetimeValue] : [type],
-      )}
+      options={insightTypes().flatMap(type => (type.value === InsightType.RETENTION ? [type, lifetimeValue] : [type]))}
       value={value}
       onChange={picked => (picked === LIFETIME_VALUE ? onLifetimeValue() : onChange(picked))}
     />
   )
 }
 
-type RowMeasureProps = {
-  entryId: EntryId
-  filtersAtom: PrimitiveAtom<EventFilterEntry[]>
-  setAggregation: (id: EntryId, agg: AggregationType, inTotal?: boolean) => void
-}
+const RowAggregationPicker = memo(
+  ({
+    entryId,
+    filtersAtom,
+    setAggregation,
+  }: {
+    entryId: EntryId
+    filtersAtom: PrimitiveAtom<EventFilterEntry[]>
+    setAggregation: (id: EntryId, agg: AggregationType) => void
+  }) => {
+    const aggregationAtom = useMemo(
+      () =>
+        selectAtom(filtersAtom, entries => entries.find(e => e.id === entryId)?.aggregation || AggregationType.TOTAL),
+      [filtersAtom, entryId],
+    )
+    const value = useAtomValue(aggregationAtom)
+    return (
+      <OptionChip
+        label={t`measure`}
+        icon={Ruler}
+        options={aggregations()}
+        value={value}
+        onChange={v => setAggregation(entryId, v)}
+      />
+    )
+  },
+)
 
-const RowAggregationPicker = memo(({ entryId, filtersAtom, setAggregation }: RowMeasureProps) => {
-  const aggregationAtom = useMemo(
-    () => selectAtom(filtersAtom, entries => entries.find(e => e.id === entryId)?.aggregation || AggregationType.TOTAL),
-    [filtersAtom, entryId],
-  )
-  const value = useAtomValue(aggregationAtom)
-  return (
-    <OptionChip
-      label={t`measure`}
-      icon={Ruler}
-      options={aggregations()}
-      value={value}
-      onChange={v => setAggregation(entryId, v)}
-    />
-  )
-})
+type RetentionMeasureProps = { entryId: EntryId; filtersAtom: PrimitiveAtom<EventFilterEntry[]> }
 
-const CohortMeasurePicker = memo(({ entryId, filtersAtom, setAggregation }: RowMeasureProps) => {
-  const measures = cohortMeasures()
+const RetentionMeasurePicker = memo(({ entryId, filtersAtom }: RetentionMeasureProps) => {
+  const measures = retentionMeasures()
+  const setEntries = useSetAtom(filtersAtom)
   // A number, or every edit of another row would draw this one again.
   const chosenAtom = useMemo(
     () =>
       selectAtom(filtersAtom, entries => {
         const entry = entries.find(e => e.id === entryId)
-        return cohortMeasures().findIndex(
-          ({ aggregation, inTotal }) =>
-            aggregation === (entry?.aggregation || AggregationType.TOTAL) && inTotal === (entry?.inTotal ?? false),
+        // Who came back doesn't look at the row's aggregation, which can be another chart's.
+        return retentionMeasures().findIndex(
+          ({ aggregation, retentionMeasure }) =>
+            retentionMeasure === entry?.retentionMeasure &&
+            (!retentionMeasure || aggregation === (entry?.aggregation || AggregationType.TOTAL)),
         )
       }),
     [filtersAtom, entryId],
@@ -83,7 +92,7 @@ const CohortMeasurePicker = memo(({ entryId, filtersAtom, setAggregation }: RowM
       icon={Ruler}
       options={measures.map(({ label }, value) => ({ label, value }))}
       value={useAtomValue(chosenAtom)}
-      onChange={picked => setAggregation(entryId, measures[picked].aggregation, measures[picked].inTotal)}
+      onChange={picked => setEntries(entries => measuredAs(entries, measures[picked]))}
     />
   )
 })
@@ -163,23 +172,26 @@ export const InsightsRowAggregationControls = ({
   rowSchema: GetFilterSchemaResponse | null
   rowSchemaError: string | null
   filtersAtom: PrimitiveAtom<EventFilterEntry[]>
-  setAggregation: (id: EntryId, agg: AggregationType, inTotal?: boolean) => void
+  setAggregation: (id: EntryId, agg: AggregationType) => void
   setAggregationProperty: (id: EntryId, property: string) => void
 }) => {
   const { id } = entry
-  const isCohortMetrics = insightType === InsightType.COHORT_METRICS
+  const isRetention = insightType === InsightType.RETENTION
   const comesFirst = useAtomValue(
     useMemo(() => selectAtom(filtersAtom, ([first]) => first?.id === id), [filtersAtom, id]),
   )
-  // The first event of cohort metrics only says when somebody starts.
-  if (isCohortMetrics && comesFirst) return null
-  const MeasurePicker = isCohortMetrics ? CohortMeasurePicker : RowAggregationPicker
+  // The first event of a retention only says when somebody starts.
+  if (isRetention && comesFirst) return null
   return (
     <>
-      <MeasurePicker entryId={id} filtersAtom={filtersAtom} setAggregation={setAggregation} />
-      {NUMERIC_AGGREGATIONS.has(entry.aggregation ?? AggregationType.TOTAL) && (
+      {isRetention ? (
+        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} />
+      ) : (
+        <RowAggregationPicker entryId={id} filtersAtom={filtersAtom} setAggregation={setAggregation} />
+      )}
+      {NUMERIC_AGGREGATIONS.has(rowMeasure(insightType, entry).aggregation) && (
         <RowAggregationPropertyPicker
-          label={isCohortMetrics ? t`sum of` : t`property`}
+          label={isRetention ? t`sum of` : t`property`}
           entryId={id}
           filtersAtom={filtersAtom}
           schema={rowSchema}
