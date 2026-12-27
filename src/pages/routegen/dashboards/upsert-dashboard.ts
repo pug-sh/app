@@ -52,7 +52,7 @@ export const tileMissingAggregationProperty = (draft: Pick<Dashboard, 'tiles'>) 
       ),
   )
 
-// The first tile whose retention adds up and lacks one of its two events, neither of which the server saves it without.
+// The first tile whose retention adds up without both of its events, which the server refuses.
 const tileMissingRetentionEvent = (draft: Pick<Dashboard, 'tiles'>) =>
   draft.tiles.find(tile => tile.content.case === 'insight' && totalsMissing(tile.content.value.spec) === 'events')
 

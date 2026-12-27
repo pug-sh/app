@@ -28,10 +28,10 @@ const EMPTY_CELL_STYLE = {
   color: 'var(--muted-foreground)',
 }
 
-export const heatStyle = (value: number) => {
-  const stop = heatStop(value)
-  return { backgroundColor: `var(--heat-${stop})`, color: `var(--heat-${stop}-ink)` }
-}
+export const heatStyle = (stop: number) => ({
+  backgroundColor: `var(--heat-${stop})`,
+  color: `var(--heat-${stop}-ink)`,
+})
 
 const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string, narrow = false) => {
   const trimmed = value.trim()
@@ -170,7 +170,7 @@ export const RetentionCohort = ({
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
-                        style={cell ? heatStyle(cell.share) : EMPTY_CELL_STYLE}
+                        style={cell ? heatStyle(heatStop(cell.share)) : EMPTY_CELL_STYLE}
                         title={title}
                       >
                         {cell ? shareInCell(cell.share) : '–'}

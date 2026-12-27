@@ -1,3 +1,4 @@
+import { Tooltip } from '@base-ui/react/tooltip'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -12,9 +13,8 @@ import {
   type RetentionOverall,
   type RetentionResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { Tooltip, TooltipContent } from '@/components/ui/tooltip'
 import { compactNumber } from '@/lib/format'
-import { formatCount, formatList, formatShare } from '@/lib/intl'
+import { formatCount, formatList, formatShare, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { retentionMeasures } from '../constants'
@@ -30,6 +30,7 @@ import {
 } from '../retention-totals'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
 import { fmtDay, formatRowDay, formatTooltipDate, labelWidth, rootScale } from './helpers'
+import { heatStyle } from './retention-cohort'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
 
@@ -58,11 +59,6 @@ const WORDS: Partial<Record<Granularity, Words>> = {
     fall: msg`Totals can fall, since a column counts only the months that are old enough for it.`,
   },
 }
-
-const SHADES = [1, 2, 3, 4, 5, 6, 7].map(shade => ({
-  backgroundColor: `var(--heat-${shade})`,
-  color: `var(--heat-${shade}-ink)`,
-}))
 
 type Row = {
   key: string
@@ -119,8 +115,8 @@ const peopleHead = () => t({ context: 'how many', message: 'People' })
 
 const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
 
-// How narrow the columns can get on paper, with 16 px to a rem: their text by the browser's own ruler, and the padding
-// around it. In a table every digit is as wide as a 0, which also leaves few texts to measure.
+// How narrow the columns can get on paper, with 16 px to a rem: their text by the browser's own ruler, and a little
+// more than the padding around it. In a table every digit is as wide as a 0, which also leaves few texts to measure.
 const widest = (texts: string[]) =>
   Math.max(0, ...Array.from(new Set(texts.map(text => text.replace(/\d/g, '0'))), labelWidth)) / rootScale()
 
@@ -140,8 +136,8 @@ const nameWidth = (rows: Row[], properties: string[]) => {
 }
 
 // Paper can't be scrolled, so there a column goes where the table's box has no room for it and for those that say more.
-// The rows are grids on paper, and each track asks that itself while it's laid out, since Firefox answers a container query
-// on paper only after the layout. 100% is the box.
+// The rows are grids on paper, and each track asks that itself while it's laid out, since Firefox answers a container
+// query on paper only after the layout. 100% is the box.
 const paperColumns = (
   granularity: Granularity,
   columns: number[],
@@ -163,9 +159,8 @@ const paperColumns = (
   const people = Math.max(headWidth(peopleHead()), widest(rows.map(row => formatCount(row.people)))) + 25
   const needed = roomNeeded(granularity, widths)
   const rem = (px: number) => `${px / 16}rem`
-  // All of a width where any room is left, and none of it elsewhere. Times 9999 only once, a thousandth of a px would give
-  // a column a part of its width.
-  const where = (left: string, width: string) => `clamp(0px, clamp(0px, (${left}) * 9999, 1px) * 9999, ${width})`
+  // All of a width where any room is left, down to a thousandth of a px, and none of it elsewhere.
+  const where = (left: string, width: string) => `clamp(0px, (${left}) * 1e8, ${width})`
   // As on the screen: in a box narrower than @md the number of people is under the name.
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS length calculation
   const beside = where('100% - 28rem + 1px', rem(people))
@@ -213,8 +208,8 @@ const EventName = ({ kind }: { kind: string | undefined }) =>
   kind ? <span translate="no">{kind}</span> : <Trans>Any event</Trans>
 
 /**
- * The table's box, with one tooltip for all of its values, put at the one under the pointer. A tooltip in each makes a
- * year by day five times slower to draw. The state is here, so that pointing doesn't draw the table again.
+ * The table's box, with one tooltip for all of its values: one in each makes a year by day several times slower to
+ * draw. Its state is here, so that pointing doesn't draw the table again.
  */
 const PointedValues = ({
   describe,
@@ -228,7 +223,7 @@ const PointedValues = ({
   const text = pointed && describe(pointed.row, pointed.column)
 
   const onPointerOver = (event: PointerEvent) => {
-    // A finger leaves nothing to point with.
+    // Lifting a finger ends the hover, so a tap would only flash it.
     if (event.pointerType === 'touch') return
     const cell = (event.target as Element).closest<HTMLElement>('[data-column]')
     setOpen(!!cell)
@@ -238,9 +233,19 @@ const PointedValues = ({
   return (
     <div className="min-h-0 overflow-auto" onPointerOver={onPointerOver} onPointerLeave={() => setOpen(false)}>
       {children}
-      <Tooltip open={open && !!text} onOpenChange={setOpen}>
-        <TooltipContent anchor={pointed?.cell}>{text}</TooltipContent>
-      </Tooltip>
+      <Tooltip.Root open={open && !!text} onOpenChange={setOpen}>
+        <Tooltip.Portal>
+          <Tooltip.Positioner anchor={pointed?.cell} sideOffset={4} className="isolate z-50">
+            <Tooltip.Popup
+              data-pug-no-capture
+              className="max-w-xs origin-(--transform-origin) rounded-md border border-border/50 bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
+            >
+              {text}
+              <Tooltip.Arrow className="size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] bg-popover data-[side=bottom]:top-1 data-[side=top]:-bottom-2.5" />
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
     </div>
   )
 }
@@ -292,8 +297,8 @@ const ShadeKey = () => (
     <span>
       <Trans context="amount">Low</Trans>
     </span>
-    {SHADES.map(({ backgroundColor }) => (
-      <span key={backgroundColor} className="h-2 w-3 rounded-xs" style={{ backgroundColor }} />
+    {[1, 2, 3, 4, 5, 6, 7].map(shade => (
+      <span key={shade} className="h-2 w-3 rounded-xs" style={{ backgroundColor: `var(--heat-${shade})` }} />
     ))}
     <span>
       <Trans context="amount">High</Trans>
@@ -325,11 +330,9 @@ const RowName = ({ row, onToggle }: { row: Row; onToggle: () => void }) => {
 }
 
 /**
- * What the people who did a first event in each hour, day, week or month have done since, per person or in total: how
- * much of something, how often, or how many of them did it at all. A split has a row for each of its values, which opens
- * its days. For who came back in each of them, see RetentionCohort.
- * `spec` is the one the answer was asked with. The box around it has to be a `@container`: one of its own would cut the
- * picture that Share saves, in the browsers of two years ago.
+ * What people have done since their first event, per person or in total. For who came back, see RetentionCohort.
+ * `spec` is the one the answer was asked with. The box around it has to be a `@container`: one in here would cut off
+ * the exported picture in Safari before 18.4.
  */
 export const RetentionTotals = ({
   result,
@@ -340,7 +343,7 @@ export const RetentionTotals = ({
   onCurrency,
 }: {
   result: RetentionResult
-  spec: InsightQuerySpec | undefined
+  spec: InsightQuerySpec
   granularity: Granularity
   timeZone: string
   // In a tile, where the lines that are always true stay out.
@@ -353,20 +356,20 @@ export const RetentionTotals = ({
 
   const { overall, series, currencyCodes } = result
   const words = WORDS[granularity] ?? BY_DAY
-  const properties = spec?.breakdowns.map(({ property }) => property) ?? []
+  const properties = spec.breakdowns.map(({ property }) => property)
   const split = properties.length > 0
-  const [firstEvent, secondEvent] = spec?.events ?? []
+  const [firstEvent, secondEvent] = spec.events
   const measure = secondEvent?.aggregation || TOTAL
   const retentionMeasure = totalsMeasure(spec)
   const inTotal = retentionMeasure === RetentionMeasure.TOTAL
   const added = secondEvent?.aggregationProperty ?? ''
   const isMoney = measure === SUM && holdsMoney(added)
   const currency = isMoney && currencyCodes.length === 1 ? currencyCodes[0] : undefined
-  // Said of a name that tells nothing too: yen and dollars added up without a word would be the worse mistake.
+  // Also where the name doesn't say: yen and dollars added up without a word would be the worse mistake.
   const mixed = currencyCodes.length > 1 && isMoney !== false
   const skipped = Number(result.skippedEventCount)
   const remarks: string[] = []
-  // A share is of everybody by its name, and nothing is left out of a total.
+  // Not said of a share, whose name says it, nor of a total, where such people change nothing.
   if (!compact && !inTotal && measure !== UNIQUE_USERS)
     remarks.push(t`People who never did the second event count too.`)
   if (!compact && isMoney && currencyCodes.length > 0) remarks.push(t`Refunds aren't taken off.`)
@@ -377,11 +380,12 @@ export const RetentionTotals = ({
       rows.push(...dayRows(cohorts, granularity, timeZone))
       continue
     }
-    // The server doesn't promise an order of the properties.
-    const key = JSON.stringify(Object.entries(breakdown).sort())
+    // In the head's order. The server sorts them by name.
+    const values = properties.map(property => [property, breakdown[property]])
+    const key = JSON.stringify(values)
     const open = opened.includes(key)
     const theirs = Object.values(breakdown).some(value => value && value !== '$others')
-    const row = { ...totalRow(key, breakdownLabel(breakdown, ''), total), theirs, open }
+    const row = { ...totalRow(key, breakdownLabel(Object.fromEntries(values), ''), total), theirs, open }
     rows.push(row)
     if (open) rows.push(...dayRows(cohorts, granularity, timeZone, row))
   }
@@ -407,7 +411,7 @@ export const RetentionTotals = ({
   const shadeStyle = (row: Row, at: number, n: number) => {
     // In total the first row adds up those below it, so it has nothing to be compared with.
     if (inTotal && at === 0) return undefined
-    return SHADES[shadeOf(row.values[n], row.indented ? dayTop : top) - 1]
+    return heatStyle(shadeOf(row.values[n], row.indented ? dayTop : top))
   }
 
   const toggle = (key: string) =>
@@ -564,7 +568,8 @@ export const RetentionTotals = ({
             </tbody>
           </table>
           {falls || skipped > 0 || remarks.length > 0 ? (
-            <div className="sticky left-0 w-[100cqi] space-y-1 px-3 pt-3 text-xs text-muted-foreground">
+            // Less the 10px of a scrollbar down the side, or the notes alone would have the table scroll sideways.
+            <div className="sticky left-0 w-[calc(100cqi-10px)] space-y-1 px-3 pt-3 text-xs text-muted-foreground">
               {falls ? <p>{i18n._(words.fall)}</p> : null}
               {skipped > 0 ? (
                 <p>
@@ -574,7 +579,7 @@ export const RetentionTotals = ({
                   })}
                 </p>
               ) : null}
-              {remarks.length > 0 ? <p>{remarks.join(' ')}</p> : null}
+              {remarks.length > 0 ? <p>{remarks.join(sentenceGap())}</p> : null}
             </div>
           ) : null}
         </div>

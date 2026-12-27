@@ -31,6 +31,7 @@ import {
   EventQuerySchema,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
   TopKQuery_Dimension,
   TopKQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -108,11 +109,12 @@ const positionFor = (w: number, h: number) => create(GridPositionSchema, { x: 0,
 
 type SeedEvent = { kind: string; aggregation?: AggregationType; aggregationProperty?: string }
 
-const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => ({
+const insightContent = (insightType: InsightType, events: SeedEvent[] = [], retentionMeasure?: RetentionMeasure) => ({
   case: 'insight' as const,
   value: create(InsightTileContentSchema, {
     spec: create(InsightQuerySpecSchema, {
       insightType,
+      retentionMeasure,
       events: events.map(({ kind, aggregation, aggregationProperty }) =>
         create(EventQuerySchema, {
           event: create(EventFilterSchema, { kind }),
@@ -260,7 +262,7 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
         displayName: t`Lifetime value (LTV)`,
-        content: insightContent(InsightType.RETENTION, lifetimeValueEvents(bindings)),
+        content: insightContent(InsightType.RETENTION, lifetimeValueEvents(bindings), RetentionMeasure.PER_PERSON),
         viewMode: DashboardTileViewMode.TABLE,
         position: positionFor(36, 18),
       }),

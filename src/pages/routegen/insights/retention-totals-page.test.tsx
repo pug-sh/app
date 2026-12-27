@@ -3,7 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type GetFilterSchemaResponse,
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
@@ -51,7 +56,7 @@ const Insights = (await import('./index.page')).default
 const { filterSchemaAtom } = await import('../events/filter-schema.atoms')
 
 const { RETENTION, TRENDS } = InsightType
-const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+const { TOTAL, UNIQUE_USERS, SUM, AVG } = AggregationType
 const { UNSPECIFIED, PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
 const { STRING, FLOAT } = PropertyValueType
 
@@ -60,6 +65,8 @@ const PURCHASE = { kind: 'purchase', filters: [] }
 // As a trend has it, and as a retention adds it up.
 const SUMMED = { ...PURCHASE, aggregation: SUM, aggregationProperty: 'amount' }
 const AMOUNT = { ...SUMMED, retentionMeasure: PER_PERSON }
+const VISIT = { kind: 'page_view', filters: [] }
+const ORDER = { ...SUMMED, kind: 'order', aggregationProperty: 'total' }
 const NO_EVENTS = [
   { kind: '', filters: [] },
   { kind: '', filters: [], retentionMeasure: PER_PERSON },
@@ -198,6 +205,28 @@ describe('the form of a retention that adds up', () => {
     expect(new URLSearchParams(window.location.search).get('ef')).toContain(`"retentionMeasure":${IN_TOTAL}`)
   })
 
+  it('sums in total, as it does per person', async () => {
+    open([SIGN_UP, AMOUNT])
+    await asked(1)
+    await measureTo('Sum')
+    await asked(2)
+    const events = [{}, { aggregation: SUM, aggregationProperty: 'amount' }]
+    expect(lastSpec()).toMatchObject({ events, retentionMeasure: IN_TOTAL })
+    expect(inRow('Then').getByText('Sum')).toBeTruthy()
+  })
+
+  // An assistant can save such an event.
+  it('asks for one that is only a filter', async () => {
+    const { CUSTOM: source } = PropertySource
+    const filters = [{ kind: 'single', property: 'plan', source, operator: FilterOperator.EQUALS, value: 'pro' }]
+    open([{ kind: '', filters }, AMOUNT])
+    await asked(1)
+    expect(lastSpec().events).toMatchObject([
+      { event: { kind: '', filters: [{ property: 'plan', value: 'pro' }] } },
+      { event: { kind: 'purchase' } },
+    ])
+  })
+
   it('waits for the property of a sum', async () => {
     open([SIGN_UP, { ...AMOUNT, aggregationProperty: '' }])
     expect(screen.getByText('Pick the property to add up')).toBeTruthy()
@@ -257,13 +286,24 @@ describe('the form of a retention that adds up', () => {
     expect(warning).not.toHaveBeenCalled()
   })
 
-  it('takes the same event twice, to follow people from their first one', async () => {
-    open([PURCHASE, AMOUNT])
+  // Retention adds an average up, and Trends has it again after.
+  it('leaves the measure of a trend as it was', async () => {
+    open([SIGN_UP, AMOUNT])
     await asked(1)
-    expect(lastSpec().events).toMatchObject([
-      { event: { kind: 'purchase' }, aggregation: TOTAL },
-      { event: { kind: 'purchase' }, aggregation: SUM },
-    ])
+    await switchTo('Trends')
+    await asked(2)
+    fireEvent.click(inRow('B').getByText('measure'))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Average' })))
+    await asked(3)
+
+    await switchTo('Retention')
+    await asked(4)
+    expect(lastSpec()).toMatchObject({ retentionMeasure: PER_PERSON, events: [{}, { aggregation: SUM }] })
+    expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
+
+    await switchTo('Trends')
+    await asked(5)
+    expect(lastSpec().events[1]).toMatchObject({ aggregation: AVG, aggregationProperty: 'amount' })
   })
 
   it('leaves no row without an event to another chart, and says nothing of it', async () => {
@@ -280,6 +320,8 @@ describe('the form of a retention that adds up', () => {
 
   it('says who starts when, and for how long the second event counts', async () => {
     open([SIGN_UP, AMOUNT])
+    // In place of the letters, and of what they stand for.
+    for (const text of ['A', 'B', /^Retention supports up to 2 events/]) expect(screen.queryByText(text)).toBeNull()
     const until = (limit: string) =>
       `People start when they do the first event in the time range, even if it isn't their first time. The second event counts up to now, at most ${limit} after the start.`
     expect(screen.getByText(until('90 days'))).toBeTruthy()
@@ -346,6 +388,7 @@ describe('a retention that says who came back', () => {
     await asked(2)
     expect(lastSpec()).toMatchObject(CAME_BACK)
     expect(inRow('B').getByText('Came back')).toBeTruthy()
+    expect(inRow('B').queryByText('sum of')).toBeNull()
     page.unmount()
 
     open([SIGN_UP, SUMMED])
@@ -367,18 +410,20 @@ describe('a retention that says who came back', () => {
 
 describe('Lifetime value (LTV) in the list of charts', () => {
   const LTV = 'Lifetime value (LTV)'
-  const project = async (...names: string[]) => {
-    const schema = create(GetFilterSchemaResponseSchema, {
+  const schemaOf = (names: string[]) =>
+    create(GetFilterSchemaResponseSchema, {
       events: names.map(name => ({ name })),
       customPropertyKeys: PROPERTIES.purchase,
     })
+  const project = async (names: string[], rows: object[] = [], insightType = TRENDS) => {
+    const schema = schemaOf(names)
     getFilterSchema.mockImplementation(async () => schema)
-    open([], TRENDS)
+    open(rows, insightType)
     await waitFor(() => expect(getDefaultStore().get(filterSchemaAtom)).toBe(schema))
   }
 
   it('fills in both events, for a chart like any other', async () => {
-    await project('page_view', 'signup', 'purchase')
+    await project(['page_view', 'signup', 'purchase'])
     await switchTo(LTV)
     await asked(1)
     expect(lastSpec()).toMatchObject({
@@ -394,8 +439,37 @@ describe('Lifetime value (LTV) in the list of charts', () => {
     expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
   })
 
+  it.each<[string, InsightType, object[], string, string, string]>([
+    ['a trend with a sum', TRENDS, [VISIT, ORDER], 'signup', 'order', 'total'],
+    ['a funnel that was one', InsightType.FUNNEL, [VISIT, ORDER], 'signup', 'order', 'total'],
+    ['who came back', RETENTION, [VISIT, SIGN_UP], 'page_view', 'purchase', 'amount'],
+    ['a sum without a first event', RETENTION, [{ kind: '', filters: [] }, AMOUNT], 'signup', 'purchase', 'amount'],
+  ])('keeps what is in its place in %s', async (_, insightType, rows, start, payment, aggregationProperty) => {
+    await project(['page_view', 'signup', 'purchase', 'order'], rows, insightType)
+    await switchTo(LTV)
+    await waitFor(() => expect(lastSpec()).toMatchObject({ insightType: RETENTION, retentionMeasure: PER_PERSON }))
+    const events = [{ event: { kind: start } }, { event: { kind: payment }, aggregationProperty }]
+    expect(lastSpec()).toMatchObject({ events })
+  })
+
+  // Pressed sooner, it would leave both rows empty.
+  it('waits for the events of the project', async () => {
+    let land = (_: GetFilterSchemaResponse) => {}
+    getFilterSchema.mockImplementation(() => new Promise(resolve => (land = resolve)))
+    getDefaultStore().set(filterSchemaAtom, null)
+    open([], TRENDS)
+    fireEvent.click(screen.getByText('insight'))
+    const option = () => screen.getByRole('button', { name: LTV })
+    expect(option().getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(option())
+    expect(screen.queryByText('Then')).toBeNull()
+
+    await act(async () => land(schemaOf(['signup', 'purchase'])))
+    expect(option().getAttribute('aria-disabled')).toBe('false')
+  })
+
   it('has the sum chosen where the payment has no known name', async () => {
-    await project('signup', 'order_paid')
+    await project(['signup', 'order_paid'])
     await switchTo(LTV)
     expect(inRow('First').getByText('signup')).toBeTruthy()
     expect(screen.getByText(START)).toBeTruthy()
@@ -440,6 +514,18 @@ describe('the answer of a retention that adds up', () => {
     ])
     expect(inRow('Then').getByText('currency')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Only EUR' })).toBeNull())
+  })
+
+  // The table stays until the next answer, and who came back has no currency to choose.
+  it('offers no currency once the form asks who came back', async () => {
+    query.mockImplementationOnce(async () => answer({ currencyCodes: ['EUR', 'USD'] }))
+    open([SIGN_UP, AMOUNT])
+    expect(await screen.findByRole('button', { name: 'Only EUR' })).toBeTruthy()
+
+    query.mockReturnValue(new Promise(() => {}))
+    await measureTo('Came back')
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Only EUR' })).toBeNull()
   })
 
   it('says so when nobody did the first event', async () => {

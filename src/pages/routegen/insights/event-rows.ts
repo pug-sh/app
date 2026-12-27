@@ -15,7 +15,7 @@ const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]
 export const rowsMeasure = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   addedRow(insightType, entries)?.retentionMeasure
 
-// What a measure of trends comes to when it is added up. The rest are Retention's own.
+// The nearest measure Retention has for one of Trends that it lacks.
 const ADDED_UP: Partial<Record<AggregationType, AggregationType>> = {
   [PER_USER_AVG]: TOTAL,
   [AVG]: SUM,
@@ -23,36 +23,28 @@ const ADDED_UP: Partial<Record<AggregationType, AggregationType>> = {
   [MAX]: SUM,
 }
 
-// The one that is added up follows the other, whichever place another chart gave it.
-const totalsRows = (entries: EventFilterEntry[], added: EventFilterEntry) => {
-  const aggregation = ADDED_UP[added.aggregation ?? TOTAL]
-  const first = entries.find(entry => entry !== added) ?? createEntry('')
-  return [first, aggregation === undefined ? added : { ...added, aggregation }]
-}
-
 /**
- * What a row asks of its events. Trends takes any measure, and Retention those it adds up. Every other chart counts,
- * whatever the row held before.
+ * What a row asks of its events. Trends takes any measure, and Retention those it adds up. Every other chart counts.
+ * The row keeps the measure it has, for the chart it was picked on.
  */
 export const rowMeasure = (
   insightType: InsightType,
-  { aggregation = TOTAL, aggregationProperty = '', retentionMeasure }: EventFilterEntry,
+  { aggregation: picked = TOTAL, aggregationProperty = '', retentionMeasure }: EventFilterEntry,
 ) => {
-  if (insightType !== InsightType.TRENDS && !(insightType === InsightType.RETENTION && retentionMeasure)) {
-    return { aggregation: TOTAL, aggregationProperty: '' }
-  }
+  let aggregation: AggregationType = TOTAL
+  if (insightType === InsightType.TRENDS) aggregation = picked
+  if (insightType === InsightType.RETENTION && retentionMeasure) aggregation = ADDED_UP[picked] ?? picked
   return { aggregation, aggregationProperty: NUMERIC_AGGREGATIONS.has(aggregation) ? aggregationProperty : '' }
 }
 
 /**
- * The form's rows for a kind of chart. A retention that adds up always has its two, whose event may still be missing.
- * Every other chart loses the rows without one, and those it doesn't take. Rows that fit come back as the same array, so
- * writing them back ends.
+ * The form's rows for a kind of chart. A retention that adds up has its two, the one it adds up last, even without an
+ * event. The same array comes back when nothing changes, so writing it back ends.
  */
 export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[]) => {
   const added = addedRow(insightType, entries)
   const rows = added
-    ? totalsRows(entries, added)
+    ? [entries.find(entry => entry !== added) ?? createEntry(''), added]
     : entries.filter(({ kind, filters }) => kind || filters.length > 0).slice(0, eventEntryCap(insightType))
   return rows.length === entries.length && rows.every((row, i) => row === entries[i]) ? entries : rows
 }
@@ -63,30 +55,27 @@ export const measuredAs = ([first, second]: EventFilterEntry[], { aggregation, r
   return rowsFor(InsightType.RETENTION, [first, { ...second, aggregation, aggregationProperty, retentionMeasure }])
 }
 
-/** The rows of a retention that adds up, from its events. A draft can lack one: a lone count is the first. */
-export const totalsEntries = (retentionMeasure: RetentionMeasure, entries: EventFilterEntry[]) => {
-  const isSecond = entries.length === 1 && (entries[0].aggregation || TOTAL) !== TOTAL
-  const [first, second] = isSecond ? [undefined, entries[0]] : entries
-  return [first ?? createEntry(''), { ...(second ?? createEntry('')), retentionMeasure }]
-}
+/** The two rows of a saved retention that adds up. */
+export const totalsEntries = (
+  retentionMeasure: RetentionMeasure,
+  [first = createEntry(''), second = createEntry('')]: EventFilterEntry[],
+) => [first, { ...second, retentionMeasure }]
 
 /**
- * The rows of a lifetime value, from the events a project sends. What a form already has in its place stays: a row that
- * adds up a number, and the first event of a retention. Its second one does too where no payment has a known name.
+ * The rows of a lifetime value, from the events a project sends. What the form has in its place stays: a row that
+ * measures a number, an event's filters, and the first event of a retention, or both where no payment has a known name.
  */
-export const lifetimeValueRows = (
-  insightType: InsightType,
-  entries: EventFilterEntry[],
-  events: readonly EventNameMeta[],
-) => {
-  const [start, payment] = lifetimeValueEvents(pickBindings([...events]))
-  const [first, second] = insightType === InsightType.RETENTION ? entries : []
-  const added = second ?? entries.slice(1).find(measuresNumber) ?? entries.find(measuresNumber)
+export const lifetimeValueRows = (insightType: InsightType, entries: EventFilterEntry[], events: EventNameMeta[]) => {
+  const [start, payment] = lifetimeValueEvents(pickBindings(events))
+  const isRetention = insightType === InsightType.RETENTION
+  const [first, second] = isRetention ? entries : []
+  const added = isRetention ? second : (entries.slice(1).find(measuresNumber) ?? entries.find(measuresNumber))
   const keepsAdded = added?.kind && ((measuresNumber(added) && added.aggregationProperty) || !payment.kind)
+  const filtersOf = (event: string) => entries.findLast(({ kind }) => event && kind === event)?.filters
   return [
-    first?.kind ? first : createEntry(start.kind),
+    first?.kind ? first : createEntry(start.kind, { filters: filtersOf(start.kind) }),
     {
-      ...(keepsAdded ? added : createEntry(payment.kind, payment)),
+      ...(keepsAdded ? added : createEntry(payment.kind, { ...payment, filters: filtersOf(payment.kind) })),
       aggregation: SUM,
       retentionMeasure: RetentionMeasure.PER_PERSON,
     },

@@ -38,11 +38,7 @@ const COLUMNS: Partial<Record<Granularity, number[]>> = {
 export const totalsColumns = (granularity: Granularity, count: number) =>
   (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
 
-/**
- * How much room each column needs beside the names to be printed: paper has no scrollbar, so a column needs its own and that
- * of the columns that say more. `widths` has what each of them takes. Without the last one, which always stays: it counts
- * all that came before it.
- */
+/** The room each column but the last needs on paper: its own, and that of those that say more. The last one stays. */
 export const roomNeeded = (granularity: Granularity, widths: ReadonlyMap<number, number>) => {
   const last = Math.max(...widths.keys())
   const needed = new Map<number, number>()
@@ -90,20 +86,16 @@ const MONEY = /^(amount|price|revenue|total|subtotal|value|tax|shipping|discount
 const NO_MONEY = /^(quantity|qty|count|number|item|unit|percent|percentage|rate|index)(s|es)?$/
 
 /**
- * Whether a property holds money, by the last word of its name. `undefined` where that doesn't say. The answer's
- * currency can't tell: it is the event's, and a purchase in dollars has a quantity too.
+ * Whether a property holds money, by the last word of its name, or the one before "per". `undefined` where that doesn't
+ * say. The answer's currency can't tell: it is the event's, and a purchase in dollars has a quantity too.
  */
 export const holdsMoney = (property: string) => {
-  const last =
-    property
-      .match(/[A-Z]?[a-z]+|[A-Z]+/g)
-      ?.at(-1)
-      ?.toLowerCase() ?? ''
-  if (MONEY.test(last)) return true
-  return NO_MONEY.test(last) ? false : undefined
+  const words = property.match(/[A-Z]?[a-z]+|[A-Z]+/g)?.map(word => word.toLowerCase()) ?? []
+  const per = words.indexOf('per')
+  const named = words.at(per > 0 ? per - 1 : -1) ?? ''
+  if (MONEY.test(named)) return true
+  return NO_MONEY.test(named) ? false : undefined
 }
-
-const SHADES = 7
 
 const middle = (ascending: number[]) => {
   const half = ascending.length / 2
@@ -111,9 +103,8 @@ const middle = (ascending: number[]) => {
 }
 
 /**
- * The value that takes the darkest shade: the highest, or three times the middle row's highest where that is less. A
- * sum has no top, so one large order would otherwise leave every other row in the palest. Rows that brought nothing
- * don't count for the middle.
+ * The value for the darkest shade: the highest, or three times the middle row's where that is less, so that one large
+ * order doesn't leave every other row pale.
  */
 export const shadeTop = (rows: number[][]) => {
   const best = rows.map(row => Math.max(...row)).filter(value => value > 0)
@@ -125,10 +116,10 @@ export const shadeTop = (rows: number[][]) => {
 /** The step of the theme's heat ramp for a value, from 1 to 7. */
 export const shadeOf = (value: number, top: number) => {
   if (top <= 0 || value <= 0) return 1
-  return 1 + Math.min(SHADES - 1, Math.floor((value / top) * SHADES))
+  return Math.min(7, 1 + Math.floor((value / top) * 7))
 }
 
-// What adding up leaves over isn't a fall: 9.99 spent by each of three people comes to 9.990000000000002 a person.
+// What adding up leaves over isn't a fall: 0.1 spent by each of three people comes to 0.10000000000000002 a person.
 const NOISE = 1e-9
 
 /** Whether a total is lower somewhere than in the column before it. */

@@ -9,13 +9,13 @@ import { cn } from '@/lib/utils'
 const IncludeCookielessToggle = ({
   includeCookieless,
   personBased,
-  addsUp = false,
+  addsUp,
   onChange,
   className,
 }: {
   includeCookieless: boolean
   personBased: boolean
-  addsUp?: boolean
+  addsUp: boolean
   onChange: (includeCookieless: boolean) => void
   className?: string
 }) => {

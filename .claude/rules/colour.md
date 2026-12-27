@@ -6,7 +6,7 @@ paths:
   - "src/theme/presets/**"
   - "src/index.css"
   - "src/pages/routegen/insights/{helpers,content,formula-series}*"
-  - "src/pages/routegen/insights/charts/{top-k-list,retention-cohort,funnel-chart,sankey-chart}*"
+  - "src/pages/routegen/insights/charts/{top-k-list,retention-cohort,retention-totals,funnel-chart,sankey-chart}*"
   - "src/pages/routegen/overview/traffic-ranked-list*"
   - "src/pages/routegen/dashboards/insight-tile-view*"
 ---
@@ -21,7 +21,7 @@ The groups and anchors are in `src/theme/data-palette.ts`. `src/lib/event-colors
 - **A breakdown's splits are coloured by index**: `getIndexedColor(i)`. A value means nothing by its name: every `page_view` by `$os` came out blue, and bare values collide in the fallback. `$others` takes `OTHERS_SERIES_COLOR`, never a palette slot.
 - **Two rows of one kind are told apart by index too** (`eventRowColors`, `trendSeriesColor`), at the event's index among those sent. Read an answer against the spec that asked for it, or a reordered row claims another's colour. A funnel's steps keep their kind's colour.
 - **A ranked list draws each row as its bar**: a faint fill behind the label in `getIndexedColor(i)`, scaled to the largest ranked row. The Overview's Events list does too, since related events share a hue that a faint fill flattens into one tone. Thin bars under the labels were tried and undone.
-- The retention heatmap is one hue, the primary's, by intensity. More hues would read as categories.
+- Both retention tables are one hue, the primary's, by intensity. More hues would read as categories.
 - Text in a series colour goes through `seriesInk`. A theme's `data.bright` colours are for shapes only.
 - A component that memoizes colours keys on `themeRevisionAtom`.
 - Any data drawn with alpha takes `--chart-1`, as the map does (`dataHue` in `lib/maplibre.ts`), not `--primary`: that is a fill kept deep for white text, and washed over a dark ground it is mud.

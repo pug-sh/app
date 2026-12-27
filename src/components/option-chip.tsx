@@ -17,7 +17,7 @@ export const OptionChip = <T extends string | number>({
 }: {
   label: string
   icon?: LucideIcon
-  // One set in is a shortcut that belongs to the option above it.
+  // An indented one is a shortcut that belongs to the option above it.
   options: readonly { label: string; value: T; indented?: boolean }[]
   value: T
   onChange: (v: T) => void

@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  InsightQuerySpecSchema,
+  InsightType,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
 import { buildTemplateContext, TILE_TEMPLATES } from './templates'
 
@@ -28,6 +33,7 @@ describe('the lifetime value tile', () => {
     if (!spec) throw new Error('no chart')
     expect(spec).toMatchObject({
       insightType: InsightType.RETENTION,
+      retentionMeasure: RetentionMeasure.PER_PERSON,
       events: [
         { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
         { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },

@@ -39,8 +39,7 @@ export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?:
 
 const { PER_PERSON, TOTAL } = RetentionMeasure
 
-// What Retention makes of its second event: who came back to it in each bucket, or what it adds up to since people
-// started, per person and in total. The server takes no other there.
+// What Retention can say of its second event. Where it adds one up, the server takes no other aggregation.
 const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor })[] = [
   { label: msg`Came back`, aggregation: AggregationType.TOTAL },
   { label: msg`Sum per person`, aggregation: AggregationType.SUM, retentionMeasure: PER_PERSON },

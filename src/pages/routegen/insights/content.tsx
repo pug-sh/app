@@ -204,7 +204,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList: RetentionSeries[]
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
-  // The range the answer covers, whose end a retention table's columns run to.
+  // The range the answer covers, whose end the columns of who came back run to.
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
   // What keeps a retention from being added up (see totalsMissing).
@@ -344,7 +344,6 @@ export const InsightsContent = memo(function InsightsContent({
     </div>
   )
 
-  // Why a chart can't be asked or drawn, in the place of the chart.
   const renderReason = (reason: string) => (
     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
       <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
@@ -378,7 +377,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
-    if (addsUp) return t`Nobody did the first event in this period`
+    if (addsUp && !emptyQualifier) return t`Nobody did the first event in this period`
     if (emptyQualifier === 'both') {
       return showUserFlow
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
@@ -605,13 +604,13 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  const renderRetentionTotals = () => {
+  const renderRetentionTotals = (spec: InsightQuerySpec) => {
     // A server from before retention could add up says who came back.
     if (!retentionResult?.overall) return renderReason(t`This server doesn't support this kind of chart yet`)
     return (
       <RetentionTotals
         result={retentionResult}
-        spec={resultSpec}
+        spec={spec}
         granularity={granularity}
         timeZone={timeZone}
         compact={compact}
@@ -623,7 +622,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderRetentionContent = () => {
     if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
     if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
-    if (addsUp) return renderRetentionTotals()
+    if (resultSpec && addsUp) return renderRetentionTotals(resultSpec)
     if (breakdowns.length > 0) {
       const splits = (
         <div className="space-y-6 mt-2">

@@ -123,8 +123,8 @@ export const InsightTileView = ({
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
   fillRange?: TimeRange
-  // The range the answer covers. An average counts its empty buckets, which the axis can leave out, and a retention
-  // table's columns run to its end.
+  // The range the answer covers. An average counts its empty buckets, which the axis can leave out, and the columns of
+  // who came back run to its end.
   coveredRange?: TimeRange
 }) => {
   const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)

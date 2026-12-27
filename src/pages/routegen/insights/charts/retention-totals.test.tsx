@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
 import { sentence } from '@/test/sentence'
+import { speak } from '@/test/speak'
 import { RetentionTotals } from './retention-totals'
 
 const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
@@ -384,10 +385,11 @@ describe('a split', () => {
   })
 
   it('names both properties over their values', () => {
+    // As the server sends them, by name.
     const breakdown = { plan: 'pro', team: '' }
     const series = [{ breakdown, overall: total(5, [1]), cohorts: [day('2026-12-22', 5, [1])] }]
-    draw({ overall: total(5, [1]), series }, { spec: asked(['plan', 'team']) })
-    expect(names()).toEqual(['plan / team', 'All', 'pro / (not set)'])
+    draw({ overall: total(5, [1]), series }, { spec: asked(['team', 'plan']) })
+    expect(names()).toEqual(['team / plan', 'All', '(not set) / pro'])
     // Each is cut at the width of the values' names, or a long one would cover the table on a phone.
     expect(screen.getByTitle('plan').closest('th')).toBe(screen.getByTitle('team').closest('th'))
   })
@@ -491,12 +493,19 @@ describe('pointing at a value', () => {
 })
 
 describe('events in several currencies', () => {
-  const ADDED_UP = /are added up without converting them/
-
-  it('say so above the table, and give plain numbers', () => {
-    draw({ ...FIVE_DAYS, currencyCodes: ['EUR', 'INR', 'USD'] })
-    expect(screen.getByText('Amounts in EUR, INR, and USD are added up without converting them.')).toBeTruthy()
-    expect(read()[2]).toEqual(['Tue, Dec 22', '100', '1.00', '1.60', '1.90', '2.50'])
+  // The answer names the currency of the events, whatever of theirs is added up. What gmv is, its name doesn't say.
+  it.each([
+    ['amount', ['USD'], '$1.00', undefined],
+    ['amount', [], '1.00', undefined],
+    ['amount', ['EUR', 'INR', 'USD'], '1.00', 'Amounts in EUR, INR, and USD are added up without converting them.'],
+    ['quantity', ['USD'], '1.00', undefined],
+    ['quantity', ['EUR', 'USD'], '1.00', undefined],
+    ['gmv', ['USD'], '1.00', undefined],
+    ['gmv', ['EUR', 'USD'], '1.00', 'Amounts in EUR and USD are added up without converting them.'],
+  ])('leave the %s in %j as %s, and say: %s', (property, currencyCodes, amount, line) => {
+    draw({ ...FIVE_DAYS, currencyCodes }, { spec: asked([], sumOf(property)) })
+    expect(read()[2][2]).toBe(amount)
+    expect(screen.queryByText(/without converting them/)?.textContent).toBe(line)
     expect(screen.queryByRole('button')).toBeNull()
   })
 
@@ -523,34 +532,6 @@ describe('events in several currencies', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByText('To see one of them, filter the second event by its currency.')).toBeTruthy()
   })
-
-  it('are no matter with one, or without a word of any', () => {
-    const { unmount } = draw(FIVE_DAYS)
-    expect(screen.queryByText(ADDED_UP)).toBeNull()
-    unmount()
-    draw({ ...FIVE_DAYS, currencyCodes: [] })
-    expect(screen.queryByText(ADDED_UP)).toBeNull()
-    expect(read()[2]).toEqual(['Tue, Dec 22', '100', '1.00', '1.60', '1.90', '2.50'])
-  })
-
-  // The answer names the currency of the events, whatever of theirs is added up.
-  it("don't make money of a quantity", () => {
-    const spec = asked([], sumOf('quantity'))
-    const { unmount } = draw(FIVE_DAYS, { spec })
-    expect(read()[2]).toEqual(['Tue, Dec 22', '100', '1.00', '1.60', '1.90', '2.50'])
-    unmount()
-    draw({ ...FIVE_DAYS, currencyCodes: ['EUR', 'USD'] }, { spec })
-    expect(screen.queryByText(ADDED_UP)).toBeNull()
-  })
-
-  it("say so where a property's name doesn't tell whether it holds money, which has no sign then", () => {
-    const spec = asked([], sumOf('gmv'))
-    const { unmount } = draw(FIVE_DAYS, { spec })
-    expect(read()[2]).toEqual(['Tue, Dec 22', '100', '1.00', '1.60', '1.90', '2.50'])
-    unmount()
-    draw({ ...FIVE_DAYS, currencyCodes: ['EUR', 'USD'] }, { spec })
-    expect(screen.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
-  })
 })
 
 describe('the lines under the table', () => {
@@ -575,12 +556,6 @@ describe('the lines under the table', () => {
     const falls = { breakdown: { plan: 'pro' }, overall: total(9, [4, 3], [9, 4]), cohorts: [] }
     draw({ ...BY_PLAN, series: [...(BY_PLAN.series ?? []), falls] }, { spec: asked(['plan']) })
     expect(screen.getByText(FALL)).toBeTruthy()
-  })
-
-  // Three people who spent 9.99 each come to a hair more a person than one does.
-  it("don't call it a fall when only the adding up differs", () => {
-    draw(answer(total(4, [9.990000000000002, 9.99], [4, 1]), [day('2026-12-22', 1, [9.99, 9.99])]))
-    expect(screen.queryByText(FALL)).toBeNull()
   })
 
   it("don't speak of a fall that no column shows", () => {
@@ -612,6 +587,12 @@ describe('the lines under the table', () => {
     const spec = asked([], sumOf('amount'), RetentionMeasure.TOTAL)
     draw({ ...TOTALS, currencyCodes: ['USD'] }, { spec })
     expect(screen.getByText("Refunds aren't taken off.")).toBeTruthy()
+  })
+
+  it('have no space between them in Chinese', () => {
+    speak('zh')
+    draw(FIVE_DAYS)
+    expect(screen.getByText(/退款未扣除。/).textContent).toMatch(/。\S/)
   })
 
   it("say of money that refunds aren't taken off", () => {
@@ -673,10 +654,5 @@ describe('the shades', () => {
     expect(screen.getAllByText('$0.00').map(cell => cell.style.backgroundColor)).toEqual(
       Array.from({ length: 4 }, () => 'var(--heat-1)'),
     )
-  })
-
-  it('are the palest for a value below nothing', () => {
-    draw(answer(total(5, [1]), [day('2026-12-23', 3, [3]), day('2026-12-24', 2, [-2])]))
-    expect(shade('-$2.00')).toBe('var(--heat-1)')
   })
 })

@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { BarChart3, CircleHelp, Clock, Loader2, TrendingUp } from 'lucide-react'
+import { BarChart3, Clock, Loader2, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
@@ -31,7 +31,6 @@ import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import { ShareChartButton } from '@/components/share-chart-button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useDebouncedQuery } from '@/hooks/use-debounced-query'
@@ -52,6 +51,7 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
@@ -103,7 +103,7 @@ import {
 import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { onlyCurrency, totalsMeasure, totalsMissing, totalsRowNames } from './retention-totals'
-import { RetentionTotalsHint } from './retention-totals-hint'
+import { RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
 import { buildUserFlowQuery, isUserFlowConfigValid, userFlowIncompleteReason, userFlowNodeProperty } from './user-flow'
@@ -191,9 +191,6 @@ const Insights = () => {
     if (!isUserFlow) return eventFilters.entries.map(e => e.kind)
     return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
   }
-  // They narrow the property schema too, but for the second event of a retention that adds it up: its filters and
-  // breakdown choose people by the first.
-  const schemaEventKinds = () => (addsUp ? chartEventKinds().slice(0, 1) : chartEventKinds())
 
   // Keep range and granularity backend-valid: cap a range too wide for any granularity to the
   // supported max, then bump a too-fine granularity (e.g. Hour over 30 days) to the finest that
@@ -215,7 +212,7 @@ const Insights = () => {
     const rows = rowsFor(insightType, entries)
     if (rows === entries) return
     resetFilters(rows)
-    // A row without an event goes without a word.
+    // Only a row that had an event is worth a notice.
     const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(insightType)
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
@@ -228,7 +225,8 @@ const Insights = () => {
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
-    selectedEventKinds: schemaEventKinds(),
+    // The filters and the breakdown of a retention that adds up choose people by its first event.
+    selectedEventKinds: addsUp ? chartEventKinds().slice(0, 1) : chartEventKinds(),
   })
 
   useEffect(() => {
@@ -247,11 +245,11 @@ const Insights = () => {
   const maxEvents = eventEntryCap(insightType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
-  // A retention that adds up keeps its two rows when the URL is reopened, whichever has yet to get its event.
-  const linkedEntries = addsUp ? eventFilters.entries : validEntries
+  // A retention that adds up keeps its two rows, whichever has yet to get its event.
+  const sentEntries = addsUp ? eventFilters.entries : validEntries
 
   useEffect(() => {
-    writeFilterQueryParams(linkedEntries, propFilters, {
+    writeFilterQueryParams(sentEntries, propFilters, {
       insightType,
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
@@ -264,7 +262,7 @@ const Insights = () => {
     })
     writeIncludeBotsParam(includeBots)
   }, [
-    linkedEntries,
+    sentEntries,
     formulas.formulas,
     isTrends,
     propFilters,
@@ -333,7 +331,7 @@ const Insights = () => {
         insightType,
         events: isUserFlow
           ? []
-          : validEntries.map(entry => ({
+          : sentEntries.map(entry => ({
               event: {
                 kind: entry.kind,
                 filters: toProtoFilters(entry.filters),
@@ -360,6 +358,7 @@ const Insights = () => {
     topK,
     map,
     validEntries,
+    sentEntries,
     retentionMeasure,
     userFlowConfig,
     breakdowns,
@@ -586,7 +585,7 @@ const Insights = () => {
           setAggregation={eventFilters.setAggregation}
           setAggregationProperty={eventFilters.setAggregationProperty}
         />
-        {hasFormulas ? (
+        {hasFormulas && isTrends ? (
           <RowVisibilityToggle
             hidden={entry.hidden === true}
             onChange={hidden => eventFilters.setHidden(entry.id, hidden)}
@@ -610,7 +609,7 @@ const Insights = () => {
   const tileSpec = () =>
     buildInsightSpec({
       insightType,
-      validEntries,
+      entries: eventFilters.entries,
       formulas: formulas.formulas,
       propFilters,
       breakdowns,
@@ -619,7 +618,6 @@ const Insights = () => {
       map,
       includeCookieless,
       includeBots,
-      retentionMeasure,
       breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
       conversionWindow: undefined,
       savedGroups: undefined,
@@ -668,7 +666,11 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <InsightTypeChip value={insightType} onChange={setInsightType} onLifetimeValue={fillInLifetimeValue} />
+          <InsightTypeChip
+            value={insightType}
+            onChange={setInsightType}
+            onLifetimeValue={schema || schemaError ? fillInLifetimeValue : undefined}
+          />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
@@ -733,43 +735,32 @@ const Insights = () => {
                 addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
               {isRetention && !addsUp && (
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Tooltip>
-                    <TooltipTrigger className="inline-flex items-center cursor-help">
-                      <CircleHelp className="w-3.5 h-3.5" />
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                      <Trans>
-                        Use up to two events: A defines the cohort entry event, B defines the return event. If B is
-                        omitted, A is used for both cohort and return.
-                      </Trans>
-                    </TooltipContent>
-                  </Tooltip>
-                  <span>
-                    <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>{' '}
-                    <Trans>To add up what people spend or do instead, change the measure of B.</Trans>
-                  </span>
-                </div>
+                <RowsHint
+                  more={
+                    <Trans>
+                      Use up to two events: A defines the cohort entry event, B defines the return event. If B is
+                      omitted, A is used for both cohort and return.
+                    </Trans>
+                  }
+                >
+                  <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
+                  {sentenceGap()}
+                  <Trans>To add up what people spend or do instead, change the measure of B.</Trans>
+                </RowsHint>
               )}
               {addsUp && <RetentionTotalsHint granularity={granularity} />}
               {(isTopK || isMap) && (
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Tooltip>
-                    <TooltipTrigger className="inline-flex items-center cursor-help">
-                      <CircleHelp className="w-3.5 h-3.5" />
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                      {isMap
-                        ? t`Optionally scope the map to a single event (with per-event filters). Without a scope, all events participate.`
-                        : t`Optionally scope the ranking to a single event (with per-event filters). Without a scope, all events participate.`}
-                    </TooltipContent>
-                  </Tooltip>
-                  <span>
-                    {isMap
-                      ? t`Event scope is optional. Leave empty to map all events.`
-                      : t`Event scope is optional. Leave empty to rank across all events.`}
-                  </span>
-                </div>
+                <RowsHint
+                  more={
+                    isMap
+                      ? t`Optionally scope the map to a single event (with per-event filters). Without a scope, all events participate.`
+                      : t`Optionally scope the ranking to a single event (with per-event filters). Without a scope, all events participate.`
+                  }
+                >
+                  {isMap
+                    ? t`Event scope is optional. Leave empty to map all events.`
+                    : t`Event scope is optional. Leave empty to rank across all events.`}
+                </RowsHint>
               )}
             </>
           )}
@@ -875,7 +866,7 @@ const Insights = () => {
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
-                onCurrency={showCurrency}
+                onCurrency={addsUp ? showCurrency : undefined}
                 userFlowResult={userFlowResult}
                 userFlowProperty={userFlowNodeProperty(userFlowConfig)}
                 isMap={isMap}

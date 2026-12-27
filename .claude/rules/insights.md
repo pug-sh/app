@@ -14,12 +14,12 @@ paths:
 ## Aggregation
 
 - It is per event row, never global. `Sum`, `Average`, `Min` and `Max` need an `aggregationProperty`, whose picker offers only numeric properties (`INTEGER` and `FLOAT` in the schema's `valueType`). Any other aggregation clears it.
-- Funnel and retention ignore it and count totals. Summary stats follow it rather than always showing totals.
+- A funnel ignores it and counts totals, and so does a retention that says who came back. Summary stats follow it rather than always showing totals.
 
 ## Filters
 
 - Send `filter_groups` and `filter_groups_operator` in `QueryRequest` and `SegmentUsersRequest`, never the legacy top-level `filters`.
-- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only.
+- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only. Of a retention that adds up only the first event counts as selected.
 - A value can always be typed. Suggestions are optional.
 - `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
 - **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
@@ -60,10 +60,15 @@ Rolling average, running total, percent stack and target lines (`analysis.ts`) r
 
 ## Retention
 
-- **The server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
-- `retentionBuckets` lays every table of an answer out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
+- **Of who came back, the server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
+- `retentionBuckets` lays every table of who came back out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
 - A share is a percentage, also in a table where none is over 1%.
-- **Splits with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
+- **Splits of who came back with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
+- **A retention can add its second event up instead**: a sum, a count or the people, per person or in total. Ask `totalsMeasure` whether a query does, and `rowsMeasure` for a form, never the field alone.
+- **Added up, `values` go by position.** One that is missing isn't over yet, and is never a 0. A total leaves out the cohorts too young for a column, so it can fall.
+- **Its first event chooses the people.** The filters and the breakdown of the whole chart look at that one, and the second is narrowed in its own row.
+- The server follows somebody for 48 hours, 90 days, 52 weeks or 24 months, which no proto rule says. `COLUMNS` and `HINTS` (`retention-totals.ts`) copy these: change them together.
+- **Lifetime value is a shortcut that fills in the two events, never a kind of chart.** It is saved as a plain retention, so nothing can ask later whether a chart is one.
 
 ## Links out of a tile
 

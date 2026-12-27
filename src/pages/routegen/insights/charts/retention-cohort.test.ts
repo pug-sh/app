@@ -13,6 +13,6 @@ describe('the retention ramp', () => {
   })
 
   it('reads fill and ink from the theme', () => {
-    expect(heatStyle(40)).toEqual({ backgroundColor: 'var(--heat-4)', color: 'var(--heat-4-ink)' })
+    expect(heatStyle(4)).toEqual({ backgroundColor: 'var(--heat-4)', color: 'var(--heat-4-ink)' })
   })
 })

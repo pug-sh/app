@@ -104,8 +104,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTrends = insightType === InsightType.TRENDS
   const isRetention = insightType === InsightType.RETENTION
-  const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
-  const addsUp = !!retentionMeasure
+  const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
 
   // User flow narrows by its scope event, if it has one; every other insight type narrows by the
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
@@ -128,7 +127,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     () =>
       buildInsightSpec({
         insightType,
-        validEntries: eventFilters.validEntries,
+        entries: eventFilters.entries,
         formulas: formulas.formulas,
         propFilters: filterState.propFilters,
         breakdowns,
@@ -137,13 +136,12 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         map,
         includeCookieless,
         includeBots,
-        retentionMeasure,
         ...kept,
       }),
     [
       kept,
       insightType,
-      eventFilters.validEntries,
+      eventFilters.entries,
       formulas.formulas,
       filterState.propFilters,
       breakdowns,
@@ -152,7 +150,6 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
       map,
       includeCookieless,
       includeBots,
-      retentionMeasure,
     ],
   )
   const botsForced = specReadsBotOnlyData(spec)
@@ -278,7 +275,11 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label={t`Insight type`}>
-        <InsightTypeChip value={insightType} onChange={changeInsightType} onLifetimeValue={fillInLifetimeValue} />
+        <InsightTypeChip
+          value={insightType}
+          onChange={changeInsightType}
+          onLifetimeValue={schema || schemaError ? fillInLifetimeValue : undefined}
+        />
       </Section>
 
       <Section label={sectionLabel(insightType)}>

@@ -9,7 +9,7 @@ import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
-// How a server refuses a sum in Retention that is too old to add one up. A newer one says more after these words.
+// How a server too old to add a retention up refuses a sum in one. A newer server's words go on after these.
 const TOO_OLD = /only supported for trends and segmentation$/m
 
 const failureMessage = (err: unknown) => {

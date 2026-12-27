@@ -1420,10 +1420,10 @@ export type RetentionResult = Message<"shared.insights.v1.RetentionResult"> & {
   overall?: RetentionOverall | undefined;
 
   /**
-   * With SUM, the ISO 4217 codes in the currency property of events[1], sorted. They are the
-   * currencies of the events counted, also when the property added up isn't an amount of
-   * money. The values add up amounts in several currencies as they are, and those without a
-   * code too.
+   * With SUM, the three-letter codes in the currency property of events[1], sorted and in
+   * upper case: a filter on one has to spell it as the events do. They are the currencies of
+   * the events counted, also when the property added up isn't an amount of money. The values
+   * add up amounts in several currencies as they are, and those without a code too.
    *
    * @generated from field: repeated string currency_codes = 3;
    */
@@ -1904,10 +1904,10 @@ export const SessionMetricSchema: GenEnum<SessionMetric> = /*@__PURE__*/
  */
 export const InsightsService: GenService<{
   /**
-   * Query runs one product-analytics insight over the project's events, for any
-   * project-wide or over-time question. spec.insight_type chooses it: trends,
-   * segmentation, funnel, retention, user flow (Sankey), top-K, map (a metric per
-   * country, returned as top_k rows keyed by ISO alpha-2), session stats and usual range.
+   * Query runs one product-analytics insight over the project's events. spec.insight_type
+   * chooses it: trends, segmentation, funnel, retention, user flow (Sankey), top-K, map (a
+   * metric per country, returned as top_k rows keyed by ISO alpha-2), session stats and
+   * usual range.
    * Map, user flow and top-K each carry their own sub-message (spec.map / spec.user_flow
    * / spec.top_k) and take no events or breakdowns; spec.map may be empty. Session
    * insights (trends, segmentation or usual range with spec.session.metric, or session
@@ -1917,14 +1917,14 @@ export const InsightsService: GenService<{
    * answer can come from an earlier run, at computed_at.
    * A segmentation is one number over all its events, by the first one's aggregation:
    * ask for each on its own to tell them apart.
-   * Traffic tagged as a bot is excluded unless spec.include_bots is true, and that
-   * includes crawler_request events, one per crawler request a site reported.
+   * Traffic tagged as a bot and crawler_request events, one per request, are excluded
+   * unless spec.include_bots is true.
    * Session stats (INSIGHT_TYPE_SESSION_STATS) returns several session metrics from one
    * call. Set spec.session.metrics to any but ENTRY and EXIT, with spec.session.scope as
    * for a single metric. The answer is session_stats: one entry per metric, in the order
    * asked, with its total over time_range and its points per granularity bucket of
-   * session start, leaving out buckets with no session (choose a coarse granularity when
-   * only the totals matter). To compare with an earlier period, also set
+   * session start, leaving out buckets with no session (for totals alone, take a coarse
+   * granularity). To compare with an earlier period, also set
    * comparison_time_range, and each entry carries comparison_total. A session counts in
    * the period it started in, and in neither when that was between the two.
    * Usual range (INSIGHT_TYPE_USUAL_RANGE) tells whether a count is normal for the time
@@ -1937,20 +1937,21 @@ export const InsightsService: GenService<{
    * if enough others are left. With too little history or under about 500 visitors a
    * day, usual_total and points are absent: nothing can then be said about what is
    * usual.
-   * Retention groups people by when they first did the first event in time_range, even
-   * if they did it before, so take one they do once, like a sign-up. A cohort's points
-   * are the percentage that did the second event in each bucket. To add up what people
-   * have done from then until now, such as what they paid (lifetime value, LTV), give
-   * the second event AGGREGATION_TYPE_SUM and an aggregation_property: values[n] is then
-   * the sum per person by the end of the n-th bucket after the one they joined in, and
-   * filter_groups and breakdowns go by the first event. retention_measure
-   * RETENTION_MEASURE_PER_PERSON gives how often per person with TOTAL, or the
-   * percentage who have done it with UNIQUE_USERS, and RETENTION_MEASURE_TOTAL how much
-   * or how many in total. By day, values[6] covers 7 days. A missing value isn't 0: its
-   * bucket isn't over. currency_codes are the currencies of the events counted, even if
-   * the property added up isn't money. Amounts in several are added up as they are, so
-   * filter on one. values get long: past 30 days or with breakdowns, ask by week or
-   * month.
+   * Retention groups people by when they first did the first event in time_range, even if
+   * they did it before, so take one they do once, like a sign-up. A cohort's points are
+   * the percentage that did the second event in each bucket of time_range; a missing one
+   * is 0. To add up what they have done since, such as what they paid (lifetime value,
+   * LTV), give the second event AGGREGATION_TYPE_SUM and an aggregation_property:
+   * values[n] is then the sum per person by the end of the n-th bucket after their own,
+   * up to 48 hours, 90 days, 52 weeks or 24 months, and filter_groups and breakdowns go
+   * by the first event. By day, values[6] covers 7 days. A bucket that isn't over has no
+   * value, and overall leaves out cohorts without one, so it can fall.
+   * spec.retention_measure RETENTION_MEASURE_PER_PERSON gives how often per person with
+   * TOTAL, or the percentage who did it with UNIQUE_USERS, and RETENTION_MEASURE_TOTAL
+   * the totals. currency_codes are the events' currencies in upper case, even if the sum
+   * isn't money. Several are added up as they are, so filter the second event on one,
+   * spelled as in the events. values get long: past 30 days or with breakdowns, ask by
+   * week or month.
    * In trends, each series names its event by event_index, its index in
    * spec.events. With two or more events and a breakdown, every event keeps the
    * breakdown values the first event counts most and adds the rest under

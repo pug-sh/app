@@ -11,7 +11,6 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
-  type RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -21,7 +20,7 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation } from '../insights/constants'
-import { rowMeasure, totalsEntries } from '../insights/event-rows'
+import { rowMeasure, rowsMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
 import { totalsMeasure } from '../insights/retention-totals'
@@ -159,7 +158,8 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
 
 type InsightSpecInput = {
   insightType: InsightType
-  validEntries: EventFilterEntry[]
+  // Every row of the form, those that wait for their event too.
+  entries: EventFilterEntry[]
   // Required, as an omitted list would drop a saved tile's formulas. Kept on trends only.
   formulas: readonly WrittenFormula[]
   propFilters: ActiveFilter[]
@@ -175,8 +175,6 @@ type InsightSpecInput = {
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
   includeBots: boolean
-  // Of all the rows (see rowsMeasure): the one it is on can still wait for its event, and `validEntries` leaves it out.
-  retentionMeasure: RetentionMeasure | undefined
   // The editor has no control for these, so a saved tile's own values ride through an edit. Required, as above.
   breakdownLimit: number
   conversionWindow: Duration | undefined
@@ -213,7 +211,7 @@ const filterGroupsFor = (propFilters: ActiveFilter[], saved: FilterGroups | unde
 
 const buildSpecBody = ({
   insightType,
-  validEntries,
+  entries,
   formulas,
   propFilters,
   breakdowns,
@@ -221,19 +219,21 @@ const buildSpecBody = ({
   topK,
   map,
   includeCookieless,
-  retentionMeasure,
   breakdownLimit,
   conversionWindow,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
+  const retentionMeasure = rowsMeasure(insightType, entries)
+  // Added up, both rows are written: read back alone, one couldn't say whether it comes first or second.
+  const rows = retentionMeasure ? entries : entries.filter(({ kind }) => kind)
 
   // Top-k specs carry no events/breakdowns (the backend rejects them); the
   // scope event rides inside topK instead.
   if (insightType === InsightType.TOP_K) {
     return create(InsightQuerySpecSchema, {
       insightType,
-      topK: buildTopKQuery(topK ?? DEFAULT_TOP_K, validEntries[0]),
+      topK: buildTopKQuery(topK ?? DEFAULT_TOP_K, rows[0]),
       ...filters,
       includeCookieless,
     })
@@ -244,7 +244,7 @@ const buildSpecBody = ({
   if (insightType === InsightType.MAP) {
     return create(InsightQuerySpecSchema, {
       insightType,
-      map: buildMapQuery(map ?? DEFAULT_MAP, validEntries[0]),
+      map: buildMapQuery(map ?? DEFAULT_MAP, rows[0]),
       ...filters,
       includeCookieless,
     })
@@ -261,11 +261,11 @@ const buildSpecBody = ({
     })
   }
 
-  const written = insightType === InsightType.TRENDS && validEntries.length > 0 ? writtenFormulas(formulas) : []
+  const written = insightType === InsightType.TRENDS && rows.length > 0 ? writtenFormulas(formulas) : []
   return create(InsightQuerySpecSchema, {
     insightType,
     formulas: written,
-    events: validEntries.map(entry => ({
+    events: rows.map(entry => ({
       event: {
         kind: entry.kind,
         filters: toProtoFilters(entry.filters),

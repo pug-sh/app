@@ -20,14 +20,13 @@ import { buildInsightSpec, getInsightEditorDefaults } from './query'
 const build = (insightType: InsightType, includeCookieless: boolean, includeBots = false, kind = 'page_view') =>
   buildInsightSpec({
     insightType,
-    validEntries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
+    entries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
     formulas: [],
     propFilters: [],
     breakdowns: [],
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
     includeCookieless,
     includeBots,
-    retentionMeasure: undefined,
     breakdownLimit: 0,
     conversionWindow: undefined,
     savedGroups: undefined,
@@ -76,14 +75,13 @@ describe('buildInsightSpec conversion window', () => {
     const spec = (insightType: InsightType) =>
       buildInsightSpec({
         insightType,
-        validEntries: [createEntry('signup'), createEntry('purchase')],
+        entries: [createEntry('signup'), createEntry('purchase')],
         formulas: [],
         propFilters: [],
         breakdowns: [],
         userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
         includeCookieless: false,
         includeBots: false,
-        retentionMeasure: undefined,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
         savedGroups: undefined,
@@ -132,14 +130,13 @@ describe('buildInsightSpec formulas', () => {
   const spec = (insightType: InsightType, ...expressions: string[]) =>
     buildInsightSpec({
       insightType,
-      validEntries: [createEntry('visit', { hidden: true }), createEntry('signup', { hidden: true })],
+      entries: [createEntry('visit', { hidden: true }), createEntry('signup', { hidden: true })],
       formulas: expressions.map(expression => ({ expression, name: '' })),
       propFilters: [],
       breakdowns: [],
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       includeCookieless: false,
       includeBots: false,
-      retentionMeasure: undefined,
       breakdownLimit: 0,
       conversionWindow: undefined,
       savedGroups: undefined,
@@ -159,17 +156,16 @@ describe('buildInsightSpec formulas', () => {
 describe('buildInsightSpec retention', () => {
   const { PER_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
   const purchase = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
-  const build = (retentionMeasure?: RetentionMeasure) =>
+  const build = (retentionMeasure?: RetentionMeasure, [first, second] = ['signup', 'purchase']) =>
     buildInsightSpec({
       insightType: InsightType.RETENTION,
-      validEntries: [createEntry('signup'), createEntry('purchase', { ...purchase, retentionMeasure })],
+      entries: [createEntry(first), createEntry(second, { ...purchase, retentionMeasure })],
       formulas: [{ expression: 'B / A', name: '' }],
       propFilters: [],
       breakdowns: ['plan'],
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       includeCookieless: false,
       includeBots: false,
-      retentionMeasure,
       breakdownLimit: 0,
       conversionWindow: create(DurationSchema, { seconds: 3600n }),
       savedGroups: undefined,
@@ -196,6 +192,23 @@ describe('buildInsightSpec retention', () => {
       ['purchase', AggregationType.SUM, 'amount'],
     ])
     expect(breakdowns).toEqual(['plan'])
+  })
+
+  // Written alone, the other row couldn't say whether it comes first or second.
+  it.each([
+    ['', 'purchase'],
+    ['signup', ''],
+    ['', ''],
+  ])('opens a draft as it was left, with “%s”, then “%s”', (...kinds) => {
+    const { eventEntries } = openedOn(build(PER_PERSON, kinds))
+    expect(eventEntries.map(({ kind, retentionMeasure }) => [kind, retentionMeasure])).toEqual([
+      [kinds[0], undefined],
+      [kinds[1], PER_PERSON],
+    ])
+  })
+
+  it('leaves a row without an event out of who came back', () => {
+    expect(build(undefined, ['signup', '']).events.map(({ event }) => event?.kind)).toEqual(['signup'])
   })
 
   it('keeps how the second event is added up, and opens with that', () => {

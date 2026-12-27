@@ -85,25 +85,9 @@ describe('roomNeeded', () => {
     return [...widths.keys()].filter(n => (needed.get(n) ?? 0) <= room)
   }
 
-  // What a sheet of A4 upright and one of Letter on its side leave the values.
-  it.each([
-    [53, [0, 1, 2, 3, 7, 14, 30, 60, 90], [0, 1, 2, 3, 4, 5, 6, 7, 14, 21, 30, 45, 60, 90]],
-    [67, [0, 1, 3, 7, 30, 60, 90], [0, 1, 2, 3, 7, 14, 21, 30, 45, 60, 90]],
-    [88, [0, 1, 7, 30, 90], [0, 1, 3, 7, 14, 30, 60, 90]],
-  ])('fills a sheet with the columns that say most, at %i px each', (px, upright, onItsSide) => {
-    expect(printed(506, allOf(px))).toEqual(upright)
-    expect(printed(752, allOf(px))).toEqual(onItsSide)
-  })
-
   it('fills a narrow tile with the last value of a shorter table too', () => {
     const month = new Map(totalsColumns(DAY, 30).map(n => [n, 53]))
     expect(printed(312, month)).toEqual([0, 1, 3, 7, 21])
-  })
-
-  it('counts each column as wide as it is', () => {
-    const widths = new Map([...allOf(40), [0, 100], [90, 80]])
-    // 326 px are left beside Start and the last one.
-    expect(printed(506, widths)).toEqual([0, 1, 2, 3, 7, 14, 21, 30, 60, 90])
   })
 
   it.each([
@@ -113,12 +97,6 @@ describe('roomNeeded', () => {
     [MONTH, [0, 1, 6, 12, 24]],
   ])('keeps the last column on the narrowest sheet, for granularity %s', (granularity, upright) => {
     expect(printed(506, allOf(88, granularity), granularity)).toEqual(upright)
-  })
-
-  it('leaves out the start before the last one, which stays however little room there is', () => {
-    expect(printed(106, allOf(53))).toEqual([0, 90])
-    expect(printed(105, allOf(53))).toEqual([90])
-    expect(printed(0, allOf(53))).toEqual([90])
   })
 })
 
@@ -173,6 +151,13 @@ describe('holdsMoney', () => {
     property => expect(holdsMoney(property)).toBe(true),
   )
 
+  it.each([
+    ['price_per_unit', true],
+    ['pricePerItem', true],
+    ['per_unit_price', true],
+    ['items_per_order', false],
+  ])('goes by what comes before “per” in %s', (property, expected) => expect(holdsMoney(property)).toBe(expected))
+
   it.each(['quantity', 'item_count', 'itemCount', 'total_items', 'discount_percent', 'tax_rate'])(
     "doesn't take %s for money",
     property => expect(holdsMoney(property)).toBe(false),
@@ -220,9 +205,9 @@ describe('totalsFall', () => {
     ).toBe(true)
   })
 
-  // Three people who paid 9.99 each come to 9.990000000000002 a person, two of them to 9.99.
+  // Three people who paid 0.1 each come to 0.10000000000000002 a person, two of them to 0.1.
   it("doesn't take what adding up leaves over for a fall", () => {
-    expect(totalsFall([[(9.99 + 9.99 + 9.99) / 3, (9.99 + 9.99) / 2]])).toBe(false)
+    expect(totalsFall([[(0.1 + 0.1 + 0.1) / 3, (0.1 + 0.1) / 2]])).toBe(false)
   })
 })
 

@@ -5879,6 +5879,7 @@ msgid "Loading event names..."
 msgstr "正在加载事件名称…"
 
 #: src/components/timeline-event-item.tsx
+#: src/pages/routegen/insights/controls.tsx
 msgid "Loading events"
 msgstr "正在加载事件"
 

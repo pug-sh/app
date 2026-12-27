@@ -204,7 +204,7 @@ const subjectsOf = (spec: InsightQuerySpec) => {
 
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
 const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
-  // Added up, its second event counts up to now, so a list over the chart's own time would leave most of it out.
+  // Added up, its second event counts up to now, so a list that ends with the chart's range could leave some out.
   if (totalsMeasure(spec)) return undefined
   const subjects = subjectsOf(spec)
   const any = subjects.find(({ kind }) => !kind)

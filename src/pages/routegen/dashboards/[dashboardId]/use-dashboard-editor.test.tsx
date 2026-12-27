@@ -86,8 +86,7 @@ const trendSpec = (kind: string, aggregation: AggregationType, aggregationProper
   buildInsightSpec({
     ...getInsightEditorDefaults(),
     insightType: InsightType.TRENDS,
-    validEntries: [createEntry(kind, { aggregation, aggregationProperty })],
-    retentionMeasure: undefined,
+    entries: [createEntry(kind, { aggregation, aggregationProperty })],
   })
 
 const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
@@ -180,8 +179,7 @@ describe('saving a dashboard', () => {
       buildInsightSpec({
         ...getInsightEditorDefaults(),
         insightType: InsightType.TRENDS,
-        validEntries: [createEntry('visit', { hidden: true }), createEntry('purchase', { hidden: true })],
-        retentionMeasure: undefined,
+        entries: [createEntry('visit', { hidden: true }), createEntry('purchase', { hidden: true })],
         formulas: [createFormula(expression, 'Conversion')],
       })
     const { result } = renderEditor()
@@ -208,8 +206,7 @@ describe('saving a dashboard', () => {
     const crowded = buildInsightSpec({
       ...getInsightEditorDefaults(),
       insightType: InsightType.TRENDS,
-      validEntries: Array.from({ length: 51 }, (_, i) => createEntry(`event_${i}`)),
-      retentionMeasure: undefined,
+      entries: Array.from({ length: 51 }, (_, i) => createEntry(`event_${i}`)),
     })
     const { result } = renderEditor()
     editPurchases(result, crowded)

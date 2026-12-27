@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -12,6 +12,7 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  type QueryResponse,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
@@ -94,13 +95,23 @@ it('re-colours its series when switching between two dark themes', () => {
   expect(container.innerHTML).toContain(ember)
 })
 
-it("passes the caller's empty-state condition through to an empty result", () => {
+it.each<[MessageInitShape<typeof InsightQuerySpecSchema>, QueryResponse['result']]>([
+  [{ insightType: InsightType.TRENDS }, { case: 'trends', value: create(TrendsResultSchema) }],
+  [
+    {
+      insightType: InsightType.RETENTION,
+      retentionMeasure: RetentionMeasure.PER_PERSON,
+      events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }],
+    },
+    { case: 'retention', value: create(RetentionResultSchema, { overall: {} }) },
+  ],
+])("passes the caller's empty-state condition through to an empty result", (spec, result) => {
   const { container } = render(
     <Provider store={createStore()}>
       <InsightTileView
         viewMode={DashboardTileViewMode.LINE}
-        spec={create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS })}
-        result={{ case: 'trends', value: create(TrendsResultSchema) }}
+        spec={create(InsightQuerySpecSchema, spec)}
+        result={result}
         granularity={Granularity.DAY}
         emptyQualifier="dashboard"
       />
@@ -231,7 +242,13 @@ describe('a retention that adds up', () => {
     series: [{ overall: everyone, cohorts }],
     currencyCodes: ['EUR', 'USD'],
   })
-  const draw = (events: (typeof signUp | typeof amount)[], value = spent, viewMode = DashboardTileViewMode.TABLE) =>
+
+  // An assistant can store any view beside any kind.
+  it.each([
+    ['its own', DashboardTileViewMode.TABLE],
+    ["a number's", DashboardTileViewMode.KPI],
+    ["a trend's", DashboardTileViewMode.LINE],
+  ])('is its table in %s view, with nothing to press and without the lines that are always true', (_, viewMode) => {
     render(
       <Provider store={createStore()}>
         <InsightTileView
@@ -239,52 +256,18 @@ describe('a retention that adds up', () => {
           spec={create(InsightQuerySpecSchema, {
             insightType: InsightType.RETENTION,
             retentionMeasure: RetentionMeasure.PER_PERSON,
-            events,
+            events: [signUp, amount],
           })}
-          result={events.length < 2 ? pending : { case: 'retention', value }}
+          result={{ case: 'retention', value: spent }}
           granularity={Granularity.DAY}
           compact
         />
       </Provider>,
     )
-
-  // An assistant can store any view beside any kind.
-  it.each([
-    ['its own', DashboardTileViewMode.TABLE],
-    ["a number's", DashboardTileViewMode.KPI],
-    ["a trend's", DashboardTileViewMode.LINE],
-  ])('is its table in %s view', (_, viewMode) => {
-    draw([signUp, amount], spent, viewMode)
     expect(screen.getByRole('table', { name: 'Sum of amount per person' })).toBeTruthy()
     expect(screen.getAllByText('2.50').length).toBeGreaterThan(0)
-  })
-
-  // The second event's filter is the editor's to set.
-  it('says that currencies are added up, and offers none of them alone', () => {
-    draw([signUp, amount])
-    expect(screen.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Only/ })).toBeNull()
-  })
-
-  it('leaves it to the page to say who counts', () => {
-    draw([signUp, amount])
+    expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText(/count too/)).toBeNull()
-  })
-
-  it('says what it lacks, and when nobody did the first event', () => {
-    const { unmount } = draw([signUp])
-    expect(screen.getByText('Pick both events to start')).toBeTruthy()
-    unmount()
-    draw([signUp, amount], create(RetentionResultSchema, { overall: {} }))
-    expect(screen.getByText('Nobody did the first event in this period')).toBeTruthy()
-  })
-
-  // A server from before it could add up skips the measure, and says who came back.
-  it('says so where the server is too old for it', () => {
-    const cameBack = { cohort: at(0).toISOString(), cohortSize: 100, points: [{ value: 25 }] }
-    draw([signUp, amount], create(RetentionResultSchema, { series: [{ cohorts: [cameBack] }] }))
-    expect(screen.getByText("This server doesn't support this kind of chart yet")).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 

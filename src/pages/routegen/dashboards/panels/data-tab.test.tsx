@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -483,10 +483,25 @@ describe('a retention tile that adds up', () => {
     expect(spec.patches).toEqual([])
   })
 
-  it('keeps a sum without a first event in the second row', () => {
-    renderTile(tileIn([amount]))
-    expect(inRow('Then').getByText('purchase')).toBeTruthy()
-    expect(inRow('Then').getByText('amount')).toBeTruthy()
+  // As it does after another tab of the editor.
+  it.each([
+    ['First', 'signup', 'Then', 'purchase'],
+    ['Then', 'purchase', 'First', 'signup'],
+  ])('opens again with its %s row still empty', (cleared, event, kept, other) => {
+    const tile = tileIn([signUp, { event: { kind: 'purchase' }, aggregation: TOTAL }])
+    const spec = renderTile(tile)
+    fireEvent.click(inRow(cleared).getByText(event).closest('button')?.nextElementSibling as Element)
+    cleanup()
+
+    renderTile({ ...tile, ...spec.patches[0] })
+    expect(inRow(cleared).getByRole('button', { name: 'Event' })).toBeTruthy()
+    expect(inRow(kept).getByText(other)).toBeTruthy()
+  })
+
+  // An assistant can leave out how an event is counted too.
+  it('names a count that is saved without its aggregation', () => {
+    renderTile(tileIn([signUp, { event: { kind: 'purchase' }, aggregation: AggregationType.UNSPECIFIED }]))
+    expect(inRow('Then').getByText('Times per person')).toBeTruthy()
   })
 
   it('changes how the second event counts, and has no such choice for the first', () => {
@@ -511,6 +526,11 @@ describe('a retention tile that adds up', () => {
     expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
     expect(inRow('Then').getByText('Total events')).toBeTruthy()
 
+    measureTo('Sum')
+    expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
+    expect(spec()?.events[1].aggregation).toBe(SUM)
+    expect(inRow('Then').getByText('Sum')).toBeTruthy()
+
     pickType('Trends')
     expect(spec()?.insightType).toBe(TRENDS)
     expect(spec()?.retentionMeasure).toBe(UNSPECIFIED)
@@ -529,21 +549,37 @@ describe('a retention tile that adds up', () => {
     expect(inRow('B').getByText('Came back')).toBeTruthy()
   })
 
-  it('becomes a lifetime value from the list of charts, in one write', () => {
-    const events = [{ name: 'page_view' }, { name: 'signup' }, { name: 'purchase' }]
+  describe('from Lifetime value (LTV) in the list of charts', () => {
+    const LTV = 'Lifetime value (LTV)'
     const visits = { event: { kind: 'page_view' }, aggregation: TOTAL }
-    const spec = renderTile(trend(visits))
-    // The editor has asked for them by now.
-    act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
-    pickType('Lifetime value (LTV)')
-    expect(spec.patches).toHaveLength(1)
-    expect(spec()?.insightType).toBe(RETENTION)
-    expect(spec()?.retentionMeasure).toBe(PER_PERSON)
-    expect(asks(spec.patches[0])).toEqual([
-      ['signup', TOTAL, ''],
-      ['purchase', SUM, 'amount'],
-    ])
-    getDefaultStore().set(filterSchemaAtom, null)
+    const events = ['page_view', 'signup', 'purchase', 'order'].map(name => ({ name }))
+    const loadEvents = () =>
+      act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
+    afterEach(() => getDefaultStore().set(filterSchemaAtom, null))
+
+    it.each([
+      ['purchase', 'amount', [visits]],
+      ['order', 'total', [visits, { event: { kind: 'order' }, aggregation: SUM, aggregationProperty: 'total' }]],
+    ])('adds up what people pay in %s, in one write', (kind, property, rows) => {
+      const spec = renderTile(trend(...rows))
+      loadEvents()
+      pickType(LTV)
+      expect(spec.patches).toHaveLength(1)
+      expect(spec()?.insightType).toBe(RETENTION)
+      expect(spec()?.retentionMeasure).toBe(PER_PERSON)
+      expect(asks(spec.patches[0])).toEqual([
+        ['signup', TOTAL, ''],
+        [kind, SUM, property],
+      ])
+    })
+
+    it('waits for the events of the project', () => {
+      const spec = renderTile(trend(visits))
+      pickType(LTV)
+      expect(spec.patches).toEqual([])
+      loadEvents()
+      expect(screen.getByRole('button', { name: LTV }).getAttribute('aria-disabled')).toBe('false')
+    })
   })
 
   it('is not what a trend becomes, whatever it measured', () => {
@@ -577,6 +613,8 @@ describe('a retention tile that adds up', () => {
 
   it('says who starts when, and what the visitors it can count are missing', () => {
     renderTile(tileIn([signUp, amount]))
+    // In place of the letters, and of what they stand for.
+    for (const text of ['A', 'B', /^Retention supports up to 2 events/]) expect(screen.queryByText(text)).toBeNull()
     expect(screen.getByText(/^People start when they do the first event/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cookieless excluded' }))

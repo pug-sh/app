@@ -48,6 +48,7 @@ export type Bindings = Readonly<{
   // First candidate kind that exists in the project. Null = no candidate
   // matched, in which case dependent tiles should hide themselves.
   signinLike: SigninKind | null
+  // Without one, a lifetime value starts from `primary`.
   signupLike: SignupKind | null
   conversionLike: ConversionKind | null
   // First monetization event present; drives the revenue and lifetime value tiles (sum of `amount`).
@@ -111,8 +112,8 @@ export const composeFunnelSteps = (bindings: Bindings): string[] => {
 }
 
 /**
- * The two events of a lifetime value: what makes somebody new, and what they pay from then on. Where nobody signs up it
- * is their first visit. The payment has no name in a project that sends none by a known one.
+ * The two events of a lifetime value: what makes somebody new, or else the project's main event, and what they pay from
+ * then on. The payment has no name in a project that sends none by a known one.
  */
 export const lifetimeValueEvents = (bindings: Bindings | null) => {
   const payment = bindings?.revenueLike ?? ''

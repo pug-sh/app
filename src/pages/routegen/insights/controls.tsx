@@ -26,7 +26,8 @@ export const InsightTypeChip = ({
 }: {
   value: InsightType
   onChange: (insightType: InsightType) => void
-  onLifetimeValue: () => void
+  // Not there while the project's events load, which it fills in.
+  onLifetimeValue: (() => void) | undefined
 }) => {
   const lifetimeValue = { label: t`Lifetime value (LTV)`, value: LIFETIME_VALUE, indented: true } as const
   return (
@@ -34,7 +35,8 @@ export const InsightTypeChip = ({
       label={t`insight`}
       options={insightTypes().flatMap(type => (type.value === InsightType.RETENTION ? [type, lifetimeValue] : [type]))}
       value={value}
-      onChange={picked => (picked === LIFETIME_VALUE ? onLifetimeValue() : onChange(picked))}
+      onChange={picked => (picked === LIFETIME_VALUE ? onLifetimeValue?.() : onChange(picked))}
+      isOptionDisabled={option => (option === LIFETIME_VALUE && !onLifetimeValue ? t`Loading events` : null)}
     />
   )
 }
@@ -72,16 +74,15 @@ type RetentionMeasureProps = { entryId: EntryId; filtersAtom: PrimitiveAtom<Even
 const RetentionMeasurePicker = memo(({ entryId, filtersAtom }: RetentionMeasureProps) => {
   const measures = retentionMeasures()
   const setEntries = useSetAtom(filtersAtom)
-  // A number, or every edit of another row would draw this one again.
+  // Its index: a choice is a new object each time, so any edit of another row would draw this one again.
   const chosenAtom = useMemo(
     () =>
       selectAtom(filtersAtom, entries => {
         const entry = entries.find(e => e.id === entryId)
-        // Who came back doesn't look at the row's aggregation, which can be another chart's.
+        const measured = entry && rowMeasure(InsightType.RETENTION, entry).aggregation
         return retentionMeasures().findIndex(
           ({ aggregation, retentionMeasure }) =>
-            retentionMeasure === entry?.retentionMeasure &&
-            (!retentionMeasure || aggregation === (entry?.aggregation || AggregationType.TOTAL)),
+            retentionMeasure === entry?.retentionMeasure && aggregation === (measured || AggregationType.TOTAL),
         )
       }),
     [filtersAtom, entryId],
