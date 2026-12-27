@@ -62,6 +62,7 @@ export const InsightFields = ({
   const isRetention = insightType === InsightType.RETENTION
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
+  const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
   const { join } = retention.options
   const retentionDays = formDays(eventFilters.entries, retention.options)
   const isUserFlow = insightType === InsightType.USER_FLOW
@@ -110,7 +111,7 @@ export const InsightFields = ({
               extraRows={
                 <>
                   {formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
-                  {retentionMeasure === RetentionMeasure.RETURN_ON_SPEND ? (
+                  {ofSpend ? (
                     <SpendRow
                       retention={retention}
                       breakdowns={breakdowns}
@@ -128,7 +129,7 @@ export const InsightFields = ({
               <RowsHint
                 more={
                   <>
-                    <Trans>Use up to two events: A defines the cohort entry event, B defines the return event.</Trans>
+                    <Trans>Use up to two events: people start with A and come back with B.</Trans>
                     {asksForValues(insightType, eventFilters.entries, retention.options) ? <FiltersLookAtA /> : null}
                   </>
                 }
@@ -136,7 +137,7 @@ export const InsightFields = ({
                 {optionsHint(join, retentionDays) ?? <Trans>Retention supports up to 2 events.</Trans>}
               </RowsHint>
             ) : null}
-            {addsUp ? <RetentionTotalsHint join={join} days={retentionDays} /> : null}
+            {addsUp ? <RetentionTotalsHint join={join} days={retentionDays} ofSpend={ofSpend} /> : null}
             {isTopK || isMap ? (
               <RowsHint
                 more={

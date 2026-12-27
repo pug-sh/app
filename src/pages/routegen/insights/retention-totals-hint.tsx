@@ -30,15 +30,17 @@ export const FiltersLookAtA = () => (
   </>
 )
 
-/** The one of a retention that adds up: who is in it, and for how long they count. */
+/** The one of a retention that adds up: who is in it, for how long they count, and what they are divided by. */
 export const RetentionTotalsHint = ({
   join,
   days,
   granularity,
+  ofSpend,
 }: {
   join: RetentionJoin
   days: RetentionDays
   granularity?: Granularity
+  ofSpend: boolean
 }) => (
   <RowsHint
     more={
@@ -49,5 +51,11 @@ export const RetentionTotalsHint = ({
     }
   >
     {totalsHint(join, days, granularity)}
+    {ofSpend ? (
+      <>
+        {sentenceGap()}
+        <Trans>The event you divide by counts on the dates people start, whoever did it.</Trans>
+      </>
+    ) : null}
   </RowsHint>
 )

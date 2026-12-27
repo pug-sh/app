@@ -11,7 +11,7 @@ import { zoneOffsetMs } from '@/lib/timezone'
 import { cohortShares, countColumns, retentionBuckets } from './charts/retention-buckets'
 import type { ChartPoint } from './charts/types'
 import { rangeName } from './retention-days'
-import { hasValues, totalsMeasure } from './retention-totals'
+import { hasValues, rowHead, totalsMeasure } from './retention-totals'
 
 type Cell = string | number | undefined
 
@@ -84,9 +84,9 @@ export const retentionCsv = (
   return csv(
     (function* () {
       yield [
-        t`Cohort`,
-        t`Total profiles`,
-        ...(ofSpend ? [t`Spend`] : []),
+        rowHead(granularity),
+        t({ context: 'how many', message: 'People' }),
+        ...(ofSpend ? [t`Divided by`] : []),
         ...breakdowns,
         ...Array.from({ length: columns }, (_, offset) => head(offset)),
       ]

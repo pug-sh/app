@@ -632,15 +632,15 @@ describe('a retention tile that adds up', () => {
 
   // Of who came back the filters look at both events, and of who came back later at the first alone.
   it.each([
-    [UNSPECIFIED, /B defines the return event\.$/],
-    [CAME_BACK_ON_OR_AFTER, /B defines the return event\. The filters and the breakdown below look at A\./],
+    [UNSPECIFIED, /come back with B\.$/],
+    [CAME_BACK_ON_OR_AFTER, /come back with B\. The filters and the breakdown below look at A\./],
   ])('says what the filters look at, for measure %s', async (measure, text) => {
     renderTile(tileIn([signUp, amount], RETENTION, measure))
     fireEvent.focus(document.querySelector('.cursor-help') as HTMLElement)
     expect((await screen.findByText(/^Use up to two events/)).textContent).toMatch(text)
   })
 
-  describe('and divides that by what the ads cost', () => {
+  describe('and divides that by another event', () => {
     const { CUSTOM } = PropertySource
     const filters = [{ property: 'source', source: CUSTOM, operator: FilterOperator.EQUALS, value: 'google' }]
     const { retentionSpend } = RETURN_BY_CAMPAIGN.spec
@@ -656,10 +656,13 @@ describe('a retention tile that adds up', () => {
     })
     const tile = create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec: saved } } })
 
-    it('keeps the event with the spend, and who starts, through an edit', () => {
+    it('keeps that event, and who starts, through an edit', () => {
       const spec = renderTile(tile)
       expect(spec.patches).toEqual([])
-      expect(inRow('Spend').getByText('ad_spend')).toBeTruthy()
+      expect(inRow('Divided by').getByText('ad_spend')).toBeTruthy()
+      expect(
+        screen.getByText(/The event you divide by counts on the dates people start, whoever did it\.$/),
+      ).toBeTruthy()
 
       fireEvent.click(screen.getByText('Bots hidden'))
       expect(spec()?.includeBots).toBe(true)
@@ -667,12 +670,13 @@ describe('a retention tile that adds up', () => {
       expect(spec()?.retentionJoin).toBe(RetentionJoin.FIRST_EVER)
     })
 
-    it('writes no spend beside another measure', () => {
+    it('writes none beside another measure', () => {
       const spec = renderTile(tile)
       measureTo('Sum')
       expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
       expect(spec()?.retentionSpend).toBeUndefined()
-      expect(screen.queryByText('Spend')).toBeNull()
+      expect(screen.queryByText('Divided by')).toBeNull()
+      expect(screen.queryByText(/The event you divide by/)).toBeNull()
     })
   })
 

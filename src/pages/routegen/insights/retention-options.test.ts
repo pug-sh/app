@@ -66,11 +66,12 @@ describe('what a retention was spent on', () => {
 })
 
 // The server wants one for each breakdown, in their order.
-describe('the property of the spend that stands for a breakdown', () => {
-  const properties = (breakdowns: string[], options = parseSpecRetention()) =>
+describe('the property that stands for a breakdown in the event a sum is divided by', () => {
+  const dividedBy = (kind: string): RetentionOptions => ({ ...parseSpecRetention(), spend: createEntry(kind) })
+  const properties = (breakdowns: string[], options = dividedBy('ad_spend')) =>
     retentionFields(RETENTION, rows(), options, breakdowns).retentionSpend?.breakdownProperties
 
-  it("is the one pug's own event has for a campaign's tags, and the same name for the rest", () => {
+  it("is the one pug's own ad_spend has for a campaign's tags, and the same name for the rest", () => {
     expect(properties([])).toEqual([])
     expect(properties(['$country', '$utmCampaign', '$utmSource', '$utmMedium', '$utmTerm', '$utmContent'])).toEqual([
       '$country',
@@ -82,11 +83,17 @@ describe('the property of the spend that stands for a breakdown', () => {
     ])
   })
 
+  // Or a campaign's purchases are divided by none of its checkouts.
+  it('has the same name in any other event', () => {
+    const breakdowns = ['$country', '$utmCampaign', '$utmSource']
+    expect(properties(breakdowns, dividedBy('checkout_started'))).toEqual(breakdowns)
+  })
+
   it('is the chosen one, whatever its place', () => {
     const chosen = parseSpecRetention(
       create(InsightQuerySpecSchema, {
         breakdowns: [{ property: 'plan' }, { property: '$utmCampaign' }],
-        retentionSpend: { breakdownProperties: ['tier', 'campaign_name'] },
+        retentionSpend: { event: { kind: 'ad_spend' }, breakdownProperties: ['tier', 'campaign_name'] },
       }),
     )
     expect(spendProperty(chosen, '$utmCampaign')).toBe('campaign_name')

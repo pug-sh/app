@@ -42,7 +42,7 @@ export const EventQueryRow = memo(
     color?: string
     // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
     anyEvent?: boolean
-    // Off for an event that nobody does, such as what an ad cost: it has no person to filter by.
+    // Off for an event that counts whoever did it, such as what an ad cost: it has no person to filter by.
     withProfile?: boolean
     // Drawn after the event, where it has dates of its own.
     dates?: ReactNode
@@ -117,7 +117,7 @@ export const EventQueryRow = memo(
               <span className="text-xs font-medium text-muted-foreground w-3">{letter}</span>
             </span>
           )}
-          {rowName && <span className="min-w-14 text-xs font-medium text-muted-foreground">{rowName}</span>}
+          {rowName && <span className="min-w-16 text-xs font-medium text-muted-foreground">{rowName}</span>}
           <EventChip
             value={entry.kind}
             anyLabel={anyEvent ? t`Any event` : undefined}

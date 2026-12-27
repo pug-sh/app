@@ -23,6 +23,7 @@ import {
   roomNeeded,
   shadeOf,
   shadeTop,
+  shareTop,
   totalsColumns,
   totalsFall,
   totalsHint,
@@ -259,10 +260,17 @@ it('has spend from the least that the server counts', () => {
 
 // A purchase in dollars has a quantity too, and the answer names its currency either way.
 describe('holdsMoney', () => {
-  it.each(['amount', 'price', 'discount_amount', 'total_price', 'orderTotal', 'Net Revenue', 'taxes', 'CART_VALUE'])(
-    'takes %s for money',
-    property => expect(holdsMoney(property)).toBe(true),
-  )
+  it.each([
+    'amount',
+    'price',
+    'discount_amount',
+    'total_price',
+    'orderTotal',
+    'Net Revenue',
+    'taxes',
+    'CART_VALUE',
+    'ad_spend',
+  ])('takes %s for money', property => expect(holdsMoney(property)).toBe(true))
 
   it.each([
     ['price_per_unit', true],
@@ -276,7 +284,7 @@ describe('holdsMoney', () => {
     property => expect(holdsMoney(property)).toBe(false),
   )
 
-  it.each(['nights', 'gmv', 'total_weight', 'importe', 'сумма', ''])("can't tell from “%s”", property =>
+  it.each(['nights', 'time_spent', 'gmv', 'total_weight', 'importe', 'сумма', ''])("can't tell from “%s”", property =>
     expect(holdsMoney(property)).toBeUndefined(),
   )
 })
@@ -301,9 +309,34 @@ describe('the shades', () => {
     expect(shadeTop([[0, 0], [-3]])).toBe(0)
   })
 
-  it('go from 1 to 7', () => {
-    expect([0, 1, 2, 3.5, 6.9, 7, 30].map(value => shadeOf(value, 7))).toEqual([1, 2, 3, 4, 7, 7, 7])
-    expect([shadeOf(-2, 7), shadeOf(0, 0), shadeOf(-2, 0)]).toEqual([1, 1, 1])
+  it('go from 0 to 100', () => {
+    expect([0, 1, 2, 3.5, 6.9, 7, 30].map(value => shadeOf(value, 7))).toEqual([0, 14, 29, 50, 99, 100, 100])
+    expect([shadeOf(-2, 7), shadeOf(0, 0), shadeOf(-2, 0)]).toEqual([0, 0, 0])
+  })
+})
+
+describe('the darkest shade of who came back', () => {
+  const later = (share: number, people: number) => ({ share, people, atStart: false })
+  const atStart = (share: number, people: number) => ({ share, people, atStart: true })
+
+  it('is for the highest share after the start', () => {
+    expect(shareTop([atStart(100, 40), later(12, 40), atStart(90, 30), later(20, 30)])).toBe(20)
+  })
+
+  it('goes by the start where nobody came back later', () => {
+    expect(shareTop([atStart(80, 10), later(0, 10), atStart(60, 5)])).toBe(80)
+  })
+
+  it('passes over the highest shares of a twentieth of the people', () => {
+    expect(shareTop([later(100, 2), later(67, 3), later(40, 60), later(30, 60)])).toBe(40)
+  })
+
+  it('takes a few people in where there are no more', () => {
+    expect(shareTop([later(100, 2), later(67, 3), later(25, 4)])).toBe(100)
+  })
+
+  it('is for none where nobody came back', () => {
+    expect([shareTop([]), shareTop([atStart(0, 10), later(0, 10)])]).toEqual([0, 0])
   })
 })
 

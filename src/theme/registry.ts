@@ -250,8 +250,9 @@ export const highInkTarget = (token: TokenName, polarity: Polarity) => {
   return highTarget(rule.tier, PARAMS[polarity][token])
 }
 
-// Whichever of two inks reads better on a ground, the first on a tie.
-const higherContrast = (a: Oklch, b: Oklch, ground: Oklch) => (contrast(a, ground) >= contrast(b, ground) ? a : b)
+/** Whichever of two inks reads better on a ground, the first on a tie. */
+export const higherContrast = (a: Oklch, b: Oklch, ground: Oklch) =>
+  contrast(a, ground) >= contrast(b, ground) ? a : b
 
 // A grey ground has no hue to lend, so its inks keep Pug's (hue 0 would be a red cast). A tinted one
 // lends its own, turned by Pug's offset.

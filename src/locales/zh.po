@@ -245,6 +245,10 @@ msgstr "{all, plural, other {#位访客中的{share}}}"
 msgid "{all, plural, one {# new visitor, likely automated} other {# new visitors, likely automated}}"
 msgstr "{all, plural, other {#位新访客，可能为自动化流量}}"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "{amount} divided by {divisor}"
+msgstr "{amount}除以{divisor}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "{app} 回到了前台"
@@ -1040,8 +1044,8 @@ msgid "{people, plural, one {# person opened this screen, but landed on it. Only
 msgstr "{people, plural, other {有#人打开过此屏幕，但访问就是从此屏幕开始的。只统计从其他屏幕来到这里的人。}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "{people, plural, one {From {count} of # person. The others started too recently, or nothing was spent on them.} other {From {count} of # people. The others started too recently, or nothing was spent on them.}}"
-msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长，或没有对应的支出。}}"
+msgid "{people, plural, one {From {count} of # person. The others started too recently, or there was nothing to divide by.} other {From {count} of # people. The others started too recently, or there was nothing to divide by.}}"
+msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长，或没有除数。}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently.} other {From {count} of # people. The others started too recently.}}"
@@ -1211,8 +1215,8 @@ msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.
 msgstr "{skipped, plural, other {#个事件未计入：没有可累加的数值。}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "{skippedSpend, plural, one {# spend event isn't counted: it has no number to add up.} other {# spend events aren't counted: they have no number to add up.}}"
-msgstr "{skippedSpend, plural, other {#个支出事件未计入：没有可累加的数值。}}"
+msgid "{skippedSpend, plural, one {# event to divide by isn't counted: it has no number to add up.} other {# events to divide by aren't counted: they have no number to add up.}}"
+msgstr "{skippedSpend, plural, other {#个作为除数的事件未计入：没有可累加的数值。}}"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
@@ -2260,16 +2264,20 @@ msgid "Amount"
 msgstr "金额"
 
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Amounts are in {amounts}, and the spend doesn't say its currency."
-msgstr "金额以 {amounts} 计，支出未注明货币。"
+msgid "Amounts in {codes} are divided by amounts in {others} without converting them."
+msgstr "{codes} 的金额未经换算直接除以 {others} 的金额。"
 
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Amounts in {amounts} are divided by spend in {spend} without converting them."
-msgstr "{amounts} 的金额未经换算直接除以 {spend} 的支出。"
+msgid "Amounts in {codes} are divided by amounts that don't say their currency."
+msgstr "{codes} 的金额除以未注明货币的金额。"
 
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "Amounts in {list} are added up without converting them."
 msgstr "{list} 的金额未经换算直接相加。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Amounts that don't say their currency are divided by amounts in {others}."
+msgstr "未注明货币的金额除以 {others} 的金额。"
 
 #: src/components/event-cards/heroes.ts
 msgid "an {words}"
@@ -2317,12 +2325,12 @@ msgid "Analysis"
 msgstr "分析选项"
 
 #: src/pages/routegen/insights/constants.ts
-msgid "Analyze cohort retention over time"
-msgstr "分析同期群的留存变化"
-
-#: src/pages/routegen/insights/constants.ts
 msgid "Analyze event trends"
 msgstr "分析事件趋势"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Analyze retention over time"
+msgstr "分析留存随时间的变化"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
@@ -2361,6 +2369,10 @@ msgstr "南极洲"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "任意事件"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend</0> from your server, one per campaign and day."
+msgstr "任何带有数值的事件都可以。要除以广告支出，请从你的服务器发送 <0>ad_spend</0>，每个营销活动每天一个。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
@@ -2770,10 +2782,6 @@ msgstr "细分"
 msgid "Breakdowns"
 msgstr "细分"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "Brought in: {amount} for {spent} spent"
-msgstr "带来收入：{amount}，支出：{spent}"
-
 #: src/components/layout/sections.ts
 msgid "Browse profiles collected for this project"
 msgstr "浏览为此项目收集的用户档案"
@@ -2856,6 +2864,7 @@ msgstr "字节"
 msgid "Call"
 msgstr "通话"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back"
@@ -3178,11 +3187,6 @@ msgstr "关闭了 {app}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Closed the app"
 msgstr "关闭了应用"
-
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-#: src/pages/routegen/insights/csv-export.ts
-msgid "Cohort"
-msgstr "同期群"
 
 #: src/pages/routegen/insights/helpers.ts
 msgid "Cohort {number}"
@@ -3950,7 +3954,7 @@ msgstr "日期"
 msgid "Day"
 msgstr "天"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "over dates"
 msgid "Day"
 msgstr "日期"
@@ -4160,6 +4164,12 @@ msgstr "distinct ID"
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone."
 msgstr "此组织所有项目记录的去重事件数。按 UTC 统计，因此这里的日期和周期与使用其他报告时区的项目不一致。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/spend-row.tsx
+msgid "Divided by"
+msgstr "除数"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "do {name}"
@@ -4642,6 +4652,10 @@ msgstr "已停止的事件"
 msgid "Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's"
 msgstr "所有 IP 验证均未通过：如果网站使用 CDN，你的服务器看到的可能是 CDN 的地址，而不是爬虫的地址"
 
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown."
+msgstr "所有触发过第一个事件的人都计算在内。如果作为除数的事件只与其中一部分人有关，请筛选第一个事件或添加细分。"
+
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "Everything outside the top results, aggregated into a single bucket."
 msgstr "除排名靠前的结果外，其余全部合并为一项。"
@@ -5009,8 +5023,8 @@ msgid "Filters"
 msgstr "筛选条件"
 
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Filters choose people, not spend, so these numbers read too low. Filter the spend in its own row too."
-msgstr "筛选条件只筛选人，不筛选支出，因此这些数值偏低。请在支出那一行也添加筛选条件。"
+msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
+msgstr "筛选条件只筛选人，不筛选作为除数的事件，因此这些数值可能偏低。请在该事件那一行也添加筛选条件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
@@ -5369,11 +5383,7 @@ msgstr "隐藏迷你图"
 msgid "Hide title"
 msgstr "隐藏标题"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "High"
-msgstr "高"
-
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
 msgid "High"
 msgstr "高"
@@ -5411,7 +5421,7 @@ msgstr "主机名"
 msgid "Hour"
 msgstr "小时"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "over dates"
 msgid "Hour"
 msgstr "小时"
@@ -6161,11 +6171,7 @@ msgstr "地理位置"
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "Low"
-msgstr "低"
-
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
 msgid "Low"
 msgstr "低"
@@ -6367,7 +6373,7 @@ msgstr "周一"
 msgid "Month"
 msgstr "月"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "over dates"
 msgid "Month"
 msgstr "月份"
@@ -6513,8 +6519,8 @@ msgid "Needs totals or sums"
 msgstr "需要事件总数或总和"
 
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Neither the amounts nor the spend name a currency."
-msgstr "金额和支出均未注明货币。"
+msgid "Neither of the two sums says its currency."
+msgstr "两个总和均未注明货币。"
 
 #: src/components/event-cards/sections.ts
 msgid "Network type"
@@ -6908,10 +6914,6 @@ msgstr "此爬虫没有请求"
 msgid "No sessions yet for this profile."
 msgstr "此用户档案暂无会话。"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "No spend"
-msgstr "无支出"
-
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "no status codes reported"
 msgstr "未上报状态码"
@@ -7143,6 +7145,10 @@ msgstr "没有可比数据：之前几周都有备注标为异常。"
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "Nothing to compare with: the weeks before have no data yet, or a note marks them as unusual."
 msgstr "没有可比数据：之前几周还没有数据，或有备注标为异常。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Nothing to divide by"
+msgstr "没有除数"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Nothing to fix"
@@ -7634,7 +7640,9 @@ msgstr "待验证"
 msgid "People"
 msgstr "成员"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many"
 msgid "People"
 msgstr "人数"
@@ -7646,10 +7654,6 @@ msgstr "每个人从触发第二个事件起才计算在内，因此有数值较
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "People in the 4 weeks before"
 msgstr "此前4周的人数"
-
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "People no ad brought count too. To leave them out, break down by campaign or filter the first event."
-msgstr "并非由广告带来的人也计算在内。要排除他们，请按营销活动细分，或筛选第一个事件。"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "People on your domains"
@@ -7800,13 +7804,13 @@ msgstr "请为“{name}”选择两个事件"
 msgid "Pick both events to start"
 msgstr "请先选择两个事件"
 
-#: src/pages/routegen/dashboards/upsert-dashboard.ts
-msgid "Pick the event that has the ad spend in {name}"
-msgstr "请为“{name}”选择记录广告支出的事件"
-
 #: src/pages/routegen/insights/content.tsx
-msgid "Pick the event that has your ad spend"
-msgstr "请选择记录广告支出的事件"
+msgid "Pick the event to divide by"
+msgstr "请选择作为除数的事件"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick the event to divide by in {name}"
+msgstr "请为“{name}”选择作为除数的事件"
 
 #: src/pages/routegen/insights/content.tsx
 msgid "Pick the property to add up"
@@ -8523,17 +8527,13 @@ msgstr "已恢复"
 msgid "Retention"
 msgstr "留存"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-msgid "Retention by cohort"
-msgstr "各同期群的留存"
-
 #: src/hooks/use-filter-query-params.ts
 msgid "retention options"
 msgstr "留存选项"
 
 #: src/pages/routegen/insights/index.page.tsx
-msgid "Retention supports up to 2 events (A = cohort, B = return)."
-msgstr "留存最多支持2个事件（A = 同期群，B = 回访）。"
+msgid "Retention supports up to 2 events (A = start, B = return)."
+msgstr "留存最多支持2个事件（A = 起点，B = 回访）。"
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
 msgid "Retention supports up to 2 events."
@@ -8575,18 +8575,9 @@ msgstr "重新加载属性"
 msgid "Retrying…"
 msgstr "正在重试…"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "Return on ad spend"
-msgstr "广告支出回报率"
-
 #: src/pages/routegen/dashboards/templates.ts
-#: src/pages/routegen/insights/constants.ts
 msgid "Return on ad spend (ROAS)"
 msgstr "广告支出回报率（ROAS）"
-
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-msgid "Return on ad spend: {share}"
-msgstr "广告支出回报率：{share}"
 
 #: src/pages/oauth-authorize.tsx
 msgid "Returning you to {host}…"
@@ -8923,10 +8914,6 @@ msgstr "选择项目"
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "Select property"
 msgstr "选择属性"
-
-#: src/pages/routegen/insights/content.tsx
-msgid "Send <0>ad_spend</0> from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row."
-msgstr "请从你的服务器发送 <0>ad_spend</0>，每个营销活动每天一个，并附上花费的金额。也可以在“支出”一行选择你自己的事件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
@@ -9515,12 +9502,6 @@ msgstr "访客激增的来源。Pug 在此网站上没有看到任何人采取�
 msgid "South America"
 msgstr "南美洲"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
-#: src/pages/routegen/insights/csv-export.ts
-#: src/pages/routegen/insights/spend-row.tsx
-msgid "Spend"
-msgstr "支出"
-
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
 msgstr "按 <0>{property}</0> 细分，而看板已按它筛选。"
@@ -9728,6 +9709,14 @@ msgstr "建议"
 msgid "Sum"
 msgstr "总和"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Sum divided by another event"
+msgstr "总和除以另一个事件"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum divided by another event: {share}"
+msgstr "总和除以另一个事件：{share}"
+
 #: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/spend-row.tsx
 msgid "sum of"
@@ -9741,6 +9730,10 @@ msgstr "{property} 的总和：{label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Sum of <0>{property}</0>"
 msgstr "<0>{property}</0> 的总和"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Sum of <0>{property}</0> divided by {event}"
+msgstr "<0>{property}</0> 的总和除以 {event}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
@@ -9949,6 +9942,10 @@ msgid "The end must be after the start."
 msgstr "结束时间必须晚于开始时间。"
 
 #: src/pages/routegen/insights/retention-totals-hint.tsx
+msgid "The event you divide by counts on the dates people start, whoever did it."
+msgstr "作为除数的事件统计的是人们开始的那段日期，不论由谁触发。"
+
+#: src/pages/routegen/insights/retention-totals-hint.tsx
 msgid "The filters and the breakdown below look at A. To narrow B, filter its own row."
 msgstr "下方的筛选条件和细分只针对 A。要缩小 B 的范围，请在它自己的那一行添加筛选条件。"
 
@@ -10064,10 +10061,6 @@ msgstr "服务端 SDK 使用私有密钥进行身份验证。<0>在设置中创�
 #: src/lib/error-reasons.ts
 msgid "The server took too long to answer. Try again in a moment."
 msgstr "服务器响应时间过长。请稍后重试。"
-
-#: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "The spend is in {spend}, and the amounts don't say their currency."
-msgstr "支出以 {spend} 计，金额未注明货币。"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "The start of this session isn't shown: only its last {cap} events are."
@@ -10802,11 +10795,6 @@ msgstr "事件总数"
 msgid "Total events: {amount}"
 msgstr "事件总数：{amount}"
 
-#: src/pages/routegen/insights/charts/retention-cohort.tsx
-#: src/pages/routegen/insights/csv-export.ts
-msgid "Total profiles"
-msgstr "用户档案总数"
-
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Totals can fall, since a column counts only the days that are old enough for it."
 msgstr "合计可能下降，因为每一列只统计距今足够久的日期。"
@@ -11264,12 +11252,12 @@ msgid "Use this theme"
 msgstr "使用此主题"
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
-msgid "Use up to two events: A defines the cohort entry event, B defines the return event."
-msgstr "最多使用两个事件：A 是进入同期群的事件，B 是回访事件。"
+msgid "Use up to two events: people start with A and come back with B."
+msgstr "最多使用两个事件：A 是起点，B 是回访。"
 
 #: src/pages/routegen/insights/index.page.tsx
-msgid "Use up to two events: A defines the cohort entry event, B defines the return event. If B is omitted, A is used for both cohort and return."
-msgstr "最多使用两个事件：A 是进入同期群的事件，B 是回访事件。如果省略 B，A 将同时用作两者。"
+msgid "Use up to two events: people start with A and come back with B. Without B, A counts for both."
+msgstr "最多使用两个事件：A 是起点，B 是回访。没有 B 时，A 同时用作两者。"
 
 #: src/auth/sso-required-screen.tsx
 msgid "Use your {domain} account."
@@ -11634,7 +11622,7 @@ msgstr "周三"
 msgid "Week"
 msgstr "周"
 
-#: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/retention-totals.ts
 msgctxt "over dates"
 msgid "Week"
 msgstr "周"

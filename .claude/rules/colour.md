@@ -2,11 +2,11 @@
 paths:
   - "src/lib/{event-colors,bar-inks,maplibre}*"
   - "src/lib/color/**"
-  - "src/theme/{data-palette,fit,floors,registry,style}*"
+  - "src/theme/{data-palette,fit,floors,heat,registry,style}*"
   - "src/theme/presets/**"
   - "src/index.css"
   - "src/pages/routegen/insights/{helpers,content,formula-series}*"
-  - "src/pages/routegen/insights/charts/{top-k-list,retention-cohort,retention-totals,funnel-chart,sankey-chart}*"
+  - "src/pages/routegen/insights/charts/{top-k-list,retention-*,shade-key,funnel-chart,sankey-chart}*"
   - "src/pages/routegen/overview/traffic-ranked-list*"
   - "src/pages/routegen/dashboards/insight-tile-view*"
 ---
@@ -21,7 +21,8 @@ The groups and anchors are in `src/theme/data-palette.ts`. `src/lib/event-colors
 - **A breakdown's splits are coloured by index**: `getIndexedColor(i)`. A value means nothing by its name: every `page_view` by `$os` came out blue, and bare values collide in the fallback. `$others` takes `OTHERS_SERIES_COLOR`, never a palette slot.
 - **Two rows of one kind are told apart by index too** (`eventRowColors`, `trendSeriesColor`), at the event's index among those sent. Read an answer against the spec that asked for it, or a reordered row claims another's colour. A funnel's steps keep their kind's colour.
 - **A ranked list draws each row as its bar**: a faint fill behind the label in `getIndexedColor(i)`, scaled to the largest ranked row. The Overview's Events list does too, since related events share a hue that a faint fill flattens into one tone. Thin bars under the labels were tried and undone.
-- Both retention tables are one hue, the primary's, by intensity. More hues would read as categories.
+- **Both retention tables are one hue, the primary's, in one smooth run from faint to strong.** More hues would read as categories. A shade says how close a value is to the chart's top, never which percentage it is: most shares are under 20%, and up to a fixed 100% they are all pale. All splits of a chart go by one top. The column people start in, a few people or one large order never sets it alone (`shareTop`, `shadeTop`).
+- **The run is worked out in code** (`heatShadesAtom`), not mixed in CSS. The text on it turns from dark to light at another place in each theme, and near there neither of a theme's own two can be read.
 - Text in a series colour goes through `seriesInk`. A theme's `data.bright` colours are for shapes only.
 - A component that memoizes colours keys on `themeRevisionAtom`.
 - Any data drawn with alpha takes `--chart-1`, as the map does (`dataHue` in `lib/maplibre.ts`), not `--primary`: that is a fill kept deep for white text, and washed over a dark ground it is mud.

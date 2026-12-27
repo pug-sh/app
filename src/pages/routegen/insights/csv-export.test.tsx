@@ -146,7 +146,7 @@ it('exports every retention split with a zero for finished buckets and a blank f
   open(InsightType.RETENTION, new Date('2026-12-07T12:00:00+05:30'))
   const csv = await readDownload('pug-insights-retention.csv')
   expect(csv).toBe(
-    'Cohort,Total profiles,plan,Start (%),Period 1 (%),Period 2 (%)\r\n2026-12-05,80,Trial,100,0,\r\n2026-12-06,25,Paid,100,,\r\n',
+    'Day,People,plan,Start (%),Period 1 (%),Period 2 (%)\r\n2026-12-05,80,Trial,100,0,\r\n2026-12-06,25,Paid,100,,\r\n',
   )
   expect(query).toHaveBeenCalledOnce()
 })
@@ -164,22 +164,22 @@ it.each([
   const added = { ...PURCHASE, aggregation, retentionMeasure: RetentionMeasure.PER_PERSON }
   open(InsightType.RETENTION, day(8), [{ kind: 'signup', filters: [] }, added])
   expect(await readDownload('pug-insights-retention.csv')).toBe(
-    `Cohort,Total profiles,plan,${heads}\r\n2026-12-05,80,Trial,10,0,31.25\r\n2026-12-06,25,Trial,20.5,20,\r\n`,
+    `Day,People,plan,${heads}\r\n2026-12-05,80,Trial,10,0,31.25\r\n2026-12-06,25,Trial,20.5,20,\r\n`,
   )
 })
 
-// The first number of a row is its people. In a return the second is what was spent to get them.
+// The first number of a row is its people. In a divided sum the second is what it is divided by.
 it.each([
   [
-    'a return on ad spend',
+    'a sum divided by another event',
     RETURN_ON_SPEND,
-    'Spend,Start (%),Period 1 (%)',
+    'Divided by,Start (%),Period 1 (%)',
     ['2026-01-01,2,20,50,70', '2026-01-02,1,10,0,'],
   ],
   [
-    'a return by campaign',
+    'the same by campaign',
     RETURN_BY_CAMPAIGN,
-    'Spend,$utmCampaign,Start (%),Period 1 (%)',
+    'Divided by,$utmCampaign,Start (%),Period 1 (%)',
     ['2026-01-01,2,20,spring,50,70', '2026-01-02,1,10,summer,0,', '2026-01-01,1,0,,,'],
   ],
   [
@@ -208,7 +208,13 @@ it.each([
 ])('exports %s', async (_, { spec, answer }, heads, lines) => {
   const { series } = create(RetentionResultSchema, answer)
   const csv = retentionCsv(series, create(InsightQuerySpecSchema, spec), Granularity.DAY, 'UTC')
-  expect(await csv.text()).toBe(['\uFEFFCohort,Total profiles,' + heads, ...lines, ''].join('\r\n'))
+  expect(await csv.text()).toBe(['\uFEFFDay,People,' + heads, ...lines, ''].join('\r\n'))
+})
+
+it('names the rows of a retention as its table does', async () => {
+  const { series } = create(RetentionResultSchema, ON_OR_AFTER.answer)
+  const csv = retentionCsv(series, create(InsightQuerySpecSchema, ON_OR_AFTER.spec), Granularity.WEEK, 'UTC')
+  expect(await csv.text()).toContain('\uFEFFWeek,People,Start (%)')
 })
 
 it('keeps both offsets when a local hour repeats', async () => {

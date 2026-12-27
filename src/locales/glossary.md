@@ -71,6 +71,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | lifetime value | valor del cliente (LTV) | retention when it adds up what people pay |
 | return on ad spend | retorno de la inversión publicitaria (ROAS) | as the ad platforms call it |
 | ad spend, spend | gasto publicitario, gasto | what the ads cost |
+| divided by, the event you divide by | divisor, evento divisor | a sum in a retention. “Elige entre…” would read as choose between. The row's name has 64px |
 | amount, refund | importe, reembolso | |
 | breakdown, break down by | desglose, desglosar por | |
 | granularity | granularidad | |
@@ -245,6 +246,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | lifetime value | valor do cliente (LTV) | retention when it adds up what people pay |
 | return on ad spend | retorno sobre o gasto com anúncios (ROAS) | |
 | ad spend, spend | gasto com anúncios, gasto | what the ads cost |
+| divided by, the event you divide by | divisor, evento divisor | a sum in a retention. The row's name has 64px |
 | amount, refund | valor, reembolso | |
 | breakdown, break down by | detalhamento, detalhar por | |
 | granularity | granularidade | |
@@ -405,6 +407,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | lifetime value | ценность клиента (LTV) | retention when it adds up what people pay |
 | return on ad spend | окупаемость рекламы (ROAS) | |
 | ad spend, spend | расходы на рекламу, расходы | what the ads cost |
+| divided by, the event you divide by | делитель, событие-делитель | a sum in a retention. The row's name has 64px |
 | amount, refund | сумма, возврат | |
 | breakdown | разбивка | |
 | granularity | детализация | |
@@ -525,6 +528,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | lifetime value | 生命周期价值（LTV） | retention when it adds up what people pay |
 | return on ad spend | 广告支出回报率（ROAS） | |
 | ad spend, spend | 广告支出, 支出 | what the ads cost |
+| divided by, the event you divide by | 除数, 作为除数的事件 | a sum in a retention |
 | amount, refund | 金额, 退款 | |
 | breakdown | 细分 | |
 | granularity | 粒度 | |

@@ -237,7 +237,7 @@ describe('the options of a retention', () => {
   }
   const nothing = {
     spend: ['', 0, undefined],
-    pairs: ['campaign', 'term'],
+    pairs: ['$utmCampaign', '$utmTerm'],
     join: RetentionJoin.UNSPECIFIED,
     onOrAfter: false,
     days: { rollingDays: false, dayRanges: [] },

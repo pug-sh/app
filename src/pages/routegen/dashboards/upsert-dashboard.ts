@@ -86,7 +86,7 @@ export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const spendless = tileLacking(draft, 'spend')
   if (spendless) {
     const name = nameOf(spendless)
-    return { tile: spendless, error: t`Pick the event that has the ad spend in ${name}` }
+    return { tile: spendless, error: t`Pick the event to divide by in ${name}` }
   }
   const incomplete = tileMissingAggregationProperty(draft) ?? tileLacking(draft, 'property')
   if (incomplete) {

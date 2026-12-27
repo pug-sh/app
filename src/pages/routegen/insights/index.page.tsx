@@ -864,8 +864,7 @@ const Insights = () => {
                   more={
                     <>
                       <Trans>
-                        Use up to two events: A defines the cohort entry event, B defines the return event. If B is
-                        omitted, A is used for both cohort and return.
+                        Use up to two events: people start with A and come back with B. Without B, A counts for both.
                       </Trans>
                       {filtersLookAtFirst ? <FiltersLookAtA /> : null}
                     </>
@@ -873,7 +872,7 @@ const Insights = () => {
                 >
                   {optionsHint(retentionOptions.join, retentionDays) ?? (
                     <>
-                      <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
+                      <Trans>Retention supports up to 2 events (A = start, B = return).</Trans>
                       {sentenceGap()}
                       <Trans>To add up what people spend or do instead, change the measure of B.</Trans>
                     </>
@@ -881,7 +880,12 @@ const Insights = () => {
                 </RowsHint>
               )}
               {addsUp && (
-                <RetentionTotalsHint join={retentionOptions.join} days={retentionDays} granularity={granularity} />
+                <RetentionTotalsHint
+                  join={retentionOptions.join}
+                  days={retentionDays}
+                  granularity={granularity}
+                  ofSpend={ofSpend}
+                />
               )}
               {(isTopK || isMap) && (
                 <RowsHint

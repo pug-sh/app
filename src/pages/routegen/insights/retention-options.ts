@@ -14,7 +14,7 @@ import { hasValues } from './retention-totals'
 
 /** What a retention asks beside its two events. */
 export type RetentionOptions = RetentionDays & {
-  // The event that says what was spent. The property it adds up is the amount.
+  // The event a sum is divided by, whatever it holds. The proto calls it spend.
   readonly spend: EventFilterEntry
   // Which of its properties has the values of a breakdown, where somebody chose one.
   readonly spendProperties: Readonly<Record<string, string>>
@@ -23,8 +23,8 @@ export type RetentionOptions = RetentionDays & {
   readonly onOrAfter: boolean
 }
 
-// As pug's own ad_spend names them.
-const SPEND_PROPERTIES: Readonly<Record<string, string>> = {
+// What pug's own ad_spend calls them. Any other event has them by the names every event does.
+const AD_SPEND_PROPERTIES: Readonly<Record<string, string>> = {
   $utmSource: 'source',
   $utmMedium: 'medium',
   $utmCampaign: 'campaign',
@@ -33,9 +33,10 @@ const SPEND_PROPERTIES: Readonly<Record<string, string>> = {
 }
 
 /** The property of the spend that has the values of a breakdown. */
-export const spendProperty = ({ spendProperties }: RetentionOptions, breakdown: string) => {
+export const spendProperty = ({ spend, spendProperties }: RetentionOptions, breakdown: string) => {
+  const usual = spend.kind === 'ad_spend' ? AD_SPEND_PROPERTIES : {}
   // hasOwn, since a customer can name a property `constructor`.
-  const known = [spendProperties, SPEND_PROPERTIES].find(names => Object.hasOwn(names, breakdown))
+  const known = [spendProperties, usual].find(names => Object.hasOwn(names, breakdown))
   return known?.[breakdown] ?? breakdown
 }
 

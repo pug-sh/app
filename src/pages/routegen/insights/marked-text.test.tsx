@@ -252,7 +252,7 @@ it('marks the text of a sum per person who did it', async () => {
   expect(unmarked()).toEqual([])
 })
 
-it('marks the text of a return on ad spend, and of one without its spend', async () => {
+it('marks the text of a sum divided by another event, and of one that lacks the event', async () => {
   const { spec, answer } = RETURN_ON_SPEND
   const value = { ...answer, currencyCodes: ['EUR', 'USD'], spendCurrencyCodes: ['USD'], skippedSpendEventCount: 1n }
   query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
@@ -265,13 +265,13 @@ it('marks the text of a return on ad spend, and of one without its spend', async
   await open(`it=${InsightType.RETENTION}`, events, param('pf', [country]), param('rt', { spend }))
   await answered()
   fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="0"]') as Element, { pointerType: 'mouse' })
-  await screen.findByText(wide('Return on ad spend: 33.3%'))
+  await screen.findByText(wide('Sum divided by another event: 33.3%'))
   // The codes read the same in every language.
   expect(unmarked()).toEqual(['EUR、USD', 'USD'])
   cleanup()
 
   await open(`it=${InsightType.RETENTION}`, events)
-  expect(screen.getByText(wide('Pick the event that has your ad spend'))).toBeTruthy()
+  expect(screen.getByText(wide('Pick the event to divide by'))).toBeTruthy()
   expect(unmarked()).toEqual([])
 })
 

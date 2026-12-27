@@ -45,6 +45,17 @@ export const totalsMeasure = (spec: InsightQuerySpec | undefined) => {
   return ADDED_UP.has(spec.retentionMeasure) ? spec.retentionMeasure : undefined
 }
 
+const DAY_HEAD = msg({ context: 'over dates', message: 'Day' })
+
+const ROW_HEADS: Partial<Record<Granularity, MessageDescriptor>> = {
+  [Granularity.HOUR]: msg({ context: 'over dates', message: 'Hour' }),
+  [Granularity.WEEK]: msg({ context: 'over dates', message: 'Week' }),
+  [Granularity.MONTH]: msg({ context: 'over dates', message: 'Month' }),
+}
+
+/** What stands over the dates that people started on, in every table of a retention and in its file. */
+export const rowHead = (granularity: Granularity) => i18n._(ROW_HEADS[granularity] ?? DAY_HEAD)
+
 // How many hours, days, weeks or months after the first each column stands for, the most telling first. The highest is
 // how long the server follows a person.
 const COLUMNS: Partial<Record<Granularity, number[]>> = {
@@ -121,7 +132,7 @@ export const totalsRowNames = () => [
   t({ context: 'the event that comes after it', message: 'Then' }),
 ]
 
-/** What a retention still lacks to be added up: one of its events, the one with the ad spend, or a property. */
+/** What a retention still lacks to be added up: one of its events, the one to divide by, or a property. */
 export const totalsMissing = (spec: InsightQuerySpec | undefined) => {
   if (!spec || !totalsMeasure(spec)) return undefined
   const chosen = spec.events.filter(({ event }) => isChosen(event))
@@ -136,10 +147,10 @@ export const totalsMissing = (spec: InsightQuerySpec | undefined) => {
 // The server counts no less than this as spend, since adding up leaves over a little.
 const LEAST_SPEND = 1e-4
 
-/** Whether anything was spent to get the people of a row. Without it there is no return on it. */
+/** Whether a row has anything to be divided by. */
 export const hasSpend = (spend = 0) => spend > LEAST_SPEND
 
-const MONEY = /^(amount|price|revenue|total|subtotal|value|tax|shipping|discount|fee|cost|refund)(s|es)?$/
+const MONEY = /^(amount|price|revenue|total|subtotal|value|tax|shipping|discount|fee|cost|spend|refund)(s|es)?$/
 const NO_MONEY = /^(quantity|qty|count|number|item|unit|percent|percentage|rate|index)(s|es)?$/
 
 /**
@@ -170,10 +181,27 @@ export const shadeTop = (rows: number[][]) => {
   return Math.min(best[best.length - 1], 3 * middle(best))
 }
 
-/** The step of the theme's heat ramp for a value, from 1 to 7. */
+/**
+ * The share for the darkest shade where people came back: the highest, but for those of a twentieth of the people, so
+ * that two of two who came back don't leave every other row pale. Nearly everybody is back as they start, so that
+ * counts only where nobody came back later.
+ */
+export const shareTop = (cells: { share: number; people: number; atStart: boolean }[]) => {
+  const back = cells.filter(({ share }) => share > 0)
+  const later = back.filter(({ atStart }) => !atStart)
+  const ranked = (later.length > 0 ? later : back).toSorted((a, b) => b.share - a.share)
+  let few = ranked.reduce((sum, { people }) => sum + people, 0) / 20
+  for (const { share, people } of ranked) {
+    few -= people
+    if (few <= 0) return share
+  }
+  return 0
+}
+
+/** The shade of a value among `heatShadesAtom`'s, from 0 for the palest to 100 at the top and past it. */
 export const shadeOf = (value: number, top: number) => {
-  if (top <= 0 || value <= 0) return 1
-  return Math.min(7, 1 + Math.floor((value / top) * 7))
+  if (top <= 0 || value <= 0) return 0
+  return Math.round(Math.min(1, value / top) * 100)
 }
 
 // What adding up leaves over isn't a fall: 0.1 spent by each of three people comes to 0.10000000000000002 a person.

@@ -48,6 +48,7 @@ const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor
   { label: msg`Came back on or after`, aggregation: AggregationType.TOTAL, retentionMeasure: CAME_BACK_ON_OR_AFTER },
   { label: msg`Sum per person`, aggregation: AggregationType.SUM, retentionMeasure: PER_PERSON },
   { label: msg`Sum per person who did it`, aggregation: AggregationType.SUM, retentionMeasure: PER_CONVERTED_PERSON },
+  { label: msg`Sum divided by another event`, aggregation: AggregationType.SUM, retentionMeasure: RETURN_ON_SPEND },
   { label: msg`Times per person`, aggregation: AggregationType.TOTAL, retentionMeasure: PER_PERSON },
   {
     label: msg`Times per person who did it`,
@@ -58,7 +59,6 @@ const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor
   { label: msg`Sum`, aggregation: AggregationType.SUM, retentionMeasure: TOTAL },
   { label: msg`Total events`, aggregation: AggregationType.TOTAL, retentionMeasure: TOTAL },
   { label: msg`Number of people`, aggregation: AggregationType.UNIQUE_USERS, retentionMeasure: TOTAL },
-  { label: msg`Return on ad spend (ROAS)`, aggregation: AggregationType.SUM, retentionMeasure: RETURN_ON_SPEND },
 ]
 
 export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
@@ -148,7 +148,7 @@ export const EMPTY_ARRAY: never[] = []
 
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
-  if (insightType === InsightType.RETENTION) return t`Analyze cohort retention over time`
+  if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`

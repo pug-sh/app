@@ -6,7 +6,7 @@ import { RowAggregationPropertyPicker } from './controls'
 import { InsightPropertyChip } from './property-chip'
 import { type RetentionOptionsController, spendProperty } from './retention-options'
 
-/** The row with what the ads cost, and what of it stands for each breakdown. */
+/** The row with the event a sum is divided by, and which of its properties stands for each breakdown. */
 export const SpendRow = ({
   retention: { options, update, spendAtom },
   breakdowns,
@@ -29,7 +29,7 @@ export const SpendRow = ({
     eventsLoaded={!!events}
     schema={schema}
     schemaError={schemaError}
-    rowName={t`Spend`}
+    rowName={t`Divided by`}
     anyEvent={options.spend.filters.length > 0}
     withProfile={false}
     getEventColor={getEventColor}

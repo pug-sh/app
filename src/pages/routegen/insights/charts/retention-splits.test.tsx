@@ -1,9 +1,11 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity, RetentionSeriesSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { captureElementToImage, ExportRefused } from '@/lib/capture-chart'
 import { ScreenObserver, watchScreen } from '@/test/on-screen'
+import { shadeOfCell } from '@/test/shade'
 import { retentionBuckets } from './retention-buckets'
 import { RetentionSplits } from './retention-splits'
 
@@ -11,13 +13,16 @@ const BROWSERS = ['Chrome', 'Safari', 'Firefox']
 
 const day = (d: number) => new Date(Date.UTC(2026, 0, 1 + d))
 
-// Nobody comes back, and a row has a cell for every day all the same. Only Firefox has a cohort a day: nearly all the
-// cells are in its table, which no test draws.
-const splits = (days: number) => {
+// Hardly anybody comes back, and a row has a cell for every day all the same. Only Firefox has a cohort a day: nearly
+// all the cells are in its table, which no test draws.
+const splits = (days: number, shares = [0, 0, 0]) => {
   const cohorts = Array.from({ length: days }, (_, d) => ({ cohort: day(d).toISOString(), cohortSize: 10 }))
-  const seriesList = [cohorts.slice(-2), cohorts.slice(-2), cohorts].map(each =>
-    create(RetentionSeriesSchema, { cohorts: each }),
-  )
+  const seriesList = [cohorts.slice(-2), cohorts.slice(-2), cohorts].map((each, i) => {
+    const [first, ...others] = each
+    // Of its first cohort, on the last day.
+    const points = [{ time: timestampFromDate(day(days - 1)), value: shares[i] }]
+    return create(RetentionSeriesSchema, { cohorts: [{ ...first, points }, ...others] })
+  })
   return (
     <RetentionSplits
       seriesList={seriesList}
@@ -49,6 +54,14 @@ describe('splits with too many cells to draw at once', () => {
     expect(rows(container)).toEqual([2, 1, 1])
     scrollToNext()
     expect(rows(container)).toEqual([2, 2, 1])
+  })
+
+  // Or 10% of Chrome's people would be as dark as 40% of Firefox's, and pale once Firefox's table is drawn.
+  it('shade by the highest share of them all, also of one that waits', () => {
+    render(splits(112, [10, 20, 40]))
+    expect(shadeOfCell(screen.getByText('10%'))).toBe(25)
+    scrollToNext()
+    expect(shadeOfCell(screen.getByText('20%'))).toBe(50)
   })
 
   // It is pressed in the filters above, and would draw them all.

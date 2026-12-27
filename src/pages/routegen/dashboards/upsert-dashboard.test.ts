@@ -122,7 +122,7 @@ describe('the check of a retention that adds up', () => {
   })
 })
 
-describe('the check of a return on ad spend', () => {
+describe('the check of a sum divided by another event', () => {
   const draft = (retentionSpend?: Partial<typeof RETURN_ON_SPEND.spec.retentionSpend>) =>
     create(DashboardSchema, {
       id: 'd1',
@@ -139,10 +139,10 @@ describe('the check of a return on ad spend', () => {
     validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(board)).kind === 'valid'
 
   it.each([
-    ['no spend', undefined, 'Pick the event that has the ad spend in ROAS'],
-    ['a spend without its event', { amountProperty: 'amount' }, 'Pick the event that has the ad spend in ROAS'],
+    ['nothing to divide by', undefined, 'Pick the event to divide by in ROAS'],
+    ['no event to divide by', { amountProperty: 'amount' }, 'Pick the event to divide by in ROAS'],
     [
-      'a spend without its amount',
+      'no property to add up in it',
       { event: { kind: 'ad_spend' } },
       'Select a numeric property for the aggregation in ROAS',
     ],

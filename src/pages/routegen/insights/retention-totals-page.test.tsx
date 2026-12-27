@@ -207,15 +207,15 @@ describe('the form of a retention that adds up', () => {
       'Came back on or after',
       'Sum per person',
       'Sum per person who did it',
+      'Sum divided by another event',
       'Times per person',
       'Times per person who did it',
       'Share of people so far',
       'Sum',
       'Total events',
       'Number of people',
-      'Return on ad spend (ROAS)',
     ])
-    await act(async () => void fireEvent.click(choices[6]))
+    await act(async () => void fireEvent.click(choices[7]))
     await asked(2)
     const events = [
       { event: { kind: 'signup' }, aggregation: TOTAL },
@@ -403,7 +403,7 @@ describe('a retention that says who came back', () => {
     expect(
       screen.getByText(
         sentence(
-          'Retention supports up to 2 events (A = cohort, B = return). To add up what people spend or do instead, change the measure of B.',
+          'Retention supports up to 2 events (A = start, B = return). To add up what people spend or do instead, change the measure of B.',
         ),
       ),
     ).toBeTruthy()
@@ -554,7 +554,7 @@ describe('a retention that says who came back then or later', () => {
 
     open([SIGN_UP, PURCHASE], RETENTION, { rt: JSON.stringify({ onOrAfter: true }) })
     expect((await hint()).textContent).toMatch(
-      /A is used for both cohort and return\. The filters and the breakdown below look at A\. To narrow B, filter its own row\.$/,
+      /A counts for both\. The filters and the breakdown below look at A\. To narrow B, filter its own row\.$/,
     )
   })
 
@@ -767,8 +767,8 @@ describe('the columns of a retention', () => {
   })
 })
 
-describe('a return on ad spend', () => {
-  const ROAS = 'Return on ad spend (ROAS)'
+describe('a sum divided by another event', () => {
+  const DIVIDED = 'Sum divided by another event'
   const PAID = { ...SUMMED, retentionMeasure: RETURN_ON_SPEND }
   const SPEND = { kind: 'ad_spend', filters: [], aggregationProperty: 'amount' }
   const SPENT = { event: { kind: 'ad_spend', filters: [] }, amountProperty: 'amount' }
@@ -785,37 +785,40 @@ describe('a return on ad spend', () => {
     })
   })
 
-  it('asks for a third event, which has the spend, and for its amount', async () => {
+  it('asks for a third event, and for its property to add up', async () => {
+    const WHOEVER = /The event you divide by counts on the dates people start, whoever did it\.$/
     query.mockImplementationOnce(async () => answer())
     open([VISIT, AMOUNT])
     await asked(1)
-    expect(screen.queryByText('Spend')).toBeNull()
+    expect(screen.queryByText('Divided by')).toBeNull()
+    expect(screen.queryByText(WHOEVER)).toBeNull()
 
-    await measureTo(ROAS)
-    expect(screen.getByText('Pick the event that has your ad spend')).toBeTruthy()
-    const whatToSend =
-      'Send ad_spend from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row.'
-    expect(screen.getByText(sentence(whatToSend))).toBeTruthy()
-    await pickEvent('Spend', /^ad_spend/)
+    await measureTo(DIVIDED)
+    expect(screen.getByText(WHOEVER)).toBeTruthy()
+    expect(screen.getByText('Pick the event to divide by')).toBeTruthy()
+    const whatToPick =
+      'Any event with a number will do. For what your ads cost, send ad_spend from your server, one per campaign and day.'
+    expect(screen.getByText(sentence(whatToPick))).toBeTruthy()
+    await pickEvent('Divided by', /^ad_spend/)
     expect(screen.getByText('Pick the property to add up')).toBeTruthy()
-    await pick(inRow('Spend').getByText('sum of'), /^amount/)
+    await pick(inRow('Divided by').getByText('sum of'), /^amount/)
     await asked(2)
     expect(lastSpec()).toMatchObject({
       retentionMeasure: RETURN_ON_SPEND,
       events: [{ event: { kind: 'page_view' } }, { event: { kind: 'purchase' }, aggregation: SUM }],
       retentionSpend: { ...SPENT, breakdownProperties: [] },
     })
-    expect(await screen.findByRole('table', { name: 'Return on ad spend' })).toBeTruthy()
+    expect(await screen.findByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
   })
 
-  it('says which of the spend stands for each breakdown, and takes another', async () => {
+  it('says which of its properties stands for each breakdown, and takes another', async () => {
     const breakdowns = { bd: JSON.stringify(['$utmCampaign', 'plan']) }
     const page = open([VISIT, PAID], RETENTION, { ...chosen({ spendProperties: { plan: 'tier' } }), ...breakdowns })
     await asked(1)
     expect(lastSpec().retentionSpend).toMatchObject({ ...SPENT, breakdownProperties: ['campaign', 'tier'] })
-    expect(inRow('Spend').getByText(sentence('$utmCampaign ='))).toBeTruthy()
+    expect(inRow('Divided by').getByText(sentence('$utmCampaign ='))).toBeTruthy()
 
-    await pick(inRow('Spend').getByText('campaign'), /^campaign_name/)
+    await pick(inRow('Divided by').getByText('campaign'), /^campaign_name/)
     await asked(2)
     expect(lastSpec().retentionSpend.breakdownProperties).toEqual(['campaign_name', 'tier'])
     page.unmount()
@@ -825,10 +828,10 @@ describe('a return on ad spend', () => {
     expect(lastSpec().retentionSpend).toMatchObject({ ...SPENT, breakdownProperties: ['campaign_name', 'tier'] })
   })
 
-  it('filters the spend in its own row, which a reload keeps', async () => {
+  it('filters that event in its own row, which a reload keeps', async () => {
     const page = open([VISIT, PAID], RETENTION, chosen())
     await asked(1)
-    await pick(inRow('Spend').getByRole('button', { name: 'Filter' }), /^campaign_name/)
+    await pick(inRow('Divided by').getByRole('button', { name: 'Filter' }), /^campaign_name/)
     fireEvent.click(screen.getByRole('button', { name: /is set$/ }))
     await asked(2)
     const filters = [{ property: 'campaign_name', operator: FilterOperator.IS_SET }]
@@ -840,12 +843,12 @@ describe('a return on ad spend', () => {
     expect(lastSpec().retentionSpend.event).toMatchObject({ kind: 'ad_spend', filters })
   })
 
-  it('takes a spend that is only a filter, and shows it', async () => {
+  it('takes one that is only a filter, and shows it', async () => {
     open([VISIT, PAID], RETENTION, chosen({ spend: { ...SPEND, ...ONLY_PRO } }))
     await asked(1)
     expect(lastSpec().retentionSpend.event).toMatchObject({ kind: '', filters: [{ property: 'plan', value: 'pro' }] })
-    expect(inRow('Spend').getByText('Any event')).toBeTruthy()
-    expect(inRow('Spend').getByText('pro')).toBeTruthy()
+    expect(inRow('Divided by').getByText('Any event')).toBeTruthy()
+    expect(inRow('Divided by').getByText('pro')).toBeTruthy()
   })
 
   it('takes one currency on both sides', async () => {
@@ -866,10 +869,10 @@ describe('a return on ad spend', () => {
     await asked(1)
     await measureTo('Sum per person')
     await asked(2)
-    expect(screen.queryByText('Spend')).toBeNull()
+    expect(screen.queryByText('Divided by')).toBeNull()
     expect(lastSpec().retentionSpend).toBeUndefined()
     // It is there again on the way back.
-    await measureTo(ROAS)
+    await measureTo(DIVIDED)
     await asked(3)
     expect(lastSpec().retentionSpend).toMatchObject(SPENT)
   })

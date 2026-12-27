@@ -2,6 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { useAtomValue } from 'jotai'
 import { ChevronRight } from 'lucide-react'
 import { type CSSProperties, Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
 import {
@@ -13,6 +14,7 @@ import {
   type RetentionOverall,
   type RetentionResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { heatShadesAtom } from '@/data/theme.atoms'
 import { compactNumber } from '@/lib/format'
 import { formatCount, formatShare, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
@@ -25,8 +27,10 @@ import {
   hasSpend,
   holdsMoney,
   roomNeeded,
+  rowHead,
   shadeOf,
   shadeTop,
+  shareTop,
   totalsColumns,
   totalsFall,
   totalsMeasure,
@@ -34,16 +38,15 @@ import {
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
 import { fmtDay, formatRowDay, formatTooltipDate, labelWidth, rootScale } from './helpers'
 import { CurrencyLine, SpendCautions } from './retention-cautions'
-import { heatStop, heatStyle } from './retention-cohort'
+import { ShadeKey } from './shade-key'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
 
-type Words = Record<'head' | 'all' | 'orLater', MessageDescriptor> &
+type Words = Record<'all' | 'orLater', MessageDescriptor> &
   // Why a total goes down where it shouldn't, and up where that is as odd.
   Record<'fall' | 'rise', MessageDescriptor>
 
 const BY_DAY: Words = {
-  head: msg({ context: 'over dates', message: 'Day' }),
   all: msg`All days`,
   orLater: msg`Came back that day or later`,
   fall: msg`Totals can fall, since a column counts only the days that are old enough for it.`,
@@ -52,21 +55,18 @@ const BY_DAY: Words = {
 
 const WORDS: Partial<Record<Granularity, Words>> = {
   [Granularity.HOUR]: {
-    head: msg({ context: 'over dates', message: 'Hour' }),
     all: msg`All hours`,
     orLater: msg`Came back that hour or later`,
     fall: msg`Totals can fall, since a column counts only the hours that are old enough for it.`,
     rise: msg`Totals can rise, since a column counts only the hours that are old enough for it.`,
   },
   [Granularity.WEEK]: {
-    head: msg({ context: 'over dates', message: 'Week' }),
     all: msg`All weeks`,
     orLater: msg`Came back that week or later`,
     fall: msg`Totals can fall, since a column counts only the weeks that are old enough for it.`,
     rise: msg`Totals can rise, since a column counts only the weeks that are old enough for it.`,
   },
   [Granularity.MONTH]: {
-    head: msg({ context: 'over dates', message: 'Month' }),
     all: msg`All months`,
     orLater: msg`Came back that month or later`,
     fall: msg`Totals can fall, since a column counts only the months that are old enough for it.`,
@@ -82,7 +82,7 @@ type Row = {
   // Whether the name is the customer's word, and not to be translated.
   theirs?: boolean
   people: number
-  // What was spent to get them, for a return on it.
+  // What their sum is divided by, where that is another event's.
   spend: number
   values: number[]
   // Of a total: how many people each value is over, and how much spend.
@@ -144,7 +144,7 @@ const besideColumns = (spend: { currency: string | undefined } | undefined): Bes
   }
   if (!spend) return [people]
   const spent = {
-    head: t`Spend`,
+    head: t`Divided by`,
     inColumn: (row: Row) => formatAmount(row.spend, spend.currency, 'full'),
     underName: (row: Row) => formatAmount(row.spend, spend.currency, 'short'),
   }
@@ -219,8 +219,8 @@ const countedText = (counted: number, people: number, ofSpend: boolean) => {
   const count = formatCount(counted)
   if (ofSpend) {
     return plural(people, {
-      one: `From ${count} of # person. The others started too recently, or nothing was spent on them.`,
-      other: `From ${count} of # people. The others started too recently, or nothing was spent on them.`,
+      one: `From ${count} of # person. The others started too recently, or there was nothing to divide by.`,
+      other: `From ${count} of # people. The others started too recently, or there was nothing to divide by.`,
     })
   }
   return plural(people, {
@@ -251,11 +251,11 @@ type Measured = {
   aggregation: AggregationType
   retentionMeasure: RetentionMeasure | undefined
   property: string
+  dividedBy: string | undefined
   byRange: boolean
 }
 
-const Title = ({ aggregation, retentionMeasure, property, byRange }: Measured) => {
-  if (retentionMeasure === RetentionMeasure.RETURN_ON_SPEND) return <Trans>Return on ad spend</Trans>
+const Title = ({ aggregation, retentionMeasure, property, dividedBy, byRange }: Measured) => {
   // On its own days alone, not so far.
   if (byRange && aggregation === UNIQUE_USERS && retentionMeasure === RetentionMeasure.PER_PERSON) {
     return <Trans>Share of people</Trans>
@@ -269,6 +269,14 @@ const Title = ({ aggregation, retentionMeasure, property, byRange }: Measured) =
     return (
       <Trans>
         Sum of <span translate="no">{property}</span>
+      </Trans>
+    )
+  }
+  if (retentionMeasure === RetentionMeasure.RETURN_ON_SPEND) {
+    const event = <EventName kind={dividedBy} />
+    return (
+      <Trans>
+        Sum of <span translate="no">{property}</span> divided by {event}
       </Trans>
     )
   }
@@ -334,20 +342,6 @@ const PointedValues = ({
 
 const PAPER_ROW = 'print:grid print:break-inside-avoid print:grid-cols-(--paper-columns)'
 
-const ShadeKey = () => (
-  <div className="flex items-center gap-1.5 @max-2xl:hidden">
-    <span>
-      <Trans context="amount">Low</Trans>
-    </span>
-    {[1, 2, 3, 4, 5, 6, 7].map(shade => (
-      <span key={shade} className="h-2 w-3 rounded-xs" style={{ backgroundColor: `var(--heat-${shade})` }} />
-    ))}
-    <span>
-      <Trans context="amount">High</Trans>
-    </span>
-  </div>
-)
-
 const RowName = ({ row, onToggle }: { row: Row; onToggle: () => void }) => {
   const name = (
     <span translate={row.theirs ? 'no' : undefined} title={row.name} className="truncate">
@@ -396,6 +390,7 @@ export const RetentionTotals = ({
 }) => {
   const titleId = useId()
   const [opened, setOpened] = useState<string[]>([])
+  const shades = useAtomValue(heatShadesAtom)
 
   const { overall, series, currencyCodes } = result
   const words = WORDS[granularity] ?? BY_DAY
@@ -469,7 +464,17 @@ export const RetentionTotals = ({
   const drawn = (row: { values: number[] } | undefined) => shown(row?.values)
   const totals = [overall, ...series.map(value => value.overall)]
   const days = series.flatMap(({ cohorts }) => cohorts)
-  const top = shadeTop((split ? totals.slice(1) : days).map(drawn))
+  const compared = rows.slice(1).filter(({ indented }) => !indented)
+  const shares = compared.flatMap(({ values, counted, people }) =>
+    columns
+      .filter(n => n < values.length)
+      .map(n => ({
+        share: values[n],
+        people: counted?.[n] ?? people,
+        atStart: (byRange ? ranges[n].firstDay : n) === 0,
+      })),
+  )
+  const top = cameBack ? shareTop(shares) : shadeTop(compared.map(drawn))
   // In total a day is a part of its value's row, and would be pale beside it whatever it holds.
   const dayTop = split && inTotal ? shadeTop(days.map(drawn)) : top
   // Who came back, or did something on some days alone, can be fewer than before.
@@ -485,7 +490,7 @@ export const RetentionTotals = ({
   const remarks: string[] = []
   if (!compact && ofSpend && !choosesPeople)
     remarks.push(
-      t`People no ad brought count too. To leave them out, break down by campaign or filter the first event.`,
+      t`Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown.`,
     )
   // Not said of a share, whose name says it, nor of a total, where such people change nothing.
   if (!compact && !ofSpend && !perDoer && !inTotal && measure !== UNIQUE_USERS)
@@ -502,8 +507,7 @@ export const RetentionTotals = ({
   const shadeStyle = (row: Row, at: number, n: number) => {
     // In total the first row adds up those below it, so it has nothing to be compared with.
     if (row.did[n] === 0 || (inTotal && at === 0)) return undefined
-    if (cameBack) return heatStyle(heatStop(row.values[n]))
-    return heatStyle(shadeOf(row.values[n], row.indented ? dayTop : top))
+    return shades[shadeOf(row.values[n], row.indented ? dayTop : top)]
   }
 
   const toggle = (key: string) =>
@@ -528,11 +532,11 @@ export const RetentionTotals = ({
     return inTotal ? value / each : value * each
   }
 
-  const returnLines = (value: number, spend: number) => {
+  const dividedLines = (value: number, spend: number) => {
     const share = print(value, 'full')
     const amount = formatAmount((value * spend) / 100, currency, 'full')
-    const spent = formatAmount(spend, spendCurrency, 'full')
-    return [t`Return on ad spend: ${share}`, t`Brought in: ${amount} for ${spent} spent`]
+    const divisor = formatAmount(spend, spendCurrency, 'full')
+    return [t`Sum divided by another event: ${share}`, t`${amount} divided by ${divisor}`]
   }
 
   const describe = (at: number, n: number) => {
@@ -542,7 +546,7 @@ export const RetentionTotals = ({
     const counted = row.counted?.[n] ?? row.people
     const did = row.did[n]
     let lines = [valueText(value, inTotal), valueText(otherWay(value, did ?? counted), !inTotal)]
-    if (ofSpend) lines = returnLines(value, row.spends?.[n] ?? row.spend)
+    if (ofSpend) lines = dividedLines(value, row.spends?.[n] ?? row.spend)
     if (did === 0) lines = []
     return (
       <div className="space-y-0.5">
@@ -571,7 +575,13 @@ export const RetentionTotals = ({
           {cameBack ? (
             title
           ) : (
-            <Title aggregation={measure} retentionMeasure={retentionMeasure} property={added} byRange={byRange} />
+            <Title
+              aggregation={measure}
+              retentionMeasure={retentionMeasure}
+              property={added}
+              dividedBy={spec.retentionSpend?.event?.kind}
+              byRange={byRange}
+            />
           )}
         </p>
         <div className="flex min-w-0 items-center gap-4">
@@ -580,7 +590,7 @@ export const RetentionTotals = ({
               {first}, then {second}
             </Trans>
           </p>
-          {top > 0 ? <ShadeKey /> : null}
+          {top > 0 ? <ShadeKey className="@max-2xl:hidden" /> : null}
         </div>
       </div>
       {ofSpend ? <SpendCautions result={result} spec={spec} onCurrency={onCurrency} /> : null}
@@ -621,7 +631,7 @@ export const RetentionTotals = ({
                       ))}
                     </span>
                   ) : (
-                    i18n._(words.head)
+                    rowHead(granularity)
                   )}
                 </th>
                 {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
@@ -687,7 +697,11 @@ export const RetentionTotals = ({
                       )}
                     >
                       <div className="flex h-10 items-center px-2 text-muted-foreground @md:h-7">
-                        {ofSpend && !hasSpend(row.spend) ? <Trans>No spend</Trans> : <Trans>Not over yet</Trans>}
+                        {ofSpend && !hasSpend(row.spend) ? (
+                          <Trans>Nothing to divide by</Trans>
+                        ) : (
+                          <Trans>Not over yet</Trans>
+                        )}
                       </div>
                     </td>
                   ) : (
@@ -730,8 +744,8 @@ export const RetentionTotals = ({
               {skippedSpend > 0 ? (
                 <p>
                   {plural(skippedSpend, {
-                    one: "# spend event isn't counted: it has no number to add up.",
-                    other: "# spend events aren't counted: they have no number to add up.",
+                    one: "# event to divide by isn't counted: it has no number to add up.",
+                    other: "# events to divide by aren't counted: they have no number to add up.",
                   })}
                 </p>
               ) : null}

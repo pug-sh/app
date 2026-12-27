@@ -21,6 +21,7 @@ import {
   ROLLING_DAYS,
 } from '@/test/retention-answers'
 import { sentence } from '@/test/sentence'
+import { shadeOfCell } from '@/test/shade'
 import { speak } from '@/test/speak'
 import { RetentionTotals } from './retention-totals'
 
@@ -146,7 +147,7 @@ const leftOut = (box: number) => {
   return read()[0].filter((_, i) => i > 1 && widths[i] === 0)
 }
 const names = () => read().map(([name]) => name)
-const shade = (text: string) => screen.getAllByText(text)[0].style.backgroundColor
+const shade = (text: string) => shadeOfCell(screen.getAllByText(text)[0])
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -290,7 +291,7 @@ describe('the table', () => {
     it.each<[string, Answer, InsightQuerySpec, number]>([
       ['a day', FIVE_DAYS, asked(), 1],
       ['a split', BY_PLAN, asked(['plan', 'team']), 1],
-      ['a return on ad spend', RETURN_ON_SPEND.answer, create(InsightQuerySpecSchema, RETURN_ON_SPEND.spec), 2],
+      ['a divided sum', RETURN_ON_SPEND.answer, create(InsightQuerySpecSchema, RETURN_ON_SPEND.spec), 2],
     ])('has a width for every cell of a row, for %s', (_, result, spec, beside) => {
       draw(result, { spec })
       expect(widthsIn(UPRIGHT)).toHaveLength(read()[0].length)
@@ -646,8 +647,8 @@ describe('a sum per person who did it', () => {
       ['Thu, Jan 1', '2', '$10.00', '$8.00'],
       ['Fri, Jan 2', '1', '–', ''],
     ])
-    expect(shade('$8.00')).not.toBe('')
-    expect(shade('–')).toBe('')
+    expect(['$10.00', '$8.00'].map(shade)).toEqual([100, 80])
+    expect(shade('–')).toBeUndefined()
     expect(screen.getByText('–').className).toContain('text-muted-foreground')
     expect(screen.getByText('$8.00', { selector: '[data-row="1"]' }).className).not.toContain('text-muted-foreground')
     expect(screen.getByRole('table', { name: 'Sum of amount per person who did it' })).toBeTruthy()
@@ -710,7 +711,7 @@ describe('a sum per person who did it', () => {
 describe('who came back then or later', () => {
   const TODAY = 'What people do today counts too, so these numbers can still rise.'
 
-  it('is a share of the people, in the shades of who came back', () => {
+  it('is a share of the people, darkest at the highest after the start', () => {
     drawExample(ON_OR_AFTER)
     expect(read()).toEqual([
       ['Day', 'People', 'Start', '+1', '+2', '+3'],
@@ -719,8 +720,7 @@ describe('who came back then or later', () => {
     ])
     expect(screen.getByRole('table', { name: 'Came back that day or later' })).toBeTruthy()
     expect(screen.getByText(sentence('sign_up, then app_open'))).toBeTruthy()
-    // The highest isn't the darkest.
-    expect([shade('75%'), shade('25%')]).toEqual(['var(--heat-6)', 'var(--heat-3)'])
+    expect(['75%', '50%', '25%'].map(shade)).toEqual([100, 100, 50])
   })
 
   it('says how many they are', async () => {
@@ -767,7 +767,7 @@ describe('who came back then or later', () => {
 })
 
 describe('who came back by 24-hour days', () => {
-  it('has the shares of the people by position, in the shades of who came back', async () => {
+  it('has the shares of the people by position', async () => {
     drawExample(ROLLING_DAYS)
     expect(read()).toEqual([
       ['Day', 'People', 'Start', '+1'],
@@ -775,8 +775,33 @@ describe('who came back by 24-hour days', () => {
       ['Thu, Jan 1', '2', '50%', '50%'],
     ])
     expect(screen.getByRole('table', { name: 'Came back' })).toBeTruthy()
-    expect(shade('50%')).toBe('var(--heat-5)')
+    expect(shade('50%')).toBe(100)
     expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(['Came back: 50.0%', 'Number of people: 1', 'From 2 people'])
+  })
+
+  // Or two people of two would leave every other row pale.
+  it('goes by how many people a share is of for its shades', () => {
+    const [{ cohorts, overall }] = ROLLING_DAYS.answer.series
+    const few = { ...cohorts[0], cohortSize: 2, values: [100, 100] }
+    const many = { ...cohorts[0], cohort: '2026-01-02T00:00:00Z', cohortSize: 40, values: [100, 40] }
+    const { unmount } = drawExample(ROLLING_DAYS, { series: [{ cohorts: [few, many] }] })
+    expect(shade('40%')).toBe(100)
+    unmount()
+
+    const ofPlan = (plan: string, over: bigint, share: number) => ({
+      breakdown: { plan },
+      overall: { ...overall, personCount: 60n, values: [100, share], maturePersonCounts: [60n, over] },
+    })
+    const byPlan = { series: [ofPlan('free', 2n, 100), ofPlan('pro', 50n, 40)] }
+    drawExample(ROLLING_DAYS, byPlan, {}, { breakdowns: [{ property: 'plan' }] })
+    expect(shade('40%')).toBe(100)
+  })
+
+  it('goes by the start for its shades where nobody came back later', () => {
+    const { overall, series } = ROLLING_DAYS.answer
+    const cohorts = [{ ...series[0].cohorts[0], values: [50, 0] }]
+    drawExample(ROLLING_DAYS, { overall: { ...overall, values: [50, 0] }, series: [{ ...series[0], cohorts }] })
+    expect(['50%', '0%'].map(shade)).toEqual([100, 0])
   })
 })
 
@@ -797,6 +822,18 @@ describe('ranges of days', () => {
       'Number of people: 2',
       'From 4 people',
     ])
+  })
+
+  // Nearly everybody is back on the day they start, and every other day would be pale beside it.
+  it.each([
+    ['without the one that has the first day', { firstDay: 0, lastDay: 0 }, [100, 10, 5], [100, 100, 50]],
+    ['by all of them where none has it', { firstDay: 1, lastDay: 1 }, [50, 10, 5], [100, 20, 10]],
+  ])('are shaded %s', (_, first, values, shades) => {
+    const counted = { ...overall, values, maturePersonCounts: [4n, 4n, 4n] }
+    const cohorts = [{ ...series[0].cohorts[0], values }]
+    const retentionDayRanges = [first, { firstDay: 2, lastDay: 7 }, { firstDay: 8, lastDay: 30 }]
+    drawExample(DAY_RANGES, { overall: counted, series: [{ overall: counted, cohorts }] }, {}, { retentionDayRanges })
+    expect(values.map(value => shade(`${value}%`))).toEqual(shades)
   })
 
   // Somebody chose it, so it says that it is still to come.
@@ -865,34 +902,40 @@ describe('ranges of days', () => {
   })
 })
 
-describe('a return on ad spend', () => {
+describe('a sum divided by another event', () => {
   const inIndia = { property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }
   const filtered = { filterGroups: [{ operator: LogicalOperator.AND, filters: [inIndia] }] }
 
-  it('has what was spent beside the people, and what they brought in as a share of it', () => {
+  it('has what each row is divided by beside its people, and its sum as a share of that', () => {
     drawExample(RETURN_ON_SPEND)
     expect(read()).toEqual([
-      ['Day', 'People', 'Spend', 'Start', '+1'],
+      ['Day', 'People', 'Divided by', 'Start', '+1'],
       ['All days', '3', '$30.00', '33%', '70%'],
       ['Thu, Jan 1', '2', '$20.00', '50%', '70%'],
       ['Fri, Jan 2', '1', '$10.00', '0%', ''],
     ])
-    expect(screen.getByRole('table', { name: 'Return on ad spend' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
     expect(screen.getByText(sentence('sign_up, then purchase'))).toBeTruthy()
   })
 
-  // By spend, the most first, as the server sends them.
-  it('keeps the order of the campaigns, and says of people nothing was spent on that there was no spend', () => {
+  it('names an event that is only a filter', () => {
+    const event = { filters: [inIndia] }
+    drawExample(RETURN_ON_SPEND, {}, {}, { retentionSpend: { ...RETURN_ON_SPEND.spec.retentionSpend, event } })
+    expect(screen.getByRole('table', { name: 'Sum of amount divided by Any event' })).toBeTruthy()
+  })
+
+  // By what they are divided by, the most first, as the server sends them.
+  it('keeps the order of the campaigns, and says where there is nothing to divide by', () => {
     drawExample(RETURN_BY_CAMPAIGN)
     expect(read()).toEqual([
-      ['$utmCampaign', 'People', 'Spend', 'Start', '+1'],
+      ['$utmCampaign', 'People', 'Divided by', 'Start', '+1'],
       ['All', '4', '$30.00', '33%', '70%'],
       ['spring', '2', '$20.00', '50%', '70%'],
       ['summer', '1', '$10.00', '0%', ''],
-      ['(not set)', '1', '$0.00', 'No spend'],
+      ['(not set)', '1', '$0.00', 'Nothing to divide by'],
     ])
     fireEvent.click(screen.getByRole('button', { name: '(not set)' }))
-    expect(read().at(-1)).toEqual(['Thu, Jan 1', '1', '$0.00', 'No spend'])
+    expect(read().at(-1)).toEqual(['Thu, Jan 1', '1', '$0.00', 'Nothing to divide by'])
   })
 
   it('keeps a campaign that cost money and brought nobody, and waits for a day that is still going', () => {
@@ -918,79 +961,118 @@ describe('a return on ad spend', () => {
       series: [{ cohorts: [{ cohort: '2026-01-01T00:00:00Z', cohortSize: 2, spend: 20, values: [50, 1250.4] }] }],
     })
     expect(read()[2]).toEqual(['Thu, Jan 1', '2', '$20.00', '50%', '1250%'])
-    expect([shade('1250%'), shade('50%')]).toEqual(['var(--heat-7)', 'var(--heat-1)'])
+    expect(['1250%', '50%'].map(shade)).toEqual([100, 4])
   })
 
-  it('says what people brought in, of what was spent on them', async () => {
+  it('says what is divided by what', async () => {
     drawExample(RETURN_BY_CAMPAIGN)
-    // The people nothing was spent on aren't too recent.
+    // The people with nothing to divide by aren't too recent.
     expect(await linesAt(0, 0, 'All · Start')).toEqual([
-      'Return on ad spend: 33.3%',
-      'Brought in: $10.00 for $30.00 spent',
-      'From 3 of 4 people. The others started too recently, or nothing was spent on them.',
+      'Sum divided by another event: 33.3%',
+      '$10.00 divided by $30.00',
+      'From 3 of 4 people. The others started too recently, or there was nothing to divide by.',
     ])
-    // Of the cohorts old enough, not of all that was spent.
+    // By that of the cohorts old enough, not of all of them.
     expect(await linesAt(0, 1, 'All · +1')).toEqual([
-      'Return on ad spend: 70.0%',
-      'Brought in: $14.00 for $20.00 spent',
-      'From 2 of 4 people. The others started too recently, or nothing was spent on them.',
+      'Sum divided by another event: 70.0%',
+      '$14.00 divided by $20.00',
+      'From 2 of 4 people. The others started too recently, or there was nothing to divide by.',
     ])
     fireEvent.click(screen.getByRole('button', { name: 'spring' }))
     expect(await linesAt(2, 0, 'spring · Thu, Jan 1 · Start')).toEqual([
-      'Return on ad spend: 50.0%',
-      'Brought in: $10.00 for $20.00 spent',
+      'Sum divided by another event: 50.0%',
+      '$10.00 divided by $20.00',
       'From 2 people',
     ])
   })
 
-  it('names the spend under the people, for a box with no room for either column', () => {
+  it('has what it is divided by under the people, for a box with no room for either column', () => {
     drawExample(RETURN_ON_SPEND)
     expect(screen.getByText('2 people · $20.00')).toBeTruthy()
   })
 
   describe('in other currencies', () => {
-    const warning = () => screen.queryByText(/without converting|(say|name) (its|their|a) currency/)?.textContent
+    const warning = () => screen.queryByText(/without converting|says? (its|their) currency/)?.textContent
     const cells = () => [read()[2][2], read()[2][3]]
 
     it.each<[string[], string[], string | undefined, string]>([
       [['USD'], ['USD'], undefined, '$20.00'],
-      [['INR'], ['USD'], 'Amounts in INR are divided by spend in USD without converting them.', '$20.00'],
+      [['INR'], ['USD'], 'Amounts in INR are divided by amounts in USD without converting them.', '$20.00'],
       [
         ['EUR', 'USD'],
         ['USD'],
-        'Amounts in EUR and USD are divided by spend in USD without converting them.',
+        'Amounts in EUR and USD are divided by amounts in USD without converting them.',
         '$20.00',
       ],
-      [['USD'], ['EUR', 'USD'], 'Amounts in USD are divided by spend in EUR and USD without converting them.', '20.00'],
+      [
+        ['USD'],
+        ['EUR', 'USD'],
+        'Amounts in USD are divided by amounts in EUR and USD without converting them.',
+        '20.00',
+      ],
       [
         ['EUR', 'USD'],
         ['EUR', 'USD'],
-        'Amounts in EUR and USD are divided by spend in EUR and USD without converting them.',
+        'Amounts in EUR and USD are divided by amounts in EUR and USD without converting them.',
         '20.00',
       ],
-      [['USD'], [], "Amounts are in USD, and the spend doesn't say its currency.", '20.00'],
-      [[], ['USD'], "The spend is in USD, and the amounts don't say their currency.", '$20.00'],
-      [[], [], 'Neither the amounts nor the spend name a currency.', '20.00'],
-    ])('says of %j over %j: %s', (currencyCodes, spendCurrencyCodes, line, spend) => {
+      [['USD'], [], "Amounts in USD are divided by amounts that don't say their currency.", '20.00'],
+      [[], ['USD'], "Amounts that don't say their currency are divided by amounts in USD.", '$20.00'],
+      [[], [], 'Neither of the two sums says its currency.', '20.00'],
+    ])('says of %j over %j: %s', (currencyCodes, spendCurrencyCodes, line, dividedBy) => {
       drawExample(RETURN_ON_SPEND, { currencyCodes, spendCurrencyCodes })
       expect(warning()).toBe(line)
-      expect(cells()).toEqual([spend, '50%'])
+      expect(cells()).toEqual([dividedBy, '50%'])
     })
 
-    // There is no currency in an answer without a payment, and nothing is divided where nothing was spent.
-    it('says nothing while nobody has paid, or nothing was spent', () => {
+    describe('where a sum can be no money', () => {
+      const MIXED = 'Amounts in EUR and USD are added up without converting them.'
+      const over = (aggregationProperty: string, amountProperty: string): Spec => {
+        const { events, retentionSpend } = RETURN_ON_SPEND.spec
+        const [first, second] = events
+        return {
+          events: [first, { ...second, aggregationProperty }],
+          retentionSpend: { ...retentionSpend, amountProperty },
+        }
+      }
+
+      it.each<[string, string, string[], string[], string | undefined]>([
+        ['minutes', 'seats', [], [], undefined],
+        ['amount', 'seats', ['USD'], [], undefined],
+        ['minutes', 'amount', [], ['USD'], undefined],
+        ['quantity', 'amount', ['EUR', 'USD'], ['USD'], undefined],
+        ['amount', 'seats', ['EUR', 'USD'], [], MIXED],
+        ['minutes', 'amount', [], ['EUR', 'USD'], MIXED],
+        // A name that doesn't say goes by its currency.
+        ['gmv', 'bill', ['INR'], ['USD'], 'Amounts in INR are divided by amounts in USD without converting them.'],
+      ])('says of %s over %s in %j and %j: %s', (summed, dividedBy, currencyCodes, spendCurrencyCodes, line) => {
+        drawExample(RETURN_ON_SPEND, { currencyCodes, spendCurrencyCodes }, {}, over(summed, dividedBy))
+        expect(warning()).toBe(line)
+      })
+
+      // It would filter both events, and only one of them has a currency.
+      it('offers no currency alone', () => {
+        const codes = { currencyCodes: ['EUR', 'USD'], spendCurrencyCodes: [] }
+        drawExample(RETURN_ON_SPEND, codes, { onCurrency: vi.fn() }, over('amount', 'seats'))
+        expect(warning()).toBe(MIXED)
+        expect(screen.queryByRole('button')).toBeNull()
+      })
+    })
+
+    // There is no currency in an answer without a payment.
+    it('says nothing while nobody has paid, or without anything to divide by', () => {
       const unpaid = { overall: { personCount: 1n, spend: 10, values: [0], matureSpends: [10] }, series: [] }
       const { unmount } = drawExample(RETURN_ON_SPEND, { ...unpaid, currencyCodes: [] })
       expect(warning()).toBeUndefined()
       unmount()
-      const unspent = { overall: { personCount: 1n }, series: [] }
-      drawExample(RETURN_ON_SPEND, { ...unspent, currencyCodes: ['INR'], spendCurrencyCodes: [] })
+      const undivided = { overall: { personCount: 1n }, series: [] }
+      drawExample(RETURN_ON_SPEND, { ...undivided, currencyCodes: ['INR'], spendCurrencyCodes: [] })
       expect(warning()).toBeUndefined()
     })
 
-    it('says what people brought in and what was spent each in its own', async () => {
+    it('has each of the two in its own', async () => {
       drawExample(RETURN_ON_SPEND, { currencyCodes: ['INR'] })
-      expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toContain('Brought in: ₹10.00 for $20.00 spent')
+      expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toContain('₹10.00 divided by $20.00')
     })
 
     it('offers those that both sides have, where the chart can be changed', () => {
@@ -1006,11 +1088,12 @@ describe('a return on ad spend', () => {
     })
   })
 
-  describe('that reads too low', () => {
-    const LOW = 'Filters choose people, not spend, so these numbers read too low. Filter the spend in its own row too.'
+  describe('that can read too low', () => {
+    const LOW =
+      'Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too.'
     const { retentionSpend } = RETURN_ON_SPEND.spec
 
-    it('says so where the chart has filters and the spend has none, also in a tile', () => {
+    it('says so where the chart has filters and the event it is divided by has none, also in a tile', () => {
       for (const compact of [false, true]) {
         const { unmount } = drawExample(RETURN_ON_SPEND, {}, { compact }, filtered)
         expect(screen.getByText(LOW)).toBeTruthy()
@@ -1018,7 +1101,7 @@ describe('a return on ad spend', () => {
       }
     })
 
-    it('says nothing without filters, or where the spend has its own', () => {
+    it('says nothing without filters, or where that event has its own', () => {
       const { unmount } = drawExample(RETURN_ON_SPEND)
       expect(screen.queryByText(LOW)).toBeNull()
       unmount()
@@ -1029,19 +1112,20 @@ describe('a return on ad spend', () => {
   })
 
   describe('under its table', () => {
-    const NO_AD = 'People no ad brought count too. To leave them out, break down by campaign or filter the first event.'
+    const EVERYBODY =
+      'Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown.'
     const REFUNDS = "Refunds aren't taken off."
 
-    it('says that people no ad brought count too, on the page alone', () => {
+    it('says that everybody counts, on the page alone', () => {
       const { unmount } = drawExample(RETURN_ON_SPEND)
-      expect(screen.getByText(`${NO_AD} ${REFUNDS}`)).toBeTruthy()
+      expect(screen.getByText(`${EVERYBODY} ${REFUNDS}`)).toBeTruthy()
       expect(screen.queryByText(/never did the second event/)).toBeNull()
       unmount()
       drawExample(RETURN_ON_SPEND, {}, { compact: true })
-      expect(screen.queryByText(/count too|Refunds/)).toBeNull()
+      expect(screen.queryByText(/^Everybody|count too|Refunds/)).toBeNull()
     })
 
-    it('leaves that out by campaign, and where the first event is filtered', () => {
+    it('leaves that out with a breakdown, and where the first event is filtered', () => {
       const { unmount } = drawExample(RETURN_BY_CAMPAIGN)
       expect(screen.getByText(REFUNDS)).toBeTruthy()
       unmount()
@@ -1051,13 +1135,13 @@ describe('a return on ad spend', () => {
       expect(screen.getByText(REFUNDS)).toBeTruthy()
     })
 
-    it('says how much of the spend could not be read, apart from the payments', () => {
+    it('says how many events of each of the two could not be read', () => {
       const { unmount } = drawExample(RETURN_ON_SPEND, { skippedSpendEventCount: 1n, skippedEventCount: 3n })
-      expect(screen.getByText("1 spend event isn't counted: it has no number to add up.")).toBeTruthy()
+      expect(screen.getByText("1 event to divide by isn't counted: it has no number to add up.")).toBeTruthy()
       expect(screen.getByText("3 events aren't counted: they have no number to add up.")).toBeTruthy()
       unmount()
       drawExample(RETURN_ON_SPEND, { skippedSpendEventCount: 2n }, { compact: true })
-      expect(screen.getByText("2 spend events aren't counted: they have no number to add up.")).toBeTruthy()
+      expect(screen.getByText("2 events to divide by aren't counted: they have no number to add up.")).toBeTruthy()
     })
   })
 })
@@ -1067,26 +1151,20 @@ describe('the shades', () => {
     draw(FIVE_DAYS)
     expect(screen.getByText('Low')).toBeTruthy()
     expect(screen.getByText('High')).toBeTruthy()
-    expect([shade('$2.50'), shade('$2.40'), shade('$1.00'), shade('$0.00')]).toEqual([
-      'var(--heat-7)',
-      'var(--heat-7)',
-      'var(--heat-3)',
-      'var(--heat-1)',
-    ])
+    expect(['$2.50', '$2.40', '$1.00', '$0.00'].map(shade)).toEqual([100, 96, 40, 0])
   })
 
   it('go by the row of each value in a split, not by a day of one of them', () => {
     const [free, pro] = BY_PLAN.series
     const odd = { ...pro, cohorts: [day('2026-12-22', 1, [40, 40]), day('2026-12-23', 19, [2, 4])] }
     draw({ ...BY_PLAN, series: [free, odd] }, { spec: asked(['plan']) })
-    expect(shade('$6.00')).toBe('var(--heat-7)')
+    expect(shade('$6.00')).toBe(100)
   })
 
   // In total it adds up the rows below it, so it would be the darkest whatever they are.
   it('leave out the first row of numbers in total', () => {
     draw(TOTALS, { spec: asked([], { aggregation: TOTAL }, RetentionMeasure.TOTAL) })
-    const cells = screen.getAllByText('260').map(cell => cell.style.backgroundColor)
-    expect(cells).toEqual(['', 'var(--heat-7)'])
+    expect(screen.getAllByText('260').map(shadeOfCell)).toEqual([undefined, 100])
   })
 
   it('compare the days of a value with days, where each is only a part of it', () => {
@@ -1098,14 +1176,12 @@ describe('the shades', () => {
     const spec = asked(['plan'], { aggregation: TOTAL }, RetentionMeasure.TOTAL)
     draw({ overall: total(35, [340]), series: plans }, { spec })
     fireEvent.click(screen.getByRole('button', { name: 'free' }))
-    expect([shade('300'), shade('200'), shade('100')]).toEqual(['var(--heat-7)', 'var(--heat-7)', 'var(--heat-4)'])
+    expect(['300', '200', '100'].map(shade)).toEqual([100, 100, 50])
   })
 
   it('are all the palest where nobody spent anything, with nothing to explain', () => {
     draw(answer(total(5, [0, 0]), [day('2026-12-24', 5, [0, 0])]))
     expect(screen.queryByText('Low')).toBeNull()
-    expect(screen.getAllByText('$0.00').map(cell => cell.style.backgroundColor)).toEqual(
-      Array.from({ length: 4 }, () => 'var(--heat-1)'),
-    )
+    expect(screen.getAllByText('$0.00').map(shadeOfCell)).toEqual([0, 0, 0, 0])
   })
 })

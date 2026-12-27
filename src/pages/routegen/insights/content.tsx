@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { Megaphone, TrendingUp } from 'lucide-react'
+import { Divide, TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
@@ -355,17 +355,17 @@ export const InsightsContent = memo(function InsightsContent({
 
   const renderSpendMissing = () => (
     <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
-      <Megaphone className="w-10 h-10 mb-4 opacity-15" />
+      <Divide className="w-10 h-10 mb-4 opacity-15" />
       <p className="text-sm font-medium mb-1">
-        <Trans>Pick the event that has your ad spend</Trans>
+        <Trans>Pick the event to divide by</Trans>
       </p>
       <p className="max-w-sm text-xs">
         <Trans>
-          Send{' '}
+          Any event with a number will do. For what your ads cost, send{' '}
           <span translate="no" className="font-mono">
             ad_spend
           </span>{' '}
-          from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row.
+          from your server, one per campaign and day.
         </Trans>
       </p>
     </div>

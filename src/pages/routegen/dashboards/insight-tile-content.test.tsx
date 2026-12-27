@@ -548,21 +548,21 @@ it('asks for a retention that adds up once it has both events, and what to add u
   expect(query).toHaveBeenCalledTimes(1)
 })
 
-it('asks for a return on ad spend once it has the event with the spend, and its amount', async () => {
+it('asks for a sum divided by another event once it has that event, and its property to add up', async () => {
   const { at: _, spec, answer: value } = RETURN_BY_CAMPAIGN
   query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
   const asking = (retentionSpend: Partial<typeof spec.retentionSpend>) =>
     tile(DAY, Granularity.DAY, create(QueryRequestSchema, { spec: { ...spec, retentionSpend } }))
 
   const { rerender } = render(asking({}))
-  expect(screen.getByText('Pick the event that has your ad spend')).toBeTruthy()
+  expect(screen.getByText('Pick the event to divide by')).toBeTruthy()
   rerender(asking({ ...spec.retentionSpend, amountProperty: '' }))
   expect(screen.getByText('Pick the property to add up')).toBeTruthy()
   await act(() => new Promise(resolve => setTimeout(resolve, 20)))
   expect(query).not.toHaveBeenCalled()
 
   rerender(asking(spec.retentionSpend))
-  expect(await screen.findByRole('table', { name: 'Return on ad spend' })).toBeTruthy()
+  expect(await screen.findByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
 })
 
 // A board has one granularity for all of its tiles, and the server refuses this one at any but Day.
