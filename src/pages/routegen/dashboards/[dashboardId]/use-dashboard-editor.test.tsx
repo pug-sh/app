@@ -678,7 +678,7 @@ describe("a tile the server can't read", () => {
     unmount()
 
     const { result: later } = openOn(partlyReadAt(0))
-    expect(later.current.resumeBanner).toBe('resume')
+    expect([later.current.resumeBanner, later.current.resumeDrops]).toEqual(['resume', false])
     act(() => later.current.resumeEditing())
     expect(purchases(later)).toEqual(['Purchases', '', 'unreadable'])
     expect(later.current.effectiveDashboard?.tiles[1].position?.w).toBe(72)
@@ -692,9 +692,76 @@ describe("a tile the server can't read", () => {
     unmount()
 
     const { result: later } = openOn(partlyReadAt(1))
-    expect(later.current.resumeBanner).toBe('conflict')
+    expect([later.current.resumeBanner, later.current.resumeDrops]).toEqual(['conflict', false])
     act(() => later.current.resumeEditing())
     expect(purchases(later)).toEqual(['Orders', '', 'unreadable'])
+  })
+
+  // A server that can't read a chart would refuse a new version of it, or drop what it doesn't know of it, so only the
+  // stored one can be kept.
+  it.each([
+    ['resume', 'the same version', partlyReadAt(0)],
+    ['conflict', 'a newer version', partlyReadAt(1)],
+  ])('asks, under the %s banner, before a draft loses a change to its chart on %s', (banner, _, read) => {
+    const { result, unmount } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+    act(() => result.current.handlePatchTile('t2', asTable))
+    unmount()
+
+    const { result: later } = openOn(read)
+    expect([later.current.resumeBanner, later.current.resumeDrops]).toEqual([banner, true])
+    expect(later.current.storedDraft?.draft.tiles[1].viewMode).toBe(DashboardTileViewMode.TABLE)
+    act(() => later.current.resumeEditing())
+    expect(later.current.mode).toBe('edit')
+    expect(purchases(later)).toEqual(['Orders', '', 'unreadable'])
+    expect(later.current.dirtyCount).toBe(1)
+  })
+
+  it('ends an edit that changed its chart, which is resumed whole once the server can read it again', () => {
+    const error = vi.spyOn(toast, 'error')
+    const { result, rerender } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', asTable))
+    rerender({ read: partlyReadAt(0) })
+    expect([result.current.mode, result.current.resumeDrops]).toEqual(['view', true])
+    expect(error).toHaveBeenCalledExactlyOnceWith("A chart you edited can't be shown right now. Your edits are kept.")
+
+    rerender({ read: readAt(0) })
+    expect([result.current.resumeBanner, result.current.resumeDrops]).toEqual(['resume', false])
+    act(() => result.current.resumeEditing())
+    expect(drawnAs(result)).toBe(DashboardTileViewMode.TABLE)
+  })
+
+  // The list's copy can be older than the draft, until the read behind it lands.
+  it('loses no change to its chart to an older copy', () => {
+    const { result, unmount } = openOn(readAt(1))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', asTable))
+    unmount()
+
+    const { result: later, rerender } = openOn(partlyReadAt(0))
+    expect([later.current.resumeBanner, later.current.resumeDrops]).toEqual(['resume', false])
+    act(() => later.current.resumeEditing())
+    expect(drawnAs(later)).toBe(DashboardTileViewMode.TABLE)
+    rerender({ read: partlyReadAt(1) })
+    expect([later.current.mode, later.current.resumeDrops]).toEqual(['view', true])
+  })
+
+  it('leaves an edit that changed its chart alone while it is being saved', async () => {
+    const error = vi.spyOn(toast, 'error')
+    let answer = (_: unknown) => {}
+    upsert.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const { result, rerender } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', asTable))
+    act(() => void result.current.handleSave())
+    rerender({ read: partlyReadAt(0) })
+    expect(result.current.mode).toBe('edit')
+
+    await act(async () => answer({ dashboard: readAt(1) }))
+    expect([result.current.mode, result.current.resumeBanner]).toEqual(['view', 'none'])
+    expect(error).not.toHaveBeenCalled()
   })
 
   // The server keeps what it can't read only while the tile is stored.

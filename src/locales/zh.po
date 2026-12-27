@@ -1770,6 +1770,10 @@ msgstr "一个图表最多可有{max}组筛选条件"
 msgid "A chart can have at most {max} filters"
 msgstr "一个图表最多可有{max}个筛选条件"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "A chart you edited can't be shown right now. Your edits are kept."
+msgstr "你编辑过的图表目前无法显示。你的修改已保留。"
+
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "深色版本需要深色背景"
@@ -8521,6 +8525,10 @@ msgstr "仍要继续"
 msgid "Resumed"
 msgstr "已恢复"
 
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "Resuming drops your edits to charts that can't be shown right now."
+msgstr "继续编辑会丢弃你对目前无法显示的图表所做的修改。"
+
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
@@ -9588,6 +9596,10 @@ msgstr "开始时间"
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}"
 msgstr "{ago}开始编辑"
+
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "started {ago}."
+msgstr "{ago}开始编辑。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}. Saving your edits replaces that change."

@@ -1770,6 +1770,10 @@ msgstr "Um gráfico pode ter no máximo {max} grupos de filtros"
 msgid "A chart can have at most {max} filters"
 msgstr "Um gráfico pode ter no máximo {max} filtros"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "A chart you edited can't be shown right now. Your edits are kept."
+msgstr "Um gráfico que você editou não pode ser exibido agora. Suas alterações estão guardadas."
+
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "Uma versão escura precisa de um fundo escuro"
@@ -8521,6 +8525,10 @@ msgstr "Retomar mesmo assim"
 msgid "Resumed"
 msgstr "Assinatura retomada"
 
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "Resuming drops your edits to charts that can't be shown right now."
+msgstr "Ao retomar, você perde suas alterações nos gráficos que não podem ser exibidos agora."
+
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
@@ -9588,6 +9596,10 @@ msgstr "Início"
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}"
 msgstr "iniciadas {ago}"
+
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "started {ago}."
+msgstr "iniciadas {ago}."
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}. Saving your edits replaces that change."

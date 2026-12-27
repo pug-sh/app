@@ -8,6 +8,7 @@ import {
   type GridPosition,
   GridPositionSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { StoredDraft } from './draft-storage'
 import { isUnreadableTile } from './tile-settings'
 
 export const cloneForDraft = (source: Dashboard): Dashboard => clone(DashboardSchema, source)
@@ -54,6 +55,24 @@ export const syncUnreadable = (draft: Dashboard, saved: Dashboard): Dashboard =>
     return { ...savedTile, displayName, description, position }
   })
   return { ...draft, tiles }
+}
+
+// All that `syncUnreadable` takes from the saved tile.
+const chartOf = (tile: DashboardTile): DashboardTile => ({
+  ...tile,
+  displayName: '',
+  description: '',
+  position: undefined,
+})
+
+// Whether `syncUnreadable` would drop a change the draft made to a chart. Never against an older copy, which is about
+// to be read again.
+export const losesChange = ({ draft, viewSnapshot }: StoredDraft, saved: Dashboard) => {
+  if (dashboardVersion(saved) < dashboardVersion(viewSnapshot)) return false
+  return saved.tiles.filter(isUnreadableTile).some(({ id }) => {
+    const [before, after] = [viewSnapshot, draft].map(({ tiles }) => tiles.find(tile => tile.id === id))
+    return !!before && !!after && !equals(DashboardTileSchema, chartOf(before), chartOf(after))
+  })
 }
 
 // Append a new tile built from a template or duplicate. We synthesize a local id

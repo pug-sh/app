@@ -14,6 +14,7 @@ import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/a
 import {
   type Dashboard,
   DashboardSchema,
+  DashboardTileViewMode,
   UnreadableTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -32,6 +33,7 @@ import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
+import { draftAtomFamily } from '../draft-storage'
 
 const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
   dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -761,6 +763,30 @@ it("isn't empty with nothing but tiles the server can't read", async () => {
   expect(screen.queryByText('No tiles yet')).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(unreadable()).toBe(1)
+})
+
+it.each([
+  ['Unsaved edits', 'started just now.', partlyRead(older)],
+  [
+    'Dashboard changed since you started',
+    'started just now. Saving your edits replaces that change.',
+    partlyRead(newer),
+  ],
+])("says under '%s' that resuming drops an edit to a chart that can't be shown", async (title, started, read) => {
+  const draft = clone(DashboardSchema, older)
+  draft.tiles[0].viewMode = DashboardTileViewMode.TABLE
+  const store = createStore()
+  store.set(draftAtomFamily('d4'), { draft, viewSnapshot: older, startedAt: Date.now() })
+  getDashboard.mockResolvedValue({ dashboard: read })
+  open('/dashboards/d4', OrgRole.MEMBER, store)
+  const banner = (await screen.findByText(title)).parentElement
+  expect(banner?.textContent).toBe(
+    `${title}${started} Resuming drops your edits to charts that can't be shown right now.`,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Resume anyway' }))
+  expect(nameField().textContent).toBe('Older')
   expect(unreadable()).toBe(1)
 })
 

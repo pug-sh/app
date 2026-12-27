@@ -31,6 +31,7 @@ import {
   type DashboardMetaPatch,
   dashboardVersion,
   insertDraftTile,
+  losesChange,
   patchDashboardMetadata,
   patchTile,
   removeDraftTile,
@@ -306,14 +307,16 @@ export const useDashboardEditor = ({
     return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
   }, [storedDraft])
 
-  // The draft stays, and the newer dashboard shows under the conflict banner, whose Resume anyway lets the next Save go
-  // over it.
-  const showConflict = useCallback(() => {
-    setMode('view')
-    setSelectedTileId(null)
-    setInsert(null)
-    toast.error(t`This dashboard changed since you started editing. Your edits are kept.`)
-  }, [])
+  // The draft stays, and the dashboard shows as it is saved, under a banner that says what Resume anyway goes over.
+  const showConflict = useCallback(
+    (message = t`This dashboard changed since you started editing. Your edits are kept.`) => {
+      setMode('view')
+      setSelectedTileId(null)
+      setInsert(null)
+      toast.error(message)
+    },
+    [],
+  )
 
   // The edit can begin on the list's copy, before the read behind it finds a newer version. A save's own version can be
   // read before its answer lands, so this waits for the save.
@@ -333,15 +336,19 @@ export const useDashboardEditor = ({
   // another tab can show what another server read, and the two would rewrite their one draft in turn without end.
   useEffect(() => {
     const current = store.get(draftAtom)
-    if (mode !== 'edit' || !dashboard || !current) return
+    if (mode !== 'edit' || saving || !dashboard || !current) return
     if (dashboardVersion(dashboard) !== dashboardVersion(current.viewSnapshot)) return
     if (!replacesCopy(dashboard, current.viewSnapshot)) return
+    if (losesChange(current, dashboard)) {
+      showConflict(t`A chart you edited can't be shown right now. Your edits are kept.`)
+      return
+    }
     setStoredDraft({
       ...current,
       draft: syncUnreadable(current.draft, dashboard),
       viewSnapshot: cloneForDraft(dashboard),
     })
-  }, [mode, dashboard, store, draftAtom, setStoredDraft])
+  }, [mode, saving, dashboard, store, draftAtom, showConflict, setStoredDraft])
 
   const handleSave = useCallback(async () => {
     if (!canSave) {
@@ -434,12 +441,14 @@ export const useDashboardEditor = ({
     if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
     return dashboardVersion(dashboard) > dashboardVersion(storedDraft.viewSnapshot) ? 'conflict' : 'resume'
   }, [fresh, dashboard, canEdit, mode, storedDraft])
+  // Whether resuming drops an edit to a chart, which can't be saved where it can't be read.
+  const resumeDrops = resumeBanner !== 'none' && !!dashboard && !!storedDraft && losesChange(storedDraft, dashboard)
 
   const resumeEditing = useCallback(() => {
     if (!storedDraft || !canEdit) return
     // Resuming past a conflict overwrites it: the draft is counted, and saved, against the dashboard as it is now. A
     // tile deleted since is added again, under a new id, but not an unreadable one, whose chart isn't here.
-    if (resumeBanner === 'conflict' && dashboard) {
+    if ((resumeBanner === 'conflict' || resumeDrops) && dashboard) {
       const live = new Set(dashboard.tiles.map(tile => tile.id))
       const tiles = syncUnreadable(storedDraft.draft, dashboard)
         .tiles.filter(tile => live.has(tile.id) || !isUnreadableTile(tile))
@@ -449,7 +458,7 @@ export const useDashboardEditor = ({
     resetHistory()
     setMode('edit')
     setSelectedTileId(null)
-  }, [storedDraft, canEdit, resumeBanner, dashboard, setStoredDraft, resetHistory])
+  }, [storedDraft, canEdit, resumeBanner, resumeDrops, dashboard, setStoredDraft, resetHistory])
 
   const handleLayoutsChange = useCallback(
     (layouts: DashboardLayouts, change?: LayoutChange, coalesceKey?: string) => {
@@ -751,6 +760,7 @@ export const useDashboardEditor = ({
     effectiveDashboard,
     dirtyCount,
     resumeBanner,
+    resumeDrops,
     patchDraftMeta,
     enterEditMode,
     handleSave,
