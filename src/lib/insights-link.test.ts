@@ -150,6 +150,16 @@ const RETURN = spec({
   },
 })
 
+// An assistant can save an event that is only filters.
+const RETURN_BY_FILTERS = {
+  ...RETURN_ON_SPEND.spec,
+  events: [
+    { event: { filters: [is('$country', 'IN')] }, aggregation: AggregationType.TOTAL },
+    { event: { filters: [over('amount', '10')] }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+  ],
+  retentionSpend: { event: { filters: [is('ad', 'yes')] }, amountProperty: 'cost' },
+}
+
 const signupsWith = (filters: number) => ({
   insightType: TRENDS,
   events: [{ event: { kind: 'signup', filters: groupsOf(filters).filterGroups[0].filters } }],
@@ -211,6 +221,7 @@ describe('insightsSearchFromSpec', () => {
     ['ranges of days', spec(DAY_RANGES.spec)],
     ['a return on ad spend', RETURN],
     ['a return without a breakdown', spec(RETURN_ON_SPEND.spec)],
+    ['a return whose events are filters alone', spec(RETURN_BY_FILTERS)],
     ['a funnel', STEPS],
     ['top K', TOP_PAGES],
     ['a map', BY_COUNTRY],
@@ -408,18 +419,10 @@ describe('noteChartHref', () => {
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
-    [
-      'a sum after any event',
-      {
-        insightType: RETENTION,
-        retentionMeasure: PER_PERSON,
-        events: [{ event: { filters: [is('$country', 'IN')] } }, ...rowsOf(1)],
-      },
-    ],
-    [
-      'the spend of any event',
-      { ...RETURN_ON_SPEND.spec, retentionSpend: { event: { filters: [is('ad', 'yes')] }, amountProperty: 'cost' } },
-    ],
+    ['a trend of an event that is only filters', { insightType: TRENDS, events: RETURN_BY_FILTERS.events }],
+    ['a retention without an event', { insightType: RETENTION }],
+    ['a sum after every event', { ...RETURN_BY_FILTERS, events: [{}, ...rowsOf(1)] }],
+    ['the spend of every event', { ...RETURN_BY_FILTERS, retentionSpend: { event: {}, amountProperty: 'cost' } }],
     // It writes them as one group, where a tile's own and its board's are two.
     ['more filters than one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 21) }],
     // Over a limit itself, it runs nowhere.
@@ -439,6 +442,10 @@ describe('noteChartHref', () => {
     ['as many filters as an event takes', signupsWith(50)],
   ])('takes a chart at its limit: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
+  })
+
+  it('takes a retention whose events are filters alone, its spend too', () => {
+    expect(noteChartHref(noteOn(RETURN_BY_FILTERS, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
 
   it('takes splits that keep as many values as it does', () => {

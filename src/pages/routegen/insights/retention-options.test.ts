@@ -92,6 +92,10 @@ describe('the property of the spend that stands for a breakdown', () => {
     expect(spendProperty(chosen, '$utmCampaign')).toBe('campaign_name')
     expect(properties(['$utmCampaign', '$utmSource', 'plan'], chosen)).toEqual(['campaign_name', 'source', 'tier'])
   })
+
+  it('has the same name also where every object has something by it', () => {
+    expect(properties(['constructor', 'toString'])).toEqual(['constructor', 'toString'])
+  })
 })
 
 // Another event has other properties, and a filter of the same one has the same.

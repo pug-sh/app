@@ -31,6 +31,7 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
@@ -98,10 +99,12 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   // It writes every group's filters as one, which takes only so many.
   if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
-  // These have a row for each event, that of an ad's spend too, and none for every event at once.
-  const { retentionSpend } = spec
-  if (retentionSpend && !retentionSpend.event?.kind) return false
-  return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
+  // These have a row for each event, and none for every event at once. A retention's can be filters alone.
+  if (spec.insightType === RETENTION) {
+    const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
+    return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
+  }
+  return [TRENDS, FUNNEL].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.

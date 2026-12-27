@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import type { LucideIcon } from 'lucide-react'
@@ -32,6 +32,8 @@ import {
   EventQuerySchema,
   InsightQuerySpecSchema,
   InsightType,
+  RetentionJoin,
+  RetentionMeasure,
   TopKQuery_Dimension,
   TopKQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -41,10 +43,8 @@ import {
   CRAWLER_REQUEST_EVENT,
   crawlerRequestScope,
 } from '@/lib/crawlers'
-import { fillIn, type RetentionShortcut } from '../insights/retention-shortcuts'
 import { type Bindings, composeFunnelSteps, pickBindings } from '../overview/tile-bindings'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
-import { buildInsightSpec, getInsightEditorDefaults } from './query'
 
 export type TileTemplateId =
   | 'kpi-big-number'
@@ -115,10 +115,15 @@ const positionFor = (w: number, h: number) => create(GridPositionSchema, { x: 0,
 
 type SeedEvent = { kind: string; aggregation?: AggregationType; aggregationProperty?: string }
 
-const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => ({
+const insightContent = (
+  insightType: InsightType,
+  events: SeedEvent[] = [],
+  options: MessageInitShape<typeof InsightQuerySpecSchema> = {},
+) => ({
   case: 'insight' as const,
   value: create(InsightTileContentSchema, {
     spec: create(InsightQuerySpecSchema, {
+      ...options,
       insightType,
       events: events.map(({ kind, aggregation, aggregationProperty }) =>
         create(EventQuerySchema, {
@@ -131,15 +136,10 @@ const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => (
   }),
 })
 
-// What the shortcut of the same name fills in.
-const shortcutContent = (shortcut: RetentionShortcut, bindings: Bindings | null) => {
-  const { eventEntries, ...blank } = getInsightEditorDefaults()
-  const form = fillIn(shortcut, { ...blank, entries: eventEntries }, bindings)
-  return {
-    case: 'insight' as const,
-    value: create(InsightTileContentSchema, { spec: buildInsightSpec({ ...blank, ...form }) }),
-  }
-}
+const paidAfter = (start: string | undefined, bindings: Bindings | null): SeedEvent[] => [
+  { kind: start ?? '' },
+  { kind: bindings?.revenueLike ?? '', aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+]
 
 // Registry keyed by id so adding a new TileTemplateId forces a matching entry
 // at compile time (TS errors on missing keys).
@@ -277,7 +277,11 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
         displayName: t`Lifetime value (LTV)`,
-        content: shortcutContent('lifetime-value', bindings),
+        content: insightContent(InsightType.RETENTION, paidAfter(bindings?.signupLike ?? bindings?.primary, bindings), {
+          retentionMeasure: RetentionMeasure.PER_PERSON,
+          // Where nobody signs up they start with the project's main event, which they do again and again.
+          retentionJoin: bindings?.signupLike ? undefined : RetentionJoin.FIRST_EVER,
+        }),
         viewMode: DashboardTileViewMode.TABLE,
         position: positionFor(36, 18),
       }),
@@ -289,13 +293,27 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     description: msg`What people spend, against what the ads cost.`,
     icon: Megaphone,
     isAvailable: ({ bindings }) => !!bindings?.revenueLike && !!bindings.spendLike,
-    build: ({ bindings }) =>
-      create(DashboardTileInputSchema, {
+    build: ({ bindings }) => {
+      // A visit carries the campaign that brought somebody, and a sign-up mostly doesn't. An app has no visits.
+      const visit = bindings?.visitLike
+      return create(DashboardTileInputSchema, {
         displayName: t`Return on ad spend (ROAS)`,
-        content: shortcutContent('return-on-spend', bindings),
+        content: insightContent(InsightType.RETENTION, paidAfter(visit ?? bindings?.primary, bindings), {
+          retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+          // A later visit can carry a campaign that didn't bring them.
+          retentionJoin: RetentionJoin.FIRST_EVER,
+          breakdowns: visit ? [{ property: '$utmCampaign' }] : [],
+          breakdownLimit: visit ? BREAKDOWN_RESPONSE_LIMIT : 0,
+          retentionSpend: {
+            event: { kind: bindings?.spendLike ?? '' },
+            amountProperty: 'amount',
+            breakdownProperties: visit ? ['campaign'] : [],
+          },
+        }),
         viewMode: DashboardTileViewMode.TABLE,
         position: positionFor(36, 18),
-      }),
+      })
+    },
   },
   'crawler-requests': {
     id: 'crawler-requests',

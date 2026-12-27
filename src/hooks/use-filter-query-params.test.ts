@@ -303,6 +303,7 @@ describe('the options of a retention', () => {
     '{"dayRanges":[[3,1]]}',
     '{"spend":{"kind":"ad_spend"}}',
     '{"spendProperties":{"$utmCampaign":3}}',
+    '{"spendProperties":["campaign"]}',
   ])('are said to be lost where the address has %s', rt => {
     const search = `?${new URLSearchParams({ it: String(InsightType.RETENTION), rt })}`
     expect(told(search)).toEqual({ ...nothing, parseWarning: 'Could not restore retention options from URL' })

@@ -192,7 +192,7 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
 }
 
 const isStringRecord = (value: unknown): value is Record<string, string> =>
-  !!value && typeof value === 'object' && isStringArray(Object.values(value))
+  !!value && typeof value === 'object' && !Array.isArray(value) && isStringArray(Object.values(value))
 
 // Those of them that can be read.
 const parseRetentionOptions = (value: object): Partial<RetentionOptions> => {

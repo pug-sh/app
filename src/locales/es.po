@@ -5550,7 +5550,8 @@ msgstr "Inicializa y registra eventos"
 msgid "input must be opaque"
 msgstr "input debe ser opaco"
 
-#: src/pages/routegen/insights/controls.tsx
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
 msgid "insight"
 msgstr "análisis"
 
@@ -5978,7 +5979,6 @@ msgid "Lib"
 msgstr "Biblioteca"
 
 #: src/pages/routegen/dashboards/templates.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Lifetime value (LTV)"
 msgstr "Valor del cliente (LTV)"
 
@@ -6085,7 +6085,6 @@ msgid "Loading event names..."
 msgstr "Cargando nombres de eventos…"
 
 #: src/components/timeline-event-item.tsx
-#: src/pages/routegen/insights/controls.tsx
 msgid "Loading events"
 msgstr "Cargando eventos"
 
@@ -8582,7 +8581,6 @@ msgstr "Retorno de la inversión publicitaria"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Return on ad spend (ROAS)"
 msgstr "Retorno de la inversión publicitaria (ROAS)"
 

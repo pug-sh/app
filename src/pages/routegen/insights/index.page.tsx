@@ -65,7 +65,6 @@ import { compareBlockedReason } from '../dashboards/compare-query'
 import { buildInsightSpec } from '../dashboards/query'
 import { tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
-import { pickBindings } from '../overview/tile-bindings'
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
@@ -85,13 +84,14 @@ import {
   getPageDescription,
   granularities,
   INSIGHT_TYPE_VALUES,
+  insightTypes,
   isIncompleteNumericAggregation,
   type ViewMode,
   viewDrawsNotes,
   viewModes,
 } from './constants'
 import { InsightsContent } from './content'
-import { InsightsRowAggregationControls, InsightTypeChip } from './controls'
+import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import { retentionCsv, trendsCsv } from './csv-export'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
@@ -113,7 +113,6 @@ import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
 import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
-import { fillIn, type RetentionShortcut } from './retention-shortcuts'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { SpendRow } from './spend-row'
@@ -238,15 +237,6 @@ const Insights = () => {
     const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(insightType)
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
-
-  const takeShortcut = (shortcut: RetentionShortcut) => {
-    const form = { insightType, entries: eventFilters.entries, breakdowns, retention: retentionOptions }
-    const filled = fillIn(shortcut, form, pickBindings(schema?.events ?? []))
-    setInsightType(filled.insightType)
-    resetFilters(filled.entries)
-    setBreakdowns(filled.breakdowns)
-    updateRetention(filled.retention)
-  }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
@@ -766,11 +756,7 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <InsightTypeChip
-            value={insightType}
-            onChange={setInsightType}
-            onShortcut={schema || schemaError ? takeShortcut : undefined}
-          />
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}

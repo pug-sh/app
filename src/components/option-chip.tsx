@@ -17,8 +17,7 @@ export const OptionChip = <T extends string | number>({
 }: {
   label: string
   icon?: LucideIcon
-  // An indented one is a shortcut that belongs to the option above it.
-  options: readonly { label: string; value: T; indented?: boolean }[]
+  options: readonly { label: string; value: T }[]
   value: T
   onChange: (v: T) => void
   stableWidth?: boolean
@@ -74,7 +73,6 @@ export const OptionChip = <T extends string | number>({
                 }}
                 className={cn(
                   'px-3 py-1.5 text-xs text-left rounded-md transition-colors',
-                  opt.indented && 'pl-6',
                   disabled ? 'cursor-not-allowed' : 'cursor-pointer',
                   stableWidth && 'w-full whitespace-nowrap',
                   optionClassName,

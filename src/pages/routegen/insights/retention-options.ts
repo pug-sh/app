@@ -33,8 +33,11 @@ const SPEND_PROPERTIES: Readonly<Record<string, string>> = {
 }
 
 /** The property of the spend that has the values of a breakdown. */
-export const spendProperty = ({ spendProperties }: RetentionOptions, breakdown: string) =>
-  spendProperties[breakdown] ?? SPEND_PROPERTIES[breakdown] ?? breakdown
+export const spendProperty = ({ spendProperties }: RetentionOptions, breakdown: string) => {
+  // hasOwn, since a customer can name a property `constructor`.
+  const known = [spendProperties, SPEND_PROPERTIES].find(names => Object.hasOwn(names, breakdown))
+  return known?.[breakdown] ?? breakdown
+}
 
 export const parseSpecRetention = (spec?: InsightQuerySpec): RetentionOptions => {
   const { event, amountProperty, breakdownProperties = [] } = spec?.retentionSpend ?? {}

@@ -1,9 +1,8 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { getDefaultStore } from 'jotai'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparePeriod,
@@ -22,7 +21,6 @@ import {
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
-import { filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
 
@@ -449,8 +447,7 @@ it("leaves a tile the view it has as a trend when it's switched to a funnel", ()
 
 describe('a retention tile that adds up', () => {
   const { TRENDS, RETENTION } = InsightType
-  const { UNSPECIFIED, CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON } = RetentionMeasure
-  const { TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
+  const { UNSPECIFIED, CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
   const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
   const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
   const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
@@ -676,59 +673,6 @@ describe('a retention tile that adds up', () => {
       expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
       expect(spec()?.retentionSpend).toBeUndefined()
       expect(screen.queryByText('Spend')).toBeNull()
-    })
-  })
-
-  describe('from a shortcut in the list of charts', () => {
-    const LTV = 'Lifetime value (LTV)'
-    const visits = { event: { kind: 'page_view' }, aggregation: TOTAL }
-    const events = ['page_view', 'signup', 'purchase', 'order', 'ad_spend'].map(name => ({ name }))
-    const loadEvents = () =>
-      act(() => getDefaultStore().set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events })))
-    afterEach(() => getDefaultStore().set(filterSchemaAtom, null))
-
-    it.each([
-      ['purchase', 'amount', [visits]],
-      ['order', 'total', [visits, { event: { kind: 'order' }, aggregation: SUM, aggregationProperty: 'total' }]],
-    ])('adds up what people pay in %s, in one write', (kind, property, rows) => {
-      const spec = renderTile(trend(...rows))
-      loadEvents()
-      pickType(LTV)
-      expect(spec.patches).toHaveLength(1)
-      expect(spec()?.insightType).toBe(RETENTION)
-      expect(spec()?.retentionMeasure).toBe(PER_PERSON)
-      expect(asks(spec.patches[0])).toEqual([
-        ['signup', TOTAL, ''],
-        [kind, SUM, property],
-      ])
-    })
-
-    it('divides what people pay by what the ads cost, in one write', () => {
-      const spec = renderTile(trend(signUp))
-      loadEvents()
-      pickType('Return on ad spend (ROAS)')
-      expect(spec.patches).toHaveLength(1)
-      expect(asks(spec.patches[0])).toEqual([
-        ['page_view', TOTAL, ''],
-        ['purchase', SUM, 'amount'],
-      ])
-      expect(spec()).toMatchObject({
-        insightType: RETENTION,
-        retentionMeasure: RETURN_ON_SPEND,
-        retentionJoin: RetentionJoin.FIRST_EVER,
-        breakdowns: [{ property: '$utmCampaign' }],
-        retentionSpend: { event: { kind: 'ad_spend' }, amountProperty: 'amount', breakdownProperties: ['campaign'] },
-      })
-    })
-
-    it('waits for the events of the project', () => {
-      const spec = renderTile(trend(visits))
-      pickType(LTV)
-      expect(spec.patches).toEqual([])
-      const isDisabled = () => screen.getByRole('button', { name: LTV }).getAttribute('aria-disabled')
-      expect(isDisabled()).toBe('true')
-      loadEvents()
-      expect(isDisabled()).toBe('false')
     })
   })
 

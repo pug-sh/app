@@ -77,9 +77,9 @@ Values:
 - **The first event chooses the people.** The filters and the breakdown of the whole chart look at that one, and the second is narrowed in its own row. They don't reach the ad spend, so a filtered ROAS reads too low, and the table says so.
 - The server follows somebody for 48 hours, 90 days, 52 weeks or 24 months, which no proto rule says. `COLUMNS` and `HINTS` (`retention-totals.ts`) copy these: change them together.
 - **A range counts its own days alone**, so lifetime value by day 7 is days 0 to 6. The form keeps its ranges while it asks who came back on or after a day, and doesn't send them (`formDays`).
-- **24-hour days need a row for each day, and ranges one for each day, week or month**, or the server refuses. The page then draws days and keeps the granularity somebody picked (`rowsGranularity`). A board has one for all its tiles, so a tile that doesn't go with it isn't asked for, and says what to change (`boardBlockedReason`).
-- **ROAS starts from the first visit ever.** A sign-up mostly has no `$utmCampaign`, and a later visit can have one that didn't bring the person. The spend names its campaign in a property of its own (`spendProperty`).
-- **Lifetime value and ROAS are shortcuts that fill in the form, never kinds of chart.** They are saved as plain retentions, so nothing can ask later whether a chart is one.
+- **24-hour days without ranges need a row for each day, and ranges one for each day, week or month**, or the server refuses. The page then draws days and keeps the granularity somebody picked (`rowsGranularity`), or asks for nothing where the dates are too long for days (`datesBlockedReason`). A board has one for all its tiles, so a tile that doesn't go with it isn't asked for, and says what to change (`boardBlockedReason`).
+- **The suggested ROAS tile starts from the first visit ever.** A sign-up mostly has no `$utmCampaign`, and a later visit can have one that didn't bring the person. The spend names its campaign in a property of its own (`spendProperty`).
+- **Lifetime value and ROAS are no entries in the list of charts, not as shortcuts either.** Projects name their sign-ups and payments differently, and many have none, so people pick the events and the measure themselves. Only the two suggested tiles fill them in, where a project sends events by names pug knows. They are saved as plain retentions, so nothing can ask later whether a chart is one.
 
 ## Links out of a tile
 

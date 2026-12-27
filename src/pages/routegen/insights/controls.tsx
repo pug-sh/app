@@ -15,40 +15,11 @@ import { OptionChip } from '@/components/option-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { EntryId, EventFilterEntry } from '@/hooks/use-event-filters'
 import { cn } from '@/lib/utils'
-import { ADDED_UP, aggregations, insightTypes, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
+import { ADDED_UP, aggregations, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
 import { measuredAs, rowMeasure } from './event-rows'
 import { formMeasure, type RetentionOptions } from './retention-options'
-import type { RetentionShortcut } from './retention-shortcuts'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
-
-const isShortcut = (option: InsightType | RetentionShortcut): option is RetentionShortcut => typeof option === 'string'
-
-/** The kinds of chart. Under Retention are its shortcuts: not kinds, but that one with its form filled in. */
-export const InsightTypeChip = ({
-  value,
-  onChange,
-  onShortcut,
-}: {
-  value: InsightType
-  onChange: (insightType: InsightType) => void
-  // Not there while the project's events load, which it fills in.
-  onShortcut: ((shortcut: RetentionShortcut) => void) | undefined
-}) => {
-  const shortcuts = [
-    { label: t`Lifetime value (LTV)`, value: 'lifetime-value', indented: true },
-    { label: t`Return on ad spend (ROAS)`, value: 'return-on-spend', indented: true },
-  ] as const
-  return (
-    <OptionChip<InsightType | RetentionShortcut>
-      label={t`insight`}
-      options={insightTypes().flatMap(type => (type.value === InsightType.RETENTION ? [type, ...shortcuts] : [type]))}
-      value={value}
-      onChange={picked => (isShortcut(picked) ? onShortcut?.(picked) : onChange(picked))}
-      isOptionDisabled={option => (isShortcut(option) && !onShortcut ? t`Loading events` : null)}
-    />
-  )
-}
 
 const RowAggregationPicker = memo(
   ({

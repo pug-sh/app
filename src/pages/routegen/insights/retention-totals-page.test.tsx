@@ -1,10 +1,8 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  type GetFilterSchemaResponse,
   GetFilterSchemaResponseSchema,
   PropertySource,
   PropertyValueType,
@@ -64,7 +62,6 @@ vi.mock('@/components/share-chart-button', () => ({
 
 const Insights = (await import('./index.page')).default
 const { trackEvent } = await import('@/analytics/pug')
-const { filterSchemaAtom } = await import('../events/filter-schema.atoms')
 
 const { RETENTION, TRENDS } = InsightType
 const { TOTAL, UNIQUE_USERS, SUM, AVG } = AggregationType
@@ -78,7 +75,6 @@ const PURCHASE = { kind: 'purchase', filters: [] }
 const SUMMED = { ...PURCHASE, aggregation: SUM, aggregationProperty: 'amount' }
 const AMOUNT = { ...SUMMED, retentionMeasure: PER_PERSON }
 const VISIT = { kind: 'page_view', filters: [] }
-const ORDER = { ...SUMMED, kind: 'order', aggregationProperty: 'total' }
 // An assistant can save an event that is only a filter.
 const { CUSTOM: source } = PropertySource
 const ONLY_PRO = {
@@ -771,98 +767,18 @@ describe('the columns of a retention', () => {
   })
 })
 
-describe('Lifetime value (LTV) in the list of charts', () => {
-  const LTV = 'Lifetime value (LTV)'
-  const schemaOf = (names: string[]) =>
-    create(GetFilterSchemaResponseSchema, {
-      events: names.map(name => ({ name })),
-      customPropertyKeys: PROPERTIES.purchase,
-    })
-  const project = async (names: string[], rows: object[] = [], insightType = TRENDS) => {
-    const schema = schemaOf(names)
-    getFilterSchema.mockImplementation(async () => schema)
-    open(rows, insightType)
-    await waitFor(() => expect(getDefaultStore().get(filterSchemaAtom)).toBe(schema))
-  }
-
-  it('fills in both events, for a chart like any other', async () => {
-    await project(['page_view', 'signup', 'purchase'])
-    await switchTo(LTV)
-    await asked(1)
-    expect(lastSpec()).toMatchObject({
-      insightType: RETENTION,
-      retentionMeasure: PER_PERSON,
-      events: [
-        { event: { kind: 'signup' }, aggregation: TOTAL, aggregationProperty: '' },
-        { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' },
-      ],
-    })
-    // It is a shortcut, so the chip names the chart.
-    expect(screen.getByText('insight').closest('button')?.textContent).toBe('insightRetention')
-    expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
-  })
-
-  it.each<[string, InsightType, object[], string, string, string]>([
-    ['a trend with a sum', TRENDS, [VISIT, ORDER], 'signup', 'order', 'total'],
-    ['a funnel that was one', InsightType.FUNNEL, [VISIT, ORDER], 'signup', 'order', 'total'],
-    ['who came back', RETENTION, [VISIT, SIGN_UP], 'page_view', 'purchase', 'amount'],
-    ['a sum without a first event', RETENTION, [{ kind: '', filters: [] }, AMOUNT], 'signup', 'purchase', 'amount'],
-  ])('keeps what is in its place in %s', async (_, insightType, rows, start, payment, aggregationProperty) => {
-    await project(['page_view', 'signup', 'purchase', 'order'], rows, insightType)
-    await switchTo(LTV)
-    await waitFor(() => expect(lastSpec()).toMatchObject({ insightType: RETENTION, retentionMeasure: PER_PERSON }))
-    const events = [{ event: { kind: start } }, { event: { kind: payment }, aggregationProperty }]
-    expect(lastSpec()).toMatchObject({ events })
-  })
-
-  // Pressed sooner, it would leave both rows empty.
-  it('waits for the events of the project', async () => {
-    let land = (_: GetFilterSchemaResponse) => {}
-    getFilterSchema.mockImplementation(() => new Promise(resolve => (land = resolve)))
-    getDefaultStore().set(filterSchemaAtom, null)
-    open([], TRENDS)
-    fireEvent.click(screen.getByText('insight'))
-    const option = () => screen.getByRole('button', { name: LTV })
-    expect(option().getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(option())
-    expect(screen.queryByText('Then')).toBeNull()
-
-    await act(async () => land(schemaOf(['signup', 'purchase'])))
-    expect(option().getAttribute('aria-disabled')).toBe('false')
-  })
-
-  it('has the sum chosen where the payment has no known name', async () => {
-    await project(['signup', 'order_paid'])
-    await switchTo(LTV)
-    expect(inRow('First').getByText('signup')).toBeTruthy()
-    expect(screen.getByText(START)).toBeTruthy()
-
-    await pickEvent('Then', /^order_paid/)
-    expect(inRow('Then').getByText('Sum per person')).toBeTruthy()
-    expect(screen.getByText('Pick the property to add up')).toBeTruthy()
-    await askedNothing()
-  })
-})
-
 describe('a return on ad spend', () => {
   const ROAS = 'Return on ad spend (ROAS)'
   const PAID = { ...SUMMED, retentionMeasure: RETURN_ON_SPEND }
   const SPEND = { kind: 'ad_spend', filters: [], aggregationProperty: 'amount' }
   const SPENT = { event: { kind: 'ad_spend', filters: [] }, amountProperty: 'amount' }
   const chosen = (more = {}) => ({ rt: JSON.stringify({ spend: SPEND, ...more }) })
-  const PICK = 'Pick the event that has your ad spend'
 
-  const events = ['page_view', 'signup', 'purchase', 'ad_spend'].map(name => ({ name }))
-  const sending = async (names = events) => {
-    const schema = create(GetFilterSchemaResponseSchema, { events: names })
+  beforeEach(() => {
+    const events = ['page_view', 'signup', 'purchase', 'ad_spend'].map(name => ({ name }))
     getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
-      eventKind ? create(GetFilterSchemaResponseSchema, { customPropertyKeys: PROPERTIES[eventKind] }) : schema,
+      create(GetFilterSchemaResponseSchema, { events, customPropertyKeys: PROPERTIES[eventKind] }),
     )
-    return () => waitFor(() => expect(getDefaultStore().get(filterSchemaAtom)).toBe(schema))
-  }
-
-  beforeEach(async () => {
-    await sending()
     query.mockImplementation(async ({ spec }) => {
       const { answer: value } = spec.breakdowns.length > 0 ? RETURN_BY_CAMPAIGN : WITHOUT_BREAKDOWN
       return create(QueryResponseSchema, { result: { case: 'retention', value } })
@@ -876,8 +792,10 @@ describe('a return on ad spend', () => {
     expect(screen.queryByText('Spend')).toBeNull()
 
     await measureTo(ROAS)
-    expect(screen.getByText(PICK)).toBeTruthy()
-    expect(screen.getByText('ad_spend')).toBeTruthy()
+    expect(screen.getByText('Pick the event that has your ad spend')).toBeTruthy()
+    const whatToSend =
+      'Send ad_spend from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row.'
+    expect(screen.getByText(sentence(whatToSend))).toBeTruthy()
     await pickEvent('Spend', /^ad_spend/)
     expect(screen.getByText('Pick the property to add up')).toBeTruthy()
     await pick(inRow('Spend').getByText('sum of'), /^amount/)
@@ -954,43 +872,6 @@ describe('a return on ad spend', () => {
     await measureTo(ROAS)
     await asked(3)
     expect(lastSpec().retentionSpend).toMatchObject(SPENT)
-  })
-
-  it('is filled in from the list of charts, by campaign from the first visit ever', async () => {
-    const loaded = await sending()
-    open([{ ...VISIT, kind: 'signup' }], TRENDS)
-    await loaded()
-    await switchTo(ROAS)
-    await waitFor(() => expect(lastSpec()?.insightType).toBe(RETENTION))
-    expect(lastSpec()).toMatchObject({
-      retentionMeasure: RETURN_ON_SPEND,
-      retentionJoin: RetentionJoin.FIRST_EVER,
-      events: [
-        { event: { kind: 'page_view' } },
-        { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' },
-      ],
-      breakdowns: [{ property: '$utmCampaign' }],
-      retentionSpend: { ...SPENT, breakdownProperties: ['campaign'] },
-    })
-    // It is a shortcut, so the chip names the chart.
-    expect(screen.getByText('insight').closest('button')?.textContent).toBe('insightRetention')
-  })
-
-  it('says what to send where the project has sent no spend', async () => {
-    const loaded = await sending(events.slice(0, 3))
-    open([], TRENDS)
-    await loaded()
-    await switchTo(ROAS)
-    expect(screen.getByText(PICK)).toBeTruthy()
-    expect(
-      screen.getByText(
-        sentence(
-          'Send ad_spend from your server, one per campaign and day, with what it cost. Or pick an event of your own in the Spend row.',
-        ),
-      ),
-    ).toBeTruthy()
-    expect(inRow('Spend').getByRole('button', { name: 'Event' })).toBeTruthy()
-    await askedNothing()
   })
 })
 

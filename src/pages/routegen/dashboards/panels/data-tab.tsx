@@ -15,6 +15,7 @@ import {
 import { Granularity, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
+import { OptionChip } from '@/components/option-chip'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
@@ -24,8 +25,8 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
 import { ColumnsMenu } from '../../insights/columns-menu'
-import { eventCapNotice, eventShapeCap, isIncompleteNumericAggregation } from '../../insights/constants'
-import { InsightsRowAggregationControls, InsightTypeChip } from '../../insights/controls'
+import { eventCapNotice, eventShapeCap, insightTypes, isIncompleteNumericAggregation } from '../../insights/constants'
+import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
 import { rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
@@ -33,9 +34,7 @@ import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
-import { fillIn, type RetentionShortcut } from '../../insights/retention-shortcuts'
 import { UserFlowControls } from '../../insights/user-flow-controls'
-import { pickBindings } from '../../overview/tile-bindings'
 import { compareBlockedReason } from '../compare-query'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
@@ -214,15 +213,6 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }
 
-  const takeShortcut = (shortcut: RetentionShortcut) => {
-    const form = { insightType, entries: eventFilters.entries, breakdowns, retention: retention.options }
-    const filled = fillIn(shortcut, form, pickBindings(schema?.events ?? []))
-    setInsightType(filled.insightType)
-    eventFilters.reset(filled.entries)
-    setBreakdowns(filled.breakdowns)
-    retention.update(filled.retention)
-  }
-
   const addBreakdown = (property: string) => {
     setBreakdowns(current => (current.includes(property) || current.length >= 5 ? current : [...current, property]))
   }
@@ -290,11 +280,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     <div className="space-y-4">
       <Section label={t`Insight type`}>
         <div className="flex flex-wrap items-center gap-2">
-          <InsightTypeChip
-            value={insightType}
-            onChange={changeInsightType}
-            onShortcut={schema || schemaError ? takeShortcut : undefined}
-          />
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
           {isRetention ? (
             <ColumnsMenu
               value={formDays(eventFilters.entries, retention.options)}

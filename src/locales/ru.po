@@ -5550,7 +5550,8 @@ msgstr "Инициализация и отправка событий"
 msgid "input must be opaque"
 msgstr "input должен быть непрозрачным"
 
-#: src/pages/routegen/insights/controls.tsx
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
 msgid "insight"
 msgstr "отчёт"
 
@@ -5978,7 +5979,6 @@ msgid "Lib"
 msgstr "Библиотека"
 
 #: src/pages/routegen/dashboards/templates.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Lifetime value (LTV)"
 msgstr "Ценность клиента (LTV)"
 
@@ -6085,7 +6085,6 @@ msgid "Loading event names..."
 msgstr "Загружаем названия событий…"
 
 #: src/components/timeline-event-item.tsx
-#: src/pages/routegen/insights/controls.tsx
 msgid "Loading events"
 msgstr "Загрузка событий"
 
@@ -8582,7 +8581,6 @@ msgstr "Окупаемость рекламы"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Return on ad spend (ROAS)"
 msgstr "Окупаемость рекламы (ROAS)"
 

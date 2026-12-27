@@ -89,6 +89,25 @@ describe('the tile of a return on ad spend', () => {
     })
     expect(validator.validate(InsightQuerySpecSchema, spec).kind).toBe('valid')
   })
+
+  it('starts with a page view also where an app sends more than the website', () => {
+    const ctx = buildTemplateContext(schemaWith(['screen_view', 900], visits, payments, spend))
+    const tile = TILE_TEMPLATES.find(({ id }) => id === 'return-on-spend')?.build(ctx)
+    expect(tile?.content.value).toMatchObject({ spec: { events: [{ event: { kind: 'page_view' } }, {}] } })
+  })
+
+  // An app sends no campaigns, so every row but one would have no spend.
+  it('starts with the main event of a project without page views, by no campaign', () => {
+    const ctx = buildTemplateContext(schemaWith(['screen_view', 90], ['signup', 10], payments, spend))
+    const tile = TILE_TEMPLATES.find(({ id }) => id === 'return-on-spend')?.build(ctx)
+    expect(tile?.content.value).toMatchObject({
+      spec: {
+        events: [{ event: { kind: 'screen_view' } }, { event: { kind: 'purchase' } }],
+        breakdowns: [],
+        retentionSpend: { event: { kind: 'ad_spend' }, breakdownProperties: [] },
+      },
+    })
+  })
 })
 
 // Nobody does an ad's cost, and an app can show more ads than anything else.

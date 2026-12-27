@@ -76,6 +76,7 @@ export const SpendCautions = ({
   spec: InsightQuerySpec
   onCurrency?: OnCurrency
 }) => {
+  // Not the first event's own, which can be what makes the two match: only visits with a campaign, say.
   const filtersPeople = spec.filterGroups.some(({ filters }) => filters.length > 0)
   const filtersSpend = !!spec.retentionSpend?.event?.filters.length
   // Without a payment there is no currency either.

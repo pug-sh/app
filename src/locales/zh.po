@@ -5550,7 +5550,8 @@ msgstr "初始化并发送事件"
 msgid "input must be opaque"
 msgstr "input 必须不透明"
 
-#: src/pages/routegen/insights/controls.tsx
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
 msgid "insight"
 msgstr "分析"
 
@@ -5978,7 +5979,6 @@ msgid "Lib"
 msgstr "SDK 库"
 
 #: src/pages/routegen/dashboards/templates.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Lifetime value (LTV)"
 msgstr "生命周期价值（LTV）"
 
@@ -6085,7 +6085,6 @@ msgid "Loading event names..."
 msgstr "正在加载事件名称…"
 
 #: src/components/timeline-event-item.tsx
-#: src/pages/routegen/insights/controls.tsx
 msgid "Loading events"
 msgstr "正在加载事件"
 
@@ -8582,7 +8581,6 @@ msgstr "广告支出回报率"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
-#: src/pages/routegen/insights/controls.tsx
 msgid "Return on ad spend (ROAS)"
 msgstr "广告支出回报率（ROAS）"
 
