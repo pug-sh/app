@@ -34,7 +34,9 @@ const saved = create(DashboardSchema, {
   id: 'd1',
   displayName: 'Growth',
   shareId: 's1',
-  tiles: [{ id: 't1', displayName: 'Added elsewhere' }],
+  tiles: [
+    { id: 't1', displayName: 'Added elsewhere', content: { case: 'markdown', value: { body: 'Launch on Monday' } } },
+  ],
 })
 
 const open = () =>

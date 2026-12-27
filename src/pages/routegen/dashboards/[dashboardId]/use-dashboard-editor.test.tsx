@@ -764,6 +764,25 @@ describe("a tile the server can't read", () => {
     expect(error).not.toHaveBeenCalled()
   })
 
+  // A tab left open since before a release drops what it doesn't know of a draft, and writes it back without.
+  it.each([
+    ['insight', readAt(0)],
+    ['unreadable', partlyReadAt(0)],
+  ])('is saved as %s from a draft that an older tab left it without content in', async (content, read) => {
+    const viewSnapshot = readAt(0)
+    viewSnapshot.tiles[1].content = { case: undefined }
+    const draft = clone(DashboardSchema, viewSnapshot)
+    draft.tiles[1].displayName = 'Orders'
+    const store = createStore()
+    store.set(draftAtomFamily('d1'), { draft, viewSnapshot, startedAt: 1 })
+
+    const { result } = openOn(read, store)
+    act(() => result.current.resumeEditing())
+    expect(result.current.dirtyCount).toBe(1)
+    await act(() => result.current.handleSave())
+    expect([sentTiles()[1].displayName, sentTiles()[1].content.case]).toEqual(['Orders', content])
+  })
+
   // The server keeps what it can't read only while the tile is stored.
   it("isn't added back to a draft once it is deleted", async () => {
     const { result, unmount } = openOn(partlyReadAt(0))

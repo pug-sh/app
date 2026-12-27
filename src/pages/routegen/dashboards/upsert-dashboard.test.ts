@@ -79,10 +79,12 @@ describe('the save check', () => {
   })
 })
 
-// The server keeps the rest of it as it is stored.
-it("sends a tile the server can't read back as one, with its name and place", () => {
+// The server keeps the rest of it as it is stored. A tile of a kind this app doesn't know reaches it without content.
+it.each([
+  ["the server can't read", { case: 'unreadable' as const, value: {} }],
+  ["this app can't read", { case: undefined }],
+])('sends a tile %s back as unreadable, with its name and place', (_, content) => {
   const tile = { id: 't1', displayName: 'Orders', description: 'By month', position: { x: 0, y: 4, w: 36, h: 9 } }
-  const content = { case: 'unreadable' as const, value: {} }
   const request = buildUpsertRequest(
     create(DashboardSchema, {
       id: 'd1',
