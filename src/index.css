@@ -379,6 +379,15 @@ html:has([data-slot="shared-dashboard"]) {
     display: none !important;
   }
 
+  /* Firefox knows how wide its containers are only when it lays a page out again, which it does for a page wider than
+     the paper. So each one is, by half a percent (0.1% is too little). Without this, what a container query shows is
+     missing, and a page scaled as below falls apart. Only a print from Firefox's own dialog tells, so no test does. */
+  @supports (-moz-appearance: none) {
+    body {
+      width: 100.5%;
+    }
+  }
+
   /* A box that the paper has no room for is scaled to it as a whole, never larger than shown: a page with a chart,
      which keeps the width it was drawn to on the screen, or a wide table. --needed-width is noted as a print starts
      (lib/print-width.ts), and without it nothing is scaled. The tangent stands in for a division, which calc() has only
