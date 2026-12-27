@@ -653,6 +653,7 @@ export const InsightsContent = memo(function InsightsContent({
             buckets={buckets}
             granularity={granularity}
             timeZone={timeZone}
+            compact={compact}
           />
           {renderTruncationNotice(retentionSeriesList.length)}
         </div>
@@ -662,7 +663,13 @@ export const InsightsContent = memo(function InsightsContent({
     }
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
     return (
-      <RetentionCohort cohorts={retentionCohorts} buckets={buckets} granularity={granularity} timeZone={timeZone} />
+      <RetentionCohort
+        cohorts={retentionCohorts}
+        buckets={buckets}
+        granularity={granularity}
+        timeZone={timeZone}
+        compact={compact}
+      />
     )
   }
 

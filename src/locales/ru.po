@@ -7044,6 +7044,14 @@ msgstr "Ещё не посчитано"
 msgid "not equals"
 msgstr "не равно"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper."
+msgstr "На бумаге поместились не все столбцы."
+
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper. Download the CSV to see them all."
+msgstr "На бумаге поместились не все столбцы. Чтобы увидеть все, скачайте CSV."
+
 #: src/components/event-filters/filter-model.ts
 msgid "not in"
 msgstr "не в списке"

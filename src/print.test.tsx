@@ -104,6 +104,7 @@ describe('a page drawn to the width of the screen', () => {
     collapsedNodes: 0,
   }
   const cohort = create(RetentionCohortSchema, { cohort: '2026-05-01T00:00:00Z', cohortSize: 10 })
+  const retention = <RetentionCohort cohorts={[cohort]} buckets={[]} granularity={Granularity.DAY} timeZone="UTC" />
 
   // happy-dom lays nothing out either, so every element has the page's width from here, or the least one when asked.
   const print = (page: ReactNode) => {
@@ -131,10 +132,7 @@ describe('a page drawn to the width of the screen', () => {
     ['a small line in a tile', () => <Sparkline points={[{ value: 1 }, { value: 2 }]} />],
     ['a funnel', () => <FunnelChart series={[{ label: 'All', color: '#888888', steps }]} />],
     ['a user flow', () => <SankeyChart data={flow} />],
-    [
-      'a retention table',
-      () => <RetentionCohort cohorts={[cohort]} buckets={[]} granularity={Granularity.DAY} timeZone="UTC" />,
-    ],
+    ['a retention table', () => retention],
     [
       "a dashboard's tiles",
       () => <DashboardGrid tiles={[create(DashboardTileSchema, { id: 't1' })]} renderTile={() => null} />,
@@ -177,6 +175,20 @@ describe('a page drawn to the width of the screen', () => {
     expect(zoom()).toContain(' 0px')
     expect(zoom('main > div')).toContain(` ${LEAST}px`)
     expect(screen.getByRole('table').style.width).toBe('100%')
+  })
+
+  // Nobody can scroll on paper. Only the browser knows how wide a table's box is there, and works out from that how
+  // high the line gets. Here the sum is done by hand.
+  it.each([
+    ['says that columns are missing from a table wider than its box', LEAST - 1, true],
+    ['says nothing of that where the table fits', LEAST, false],
+  ])('%s', (_, box, said) => {
+    print(pageWith(retention))
+    const { maxHeight, overflow } = getComputedStyle(screen.getByText(/^Not every column fits on the paper/))
+    const [, needed, times] = /^calc\(\((\d+)px - 100cqw\) \* (\d+)\)$/.exec(maxHeight) ?? []
+    expect(Number(needed)).toBe(LEAST)
+    expect((Number(needed) - box) * Number(times) > 0).toBe(said)
+    expect(overflow).toBe('hidden')
   })
 
   // These fit any width by themselves, so their letters keep their size.

@@ -7044,6 +7044,14 @@ msgstr "尚未统计"
 msgid "not equals"
 msgstr "不等于"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper."
+msgstr "纸张放不下所有列。"
+
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper. Download the CSV to see them all."
+msgstr "纸张放不下所有列。请下载 CSV 查看全部列。"
+
 #: src/components/event-filters/filter-model.ts
 msgid "not in"
 msgstr "不属于"

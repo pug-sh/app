@@ -7044,6 +7044,14 @@ msgstr "Ainda não contado"
 msgid "not equals"
 msgstr "é diferente de"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper."
+msgstr "Nem todas as colunas cabem no papel."
+
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper. Download the CSV to see them all."
+msgstr "Nem todas as colunas cabem no papel. Baixe o CSV para ver todas."
+
 #: src/components/event-filters/filter-model.ts
 msgid "not in"
 msgstr "não está em"

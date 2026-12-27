@@ -33,4 +33,11 @@ export const noteNeededWidths = () => {
   for (const box of document.querySelectorAll<HTMLElement>('[data-fits-paper]')) {
     box.style.setProperty('--needed-width', `${neededWidth(box)}px`)
   }
+
+  // Nobody can scroll to a table's last columns on paper. A line over it says when they are missing, which index.css
+  // works out from the width that the table needs.
+  for (const box of document.querySelectorAll<HTMLElement>('[data-keeps-width]')) {
+    const table = box.querySelector('table')
+    if (table) box.style.setProperty('--table-width', `${leastWidth(table)}px`)
+  }
 }

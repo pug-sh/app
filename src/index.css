@@ -411,6 +411,14 @@ html:has([data-slot="shared-dashboard"]) {
     zoom: min(1, tan(atan2(var(--paper-width), var(--needed-width))));
   }
 
+  /* The line that says a table's columns are missing: as high as it needs where the table is wider than its box, and
+     without a height where it fits. That is settled here, since a box can be wider on the paper than it was on the
+     screen. 100cqw is the box, which fills its container, and --table-width is noted as a print starts too. */
+  [data-columns-cut] {
+    max-height: calc((var(--table-width, 0px) - 100cqw) * 1000);
+    overflow: hidden;
+  }
+
   /* A note's number in the list under the charts (NotesPrint): first in the pill of those that cover the window, and
      over the top edge of a marker, clear of its emoji. */
   [data-note-number]::before {

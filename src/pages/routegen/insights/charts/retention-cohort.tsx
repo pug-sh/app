@@ -50,6 +50,7 @@ export const RetentionCohort = ({
   buckets,
   granularity,
   timeZone,
+  compact = false,
   held = false,
   top = topShare(cohorts),
 }: {
@@ -57,6 +58,8 @@ export const RetentionCohort = ({
   buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
+  // In a tile, which has no CSV to download.
+  compact?: boolean
   // Leaves the rows out until the page has scrolled near the table.
   held?: boolean
   // The share for the darkest shade, where other tables go by it too.
@@ -83,11 +86,20 @@ export const RetentionCohort = ({
     <div ref={watch} className="mt-4 flex flex-col max-h-full" data-keeps-width>
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
-      <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
-        <p className="text-xs text-muted-foreground">
-          <Trans>Came back</Trans>
+      <div className="px-3 py-2 border-b border-border bg-muted/15 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            <Trans>Came back</Trans>
+          </p>
+          {top > 0 && <ShadeKey />}
+        </div>
+        <p data-columns-cut className="hidden text-xs text-muted-foreground print:block">
+          {compact ? (
+            <Trans>Not every column fits on the paper.</Trans>
+          ) : (
+            <Trans>Not every column fits on the paper. Download the CSV to see them all.</Trans>
+          )}
         </p>
-        {top > 0 && <ShadeKey />}
       </div>
       <div className="overflow-auto min-h-0">
         <table
