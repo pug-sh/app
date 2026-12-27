@@ -5,8 +5,10 @@ import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
   DashboardSchema,
+  type DashboardTile,
   DashboardTileSchema,
   DashboardTileViewMode,
+  UnreadableTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -49,18 +51,29 @@ const tile = (aggregation = AggregationType.TOTAL, events = 1) =>
 
 const openMenu = async ({ role = OrgRole.MEMBER, editing = true, shown = tile() } = {}) => {
   org.role = role
-  render(
-    <Provider store={createStore()}>
-      <DashboardTileBody tile={shown} editing={editing} onPatch={() => {}} onDuplicate={() => {}} onEdit={() => {}} />
-    </Provider>,
+  const store = createStore()
+  const drawn = (tile: DashboardTile) => (
+    <Provider store={store}>
+      <DashboardTileBody
+        tile={tile}
+        editing={editing}
+        onPatch={() => {}}
+        onDuplicate={() => {}}
+        onRemove={() => {}}
+        onEdit={() => {}}
+      />
+    </Provider>
   )
+  const { rerender } = render(drawn(shown))
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   await screen.findByRole('menu')
+  return (tile: DashboardTile) => rerender(drawn(tile))
 }
 const copyItem = () => screen.queryByRole('menuitem', { name: 'Copy to dashboard' })
 const openList = async () => {
-  await openMenu()
+  const redraw = await openMenu()
   await act(async () => fireEvent.click(copyItem() as HTMLElement))
+  return redraw
 }
 
 beforeEach(() => {
@@ -115,6 +128,16 @@ it('opens on its items again after a copy was given up', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   await screen.findByRole('menu')
   expect(copyItem()).toBeTruthy()
+})
+
+// A read that lands meanwhile, from a server that doesn't know the chart.
+it('gives way to the menu once the tile can no longer be copied', async () => {
+  const redraw = await openList()
+  const unreadable = tile()
+  unreadable.content = { case: 'unreadable', value: create(UnreadableTileContentSchema) }
+  redraw(unreadable)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Delete'])
 })
 
 it('says what a tile the server would refuse needs, and lists nothing', async () => {

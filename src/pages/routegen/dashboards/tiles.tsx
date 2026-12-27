@@ -374,14 +374,15 @@ export const DashboardTileBody = ({
   // The demo's viewer can edit, but never saves.
   const canCopy = useAtomValue(canAtom)('update', 'dashboard') && canDuplicate
   const [menuOpen, setMenuOpen] = useState(false)
-  const [copying, setCopying] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
+  const copying = copyOpen && canCopy
   const handleCopy = () => {
     const unsavable = unsavableTile({ tiles: [tile] })
     if (unsavable) {
       toast.error(unsavable.error)
       return
     }
-    setCopying(true)
+    setCopyOpen(true)
   }
 
   const notes = tileDrawsNotes(tile)
@@ -435,7 +436,7 @@ export const DashboardTileBody = ({
           open={menuOpen}
           onOpenChange={open => {
             setMenuOpen(open)
-            if (open) setCopying(false)
+            if (open) setCopyOpen(false)
           }}
         >
           <DropdownMenuTrigger
