@@ -974,6 +974,32 @@ describe('propertyHero: support, surveys and features', () => {
   })
 })
 
+describe('propertyHero: ads', () => {
+  it('leads what a campaign cost with the amount, and how often its ads were shown and clicked', () => {
+    const spent = { amount: 20, currency: 'USD', source: 'google', campaign: 'spring', impressions: 12400, clicks: 310 }
+    expect(draw('ad_spend', spent)).toEqual({
+      hero: { type: 'ad-spend', cost: '$20.00', campaign: 'spring', shown: 12400, clicks: 310 },
+      keys: ['amount', 'campaign', 'clicks', 'currency', 'impressions'],
+    })
+  })
+
+  it('draws an ad on the device it was shown on, with the part of a cent it earned', () => {
+    const shown = { amount: 0.0042, currency: 'USD', source: 'admob', format: 'rewarded', placement: 'level_end' }
+    expect(draw('ad_impression', shown, { $platform: 'ios' })).toEqual({
+      hero: { type: 'ad', device: 'phone', earned: '$0.0042', format: 'rewarded', placement: 'level_end' },
+      keys: ['amount', 'currency', 'format', 'placement'],
+    })
+  })
+
+  it('draws an ad whose event says nothing of what it earned', () => {
+    expect(draw('ad_impression', { format: 'banner' })?.hero).toEqual({
+      type: 'ad',
+      device: 'screen',
+      format: 'banner',
+    })
+  })
+})
+
 // A customer can send their own snake_case beside the SDK's camelCase. The camelCase one is the field, and both are
 // noted as drawn, so neither stays a row.
 describe('propertyHero: a field sent both ways', () => {

@@ -21,12 +21,14 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
+import { RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
 
 const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
@@ -518,6 +520,68 @@ describe('the events behind a part of the chart', () => {
     expect(await clickBar(total, 2, 19)).toEqual({ events: ['signup'], filters: [], range: SEVEN })
     expect(peopleAsked(screen.getByRole('link', { name: 'See people' }))).toEqual({ did: [['signup']], range: SEVEN })
   })
+})
+
+it('asks for a retention that adds up once it has both events, and what to add up', async () => {
+  const nobody = { result: { case: 'retention', value: { overall: {} } } } as const
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, nobody))
+  const signUp = { event: { kind: 'signup' } }
+  const purchase = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: '' }
+  const asking = (...events: (typeof signUp | typeof purchase)[]) =>
+    tile(
+      DAY,
+      Granularity.HOUR,
+      create(QueryRequestSchema, {
+        spec: { insightType: InsightType.RETENTION, retentionMeasure: RetentionMeasure.PER_PERSON, events },
+      }),
+    )
+
+  const { rerender } = render(asking(signUp))
+  expect(screen.getByText('Pick both events to start')).toBeTruthy()
+  rerender(asking(signUp, purchase))
+  expect(screen.getByText('Pick the property to add up')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(signUp, { ...purchase, aggregationProperty: 'amount' }))
+  expect(await screen.findByText('Nobody did the first event in this period')).toBeTruthy()
+  expect(query).toHaveBeenCalledTimes(1)
+})
+
+it('asks for a sum divided by another event once it has that event, and its property to add up', async () => {
+  const { at: _, spec, answer: value } = RETURN_BY_CAMPAIGN
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const asking = (retentionSpend: Partial<typeof spec.retentionSpend>) =>
+    tile(DAY, Granularity.DAY, create(QueryRequestSchema, { spec: { ...spec, retentionSpend } }))
+
+  const { rerender } = render(asking({}))
+  expect(screen.getByText('Pick the event to divide by')).toBeTruthy()
+  rerender(asking({ ...spec.retentionSpend, amountProperty: '' }))
+  expect(screen.getByText('Pick the property to add up')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(spec.retentionSpend))
+  expect(await screen.findByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
+})
+
+// A board has one granularity for all of its tiles, and the server refuses this one at any but Day.
+it("says what to change where a retention's days don't go with its board, and asks for nothing", async () => {
+  const { spec, answer: value } = ROLLING_DAYS
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const asking = (granularity: Granularity) => tile(DAY, granularity, create(QueryRequestSchema, { spec }))
+
+  const { rerender } = render(asking(Granularity.WEEK))
+  expect(
+    screen.getByText(
+      "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile.",
+    ),
+  ).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(Granularity.DAY))
+  expect(await screen.findByRole('table', { name: 'Came back' })).toBeTruthy()
 })
 
 it('asks for no stored answer outside a board', async () => {

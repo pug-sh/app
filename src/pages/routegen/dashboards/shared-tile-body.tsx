@@ -4,6 +4,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { reasonMessage } from '@/lib/error-reasons'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
+import { boardBlockedReason } from '../insights/retention-days'
 import { TileAnswerAge } from './answer-age'
 import { InsightTileView } from './insight-tile-view'
 import type { AnswerAge } from './stored-answers'
@@ -51,6 +52,8 @@ export const SharedTileBody = ({
         spec={spec}
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
         error={failure && (reasonMessage(ErrorReason[renderedTile.errorReason]) ?? failure)}
+        // The server's own words name what it was asked, not what to change.
+        limitReason={failure ? boardBlockedReason(spec, granularity) : undefined}
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}

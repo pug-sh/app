@@ -15,6 +15,7 @@ describe('specReadsBotOnlyData', () => {
     ['a map scope', { map: { scope: scope('crawler_request') } }],
     ['a user-flow scope', { userFlow: { scope: scope('crawler_request') } }],
     ['a session scope', { session: { scope: scope('crawler_request') } }],
+    ["the event with an ad's spend", { retentionSpend: { event: scope('crawler_request') } }],
   ])('sees crawler_request in %s', (_, spec) => {
     expect(specReadsBotOnlyData(spec)).toBe(true)
   })

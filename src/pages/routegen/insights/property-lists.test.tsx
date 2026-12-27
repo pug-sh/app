@@ -11,6 +11,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -51,24 +52,24 @@ const Insights = (await import('./index.page')).default
 const { DataTab } = await import('../dashboards/panels/data-tab')
 const { insightsSearchFromSpec } = await import('@/lib/insights-link')
 
-const { TRENDS, TOP_K, MAP, USER_FLOW } = InsightType
+const { TRENDS, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
 const { SUM } = AggregationType
 const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
 
+// Events carry a browser and an amount. A plan and seats are only known of people.
+const SCHEMA = create(GetFilterSchemaResponseSchema, {
+  events: [{ name: 'purchase' }],
+  autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
+  customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+  profilePropertyKeys: [
+    { name: 'plan', valueType: PropertyValueType.STRING },
+    { name: 'seats', valueType: PropertyValueType.INTEGER },
+  ],
+})
+
 beforeEach(() => {
   query.mockReset().mockResolvedValue(create(QueryResponseSchema, {}))
-  // Events carry a browser and an amount. A plan and seats are only known of people.
-  getFilterSchema.mockReset().mockResolvedValue(
-    create(GetFilterSchemaResponseSchema, {
-      events: [{ name: 'purchase' }],
-      autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
-      customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
-      profilePropertyKeys: [
-        { name: 'plan', valueType: PropertyValueType.STRING },
-        { name: 'seats', valueType: PropertyValueType.INTEGER },
-      ],
-    }),
-  )
+  getFilterSchema.mockReset().mockResolvedValue(SCHEMA)
 })
 
 // The two places a chart is put together in, opened on a saved one. Each returns what the chart asks for by now.
@@ -94,6 +95,16 @@ const openInATile = (spec: InsightQuerySpec) => {
 const openList = (text: string) => fireEvent.click(screen.getByText(text).closest('button') as HTMLElement)
 const offered = () =>
   screen.queryAllByRole('option').map(option => option.querySelector('[translate="no"]')?.textContent)
+
+const returnOn = (spend: { amountProperty?: string; breakdownProperties?: string[] }) => ({
+  insightType: RETENTION,
+  retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+  events: [
+    { event: { kind: 'visit' } },
+    { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'total' },
+  ],
+  retentionSpend: { event: { kind: 'ad_spend' }, amountProperty: 'cost', ...spend },
+})
 
 // Every list of properties but a filter's, each on a chart that uses one of a person's.
 const LISTS: {
@@ -151,6 +162,20 @@ const LISTS: {
     opener: 'plan',
     offers: ['$browser', 'amount'],
   },
+  {
+    list: "an ad's cost",
+    spec: returnOn({ amountProperty: 'seats' }),
+    uses: spec => spec.retentionSpend?.amountProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: "what of an ad's spend stands for a split",
+    spec: { ...returnOn({ breakdownProperties: ['plan'] }), breakdowns: [{ property: '$utmCampaign' }] },
+    uses: spec => spec.retentionSpend?.breakdownProperties[0],
+    opener: 'plan',
+    offers: ['$browser', 'amount'],
+  },
 ]
 
 describe.each([
@@ -174,6 +199,32 @@ describe.each([
     openList(opener)
     fireEvent.click(await screen.findByRole('option', { name: /^amount/ }))
     await waitFor(() => expect(uses(asked())).toBe('amount'))
+  })
+
+  // They choose its people, whatever the second event holds.
+  it.each([
+    ['adds up', { retentionMeasure: RetentionMeasure.PER_PERSON }],
+    ['says who came back then or later', { retentionMeasure: RetentionMeasure.CAME_BACK_ON_OR_AFTER }],
+    ['says who came back by 24-hour days', { retentionRollingDays: true }],
+  ])("offers the first event's properties for the filters of a retention that %s", async (_, asks) => {
+    const ofSignUp = create(GetFilterSchemaResponseSchema, {
+      customPropertyKeys: [{ name: 'referral', valueType: PropertyValueType.STRING }],
+    })
+    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
+      eventKind === 'signup' ? ofSignUp : SCHEMA,
+    )
+    const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
+    open(create(InsightQuerySpecSchema, { insightType: RETENTION, ...asks, events }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Filter' }).at(-1) as HTMLElement)
+    await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
+  })
+
+  // Nobody does an ad's spend, so the server refuses one of a person's on it.
+  it("offers none of a person's for the filters of an ad's spend", async () => {
+    open(create(InsightQuerySpecSchema, returnOn({})))
+    const [, , ofSpend] = screen.getAllByRole('button', { name: 'Filter' })
+    fireEvent.click(ofSpend)
+    await waitFor(() => expect(offered()).toEqual(['$browser', 'amount']))
   })
 })
 

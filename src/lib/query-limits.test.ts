@@ -131,6 +131,23 @@ const cases = [
     rule: 'events repeated.max_items',
     refusals: (n: number) => refused(GetActivityFeedRequestSchema, { events: kinds(n) }),
   },
+  {
+    name: 'day ranges',
+    limit: QUERY_LIMITS.dayRanges,
+    rule: 'retention_day_ranges repeated.max_items',
+    refusals: (n: number) =>
+      refused(InsightQuerySpecSchema, {
+        insightType: InsightType.RETENTION,
+        retentionDayRanges: Array.from({ length: n }, (_, lastDay) => ({ lastDay })),
+      }),
+  },
+  {
+    name: 'the last day of a range',
+    limit: QUERY_LIMITS.lastDay,
+    rule: 'retention_day_ranges[0].last_day int32.lte',
+    refusals: (lastDay: number) =>
+      refused(InsightQuerySpecSchema, { insightType: InsightType.RETENTION, retentionDayRanges: [{ lastDay }] }),
+  },
 ]
 
 it('reads a limit for every field the app stops on', () => {
@@ -222,6 +239,16 @@ describe('a broken limit, in words', () => {
           insightType: InsightType.TRENDS,
           events: [{ event: { kind: 'k' }, aggregation: AggregationType.SUM, aggregationProperty: 'p'.repeat(1025) }],
         }),
+      'A property name can be at most 1,024 characters',
+    ],
+    [
+      "a long name for the amount of an ad's spend",
+      () => spec({ insightType: InsightType.RETENTION, retentionSpend: { amountProperty: 'p'.repeat(1025) } }),
+      'A property name can be at most 1,024 characters',
+    ],
+    [
+      "a long name for what of an ad's spend stands for a breakdown",
+      () => spec({ insightType: InsightType.RETENTION, retentionSpend: { breakdownProperties: ['p'.repeat(1025)] } }),
       'A property name can be at most 1,024 characters',
     ],
     [

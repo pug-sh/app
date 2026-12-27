@@ -19,7 +19,7 @@ const COUNTS_PEOPLE = {
 const PERSON_INSIGHT_TYPES = new Set([InsightType.FUNNEL, InsightType.RETENTION, InsightType.USER_FLOW])
 
 // excludeCookielessForPersons: resolves events per person whatever the measure. A rotating id can
-// never recur here, so it reads as drop-off rather than double-counting — the toggle says so.
+// never recur here, so what such a person does later is missing, not counted twice: the toggle says so.
 export const isPersonBasedInsight = (insightType: InsightType, topK: TopKState) =>
   PERSON_INSIGHT_TYPES.has(insightType) ||
   (insightType === InsightType.TOP_K && topK.dimension === TopKQuery_Dimension.USER)

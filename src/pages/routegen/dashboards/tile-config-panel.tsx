@@ -132,7 +132,7 @@ export const TileConfigPanel = ({
       ) : (
         <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Column label={tile.content.case === 'markdown' ? t`Text` : t`Data`}>
-            <DataTab tile={tile} onPatch={onPatch} />
+            <DataTab tile={tile} onPatch={onPatch} granularity={granularity} />
           </Column>
           <div className="min-w-0 space-y-6">
             <Column label={t`Display`}>

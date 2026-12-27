@@ -12,7 +12,7 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import { OptionChip } from '@/components/option-chip'
@@ -24,19 +24,16 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
-import {
-  eventCapNotice,
-  eventEntryCap,
-  eventShapeCap,
-  insightTypes,
-  isIncompleteNumericAggregation,
-} from '../../insights/constants'
+import { ColumnsMenu } from '../../insights/columns-menu'
+import { eventCapNotice, eventShapeCap, insightTypes, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
+import { rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
+import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
 import { UserFlowControls } from '../../insights/user-flow-controls'
 import { compareBlockedReason } from '../compare-query'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
@@ -49,6 +46,8 @@ type DataTabProps = {
   tile: DashboardTile
   // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
   onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
+  // The board's, which the tile is drawn at.
+  granularity?: Granularity
 }
 
 // Each insight type puts something different in this section, and "Events" is actively wrong for
@@ -75,12 +74,12 @@ export const DataTab = (props: DataTabProps) => {
   return <DataTabInner key={props.tile.id} {...props} />
 }
 
-const DataTabInner = ({ tile, onPatch }: DataTabProps) => {
-  if (tile.content.case === 'markdown') return <MarkdownDataTab tile={tile} onPatch={onPatch} />
-  return <InsightDataTab tile={tile} onPatch={onPatch} />
+const DataTabInner = (props: DataTabProps) => {
+  if (props.tile.content.case === 'markdown') return <MarkdownDataTab {...props} />
+  return <InsightDataTab {...props} />
 }
 
-const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
+const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTabProps) => {
   const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
@@ -94,6 +93,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
   const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
+  const retention = useRetentionOptions(defaults.retention)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
   const [userFlowConfig, setUserFlowConfig] = useState(defaults.userFlowConfig)
@@ -108,14 +108,18 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   })
 
   const isUserFlow = insightType === InsightType.USER_FLOW
+  const isTrends = insightType === InsightType.TRENDS
+  const isRetention = insightType === InsightType.RETENTION
+  const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
 
   // User flow narrows by its scope event, if it has one; every other insight type narrows by the
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
   // event rows it no longer displays and never sends, silently truncating the property list with
-  // the event bar that would explain it off screen. Same rule as the Insights page.
+  // the event bar that would explain it off screen. Same rules as the Insights page.
   const schemaEventKinds = () => {
-    if (!isUserFlow) return eventFilters.entries.map(entry => entry.kind)
-    return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
+    if (isUserFlow) return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
+    const kinds = eventFilters.entries.map(entry => entry.kind)
+    return asksForValues(insightType, eventFilters.entries, retention.options) ? kinds.slice(0, 1) : kinds
   }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -128,13 +132,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     () =>
       buildInsightSpec({
         insightType,
-        validEntries: eventFilters.validEntries,
+        entries: eventFilters.entries,
         formulas: formulas.formulas,
         propFilters: filterState.propFilters,
         breakdowns,
         userFlowConfig,
         topK,
         map,
+        retention: retention.options,
         includeCookieless,
         includeBots,
         ...kept,
@@ -142,13 +147,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     [
       kept,
       insightType,
-      eventFilters.validEntries,
+      eventFilters.entries,
       formulas.formulas,
       filterState.propFilters,
       breakdowns,
       userFlowConfig,
       topK,
       map,
+      retention.options,
       includeCookieless,
       includeBots,
     ],
@@ -194,15 +200,16 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
 
-  // A type that takes fewer events keeps the first ones (see eventEntryCap). The rest go with the switch, in one write:
-  // an effect would first put every event under the new type in the draft, and would cut a tile that is only opened.
+  // A type that takes fewer events keeps the first ones (see rowsFor). The rest go with the switch, in one write: an
+  // effect would first put every event under the new type in the draft, and would cut a tile that is only opened.
   const changeInsightType = (next: InsightType) => {
     if (next === insightType) return
     setInsightType(next)
-    const cap = eventEntryCap(next)
-    if (cap === undefined || eventFilters.entries.length <= cap) return
-    eventFilters.reset(eventFilters.entries.slice(0, cap))
-    const notice = eventCapNotice(next)
+    const { entries, validEntries, reset } = eventFilters
+    const rows = rowsFor(next, entries)
+    if (rows === entries) return
+    reset(rows)
+    const notice = validEntries.length > rows.length && eventCapNotice(next)
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }
 
@@ -217,21 +224,23 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
   )
   // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
-  // supports per-event aggregation; funnel and retention always use total counts. With a formula, the eye that hides
-  // the row.
+  // supports every one of them; retention has its own for its second event, and a funnel always uses total counts.
+  // With a formula, the eye that hides the row.
   const renderRowExtra = useMemo(() => {
-    if (insightType !== InsightType.TRENDS) return undefined
+    if (!isTrends && !isRetention) return undefined
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls
+          insightType={insightType}
           entry={entry}
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
           filtersAtom={eventFilters.filtersAtom}
+          optionsAtom={retention.optionsAtom}
           setAggregation={eventFilters.setAggregation}
           setAggregationProperty={eventFilters.setAggregationProperty}
         />
-        {hasFormulas ? (
+        {hasFormulas && isTrends ? (
           <RowVisibilityToggle
             hidden={entry.hidden === true}
             onChange={hidden => eventFilters.setHidden(entry.id, hidden)}
@@ -241,11 +250,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     )
   }, [
     insightType,
+    isTrends,
+    isRetention,
     hasFormulas,
     eventFilters.filtersAtom,
     eventFilters.setAggregation,
     eventFilters.setAggregationProperty,
     eventFilters.setHidden,
+    retention.optionsAtom,
   ])
 
   const hasIncompleteNumericAggregation = useMemo(
@@ -267,7 +279,17 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label={t`Insight type`}>
-        <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
+        <div className="flex flex-wrap items-center gap-2">
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
+          {isRetention ? (
+            <ColumnsMenu
+              value={formDays(eventFilters.entries, retention.options)}
+              onChange={retention.update}
+              isOpenEnded={isOpenEnded(eventFilters.entries, retention.options)}
+              granularity={granularity}
+            />
+          ) : null}
+        </div>
       </Section>
 
       <Section label={sectionLabel(insightType)}>
@@ -299,6 +321,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           renderRowExtra={renderRowExtra}
           topKEditor={{ value: topK, onChange: setTopK }}
           formulas={formulas}
+          retention={retention}
         />
         {hasIncompleteNumericAggregation ? (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -312,6 +335,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           <IncludeCookielessToggle
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
+            addsUp={addsUp}
             onChange={setIncludeCookieless}
           />
         ) : null}

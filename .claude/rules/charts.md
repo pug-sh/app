@@ -17,7 +17,7 @@ paths:
 bunx shadcn@latest add @bklit/<component> --overwrite
 ```
 
-Area, line, bar and funnel charts render through it, each in a wrapper of ours in `insights/charts/`. We draw the pie, the user flow, the ranked list and the retention table ourselves, some with parts of it.
+Area, line, bar and funnel charts render through it, each in a wrapper of ours in `insights/charts/`. We draw the pie, the user flow, the ranked list and the two retention tables ourselves, some with parts of it.
 
 ## Changing how a chart looks or works
 

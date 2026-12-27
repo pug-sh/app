@@ -30,6 +30,21 @@ describe('pickBindings', () => {
     expect(pickBindings(events(['crawler_request', 90_000], ['click', 40]))?.primary).toBe('click')
   })
 
+  // An app can show more ads than anything else, and nobody does an ad's spend.
+  it('passes over ads for the primary event', () => {
+    const ads: [string, number][] = [
+      ['ad_impression', 90_000],
+      ['ad_spend', 80_000],
+    ]
+    expect(pickBindings(events(...ads, ['level_done', 40]))?.primary).toBe('level_done')
+  })
+
+  // What an app earns that lives on ads.
+  it('takes ads for the revenue of a project without payments alone', () => {
+    expect(pickBindings(events(['ad_impression', 900], ['level_done', 40]))?.revenueLike).toBe('ad_impression')
+    expect(pickBindings(events(['ad_impression', 900], ['invoice_paid', 2]))?.revenueLike).toBe('invoice_paid')
+  })
+
   it('resolves the other bindings by convention order', () => {
     const bindings = pickBindings(events(['page_view', 10], ['signup', 4], ['purchase', 2]))
     expect(bindings?.signinLike).toBe('signup')

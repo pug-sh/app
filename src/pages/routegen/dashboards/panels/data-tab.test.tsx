@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -12,7 +12,15 @@ import {
   DashboardTileViewMode,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+  RetentionJoin,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
 import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
 
@@ -435,6 +443,281 @@ it("leaves a tile the view it has as a trend when it's switched to a funnel", ()
   pickType('Funnel')
   expect(spec()?.insightType).toBe(InsightType.FUNNEL)
   expect(spec.patches.filter(patch => 'viewMode' in patch)).toEqual([])
+})
+
+describe('a retention tile that adds up', () => {
+  const { TRENDS, RETENTION } = InsightType
+  const { UNSPECIFIED, CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
+  const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+  const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
+  const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
+  const tileIn = (events: (typeof signUp)[], insightType = RETENTION, retentionMeasure = PER_PERSON) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      viewMode: insightType === TRENDS ? DashboardTileViewMode.LINE : DashboardTileViewMode.TABLE,
+      content: { case: 'insight', value: { spec: { insightType, retentionMeasure, events } } },
+    })
+  const trend = (...events: (typeof signUp)[]) => tileIn(events, TRENDS, UNSPECIFIED)
+  const asks = (patch: Partial<DashboardTile>) =>
+    specOf(patch)?.events.map(row => [row.event?.kind, row.aggregation, row.aggregationProperty])
+  const inRow = (name: string) => within(screen.getByText(name).closest('div') as HTMLElement)
+  const measureTo = (name: string) => {
+    fireEvent.click(screen.getByText('measure'))
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+
+  it('writes nothing when it is only opened, whichever event it lacks', () => {
+    for (const events of [[signUp, amount], [signUp], [amount], []]) {
+      const spec = renderTile(tileIn(events))
+      expect(screen.getByText('First')).toBeTruthy()
+      expect(screen.getByText('Then')).toBeTruthy()
+      expect(spec.patches).toEqual([])
+      cleanup()
+    }
+  })
+
+  // As it does after another tab of the editor.
+  it.each([
+    ['First', 'signup', 'Then', 'purchase'],
+    ['Then', 'purchase', 'First', 'signup'],
+  ])('opens again with its %s row still empty', (cleared, event, kept, other) => {
+    const tile = tileIn([signUp, { event: { kind: 'purchase' }, aggregation: TOTAL }])
+    const spec = renderTile(tile)
+    fireEvent.click(inRow(cleared).getByText(event).closest('button')?.nextElementSibling as Element)
+    cleanup()
+
+    renderTile({ ...tile, ...spec.patches[0] })
+    expect(inRow(cleared).getByRole('button', { name: 'Event' })).toBeTruthy()
+    expect(inRow(kept).getByText(other)).toBeTruthy()
+  })
+
+  // An assistant can leave out how an event is counted too.
+  it('names a count that is saved without its aggregation', () => {
+    renderTile(tileIn([signUp, { event: { kind: 'purchase' }, aggregation: AggregationType.UNSPECIFIED }]))
+    expect(inRow('Then').getByText('Times per person')).toBeTruthy()
+  })
+
+  it('changes how the second event counts, and has no such choice for the first', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    expect(inRow('First').queryByText('measure')).toBeNull()
+    measureTo('Share of people so far')
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', UNIQUE_USERS, ''],
+    ])
+    expect(inRow('Then').queryByText('sum of')).toBeNull()
+  })
+
+  // The server refuses that of any other chart.
+  it('counts the second event in total, which another chart leaves behind', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Total events')
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+    expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
+    expect(inRow('Then').getByText('Total events')).toBeTruthy()
+
+    measureTo('Sum')
+    expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
+    expect(spec()?.events[1].aggregation).toBe(SUM)
+    expect(inRow('Then').getByText('Sum')).toBeTruthy()
+
+    pickType('Trends')
+    expect(spec()?.insightType).toBe(TRENDS)
+    expect(spec()?.retentionMeasure).toBe(UNSPECIFIED)
+  })
+
+  it('leaves out those who never do the second event', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Sum per person who did it')
+    expect(spec()?.retentionMeasure).toBe(PER_CONVERTED_PERSON)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', SUM, 'amount'],
+    ])
+    cleanup()
+
+    renderTile(tileIn([signUp, amount], RETENTION, PER_CONVERTED_PERSON))
+    expect(inRow('Then').getByText('Sum per person who did it')).toBeTruthy()
+  })
+
+  // As a retention has always been saved, whatever its events were measured by before.
+  it('says who came back once it has that for a measure', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Came back')
+    expect(spec.patches).toHaveLength(1)
+    expect(spec()?.retentionMeasure).toBe(UNSPECIFIED)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+    expect(inRow('B').getByText('Came back')).toBeTruthy()
+  })
+
+  // An assistant can save such an event.
+  it('keeps an event that is only a filter through an edit, and shows it', () => {
+    const { CUSTOM: source } = PropertySource
+    const filters = [{ property: 'plan', source, operator: FilterOperator.EQUALS, value: 'pro' }]
+    const onlyPro = { event: { kind: '', filters }, aggregation: TOTAL }
+    for (const measure of [PER_PERSON, UNSPECIFIED]) {
+      const spec = renderTile(tileIn([onlyPro, amount], RETENTION, measure))
+      expect(screen.getByText('Any event')).toBeTruthy()
+      expect(screen.getByText('pro')).toBeTruthy()
+      measureTo('Came back on or after')
+      expect(spec()?.events).toMatchObject([{ event: { kind: '', filters } }, { event: { kind: 'purchase' } }])
+      cleanup()
+    }
+  })
+
+  it('counts who came back later too, on two events and on one', () => {
+    const spec = renderTile(tileIn([signUp, amount]))
+    measureTo('Came back on or after')
+    expect(spec()?.retentionMeasure).toBe(CAME_BACK_ON_OR_AFTER)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+    expect(inRow('B').getByText('Came back on or after')).toBeTruthy()
+    cleanup()
+
+    const ofOne = renderTile(tileIn([signUp], RETENTION, CAME_BACK_ON_OR_AFTER))
+    expect(ofOne.patches).toEqual([])
+    expect(inRow('A').getByText('Came back on or after')).toBeTruthy()
+    measureTo('Came back')
+    expect(ofOne()?.retentionMeasure).toBe(UNSPECIFIED)
+  })
+
+  it('starts with the first time ever once that is chosen, on the first row alone', () => {
+    const ever = () => {
+      fireEvent.click(screen.getByText('start'))
+      fireEvent.click(screen.getByRole('button', { name: 'First time ever' }))
+    }
+    const spec = renderTile(tileIn([signUp, amount]))
+    expect(inRow('First').getByText('First time in these dates')).toBeTruthy()
+    expect(inRow('Then').queryByText('start')).toBeNull()
+    ever()
+    expect(spec()).toMatchObject({ retentionMeasure: PER_PERSON, retentionJoin: RetentionJoin.FIRST_EVER })
+    expect(screen.getByText(/^People start the first time they ever do the first event\./)).toBeTruthy()
+    cleanup()
+
+    const ofOne = renderTile(tileIn([signUp], RETENTION, UNSPECIFIED))
+    expect(screen.getByText('Retention supports up to 2 events.')).toBeTruthy()
+    ever()
+    expect(ofOne()?.retentionJoin).toBe(RetentionJoin.FIRST_EVER)
+    expect(inRow('A').getByText('First time ever')).toBeTruthy()
+    expect(screen.getByText(/^People start the first time they ever do the first event\./)).toBeTruthy()
+  })
+
+  it('has columns of its own once they are chosen, and names the usual ones by its board', () => {
+    const columns = () => screen.getByText('columns').closest('button') as HTMLElement
+    const spec = renderTile(tileIn([signUp, amount]))
+    expect(columns().textContent).toBe('columnsEach day')
+    fireEvent.click(columns())
+    fireEvent.click(screen.getByRole('button', { name: '24 hours' }))
+    fireEvent.click(screen.getByRole('button', { name: 'First 7, 30 and 90 days' }))
+    expect(spec()).toMatchObject({
+      retentionMeasure: PER_PERSON,
+      retentionRollingDays: true,
+      retentionDayRanges: [6, 29, 89].map(lastDay => ({ firstDay: 0, lastDay })),
+    })
+    expect(columns().textContent).toBe('columns24-hour days, 3 ranges')
+    expect(screen.getByText(/Each column counts only its own days\./)).toBeTruthy()
+    cleanup()
+
+    render(<DataTab tile={tileIn([signUp])} onPatch={() => {}} granularity={Granularity.WEEK} />)
+    expect(columns().textContent).toBe('columnsEach week')
+  })
+
+  // Of who came back the filters look at both events, and of who came back later at the first alone.
+  it.each([
+    [UNSPECIFIED, /come back with B\.$/],
+    [CAME_BACK_ON_OR_AFTER, /come back with B\. The filters and the breakdown below look at A\./],
+  ])('says what the filters look at, for measure %s', async (measure, text) => {
+    renderTile(tileIn([signUp, amount], RETENTION, measure))
+    fireEvent.focus(document.querySelector('.cursor-help') as HTMLElement)
+    expect((await screen.findByText(/^Use up to two events/)).textContent).toMatch(text)
+  })
+
+  describe('and divides that by another event', () => {
+    const { CUSTOM } = PropertySource
+    const filters = [{ property: 'source', source: CUSTOM, operator: FilterOperator.EQUALS, value: 'google' }]
+    const { retentionSpend } = RETURN_BY_CAMPAIGN.spec
+    const saved = create(InsightQuerySpecSchema, {
+      ...RETURN_BY_CAMPAIGN.spec,
+      breakdownLimit: 25,
+      retentionJoin: RetentionJoin.FIRST_EVER,
+      retentionSpend: {
+        ...retentionSpend,
+        event: { ...retentionSpend.event, filters },
+        breakdownProperties: ['campaign_name'],
+      },
+    })
+    const tile = create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec: saved } } })
+
+    it('keeps that event, and who starts, through an edit', () => {
+      const spec = renderTile(tile)
+      expect(spec.patches).toEqual([])
+      expect(inRow('Divided by').getByText('ad_spend')).toBeTruthy()
+      expect(
+        screen.getByText(/The event you divide by counts on the dates people start, whoever did it\.$/),
+      ).toBeTruthy()
+
+      fireEvent.click(screen.getByText('Bots hidden'))
+      expect(spec()?.includeBots).toBe(true)
+      expect(spec()?.retentionSpend).toEqual(saved.retentionSpend)
+      expect(spec()?.retentionJoin).toBe(RetentionJoin.FIRST_EVER)
+    })
+
+    it('writes none beside another measure', () => {
+      const spec = renderTile(tile)
+      measureTo('Sum')
+      expect(spec()?.retentionMeasure).toBe(IN_TOTAL)
+      expect(spec()?.retentionSpend).toBeUndefined()
+      expect(screen.queryByText('Divided by')).toBeNull()
+      expect(screen.queryByText(/The event you divide by/)).toBeNull()
+    })
+  })
+
+  it('is not what a trend becomes, whatever it measured', () => {
+    const spec = renderTile(trend(signUp, amount))
+    pickType('Retention')
+    expect(spec.patches).toHaveLength(1)
+    expect(spec()?.retentionMeasure).toBe(UNSPECIFIED)
+    expect(asks(spec.patches[0])).toEqual([
+      ['signup', TOTAL, ''],
+      ['purchase', TOTAL, ''],
+    ])
+  })
+
+  it("leaves a trend's formula and hidden events behind", () => {
+    const events = [signUp, amount].map(row => ({ ...row, hidden: true }))
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: { spec: { insightType: TRENDS, events, formulas: [{ expression: 'B / A' }] } },
+        },
+      }),
+    )
+    expect(screen.getAllByRole('button', { name: 'Hide from the chart' })).toHaveLength(2)
+    pickType('Retention')
+    expect(screen.queryByRole('button', { name: 'Hide from the chart' })).toBeNull()
+    expect(spec()?.formulas).toEqual([])
+    expect(spec()?.events.map(({ hidden }) => hidden)).toEqual([false, false])
+  })
+
+  it('says who starts when, and what the visitors it can count are missing', () => {
+    renderTile(tileIn([signUp, amount]))
+    // In place of the letters, and of what they stand for.
+    for (const text of ['A', 'B', /^Retention supports up to 2 events/]) expect(screen.queryByText(text)).toBeNull()
+    expect(screen.getByText(/^People start when they do the first event/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cookieless excluded' }))
+    expect(screen.getByRole('button', { name: 'Cookieless counted' }).title).toContain('what they do later is missing')
+  })
 })
 
 // Written over MCP: the editor lists every filter, and has no control for the groups they are in.

@@ -6,6 +6,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { chooseTheme } from '@/theme/choice'
 import { compileOnce } from '@/theme/compile'
 import type { Issue } from '@/theme/format'
+import { heatShades } from '@/theme/heat'
 import {
   buildLibrary,
   checkInstall,
@@ -385,6 +386,9 @@ export const themeFontsAtom = atom(get => get(compiledThemeAtom).fonts)
 
 /** DiceBear disc colours for the active theme, as bare hex: a leading '#' emits fill="##ffffff". */
 export const avatarPaletteAtom = atom(get => get(compiledThemeAtom).data.avatars.map(hex => hex.slice(1)))
+
+/** The active theme's heat colours as one smooth run. */
+export const heatShadesAtom = atom(get => heatShades(get(compiledThemeAtom)))
 
 export type InstallResult = InstallCheck | { ok: false; reason: 'storage'; issues: Issue[] }
 

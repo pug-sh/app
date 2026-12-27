@@ -4,7 +4,6 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
-  AggregationType,
   type FilterGroup,
   FilterGroupSchema,
   Granularity,
@@ -20,9 +19,12 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
-import { isIncompleteNumericAggregation, NUMERIC_AGGREGATIONS } from '../insights/constants'
+import { isIncompleteNumericAggregation } from '../insights/constants'
+import { askedRows, rowMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
+import { parseSpecRetention, type RetentionOptions, retentionFields } from '../insights/retention-options'
+import { totalsMeasure } from '../insights/retention-totals'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -40,6 +42,7 @@ export type InsightEditorState = {
   userFlowConfig: UserFlowConfig
   topK: TopKState
   map: MapState
+  retention: RetentionOptions
   includeCookieless: boolean
   includeBots: boolean
   breakdownLimit: number
@@ -54,8 +57,8 @@ export const getProtoRange = (range?: ProtoTimeRange) => {
   return { from, to }
 }
 
-export const parseSpecEntries = (spec?: InsightQuerySpec) =>
-  (spec?.events ?? []).map(entry =>
+export const parseSpecEntries = (spec?: InsightQuerySpec) => {
+  const entries = (spec?.events ?? []).map(entry =>
     createEntry(entry.event?.kind ?? '', {
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
@@ -63,6 +66,9 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) =>
       hidden: entry.hidden,
     }),
   )
+  const retentionMeasure = totalsMeasure(spec)
+  return retentionMeasure ? totalsEntries(retentionMeasure, entries) : entries
+}
 
 export const parseSpecPropFilters = (spec?: Pick<InsightQuerySpec, 'filterGroups'>) =>
   (spec?.filterGroups ?? []).flatMap(group => group.filters.map(filter => fromProtoFilter(filter)))
@@ -134,6 +140,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     userFlowConfig: parseUserFlowConfig(spec?.userFlow),
     topK: parseTopKFromSpec(spec),
     map: parseMapFromSpec(spec),
+    retention: parseSpecRetention(spec),
     includeCookieless: spec?.includeCookieless ?? false,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
@@ -154,7 +161,8 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
 
 type InsightSpecInput = {
   insightType: InsightType
-  validEntries: EventFilterEntry[]
+  // Every row of the form, those that wait for their event too.
+  entries: EventFilterEntry[]
   // Required, as an omitted list would drop a saved tile's formulas. Kept on trends only.
   formulas: readonly WrittenFormula[]
   propFilters: ActiveFilter[]
@@ -166,6 +174,8 @@ type InsightSpecInput = {
   userFlowConfig: UserFlowConfig
   topK?: TopKState
   map?: MapState
+  // Required, or a saved tile would lose them.
+  retention: RetentionOptions
   // Both required for the same reason as userFlowConfig: an omitted flag reads as "exclude", which
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
@@ -206,26 +216,28 @@ const filterGroupsFor = (propFilters: ActiveFilter[], saved: FilterGroups | unde
 
 const buildSpecBody = ({
   insightType,
-  validEntries,
+  entries,
   formulas,
   propFilters,
   breakdowns,
   userFlowConfig,
   topK,
   map,
+  retention,
   includeCookieless,
   breakdownLimit,
   conversionWindow,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
+  const rows = askedRows(insightType, entries)
 
   // Top-k specs carry no events/breakdowns (the backend rejects them); the
   // scope event rides inside topK instead.
   if (insightType === InsightType.TOP_K) {
     return create(InsightQuerySpecSchema, {
       insightType,
-      topK: buildTopKQuery(topK ?? DEFAULT_TOP_K, validEntries[0]),
+      topK: buildTopKQuery(topK ?? DEFAULT_TOP_K, rows[0]),
       ...filters,
       includeCookieless,
     })
@@ -236,7 +248,7 @@ const buildSpecBody = ({
   if (insightType === InsightType.MAP) {
     return create(InsightQuerySpecSchema, {
       insightType,
-      map: buildMapQuery(map ?? DEFAULT_MAP, validEntries[0]),
+      map: buildMapQuery(map ?? DEFAULT_MAP, rows[0]),
       ...filters,
       includeCookieless,
     })
@@ -253,26 +265,22 @@ const buildSpecBody = ({
     })
   }
 
-  const written = insightType === InsightType.TRENDS && validEntries.length > 0 ? writtenFormulas(formulas) : []
+  const written = insightType === InsightType.TRENDS && rows.length > 0 ? writtenFormulas(formulas) : []
   return create(InsightQuerySpecSchema, {
     insightType,
     formulas: written,
-    events: validEntries.map(entry => ({
+    events: rows.map(entry => ({
       event: {
         kind: entry.kind,
         filters: toProtoFilters(entry.filters),
       },
-      aggregation:
-        insightType === InsightType.TRENDS ? (entry.aggregation ?? AggregationType.TOTAL) : AggregationType.TOTAL,
-      aggregationProperty:
-        insightType === InsightType.TRENDS && NUMERIC_AGGREGATIONS.has(entry.aggregation ?? AggregationType.TOTAL)
-          ? (entry.aggregationProperty ?? '')
-          : '',
+      ...rowMeasure(insightType, entry),
       hidden: written.length > 0 && entry.hidden === true,
     })),
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
+    ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,
     includeCookieless,
     includeStepTiming: false,
