@@ -37,7 +37,7 @@ import {
   replacesCopy,
   syncUnreadable,
 } from '../draft-state'
-import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storage'
+import { clearDraftKey, draftAtomFamily, readStoredDraft, type StoredDraft } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
@@ -55,6 +55,13 @@ const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
 
 type Step = { draft: Dashboard; label: string }
+
+// The draft as a step has it, but under the id a first save created, or the next Save creates another. The tiles the
+// server can't read are as the latest answer has them, which another tab may have got.
+const restored = (current: StoredDraft, step: Step): StoredDraft => ({
+  ...current,
+  draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
+})
 
 const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || untitledTile()
 
@@ -195,8 +202,7 @@ export const useDashboardEditor = ({
     if (!step) return
     futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    // The id a first save created outlives the edits made before it, or the next Save creates another.
-    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setStoredDraft(restored(storedDraft, step))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
@@ -209,7 +215,7 @@ export const useDashboardEditor = ({
     if (!step) return
     pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setStoredDraft(restored(storedDraft, step))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
@@ -330,7 +336,6 @@ export const useDashboardEditor = ({
     if (mode !== 'edit' || !dashboard || !current) return
     if (dashboardVersion(dashboard) !== dashboardVersion(current.viewSnapshot)) return
     if (!replacesCopy(dashboard, current.viewSnapshot)) return
-    for (const step of [...pastRef.current, ...futureRef.current]) step.draft = syncUnreadable(step.draft, dashboard)
     setStoredDraft({
       ...current,
       draft: syncUnreadable(current.draft, dashboard),

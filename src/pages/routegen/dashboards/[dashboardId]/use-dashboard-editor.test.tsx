@@ -564,6 +564,8 @@ describe("a tile the server can't read", () => {
     return tile && [tile.displayName, tile.description, tile.content.case]
   }
   const sentTiles = () => (upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).tiles
+  const asTable = { viewMode: DashboardTileViewMode.TABLE }
+  const drawnAs = ({ current }: Editor) => current.effectiveDashboard?.tiles[1].viewMode
 
   it('goes back as one with a save, after a change to it was undone too', async () => {
     const { result } = openOn(partlyReadAt(0))
@@ -630,6 +632,43 @@ describe("a tile the server can't read", () => {
     act(() => store.set(draftAtomFamily('d1'), { draft, viewSnapshot: partlyReadAt(0), startedAt: 1 }))
     expect(result.current.mode).toBe('edit')
     expect(purchases(result)).toEqual(['Purchases', '', 'unreadable'])
+  })
+
+  // This tab's steps are from before that tab wrote the draft.
+  it.each([
+    ['unreadable', readAt(0), partlyReadAt(0)],
+    ['insight', partlyReadAt(0), readAt(0)],
+  ])("is %s as another tab's answer has it, through undo, redo and a save", async (content, mine, theirs) => {
+    const store = createStore()
+    const { result } = openOn(mine, store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+    act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
+    act(() => result.current.undo())
+    const draft = clone(DashboardSchema, theirs)
+    draft.tiles[1].displayName = 'Orders'
+    act(() => store.set(draftAtomFamily('d1'), { draft, viewSnapshot: theirs, startedAt: 1 }))
+
+    act(() => result.current.undo())
+    expect(purchases(result)).toEqual(['Purchases', '', content])
+    act(() => result.current.redo())
+    act(() => result.current.redo())
+    expect(purchases(result)).toEqual(['Orders', '', content])
+    expect(result.current.effectiveDashboard?.tiles[0].displayName).toBe('Trials')
+    await act(() => result.current.handleSave())
+    expect(sentTiles()[1].content.case).toBe(content)
+  })
+
+  it('keeps an undone change to its chart for when the server can read it again', () => {
+    const { result, rerender } = openOn(readAt(0))
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t2', asTable))
+    act(() => result.current.undo())
+    rerender({ read: partlyReadAt(0) })
+    expect(purchases(result)).toEqual(['Purchases', '', 'unreadable'])
+    rerender({ read: readAt(0) })
+    act(() => result.current.redo())
+    expect(drawnAs(result)).toBe(DashboardTileViewMode.TABLE)
   })
 
   it('is in a draft resumed later as the server reads it then, at the width it was given', () => {
