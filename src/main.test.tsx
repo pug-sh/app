@@ -20,10 +20,13 @@ describe('main', () => {
     initAnalytics.mockReset()
     loadLanguage.mockReset().mockResolvedValue(undefined)
     document.body.innerHTML = '<div id="root"></div>'
+    vi.spyOn(window, 'addEventListener')
     vi.stubEnv('VITE_APP_ORIGIN', window.location.origin)
     vi.stubEnv('VITE_DEMO_ORIGIN', 'https://demo.example.com')
   })
   afterEach(() => {
+    // The window outlives a startup, and a listener left on it would answer in the next test.
+    for (const added of vi.mocked(window.addEventListener).mock.calls) window.removeEventListener(...added)
     delete window.stylesheetReady
     document.body.innerHTML = ''
     window.history.replaceState(null, '', '/')
