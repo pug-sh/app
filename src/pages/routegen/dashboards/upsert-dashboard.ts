@@ -17,28 +17,37 @@ import { formulaError } from '../insights/formula-state'
 import { totalsMissing } from '../insights/retention-totals'
 import { untitledTile } from './constants'
 import { tilePosition } from './draft-state'
+import { isUnreadableTile } from './tile-settings'
 
 // Strip server-assigned fields and copy the rest into a DashboardTileInput.
 // Local-only draft ids (prefixed "draft-") are sent as empty so the server
 // inserts them; real ids are sent through for the update path.
-export const tileToInput = (tile: DashboardTile): DashboardTileInput =>
-  create(DashboardTileInputSchema, {
+export const tileToInput = (tile: DashboardTile): DashboardTileInput => {
+  const input = {
     id: tile.id.startsWith('draft-') ? '' : tile.id,
     displayName: tile.displayName,
     description: tile.description,
+    position: tilePosition(tile),
+  }
+  // The server keeps the rest as it is stored.
+  if (isUnreadableTile(tile)) {
+    return create(DashboardTileInputSchema, { ...input, content: { case: 'unreadable', value: {} } })
+  }
+  return create(DashboardTileInputSchema, {
+    ...input,
     content:
       tile.content.case === 'insight'
         ? { case: 'insight', value: clone(InsightTileContentSchema, tile.content.value) }
         : tile.content.case === 'markdown'
           ? { case: 'markdown', value: clone(MarkdownTileContentSchema, tile.content.value) }
           : { case: undefined },
-    position: tilePosition(tile),
     viewMode: tile.viewMode,
     compare: tile.compare,
     thresholds: tile.thresholds,
     header: tile.header,
     visualization: tile.visualization,
   })
+}
 
 // The first tile with an event whose Sum, Average, Min or Max has no property. The request validator refuses
 // those in any insight type, and the editor can leave one behind (a measure picked before its property), so

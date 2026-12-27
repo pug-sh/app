@@ -64,6 +64,29 @@ const ACCENT_LABELS: Record<AccentToken, MessageDescriptor> = {
   gray: msg`Set accent gray`,
 }
 
+export const WidthSection = ({ tile, onWidth }: { tile: DashboardTile; onWidth: (w: number) => void }) => {
+  const width = storedPositionToDisplay(tilePosition(tile)).w
+  return (
+    <Section label={t`Width`}>
+      <div className="flex flex-wrap gap-1.5">
+        {widths().map(({ w, label, name }) => (
+          <button
+            key={w}
+            type="button"
+            aria-label={name}
+            aria-pressed={width === w}
+            title={name}
+            className={`${ICON_CELL_CLASS} ${iconCellState(width === w)} ${w === 12 ? 'w-auto px-2 text-xs' : 'text-sm'}`}
+            onClick={() => onWidth(w)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
 type DisplayTabProps = {
   tile: DashboardTile
   onPatch: (patch: Partial<DashboardTile>) => void
@@ -100,7 +123,6 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
   const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
   const icon = tile.header?.icon ?? ''
   const iconFromPicker = !TILE_ICON_PALETTE.some(each => each === icon)
-  const width = storedPositionToDisplay(tilePosition(tile)).w
 
   return (
     <div className="space-y-4">
@@ -137,25 +159,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
         </Section>
       ) : null}
 
-      {onWidth ? (
-        <Section label={t`Width`}>
-          <div className="flex flex-wrap gap-1.5">
-            {widths().map(({ w, label, name }) => (
-              <button
-                key={w}
-                type="button"
-                aria-label={name}
-                aria-pressed={width === w}
-                title={name}
-                className={`${ICON_CELL_CLASS} ${iconCellState(width === w)} ${w === 12 ? 'w-auto px-2 text-xs' : 'text-sm'}`}
-                onClick={() => onWidth(w)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </Section>
-      ) : null}
+      {onWidth ? <WidthSection tile={tile} onWidth={onWidth} /> : null}
 
       <Section label={t`Icon`}>
         <div className="flex flex-wrap gap-1.5">

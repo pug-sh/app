@@ -175,7 +175,11 @@ describe("a tile's settings", () => {
   })
 
   const tile = (id: string, position: { x?: number; y?: number; w?: number; h?: number } = {}) =>
-    create(DashboardTileSchema, { id, position: { x: 0, y: 0, w: 36, h: 18, ...position } })
+    create(DashboardTileSchema, {
+      id,
+      position: { x: 0, y: 0, w: 36, h: 18, ...position },
+      content: { case: 'insight', value: {} },
+    })
 
   // Where the page scrolls to as the settings of the first tile open, 700px high as a line chart's are on a laptop.
   const scrolledTo = (tiles = [tile('t1')], props: Partial<ComponentProps<typeof DashboardGrid>> = {}) => {

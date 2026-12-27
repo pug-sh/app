@@ -93,8 +93,8 @@ const dashboardFields = () => {
   return hash
 }
 
-// Not one that a build with other fields wrote. Only a newer update time replaces what is drawn, so what that build left
-// out would stay left out, and a save would drop it from the dashboard.
+// Not one that a build with other fields wrote. An answer with the same update time doesn't replace it (`replacesCopy`),
+// so what that build left out would stay left out, and a save would drop it from the dashboard.
 export const recallDashboard = (customerId: string | undefined, projectId: string, id: string) =>
   read(DASHBOARD_KEY, customerId, (stored: StoredDashboard) => {
     if (stored.projectId !== projectId || stored.fields !== dashboardFields()) return null

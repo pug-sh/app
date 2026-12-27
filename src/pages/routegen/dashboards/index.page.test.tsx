@@ -34,7 +34,9 @@ const saved = create(DashboardSchema, {
   id: 'd1',
   displayName: 'Growth',
   shareId: 's1',
-  tiles: [{ id: 't1', displayName: 'Added elsewhere' }],
+  tiles: [
+    { id: 't1', displayName: 'Added elsewhere', content: { case: 'markdown', value: { body: 'Launch on Monday' } } },
+  ],
 })
 
 const open = () =>
@@ -99,6 +101,21 @@ it('creates no copy of a dashboard the server would not save, and says what to f
   await choose('Duplicate')
   await waitFor(() => expect(failure).toHaveBeenCalled())
   expect(failure.mock.calls[0]?.[0]).toBe('Fix the query in Visitors. A chart can have at most 50 events.')
+  expect(rpc.create).not.toHaveBeenCalled()
+  expect(reportError).not.toHaveBeenCalled()
+})
+
+it("creates no copy of a dashboard with a chart the server can't read, and says which", async () => {
+  const failure = vi.spyOn(toast, 'error').mockReturnValue(1)
+  const orders = { id: 't2', displayName: 'Orders', content: { case: 'unreadable' as const, value: {} } }
+  const tiles = [...saved.tiles, orders]
+  rpc.get.mockResolvedValue({ dashboard: create(DashboardSchema, { id: 'd1', displayName: 'Growth', tiles }) })
+  await open()
+  await choose('Duplicate')
+  await waitFor(() => expect(failure).toHaveBeenCalled())
+  expect(failure.mock.calls[0]?.[0]).toBe(
+    "This dashboard can't be duplicated right now, because Orders can't be shown.",
+  )
   expect(rpc.create).not.toHaveBeenCalled()
   expect(reportError).not.toHaveBeenCalled()
 })

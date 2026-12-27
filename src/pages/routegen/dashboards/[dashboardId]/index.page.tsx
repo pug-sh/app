@@ -43,7 +43,7 @@ import {
 } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
-import { dashboardVersion } from '../draft-state'
+import { replacesCopy } from '../draft-state'
 import { EditBar, FloatingEditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
@@ -150,7 +150,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
         return
       }
       const drawn = shownRef.current
-      if (drawn && dashboardVersion(nextDashboard) <= dashboardVersion(drawn)) return
+      if (drawn && !replacesCopy(nextDashboard, drawn)) return
       // Batched with setDashboard: set after the tiles mounted, they made every tile query twice.
       setControls(prev =>
         prev.range && !prev.own ? prev : openingControls({ granularity: prev.pickedGranularity }, nextDashboard),

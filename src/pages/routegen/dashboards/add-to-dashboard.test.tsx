@@ -226,6 +226,7 @@ describe('adding to a new dashboard', () => {
 })
 
 describe('duplicating a dashboard', () => {
+  const content = { case: 'markdown' as const, value: { body: 'By plan' } }
   const source = create(DashboardSchema, {
     id: 'd2',
     displayName: 'Quarter',
@@ -234,8 +235,8 @@ describe('duplicating a dashboard', () => {
     defaultTimeRange: TimeRangePreset.LAST_90_DAYS,
     defaultGranularity: Granularity.WEEK,
     tiles: [
-      { id: 't1', displayName: 'A', position: { x: 0, y: 0, w: 36, h: 18 } },
-      { id: 't2', displayName: 'B', position: { x: 36, y: 0, w: 36, h: 18 } },
+      { id: 't1', displayName: 'A', content, position: { x: 0, y: 0, w: 36, h: 18 } },
+      { id: 't2', displayName: 'B', content, position: { x: 36, y: 0, w: 36, h: 18 } },
     ],
   })
   beforeEach(() => rpc.get.mockReset().mockResolvedValue({ dashboard: source }))
@@ -250,8 +251,8 @@ describe('duplicating a dashboard', () => {
       defaultTimeRange: TimeRangePreset.LAST_90_DAYS,
       defaultGranularity: Granularity.WEEK,
       tiles: [
-        { id: '', displayName: 'A', position: { x: 0, y: 0, w: 36, h: 18 } },
-        { id: '', displayName: 'B', position: { x: 36, y: 0, w: 36, h: 18 } },
+        { id: '', displayName: 'A', content, position: { x: 0, y: 0, w: 36, h: 18 } },
+        { id: '', displayName: 'B', content, position: { x: 36, y: 0, w: 36, h: 18 } },
       ],
     })
     expect(copied().expectedUpdateTime).toBeUndefined()
