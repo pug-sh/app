@@ -121,6 +121,7 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow,
   hasIncompleteNumericAggregation,
   chartData,
+  tableData,
   points,
   analysis,
   seriesNames,
@@ -185,6 +186,7 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow: boolean
   hasIncompleteNumericAggregation: boolean
   chartData: ChartPoint[]
+  tableData?: ChartPoint[]
   // Each bucket's own values, where the chart draws their average or running total. The legend and a pie read these.
   points: ChartPoint[]
   // The averages and running totals are in chartData already.
@@ -419,7 +421,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderChart = () => {
-    if (allZero) return renderNoEvents()
+    if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
       return (
         <LineChart
@@ -455,7 +457,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (viewMode === 'table')
       return (
         <DataTable
-          data={chartData}
+          data={tableData ?? chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}

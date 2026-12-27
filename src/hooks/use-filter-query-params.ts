@@ -69,6 +69,7 @@ const EVENT_FILTERS_PARAM = 'ef'
 const FORMULAS_PARAM = 'fm'
 const PROP_FILTERS_PARAM = 'pf'
 const INSIGHT_TYPE_PARAM = 'it'
+const COMPARE_PARAM = 'compare'
 export const GRANULARITY_PARAM = 'gr'
 export const TIME_FROM_PARAM = 'tf'
 export const TIME_TO_PARAM = 'tt'
@@ -372,6 +373,7 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
     insightType,
     granularity,
     timeRange,
+    comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
     userFlowConfig,
     topK,
@@ -388,6 +390,7 @@ type FilterQueryOptions = {
   formulas?: readonly WrittenFormula[]
   granularity?: Granularity
   timeRange?: TimeRange
+  comparePrior?: boolean
   breakdowns?: string[]
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
@@ -429,6 +432,7 @@ export const filterQuerySearch = (
   setJSONParam(BREAKDOWNS_PARAM, opts.breakdowns ?? [])
 
   setOrDelete(next, INSIGHT_TYPE_PARAM, opts.insightType !== undefined ? String(opts.insightType) : undefined)
+  setOrDelete(next, COMPARE_PARAM, opts.comparePrior ? 'prior' : undefined)
   setOrDelete(
     next,
     USER_FLOW_PARAM,

@@ -3069,6 +3069,7 @@ msgid "Closed the app"
 msgstr "关闭了应用"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Cohort"
 msgstr "同期群"
 
@@ -3130,6 +3131,7 @@ msgstr "简写（2.7万）"
 msgid "Company"
 msgstr "公司"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "比较"
@@ -3821,6 +3823,7 @@ msgid "Data colours are drawn solid; its alpha was ignored"
 msgstr "数据颜色以不透明方式绘制；其透明度已忽略"
 
 #: src/pages/routegen/insights/charts/data-table.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Date"
 msgstr "日期"
 
@@ -4040,6 +4043,10 @@ msgstr "已完成"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "滚动深度"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Download CSV"
+msgstr "下载 CSV"
 
 #: src/components/share-chart-button.tsx
 msgid "Download PNG"
@@ -6989,6 +6996,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "这样做的人中有{did}回来了，类似的人中有{others}。"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "关"
@@ -7517,6 +7525,14 @@ msgstr "百分比"
 msgid "Percent stack"
 msgstr "百分比堆叠"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset}"
+msgstr "第 {offset} 期"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset} (%)"
+msgstr "第 {offset} 期 (%)"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "手机"
@@ -7685,6 +7701,7 @@ msgstr "点击了“{name}”"
 msgid "Previous best"
 msgstr "此前最高"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "上一周期"
@@ -9290,6 +9307,7 @@ msgstr "标准"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Start"
 msgstr "起始"
 
@@ -9297,6 +9315,10 @@ msgstr "起始"
 msgctxt "of a note"
 msgid "Start"
 msgstr "开始"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Start (%)"
+msgstr "起始 (%)"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
@@ -10477,6 +10499,7 @@ msgid "Total events: {amount}"
 msgstr "事件总数：{amount}"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Total profiles"
 msgstr "用户档案总数"
 

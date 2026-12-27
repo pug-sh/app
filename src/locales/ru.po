@@ -3069,6 +3069,7 @@ msgid "Closed the app"
 msgstr "Приложение закрыто"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Cohort"
 msgstr "Когорта"
 
@@ -3130,6 +3131,7 @@ msgstr "Краткий (27 тыс.)"
 msgid "Company"
 msgstr "Компания"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "compare"
 msgstr "сравнение"
@@ -3821,6 +3823,7 @@ msgid "Data colours are drawn solid; its alpha was ignored"
 msgstr "Цвета данных рисуются непрозрачными, поэтому прозрачность этого цвета не учтена"
 
 #: src/pages/routegen/insights/charts/data-table.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Date"
 msgstr "Дата"
 
@@ -4040,6 +4043,10 @@ msgstr "Готово"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "глубина прокрутки"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Download CSV"
+msgstr "Скачать CSV"
 
 #: src/components/share-chart-button.tsx
 msgid "Download PNG"
@@ -6989,6 +6996,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "Из тех, кто это сделал, вернулось {did}, а из похожих на них {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
 msgstr "Выкл."
@@ -7517,6 +7525,14 @@ msgstr "Процент"
 msgid "Percent stack"
 msgstr "Доли в процентах"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset}"
+msgstr "Период {offset}"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period {offset} (%)"
+msgstr "Период {offset} (%)"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "телефон"
@@ -7685,6 +7701,7 @@ msgstr "Нажата кнопка «{name}»"
 msgid "Previous best"
 msgstr "Прошлый рекорд"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Предыдущий период"
@@ -9290,6 +9307,7 @@ msgstr "Обычный"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Start"
 msgstr "Начало"
 
@@ -9297,6 +9315,10 @@ msgstr "Начало"
 msgctxt "of a note"
 msgid "Start"
 msgstr "Начало"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Start (%)"
+msgstr "Начало (%)"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
@@ -10477,6 +10499,7 @@ msgid "Total events: {amount}"
 msgstr "Всего событий: {amount}"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Total profiles"
 msgstr "Всего профилей"
 
