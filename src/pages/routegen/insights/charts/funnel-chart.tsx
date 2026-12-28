@@ -8,6 +8,7 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { stepRates } from '../helpers'
 
 export interface FunnelSeriesData {
   label: string
@@ -60,13 +61,8 @@ const SingleFunnel = ({
     const step = hovered === null ? undefined : steps[hovered]
     if (hovered === null || !step) return null
 
-    const first = steps[0]?.count ?? 0
-    const fromStart = first > 0 ? (step.count / first) * 100 : 0
-    if (hovered === 0) return { step, fromStart, fromPrev: null, dropOff: null }
-
-    const prev = steps[hovered - 1]?.count ?? 0
-    const fromPrev = prev > 0 ? (step.count / prev) * 100 : 0
-    return { step, fromStart, fromPrev, dropOff: prev - step.count }
+    const dropOff = hovered > 0 ? steps[hovered - 1].count - step.count : undefined
+    return { step, ...stepRates(steps, hovered), dropOff }
   }, [hovered, steps])
 
   // Anchor the tooltip over the hovered segment, biting back at the edges so the
@@ -116,15 +112,15 @@ const SingleFunnel = ({
               </span>
               <span className="tabular-nums">{formatPercent(detail.fromStart, 1)}</span>
             </div>
-            {detail.fromPrev !== null && (
+            {detail.fromPrevious !== undefined && (
               <div className="flex items-center justify-between gap-4">
                 <span className="text-muted-foreground">
                   <Trans>From previous</Trans>
                 </span>
-                <span className="tabular-nums">{formatPercent(detail.fromPrev, 1)}</span>
+                <span className="tabular-nums">{formatPercent(detail.fromPrevious, 1)}</span>
               </div>
             )}
-            {detail.dropOff !== null && (
+            {detail.dropOff !== undefined && (
               <div className="flex items-center justify-between gap-4">
                 <span className="text-muted-foreground">
                   <Trans>Drop-off</Trans>

@@ -218,6 +218,17 @@ export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[
   })
 }
 
+type StepCount = { readonly count: number }
+
+export const hasFunnelData = (series: readonly { readonly steps: readonly StepCount[] }[]) =>
+  series.some(({ steps }) => steps.some(({ count }) => count > 0))
+
+// The percentage of a funnel's people who got to a step: of all who started, and of those at the step before it.
+export const stepRates = (steps: readonly StepCount[], at: number) => {
+  const rate = (whole: number) => (whole > 0 ? (steps[at].count / whole) * 100 : 0)
+  return { fromStart: rate(steps[0].count), fromPrevious: at > 0 ? rate(steps[at - 1].count) : undefined }
+}
+
 export const othersLabel = () => t`(others)`
 
 // A series with no breakdown keys is unsplit: the backend returns exactly one such

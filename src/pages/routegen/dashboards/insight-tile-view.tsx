@@ -37,7 +37,7 @@ import {
 import { mapSpecIncompleteReason } from '../insights/map'
 import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
-import { userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
@@ -156,7 +156,11 @@ export const InsightTileView = ({
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
-  const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
+  const flowProperty = spec?.userFlow?.nodeProperty
+  const userFlow = useMemo(
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
+    [result, flowProperty],
+  )
   const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
   const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
@@ -317,8 +321,7 @@ export const InsightTileView = ({
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
-        userFlowResult={userFlowResult}
-        userFlowProperty={spec?.userFlow?.nodeProperty}
+        userFlow={userFlow}
         isMap={isMap}
         mapIncompleteReason={mapIncompleteReason}
         isTopK={isTopK}
