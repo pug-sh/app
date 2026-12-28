@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { speak } from '@/test/speak'
+import type { PeriodChange } from '../period-change'
 import type { ValueFormat } from '../value-format'
 import { SummaryStats } from './summary-stats'
 
@@ -193,5 +194,54 @@ describe('of sessions', () => {
     )
     expect([beside('avg'), beside('peak')]).toEqual(['4', '5'])
     expect(screen.getByText('8').nextElementSibling).toBeNull()
+  })
+})
+
+it('gives one series the whole row, and several a column each', () => {
+  const draw = (series: string[]) =>
+    render(
+      <SummaryStats series={series} data={[]} seriesColors={[]} aggregations={series.map(() => AggregationType.SUM)} />,
+    )
+  const { unmount } = draw(['signup'])
+  expect(screen.getByText('signup').closest('.col-span-full')).toBeTruthy()
+  unmount()
+  draw(['signup', 'purchase'])
+  expect(screen.getByText('signup').closest('.col-span-full')).toBeNull()
+})
+
+describe('beside an earlier period', () => {
+  const compared = (change: PeriodChange | undefined) => {
+    const { container } = render(
+      <SummaryStats
+        series={['page_view']}
+        data={[1, 3].map((value, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values: [value] }))}
+        seriesColors={[]}
+        aggregations={[AggregationType.TOTAL]}
+        comparison={{ label: 'vs prior 4w', values: [], color: { line: '', fill: '', dot: '' }, change }}
+      />,
+    )
+    return [...container.querySelectorAll('p')].at(-1)?.textContent
+  }
+
+  it('ends with the change, and with what it is worth where that can be said', () => {
+    expect(compared({ percent: -30.4, word: 'chance' })).toBe('avg2 · peak3 · vs prior 4w −30%, could be chance')
+    expect(compared({ percent: 151, word: 'real' })).toBe('avg2 · peak3 · vs prior 4w +151%, likely real')
+    expect(compared({ percent: -30.4 })).toBe('avg2 · peak3 · vs prior 4w −30%')
+    expect(compared(undefined)).toBe('avg2 · peak3')
+  })
+
+  it('has a decimal only below 10%', () => {
+    const change = (percent: number) => compared({ percent })?.split('4w ')[1]
+    expect([9.96, 9.94, -0.05, 0].map(change)).toEqual(['+10%', '+9.9%', '−0.1%', '0.0%'])
+  })
+
+  it('wraps where its line is too long for the box', () => {
+    compared({ percent: -30.4, word: 'chance' })
+    expect(screen.getByText('avg').closest('.truncate')).toBeNull()
+  })
+
+  it('says it in the language on screen', () => {
+    speak('ru')
+    expect(compared({ percent: -30.4 })).toContain('−30\u00a0%')
   })
 })

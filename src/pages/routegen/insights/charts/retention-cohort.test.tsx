@@ -16,7 +16,12 @@ const cohortOf = (cohort: string, points: [Date, number][]) =>
 
 const draw = (
   cohorts: ReturnType<typeof cohortOf>[],
-  { granularity = Granularity.DAY, timeZone = 'UTC', to }: { granularity?: Granularity; timeZone?: string; to?: Date },
+  {
+    granularity = Granularity.DAY,
+    timeZone = 'UTC',
+    to,
+    startIsReturn = false,
+  }: { granularity?: Granularity; timeZone?: string; to?: Date; startIsReturn?: boolean },
 ) => {
   const coveredRange = to && { from: new Date(cohorts[0].cohort), to }
   const { container } = render(
@@ -25,6 +30,7 @@ const draw = (
       buckets={retentionBuckets(cohorts, granularity, timeZone, coveredRange)}
       granularity={granularity}
       timeZone={timeZone}
+      startIsReturn={startIsReturn}
     />,
   )
   return container
@@ -145,9 +151,9 @@ describe('the shades', () => {
 })
 
 describe('a share', () => {
-  const drawnCells = (values: number[]) => {
+  const drawnCells = (values: number[], startIsReturn = false) => {
     const points = values.map((value, i): [Date, number] => [day(1 + i), value])
-    const container = draw([cohortOf(day(1).toISOString(), points)], {})
+    const container = draw([cohortOf(day(1).toISOString(), points)], { startIsReturn })
     return [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
   }
   // What a title says after the cohort and the day.
@@ -188,9 +194,10 @@ describe('a share', () => {
     ])
   })
 
-  // Where people come back to the event they start with, that is always everybody.
-  it('has no such range at the start where everybody is back', () => {
-    expect(drawnCells([100, 50]).map(said)).toEqual([['100.0%'], ['50.0%', 'likely 34.5–65.5%']])
+  it('has no such range at the start where that is a return itself, so that everybody is back', () => {
+    const everybody = ['100.0%', 'likely 90.4–100.0%']
+    expect(drawnCells([100, 100], true).map(said)).toEqual([['100.0%'], everybody])
+    expect(drawnCells([100, 100]).map(said)).toEqual([everybody, everybody])
   })
 })
 
@@ -251,7 +258,7 @@ describe('a cohort with gaps', () => {
 
   it('names the cohort in each title as its row does, not as the server writes it', () => {
     const cohorts = [24, 25].map(d => cohortOf(day(d).toISOString(), [[day(d), 100]]))
-    const cells = draw(cohorts, { to: day(26) }).querySelectorAll<HTMLElement>('tbody [title]')
+    const cells = draw(cohorts, { to: day(26), startIsReturn: true }).querySelectorAll<HTMLElement>('tbody [title]')
     expect([...cells].map(cell => cell.title)).toEqual([
       'Dec 24, 2026 · Dec 24 · 100.0%',
       'Dec 24, 2026 · Dec 25 · 0.0% · likely 0.0–9.6%',

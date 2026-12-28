@@ -30,6 +30,7 @@ const splits = (days: number, shares = [0, 0, 0]) => {
       buckets={retentionBuckets(seriesList[2].cohorts, Granularity.DAY, 'UTC', { from: day(0), to: day(days) })}
       granularity={Granularity.DAY}
       timeZone="UTC"
+      startIsReturn={false}
     />
   )
 }

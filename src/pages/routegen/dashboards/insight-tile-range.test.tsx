@@ -90,6 +90,25 @@ it('lays the prior window over the current one hour for hour', () => {
   expect(props?.comparison?.values).toEqual([0, 0, 9, 0])
 })
 
+// 60 in three whole hours here, and 80 in the last three before: the hour before those has none of ours beside it.
+it('has the change since the prior window, by the hours that are over', () => {
+  const props = draw({
+    comparePrior: true,
+    compare: {
+      label: 'vs prior 4h',
+      series: [
+        purchases([
+          [at(19, 20), 500],
+          [at(19, 21), 80],
+        ]),
+      ],
+      granularity: Granularity.HOUR,
+      fillRange: { from: at(19, 20), to: at(20, 0) },
+    },
+  })
+  expect(props?.comparison?.change).toEqual({ percent: -25 })
+})
+
 // A range picked to the end of today stops at the hour in progress; yesterday, run whole, would be squeezed into it.
 it('cuts the prior day to as far as today has run', () => {
   vi.useFakeTimers({ toFake: ['Date'] })

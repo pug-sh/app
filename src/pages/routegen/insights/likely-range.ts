@@ -27,11 +27,6 @@ export const likelyText = (part: number, whole: number) => {
   return t`likely ${percentages}`
 }
 
-/**
- * The same for a percentage of the people that a retention starts with. Where they come back to the event they start
- * with, everybody is back at the start, so there 100% has no range.
- */
-export const likelyShare = (share: number, people: number, atStart: boolean) => {
-  const part = Math.round((share * people) / 100)
-  return atStart && part === people ? undefined : likelyText(part, people)
-}
+/** The same for a percentage of people, or nothing where it is certain, whoever they are. */
+export const likelyShare = (share: number, people: number, certain: boolean) =>
+  certain ? undefined : likelyText(Math.round((share * people) / 100), people)

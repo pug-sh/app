@@ -4,11 +4,14 @@ import type { CSSProperties } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatPercent } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import type { PeriodChange } from '../period-change'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
+import type { ChartComparison } from './common'
 import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
 
@@ -20,6 +23,15 @@ const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
   [Granularity.DAY]: msg`per day`,
   [Granularity.WEEK]: msg`per week`,
   [Granularity.MONTH]: msg`per month`,
+}
+
+const changeText = ({ percent, word }: PeriodChange) => {
+  const size = Math.abs(percent)
+  const sign = percent < 0 ? '−' : '+'
+  // 9.96 would print as 10.0%.
+  const change = `${size === 0 ? '' : sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`
+  if (!word) return change
+  return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
 }
 
 export const SummaryStats = ({
@@ -34,6 +46,7 @@ export const SummaryStats = ({
   granularity,
   totals,
   ofSessions = false,
+  comparison,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -49,7 +62,15 @@ export const SummaryStats = ({
   lightNumbers?: boolean
   valueFormat?: ValueFormat
   granularity?: Granularity
+  // The earlier period of a chart with one line, whose figures end with the change since.
+  comparison?: ChartComparison
 }) => {
+  const moved = comparison?.change
+  const change = moved && {
+    label: comparison.label,
+    value: changeText(moved),
+    hint: moved.word && t`Judged by how much the weeks in each period differ anyway`,
+  }
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
@@ -153,8 +174,9 @@ export const SummaryStats = ({
             key={si}
             compact={compact}
             dot={seriesColors[si]?.dot}
-            figures={{ headline: headlines[si] ?? '', unit, stats }}
+            figures={{ headline: headlines[si] ?? '', unit, stats, change }}
             name={name}
+            className={series.length === 1 ? 'col-span-full' : undefined}
           />
         )
       })}

@@ -144,6 +144,8 @@ export type ValueFormat = {
   suffix?: string
   // For an average length in seconds, whose milliseconds say nothing. No tile sets it.
   wholeSeconds?: boolean
+  // Leaves the decimals off an axis' whole numbers: 25%, beside a line that reads 19.7%. No tile sets it.
+  wholeTicks?: boolean
 }
 
 // As a clock shows it, and the Overview: with only whole minutes from an hour on, and whole hours from a day on.
@@ -210,6 +212,9 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   if (/^-[^1-9]*$/.test(text)) text = text.slice(1)
   return affix(format, text)
 }
+
+export const formatAxisValue = (value: number, format: ValueFormat | undefined) =>
+  formatValue(value, format?.wholeTicks && Number.isInteger(value) ? { ...format, decimals: 0 } : format, 'short')
 
 // Values printed side by side share one precision in Plain, at least two decimals, so 36.5 doesn't sit beside 31.98.
 // Plain keeps its own digits nearer zero than 0.01, and where room is short, from 1,000.

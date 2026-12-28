@@ -105,7 +105,15 @@ describe('a page drawn to the width of the screen', () => {
     collapsedNodes: 0,
   }
   const cohort = create(RetentionCohortSchema, { cohort: '2026-05-01T00:00:00Z', cohortSize: 10 })
-  const retention = <RetentionCohort cohorts={[cohort]} buckets={[]} granularity={Granularity.DAY} timeZone="UTC" />
+  const retention = (
+    <RetentionCohort
+      cohorts={[cohort]}
+      buckets={[]}
+      granularity={Granularity.DAY}
+      timeZone="UTC"
+      startIsReturn={false}
+    />
+  )
 
   // happy-dom lays nothing out either, so every element has the page's width from here, or the least one when asked.
   const print = (page: ReactNode) => {
