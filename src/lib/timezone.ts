@@ -124,6 +124,7 @@ const midnightOf = (timeZone: string, year: number, month: number, day: number) 
 // fractional-offset zones (e.g. IST's :30 boundary). A bad zone throws in Intl:
 // return the instant unchanged (the server falls back to UTC).
 export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZone: string): Date => {
+  if (granularity === Granularity.MINUTE) return new Date(Math.floor(instant.getTime() / 60_000) * 60_000)
   try {
     const p = zonedParts(timeZone, instant)
     // By how much of it has passed, not by its name: two hours share one when the clocks go back.
@@ -138,7 +139,7 @@ export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZ
       return midnightOf(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate())
     }
     if (granularity === Granularity.DAY) return midnightOf(timeZone, p.year, p.month, p.day)
-    // MINUTE / UNSPECIFIED / anything else: don't second-guess the boundary.
+    // UNSPECIFIED / anything else: don't second-guess the boundary.
     return instant
   } catch {
     return instant

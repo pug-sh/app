@@ -3037,6 +3037,10 @@ msgstr "Cancelar"
 msgid "Canceled"
 msgstr "Suscripción cancelada"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Candlestick"
+msgstr "Velas"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Categories"
@@ -5172,6 +5176,10 @@ msgctxt "the event that comes first"
 msgid "First"
 msgstr "Primero"
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "First · {first}"
+msgstr "Primero · {first}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First {mark}-visitor day"
 msgstr "Primer día con {mark} visitantes"
@@ -5187,6 +5195,10 @@ msgstr "Primeros 7, 30 y 90 días"
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "First day"
 msgstr "Primer día"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "First interval"
+msgstr "Primer intervalo"
 
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
@@ -5209,6 +5221,10 @@ msgstr "Primera vez de todas"
 #: src/pages/routegen/insights/controls.tsx
 msgid "First time in these dates"
 msgstr "Primera vez en estas fechas"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "First value"
+msgstr "Primer valor"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First view"
@@ -5537,6 +5553,11 @@ msgstr "Ocultar minigráfico"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Hide title"
 msgstr "Ocultar título"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgid "High"
+msgstr "Máximo"
 
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
@@ -5953,6 +5974,10 @@ msgstr "Páginas de destino"
 msgid "Language"
 msgstr "Idioma"
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "Last · {last}"
+msgstr "Último · {last}"
+
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "last 10 events"
 msgstr "últimos 10 eventos"
@@ -6050,6 +6075,10 @@ msgstr "Último día"
 msgid "Last hour"
 msgstr "Última hora"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Last interval"
+msgstr "Último intervalo"
+
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "Last metered {meteredAt}"
 msgstr "Última medición: {meteredAt}"
@@ -6088,6 +6117,10 @@ msgstr "Último uso"
 msgctxt "the account signed in with last"
 msgid "Last used"
 msgstr "Último acceso"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Last value"
+msgstr "Último valor"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Last visitor"
@@ -6359,6 +6392,11 @@ msgstr "Ubicaciones"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "Revísalo primero, ya que también llega el nombre que usa Pug. Si tu sitio y tu servidor envían la misma acción, como un pedido, deja de enviarla desde uno de los dos, porque con un solo nombre se contaría dos veces. Si el otro nombre ya solo lo envían versiones antiguas de tu app, no queda nada por hacer."
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Low"
+msgstr "Mínimo"
 
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
@@ -6925,6 +6963,10 @@ msgstr "Sin cambios"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "no clear trend"
 msgstr "sin tendencia clara"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No complete intervals with data in this period"
+msgstr "No hay intervalos completos con datos en este período"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7540,6 +7582,22 @@ msgstr "Cuando sean suficientes, los números de aquí serán solo los suyos."
 msgid "One browser on one network, for one UTC day. May be more than one person."
 msgstr "Un navegador en una red, durante un día en UTC. Puede ser más de una persona."
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per day, using complete hours."
+msgstr "Una vela por día, a partir de horas completas."
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per hour, using complete minutes."
+msgstr "Una vela por hora, a partir de minutos completos."
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per month, using complete days."
+msgstr "Una vela por mes, a partir de días completos."
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per week, using complete days."
+msgstr "Una vela por semana, a partir de días completos."
+
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "One email when they fall far below usual for two days."
 msgstr "Un correo cuando estén muy por debajo de lo habitual durante dos días."
@@ -8031,6 +8089,10 @@ msgstr "Período {offset}"
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset} (%)"
 msgstr "Período {offset} (%)"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period starting"
+msgstr "Inicio del período"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
@@ -9518,6 +9580,10 @@ msgstr "Mostrar notas más antiguas"
 msgid "Show on the chart"
 msgstr "Mostrar en el gráfico"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Show one series to draw a candlestick chart"
+msgstr "Muestra una sola serie para ver el gráfico de velas"
+
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show pageviews"
 msgstr "Mostrar páginas vistas"
@@ -10252,6 +10318,10 @@ msgstr "La app envió una solicitud que Pug no puede aceptar."
 #: src/components/event-cards/hero-views.tsx
 msgid "The app went to the background"
 msgstr "La app pasó a segundo plano"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "The body shows the first and last values. The wicks show the low and high."
+msgstr "El cuerpo muestra el primer y el último valor. Las mechas muestran el mínimo y el máximo."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."

@@ -53,7 +53,7 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
-import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
+import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, INSIGHTS_TIME_RANGE_PRESETS, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import {
   alignRangeStart,
@@ -75,6 +75,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { buildCandles, CANDLE_SOURCE_GRANULARITY, type CandleGranularity, candleGranularityFor } from './candlesticks'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -102,6 +103,7 @@ import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import {
+  candlesticksCsv,
   funnelCsv,
   howOftenCsv,
   mapCsv,
@@ -184,6 +186,7 @@ const Insights = () => {
     timeRange: TimeRange | undefined
     viewMode: ViewMode
     visualization: VisualizationOptions
+    candleGranularity?: CandleGranularity
   }>()
 
   useEffect(() => {
@@ -208,6 +211,7 @@ const Insights = () => {
   const [pickedView, setPickedView] = useState<ViewMode>(
     kept?.viewMode ?? (initialFilterState.insightType === InsightType.WEEKDAY_HOUR ? 'weekday-hour' : 'line'),
   )
+  const [pickedCandleGranularity, setCandleGranularity] = useState(kept?.candleGranularity ?? Granularity.WEEK)
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
@@ -247,7 +251,13 @@ const Insights = () => {
   })
   // Drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
-  const viewMode = pickedView === 'weekday-hour' && !isWeekdayHour ? 'line' : pickedView
+  const viewMode =
+    (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'candlestick' && !isTrends)
+      ? 'line'
+      : pickedView
+  const isCandlestick = viewMode === 'candlestick'
+  const candlestickRangeReason = granularityDisabledReason(Granularity.DAY, timeRange)
+  const candleGranularity = candleGranularityFor(pickedCandleGranularity, timeRange)
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
@@ -259,6 +269,7 @@ const Insights = () => {
     return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
   }
   const granularity = ownGranularity()
+  const queryGranularity = isCandlestick ? CANDLE_SOURCE_GRANULARITY[candleGranularity] : granularity
   // They start on a whole hour, as a tile does on a board by hour, and on a day over a range too long for such a board.
   const startsOn = isGranularityAllowed(Granularity.HOUR, timeRange) ? Granularity.HOUR : Granularity.DAY
 
@@ -357,7 +368,7 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization }))
+  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization, candleGranularity: pickedCandleGranularity }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -466,6 +477,7 @@ const Insights = () => {
   }, [askedSpec])
   const limitReason =
     overLimit ??
+    (isCandlestick ? candlestickRangeReason : null) ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
     weekdayHourRangeReason(askedType, timeRange)
 
@@ -475,7 +487,7 @@ const Insights = () => {
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
     timeRange,
     insightType: askedType,
-    granularity,
+    granularity: queryGranularity,
     propFilters,
     breakdowns,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
@@ -492,18 +504,18 @@ const Insights = () => {
   const request = useMemo(
     () =>
       create(QueryRequestSchema, {
-        granularity,
+        granularity: queryGranularity,
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : queryGranularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
+    [askedSpec, queryGranularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -552,7 +564,7 @@ const Insights = () => {
 
   // Result normalization.
   const result = queried?.result ?? EMPTY_RESULT
-  const resultGranularity = queried?.granularity ?? granularity
+  const resultGranularity = queried?.granularity ?? queryGranularity
   const unknownResultCase = isUnknownCase(result.case)
   useEffect(() => {
     if (unknownResultCase) console.warn('Unrecognized insight result case:', result.case)
@@ -561,7 +573,8 @@ const Insights = () => {
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && formType(resultSpec) !== askedType
+  const pending =
+    asks && !error && (formType(resultSpec) !== askedType || (isCandlestick && resultGranularity !== queryGranularity))
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -604,11 +617,11 @@ const Insights = () => {
         savedGroups: undefined,
       })
     : undefined
-  const compareBlocked = compareBlockedReason(
-    tileViewModeFor(insightType, viewMode),
-    resultKey === queryKey ? noteChart : tileSpec,
-  )
-  const comparing = drawsTrends && comparePrior && !compareBlocked
+  const compareBlocked =
+    viewMode === 'candlestick'
+      ? null
+      : compareBlockedReason(tileViewModeFor(insightType, viewMode), resultKey === queryKey ? noteChart : tileSpec)
+  const comparing = drawsTrends && !isCandlestick && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
     queried?.coveredRange,
@@ -639,11 +652,36 @@ const Insights = () => {
         draw,
         resultGranularity,
         reportingTimeZone,
-        queried?.fillRange,
-        { rolling, runningTotal },
+        isCandlestick ? queried?.coveredRange : queried?.fillRange,
+        isCandlestick ? undefined : { rolling, runningTotal },
         queried?.coveredRange,
       ),
-    [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
+    [
+      chartSeries,
+      draw,
+      resultGranularity,
+      reportingTimeZone,
+      queried,
+      rolling,
+      runningTotal,
+      isCandlestick,
+      themeRevision,
+    ],
+  )
+  const candles = useMemo(
+    () =>
+      isCandlestick && resultGranularity === queryGranularity && drawing.names.length === 1
+        ? buildCandles(drawing.tablePoints, candleGranularity, reportingTimeZone, queried?.coveredRange)
+        : undefined,
+    [
+      isCandlestick,
+      resultGranularity,
+      queryGranularity,
+      candleGranularity,
+      drawing,
+      reportingTimeZone,
+      queried?.coveredRange,
+    ],
   )
   const trends = useMemo(
     () =>
@@ -737,7 +775,7 @@ const Insights = () => {
   const canShare = canShareInsight({
     insightType: askedType,
     resultCase: drawnCase,
-    drawnCount,
+    drawnCount: isCandlestick ? (candles?.length ?? 0) : drawnCount,
     loading,
     error,
     queryKey,
@@ -746,6 +784,14 @@ const Insights = () => {
   // What is on screen, as a file. None where there is nothing to see, or not yet.
   const drawnCsv = () => {
     if (!resultSpec || resultKey !== queryKey || !asks || loading || error) return undefined
+    if (isCandlestick) {
+      return drawnCase === 'trends' && candles?.length
+        ? {
+            name: 'pug-insights-candlesticks.csv',
+            write: () => candlesticksCsv(candles, candleGranularity, reportingTimeZone),
+          }
+        : undefined
+    }
     if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
       const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
       return { name: isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv', write }
@@ -831,11 +877,12 @@ const Insights = () => {
       options={viewModes(isSessions)}
       value={viewMode}
       onChange={setPickedView}
-      isOptionDisabled={view =>
-        view === 'weekday-hour'
-          ? (weekdayHourBlocked ?? weekdayHourRangeReason(InsightType.WEEKDAY_HOUR, timeRange))
-          : null
-      }
+      isOptionDisabled={view => {
+        if (view === 'weekday-hour') {
+          return weekdayHourBlocked ?? weekdayHourRangeReason(InsightType.WEEKDAY_HOUR, timeRange)
+        }
+        return view === 'candlestick' ? candlestickRangeReason : null
+      }}
     />
   )
   const breakdownsOff = () => {
@@ -869,7 +916,7 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec && !isOlder ? (
+            {tileSpec && !isOlder && viewMode !== 'candlestick' ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -893,7 +940,7 @@ const Insights = () => {
         )}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
+          <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} presets={INSIGHTS_TIME_RANGE_PRESETS} />
           <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
@@ -902,16 +949,28 @@ const Insights = () => {
           {isWeekdayHour && viewChip}
           {isTimeSeriesInsight && (
             <>
-              <OptionChip
-                label={t`granularity`}
-                icon={Clock}
-                options={granularities()}
-                value={granularity}
-                onChange={setGranularity}
-                isOptionDisabled={v =>
-                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ?? granularityDisabledReason(v, timeRange)
-                }
-              />
+              {isCandlestick ? (
+                <OptionChip
+                  label={t`granularity`}
+                  icon={Clock}
+                  options={granularities()}
+                  value={candleGranularity}
+                  onChange={setCandleGranularity}
+                  isOptionDisabled={v => granularityDisabledReason(CANDLE_SOURCE_GRANULARITY[v], timeRange)}
+                />
+              ) : (
+                <OptionChip
+                  label={t`granularity`}
+                  icon={Clock}
+                  options={granularities()}
+                  value={granularity}
+                  onChange={setGranularity}
+                  isOptionDisabled={v =>
+                    (isRetention ? rowsBlockedReason(retentionDays, v) : null) ??
+                    granularityDisabledReason(v, timeRange)
+                  }
+                />
+              )}
               {isRetention && (
                 <ColumnsMenu
                   value={retentionDays}
@@ -922,7 +981,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && (
+              {drawsTrends && !isCandlestick && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -935,7 +994,7 @@ const Insights = () => {
                   isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
-              {drawsTrends && viewMode !== 'pie' && (
+              {drawsTrends && viewMode !== 'pie' && !isCandlestick && (
                 <AnalysisMenu
                   viz={visualization}
                   view={viewMode}
@@ -1102,7 +1161,7 @@ const Insights = () => {
               runs they stay on the buckets on screen. */}
           <AnnotationsProvider
             range={queried?.range ?? timeRange}
-            granularity={resultGranularity}
+            granularity={isCandlestick ? candleGranularity : resultGranularity}
             chartQuery={noteChart}
             onZoom={handleTimeRangeChange}
           >
@@ -1127,7 +1186,7 @@ const Insights = () => {
                 chartData={drawing.chartData}
                 tableData={drawing.tableData}
                 points={drawing.points}
-                analysis={analysis}
+                analysis={isCandlestick ? undefined : analysis}
                 trends={trends}
                 seriesNames={drawing.names}
                 seriesColors={drawing.colors}
@@ -1141,6 +1200,7 @@ const Insights = () => {
                 comparisonEmpty={prior.empty}
                 comparisonFailed={prior.failed}
                 viewMode={viewMode}
+                candlesticks={candles && { data: candles, granularity: candleGranularity }}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
                 breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}

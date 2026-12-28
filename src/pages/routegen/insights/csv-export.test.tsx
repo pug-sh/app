@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
@@ -9,6 +9,7 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  type QueryRequest,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
@@ -136,6 +137,103 @@ it('exports the Trends table with the project dates, split labels, and distinct 
 
   fireEvent.click(screen.getByText('Bots hidden'))
   expect(button()).toBeNull()
+})
+
+it('switches a weekly Trends query to daily values and exports the candles in the project timezone', async () => {
+  const to = new Date('2026-12-08T12:00:00+05:30')
+  const params = new URLSearchParams({
+    ef: JSON.stringify([{ kind: 'signup', filters: [], aggregation: AggregationType.TOTAL }]),
+    it: String(InsightType.TRENDS),
+    gr: String(Granularity.WEEK),
+    tf: String(day(5).getTime()),
+    tt: String(to.getTime()),
+  })
+  window.history.replaceState(null, '', `/insights?${params}`)
+  query.mockImplementation(async ({ granularity }: QueryRequest) =>
+    create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: {
+          series: [
+            {
+              eventKind: 'signup',
+              points: granularity === Granularity.DAY ? [point(5, 40), point(6, 200), point(8, 400)] : [point(6, 640)],
+            },
+          ],
+        },
+      },
+    }),
+  )
+  render(<Insights />)
+  await screen.findByRole('button', { name: 'Download CSV' })
+  fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Candlestick' }))
+  const csv = await readDownload('pug-insights-candlesticks.csv')
+  expect(csv).toBe(
+    'Period starting,First interval,First value,High,Low,Last interval,Last value\r\n' +
+      '2026-11-29,2026-12-05,40,40,40,2026-12-05,40\r\n' +
+      '2026-12-06,2026-12-06,200,200,0,2026-12-07,0\r\n',
+  )
+  expect(query.mock.calls.map(([request]) => request.granularity)).toEqual([Granularity.WEEK, Granularity.DAY])
+  expect(new URLSearchParams(window.location.search).get('it')).toBe(String(InsightType.TRENDS))
+})
+
+it('can switch candles to hours or days and query the corresponding finer buckets', async () => {
+  const at = (time: string) => new Date(`2026-12-05T${time}:00+05:30`)
+  const params = new URLSearchParams({
+    ef: JSON.stringify([
+      { kind: 'signup', filters: [], aggregation: AggregationType.AVG, aggregationProperty: 'value' },
+    ]),
+    it: String(InsightType.TRENDS),
+    gr: String(Granularity.DAY),
+    tf: String(at('10:00').getTime()),
+    tt: String(at('12:30').getTime()),
+  })
+  window.history.replaceState(null, '', `/insights?${params}`)
+  query.mockImplementation(async ({ granularity }: QueryRequest) =>
+    create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: {
+          series: [
+            {
+              eventKind: 'signup',
+              points:
+                granularity === Granularity.MINUTE
+                  ? [
+                      { time: timestampFromDate(at('10:00')), value: 40 },
+                      { time: timestampFromDate(at('10:20')), value: 200 },
+                      { time: timestampFromDate(at('10:59')), value: 45 },
+                      { time: timestampFromDate(at('12:30')), value: 400 },
+                    ]
+                  : [{ time: timestampFromDate(at('10:00')), value: 40 }],
+            },
+          ],
+        },
+      },
+    }),
+  )
+  render(<Insights />)
+  await screen.findByRole('button', { name: 'Download CSV' })
+  fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Candlestick' }))
+  fireEvent.click(screen.getByRole('button', { name: 'granularity Week' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
+  const csv = await readDownload('pug-insights-candlesticks.csv')
+  expect(csv).toContain(
+    '2026-12-05T10:00:00.000+05:30,2026-12-05T10:00:00.000+05:30,40,200,40,2026-12-05T10:59:00.000+05:30,45',
+  )
+  expect(csv).not.toContain('400')
+
+  fireEvent.click(screen.getByRole('button', { name: 'granularity Hour' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Day' }))
+  await waitFor(() =>
+    expect(query.mock.calls.map(([request]) => request.granularity)).toEqual([
+      Granularity.DAY,
+      Granularity.MINUTE,
+      Granularity.HOUR,
+    ]),
+  )
 })
 
 it('exports every retention split with a zero for finished buckets and a blank for unfinished ones', async () => {

@@ -3037,6 +3037,10 @@ msgstr "取消"
 msgid "Canceled"
 msgstr "已取消"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Candlestick"
+msgstr "蜡烛图"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Categories"
@@ -5172,6 +5176,10 @@ msgctxt "the event that comes first"
 msgid "First"
 msgstr "首先"
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "First · {first}"
+msgstr "首个值 · {first}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First {mark}-visitor day"
 msgstr "单日访客首次达到{mark}位"
@@ -5187,6 +5195,10 @@ msgstr "前7、30和90天"
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "First day"
 msgstr "起始天"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "First interval"
+msgstr "首个时间段"
 
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
@@ -5209,6 +5221,10 @@ msgstr "历史首次"
 #: src/pages/routegen/insights/controls.tsx
 msgid "First time in these dates"
 msgstr "所选日期内首次"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "First value"
+msgstr "首个值"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "First view"
@@ -5537,6 +5553,11 @@ msgstr "隐藏迷你图"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Hide title"
 msgstr "隐藏标题"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgid "High"
+msgstr "最高值"
 
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
@@ -5953,6 +5974,10 @@ msgstr "着陆页"
 msgid "Language"
 msgstr "语言"
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "Last · {last}"
+msgstr "最后一个值 · {last}"
+
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "last 10 events"
 msgstr "最近10个事件"
@@ -6050,6 +6075,10 @@ msgstr "结束天"
 msgid "Last hour"
 msgstr "最近1小时"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Last interval"
+msgstr "最后一个时间段"
+
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "Last metered {meteredAt}"
 msgstr "上次计量：{meteredAt}"
@@ -6088,6 +6117,10 @@ msgstr "上次使用"
 msgctxt "the account signed in with last"
 msgid "Last used"
 msgstr "上次使用"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Last value"
+msgstr "最后一个值"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Last visitor"
@@ -6359,6 +6392,11 @@ msgstr "地理位置"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Low"
+msgstr "最低值"
 
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
@@ -6925,6 +6963,10 @@ msgstr "没有修改"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "no clear trend"
 msgstr "无明显趋势"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No complete intervals with data in this period"
+msgstr "此时段内没有可用的完整区间数据"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7540,6 +7582,22 @@ msgstr "数量足够后，这里将只统计这部分。"
 msgid "One browser on one network, for one UTC day. May be more than one person."
 msgstr "一个 UTC 日内同一网络中的一个浏览器。可能不止一个人。"
 
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per day, using complete hours."
+msgstr "每天一根蜡烛，按完整小时统计。"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per hour, using complete minutes."
+msgstr "每小时一根蜡烛，按完整分钟统计。"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per month, using complete days."
+msgstr "每月一根蜡烛，按完整自然日统计。"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "One candle per week, using complete days."
+msgstr "每周一根蜡烛，按完整自然日统计。"
+
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "One email when they fall far below usual for two days."
 msgstr "访客数连续两天远低于平常时，发送一封邮件。"
@@ -8031,6 +8089,10 @@ msgstr "第{offset}期"
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset} (%)"
 msgstr "第{offset}期（%）"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Period starting"
+msgstr "周期起始时间"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
@@ -9518,6 +9580,10 @@ msgstr "显示更早的备注"
 msgid "Show on the chart"
 msgstr "在图表中显示"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Show one series to draw a candlestick chart"
+msgstr "只显示一个数据系列即可绘制蜡烛图"
+
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show pageviews"
 msgstr "显示浏览量"
@@ -10252,6 +10318,10 @@ msgstr "应用发送了 Pug 无法接受的请求。"
 #: src/components/event-cards/hero-views.tsx
 msgid "The app went to the background"
 msgstr "应用进入了后台"
+
+#: src/pages/routegen/insights/charts/candlestick-chart.tsx
+msgid "The body shows the first and last values. The wicks show the low and high."
+msgstr "实体显示首个和最后一个值。影线显示最低值和最高值。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."

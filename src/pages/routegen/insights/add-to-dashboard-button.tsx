@@ -33,7 +33,7 @@ export const AddToDashboardButton = ({
   spec: InsightQuerySpec
   // The limit the chart is over, which keeps the page from drawing it.
   limitReason: string | null
-  viewMode: ViewMode
+  viewMode: Exclude<ViewMode, 'candlestick'>
   visualization?: VisualizationOptions
   range: TimeRange | undefined
 }) => {

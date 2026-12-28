@@ -34,6 +34,7 @@ export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; trendLine?: 
   table: {},
   pie: {},
   'weekday-hour': {},
+  candlestick: {},
 }
 
 const DAYS = [7, 14, 28]

@@ -24,6 +24,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
+import type { Candle, CandleGranularity } from './candlesticks'
 import {
   AreaChart,
   BarChart,
@@ -46,6 +47,7 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
+import { CandlestickChart } from './charts/candlestick-chart'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
@@ -142,6 +144,7 @@ export const InsightsContent = memo(function InsightsContent({
   lacksTotals = false,
   recorded,
   viewMode,
+  candlesticks,
   granularity,
   breakdowns,
   breakdownResponseLimit,
@@ -219,6 +222,7 @@ export const InsightsContent = memo(function InsightsContent({
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
+  candlesticks?: { data: Candle[]; granularity: CandleGranularity }
   granularity: Granularity
   breakdowns: string[]
   breakdownResponseLimit: number
@@ -461,6 +465,11 @@ export const InsightsContent = memo(function InsightsContent({
   const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
 
   const renderChart = () => {
+    if (viewMode === 'candlestick') {
+      if (seriesNames.length !== 1) return renderReason(t`Show one series to draw a candlestick chart`)
+      if (!candlesticks?.data.length) return renderReason(t`No complete intervals with data in this period`)
+      return <CandlestickChart {...candlesticks} timeZone={timeZone} valueFormat={valueFormat} />
+    }
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
       return (

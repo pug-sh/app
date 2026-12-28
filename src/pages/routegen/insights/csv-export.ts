@@ -18,6 +18,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { formatCountryName } from '@/lib/location'
 import { zoneOffsetMs } from '@/lib/timezone'
 import { resolveIdentity } from '../profiles/_identity'
+import { CANDLE_SOURCE_GRANULARITY, type Candle, type CandleGranularity } from './candlesticks'
 import type { FunnelSeriesData } from './charts/funnel-chart'
 import { cohortShares, countColumns, retentionBuckets } from './charts/retention-buckets'
 import type { ChartPoint } from './charts/types'
@@ -68,6 +69,25 @@ export const trendsCsv = (
     (function* () {
       yield [t`Date`, ...names]
       for (const point of data) yield [bucketDate(point.date, granularity, timeZone), ...point.values]
+    })(),
+  )
+
+export const candlesticksCsv = (candles: readonly Candle[], granularity: CandleGranularity, timeZone: string) =>
+  csv(
+    (function* () {
+      const source = CANDLE_SOURCE_GRANULARITY[granularity]
+      yield [t`Period starting`, t`First interval`, t`First value`, t`High`, t`Low`, t`Last interval`, t`Last value`]
+      for (const { date, firstAt, open, high, low, lastAt, close } of candles) {
+        yield [
+          bucketDate(date, granularity, timeZone),
+          bucketDate(firstAt, source, timeZone),
+          open,
+          high,
+          low,
+          bucketDate(lastAt, source, timeZone),
+          close,
+        ]
+      }
     })(),
   )
 

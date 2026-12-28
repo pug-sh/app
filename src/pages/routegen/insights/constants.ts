@@ -231,7 +231,8 @@ export const eventCapNotice = (insightType: InsightType) => {
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table' | 'weekday-hour'
+export type ViewMode =
+  'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table' | 'weekday-hour' | 'candlestick'
 
 export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
   { label: t`Line`, value: 'line' },
@@ -240,8 +241,12 @@ export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
   { label: t`Table`, value: 'table' },
-  // The server has no such answer for sessions.
-  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
+  ...(ofSessions
+    ? EMPTY_ARRAY
+    : ([
+        { label: t`Candlestick`, value: 'candlestick' },
+        { label: t`Weekday and hour`, value: 'weekday-hour' },
+      ] as const)),
 ]
 
 // Whether a view draws its trends over time, as the only charts with notes do.

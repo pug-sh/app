@@ -34,6 +34,8 @@ const lastNHours = (n: number, now = presetNow()): TimeRange => {
 
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- an id, which presetName words
 const LAST_24_HOURS_PRESET: DatePreset = { label: 'Last 24 hours', resolve: now => lastNHours(24, now) }
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- an id, which presetName words
+const LAST_6_HOURS_PRESET: DatePreset = { label: 'Last 6 hours', resolve: now => lastNHours(6, now) }
 
 // Shared with the Overview default so the two never drift.
 export const last24HoursRange = () => fromPreset(LAST_24_HOURS_PRESET)
@@ -125,13 +127,15 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
 ]
 /* oxlint-enable lingui/no-unlocalized-strings */
 
+export const INSIGHTS_TIME_RANGE_PRESETS = [LAST_6_HOURS_PRESET, ...TIME_RANGE_PRESETS]
+
 // A stored preset is stale by the next query, so re-resolve it by label; anything else passes through. exactEnd resolves
 // it from the exact time, not the minute's start: the events lists read the activity API, whose queries skip the query
 // cache, so there the floor would only hold back the newest minute. One reading serves the whole preset, so a rolling
 // start keeps its length and a closed preset its end.
 export const refreshTimeRange = (range: TimeRange | undefined, { exactEnd = false } = {}) => {
   if (!range?.label) return range
-  const preset = TIME_RANGE_PRESETS.find(item => item.label === range.label)
+  const preset = INSIGHTS_TIME_RANGE_PRESETS.find(item => item.label === range.label)
   if (!preset) return range
   return fromPreset(preset, exactEnd ? new Date() : undefined)
 }
