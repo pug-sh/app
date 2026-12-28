@@ -86,6 +86,9 @@ const sumFigures = ({ mean, median }: HowOftenResult, people: string, format?: V
   }
 }
 
+// The answer leaves out the average, median and share of nobody, and each would read 0 off the message.
+const ofNobody = ({ unit, stats: [people] }: ChartFigures): ChartFigures => ({ headline: '–', unit, stats: [people] })
+
 // `summed`: whether the query added a property up for each person, which the answer doesn't say. Only then are the
 // numbers in the tile's format.
 export const howOften = (result: HowOftenResult, { summed, format }: { summed: boolean; format?: ValueFormat }) => {
@@ -97,5 +100,6 @@ export const howOften = (result: HowOftenResult, { summed, format }: { summed: b
     return { ...names[i], ...ends, people: inRange, share: (inRange / people) * 100 }
   })
   const counted = formatCount(people)
-  return { bars, figures: summed ? sumFigures(result, counted, format) : timesFigures(result, counted) }
+  const figures = summed ? sumFigures(result, counted, format) : timesFigures(result, counted)
+  return { bars, figures: people > 0 ? figures : ofNobody(figures) }
 }
