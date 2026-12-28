@@ -197,3 +197,8 @@ it('prints a growth with its sign, and a slow one never as 0', () => {
   expect(growthText(0.000412, DAY)).toBe('+0.041% a week')
   expect(growthText(1.234, DAY)).toBe('+123% a week')
 })
+
+it('prints no growth above 999%, as one from next to nothing has no end', () => {
+  const texts = [9.99, 9.991, 141, Number.POSITIVE_INFINITY].map(growth => growthText(growth, DAY))
+  expect(texts).toEqual(['+999% a week', ...Array(3).fill('>999% a week')])
+})

@@ -56,19 +56,22 @@ export const formatPercent = (share: number, digits = 0) => {
 export const formatPercentRange = (from: number, to: number, digits = 0) =>
   `${numberFormat(exactly(digits)).format(Number(from.toFixed(digits)))}–${formatPercent(to, digits)}`
 
-/** Writes a growth of 0.023 as `+2.3%`: two digits, or all of a whole percent, so that a slow one never reads 0. */
-export const formatGrowth = (growth: number) =>
-  numberFormat({
+/**
+ * Writes a growth of 0.023 as `+2.3%`: two digits, or all of a whole percent, so that a slow one never reads 0. The
+ * most is `>999%`, since a growth from next to nothing has no end.
+ */
+export const formatGrowth = (growth: number) => {
+  if (growth > 9.99) return `>${formatPercent(999)}`
+  const text = numberFormat({
     style: 'percent',
     signDisplay: 'exceptZero',
     maximumFractionDigits: 0,
     maximumSignificantDigits: 2,
     roundingPriority: 'morePrecision',
-    useGrouping: false,
-  })
-    .format(growth)
-    // Intl writes a hyphen, and the change since the earlier period, which can follow in the same line, a minus.
-    .replace('-', '−')
+  }).format(growth)
+  // Intl writes a hyphen, and the change since the earlier period, which can follow in the same line, a minus.
+  return text.replace('-', '−')
+}
 
 /** Writes a share of a hundred to a tenth. Only nothing at all reads 0: the smallest is `<0.1%`. */
 export const formatShare = (share: number) =>
