@@ -61,6 +61,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | retention | retención | |
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
+| How often | Frecuencia | the chart of how many times each person did an event |
+| Weekday and hour | Día de la semana y hora | the view of trends |
+| busiest, quietest | mayor actividad, menor actividad | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | volvieron | what retention measures by itself |
 | came back on or after, that day or later | volvieron en esa fecha o después, ese día o después | |
@@ -239,6 +242,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | retenção | |
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
+| How often | Frequência | the chart of how many times each person did an event |
+| Weekday and hour | Dia da semana e hora | the view of trends |
+| busiest, quietest | maior movimento, menor movimento | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | voltaram | what retention measures by itself |
 | came back on or after, that day or later | voltaram nessa data ou depois, nesse dia ou depois | |
@@ -403,6 +409,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | удержание | |
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
+| How often | Как часто | the chart of how many times each person did an event |
+| Weekday and hour | День недели и час | the view of trends |
+| busiest, quietest | активнее всего, тише всего | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | рейтинг | |
 | came back | вернулись | what retention measures by itself |
 | came back on or after, that day or later | вернулись тогда или позже, в этот день или позже | |
@@ -527,6 +536,9 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | retention | 留存 | |
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
+| How often | 频次 | the chart of how many times each person did an event |
+| Weekday and hour | 星期和小时 | the view of trends |
+| busiest, quietest | 高峰, 低谷 | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | 排行 | |
 | came back | 回访 | what retention measures by itself |
 | came back on or after, that day or later | 当期或之后回访，当天或之后回访 | |

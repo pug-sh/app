@@ -468,7 +468,7 @@ msgstr "{day} {clock}"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "{day}, {start} to {end}"
-msgstr ""
+msgstr "{day} {start} – {end}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day}, {start} to {endDay}, {end}"
@@ -681,11 +681,11 @@ msgstr "{format} 导出"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{from, plural, one {# time} other {# times}}"
-msgstr ""
+msgstr "{from, plural, other {#次}}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{from, plural, other {# or more times}}"
-msgstr ""
+msgstr "{from, plural, other {#次以上}}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{from} to {to} a day"
@@ -725,7 +725,7 @@ msgstr "{hidden, plural, other {再显示#条}}"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "{hours, plural, one {# such hour} other {# such hours}}"
-msgstr ""
+msgstr "{hours, plural, other {#个相同时段}}"
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "{hours, plural, one {It shows the last hour there, as the rest of the dashboard does.} other {It shows the last # hours there, as the rest of the dashboard does.}}"
@@ -825,7 +825,7 @@ msgstr "{lost, plural, other {无法从 URL 恢复#个筛选条件}}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{low} or more"
-msgstr ""
+msgstr "{low}以上"
 
 #: src/pages/routegen/insights/charts/common.ts
 #: src/pages/routegen/insights/how-often.ts
@@ -834,7 +834,7 @@ msgstr "{low} – {high}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{low} to under {high}"
-msgstr ""
+msgstr "{low}以上，低于{high}"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "{major}.x, now {release}"
@@ -1289,7 +1289,7 @@ msgstr "{title}：{amount}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{to, plural, other {{range} times}}"
-msgstr ""
+msgstr "{to, plural, other {{range}次}}"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1550,7 +1550,7 @@ msgstr "{what}：覆盖整个时间范围"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "{when} ({count})"
-msgstr ""
+msgstr "{when}（{count}）"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "{when} and before: not tracked yet."
@@ -2616,7 +2616,7 @@ msgstr "平均值"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "Average of"
-msgstr ""
+msgstr "平均基于"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property} without extremes: {label}"
@@ -2745,6 +2745,11 @@ msgstr "税前"
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Before that, it was {did} against {others}."
 msgstr "在此之前是{did}对{others}。"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the number that a range ends before"
+msgid "Below"
+msgstr "低于"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Best day in over a year"
@@ -2903,7 +2908,7 @@ msgstr "内置"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "busiest"
-msgstr ""
+msgstr "高峰"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/notes/what-worked.tsx
@@ -4282,9 +4287,17 @@ msgstr "触发 {name}"
 msgid "Do an event"
 msgstr "触发事件"
 
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with a formula"
+msgstr "不能与公式一起使用"
+
 #: src/pages/routegen/insights/controls.tsx
 msgid "Doesn't go with day ranges"
 msgstr "不能与天数区间一起使用"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with Weekday and hour"
+msgstr "不能与“星期和小时”一起使用"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -5319,6 +5332,11 @@ msgid "Fridays"
 msgstr "周五"
 
 #: src/pages/routegen/insights/csv-export.ts
+msgctxt "the first number of a range"
+msgid "From"
+msgstr "下限"
+
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people came from in a user flow"
 msgid "From"
 msgstr "来源"
@@ -5547,6 +5565,7 @@ msgid "Hostname"
 msgstr "主机名"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Hour"
 msgstr "小时"
 
@@ -5563,6 +5582,10 @@ msgstr "小时"
 msgid "Hours"
 msgstr "小时"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Hours counted"
+msgstr "计入的小时数"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 #: src/pages/routegen/profiles/_cookieless.tsx
 msgid "How consent works"
@@ -5575,6 +5598,11 @@ msgstr "决定分析和看板如何按天、周和月分组。"
 #: src/pages/routegen/insights/constants.ts
 msgid "How far values usually are from the average"
 msgstr "各个值通常与平均值相差多少"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "How often"
+msgstr "频次"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
@@ -5698,7 +5726,7 @@ msgstr "input 必须不透明"
 msgid "insight"
 msgstr "分析"
 
-#: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/constants.ts
 msgid "Insight"
 msgstr "分析"
 
@@ -6451,7 +6479,7 @@ msgstr "指标"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "median"
-msgstr ""
+msgstr "中位数"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
@@ -6685,12 +6713,17 @@ msgstr "仅适用于没有细分的图表"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Needs total events or unique users"
+msgstr "仅适用于事件总数或独立用户"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "Needs totals or sums"
@@ -6986,7 +7019,11 @@ msgstr "此用户档案暂无事件。"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "No full hour in this time range"
-msgstr ""
+msgstr "此时间范围内没有完整的小时"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No full hour in this time range yet"
+msgstr "此时间范围内还没有完整的小时"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7525,7 +7562,7 @@ msgstr "仅在此项目中使用"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "only once"
-msgstr ""
+msgstr "仅一次"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only one release"
@@ -7840,7 +7877,7 @@ msgstr "待验证"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "people"
-msgstr ""
+msgstr "人数"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
@@ -7933,7 +7970,7 @@ msgstr "/月"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "per person"
-msgstr ""
+msgstr "/人"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per week"
@@ -8417,7 +8454,7 @@ msgstr "查询失败"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "quietest"
-msgstr ""
+msgstr "低谷"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "range"
@@ -9064,6 +9101,10 @@ msgstr "查看事件"
 msgid "See goal"
 msgstr "查看转化目标"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "See how many times people do an event"
+msgstr "查看每个人触发事件的次数"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "查看备注"
@@ -9081,6 +9122,10 @@ msgstr "在“概览”中查看其流量"
 #: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "查看你的流量来自世界哪些地方"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See which hours of the week are busy"
+msgstr "查看一周中哪些小时更活跃"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -10001,7 +10046,7 @@ msgstr "<0>{property}</0> 的总和除以 {event}"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "sum of <0>{property}</0> in this period"
-msgstr ""
+msgstr "此时间范围内 <0>{property}</0> 的总和"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
@@ -10909,15 +10954,15 @@ msgstr "时间线"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "Times"
-msgstr ""
+msgstr "次数"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "times in this period"
-msgstr ""
+msgstr "此时间范围内的次数"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "times per person"
-msgstr ""
+msgstr "次/人"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Times per person"
@@ -10942,6 +10987,11 @@ msgstr "标题"
 #: src/pages/routegen/dashboards/tile-header-edit.tsx
 msgid "Title hidden"
 msgstr "标题已隐藏"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the last number of a range"
+msgid "To"
+msgstr "上限"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people went in a user flow"
@@ -11088,6 +11138,10 @@ msgstr "合计"
 #: src/pages/routegen/insights/constants.ts
 msgid "Total events"
 msgstr "事件总数"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Total events per hour"
+msgstr "每小时事件总数"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Total events: {amount}"
@@ -11292,7 +11346,7 @@ msgstr "未更改"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "Under {high}"
-msgstr ""
+msgstr "低于{high}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "under 1 a day"
@@ -11334,6 +11388,10 @@ msgstr "各地理位置的独立用户"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "unique users by install campaign · first deep link, not this window"
 msgstr "按带来安装的营销活动统计的独立用户 · 取自首个深度链接，与此时间范围无关"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Unique users per hour"
+msgstr "每小时独立用户"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Unique users: {label}"
@@ -11931,12 +11989,15 @@ msgid "Week"
 msgstr "周"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Weekday"
-msgstr ""
+msgstr "星期"
 
+#: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/constants.ts
 msgid "Weekday and hour"
-msgstr ""
+msgstr "星期和小时"
 
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"
