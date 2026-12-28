@@ -37,6 +37,7 @@ class FakeReplayer {
   iframe = Object.assign(document.createElement('iframe'), { width: '1000', height: '500' })
   wrapper = document.createElement('div')
   speedService = { subscribe: vi.fn() }
+  timer = {}
   setConfig = vi.fn()
   addEvent = vi.fn()
   play = vi.fn((at: number) => {
@@ -292,7 +293,7 @@ describe('a replay', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     rpc.getRecording.mockRejectedValue(refusedBecause('RECORDING_NOT_FOUND'))
     await act(async () => void render(<ReplayPage />))
-    expect(await screen.findByText(/too short, not saved yet, or older than 30 days/)).toBeTruthy()
+    expect(await screen.findByText(/too short, not saved yet, or too old\.$/)).toBeTruthy()
   })
 
   it('asks for nothing when its link was cut short', async () => {

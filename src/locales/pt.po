@@ -12090,8 +12090,8 @@ msgid "We couldn't find this organization."
 msgstr "Não foi possível encontrar esta organização."
 
 #: src/lib/error-reasons.ts
-msgid "We couldn't find this replay. It may be too short, not saved yet, or older than 30 days."
-msgstr "Não foi possível encontrar esta gravação. Ela pode ser curta demais, ainda não ter sido salva ou ter mais de 30 dias."
+msgid "We couldn't find this replay. It may be too short, not saved yet, or too old."
+msgstr "Não foi possível encontrar esta gravação. Ela pode ser curta demais, ainda não ter sido salva ou ser antiga demais."
 
 #: src/lib/error-reasons.ts
 msgid "We couldn't reach DNS to check the record. Try again in a minute."

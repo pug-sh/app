@@ -28,6 +28,6 @@ export const loadEvents = async (fetchPage: (pageToken: string) => Promise<ListR
     pageToken = page.nextPageToken
   } while (pageToken)
   // Anyone can upload a recording, and rrweb throws on what is no event.
-  const events = chunks.flat().filter(event => event?.data && event.timestamp)
+  const events = chunks.flat().filter(event => event?.data && Number.isFinite(event.timestamp))
   return events.length > 1 && events.some(event => event.type === FULL_SNAPSHOT) ? events : []
 }

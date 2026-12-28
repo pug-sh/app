@@ -87,7 +87,7 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   IDEA_NOT_FOUND: msg`This idea was deleted.`,
   IDEA_LIMIT_REACHED: msg`A project can have at most 50 ideas. Delete one to add another.`,
 
-  RECORDING_NOT_FOUND: msg`We couldn't find this replay. It may be too short, not saved yet, or older than 30 days.`,
+  RECORDING_NOT_FOUND: msg`We couldn't find this replay. It may be too short, not saved yet, or too old.`,
   RECORDING_STORAGE_NOT_CONFIGURED: msg`This server has no file storage for replays.`,
 
   DEADLINE_EXCEEDED: msg`The server took too long to answer. Try again in a moment.`,

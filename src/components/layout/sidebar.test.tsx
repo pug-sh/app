@@ -265,6 +265,16 @@ describe('the sidebar on mobile', () => {
     expect(history).toContain(to)
   })
 
+  it.each(['/p/p1/dashboards/d1', '/p/p1/replays/s1'])('stays on %s when the open project is chosen', async path => {
+    const { history, nav } = await mount(path)
+
+    fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'First' }))
+
+    await waitFor(() => expect(document.body.contains(nav)).toBe(false))
+    expect(history).toEqual([path])
+  })
+
   // The one guarded dismissal: it sits inside `if (project)`, so a create that returns nothing
   // leaves the sheet open rather than dismissing onto a page it never navigated to.
   it('dismisses itself and navigates when a project is created', async () => {

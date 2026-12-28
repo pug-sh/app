@@ -27,6 +27,9 @@ const subscribeVisibility = (update: () => void) => {
   return () => document.removeEventListener('visibilitychange', update)
 }
 
+// Private to rrweb, which calls both from timers of its own, where an error would stop the replay without a word.
+type Drawing = { rebuildFullSnapshot: (...args: unknown[]) => void; timer: { rafCheck: () => void } }
+
 // rrweb looks for something to skip only when an event happens, so each play starts with one that changes nothing.
 const playFrom = (replayer: Replayer, at: number) => {
   replayer.play(at)
@@ -58,9 +61,9 @@ export const Player = ({
   const at = replayer ? Math.min(time, total) : 0
   const running = playing && !held && !hidden
 
-  const attempt = (run: () => void) => {
+  const attempt = <T,>(run: () => T) => {
     try {
-      run()
+      return run()
     } catch (err) {
       reportError(err)
       onBroken()
@@ -71,13 +74,20 @@ export const Player = ({
     const stage = stageRef.current
     if (!events || !stage) return
     // Anyone can upload a recording, so never set UNSAFE_replayCanvas: it lets the recorded page run scripts.
-    const replayer = new Replayer(events, {
+    const config = {
       root: stage,
       mouseTail: false,
       triggerFocus: false,
       // Its warnings print what was recorded.
       showWarning: false,
-    })
+    }
+    const replayer = attempt(() => new Replayer(events, config))
+    if (!replayer) return
+    const drawing = replayer as unknown as Drawing
+    const { rebuildFullSnapshot, timer } = drawing
+    const { rafCheck } = timer
+    drawing.rebuildFullSnapshot = (...args) => attempt(() => rebuildFullSnapshot.apply(replayer, args))
+    timer.rafCheck = () => attempt(() => rafCheck.call(timer))
     const fit = () => {
       const { width, height } = replayer.iframe
       const scale = Math.min(1, stage.clientWidth / Number(width), stage.clientHeight / Number(height))

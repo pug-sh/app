@@ -38,9 +38,8 @@ describe('loadEvents', () => {
   })
 
   it('leaves out what is no event', async () => {
-    const events = await loadEvents(
-      serve([zip(meta, null, { type: 3, timestamp: 2 }, { type: 3, data: {} }, snapshot)]),
-    )
+    const untimed = [undefined, '2', { valueOf: 0, toString: 0 }].map(timestamp => ({ type: 3, timestamp, data: {} }))
+    const events = await loadEvents(serve([zip(meta, null, { type: 3, timestamp: 2 }, ...untimed, snapshot)]))
     expect(events).toEqual([meta, snapshot])
   })
 
