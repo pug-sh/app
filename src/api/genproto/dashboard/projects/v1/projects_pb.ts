@@ -7,15 +7,17 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { RecordingTriggers } from "../../../common/v1/recording_pb";
+import { file_common_v1_recording } from "../../../common/v1/recording_pb";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file dashboard/projects/v1/projects.proto.
  */
 export const file_dashboard_projects_v1_projects: GenFile = /*@__PURE__*/
-  fileDesc("CiRkYXNoYm9hcmQvcHJvamVjdHMvdjEvcHJvamVjdHMucHJvdG8SFWRhc2hib2FyZC5wcm9qZWN0cy52MSIrCg9CYXRjaEdldFJlcXVlc3QSFgoGb3JnX2lkGAEgASgJQga6SAPIAQFYAiJGChBCYXRjaEdldFJlc3BvbnNlEjAKCHByb2plY3RzGAEgAygLMh4uZGFzaGJvYXJkLnByb2plY3RzLnYxLlByb2plY3RYAiKFAQoNQ3JlYXRlUmVxdWVzdBIhCgxkaXNwbGF5X25hbWUYASABKAlCC7pICMgBAXIDGJYBEhYKBm9yZ19pZBgCIAEoCUIGukgDyAEBEjcKEnJlcG9ydGluZ190aW1lem9uZRgDIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokWAIiQwoOQ3JlYXRlUmVzcG9uc2USLwoHcHJvamVjdBgBIAEoCzIeLmRhc2hib2FyZC5wcm9qZWN0cy52MS5Qcm9qZWN0WAIiEQoNRGVsZXRlUmVxdWVzdFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIiDgoKR2V0UmVxdWVzdFgCIkAKC0dldFJlc3BvbnNlEi8KB3Byb2plY3QYASABKAsyHi5kYXNoYm9hcmQucHJvamVjdHMudjEuUHJvamVjdFgCIrUBCgdQcm9qZWN0EhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIKCgJpZBgDIAEoCRIOCgZvcmdfaWQYBCABKAkSGgoScmVwb3J0aW5nX3RpbWV6b25lGAcgASgJEhUKDWRlZmF1bHRfdGhlbWUYCCABKAlKBAgCEANKBAgFEAZKBAgGEAdSEGZjbV9zZXJ2aWNlX2pzb25SD3ByaXZhdGVfYXBpX2tleVIOcHVibGljX2FwaV9rZXlYAiKrAQoGQXBpS2V5Ei8KC2NyZWF0ZV90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxkaXNwbGF5X25hbWUYAiABKAkSCgoCaWQYAyABKAkSLwoEa2luZBgEIAEoDjIhLmRhc2hib2FyZC5wcm9qZWN0cy52MS5BcGlLZXlLaW5kEgsKA2tleRgFIAEoCRIOCgZtYXNrZWQYBiABKAlYAiIWChJMaXN0QXBpS2V5c1JlcXVlc3RYAiJIChNMaXN0QXBpS2V5c1Jlc3BvbnNlEi8KCGFwaV9rZXlzGAEgAygLMh0uZGFzaGJvYXJkLnByb2plY3RzLnYxLkFwaUtleVgCIncKE0NyZWF0ZUFwaUtleVJlcXVlc3QSPgoEa2luZBgBIAEoDjIhLmRhc2hib2FyZC5wcm9qZWN0cy52MS5BcGlLZXlLaW5kQg26SArIAQGCAQQQASAAEh4KDGRpc3BsYXlfbmFtZRgCIAEoCUIIukgFcgMYlgFYAiJVChRDcmVhdGVBcGlLZXlSZXNwb25zZRIuCgdhcGlfa2V5GAEgASgLMh0uZGFzaGJvYXJkLnByb2plY3RzLnYxLkFwaUtleRILCgNrZXkYAiABKAlYAiIrChNEZWxldGVBcGlLZXlSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQFYAiIYChREZWxldGVBcGlLZXlSZXNwb25zZVgCIv0GChFVcGRhdGVNZXRhUmVxdWVzdBIgCgxkaXNwbGF5X25hbWUYASABKAlCCrpIB3IFEAEYlgESNwoScmVwb3J0aW5nX3RpbWV6b25lGAIgASgJQhu6SBhyFhhAMhJeW0EtWmEtejAtOV8rLy1dKiQSigYKDWRlZmF1bHRfdGhlbWUYAyABKAlC8gW6SO4FugGCAwoSZGVmYXVsdF90aGVtZS5mb3JtEnNtdXN0IGJlIGVtcHR5LCBhIGJ1aWx0LWluIHRoZW1lIGlkLCBvciBhbiBodHRwcyBVUkwgd2l0aCBhIGxvd2VyY2FzZSBETlMgaG9zdCwgb3B0aW9uYWxseSBlbmRpbmcgaW4gI2xpZ2h0IG9yICNkYXJrGvYBdGhpcyA9PSAnJyB8fCB0aGlzLm1hdGNoZXMoJ15bYS16MC05LV17MSw2NH0oIyhsaWdodHxkYXJrKSk/JCcpfHwgdGhpcy5tYXRjaGVzKCdeaHR0cHM6Ly9bYS16MC05LV17MSw2M30oWy5dW2EtejAtOS1dezEsNjN9KSpbLl0/KDooWzAtOV17MSw0fXxbMS01XVswLTldezR9fDZbMC00XVswLTldezN9fDY1WzAtNF1bMC05XXsyfXw2NTVbMC0yXVswLTldfDY1NTNbMC01XSkpPygvWyEtIiQtfl0qKT8oIyhsaWdodHxkYXJrKSk/JCcpugF1ChdkZWZhdWx0X3RoZW1lLmluc3RhbGxlZBI6Y2FuJ3QgYmUgYW4gaW5zdGFsbGVkIHRoZW1lOiBpdCBleGlzdHMgaW4gb25lIGJyb3dzZXIgb25seRoeIXRoaXMuc3RhcnRzV2l0aCgnaW5zdGFsbGVkLScpugHnAQoSZGVmYXVsdF90aGVtZS5ob3N0Eix0aGUgaG9zdCBjYW4ndCBiZSBsb2NhbGhvc3Qgb3IgYW4gSVAgYWRkcmVzcxqiASF0aGlzLm1hdGNoZXMoJ15odHRwczovLyhbYS16MC05Li1dKlsuXSk/bG9jYWxob3N0Wy5dPyg6WzAtOV0rKT8oWy8jXXwkKScpICYmICF0aGlzLm1hdGNoZXMoJ15odHRwczovLyhbYS16MC05LV0qWy5dKSooWzAtOV0rfDB4WzAtOWEtZl0qKVsuXT8oOlswLTldKyk/KFsvI118JCknKXIDGIAQWAIiRwoSVXBkYXRlTWV0YVJlc3BvbnNlEi8KB3Byb2plY3QYASABKAsyHi5kYXNoYm9hcmQucHJvamVjdHMudjEuUHJvamVjdFgCIjkKG1VwZGF0ZUZDTVNlcnZpY2VKU09OUmVxdWVzdBIYChBmY21fc2VydmljZV9qc29uGAEgASgJWAIiIAocVXBkYXRlRkNNU2VydmljZUpTT05SZXNwb25zZVgCKl8KCkFwaUtleUtpbmQSHAoYQVBJX0tFWV9LSU5EX1VOU1BFQ0lGSUVEEAASFwoTQVBJX0tFWV9LSU5EX1BVQkxJQxABEhgKFEFQSV9LRVlfS0lORF9QUklWQVRFEAIwAjKZBwoPUHJvamVjdHNTZXJ2aWNlEl0KCEJhdGNoR2V0EiYuZGFzaGJvYXJkLnByb2plY3RzLnYxLkJhdGNoR2V0UmVxdWVzdBonLmRhc2hib2FyZC5wcm9qZWN0cy52MS5CYXRjaEdldFJlc3BvbnNlIgASVwoGQ3JlYXRlEiQuZGFzaGJvYXJkLnByb2plY3RzLnYxLkNyZWF0ZVJlcXVlc3QaJS5kYXNoYm9hcmQucHJvamVjdHMudjEuQ3JlYXRlUmVzcG9uc2UiABJXCgZEZWxldGUSJC5kYXNoYm9hcmQucHJvamVjdHMudjEuRGVsZXRlUmVxdWVzdBolLmRhc2hib2FyZC5wcm9qZWN0cy52MS5EZWxldGVSZXNwb25zZSIAEk4KA0dldBIhLmRhc2hib2FyZC5wcm9qZWN0cy52MS5HZXRSZXF1ZXN0GiIuZGFzaGJvYXJkLnByb2plY3RzLnYxLkdldFJlc3BvbnNlIgASYwoKVXBkYXRlTWV0YRIoLmRhc2hib2FyZC5wcm9qZWN0cy52MS5VcGRhdGVNZXRhUmVxdWVzdBopLmRhc2hib2FyZC5wcm9qZWN0cy52MS5VcGRhdGVNZXRhUmVzcG9uc2UiABKBAQoUVXBkYXRlRkNNU2VydmljZUpTT04SMi5kYXNoYm9hcmQucHJvamVjdHMudjEuVXBkYXRlRkNNU2VydmljZUpTT05SZXF1ZXN0GjMuZGFzaGJvYXJkLnByb2plY3RzLnYxLlVwZGF0ZUZDTVNlcnZpY2VKU09OUmVzcG9uc2UiABJmCgtMaXN0QXBpS2V5cxIpLmRhc2hib2FyZC5wcm9qZWN0cy52MS5MaXN0QXBpS2V5c1JlcXVlc3QaKi5kYXNoYm9hcmQucHJvamVjdHMudjEuTGlzdEFwaUtleXNSZXNwb25zZSIAEmkKDENyZWF0ZUFwaUtleRIqLmRhc2hib2FyZC5wcm9qZWN0cy52MS5DcmVhdGVBcGlLZXlSZXF1ZXN0GisuZGFzaGJvYXJkLnByb2plY3RzLnYxLkNyZWF0ZUFwaUtleVJlc3BvbnNlIgASaQoMRGVsZXRlQXBpS2V5EiouZGFzaGJvYXJkLnByb2plY3RzLnYxLkRlbGV0ZUFwaUtleVJlcXVlc3QaKy5kYXNoYm9hcmQucHJvamVjdHMudjEuRGVsZXRlQXBpS2V5UmVzcG9uc2UiAEJZWklnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9wcm9qZWN0cy92MTtwcm9qZWN0c3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("CiRkYXNoYm9hcmQvcHJvamVjdHMvdjEvcHJvamVjdHMucHJvdG8SFWRhc2hib2FyZC5wcm9qZWN0cy52MSIrCg9CYXRjaEdldFJlcXVlc3QSFgoGb3JnX2lkGAEgASgJQga6SAPIAQFYAiJGChBCYXRjaEdldFJlc3BvbnNlEjAKCHByb2plY3RzGAEgAygLMh4uZGFzaGJvYXJkLnByb2plY3RzLnYxLlByb2plY3RYAiKFAQoNQ3JlYXRlUmVxdWVzdBIhCgxkaXNwbGF5X25hbWUYASABKAlCC7pICMgBAXIDGJYBEhYKBm9yZ19pZBgCIAEoCUIGukgDyAEBEjcKEnJlcG9ydGluZ190aW1lem9uZRgDIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokWAIiQwoOQ3JlYXRlUmVzcG9uc2USLwoHcHJvamVjdBgBIAEoCzIeLmRhc2hib2FyZC5wcm9qZWN0cy52MS5Qcm9qZWN0WAIiEQoNRGVsZXRlUmVxdWVzdFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIiDgoKR2V0UmVxdWVzdFgCIkAKC0dldFJlc3BvbnNlEi8KB3Byb2plY3QYASABKAsyHi5kYXNoYm9hcmQucHJvamVjdHMudjEuUHJvamVjdFgCIvIBCgdQcm9qZWN0EhQKDGRpc3BsYXlfbmFtZRgBIAEoCRIKCgJpZBgDIAEoCRIOCgZvcmdfaWQYBCABKAkSGgoScmVwb3J0aW5nX3RpbWV6b25lGAcgASgJEhUKDWRlZmF1bHRfdGhlbWUYCCABKAkSOwoJcmVjb3JkaW5nGAkgASgLMiguZGFzaGJvYXJkLnByb2plY3RzLnYxLlJlY29yZGluZ1NldHRpbmdzSgQIAhADSgQIBRAGSgQIBhAHUhBmY21fc2VydmljZV9qc29uUg9wcml2YXRlX2FwaV9rZXlSDnB1YmxpY19hcGlfa2V5WAIikQIKEVJlY29yZGluZ1NldHRpbmdzEhcKB2VuYWJsZWQYASABKAhCBrpIA8gBARIpCgVzaGFyZRgCIAEoAUIaukgXyAEBEhIZAAAAAAAA8D8pAAAAAAAAAAASQQoMbWluX2R1cmF0aW9uGAMgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uQhC6SA3IAQGqAQciAwjYBDIAEiQKC21vbnRobHlfY2FwGAQgASgDQg+6SAzIAQEiBxiAwtcvKAASHQoNbWFza19hbGxfdGV4dBgFIAEoCEIGukgDyAEBEi4KCHRyaWdnZXJzGAYgASgLMhwuY29tbW9uLnYxLlJlY29yZGluZ1RyaWdnZXJzWAIiqwEKBkFwaUtleRIvCgtjcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMZGlzcGxheV9uYW1lGAIgASgJEgoKAmlkGAMgASgJEi8KBGtpbmQYBCABKA4yIS5kYXNoYm9hcmQucHJvamVjdHMudjEuQXBpS2V5S2luZBILCgNrZXkYBSABKAkSDgoGbWFza2VkGAYgASgJWAIiFgoSTGlzdEFwaUtleXNSZXF1ZXN0WAIiSAoTTGlzdEFwaUtleXNSZXNwb25zZRIvCghhcGlfa2V5cxgBIAMoCzIdLmRhc2hib2FyZC5wcm9qZWN0cy52MS5BcGlLZXlYAiJ3ChNDcmVhdGVBcGlLZXlSZXF1ZXN0Ej4KBGtpbmQYASABKA4yIS5kYXNoYm9hcmQucHJvamVjdHMudjEuQXBpS2V5S2luZEINukgKyAEBggEEEAEgABIeCgxkaXNwbGF5X25hbWUYAiABKAlCCLpIBXIDGJYBWAIiVQoUQ3JlYXRlQXBpS2V5UmVzcG9uc2USLgoHYXBpX2tleRgBIAEoCzIdLmRhc2hib2FyZC5wcm9qZWN0cy52MS5BcGlLZXkSCwoDa2V5GAIgASgJWAIiKwoTRGVsZXRlQXBpS2V5UmVxdWVzdBISCgJpZBgBIAEoCUIGukgDyAEBWAIiGAoURGVsZXRlQXBpS2V5UmVzcG9uc2VYAiK6BwoRVXBkYXRlTWV0YVJlcXVlc3QSIAoMZGlzcGxheV9uYW1lGAEgASgJQgq6SAdyBRABGJYBEjcKEnJlcG9ydGluZ190aW1lem9uZRgCIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokEooGCg1kZWZhdWx0X3RoZW1lGAMgASgJQvIFukjuBboBggMKEmRlZmF1bHRfdGhlbWUuZm9ybRJzbXVzdCBiZSBlbXB0eSwgYSBidWlsdC1pbiB0aGVtZSBpZCwgb3IgYW4gaHR0cHMgVVJMIHdpdGggYSBsb3dlcmNhc2UgRE5TIGhvc3QsIG9wdGlvbmFsbHkgZW5kaW5nIGluICNsaWdodCBvciAjZGFyaxr2AXRoaXMgPT0gJycgfHwgdGhpcy5tYXRjaGVzKCdeW2EtejAtOS1dezEsNjR9KCMobGlnaHR8ZGFyaykpPyQnKXx8IHRoaXMubWF0Y2hlcygnXmh0dHBzOi8vW2EtejAtOS1dezEsNjN9KFsuXVthLXowLTktXXsxLDYzfSkqWy5dPyg6KFswLTldezEsNH18WzEtNV1bMC05XXs0fXw2WzAtNF1bMC05XXszfXw2NVswLTRdWzAtOV17Mn18NjU1WzAtMl1bMC05XXw2NTUzWzAtNV0pKT8oL1shLSIkLX5dKik/KCMobGlnaHR8ZGFyaykpPyQnKboBdQoXZGVmYXVsdF90aGVtZS5pbnN0YWxsZWQSOmNhbid0IGJlIGFuIGluc3RhbGxlZCB0aGVtZTogaXQgZXhpc3RzIGluIG9uZSBicm93c2VyIG9ubHkaHiF0aGlzLnN0YXJ0c1dpdGgoJ2luc3RhbGxlZC0nKboB5wEKEmRlZmF1bHRfdGhlbWUuaG9zdBIsdGhlIGhvc3QgY2FuJ3QgYmUgbG9jYWxob3N0IG9yIGFuIElQIGFkZHJlc3MaogEhdGhpcy5tYXRjaGVzKCdeaHR0cHM6Ly8oW2EtejAtOS4tXSpbLl0pP2xvY2FsaG9zdFsuXT8oOlswLTldKyk/KFsvI118JCknKSAmJiAhdGhpcy5tYXRjaGVzKCdeaHR0cHM6Ly8oW2EtejAtOS1dKlsuXSkqKFswLTldK3wweFswLTlhLWZdKilbLl0/KDpbMC05XSspPyhbLyNdfCQpJylyAxiAEBI7CglyZWNvcmRpbmcYBCABKAsyKC5kYXNoYm9hcmQucHJvamVjdHMudjEuUmVjb3JkaW5nU2V0dGluZ3NYAiJHChJVcGRhdGVNZXRhUmVzcG9uc2USLwoHcHJvamVjdBgBIAEoCzIeLmRhc2hib2FyZC5wcm9qZWN0cy52MS5Qcm9qZWN0WAIiOQobVXBkYXRlRkNNU2VydmljZUpTT05SZXF1ZXN0EhgKEGZjbV9zZXJ2aWNlX2pzb24YASABKAlYAiIgChxVcGRhdGVGQ01TZXJ2aWNlSlNPTlJlc3BvbnNlWAIqXwoKQXBpS2V5S2luZBIcChhBUElfS0VZX0tJTkRfVU5TUEVDSUZJRUQQABIXChNBUElfS0VZX0tJTkRfUFVCTElDEAESGAoUQVBJX0tFWV9LSU5EX1BSSVZBVEUQAjACMpkHCg9Qcm9qZWN0c1NlcnZpY2USXQoIQmF0Y2hHZXQSJi5kYXNoYm9hcmQucHJvamVjdHMudjEuQmF0Y2hHZXRSZXF1ZXN0GicuZGFzaGJvYXJkLnByb2plY3RzLnYxLkJhdGNoR2V0UmVzcG9uc2UiABJXCgZDcmVhdGUSJC5kYXNoYm9hcmQucHJvamVjdHMudjEuQ3JlYXRlUmVxdWVzdBolLmRhc2hib2FyZC5wcm9qZWN0cy52MS5DcmVhdGVSZXNwb25zZSIAElcKBkRlbGV0ZRIkLmRhc2hib2FyZC5wcm9qZWN0cy52MS5EZWxldGVSZXF1ZXN0GiUuZGFzaGJvYXJkLnByb2plY3RzLnYxLkRlbGV0ZVJlc3BvbnNlIgASTgoDR2V0EiEuZGFzaGJvYXJkLnByb2plY3RzLnYxLkdldFJlcXVlc3QaIi5kYXNoYm9hcmQucHJvamVjdHMudjEuR2V0UmVzcG9uc2UiABJjCgpVcGRhdGVNZXRhEiguZGFzaGJvYXJkLnByb2plY3RzLnYxLlVwZGF0ZU1ldGFSZXF1ZXN0GikuZGFzaGJvYXJkLnByb2plY3RzLnYxLlVwZGF0ZU1ldGFSZXNwb25zZSIAEoEBChRVcGRhdGVGQ01TZXJ2aWNlSlNPThIyLmRhc2hib2FyZC5wcm9qZWN0cy52MS5VcGRhdGVGQ01TZXJ2aWNlSlNPTlJlcXVlc3QaMy5kYXNoYm9hcmQucHJvamVjdHMudjEuVXBkYXRlRkNNU2VydmljZUpTT05SZXNwb25zZSIAEmYKC0xpc3RBcGlLZXlzEikuZGFzaGJvYXJkLnByb2plY3RzLnYxLkxpc3RBcGlLZXlzUmVxdWVzdBoqLmRhc2hib2FyZC5wcm9qZWN0cy52MS5MaXN0QXBpS2V5c1Jlc3BvbnNlIgASaQoMQ3JlYXRlQXBpS2V5EiouZGFzaGJvYXJkLnByb2plY3RzLnYxLkNyZWF0ZUFwaUtleVJlcXVlc3QaKy5kYXNoYm9hcmQucHJvamVjdHMudjEuQ3JlYXRlQXBpS2V5UmVzcG9uc2UiABJpCgxEZWxldGVBcGlLZXkSKi5kYXNoYm9hcmQucHJvamVjdHMudjEuRGVsZXRlQXBpS2V5UmVxdWVzdBorLmRhc2hib2FyZC5wcm9qZWN0cy52MS5EZWxldGVBcGlLZXlSZXNwb25zZSIAQllaSWdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL3Byb2plY3RzL3YxO3Byb2plY3RzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_v1_recording, file_google_protobuf_duration, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dashboard.projects.v1.BatchGetRequest
@@ -192,6 +194,13 @@ export type Project = Message<"dashboard.projects.v1.Project"> & {
    * @generated from field: string default_theme = 8;
    */
   defaultTheme: string;
+
+  /**
+   * The project's session replay settings.
+   *
+   * @generated from field: dashboard.projects.v1.RecordingSettings recording = 9;
+   */
+  recording?: RecordingSettings | undefined;
 };
 
 /**
@@ -200,6 +209,60 @@ export type Project = Message<"dashboard.projects.v1.Project"> & {
  */
 export const ProjectSchema: GenMessage<Project> = /*@__PURE__*/
   messageDesc(file_dashboard_projects_v1_projects, 8);
+
+/**
+ * RecordingSettings is a project's session replay settings, which an update replaces whole. Whether
+ * replay is available to the project at all is GetRecordingStatus's answer, not this.
+ *
+ * @generated from message dashboard.projects.v1.RecordingSettings
+ */
+export type RecordingSettings = Message<"dashboard.projects.v1.RecordingSettings"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * Share of sessions to record, from 0 to 1.
+   *
+   * @generated from field: double share = 2;
+   */
+  share: number;
+
+  /**
+   * Sessions shorter than this, across all their pages, are kept until retention
+   * but never listed, readable or metered.
+   *
+   * @generated from field: google.protobuf.Duration min_duration = 3;
+   */
+  minDuration?: Duration | undefined;
+
+  /**
+   * Sessions to record per usage period.
+   *
+   * @generated from field: int64 monthly_cap = 4;
+   */
+  monthlyCap: bigint;
+
+  /**
+   * @generated from field: bool mask_all_text = 5;
+   */
+  maskAllText: boolean;
+
+  /**
+   * What records a session the share didn't pick. Left out, nothing does.
+   *
+   * @generated from field: common.v1.RecordingTriggers triggers = 6;
+   */
+  triggers?: RecordingTriggers | undefined;
+};
+
+/**
+ * Describes the message dashboard.projects.v1.RecordingSettings.
+ * Use `create(RecordingSettingsSchema)` to create a new message.
+ */
+export const RecordingSettingsSchema: GenMessage<RecordingSettings> = /*@__PURE__*/
+  messageDesc(file_dashboard_projects_v1_projects, 9);
 
 /**
  * ApiKey is one of a project's API keys. It never carries a private key's value:
@@ -250,7 +313,7 @@ export type ApiKey = Message<"dashboard.projects.v1.ApiKey"> & {
  * Use `create(ApiKeySchema)` to create a new message.
  */
 export const ApiKeySchema: GenMessage<ApiKey> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 9);
+  messageDesc(file_dashboard_projects_v1_projects, 10);
 
 /**
  * @generated from message dashboard.projects.v1.ListApiKeysRequest
@@ -263,7 +326,7 @@ export type ListApiKeysRequest = Message<"dashboard.projects.v1.ListApiKeysReque
  * Use `create(ListApiKeysRequestSchema)` to create a new message.
  */
 export const ListApiKeysRequestSchema: GenMessage<ListApiKeysRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 10);
+  messageDesc(file_dashboard_projects_v1_projects, 11);
 
 /**
  * @generated from message dashboard.projects.v1.ListApiKeysResponse
@@ -280,7 +343,7 @@ export type ListApiKeysResponse = Message<"dashboard.projects.v1.ListApiKeysResp
  * Use `create(ListApiKeysResponseSchema)` to create a new message.
  */
 export const ListApiKeysResponseSchema: GenMessage<ListApiKeysResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 11);
+  messageDesc(file_dashboard_projects_v1_projects, 12);
 
 /**
  * @generated from message dashboard.projects.v1.CreateApiKeyRequest
@@ -304,7 +367,7 @@ export type CreateApiKeyRequest = Message<"dashboard.projects.v1.CreateApiKeyReq
  * Use `create(CreateApiKeyRequestSchema)` to create a new message.
  */
 export const CreateApiKeyRequestSchema: GenMessage<CreateApiKeyRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 12);
+  messageDesc(file_dashboard_projects_v1_projects, 13);
 
 /**
  * @generated from message dashboard.projects.v1.CreateApiKeyResponse
@@ -329,7 +392,7 @@ export type CreateApiKeyResponse = Message<"dashboard.projects.v1.CreateApiKeyRe
  * Use `create(CreateApiKeyResponseSchema)` to create a new message.
  */
 export const CreateApiKeyResponseSchema: GenMessage<CreateApiKeyResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 13);
+  messageDesc(file_dashboard_projects_v1_projects, 14);
 
 /**
  * @generated from message dashboard.projects.v1.DeleteApiKeyRequest
@@ -346,7 +409,7 @@ export type DeleteApiKeyRequest = Message<"dashboard.projects.v1.DeleteApiKeyReq
  * Use `create(DeleteApiKeyRequestSchema)` to create a new message.
  */
 export const DeleteApiKeyRequestSchema: GenMessage<DeleteApiKeyRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 14);
+  messageDesc(file_dashboard_projects_v1_projects, 15);
 
 /**
  * @generated from message dashboard.projects.v1.DeleteApiKeyResponse
@@ -359,7 +422,7 @@ export type DeleteApiKeyResponse = Message<"dashboard.projects.v1.DeleteApiKeyRe
  * Use `create(DeleteApiKeyResponseSchema)` to create a new message.
  */
 export const DeleteApiKeyResponseSchema: GenMessage<DeleteApiKeyResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 15);
+  messageDesc(file_dashboard_projects_v1_projects, 16);
 
 /**
  * UpdateMetaRequest is a partial update of the project's editable metadata: every
@@ -395,6 +458,14 @@ export type UpdateMetaRequest = Message<"dashboard.projects.v1.UpdateMetaRequest
    * @generated from field: string default_theme = 3;
    */
   defaultTheme: string;
+
+  /**
+   * Optional: omit to leave the settings unchanged. When present it replaces every
+   * recording setting at once, so a false or a 0 in it is written.
+   *
+   * @generated from field: dashboard.projects.v1.RecordingSettings recording = 4;
+   */
+  recording?: RecordingSettings | undefined;
 };
 
 /**
@@ -402,7 +473,7 @@ export type UpdateMetaRequest = Message<"dashboard.projects.v1.UpdateMetaRequest
  * Use `create(UpdateMetaRequestSchema)` to create a new message.
  */
 export const UpdateMetaRequestSchema: GenMessage<UpdateMetaRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 16);
+  messageDesc(file_dashboard_projects_v1_projects, 17);
 
 /**
  * @generated from message dashboard.projects.v1.UpdateMetaResponse
@@ -419,7 +490,7 @@ export type UpdateMetaResponse = Message<"dashboard.projects.v1.UpdateMetaRespon
  * Use `create(UpdateMetaResponseSchema)` to create a new message.
  */
 export const UpdateMetaResponseSchema: GenMessage<UpdateMetaResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 17);
+  messageDesc(file_dashboard_projects_v1_projects, 18);
 
 /**
  * @generated from message dashboard.projects.v1.UpdateFCMServiceJSONRequest
@@ -436,7 +507,7 @@ export type UpdateFCMServiceJSONRequest = Message<"dashboard.projects.v1.UpdateF
  * Use `create(UpdateFCMServiceJSONRequestSchema)` to create a new message.
  */
 export const UpdateFCMServiceJSONRequestSchema: GenMessage<UpdateFCMServiceJSONRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 18);
+  messageDesc(file_dashboard_projects_v1_projects, 19);
 
 /**
  * @generated from message dashboard.projects.v1.UpdateFCMServiceJSONResponse
@@ -449,7 +520,7 @@ export type UpdateFCMServiceJSONResponse = Message<"dashboard.projects.v1.Update
  * Use `create(UpdateFCMServiceJSONResponseSchema)` to create a new message.
  */
 export const UpdateFCMServiceJSONResponseSchema: GenMessage<UpdateFCMServiceJSONResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_projects_v1_projects, 19);
+  messageDesc(file_dashboard_projects_v1_projects, 20);
 
 /**
  * @generated from enum dashboard.projects.v1.ApiKeyKind
