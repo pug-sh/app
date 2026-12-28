@@ -395,6 +395,15 @@ html:has([data-slot="shared-dashboard"]) {
     :has(.react-grid-layout) {
       overflow: visible;
     }
+
+    /* The screen moves a tile to its place. On paper parts of what is moved go missing: icons, and what a clip or a
+       mask is on, more of it with every page. So here a tile stands in its place. !important, since the grid's own
+       styles say otherwise: a transform on each tile, and a top and left of 0. */
+    .react-grid-item {
+      top: var(--tile-top) !important;
+      left: var(--tile-left) !important;
+      transform: none !important;
+    }
   }
 
   /* A box that the paper has no room for is scaled to it as a whole, never larger than shown: a page with a chart,

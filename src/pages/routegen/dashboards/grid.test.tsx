@@ -26,6 +26,23 @@ it('lays tiles out at the measured container width from the first render', () =>
   expect(widths[0]).toBe(900)
 })
 
+// The screen moves a tile to its place. In Firefox's print it stands there, by these two (index.css).
+it('says where each tile is moved to', () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+  const tiles = [
+    { x: 0, y: 0 },
+    { x: 36, y: 0 },
+    { x: 36, y: 18 },
+  ].map((at, i) => create(DashboardTileSchema, { id: `t${i}`, position: { ...at, w: 36, h: 18 } }))
+  const { container } = render(<DashboardGrid tiles={tiles} renderTile={() => null} />)
+  const styles = [...container.querySelectorAll<HTMLElement>('.react-grid-item')].map(tile => tile.style)
+  const moved = styles.map(style => style.transform)
+  expect(new Set(moved).size).toBe(3)
+  expect(
+    styles.map(style => `translate(${style.getPropertyValue('--tile-left')},${style.getPropertyValue('--tile-top')})`),
+  ).toEqual(moved)
+})
+
 // A's row runs to B's bottom, since B overlaps it; C sits below both.
 const staggered = [
   { i: 'A', x: 0, y: 0, w: 6, h: 4 },
