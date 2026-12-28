@@ -526,6 +526,40 @@ describe('InsightsContent completed but empty', () => {
   })
 })
 
+// What paper leaves out of the table is all in the CSV, which only the page has a button for.
+describe('InsightsContent line for a retention that is cut on paper', () => {
+  const ON_PAGE = 'Not every column fits on the paper. Download the CSV to see them all.'
+  const IN_TILE = 'Not every column fits on the paper.'
+  const cohort = create(RetentionCohortSchema, {
+    cohort: '2026-11-11T00:00:00Z',
+    cohortSize: 10,
+    points: [{ value: 1 }],
+  })
+
+  it.each([
+    ['names the CSV on the page', false, [], ON_PAGE],
+    ['names it for a split too', false, ['$browser'], ON_PAGE],
+    ['names none in a tile', true, [], IN_TILE],
+    ['names none for a split in a tile', true, ['$browser'], IN_TILE],
+  ])('%s', (_, compact, breakdowns, line) => {
+    render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        compact={compact}
+        breakdowns={breakdowns}
+        retentionLabels={['Chrome']}
+        retentionSeriesList={[create(RetentionSeriesSchema, { cohorts: [cohort] })]}
+        retentionCohorts={[cohort]}
+        chartData={[]}
+      />,
+    )
+    expect(screen.getByText(/^Not every column fits/).textContent).toBe(line)
+  })
+})
+
 // The Insights page passes no zone, so the content reads it off the active project.
 describe('InsightsContent reporting zone', () => {
   it("labels the days in the active project's zone", () => {

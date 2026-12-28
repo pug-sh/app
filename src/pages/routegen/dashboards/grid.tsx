@@ -3,6 +3,7 @@ import { msg, t } from '@lingui/core/macro'
 import { Plus } from 'lucide-react'
 import {
   type ComponentProps,
+  type CSSProperties,
   type FocusEvent,
   Fragment,
   memo,
@@ -15,6 +16,7 @@ import {
   useState,
 } from 'react'
 import { type LayoutItem, ResponsiveGridLayout, type ResponsiveLayouts, useContainerWidth } from 'react-grid-layout'
+import { type PositionStrategy, transformStrategy } from 'react-grid-layout/core'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -35,6 +37,17 @@ import './grid.css'
 const ResponsiveGridLayoutWithWidth = (props: Omit<ComponentProps<typeof ResponsiveGridLayout>, 'width'>) => {
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
   return <div ref={containerRef}>{mounted ? <ResponsiveGridLayout {...props} width={width} /> : null}</div>
+}
+
+// A tile is moved to its place, and also says where that is: on paper Firefox needs it to stand there (index.css).
+const PLACES: PositionStrategy = {
+  ...transformStrategy,
+  calcStyle: at =>
+    ({
+      ...transformStrategy.calcStyle(at),
+      '--tile-top': `${at.top}px`,
+      '--tile-left': `${at.left}px`,
+    }) as CSSProperties,
 }
 
 // The editor renders a familiar 12-column grid with fixed gutters while the API
@@ -427,6 +440,7 @@ export const DashboardGrid = ({
         rowHeight={GRID_PITCH - GRID_VERTICAL_GAP}
         margin={[GRID_HORIZONTAL_GAP, GRID_VERTICAL_GAP]}
         containerPadding={[0, 0]}
+        positionStrategy={PLACES}
         dragConfig={{
           enabled: editable,
           handle: '.tile-drag-handle',

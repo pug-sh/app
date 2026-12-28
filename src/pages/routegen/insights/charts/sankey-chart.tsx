@@ -289,14 +289,17 @@ export const SankeyChart = ({
     <div ref={viewportRef} className={`relative min-h-0 ${className}`}>
       <div
         ref={scrollRef}
-        className="h-full w-full overflow-auto"
+        className="h-full w-full overflow-auto print:mask-none!"
         onScroll={syncEdges}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
         {canvas.width > 0 && drawnHeight > 0 ? (
+          // Nobody can scroll on paper, so there a drawing larger than its box is shrunk to it, and no edge fades.
           <svg
             width={canvas.width}
             height={drawnHeight}
+            style={{ '--fit': Math.min(size.width / canvas.width, size.height / drawnHeight) } as CSSProperties}
+            className="print:[zoom:var(--fit)]"
             role="img"
             aria-label={t`User flow: ${plural(layout.links.length, { one: '# transition', other: '# transitions' })} across ${plural(steps.count, { one: '# step', other: '# steps' })}`}
             onMouseMove={track}

@@ -644,7 +644,7 @@ const EventExplorer = () => {
       ) : !events || events.length > 0 ? (
         <>
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
-          <div className="@container overflow-x-auto xl:overflow-x-clip">
+          <div className="@container overflow-x-auto xl:overflow-x-clip" data-fits-paper>
             <table className="w-full min-w-[960px] table-fixed">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">

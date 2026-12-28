@@ -33,13 +33,17 @@ const draw = (
 describe('retention cohort labels', () => {
   afterEach(() => vi.useRealTimers())
 
-  // What the first cell of each row holds for a wide box, then for a narrow one.
+  // What the first cell of each row holds for a wide box, then for a narrow one. Nothing has a width here, so each is
+  // found by the classes that show it there.
   const firstCells = (granularity: Granularity, starts: string[]) => {
     const cohorts = starts.map(start => cohortOf(start, [[new Date(start), 1]]))
     const container = draw(cohorts, { granularity, timeZone: 'Asia/Kolkata' })
     return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
-      const [wide, narrow] = cell.children
-      return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
+      const narrow = cell.querySelector('.hidden.\\@max-2xl\\:block')
+      return {
+        wide: cell.querySelector('.\\@max-2xl\\:hidden')?.textContent,
+        narrow: narrow && [...narrow.children].map(line => line.textContent),
+      }
     })
   }
   const rowLabels = (granularity: Granularity, starts: string[]) =>
@@ -70,6 +74,9 @@ describe('retention cohort labels', () => {
       ['Dec 31, 2026', '36 people'],
       ['Jan 1', '36 people'],
     ])
+    // The number's own column goes, with its heading.
+    const gone = [...document.querySelectorAll('tr > .\\@max-2xl\\:hidden')]
+    expect(gone.map(cell => cell.textContent)).toEqual(['People', '36', '36'])
     expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '36 people']])
   })
 })

@@ -13,12 +13,14 @@ export const RetentionSplits = ({
   buckets,
   granularity,
   timeZone,
+  compact,
 }: {
   seriesList: RetentionSeries[]
   labels: string[]
   buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
+  compact?: boolean
 }) => {
   // Each answer starts over, or the next one would draw every table the page has been to at once.
   const [answer, setAnswer] = useState({ seriesList, number: 0 })
@@ -43,6 +45,7 @@ export const RetentionSplits = ({
           buckets={buckets}
           granularity={granularity}
           timeZone={timeZone}
+          compact={compact}
           top={top}
         />
       </div>

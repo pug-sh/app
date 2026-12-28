@@ -85,7 +85,7 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
 
   return (
     <Page title={t`Settings`} description={activeTab.description}>
-      <div className="max-w-3xl">
+      <div className="max-w-3xl" data-fits-paper>
         <div className="border-b border-border mb-8">
           <nav className="-mb-px flex gap-6 overflow-x-auto">
             {tabs.map(tab => {

@@ -190,3 +190,9 @@ describe('coming back to events', () => {
     expect(screen.queryByText('signup')).toBeNull()
   })
 })
+
+// The paper cut off its last column, which says who did an event (lib/print-width.ts).
+it('marks the box of its table as what fits the paper', async () => {
+  await visit()
+  expect(screen.getByRole('table').parentElement?.hasAttribute('data-fits-paper')).toBe(true)
+})

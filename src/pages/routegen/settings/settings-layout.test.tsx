@@ -66,6 +66,12 @@ beforeEach(() => {
   getSubscription.mockResolvedValue(create(GetSubscriptionResponseSchema, { subscribed: true }))
 })
 
+// A chart in it is printed by the column's width (lib/print-width.ts). By the page's, it would shrink for nothing.
+it('marks its column as what fits the paper', async () => {
+  await settled(mount('billing'))
+  expect(screen.getByText('body').closest('[data-fits-paper]')).not.toBeNull()
+})
+
 describe('the tabs', () => {
   it.each([
     ['an admin', OrgRole.ADMIN],

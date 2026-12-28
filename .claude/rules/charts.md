@@ -49,7 +49,7 @@ Then run the tests that see what a type check can't: `vendored-date-labels`, `ve
 - **What asks where a bar is goes by `useSpacedBars`**, never by the chart's own numbers: a day's bars stand closer together than upstream draws them.
 - **The y-domain's tick count is in two places**, the build patch and `Y_TICK_COUNT` (`common.ts`). Change both, or a plot no longer ends on a labelled line.
 - **Label columns are sized from the font's measured widths** (`helpers.ts`). A change of face needs them measured again (`typography.md`).
-- No `scale` or `zoom` above a chart: the notes layer places its hover with `getBoundingClientRect`, and a scale takes the type under 12px.
+- No `scale` or `zoom` above a chart on the screen: the notes layer places its hover with `getBoundingClientRect`, and a scale takes the type under 12px. Only a print has one (`shell.md`).
 - The usual band lands at once, and only the line moves. `takesBand` has to hold for the chart's life, since a change of duration while the line waits or glides stops it there.
 - Pass `formatValue` to the axis, never upstream's `formatLargeNumbers`, which only divides by 1,000: 1.2M reads `1200k`.
 - The vendored funnel draws one funnel, so a breakdown is one small chart per split, laid out by the wrapper.
