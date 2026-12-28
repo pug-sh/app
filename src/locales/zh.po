@@ -293,6 +293,14 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change}/月"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change}/周"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "{change}, could be chance"
 msgstr "{change}，可能只是偶然"
@@ -1906,6 +1914,10 @@ msgstr "时段最长为400天。"
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "A range lasts at least a minute."
 msgstr "时段最短为1分钟。"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "累计值总是上升"
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -6674,6 +6686,18 @@ msgstr "此组织的名称、域名和 SSO"
 msgid "Name, timezone and API keys for this project"
 msgstr "此项目的名称、时区和 API 密钥"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "需要14个完整自然日"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "需要3个完整自然月"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "需要4个完整自然周"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "仅适用于计数或总和指标"
@@ -6897,6 +6921,10 @@ msgstr "无类别"
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "No changes"
 msgstr "没有修改"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "无明显趋势"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7547,6 +7575,10 @@ msgstr "只有管理员可以管理 SSO 和域名。"
 #: src/lib/error-reasons.ts
 msgid "Only an admin can do this."
 msgstr "只有管理员可以执行此操作。"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "粒度需为天、周或月"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -11215,9 +11247,17 @@ msgstr "采集时标记为自动化的流量已隐藏"
 msgid "Trained on"
 msgstr "用于训练"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "趋势"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "趋势"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "趋势线"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."

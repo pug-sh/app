@@ -53,6 +53,7 @@ import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
+import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -132,6 +133,7 @@ export const InsightsContent = memo(function InsightsContent({
   tableData,
   points,
   analysis,
+  trends,
   seriesNames,
   seriesColors,
   seriesParts,
@@ -204,6 +206,8 @@ export const InsightsContent = memo(function InsightsContent({
   points: ChartPoint[]
   // The averages and running totals are in chartData already.
   analysis?: Analysis
+  // Set where the view draws trend lines and they are on.
+  trends?: Trends
   seriesNames: string[]
   seriesColors: SeriesColor[]
   // What each series of a trends chart counts, for the links to it.
@@ -454,6 +458,8 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
+
   const renderChart = () => {
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
@@ -468,6 +474,7 @@ export const InsightsContent = memo(function InsightsContent({
           timeZone={timeZone}
           comparison={drawableComparison}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -485,6 +492,7 @@ export const InsightsContent = memo(function InsightsContent({
           band={drawableBand}
           takesBand={!!onBandDrawn}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -526,6 +534,7 @@ export const InsightsContent = memo(function InsightsContent({
         percentStack={analysis?.percentStack}
         valueFormat={valueFormat}
         goals={analysis?.goals}
+        trends={trendLines}
         className={chartClassName}
       />
     )
@@ -769,6 +778,7 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         comparedTo={drawsLines ? comparisonLabel : undefined}
         change={drawableComparison?.change}
+        trends={trends}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

@@ -221,6 +221,8 @@ export const drawTrends = (
     points,
     chartData,
     tableData: transform ? chartData : tablePoints,
+    // The same own values, with a bucket that has none left without one, which a trend line goes through.
+    tablePoints,
     names: [
       ...shown.map(si => rowNames[si]),
       ...formulas.map(({ formula, group }) =>

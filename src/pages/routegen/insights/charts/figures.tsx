@@ -1,17 +1,30 @@
 import { Fragment } from 'react'
 import { cn } from '@/lib/utils'
 
+type Stat = { label?: string; value: string }
+
 export type ChartFigures = {
   headline: string
   unit?: string
-  stats: { label: string; value: string }[]
+  stats: Stat[]
+  // Of the trend line, or that there is no clear one.
+  growth?: Stat
   // Since the earlier period, and what it is worth. It has the room of the longest one before its value is known.
   change?: { label: string; longest: string; value?: string; hint?: string }
 }
 
+const Dot = () => <span className="text-muted-foreground/30"> · </span>
+
+const SmallFigure = ({ label, value }: Stat) => (
+  <>
+    {label ? <span className="mr-0.5 text-faint">{label}</span> : null}
+    <span className="text-muted-foreground tabular-nums">{value}</span>
+  </>
+)
+
 // The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already.
 export const Figures = ({
-  figures: { headline, unit, stats, change },
+  figures: { headline, unit, stats, growth, change },
   name,
   dot,
   compact = false,
@@ -22,42 +35,50 @@ export const Figures = ({
   dot?: string
   compact?: boolean
   className?: string
-}) => (
-  <div className={cn('min-w-0 space-y-1', className)}>
-    {!compact && (
-      <div className="flex items-center gap-1.5">
-        <span className="size-2.5 shrink-0 rounded-full" style={{ background: dot }} />
-        <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
-          {name}
-        </span>
+}) => {
+  const context = stats.map((stat, i) => (
+    <Fragment key={stat.label}>
+      {i > 0 && <Dot />}
+      <SmallFigure {...stat} />
+    </Fragment>
+  ))
+  return (
+    <div className={cn('min-w-0 space-y-1', className)}>
+      {!compact && (
+        <div className="flex items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-full" style={{ background: dot }} />
+          <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
+            {name}
+          </span>
+        </div>
+      )}
+      <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>
+        {compact && <span className="size-2 shrink-0 rounded-full" style={{ background: dot }} />}
+        <p
+          className={cn(
+            'whitespace-nowrap tracking-tight tabular-nums text-foreground',
+            'font-medium',
+            compact ? 'text-lg' : 'text-[22px]',
+          )}
+        >
+          {headline}
+        </p>
+        {unit ? (
+          <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>{unit}</span>
+        ) : null}
       </div>
-    )}
-    <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>
-      {compact && <span className="size-2 shrink-0 rounded-full" style={{ background: dot }} />}
-      <p
-        className={cn(
-          'whitespace-nowrap tracking-tight tabular-nums text-foreground',
-          'font-medium',
-          compact ? 'text-lg' : 'text-[22px]',
-        )}
-      >
-        {headline}
-      </p>
-      {unit ? (
-        <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>{unit}</span>
-      ) : null}
-    </div>
-    {/* As high as the other while it's one line. */}
-    <p className={cn('text-xs', change ? '-my-0.5 leading-4' : 'truncate leading-none')}>
-      {stats.map((stat, i) => (
-        <Fragment key={stat.label}>
-          {i > 0 && <span className="text-muted-foreground/30"> · </span>}
-          <span className="text-faint">{stat.label}</span>
-          <span className="ml-0.5 text-muted-foreground tabular-nums">{stat.value}</span>
-        </Fragment>
-      ))}
       {change ? (
-        <>
+        // As high as the other while it's one line.
+        <p className="-my-0.5 text-xs leading-4">
+          {context}
+          {growth ? (
+            <>
+              <Dot />
+              <span className="inline-block">
+                <SmallFigure {...growth} />
+              </span>
+            </>
+          ) : null}
           <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
           {/* The change on top of the longest it can be, so the line breaks at the same place with and without it. */}
           <span className="inline-grid tabular-nums *:[grid-area:1/1]">
@@ -73,8 +94,19 @@ export const Figures = ({
               </span>
             ) : null}
           </span>
-        </>
-      ) : null}
-    </p>
-  </div>
-)
+        </p>
+      ) : (
+        // One line high. Where the others leave a growth no room, it wraps out of sight, whole.
+        <p className="flex h-3 flex-wrap overflow-hidden text-xs leading-none">
+          <span className="max-w-full truncate">{context}</span>
+          {growth ? (
+            <span className="whitespace-pre">
+              <Dot />
+              <SmallFigure {...growth} />
+            </span>
+          ) : null}
+        </p>
+      )}
+    </div>
+  )
+}

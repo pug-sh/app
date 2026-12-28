@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   VisualizationOptions_YAxisFormat as Format,
@@ -90,6 +90,16 @@ it.each([
   expect(runningTotalBlockedReason(spec)).toBe(reason)
   const viz = create(VisualizationOptionsSchema, { runningTotal: true })
   expect(tileAnalysis(viz, spec)?.runningTotal).toBe(reason === null)
+})
+
+it('has no trend line of a running total, which always rises', () => {
+  const trendLine = (viz: MessageInitShape<typeof VisualizationOptionsSchema>, spec = counting(TOTAL)) =>
+    tileAnalysis(create(VisualizationOptionsSchema, viz), spec).trendLine
+  expect(trendLine({})).toBe(false)
+  expect(trendLine({ trendLine: true, rollingWindow: 7 })).toBe(true)
+  expect(trendLine({ trendLine: true, runningTotal: true })).toBe(false)
+  // Unique users have no running total, so a stored one doesn't stand in the way.
+  expect(trendLine({ trendLine: true, runningTotal: true }, counting(UNIQUE_USERS))).toBe(true)
 })
 
 it('shares a bucket out by size, and has no share of an empty one', () => {

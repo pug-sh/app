@@ -293,6 +293,14 @@ msgstr "{author} via {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {Até # detalhamentos}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change} por mês"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change} por semana"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "{change}, could be chance"
 msgstr "{change}, pode ser obra do acaso"
@@ -1906,6 +1914,10 @@ msgstr "Um período pode durar no máximo 400 dias."
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "A range lasts at least a minute."
 msgstr "Um período dura pelo menos um minuto."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "O total acumulado sempre sobe"
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -6674,6 +6686,18 @@ msgstr "Nome, domínios e SSO desta organização"
 msgid "Name, timezone and API keys for this project"
 msgstr "Nome, fuso horário e chaves de API deste projeto"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "Exige 14 dias completos"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "Exige 3 meses completos"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "Exige 4 semanas completas"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "Exige uma contagem ou uma soma"
@@ -6897,6 +6921,10 @@ msgstr "Sem categoria"
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "No changes"
 msgstr "Nenhuma alteração"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "sem tendência clara"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7547,6 +7575,10 @@ msgstr "Só administradores podem gerenciar SSO e domínios."
 #: src/lib/error-reasons.ts
 msgid "Only an admin can do this."
 msgstr "Só um administrador pode fazer isso."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "Só por dia, semana ou mês"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -11215,9 +11247,17 @@ msgstr "O tráfego marcado como automatizado ao ser recebido está oculto"
 msgid "Trained on"
 msgstr "Para treino"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "tendência"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "Tendência"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "Linha de tendência"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."

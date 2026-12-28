@@ -21,14 +21,15 @@ export type Analysis = {
   rolling?: number
   runningTotal: boolean
   percentStack: boolean
+  trendLine: boolean
   goals: readonly GoalLine[]
 }
 
 // What each view takes besides an average or a running total. A pie and the hours of a week take none of it, nor those.
-export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; goals?: true }> = {
-  line: { goals: true },
-  area: { goals: true },
-  'bar-grouped': { goals: true },
+export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; trendLine?: true; goals?: true }> = {
+  line: { trendLine: true, goals: true },
+  area: { trendLine: true, goals: true },
+  'bar-grouped': { trendLine: true, goals: true },
   'bar-stacked': { percentStack: true, goals: true },
   table: {},
   pie: {},
@@ -74,13 +75,18 @@ export const runningTotalBlockedReason = (spec: InsightQuerySpec | undefined) =>
   return null
 }
 
-// A stored running total outlives a switch to unique users, so it stands only where the rows add up.
-export const tileAnalysis = (viz: VisualizationOptions | undefined, spec: InsightQuerySpec | undefined): Analysis => ({
-  rolling: viz?.rollingWindow || undefined,
-  runningTotal: viz?.runningTotal === true && !runningTotalBlockedReason(spec),
-  percentStack: viz?.percentStack === true,
-  goals: viz?.goalLines ?? [],
-})
+// A stored running total outlives a switch to unique users, so it stands only where the rows add up. A stored trend line
+// outlives a running total, which always rises.
+export const tileAnalysis = (viz: VisualizationOptions | undefined, spec: InsightQuerySpec | undefined): Analysis => {
+  const runningTotal = viz?.runningTotal === true && !runningTotalBlockedReason(spec)
+  return {
+    rolling: viz?.rollingWindow || undefined,
+    runningTotal,
+    percentStack: viz?.percentStack === true,
+    trendLine: viz?.trendLine === true && !runningTotal,
+    goals: viz?.goalLines ?? [],
+  }
+}
 
 // A bucket with no value is left out of the average rather than read as 0.
 export const rollingAverage = (values: readonly number[], window: number) =>

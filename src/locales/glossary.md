@@ -124,6 +124,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | analysis | cálculos | the chart options, since “análisis” is an insight |
 | rolling average | promedio móvil | |
 | running total | total acumulado | |
+| trend line, trend | línea de tendencia, tendencia | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
 | not seen, not counted | no detectado, no contado | |
 | to look at, to fix | por revisar, por corregir | |
@@ -302,6 +303,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | analysis | cálculos | the chart options, since “análise” is an insight |
 | rolling average | média móvel | |
 | running total | total acumulado | |
+| trend line, trend | linha de tendência, tendência | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
 | not seen, not counted | não detectado, não contado | |
 | to look at | a conferir | |
@@ -452,6 +454,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | target line, target | целевая линия, целевое значение | never «цель», which is a goal |
 | rolling average | скользящее среднее | |
 | running total | нарастающий итог | |
+| trend line, trend | линия тренда, тренд | the straight line through a chart, and how fast it grows |
 | usual | обычно | |
 | goal | цель | what the team wants visitors to do |
 | idea | идея | what the team thinks brings people back or to a goal |
@@ -598,6 +601,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | average per user | 人均次数 | the measure |
 | rolling average | 移动平均 | |
 | running total | 累计 | |
+| trend line, trend | 趋势线, 趋势 | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | 平常, 平常, 异常 | |
 | surge | 激增 | a note about one is 流量激增备注 |
 | next step | 下一步 | took one is 采取了下一步行动 |
