@@ -404,6 +404,15 @@ html:has([data-slot="shared-dashboard"]) {
       left: var(--tile-left) !important;
       transform: none !important;
     }
+
+    /* The page's ground ends before the page does once that takes several sheets. What is fixed is on each of them. */
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: var(--background);
+      content: "";
+    }
   }
 
   /* A box that the paper has no room for is scaled to it as a whole, never larger than shown: a page with a chart,
