@@ -1,11 +1,12 @@
 import { create } from '@bufbuild/protobuf'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Router as Location } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom, commitProjectsAtom, missingProjectAtom } from '@/data/workspace.atoms'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import Router from './router'
@@ -18,6 +19,9 @@ vi.mock('./routegen/events/index.page', () => ({
   },
 }))
 vi.mock('./routegen/members/index.page', () => ({ default: () => <p>members page</p> }))
+vi.mock('./routegen/insights/index.page', () => ({ default: () => <p>insights page</p> }))
+vi.mock('./routegen/dashboards/index.page', () => ({ default: () => <p>dashboards page</p> }))
+vi.mock('./routegen/profiles/index.page', () => ({ default: () => <p>profiles page</p> }))
 vi.mock('./routegen/profiles/[profileId]/sessions/[sessionId]/index.page', () => ({
   default: () => <p>session page</p>,
 }))
@@ -27,15 +31,22 @@ vi.mock('./routegen/profiles/[profileId]/_shell', () => ({
 
 const project = create(ProjectSchema, { id: 'p1', displayName: 'First' })
 
-type Setup = { listed?: boolean; projects?: Project[]; missing?: { projectId: string; unchecked: boolean } }
+type Setup = {
+  listed?: boolean
+  projects?: Project[]
+  missing?: { projectId: string; unchecked: boolean }
+  demo?: boolean
+}
 
-const open = async (path: string, { listed = true, projects = [project], missing }: Setup = {}) => {
+const open = async (address: string, { listed = true, projects = [project], missing, demo }: Setup = {}) => {
   const store = createStore()
+  if (demo) store.set(isDemoSessionAtom, true)
   store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A' }))
   const list = () => store.set(commitProjectsAtom, { orgId: 'org-a', projects })
   if (listed) list()
   if (missing) store.set(missingProjectAtom, missing)
-  const { hook, navigate } = memoryLocation({ path })
+  const [path, searchPath] = address.split('?')
+  const { hook, history, navigate } = memoryLocation({ path, searchPath, record: true })
   await act(async () =>
     render(
       <Provider store={store}>
@@ -49,6 +60,7 @@ const open = async (path: string, { listed = true, projects = [project], missing
   )
   return {
     panel: screen.getByTestId('panel'),
+    history,
     navigate: (to: string) => act(async () => navigate(to)),
     list: () => act(async () => void list()),
   }
@@ -65,6 +77,32 @@ it('holds a page back until its project is here', async () => {
   expect(screen.getByRole('heading', { name: 'Events' })).toBeTruthy()
   await list()
   expect(screen.getByText('events page')).toBeTruthy()
+})
+
+// The server builds the demo anew as another project, and people keep addresses of the one before.
+describe('an address of an earlier demo', () => {
+  for (const [address, page, text] of [
+    ['/p/before/events', '/p/p1/events', 'events page'],
+    ['/p/before/insights?type=funnel', '/p/p1/insights?type=funnel', 'insights page'],
+    ['/p/before/dashboards/board-1', '/p/p1/dashboards', 'dashboards page'],
+    ['/p/before/profiles/person-1', '/p/p1/profiles', 'profiles page'],
+    ['/p/before/profiles/person-1/sessions/session-1', '/p/p1/profiles', 'profiles page'],
+  ]) {
+    it(`opens ${page} for ${address}`, async () => {
+      const { history } = await open(address, { demo: true })
+
+      expect(await screen.findByText(text)).toBeTruthy()
+      expect(history).toEqual([page])
+    })
+  }
+
+  it('does so too once the start has found the project missing', async () => {
+    const missing = { projectId: 'before', unchecked: false }
+    const { history } = await open('/p/before/events', { demo: true, missing })
+
+    await waitFor(() => expect(history).toEqual(['/p/p1/events']))
+    expect(screen.queryByText('Project not found')).toBeNull()
+  })
 })
 
 it('opens a page at its top, wherever the last one was scrolled to', async () => {

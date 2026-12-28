@@ -3,6 +3,7 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, FolderPlus } from 'lucide-react'
 import { Component, Fragment, type ReactNode, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Route, Switch, useLocation, useSearch } from 'wouter'
+import { isDemoSessionAtom } from '@/auth/demo'
 import LoadingSpinner from '@/components/loading-spinner'
 import { Button } from '@/components/ui/button'
 import { pageRetryAtom } from '@/data/page-retry.atoms'
@@ -94,10 +95,22 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
   const findProjectOrg = useSetAtom(findProjectOrgAtom)
   const selectOrg = useSetAtom(selectOrgAtom)
   const commitProjects = useSetAtom(commitProjectsAtom)
-  const [, navigate] = useLocation()
+  const isDemo = useAtomValue(isDemoSessionAtom)
+  const [location, navigate] = useLocation()
+  const search = useSearch()
   const matchedProject = projectId ? projects.find(p => p.id === projectId) : null
   const missing = !!projectId && projectsLoaded && !matchedProject
   const verdict = missingProject?.projectId === projectId ? missingProject : null
+  const demoId = missing && isDemo ? projects[0]?.id : undefined
+
+  // The server has built the demo anew since this address was made, as another project: go to the same page there. What
+  // an id names is only in the old one, so an address with one goes to the list it was opened from.
+  useEffect(() => {
+    if (!demoId) return
+    const path = location.replace(/^\/p\/[^/]+/, '')
+    const page = PROJECT_LESS_PATHS.has(path) ? `${path}${search ? `?${search}` : ''}` : `/${path.split('/')[1]}`
+    navigate(`/p/${demoId}${page}`, { replace: true })
+  }, [demoId, location, search, navigate])
 
   useEffect(() => {
     if (!projectId || projects.length === 0 || !matchedProject) return
@@ -108,7 +121,7 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
 
   // A link can name a project in another of the account's orgs: open that org before calling the project missing.
   useEffect(() => {
-    if (!missing || verdict) return
+    if (!missing || verdict || demoId) return
     let cancelled = false
     void (async () => {
       const others = (await refreshOrgs())?.filter(org => org.id !== activeOrgId)
@@ -127,6 +140,7 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
   }, [
     missing,
     verdict,
+    demoId,
     projectId,
     activeOrgId,
     refreshOrgs,
@@ -136,7 +150,7 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
     setMissingProject,
   ])
 
-  if (missing && !verdict) return <PageFallback />
+  if (demoId || (missing && !verdict)) return <PageFallback />
 
   if (missing && verdict?.unchecked) {
     return (

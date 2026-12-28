@@ -7,6 +7,7 @@ import { trackEvent, trackFeature } from '@/analytics/pug'
 import { type ListResponse, ListResponseSchema, type Org, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { type Project, ProjectSchema, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { orgsRPCAtom, projectsRPCAtom } from '@/api/rpc'
+import { isDemoSessionAtom } from '@/auth/demo'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { browserTimezone } from '@/lib/timezone'
 import { loadValidator } from '@/network/load-validator'
@@ -141,6 +142,13 @@ export const projectsAtom = atom<Project[]>([])
 // enforceable here; null rather than '' so it can't collide with an Org's own proto-default id.
 const projectsOrgIdAtom = atom<string | null>(null)
 
+// The demo is the first project the server lists. Any other is the demo before it, which gets no more events, or one
+// still being built. A visitor who knew the last one would otherwise stay on it.
+const listProjects = async (get: Getter, orgId: string) => {
+  const { projects } = await get(projectsRPCAtom).batchGet({ orgId })
+  return get(isDemoSessionAtom) ? projects.slice(0, 1) : projects
+}
+
 export const fetchProjectsAtom = atom(null, async (get, set) => {
   const org = get(activeOrgAtom)
   if (!org) {
@@ -154,7 +162,6 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
   set(projectsAtom, [])
   set(activeProjectAtom, null)
   set(projectsOrgIdAtom, null)
-  const projectsRPC = get(projectsRPCAtom)
   // A response outlives the request that asked for it: switch org (or sign out) while batchGet is
   // in flight and it resolves into a workspace that has moved on. Committing then writes the wrong
   // org's list and keys it to the org now active, and projectsOrgIdAtom saying "this org's projects
@@ -162,12 +169,12 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
   // moved the org has already started the fetch that answers for it.
   const stale = () => get(activeOrgAtom)?.id !== org.id
   try {
-    const resp = await projectsRPC.batchGet({ orgId: org.id })
+    const projects = await listProjects(get, org.id)
     if (stale()) return []
-    set(projectsAtom, resp.projects)
+    set(projectsAtom, projects)
     set(projectsOrgIdAtom, org.id)
     set(workspaceErrorAtom, null)
-    return resp.projects
+    return projects
   } catch (err) {
     console.error('fetchProjects failed:', err)
     if (stale()) return []
@@ -185,11 +192,9 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
 export const PREFETCH_DEADLINE_MS = 2000
 
 export const prefetchProjectsAtom = atom(null, async (get, _set, orgId: string) => {
-  const projectsRPC = get(projectsRPCAtom)
   const deadline = new Promise<null>(resolve => setTimeout(() => resolve(null), PREFETCH_DEADLINE_MS))
   try {
-    const resp = await Promise.race([projectsRPC.batchGet({ orgId }), deadline])
-    return resp?.projects ?? null
+    return await Promise.race([listProjects(get, orgId), deadline])
   } catch (err) {
     console.error('prefetchProjects failed:', orgId, err)
     return null
@@ -229,12 +234,10 @@ export const openRememberedAtom = atom(null, async (get, set, { org, projects }:
   set(bootstrapStatusAtom, 'ready')
 
   const list = () =>
-    get(projectsRPCAtom)
-      .batchGet({ orgId: org.id })
-      .catch(err => {
-        console.error('openRemembered failed:', err)
-        return null
-      })
+    listProjects(get, org.id).catch(err => {
+      console.error('openRemembered failed:', err)
+      return null
+    })
   const listing = list()
   // Nothing else asks before a reload, so a call that fails is made once more.
   let currentOrg = await set(loadOrgAtom, org.id)
@@ -249,10 +252,10 @@ export const openRememberedAtom = atom(null, async (get, set, { org, projects }:
 
   const listed = (await listing) ?? (await list())
   if (!listed || get(projectsAtom) !== projects) return null
-  set(projectsAtom, listed.projects)
+  set(projectsAtom, listed)
   const open = get(activeProjectAtom)
   if (!open) return null
-  const current = listed.projects.find(project => project.id === open.id)
+  const current = listed.find(project => project.id === open.id)
   // Null when it's gone, or '/' would lead back to it before another is picked.
   if (!current || !equals(ProjectSchema, current, open)) set(activeProjectAtom, current ?? null)
   return current ? null : 'project'

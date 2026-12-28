@@ -1218,8 +1218,9 @@ describe('a restored session on the bare app URL', () => {
   })
 })
 
-const mountApp = (path: string, { signedIn = true, lastProjectId = '' } = {}) => {
+const mountApp = (path: string, { signedIn = true, lastProjectId = '', demo = false } = {}) => {
   const store = createStore()
+  if (demo) store.set(isDemoSessionAtom, true)
   if (signedIn) {
     store.set(refreshTokenAtom, 'refresh-token')
     store.set(jwtAtom, jwtFor('cust-1'))
@@ -1643,6 +1644,20 @@ describe('the demo', () => {
     expect(await screen.findByText('live page', {}, { timeout: 5000 })).toBeTruthy()
     expect(history.at(-1)).toBe('/p/p-demo/live')
   })
+
+  for (const path of ['/', '/p/p-before/overview']) {
+    it(`takes a visitor who knew the last demo to the one after it, from ${path}`, async () => {
+      onDemoHost()
+      const before = create(ProjectSchema, { id: 'p-before', displayName: 'The demo before' })
+      rememberWorkspace('cust-1', { org: orgA, projects: [before] })
+      batchGet.mockResolvedValue({ projects: [demoProject, before] })
+      const { store, history } = mountApp(path, { demo: true, lastProjectId: 'p-before' })
+
+      await waitFor(() => expect(history.at(-1)).toBe('/p/p-demo/overview'), { timeout: 3000 })
+      expect(await screen.findByText('Demo project')).toBeTruthy()
+      expect(store.get(lastProjectByOrgAtom)).toEqual({ 'org-a': 'p-demo' })
+    })
+  }
 
   it('hides Sign out from the demo viewer on its own origin', async () => {
     onDemoHost()
