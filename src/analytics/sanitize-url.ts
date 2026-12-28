@@ -28,6 +28,9 @@ const maskPath = (pathname: string) => {
       // /profiles/:profileId/sessions/:sessionId: the tab segment after the ID is static and kept.
       if (segments[r + 2] === 'sessions' && segments[r + 3]) segments[r + 3] = ':sessionId'
       break
+    case 'replays':
+      if (segments[r + 1]) segments[r + 1] = ':sessionId'
+      break
     case 'dashboards':
       if (segments[r + 1] && !DASHBOARD_STATIC_SEGMENTS.has(segments[r + 1])) segments[r + 1] = ':dashboardId'
       break
