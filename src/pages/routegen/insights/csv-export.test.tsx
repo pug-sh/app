@@ -15,6 +15,7 @@ import {
   TopKQuery_Dimension,
   type TopKRowSchema,
   UserFlowQuery_NodeKind,
+  WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
 import {
@@ -25,7 +26,7 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
-import { howOftenCsv, retentionCsv, trendsCsv } from './csv-export'
+import { howOftenCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
@@ -244,6 +245,18 @@ it('exports what a property adds up to for each person, in ranges that end befor
     `0,20,402,${(402 / 1204) * 100}`,
     `140,,45,${(45 / 1204) * 100}`,
   ])
+})
+
+it.each([
+  [AggregationType.TOTAL, 'Total events per hour'],
+  [AggregationType.UNIQUE_USERS, 'Unique users per hour'],
+])('says what the hours of a week count, for measure %i', async (aggregation, count) => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.WEEKDAY_HOUR,
+    events: [{ event: { kind: 'purchase' }, aggregation }],
+  })
+  const [heads] = (await weekdayHourCsv(create(WeekdayHourResultSchema), spec).text()).split('\r\n')
+  expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
 })
 
 it('keeps both offsets when a local hour repeats', async () => {

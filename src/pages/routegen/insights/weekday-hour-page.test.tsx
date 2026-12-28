@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,6 +60,15 @@ const answer = (value: WeekdayHourAnswer) => create(QueryResponseSchema, { resul
 const NO_TREND = create(QueryResponseSchema, { result: { case: 'trends', value: {} } })
 
 const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
+let store = createStore()
+const show = () =>
+  act(async () => {
+    render(
+      <Provider store={store}>
+        <Insights />
+      </Provider>,
+    )
+  })
 const draw = async (params: Record<string, string>, from = jan(6), to = new Date(jan(11).getTime() - 1)) => {
   const search = new URLSearchParams({
     gr: String(Granularity.HOUR),
@@ -68,13 +77,7 @@ const draw = async (params: Record<string, string>, from = jan(6), to = new Date
     ...params,
   })
   window.history.replaceState(null, '', `/insights?${search}`)
-  await act(async () => {
-    render(
-      <Provider store={createStore()}>
-        <Insights />
-      </Provider>,
-    )
-  })
+  await show()
 }
 const row = (more: object = {}) => ({ kind: 'page_view', filters: [], ...more })
 const rows = (...entries: object[]) => ({ ef: JSON.stringify(entries) })
@@ -96,6 +99,7 @@ const reasonOf = async (name: string, reason: string) => {
 }
 
 beforeEach(() => {
+  store = createStore()
   rpc.getFilterSchema.mockReset().mockResolvedValue(
     create(GetFilterSchemaResponseSchema, {
       events: [{ name: 'page_view' }],
@@ -202,6 +206,18 @@ describe('Weekday and hour', () => {
     await select('insight Funnel', 'Trends')
     await waitFor(() => expect(lastSpec()?.insightType).toBe(WEEKDAY_HOUR))
     expect(lastSpec()?.events[0].aggregation).toBe(TOTAL)
+  })
+
+  // The sidebar opens the page as it was left, and the address only has what is drawn.
+  it('still waits for them after a look at another page', async () => {
+    await open()
+    await screen.findByRole('grid')
+    await select('insight Trends', 'Funnel')
+    await waitFor(() => expect(lastSpec()?.insightType).toBe(FUNNEL))
+    cleanup()
+    await show()
+    await select('insight Funnel', 'Trends')
+    await waitFor(() => expect(lastSpec()?.insightType).toBe(WEEKDAY_HOUR))
   })
 
   it('says how long a range it takes, and asks nothing past it', async () => {
