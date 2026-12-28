@@ -86,6 +86,7 @@ import {
   INSIGHT_TYPE_VALUES,
   insightTypes,
   isIncompleteNumericAggregation,
+  measureKinds,
   type ViewMode,
   viewDrawsNotes,
   viewModes,
@@ -460,6 +461,7 @@ const Insights = () => {
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
           : {}),
+        ...(isTrends && askedSpec.events.length > 0 ? { measures: measureKinds(askedSpec.events) } : {}),
         ...(askedSpec.retentionMeasure
           ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
           : {}),

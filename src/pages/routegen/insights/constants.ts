@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import {
   AggregationType,
+  type EventQuery,
   Granularity,
   InsightType,
   RetentionMeasure,
@@ -111,6 +112,15 @@ export const isPercentile = (value: number | undefined): value is number =>
 export const percentileOf = (aggregation: AggregationType | undefined, percentile: number | undefined) => {
   if (aggregation !== AggregationType.PERCENTILE) return undefined
   return isPercentile(percentile) ? percentile : FIRST_PERCENTILE
+}
+
+/** What a query measures, as a category for our own analytics: never which other percentile, nor of what. */
+export const measureKinds = (events: readonly Pick<EventQuery, 'aggregation' | 'percentile'>[]) => {
+  const kinds = events.map(({ aggregation, percentile }) => {
+    if (aggregation !== AggregationType.PERCENTILE) return AggregationType[aggregation].toLowerCase()
+    return percentile === MEDIAN ? 'median' : 'other_percentile'
+  })
+  return [...new Set(kinds)].sort().join(',')
 }
 
 export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?: RetentionMeasure }

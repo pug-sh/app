@@ -12,7 +12,7 @@ import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { filterQuerySearch, readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { validator } from '@/network/validator'
 import { buildInsightSpec, getInsightEditorDefaults } from '../dashboards/query'
-import { aggregations, trendMeasures } from './constants'
+import { aggregations, measureKinds, trendMeasures } from './constants'
 import { DEFAULT_MAP } from './map'
 import { parseSpecRetention } from './retention-options'
 import { DEFAULT_TOP_K } from './top-k'
@@ -20,6 +20,17 @@ import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
   AggregationType
+
+it('are categories to our own analytics, each named once and in one order', () => {
+  const rows = [
+    { aggregation: PERCENTILE, percentile: 99.5 },
+    { aggregation: UNIQUE_USERS, percentile: 0 },
+    { aggregation: PERCENTILE, percentile: 50 },
+    { aggregation: PERCENTILE, percentile: 90 },
+  ]
+  expect(measureKinds(rows)).toBe('median,other_percentile,unique_users')
+  expect(measureKinds([{ aggregation: TRIMMED_AVG, percentile: 0 }])).toBe('trimmed_avg')
+})
 
 const specOf = (entries: EventFilterEntry[], insightType = InsightType.TRENDS) =>
   buildInsightSpec({

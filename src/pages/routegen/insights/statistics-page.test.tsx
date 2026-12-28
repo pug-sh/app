@@ -7,7 +7,20 @@ import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 
-const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+const { query, getFilterSchema, trackEvent } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  trackEvent: vi.fn(),
+}))
+
+vi.mock('@/analytics/pug', () => ({
+  trackEvent,
+  trackFeature: vi.fn(),
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  initAnalytics: vi.fn(),
+  analyticsEnabled: false,
+}))
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
@@ -103,6 +116,16 @@ describe('a measure that only the server can total', () => {
     expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
     expect(screen.queryByText('peak')).toBeNull()
     for (const action of ACTIONS) expect(screen.queryByText(action)).toBeNull()
+  })
+
+  // An event of our own holds categories and counts, and nothing that somebody typed.
+  it('tells our own analytics what kind it is, not which percentile or of what', async () => {
+    trackEvent.mockClear()
+    open({ aggregation: PERCENTILE, percentile: 62.5 })
+    await waitFor(() => expect(trackEvent).toHaveBeenCalled())
+    const [name, properties] = trackEvent.mock.calls[0]
+    expect([name, properties.measures]).toEqual(['insight_queried', 'other_percentile'])
+    expect(JSON.stringify(properties)).not.toMatch(/62|amount|purchase/)
   })
 
   it('draws a fall to no different values at all against the days before', async () => {
