@@ -104,7 +104,7 @@ it('restores the comparison from a link and displays an empty current window aga
   expect(document.body.textContent).toContain('vs prior day −100%')
 })
 
-it('says the change since the previous period, and whether it could be chance', async () => {
+it('has room for the change since the previous period, then says it and whether it could be chance', async () => {
   // Whole days in New York, from December 5 on and in the two weeks before.
   const days = (first: number, values: number[]) =>
     create(QueryResponseSchema, {
@@ -124,6 +124,7 @@ it('says the change since the previous period, and whether it could be chance', 
       },
     })
   const steady = Array.from({ length: 14 }, (_, i) => 100 + (i % 5))
+  let settlePrior = () => {}
   query
     .mockResolvedValueOnce(
       days(
@@ -131,11 +132,22 @@ it('says the change since the previous period, and whether it could be chance', 
         steady.map(value => value * 0.7),
       ),
     )
-    .mockResolvedValueOnce(days(21, steady))
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          settlePrior = () => resolve(days(21, steady))
+        }),
+    )
   const [start, end] = [new Date('2025-12-05T05:00:00Z'), new Date('2025-12-19T04:59:59.999Z')]
   open(true, Granularity.DAY, start, end)
-  expect(await screen.findByText('−30%, likely real')).toBeTruthy()
-  expect(document.body.textContent).toContain('vs prior 2w −30%, likely real')
+  const room = await screen.findByText('vs prior 2w −100%, could be chance')
+  expect(room.classList).toContain('invisible')
+  expect(screen.queryByText('vs prior 2w')).toBeNull()
+
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  await act(async () => settlePrior())
+  expect(screen.getByText('vs prior 2w').parentElement?.textContent).toBe('vs prior 2w −30%, likely real')
+  expect(room.isConnected).toBe(true)
 })
 
 it('clears the prior line when filters change and retries a failed comparison by itself', async () => {

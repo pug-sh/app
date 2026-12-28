@@ -366,6 +366,7 @@ export const InsightTileView = ({
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
         valueFormat={valueFormat}
         comparison={chartComparison}
+        comparisonLabel={comparePrior ? compare?.label : undefined}
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         comparisonFailed={comparePrior && compare && 'error' in compare ? compare : undefined}
         onComparisonCaption={onComparisonCaption}

@@ -1114,6 +1114,7 @@ const Insights = () => {
                 lacksTotals={drawing.lacksTotals}
                 recorded={result.case === 'trends' ? drawing.recorded : undefined}
                 comparison={comparison}
+                comparisonLabel={prior.label}
                 comparisonEmpty={prior.empty}
                 comparisonFailed={prior.failed}
                 viewMode={viewMode}

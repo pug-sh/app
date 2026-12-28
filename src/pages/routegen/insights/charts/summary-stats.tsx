@@ -11,7 +11,6 @@ import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import type { PeriodChange } from '../period-change'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
-import type { ChartComparison } from './common'
 import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
 
@@ -34,6 +33,13 @@ const changeText = ({ percent, word }: PeriodChange) => {
   return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
 }
 
+const longestChange = (withWord: boolean) => {
+  const [real, chance] = (['real', 'chance'] as const).map(word =>
+    changeText({ percent: -100, word: withWord ? word : undefined }),
+  )
+  return real.length > chance.length ? real : chance
+}
+
 export const SummaryStats = ({
   series,
   data,
@@ -46,7 +52,8 @@ export const SummaryStats = ({
   granularity,
   totals,
   ofSessions = false,
-  comparison,
+  comparedTo,
+  change,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -62,14 +69,16 @@ export const SummaryStats = ({
   lightNumbers?: boolean
   valueFormat?: ValueFormat
   granularity?: Granularity
-  // The earlier period of a chart with one line, whose figures end with the change since.
-  comparison?: ChartComparison
+  // The earlier period of a chart with one line, whose figures end with the change since. The change comes later or
+  // not at all, and has its room either way, so the chart below never moves.
+  comparedTo?: string
+  change?: PeriodChange
 }) => {
-  const moved = comparison?.change
-  const change = moved && {
-    label: comparison.label,
-    value: changeText(moved),
-    hint: moved.word && t`Judged by how much the weeks in each period differ anyway`,
+  const compared = comparedTo && {
+    label: comparedTo,
+    longest: longestChange(granularity === Granularity.DAY && data.length >= 14),
+    value: change && changeText(change),
+    hint: change?.word && t`Judged by how much the weeks in each period differ anyway`,
   }
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
@@ -174,7 +183,7 @@ export const SummaryStats = ({
             key={si}
             compact={compact}
             dot={seriesColors[si]?.dot}
-            figures={{ headline: headlines[si] ?? '', unit, stats, change }}
+            figures={{ headline: headlines[si] ?? '', unit, stats, change: compared || undefined }}
             name={name}
             className={series.length === 1 ? 'col-span-full' : undefined}
           />
