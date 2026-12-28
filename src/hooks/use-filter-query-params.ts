@@ -45,9 +45,11 @@ const VALID_INSIGHT_TYPES = [
   InsightType.SESSION_STATS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
+  InsightType.HOW_OFTEN,
   InsightType.USER_FLOW,
   InsightType.TOP_K,
   InsightType.MAP,
+  InsightType.WEEKDAY_HOUR,
 ]
 const VALID_GRANULARITIES = [Granularity.HOUR, Granularity.DAY, Granularity.WEEK, Granularity.MONTH]
 const VALID_JOINS = [RetentionJoin.FIRST_IN_RANGE, RetentionJoin.FIRST_EVER]

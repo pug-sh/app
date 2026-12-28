@@ -46,7 +46,7 @@ import {
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 const spec = (init: SpecInit) => create(InsightQuerySpecSchema, { filterGroupsOperator: AND, ...init })
@@ -167,6 +167,17 @@ const signupsWith = (filters: number) => ({
 
 const steps = ['signup', 'purchase'].map(kind => ({ event: { kind }, aggregation: AggregationType.TOTAL }))
 const STEPS = spec({ insightType: FUNNEL, events: steps })
+const TIMES_EACH = spec({ insightType: HOW_OFTEN, events: steps.slice(1) })
+const PAID_BY_EACH = spec({
+  insightType: HOW_OFTEN,
+  events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }],
+  ...filteredBy(is('$country', 'IN')),
+})
+const HOURS_OF_WEEK = spec({
+  insightType: WEEKDAY_HOUR,
+  events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.UNIQUE_USERS }],
+  includeCookieless: true,
+})
 const rowsOf = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ event: { kind: `event_${i}` }, aggregation: AggregationType.TOTAL }))
 
@@ -236,6 +247,9 @@ describe('insightsSearchFromSpec', () => {
     ['a map', BY_COUNTRY],
     ['a user flow', PATHS],
     ['a user flow of four steps', FOUR_STEPS],
+    ['how often', TIMES_EACH],
+    ['what each person paid', PAID_BY_EACH],
+    ['the hours of a week', HOURS_OF_WEEK],
   ])('has the insights page send the query again, for %s', (_name, of) => {
     const { spec: sent } = opened(insightsSearchFromSpec(of, WEEK, Granularity.DAY))
     expect(asks(sent)).toEqual(asks(of))
@@ -891,6 +905,16 @@ describe('tileLinks', () => {
     ['who came back by 24-hour days', spec(ROLLING_DAYS.spec)],
   ])('has only Open in Insights for %s', (_, of) => {
     expect(tileLinks(of, WINDOW)).toEqual({ insights: expect.stringMatching(/^\/insights\?/) })
+  })
+
+  it.each([
+    ['how often', TIMES_EACH],
+    ['what each person paid', PAID_BY_EACH],
+    ['the hours of a week', HOURS_OF_WEEK],
+  ])('has every link for %s', (_, of) => {
+    const { insights, events, people } = tileLinks(of, WINDOW)
+    const pages = [insights, events?.href, people?.href].map(href => href?.split('?')[0])
+    expect(pages).toEqual(['/insights', '/events', '/profiles'])
   })
 
   it('reads events and people from what the page asks, where a list leaves a filter of its own out', () => {

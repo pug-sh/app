@@ -1,5 +1,5 @@
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { dashboardTileViewModeToViewMode } from '../tile-settings'
 
 // Which display/format options actually affect a tile depends on its insight type
@@ -15,6 +15,13 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isUserFlow = tile.content.case === 'insight' && insightType === InsightType.USER_FLOW
   const isMap = tile.content.case === 'insight' && insightType === InsightType.MAP
   const isTopK = tile.content.case === 'insight' && insightType === InsightType.TOP_K
+  const isWeekdayHour = insightType === InsightType.WEEKDAY_HOUR
+  const isHowOften = insightType === InsightType.HOW_OFTEN
+  // How many times people did an event is a plain number.
+  const addsUp =
+    isHowOften &&
+    tile.content.case === 'insight' &&
+    tile.content.value.spec?.events[0]?.aggregation === AggregationType.SUM
 
   const isKpi = isTrends && tile.viewMode === DashboardTileViewMode.KPI
   // The view as drawn: a trend left on a user flow's or a map's draws as a line.
@@ -25,13 +32,13 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isLineOrArea = drawn === 'line' || drawn === 'area'
 
   return {
-    // The view-mode picker changes the chart type for trends; user-flow and map tiles pick between
-    // that type's own layouts (currently one each: Sankey, Map).
-    showViewMode: isTrends || isUserFlow || isMap,
+    // The view-mode picker changes the chart type for trends, the hours of a week among them; user-flow, map and
+    // how-often tiles pick between that type's own layouts (currently one each).
+    showViewMode: isTrends || isWeekdayHour || isUserFlow || isMap || isHowOften,
     // KPI big-number tiles: thresholds and the sparkline.
     showKpiOptions: isKpi,
-    // Every trends view prints its values in the tile's format, and so do a ranked list and a map.
-    showValueFormat: isKpi || isChart || isPie || isTable || isTopK || isMap,
+    // Every trends view prints its values in the tile's format, and so do a ranked list, a map and a sum per person.
+    showValueFormat: isKpi || isChart || isPie || isTable || isWeekdayHour || isTopK || isMap || addsUp,
     // The KPI's delta, or the dashed previous period on a line or area chart.
     showCompareOption: isKpi || isLineOrArea,
     // The shared series legend renders for every non-KPI trends visualization.

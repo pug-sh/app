@@ -30,6 +30,13 @@ export const dashboardTileViewModes = () =>
     { label: t`Table`, value: DashboardTileViewMode.TABLE },
   ] as const
 
+// The hours of a week are one more view of a trend here, and a question of their own to the server. So a tile's view
+// and the type of its query change together.
+export const weekdayHourTileViewMode = () => ({
+  label: t`Weekday and hour`,
+  value: DashboardTileViewMode.WEEKDAY_HOUR,
+})
+
 // Sankey is deliberately absent from the list above: it is the only view a user-flow tile can
 // take, and no other insight type can render it. Offering it beside the trends views let a
 // trends tile be set to Sankey, which silently drew a bar chart. A one-option picker looks
@@ -40,6 +47,8 @@ export const userFlowTileViewModes = () => [{ label: t`Sankey`, value: Dashboard
 // Same reasoning as Sankey above: the only view a map tile can take, kept as a named picker rather
 // than no picker at all. A second entry lands here if the ranked country table ever becomes a view.
 export const mapTileViewModes = () => [{ label: t`Map`, value: DashboardTileViewMode.MAP }] as const
+
+export const howOftenTileViewModes = () => [{ label: t`How often`, value: DashboardTileViewMode.HOW_OFTEN }] as const
 
 export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | undefined): DashboardTileViewMode => {
   switch (mode) {
@@ -52,6 +61,8 @@ export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | un
       return mode
     case DashboardTileViewMode.SANKEY:
     case DashboardTileViewMode.MAP:
+    case DashboardTileViewMode.HOW_OFTEN:
+    case DashboardTileViewMode.WEEKDAY_HOUR:
       return mode
     default:
       return DEFAULT_DASHBOARD_TILE_VIEW_MODE
@@ -75,9 +86,11 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
     // selects the chart for one. It is still read: insight-tile-view computes effectiveViewMode for
     // every tile, and content.tsx uses it for sizing and legend placement above that dispatch.
     // Mapping to the default is what makes a tile left on one of these after switching insight type
-    // degrade to a line chart rather than falling through the switch into bars.
+    // degrade to a line chart rather than falling through the switch into bars. So do HOW_OFTEN and WEEKDAY_HOUR.
     case DashboardTileViewMode.SANKEY:
     case DashboardTileViewMode.MAP:
+    case DashboardTileViewMode.HOW_OFTEN:
+    case DashboardTileViewMode.WEEKDAY_HOUR:
     case DashboardTileViewMode.LINE:
     default:
       return 'line'
@@ -91,24 +104,39 @@ const TILE_VIEW_OF: Record<ViewMode, DashboardTileViewMode> = {
   'bar-stacked': DashboardTileViewMode.BAR_STACKED,
   pie: DashboardTileViewMode.PIE,
   table: DashboardTileViewMode.TABLE,
+  'weekday-hour': DashboardTileViewMode.WEEKDAY_HOUR,
 }
 
-// Every other type is drawn one way, whatever view the page last had. The server picks the same ones for an agent.
+// The types whose only view no other type can draw.
+export const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode>> = {
+  [InsightType.USER_FLOW]: DashboardTileViewMode.SANKEY,
+  [InsightType.MAP]: DashboardTileViewMode.MAP,
+  [InsightType.HOW_OFTEN]: DashboardTileViewMode.HOW_OFTEN,
+  [InsightType.WEEKDAY_HOUR]: DashboardTileViewMode.WEEKDAY_HOUR,
+}
+
+const PINNED_VIEW_MODES: ReadonlySet<DashboardTileViewMode | undefined> = new Set(Object.values(PINNED_VIEW_MODE))
+
+export const isPinnedViewMode = (viewMode: DashboardTileViewMode | undefined) => PINNED_VIEW_MODES.has(viewMode)
+
+// Every type but trends is drawn one way, whatever view the page last had. The server picks the same ones for an agent.
 const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
+  ...PINNED_VIEW_MODE,
   [InsightType.FUNNEL]: DashboardTileViewMode.BAR_GROUPED,
   [InsightType.RETENTION]: DashboardTileViewMode.TABLE,
   [InsightType.TOP_K]: DashboardTileViewMode.TABLE,
-  [InsightType.USER_FLOW]: DashboardTileViewMode.SANKEY,
-  [InsightType.MAP]: DashboardTileViewMode.MAP,
 }
 
 export const tileViewModeFor = (insightType: InsightType, viewMode: ViewMode) =>
   TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
 
 // The view a chart of this type is drawn in. A tile switched from trends keeps the view it had there, for when it is
-// switched back, so its `viewMode` alone doesn't say that it is a number.
-export const drawnViewMode = (insightType: InsightType | undefined, viewMode: DashboardTileViewMode | undefined) =>
-  TILE_VIEW_OF_TYPE[insightType ?? InsightType.UNSPECIFIED] ?? viewMode
+// switched back, so its `viewMode` alone doesn't say that it is a number. A trend left on the view of another type is a
+// line.
+export const drawnViewMode = (insightType: InsightType | undefined, viewMode: DashboardTileViewMode | undefined) => {
+  const own = TILE_VIEW_OF_TYPE[insightType ?? InsightType.UNSPECIFIED]
+  return own ?? (isPinnedViewMode(viewMode) ? DEFAULT_DASHBOARD_TILE_VIEW_MODE : viewMode)
+}
 
 export const isKpiTile = ({ content, viewMode }: DashboardTile) =>
   content.case === 'insight' && drawnViewMode(content.value.spec?.insightType, viewMode) === DashboardTileViewMode.KPI

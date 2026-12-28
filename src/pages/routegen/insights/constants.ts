@@ -151,6 +151,13 @@ const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor
 
 export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
 
+const HOW_OFTEN_MEASURES = [
+  { label: msg`Times per person`, value: AggregationType.TOTAL },
+  { label: msg`Sum per person`, value: AggregationType.SUM },
+] as const
+
+export const howOftenMeasures = () => translated(HOW_OFTEN_MEASURES)
+
 // An aggregation of a property is "incomplete" until one is chosen. Shared by the Insights page and the
 // dashboard tile editor/renderer so the check can't drift between them.
 export const isIncompleteNumericAggregation = (aggregation?: AggregationType, aggregationProperty?: string) =>
@@ -161,6 +168,7 @@ const INSIGHT_TYPES = [
   { label: msg`Sessions`, value: InsightType.SESSION_STATS },
   { label: msg`Funnel`, value: InsightType.FUNNEL },
   { label: msg`Retention`, value: InsightType.RETENTION },
+  { label: msg`How often`, value: InsightType.HOW_OFTEN },
   { label: msg`User flow`, value: InsightType.USER_FLOW },
   { label: msg`Top K`, value: InsightType.TOP_K },
   { label: msg`Map`, value: InsightType.MAP },
@@ -170,10 +178,23 @@ export const insightTypes = () => translated(INSIGHT_TYPES)
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-const TAKES_ONE_EVENT = new Set([InsightType.SESSION_STATS, InsightType.TOP_K, InsightType.MAP])
+// What a chart is called where its type has no menu beside it. The hours of a week are a view there, not a type.
+export const insightName = (insightType: InsightType) => {
+  if (insightType === InsightType.WEEKDAY_HOUR) return t`Weekday and hour`
+  return insightTypes().find(({ value }) => value === insightType)?.label ?? t`Insight`
+}
 
-// Retention takes 2 events (cohort + return), sessions, top-k and map 1 (the optional scope event): their shape, not a
-// limit, so their "+ Event" just goes once full. Every other chart is held to the server's limit, and says so.
+const TAKES_ONE_EVENT = new Set([
+  InsightType.SESSION_STATS,
+  InsightType.HOW_OFTEN,
+  InsightType.WEEKDAY_HOUR,
+  InsightType.TOP_K,
+  InsightType.MAP,
+])
+
+// Retention takes 2 events (cohort + return), sessions, how often and the hours of a week 1, and so do top-k and map
+// (the optional scope event): their shape, not a limit, so their "+ Event" just goes once full. Every other chart is
+// held to the server's limit, and says so.
 export const eventShapeCap = (insightType: InsightType) => {
   if (insightType === InsightType.RETENTION) return 2
   return TAKES_ONE_EVENT.has(insightType) ? 1 : undefined
@@ -204,24 +225,27 @@ export const eventCapNotice = (insightType: InsightType) => {
   return t`${sentence}. Kept the first ${kept}.`
 }
 
-// Every member here is a trends chart that `renderChart` can draw. There is deliberately no
+// Every member here but 'weekday-hour' is a trends chart that `renderChart` can draw. That one is a view in the menu
+// alone: its question is another one, and so is its insight type (see weekday-hour-view.ts). There is deliberately no
 // 'sankey': content.tsx routes a user-flow chart on its insight type or result case, before the
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table'
+export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table' | 'weekday-hour'
 
-export const viewModes = (): { label: string; value: ViewMode }[] => [
+export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
   { label: t`Line`, value: 'line' },
   { label: t`Area`, value: 'area' },
   { label: t`Bar (grouped)`, value: 'bar-grouped' },
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
   { label: t`Table`, value: 'table' },
+  // The server has no such answer for sessions.
+  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
 ]
 
 // Whether a view draws its trends over time, as the only charts with notes do.
-export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table'
+export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table' && mode !== 'weekday-hour'
 
 export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []
@@ -229,7 +253,9 @@ export const EMPTY_ARRAY: never[] = []
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
   if (insightType === InsightType.SESSION_STATS) return t`Analyze sessions over time`
+  if (insightType === InsightType.WEEKDAY_HOUR) return t`See which hours of the week are busy`
   if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
+  if (insightType === InsightType.HOW_OFTEN) return t`See how many times people do an event`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`

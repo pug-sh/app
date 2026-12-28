@@ -16,7 +16,7 @@ import { i18n } from '@/lib/language'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { emptyReadsAsZero } from '../insights/helpers'
-import { dashboardTileViewModeToViewMode, drawnViewMode } from './tile-settings'
+import { drawnViewMode, getInitialDashboardTileViewMode } from './tile-settings'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -168,11 +168,12 @@ const BUCKET_DAYS = {
 export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
   compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
 
-// A line or area chart draws the comparison as a dashed line, bucket for bucket; a KPI as a delta on its figure.
+// A line or area chart draws the comparison as a dashed line, bucket for bucket; a KPI as a delta on its figure. Takes
+// the view a chart is drawn in (see drawnViewMode).
 export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined) => {
   if (viewMode === DashboardTileViewMode.KPI) return false
-  const drawn = dashboardTileViewModeToViewMode(viewMode)
-  return drawn === 'line' || drawn === 'area'
+  const drawn = getInitialDashboardTileViewMode(viewMode)
+  return drawn === DashboardTileViewMode.LINE || drawn === DashboardTileViewMode.AREA
 }
 
 // A chart lays one dashed series over its one live series, bucket for bucket, so both windows must be gridded whole: a

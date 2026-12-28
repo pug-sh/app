@@ -17,7 +17,7 @@ const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]
 export const rowsMeasure = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   addedRow(insightType, entries)?.retentionMeasure
 
-// Trends' measures as Retention has them, or the nearest that it has.
+// Trends' measures as Retention and How often have them, or the nearest that they have.
 const NEAREST: Record<AggregationType, AggregationType> = {
   [UNSPECIFIED]: TOTAL,
   [TOTAL]: TOTAL,
@@ -42,15 +42,16 @@ const addedUp = (picked: AggregationType, retentionMeasure: RetentionMeasure) =>
 }
 
 /**
- * What a row asks of its events. Trends takes any measure, and Retention those it adds up. Every other chart counts.
- * The row keeps the measure it has, for the chart it was picked on.
+ * What a row asks of its events. Trends takes any measure, Retention those it adds up, and How often one for each
+ * person. Every other chart counts. The row keeps the measure it has, for the chart it was picked on.
  */
 export const rowMeasure = (
   insightType: InsightType,
   { aggregation: picked = TOTAL, aggregationProperty = '', percentile, retentionMeasure }: EventFilterEntry,
 ) => {
   let aggregation: AggregationType = TOTAL
-  if (insightType === InsightType.TRENDS) aggregation = picked
+  if (insightType === InsightType.TRENDS || insightType === InsightType.WEEKDAY_HOUR) aggregation = picked
+  if (insightType === InsightType.HOW_OFTEN && NEAREST[picked] === SUM) aggregation = SUM
   if (insightType === InsightType.RETENTION && retentionMeasure) aggregation = addedUp(picked, retentionMeasure)
   return {
     aggregation,
