@@ -3737,11 +3737,16 @@ msgstr "Contando visitantes que recusaram cookies. O ID deles muda todo dia, ent
 msgid "Countries"
 msgstr "Países"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Country"
 msgstr "País"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Country code"
+msgstr "Código do país"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -4549,6 +4554,7 @@ msgstr "evento"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -5214,6 +5220,11 @@ msgstr "Eventos gratuitos usados neste período"
 msgid "Fridays"
 msgstr "Sextas"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people came from in a user flow"
+msgid "From"
+msgstr "Origem"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "from {at}"
 msgstr "a partir de {at}"
@@ -5247,9 +5258,21 @@ msgstr "Origem: {store}"
 msgid "From previous"
 msgstr "Em relação à etapa anterior"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From previous (%)"
+msgstr "Em relação à etapa anterior (%)"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "From start"
 msgstr "Em relação ao início"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From start (%)"
+msgstr "Em relação ao início (%)"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From step"
+msgstr "Etapa de origem"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
@@ -6008,6 +6031,10 @@ msgstr "Clara"
 #: src/pages/routegen/settings/gallery-themes.ts
 msgid "Light only"
 msgstr "Só claro"
+
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "provavelmente {percentages}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
@@ -8219,6 +8246,10 @@ msgstr "Intervalo"
 msgid "rank"
 msgstr "ranking de"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Rank"
+msgstr "Posição"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Rank top events, property values, or users"
 msgstr "Monte um ranking dos principais eventos, valores de propriedade ou usuários"
@@ -8979,6 +9010,7 @@ msgstr "sessões"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -9080,6 +9112,10 @@ msgstr "Compartilhar"
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
+msgstr "% do total"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Share (%)"
 msgstr "% do total"
 
 #: src/components/share-chart-button.tsx
@@ -9653,6 +9689,10 @@ msgstr "Começa vazia, com você na função de administrador. Troque de organiz
 msgid "Status code"
 msgstr "Código de status"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Step"
+msgstr "Etapa"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Step {number}"
 msgstr "Etapa {number}"
@@ -9660,6 +9700,10 @@ msgstr "Etapa {number}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "Etapa {step} concluída"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "etapas"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
@@ -10682,6 +10726,11 @@ msgstr "Título"
 msgid "Title hidden"
 msgstr "Título oculto"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people went in a user flow"
+msgid "To"
+msgstr "Destino"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "Se preferir somar o que as pessoas gastam ou fazem, mude a métrica de B."
@@ -10697,6 +10746,10 @@ msgstr "A conferir"
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "To see one of them, filter the second event by its currency."
 msgstr "Para ver só uma, filtre o segundo evento pela moeda."
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "To step"
+msgstr "Etapa de destino"
 
 #: src/lib/date-presets.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
@@ -11303,6 +11356,7 @@ msgstr "Usado em projetos sem tema padrão"
 msgid "user"
 msgstr "usuário"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "User"
 msgstr "Usuário"
@@ -11331,6 +11385,7 @@ msgstr "Fluxo de usuários: {0, plural, one {# transição} many {# de transiç�
 
 #: src/components/event-filters/filter-builder.tsx
 #: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "User ID"
 msgstr "ID do usuário"
 

@@ -93,7 +93,7 @@ import {
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
-import { retentionCsv, trendsCsv } from './csv-export'
+import { funnelCsv, mapCsv, retentionCsv, topKCsv, trendsCsv, userFlowCsv } from './csv-export'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrendComparison, drawTrends, useTrendsDraw } from './formula-series'
@@ -103,13 +103,14 @@ import {
   canShareInsight,
   disambiguateLabels,
   eventRowColors,
+  hasFunnelData,
   resultFor,
   seriesName,
   shareCardTitle,
   sortFunnelSteps,
   sortTrendSeries,
 } from './helpers'
-import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
+import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
 import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
@@ -119,7 +120,13 @@ import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
 import { usePriorPeriod } from './use-prior-period'
-import { buildUserFlowQuery, isUserFlowConfigValid, userFlowIncompleteReason, userFlowNodeProperty } from './user-flow'
+import {
+  buildSankeyData,
+  buildUserFlowQuery,
+  isUserFlowConfigValid,
+  sankeyIncompleteReason,
+  userFlowIncompleteReason,
+} from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
 
 const getInitialInsightType = (initialInsightType: InsightType | undefined) => {
@@ -607,6 +614,7 @@ const Insights = () => {
     const labels = disambiguateLabels(funnelSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1))))
     return funnelSeriesList.map((series, si) => ({
       label: labels[si],
+      breakdown: series.breakdown,
       steps: sortFunnelSteps(series.steps, kindOrder),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(si).dot,
@@ -623,7 +631,10 @@ const Insights = () => {
     () => eventRowColors(eventFilters.entries, validEntries, isTrends),
     [eventFilters.entries, validEntries, isTrends, themeRevision],
   )
-  const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
+  const userFlow = useMemo(
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, resultSpec?.userFlow?.nodeProperty) : undefined),
+    [result, resultSpec],
+  )
 
   const showCurrency = useCallback(
     (code: string) => {
@@ -652,23 +663,36 @@ const Insights = () => {
     queryKey,
     resultKey,
   })
-  const canExportTrends = result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0
-  const canExportRetention = drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)
-  const canExport = resultKey === queryKey && asks && !loading && !error && (canExportTrends || canExportRetention)
-
-  const exportCsv = () => {
-    if (canExportTrends) {
-      downloadBlob(
-        trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone),
-        'pug-insights-trends.csv',
-      )
-    } else if (resultSpec) {
-      downloadBlob(
-        retentionCsv(retentionSeriesList, resultSpec, resultGranularity, reportingTimeZone, queried?.coveredRange),
-        'pug-insights-retention.csv',
-      )
+  // What is on screen, as a file. None where there is nothing to see, or not yet.
+  const drawnCsv = () => {
+    if (!resultSpec || resultKey !== queryKey || !asks || loading || error) return undefined
+    if (result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
+      const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
+      return { name: 'pug-insights-trends.csv', write }
     }
+    if (drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)) {
+      const write = () =>
+        retentionCsv(retentionSeriesList, resultSpec, resultGranularity, reportingTimeZone, queried?.coveredRange)
+      return { name: 'pug-insights-retention.csv', write }
+    }
+    if (hasFunnelData(funnelSeriesData)) {
+      return { name: 'pug-insights-funnel.csv', write: () => funnelCsv(funnelSeriesData, resultBreakdowns) }
+    }
+    // The chart says so where it lacks something, which a file can't.
+    if (userFlow && userFlow.links.length > 0 && !sankeyIncompleteReason(userFlow)) {
+      return { name: 'pug-insights-user-flow.csv', write: () => userFlowCsv(userFlow) }
+    }
+    const { topK, map } = resultSpec
+    if (topK && topKRows.length > 0) {
+      return { name: 'pug-insights-ranking.csv', write: () => topKCsv(topKRows, topK) }
+    }
+    const countries = countryCountsFromTopKRows(topKRows)
+    if (map && countries.length > 0) {
+      return { name: 'pug-insights-map.csv', write: () => mapCsv(countries, map) }
+    }
+    return undefined
   }
+  const csv = drawnCsv()
 
   const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
@@ -717,8 +741,8 @@ const Insights = () => {
       actionsWrap
       actions={
         <>
-          {canExport ? (
-            <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
+          {csv ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => downloadBlob(csv.write(), csv.name)}>
               <Download className="size-4" />
               <Trans>Download CSV</Trans>
             </Button>
@@ -1009,8 +1033,7 @@ const Insights = () => {
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
                 onCurrency={addsUp ? showCurrency : undefined}
-                userFlowResult={userFlowResult}
-                userFlowProperty={userFlowNodeProperty(userFlowConfig)}
+                userFlow={userFlow}
                 isMap={isMap}
                 mapIncompleteReason={mapIncomplete}
                 isTopK={isTopK}
