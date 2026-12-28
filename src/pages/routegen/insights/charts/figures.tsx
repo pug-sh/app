@@ -39,18 +39,22 @@ export const Figures = ({
   wraps?: boolean
   className?: string
 }) => {
-  const context = stats.map((stat, i) => (
-    <Fragment key={stat.label}>
-      {i > 0 && <Dot />}
-      {wraps ? (
+  const context = stats.map((stat, i) =>
+    wraps ? (
+      <Fragment key={stat.label}>
+        {/* With the dot glued to it, or the dot would have a line to itself after a figure that takes two. */}
         <span className="inline-block">
           <SmallFigure {...stat} />
-        </span>
-      ) : (
+          {i < stats.length - 1 && <span className="text-muted-foreground/30">{'\u00a0·'}</span>}
+        </span>{' '}
+      </Fragment>
+    ) : (
+      <Fragment key={stat.label}>
+        {i > 0 && <Dot />}
         <SmallFigure {...stat} />
-      )}
-    </Fragment>
-  ))
+      </Fragment>
+    ),
+  )
   return (
     <div className={cn('min-w-0 space-y-1', className)}>
       {!compact && (
