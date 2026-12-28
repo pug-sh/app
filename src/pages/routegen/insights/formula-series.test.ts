@@ -240,6 +240,14 @@ describe('a measure whose buckets say nothing about the whole range', () => {
     expect(drawing.totals).toEqual([3, 8])
   })
 
+  it('gives a formula that reads it its own kind, as neither adds up', () => {
+    const rows = [series(0, [1, 2], iOS), series(1, [4, 90], iOS, 6), series(0, [3, 4], android)]
+    const kinds = (expression: string) => draw(rows, formulaDraw(expression, [TOTAL, DISTINCT])).aggregations
+    expect(kinds('B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A / B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A * 2')).toEqual([TOTAL, TOTAL])
+  })
+
   it('has none in a split without its event, but for the number of different values, which is 0', () => {
     const rows = [series(0, [10, 20], iOS), series(0, [4, 4], android), series(1, [5, 5], iOS, 5)]
     const lastSplit = (aggregation: AggregationType) => {

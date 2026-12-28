@@ -57,13 +57,13 @@ const seriesOf = ({ from, rows, total }: Window, granularity: Granularity, timeZ
     return create(TrendSeriesSchema, { eventIndex, points, total })
   })
 
-const changeOf = (
+const comparisonOf = (
   now: Window,
   before: Window,
   { draw = drawOf(TOTAL), granularity = DAY, timeZone = 'UTC', analysis = {} } = {},
 ) => {
   const rangeOf = ({ from, to }: Window) => ({ from: new Date(from), to: new Date(to) })
-  const comparison = compareWithPrior(
+  return compareWithPrior(
     { series: seriesOf(before, granularity, timeZone), label: 'vs prior', granularity, coveredRange: rangeOf(before) },
     {
       series: seriesOf(now, granularity, timeZone),
@@ -76,6 +76,10 @@ const changeOf = (
       analysis: { rolling: 0, runningTotal: false, ...analysis },
     },
   )
+}
+
+const changeOf = (...asked: Parameters<typeof comparisonOf>) => {
+  const comparison = comparisonOf(...asked)
   expect(comparison?.label).toBe('vs prior')
   return comparison?.change
 }
@@ -159,8 +163,8 @@ it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])("goes by the server's
   const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 100)], total: 110 }
   const draw = drawOf(aggregation)
   expect(changeOf(now, before, { draw })).toEqual({ percent: -40, word: 'real' })
-  // A server too old for it sends none.
-  expect(changeOf(now, { ...before, total: undefined }, { draw })).toBeUndefined()
+  // A server too old for it sends none, and its values are counts of events.
+  expect(comparisonOf(now, { ...before, total: undefined }, { draw })).toBeUndefined()
 })
 
 it('has no value for a day without events where that is no 0', () => {

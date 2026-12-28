@@ -107,6 +107,19 @@ describe('how often, in sums', () => {
   })
 })
 
-it('has no bars when nobody did it', () => {
-  expect(times({}).bars).toEqual([])
+// The answer has no average then, and no median or share either.
+it.each([
+  ['times', times, 'times per person'],
+  ['sums', sums, 'per person'],
+])('has no bars and no average when nobody did it, in %s', (_, answer, unit) => {
+  const figures = { headline: '–', unit, stats: [{ label: 'people', value: '0' }] }
+  expect(answer({})).toEqual({ bars: [], figures })
+})
+
+it('writes a 0 that people come to', () => {
+  const { figures } = sums({ personCount: 2n, mean: 0, median: 0, ranges: [range(-20, 0), range(0, 20)] })
+  expect([figures.headline, ...figures.stats.map(({ value }) => value)]).toEqual(['0', '2', '0'])
+
+  const twice = { personCount: 2n, mean: 2, median: 2, oncePercentage: 0, ranges: [range(1, 1, 0), range(2, 2, 2)] }
+  expect(times(twice).figures.stats).toContainEqual({ label: 'only once', value: '0%' })
 })

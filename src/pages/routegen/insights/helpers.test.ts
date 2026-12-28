@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, fromJson } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
@@ -14,6 +14,7 @@ import {
   QueryResponseSchema,
   SessionMetric,
   SessionQuerySchema,
+  type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
@@ -27,6 +28,8 @@ import {
   collapseValues,
   emptyReadsAsZero,
   eventRowColors,
+  lacksTotal,
+  rangeTotal,
   resultFor,
   SERIES_COLLAPSE,
   seriesTotal,
@@ -125,6 +128,19 @@ describe('what a series comes to over the whole range', () => {
       expect(seriesTotal(days(), aggregation)).toBeNaN()
     },
   )
+
+  // Most prices have a discount of 0. An older server leaves the field out.
+  it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])('tells a 0 for %s from no answer', aggregation => {
+    const read = (series: TrendSeries) => [
+      rangeTotal(series),
+      lacksTotal(series, aggregation),
+      seriesTotal(series, aggregation),
+    ]
+    const sent = (answer: { total?: number }) => read(fromJson(TrendSeriesSchema, { eventKind: 'purchase', ...answer }))
+    expect(read(days(0))).toEqual([0, false, 0])
+    expect(sent({ total: 0 })).toEqual([0, false, 0])
+    expect(sent({})).toEqual([undefined, true, Number.NaN])
+  })
 })
 
 // The event path is what every other tile takes; the session branch must not have moved it.

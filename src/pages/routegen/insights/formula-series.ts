@@ -132,6 +132,12 @@ const formulaTotal = (node: FormulaNode, group: RowGroup, draw: TrendsDraw) => {
   return buckets.length > 0 ? collapseValues(buckets, 'avg') : Number.NaN
 }
 
+// A formula's lines add up as counts do, unless it reads a row whose own don't, such as a median: then it goes by that.
+const formulaAggregation = (node: FormulaNode, { rows }: TrendsDraw) =>
+  rowsRead(node)
+    .map(row => rows[row]?.aggregation)
+    .find(needsTotal) ?? AggregationType.TOTAL
+
 const valueGrid = (
   series: readonly TrendSeries[],
   draw: TrendsDraw,
@@ -242,7 +248,10 @@ export const drawTrends = (
         return getIndexedColor(split ? series.length + j : formula.index)
       }),
     ],
-    aggregations: [...shown.map(si => draw.aggregationFor(series[si])), ...formulas.map(() => AggregationType.TOTAL)],
+    aggregations: [
+      ...shown.map(si => draw.aggregationFor(series[si])),
+      ...formulas.map(({ formula }) => formulaAggregation(formula.node, draw)),
+    ],
     // The number for the whole range, where it isn't the buckets' own collapsed: a formula's, and a row's that the
     // server sent with it.
     totals: [
@@ -283,7 +292,7 @@ export const drawTrendComparison = (
   if (prior.granularity !== granularity || bucketCount === 0 || colors.length !== 1) return
   const { series, fillRange, coveredRange } = prior
   const drawing = drawTrends(series, draw, granularity, timeZone, fillRange, analysis, coveredRange)
-  if (drawing.names.length !== 1) return
+  if (drawing.names.length !== 1 || drawing.lacksTotals) return
   const values = alignComparisonValues(
     drawing.chartData.slice(0, bucketCount).map(point => point.values[0]),
     bucketCount,
