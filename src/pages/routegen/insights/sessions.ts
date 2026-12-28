@@ -34,12 +34,12 @@ const MEASURES: readonly Measure[] = [
   {
     metric: SessionMetric.BOUNCE_RATE,
     name: msg`Bounce rate`,
-    format: { kind: Format.PERCENT_OF_HUNDRED, decimals: 1 },
+    format: { kind: Format.PERCENT_OF_HUNDRED, decimals: 1, wholeTicks: true },
   },
   {
     metric: SessionMetric.AVG_EVENTS_PER_SESSION,
     name: msg`Events per session`,
-    format: { kind: Format.NUMBER, decimals: 1 },
+    format: { kind: Format.NUMBER, decimals: 1, wholeTicks: true },
   },
 ]
 

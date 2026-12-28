@@ -19,7 +19,7 @@ import { nextZoneBucket } from '@/lib/timezone'
 import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
 import type { PeriodChange } from '../period-change'
-import { formatValue, type Room, type ValueFormat } from '../value-format'
+import { formatAxisValue, formatValue, type Room, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -230,7 +230,7 @@ export const useVendoredChartPrep = (
     },
     [seriesNames, seriesColors, comparison, band, valueFormat],
   )
-  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
+  const formatTick = useCallback((value: number) => formatAxisValue(value, valueFormat), [valueFormat])
 
   // Bucket labels must render in the project's reporting zone to match the
   // server-computed bucket boundaries, and vary by granularity. The axis and the
