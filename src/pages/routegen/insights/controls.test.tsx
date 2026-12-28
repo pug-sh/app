@@ -27,12 +27,13 @@ const SCHEMA = create(GetFilterSchemaResponseSchema, {
 let row: EventFilterEntry
 const optionsAtom = atom(parseSpecRetention())
 
-const Row = ({ start }: { start: EventFilterEntry }) => {
-  const { entries, filtersAtom, setAggregation, setAggregationProperty } = useEventFilters([start])
-  row = entries[0]
+// The controls of the last row.
+const Row = ({ insightType = InsightType.TRENDS, start }: { insightType?: InsightType; start: EventFilterEntry[] }) => {
+  const { entries, filtersAtom, setAggregation, setAggregationProperty } = useEventFilters(start)
+  row = entries[entries.length - 1]
   return (
     <InsightsRowAggregationControls
-      insightType={InsightType.TRENDS}
+      insightType={insightType}
       entry={row}
       rowSchema={SCHEMA}
       rowSchemaError={null}
@@ -45,7 +46,7 @@ const Row = ({ start }: { start: EventFilterEntry }) => {
 }
 
 const open = (aggregation?: AggregationType, aggregationProperty?: string, percentile?: number) =>
-  render(<Row start={createEntry('purchase', { aggregation, aggregationProperty, percentile })} />)
+  render(<Row start={[createEntry('purchase', { aggregation, aggregationProperty, percentile })]} />)
 const chip = (name: string | RegExp) => screen.getByRole('button', { name })
 const measureTo = (measure: string) => {
   fireEvent.click(chip(/^measure/))
@@ -122,6 +123,17 @@ describe('the measure of an event', () => {
     open(DISTINCT, 'amount')
     measureTo('Average')
     expect(measured()).toEqual([AVG, 'amount', undefined])
+  })
+
+  it.each([
+    ['lets go of a property without numbers', DISTINCT, 'coupon', ''],
+    ['keeps one with numbers', DISTINCT, 'amount', 'amount'],
+    ['keeps one that is in no list, where the row was a sum before', SUM, 'seats', 'seats'],
+  ])('%s once a retention adds it up', (_, aggregation, before, after) => {
+    const purchase = createEntry('purchase', { aggregation, aggregationProperty: before })
+    render(<Row insightType={InsightType.RETENTION} start={[createEntry('signup'), purchase]} />)
+    measureTo('Sum per person')
+    expect(measured()).toEqual([SUM, after, undefined])
   })
 
   // One saved before may be of a person, or not sent for a while. It stays until another is picked.
@@ -240,6 +252,10 @@ describe('which percentile', () => {
     type('97')
     fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })
     expect(row.percentile).toBe(90)
+    // It has a use of its own for Escape: to take back what it was about to write.
+    fireEvent.compositionStart(field())
+    fireEvent.keyDown(field(), { key: 'Escape', isComposing: true })
+    expect(field().value).toBe('97')
   })
 
   it('is the median at 50, which has its own name', () => {

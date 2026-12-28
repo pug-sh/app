@@ -30,9 +30,13 @@ const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueTyp
 
 type SetAggregation = (id: EntryId, aggregation: AggregationType, percentile?: number) => void
 
+// Whether a row's property may be a text: different values are counted of any, and every other measure needs numbers.
+const mayHoldText = ({ aggregation, aggregationProperty }: EventFilterEntry, schema: GetFilterSchemaResponse | null) =>
+  aggregation === AggregationType.DISTINCT && !holdsNumbers(schema, aggregationProperty)
+
 const RowAggregationPicker = memo(
   ({
-    entry: { id, aggregation, aggregationProperty, percentile },
+    entry,
     schema,
     setAggregation,
     setAggregationProperty,
@@ -42,6 +46,7 @@ const RowAggregationPicker = memo(
     setAggregation: SetAggregation
     setAggregationProperty: (id: EntryId, property: string) => void
   }) => {
+    const { id, aggregation, percentile } = entry
     const measures = trendMeasures()
     // A median is a percentile with an entry of its own.
     const chosen = measures.findIndex(
@@ -54,10 +59,7 @@ const RowAggregationPicker = memo(
       if (picked === chosen) return
       const { reads, ...next } = measures[picked]
       setAggregation(id, next.aggregation, next.percentile)
-      const mayHoldText = measures[chosen]?.reads === 'anything'
-      if (mayHoldText && reads === 'numbers' && !holdsNumbers(schema, aggregationProperty)) {
-        setAggregationProperty(id, '')
-      }
+      if (reads === 'numbers' && mayHoldText(entry, schema)) setAggregationProperty(id, '')
     }
     return (
       <OptionChip
@@ -102,7 +104,8 @@ const PercentileField = ({ onPick, close }: { onPick: (percentile: number) => vo
           if (!currentTarget.closest('[data-slot=popover-content]')?.contains(relatedTarget)) pick()
         }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !isComposing(event) && isPercentile(typed)) {
+          if (isComposing(event)) return
+          if (event.key === 'Enter' && isPercentile(typed)) {
             pick()
             close()
           }
@@ -180,9 +183,10 @@ type RetentionRowProps = {
   entryId: EntryId
   filtersAtom: PrimitiveAtom<EventFilterEntry[]>
   optionsAtom: PrimitiveAtom<RetentionOptions>
+  schema: GetFilterSchemaResponse | null
 }
 
-const RetentionMeasurePicker = memo(({ entryId, filtersAtom, optionsAtom }: RetentionRowProps) => {
+const RetentionMeasurePicker = memo(({ entryId, filtersAtom, optionsAtom, schema }: RetentionRowProps) => {
   const measures = retentionMeasures()
   const setEntries = useSetAtom(filtersAtom)
   const setOptions = useSetAtom(optionsAtom)
@@ -207,7 +211,9 @@ const RetentionMeasurePicker = memo(({ entryId, filtersAtom, optionsAtom }: Rete
   )
   const choose = (picked: number) => {
     const choice = measures[picked]
-    setEntries(entries => measuredAs(entries, choice))
+    const readable = (entry: EventFilterEntry) =>
+      entry.id === entryId && mayHoldText(entry, schema) ? { ...entry, aggregationProperty: '' } : entry
+    setEntries(entries => measuredAs(entries.map(readable), choice))
     const onOrAfter = choice.retentionMeasure === RetentionMeasure.CAME_BACK_ON_OR_AFTER
     setOptions(options => ({ ...options, onOrAfter }))
   }
@@ -331,7 +337,7 @@ export const InsightsRowAggregationControls = ({
     <>
       {isRetention && isFirst ? <RetentionStartPicker optionsAtom={optionsAtom} /> : null}
       {isRetention ? (
-        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} optionsAtom={optionsAtom} />
+        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} optionsAtom={optionsAtom} schema={rowSchema} />
       ) : (
         <RowAggregationPicker
           entry={entry}
