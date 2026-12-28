@@ -91,7 +91,7 @@ const AppSidebar = () => {
     const project = projects.find(proj => proj.id === projectId)
     if (project) {
       setActiveProject(project)
-      const path = `/p/${project.id}/${pagePath.startsWith('dashboards/') ? 'dashboards' : pagePath}`
+      const path = `/p/${project.id}/${pagePath.replace(/^(dashboards|replays)\/.*/, '$1')}`
       // Choosing the project that is open leaves its page as it is.
       if (path !== location) {
         const page = reopenPage(path, 'project_switcher')

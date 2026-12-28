@@ -17,7 +17,7 @@ const PLATE_QUERY = `<style>
 
 // Imported only by lazy routes, so they load with those routes rather than in vendor-misc on first paint.
 const ROUTE_ONLY_PACKAGES =
-  /\/node_modules\/(react-grid-layout|react-draggable|react-resizable|react-hook-form|@hookform\/resolvers|oidc-client-ts|sugar-high)\//
+  /\/node_modules\/(react-grid-layout|react-draggable|react-resizable|react-hook-form|@hookform\/resolvers|oidc-client-ts|sugar-high|@rrweb\/replay)\//
 
 const faviconFromLogo = (): Plugin => {
   const render = () => {

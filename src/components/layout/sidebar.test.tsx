@@ -250,14 +250,19 @@ describe('the sidebar on mobile', () => {
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
   })
 
-  it('dismisses itself and navigates when the project is switched', async () => {
-    const { history, nav } = await mount('/p/p1/overview')
+  // A dashboard or a replay is one project's own, so the other opens on its list.
+  it.each([
+    ['/p/p1/overview', '/p/p2/overview'],
+    ['/p/p1/dashboards/d1', '/p/p2/dashboards'],
+    ['/p/p1/replays/s1', '/p/p2/replays'],
+  ])('dismisses itself and navigates when the project is switched on %s', async (path, to) => {
+    const { history, nav } = await mount(path)
 
     fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Second' }))
 
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
-    expect(history).toContain('/p/p2/overview')
+    expect(history).toContain(to)
   })
 
   // The one guarded dismissal: it sits inside `if (project)`, so a create that returns nothing
