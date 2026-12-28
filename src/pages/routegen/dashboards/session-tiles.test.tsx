@@ -48,7 +48,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 const { DashboardInsightContent } = await import('./insight-tile-content')
 
 const { TRENDS, SESSION_STATS } = InsightType
-const { SESSIONS, AVG_DURATION, BOUNCE_RATE } = SessionMetric
+const { SESSIONS, AVG_DURATION, BOUNCE_RATE, ENTRY } = SessionMetric
 const { KPI, LINE, TABLE } = DashboardTileViewMode
 
 const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
@@ -128,6 +128,14 @@ describe('a tile of sessions', () => {
     show(ofSessions(metric, ['$os']), KPI)
     expect(await screen.findByText(number)).toBeTruthy()
     expect(specs()).toMatchObject([{ insightType, breakdowns: [], breakdownLimit: 0 }])
+  })
+
+  // The server refuses to count entries without a split.
+  it('keeps the split of entry pages, also as a number', async () => {
+    show(ofSessions(ENTRY, ['$pathname']), KPI)
+    await waitFor(() =>
+      expect(specs()).toMatchObject([{ breakdowns: [{ property: '$pathname' }], breakdownLimit: 25 }]),
+    )
   })
 
   it('keeps its split in every other view', async () => {
