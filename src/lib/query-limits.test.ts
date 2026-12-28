@@ -13,10 +13,20 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
+  UserFlowQuery_GroupBy,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { validator } from '@/network/validator'
-import { FUNNEL_MAX_STEPS, formatLimit, limitViolation, maxItems, PERCENTILE_RANGE, QUERY_LIMITS } from './query-limits'
+import {
+  FLOW_MAX_HOPS,
+  FUNNEL_MAX_STEPS,
+  formatLimit,
+  limitViolation,
+  maxItems,
+  PERCENTILE_RANGE,
+  QUERY_LIMITS,
+} from './query-limits'
 
 const filters = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ property: `p${i}`, operator: FilterOperator.EQUALS, value: 'v' }))
@@ -47,6 +57,16 @@ const cases = [
     limit: FUNNEL_MAX_STEPS,
     rule: 'insight_query_spec.funnel_max_steps',
     refusals: (n: number) => refused(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, events: events(n) }),
+  },
+  {
+    name: 'the moves of a user flow',
+    limit: FLOW_MAX_HOPS,
+    rule: 'insight_query_spec.user_flow_max_hops_range',
+    refusals: (maxHops: number) =>
+      refused(InsightQuerySpecSchema, {
+        insightType: InsightType.USER_FLOW,
+        userFlow: { nodeKind: UserFlowQuery_NodeKind.EVENT_KIND, groupBy: UserFlowQuery_GroupBy.SESSION, maxHops },
+      }),
   },
   {
     name: 'filter groups',

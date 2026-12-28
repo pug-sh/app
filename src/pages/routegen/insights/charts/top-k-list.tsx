@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { resolveIdentity } from '../../profiles/_identity'
 import { othersLabel } from '../helpers'
-import { topKShareInfo } from '../top-k'
+import { topKShareInfo, topKValueLabel } from '../top-k'
 import { formatValues, type ValueFormat } from '../value-format'
 import { ROW_BUTTON, rowButton, usePartMenu } from './part-menu'
 
@@ -109,9 +109,6 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
     </span>
   )
 }
-
-const valueLabel = (property: string, value: string) =>
-  value ? propertyValueLabel(property, value) : emptyValueLabel(property)
 
 // What a row counts, and none for what no filter asks for, nor for a person, whose name leads to them.
 const partOf = (row: TopKRow, dimension: TopKQuery_Dimension, property: string): ChartPart | undefined => {
@@ -212,7 +209,7 @@ export const TopKList = ({
             const button =
               part &&
               rowButton(i === opened, (under, byKeyboard) =>
-                open(part, valueLabel(labelProperty, row.dimensionValue), under, byKeyboard),
+                open(part, topKValueLabel(labelProperty, row.dimensionValue), under, byKeyboard),
               )
             return (
               <div

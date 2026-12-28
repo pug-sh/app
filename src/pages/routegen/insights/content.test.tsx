@@ -19,6 +19,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { inZone } from '@/test/timezone'
 import type { ChartPoint } from './charts/types'
 import { InsightsContent } from './content'
+import { buildSankeyData } from './user-flow'
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
@@ -274,7 +275,7 @@ describe('InsightsContent analysis', () => {
 // exactly one step. What the reader is told about that is the whole point of these.
 describe('InsightsContent user flow', () => {
   const flow = (nodes: unknown[], links: unknown[]) =>
-    create(UserFlowResultSchema, { nodes, links } as never) as UserFlowResult
+    buildSankeyData(create(UserFlowResultSchema, { nodes, links } as never) as UserFlowResult)
 
   const WHOLE = flow(
     [
@@ -298,23 +299,21 @@ describe('InsightsContent user flow', () => {
   const userFlow = { ...base, chartData: [], isTrends: false, isUserFlow: true, resultCase: 'userFlow' }
 
   it('draws the flow when there is something to draw', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={WHOLE} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={WHOLE} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
     expect(shows(container, 'No transitions recorded in this period')).toBe(false)
   })
 
   it('says nothing happened only when nothing did', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={flow([], [])} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={flow([], [])} />)
 
     expect(shows(container, 'No transitions recorded in this period')).toBe(true)
   })
 
   // Matching events with no transitions between them are still events: "no events match" would be false.
   it('keeps its own wording under dashboard filters', () => {
-    const { container } = render(
-      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="dashboard" />,
-    )
+    const { container } = render(<InsightsContent {...userFlow} userFlow={flow([], [])} emptyQualifier="dashboard" />)
     expect(shows(container, 'No transitions recorded in this period under the dashboard filters')).toBe(true)
   })
 
@@ -322,7 +321,7 @@ describe('InsightsContent user flow', () => {
   // sessions tells a growth manager their traffic is single-event bounces. It is the one sentence
   // this feature must never emit about data it merely failed to read.
   it('does not claim an empty period when the transitions were dropped', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={ALL_DROPPED} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={ALL_DROPPED} />)
 
     expect(shows(container, 'No transitions recorded in this period')).toBe(false)
     expect(shows(container, 'could not be drawn')).toBe(true)
@@ -340,7 +339,7 @@ describe('InsightsContent user flow', () => {
         { source: 'a0', target: 'c9', value: 7n },
       ],
     )
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={partial} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={partial} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
     expect(shows(container, 'flow totals may be incomplete')).toBe(true)

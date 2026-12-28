@@ -145,13 +145,15 @@ describe('the shades', () => {
 })
 
 describe('a share', () => {
-  // What each cell prints, and what its title does.
-  const cells = (...values: number[]) => {
+  const drawnCells = (values: number[]) => {
     const points = values.map((value, i): [Date, number] => [day(1 + i), value])
     const container = draw([cohortOf(day(1).toISOString(), points)], {})
-    const drawn = [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
-    return drawn.map(cell => [cell.textContent, cell.title.split(' · ').at(-1)])
+    return [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
   }
+  // What a title says after the cohort and the day.
+  const said = (cell: HTMLElement) => cell.title.split(' · ').slice(2)
+  // What each cell prints, and what its title does.
+  const cells = (...values: number[]) => drawnCells(values).map(cell => [cell.textContent, said(cell)[0]])
 
   it('prints whole in its cell, and to a tenth in its title', () => {
     expect(cells(37.46)).toEqual([['37%', '37.5%']])
@@ -175,6 +177,20 @@ describe('a share', () => {
       ['<0.1%', '<0.1%'],
       ['0%', '0.0%'],
     ])
+  })
+
+  // The cohort has 36 people.
+  it('has in its title the range that likely holds the true one', () => {
+    expect(drawnCells([50, 100, 0]).map(said)).toEqual([
+      ['50.0%', 'likely 34.5–65.5%'],
+      ['100.0%', 'likely 90.4–100.0%'],
+      ['0.0%', 'likely 0.0–9.6%'],
+    ])
+  })
+
+  // Where people come back to the event they start with, that is always everybody.
+  it('has no such range at the start where everybody is back', () => {
+    expect(drawnCells([100, 50]).map(said)).toEqual([['100.0%'], ['50.0%', 'likely 34.5–65.5%']])
   })
 })
 
@@ -238,7 +254,7 @@ describe('a cohort with gaps', () => {
     const cells = draw(cohorts, { to: day(26) }).querySelectorAll<HTMLElement>('tbody [title]')
     expect([...cells].map(cell => cell.title)).toEqual([
       'Dec 24, 2026 · Dec 24 · 100.0%',
-      'Dec 24, 2026 · Dec 25 · 0.0%',
+      'Dec 24, 2026 · Dec 25 · 0.0% · likely 0.0–9.6%',
       'Dec 25, 2026 · Dec 25 · 100.0%',
       'Dec 25, 2026 · N/A',
     ])

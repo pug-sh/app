@@ -3753,11 +3753,16 @@ msgstr "Посетители, отказавшиеся от cookie, учитыв
 msgid "Countries"
 msgstr "Страны"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Country"
 msgstr "Страна"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Country code"
+msgstr "Код страны"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -4573,6 +4578,7 @@ msgstr "событие"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -5242,6 +5248,11 @@ msgstr "Использовано бесплатных событий за пер
 msgid "Fridays"
 msgstr "Пятницы"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people came from in a user flow"
+msgid "From"
+msgstr "Откуда"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "from {at}"
 msgstr "с {at}"
@@ -5275,9 +5286,21 @@ msgstr "Из {store}"
 msgid "From previous"
 msgstr "От предыдущего"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From previous (%)"
+msgstr "От предыдущего (%)"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "From start"
 msgstr "От начала"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From start (%)"
+msgstr "От начала (%)"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From step"
+msgstr "С шага"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
@@ -6044,6 +6067,10 @@ msgstr "Светлая"
 #: src/pages/routegen/settings/gallery-themes.ts
 msgid "Light only"
 msgstr "Светлая"
+
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "вероятно, {percentages}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
@@ -8292,6 +8319,10 @@ msgstr "Диапазон"
 msgid "rank"
 msgstr "рейтинг"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Rank"
+msgstr "Место"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Rank top events, property values, or users"
 msgstr "Рейтинг событий, значений свойства или пользователей"
@@ -9053,6 +9084,7 @@ msgstr "сессии"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -9155,6 +9187,10 @@ msgstr "Поделиться"
 msgctxt "a part of the whole"
 msgid "Share"
 msgstr "Доля"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Share (%)"
+msgstr "Доля (%)"
 
 #: src/components/share-chart-button.tsx
 msgid "Share card preview"
@@ -9735,6 +9771,10 @@ msgstr "Сначала она пустая, а вы в ней администр
 msgid "Status code"
 msgstr "Код статуса"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Step"
+msgstr "Шаг"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Step {number}"
 msgstr "Шаг {number}"
@@ -9742,6 +9782,10 @@ msgstr "Шаг {number}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "Шаг {step} пройден"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "шаги"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
@@ -10765,6 +10809,11 @@ msgstr "Название"
 msgid "Title hidden"
 msgstr "Название скрыто"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people went in a user flow"
+msgid "To"
+msgstr "Куда"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "Чтобы вместо этого суммировать траты или действия людей, смените показатель у события B."
@@ -10780,6 +10829,10 @@ msgstr "Стоит посмотреть"
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "To see one of them, filter the second event by its currency."
 msgstr "Чтобы видеть только одну, добавьте ко второму событию фильтр по валюте."
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "To step"
+msgstr "На шаг"
 
 #: src/lib/date-presets.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
@@ -11386,6 +11439,7 @@ msgstr "Действует в проектах без темы по умолча
 msgid "user"
 msgstr "пользователь"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "User"
 msgstr "Пользователь"
@@ -11414,6 +11468,7 @@ msgstr "Пути пользователей: {0, plural, one {# переход} 
 
 #: src/components/event-filters/filter-builder.tsx
 #: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "User ID"
 msgstr "ID пользователя"
 

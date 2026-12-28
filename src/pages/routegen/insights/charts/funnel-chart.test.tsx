@@ -73,6 +73,40 @@ it('prints the shares of a step to a tenth', () => {
   expect([share('From start'), share('From previous')]).toEqual(['33.3%', '50.0%'])
 })
 
+// What the box of a step says under its name.
+const linesOf = (at: number, ...counts: number[]) => {
+  giveSize()
+  const { container } = render(<FunnelChart series={[{ label: 'All', color: '#888888', steps: stepsOf(...counts) }]} />)
+  fireEvent.mouseEnter(container.querySelectorAll('.cursor-pointer.absolute')[at])
+  const lines = screen.getByText('Completed').parentElement?.parentElement?.children ?? []
+  return [...lines].map(line => [...line.children].map(part => part.textContent).join(' ') || line.textContent)
+}
+
+it('has under each share of a step the range that likely holds the true one', () => {
+  expect(linesOf(2, 300, 200, 100)).toEqual([
+    'Completed 100',
+    'From start 33.3%',
+    'likely 28.2–38.8%',
+    'From previous 50.0%',
+    'likely 43.1–56.9%',
+    'Drop-off 100',
+  ])
+})
+
+it('has no range at the first step, which is always everybody', () => {
+  expect(linesOf(0, 300, 200, 100)).toEqual(['Completed 300', 'From start 100.0%'])
+})
+
+it('has no range for a share of nobody', () => {
+  expect(linesOf(2, 100, 0, 0)).toEqual([
+    'Completed 0',
+    'From start 0.0%',
+    'likely 0.0–3.7%',
+    'From previous 0.0%',
+    'Drop-off 0',
+  ])
+})
+
 it('prints the conversion of a split to a tenth', () => {
   const split = (label: string, last: number) => ({ label, color: '#888888', steps: stepsOf(300, last) })
   render(<FunnelBreakdownView series={[split('x', 100), split('y', 50)]} />)
