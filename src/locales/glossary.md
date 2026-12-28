@@ -81,6 +81,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | measure, metric, aggregation | métrica | |
 | total events, unique users | total de eventos, usuarios únicos | the measures |
 | average, sum, max, min | promedio, suma, máximo, mínimo | |
+| median, percentile, standard deviation | mediana, percentil, desviación estándar | percentil 90, without an ordinal |
+| average without extremes, most common value, different values | promedio sin extremos, valor más frecuente, valores distintos | “valores distintos en” a property, since “distintos de” is other than |
 | conversion | conversión | “tasa de conversión” in a sentence |
 | completed, drop-off | completaron, abandono | in a funnel |
 | churn | bajas | |
@@ -255,6 +257,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | measure, metric, aggregation | métrica | |
 | total events, unique users | total de eventos, usuários únicos | the measures |
 | average, sum, max, min | média, soma, máximo, mínimo | |
+| median, percentile, standard deviation | mediana, percentil, desvio padrão | percentil 90, without an ordinal |
+| average without extremes, most common value, different values | média sem extremos, valor mais frequente, valores distintos | “valores distintos em” a property, since “distintos de” is other than |
 | conversion | conversão | “taxa de conversão” in a sentence |
 | completed, drop-off | concluíram, abandono | in a funnel |
 | step | etapa | of a funnel or a flow. A next step is “próximo passo” |
@@ -414,6 +418,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | time range, window, span | период | |
 | prior period | предыдущий период | |
 | measure, metric, aggregation | показатель | |
+| median, percentile, standard deviation | медиана, процентиль, стандартное отклонение | 90-й процентиль |
+| average without extremes, most common value, different values | среднее без крайних значений, самое частое значение, число разных значений | |
 | conversion | конверсия | |
 | session | сессия | a visit. A signed-in session is «сеанс» |
 | visitor | посетитель | |
@@ -537,6 +543,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | measure, metric, aggregation | 指标 | |
 | total events, unique users | 事件总数, 独立用户 | the measures |
 | average, sum, max, min | 平均值, 总和, 最大值, 最小值 | |
+| median, percentile, standard deviation | 中位数, 百分位数, 标准差 | 第90百分位数 |
+| average without extremes, most common value, different values | 平均值（不含极值）, 最常见的值, 不同值数量 | |
 | conversion | 转化 | 转化率 beside a percentage |
 | completed, drop-off | 完成, 流失 | in a funnel |
 | session | 会话 | a visit. A signed-in session is 登录 |

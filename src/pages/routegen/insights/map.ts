@@ -12,7 +12,7 @@ import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import type { ChartPart } from '@/lib/insights-link'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
-import { AGGREGATION_VALUES, NUMERIC_AGGREGATIONS } from './constants'
+import { AGGREGATION_VALUES, PROPERTY_AGGREGATIONS } from './constants'
 
 const VALID_METRICS = new Set(AGGREGATION_VALUES)
 
@@ -31,7 +31,7 @@ export const DEFAULT_MAP: MapState = {
 
 // Works for both MapState and the MapQuery proto message (same field names).
 export const mapIncompleteReason = (map: Pick<MapState, 'metric' | 'metricProperty'>) => {
-  if (NUMERIC_AGGREGATIONS.has(map.metric) && !map.metricProperty.trim()) {
+  if (PROPERTY_AGGREGATIONS.has(map.metric) && !map.metricProperty.trim()) {
     return t`Select a numeric property for this measure`
   }
   return null
@@ -47,7 +47,7 @@ export const buildMapQuery = (map: MapState, scope?: EventFilterEntry): MapQuery
   create(MapQuerySchema, {
     scope: scope ? { kind: scope.kind, filters: toProtoFilters(scope.filters) } : undefined,
     metric: map.metric,
-    metricProperty: NUMERIC_AGGREGATIONS.has(map.metric) ? map.metricProperty : '',
+    metricProperty: PROPERTY_AGGREGATIONS.has(map.metric) ? map.metricProperty : '',
   })
 
 // Coerce untrusted input (URL params, saved specs) into a valid MapState.
@@ -59,7 +59,7 @@ export const normalizeMapState = (raw: { metric?: unknown; metricProperty?: unkn
   const metricProperty = typeof raw.metricProperty === 'string' ? raw.metricProperty.trim() : ''
   return {
     metric,
-    metricProperty: NUMERIC_AGGREGATIONS.has(metric) ? metricProperty : '',
+    metricProperty: PROPERTY_AGGREGATIONS.has(metric) ? metricProperty : '',
   }
 }
 

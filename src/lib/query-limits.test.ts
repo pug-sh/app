@@ -9,13 +9,14 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
   AggregationType,
+  EventQuerySchema,
   InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { validator } from '@/network/validator'
-import { FUNNEL_MAX_STEPS, formatLimit, limitViolation, maxItems, QUERY_LIMITS } from './query-limits'
+import { FUNNEL_MAX_STEPS, formatLimit, limitViolation, maxItems, PERCENTILE_RANGE, QUERY_LIMITS } from './query-limits'
 
 const filters = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ property: `p${i}`, operator: FilterOperator.EQUALS, value: 'v' }))
@@ -160,6 +161,14 @@ it.each(cases)('stops at the limit the rules engine holds $name to', ({ limit, r
   if (limit === undefined) throw new Error('no limit read')
   expect(refusals(limit)).not.toContain(rule)
   expect(refusals(limit + 1)).toContain(rule)
+})
+
+it('takes the percentiles that the rules engine takes', () => {
+  const { min, max } = PERCENTILE_RANGE
+  const refusals = (percentile: number) =>
+    refused(EventQuerySchema, { aggregation: AggregationType.PERCENTILE, aggregationProperty: 'amount', percentile })
+  for (const percentile of [min, 50, max]) expect(refusals(percentile)).toEqual([])
+  for (const percentile of [min - 0.01, max + 0.01]) expect(refusals(percentile)).not.toEqual([])
 })
 
 it('reads no limit where the proto sets none', () => {

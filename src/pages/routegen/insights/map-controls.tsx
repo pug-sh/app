@@ -3,7 +3,7 @@ import { Ruler } from 'lucide-react'
 import { useMemo } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { OptionChip } from '@/components/option-chip'
-import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, PROPERTY_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
 import type { MapState } from './map'
 import { InsightPropertyChip } from './property-chip'
@@ -33,7 +33,7 @@ export const MapControls = ({
         value={map.metric}
         onChange={metric => onChange({ ...map, metric })}
       />
-      {NUMERIC_AGGREGATIONS.has(map.metric) && (
+      {PROPERTY_AGGREGATIONS.has(map.metric) && (
         <InsightPropertyChip
           label={t`property`}
           value={map.metricProperty}

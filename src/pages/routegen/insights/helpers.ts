@@ -35,7 +35,7 @@ import type { TopKState } from './top-k'
 // Total over AggregationType (`satisfies Record<...>`, as GRANULARITY_MAX_RANGE_MS does for
 // Granularity): a new member without an entry is a compile error rather than a silent 'sum', which
 // is the wrong answer for everything here that isn't already a count.
-export type SeriesCollapse = 'sum' | 'avg' | 'avg-count' | 'min' | 'max'
+export type SeriesCollapse = 'sum' | 'avg' | 'avg-count' | 'min' | 'max' | 'given'
 
 export const SERIES_COLLAPSE = {
   // A spec that never set an aggregation carries UNSPECIFIED (proto enums default to 0, so `??`
@@ -49,14 +49,21 @@ export const SERIES_COLLAPSE = {
   [AggregationType.AVG]: 'avg',
   [AggregationType.MIN]: 'min',
   [AggregationType.MAX]: 'max',
+  // These have to be worked out of the events themselves: a median of medians is no median, and one value can be in
+  // every bucket. So the server sends each series' total (see seriesTotal).
+  [AggregationType.PERCENTILE]: 'given',
+  [AggregationType.TRIMMED_AVG]: 'given',
+  [AggregationType.MODE]: 'given',
+  [AggregationType.DISTINCT]: 'given',
+  [AggregationType.STDDEV]: 'given',
 } as const satisfies Record<AggregationType, SeriesCollapse>
 
 // Session specs carry no event rows, so their series collapse by metric instead, named as the
 // AggregationType that behaves alike, which is what SERIES_COLLAPSE and the summary ladder read.
 // Session counts add across buckets (a session lands in exactly one, keyed on its start: the same
 // reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. Bucket-weighted
-// averaging is the only reading a series affords; the exact window figure is the separate scalar
-// query the traffic stat tiles show. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
+// averaging is the only reading the buckets afford: the exact figure is the server's (see rangeTotal).
+// Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
   // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
@@ -69,6 +76,7 @@ const SESSION_METRIC_AGGREGATION = {
 } as const satisfies Record<SessionMetric, AggregationType>
 
 export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
+  if (collapse === 'given') return Number.NaN
   if (values.length === 0) return 0
   if (collapse === 'min') return Math.min(...values)
   if (collapse === 'max') return Math.max(...values)
@@ -76,6 +84,25 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
+
+/** A series' number for the whole range, where the server sends one: a month's average isn't that of its days'. */
+export const rangeTotal = (series: TrendSeries) =>
+  isFieldSet(series, TrendSeriesSchema.field.total) ? series.total : undefined
+
+/** Whether only the server can say what a series comes to over the whole range. */
+export const needsTotal = (aggregation: AggregationType) => SERIES_COLLAPSE[aggregation] === 'given'
+
+/** Whether the server left that out, being too old to know the measure: it counted the events instead. */
+export const lacksTotal = (series: TrendSeries, aggregation: AggregationType) =>
+  needsTotal(aggregation) && rangeTotal(series) === undefined
+
+/** What a series comes to over the whole range. */
+export const seriesTotal = (series: TrendSeries, aggregation: AggregationType) =>
+  rangeTotal(series) ??
+  collapseValues(
+    series.points.map(({ value }) => value),
+    SERIES_COLLAPSE[aggregation],
+  )
 
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 
@@ -155,6 +182,7 @@ const ZERO_WHEN_EMPTY = new Set([
   AggregationType.TOTAL,
   AggregationType.SUM,
   AggregationType.UNIQUE_USERS,
+  AggregationType.DISTINCT,
 ])
 
 export const aggregationReadsAsZero = (aggregation: AggregationType) => ZERO_WHEN_EMPTY.has(aggregation)

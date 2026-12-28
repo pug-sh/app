@@ -16,9 +16,12 @@ import { formatValue, tileValueFormat } from '../value-format'
 import { chartFigure, type GivenFigure } from './chart-figure'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
-const event = (kind: string, aggregation: AggregationType, aggregationProperty = ''): Spec => ({
-  events: [{ event: { kind }, aggregation, aggregationProperty }],
+const event = (kind: string, aggregation: AggregationType, aggregationProperty = '', percentile?: number): Spec => ({
+  events: [{ event: { kind }, aggregation, aggregationProperty, percentile }],
 })
+const amount = (aggregation: AggregationType, percentile?: number) =>
+  event('purchase', aggregation, 'amount', percentile)
+const { PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
 const session = (metric: SessionMetric): Spec => ({ session: { metric, scope: { kind: 'page_view' } } })
 const inIndia: Spec = {
   events: [
@@ -50,6 +53,16 @@ it.each<[string, Spec, GivenFigure | undefined, string, string]>([
     'Sum of amount: purchase',
     '$45.23',
   ],
+  ['a median', amount(PERCENTILE, 50), undefined, 'Median of amount: purchase', '45.23'],
+  ['a percentile', amount(PERCENTILE, 90), undefined, '90th percentile of amount: purchase', '45.23'],
+  ['the 1st', amount(PERCENTILE, 1), undefined, '1st percentile of amount: purchase', '45.23'],
+  ['the 2nd', amount(PERCENTILE, 2), undefined, '2nd percentile of amount: purchase', '45.23'],
+  ['the 93rd', amount(PERCENTILE, 93), undefined, '93rd percentile of amount: purchase', '45.23'],
+  ['one with decimals', amount(PERCENTILE, 99.9), undefined, '99.9th percentile of amount: purchase', '45.23'],
+  ['a trimmed average', amount(TRIMMED_AVG), undefined, 'Average of amount without extremes: purchase', '45.23'],
+  ['the commonest value', amount(MODE), undefined, 'Most common value of amount: purchase', '45.23'],
+  ['how many values', amount(DISTINCT), undefined, 'Different values of amount: purchase', '45.23'],
+  ['how far apart', amount(STDDEV), undefined, 'Standard deviation of amount: purchase', '45.23'],
   ['sessions', session(SessionMetric.SESSIONS), undefined, 'Sessions', '45.23'],
   ['a bounce rate', session(SessionMetric.BOUNCE_RATE), undefined, 'Bounce rate', '45.2%'],
   ['a bounce rate on a tile', session(SessionMetric.BOUNCE_RATE), { format: untouched }, 'Bounce rate', '45.2%'],
@@ -81,5 +94,7 @@ it('can be translated, but for the event', () => {
   const named = (spec: Spec) =>
     chartFigure(create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, ...spec })).name
   expect(named(session(SessionMetric.BOUNCE_RATE))).not.toMatch(/[a-z]/i)
-  expect(named(event('purchase', AggregationType.SUM, 'amount')).replace(/purchase|amount/g, '')).not.toMatch(/[a-z]/i)
+  for (const spec of [amount(AggregationType.SUM), amount(PERCENTILE, 50), amount(PERCENTILE, 90), amount(STDDEV)]) {
+    expect(named(spec).replace(/purchase|amount/g, '')).not.toMatch(/[a-z]/i)
+  }
 })

@@ -1055,6 +1055,14 @@ msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人�
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, other {根据#人计算}}"
 
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
+msgstr "{percentile, selectordinal, other {{property} 的第#百分位数：{label}}}"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "{percentile, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+msgstr "{percentile, selectordinal, other {第#}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{pixels} from the top"
 msgstr "距顶部{pixels}"
@@ -2562,12 +2570,20 @@ msgid "Average"
 msgstr "平均值"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Average of {property} without extremes: {label}"
+msgstr "{property} 的平均值（不含极值）：{label}"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "{property} 的平均值：{label}"
 
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Average of <0>{property}</0>"
 msgstr "<0>{property}</0> 的平均值"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Average without extremes"
+msgstr "平均值（不含极值）"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4126,6 +4142,14 @@ msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "这样做的人"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Different values"
+msgstr "不同值数量"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Different values of {property}: {label}"
+msgstr "{property} 的不同值数量：{label}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Discard"
@@ -4615,6 +4639,10 @@ msgstr "事件数"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Events"
 msgstr "事件"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Events and people"
+msgstr "事件和用户"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Events API"
@@ -5447,6 +5475,10 @@ msgstr "了解同意机制"
 msgid "How days, weeks and months are grouped in insights and dashboards."
 msgstr "决定分析和看板如何按天、周和月分组。"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "How far values usually are from the average"
+msgstr "各个值通常与平均值相差多少"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
 msgstr "如何避免采集邮箱地址"
@@ -5948,6 +5980,10 @@ msgstr "退出组织"
 msgid "Leave out details that could identify the visitor"
 msgstr "去掉可能暴露访客身份的信息"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Leaves out the lowest and highest 5%"
+msgstr "不计最低的5%和最高的5%"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Left"
 msgstr "已离开"
@@ -6300,6 +6336,14 @@ msgstr "可能的上升原因：首个版本在上升前约{ago}发布。"
 msgid "measure"
 msgstr "指标"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Median"
+msgstr "中位数"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Median of {property}: {label}"
+msgstr "{property} 的中位数：{label}"
+
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Medium"
@@ -6423,6 +6467,14 @@ msgstr "触发 {name} 的用户多于平常：{count}位"
 msgid "More visitors than usual: {count}"
 msgstr "访客多于平常：{count}位"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Most common value"
+msgstr "最常见的值"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Most common value of {property}: {label}"
+msgstr "{property} 最常见的值：{label}"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Most conversions"
 msgstr "转化最多"
@@ -6510,7 +6562,12 @@ msgstr "仅适用于不超过6小时的时间范围"
 msgid "Needs more people"
 msgstr "人数不足"
 
+#: src/pages/routegen/dashboards/kpi-tile.tsx
+msgid "Needs no breakdown"
+msgstr "仅适用于没有细分的图表"
+
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/dashboards/kpi-tile.tsx
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
 
@@ -7211,6 +7268,10 @@ msgstr "大洋洲"
 msgid "of {total}"
 msgstr "/ {total}"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Of a property"
+msgstr "基于属性"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "有人这样做的访问中，{did}随后达成了“{result}”，类似的访问中有{others}。"
@@ -7487,6 +7548,10 @@ msgstr "其他爬虫"
 msgid "Other projects"
 msgstr "其他项目"
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "Other, {least} to {most}"
+msgstr "其他，{least}到{most}"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Others like them"
 msgstr "类似的人"
@@ -7746,6 +7811,14 @@ msgstr "百分比"
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Percent stack"
 msgstr "百分比堆叠"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "percentile"
+msgstr "百分位数"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Percentile"
+msgstr "百分位数"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
@@ -8878,26 +8951,18 @@ msgstr "最近出现"
 msgid "Seen today"
 msgstr "今天访问过"
 
-#: src/pages/routegen/dashboards/upsert-dashboard.ts
-msgid "Select a numeric property for the aggregation in {name}"
-msgstr "请为“{name}”中的指标选择一个数值属性"
-
 #: src/pages/routegen/insights/map.ts
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a numeric property for this measure"
 msgstr "请为此指标选择一个数值属性"
 
-#: src/pages/routegen/insights/content.tsx
-msgid "Select a numeric property to run this aggregation"
-msgstr "请选择一个数值属性来计算此指标"
-
-#: src/pages/routegen/dashboards/panels/data-tab.tsx
-msgid "Select a numeric property to run this aggregation."
-msgstr "请选择一个数值属性来计算此指标。"
-
 #: src/components/no-project.tsx
 msgid "Select a project first"
 msgstr "请先选择一个项目"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Select a property for the aggregation in {name}"
+msgstr "请为“{name}”中的指标选择一个属性"
 
 #: src/pages/routegen/insights/user-flow.ts
 msgid "Select a property to group the flow by"
@@ -8906,6 +8971,14 @@ msgstr "请选择用于对路径分组的属性"
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a property to rank"
 msgstr "请选择要排行的属性"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Select a property to run this aggregation"
+msgstr "请选择一个属性来计算此指标"
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+msgid "Select a property to run this aggregation."
+msgstr "请选择一个属性来计算此指标。"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Select an organization first"
@@ -8925,6 +8998,7 @@ msgstr "选择数值属性"
 msgid "Select project"
 msgstr "选择项目"
 
+#: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/spend-row.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
 #: src/pages/routegen/insights/user-flow-controls.tsx
@@ -9551,6 +9625,14 @@ msgstr "标准"
 msgctxt "contrast"
 msgid "Standard"
 msgstr "标准"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Standard deviation"
+msgstr "标准差"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Standard deviation of {property}: {label}"
+msgstr "{property} 的标准差：{label}"
 
 #: src/pages/routegen/insights/controls.tsx
 msgctxt "when somebody is first counted"
@@ -10557,6 +10639,7 @@ msgid "This server doesn't support that role."
 msgstr "此服务器不支持该角色。"
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/content.tsx
 msgid "This server doesn't support this kind of chart yet"
 msgstr "此服务器尚不支持此类图表"

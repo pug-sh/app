@@ -616,7 +616,7 @@ describe('tileLinks', () => {
   })
 
   describe('See people', () => {
-    const { SUM, AVG, MIN, MAX, TOTAL, UNIQUE_USERS, PER_USER_AVG } = AggregationType
+    const { SUM, AVG, MIN, MAX, TOTAL, UNIQUE_USERS, PER_USER_AVG, PERCENTILE, DISTINCT } = AggregationType
     const By = ProfileListEventAggregation
     const purchases = { kind: 'purchase', filters: [is('$country', 'IN')] }
     // What the Profiles page asks the server for at the link's address.
@@ -668,6 +668,31 @@ describe('tileLinks', () => {
         event: 'purchase',
         measure: { aggregation: By.SUM, property: 'amount' },
       })
+    })
+
+    // Profiles can't give each person one, so it lists how often. The way back to the chart still has it.
+    it.each([
+      ['a median', { aggregation: PERCENTILE, percentile: 50 }],
+      ['a percentile', { aggregation: PERCENTILE, percentile: 99.5 }],
+      ['different values', { aggregation: DISTINCT }],
+    ])('carries %s along, which no person has a number by', (_, measure) => {
+      const event = { event: purchases, ...measure, aggregationProperty: 'amount' }
+      const of = spec({ insightType: TRENDS, events: [event, event] })
+      expect(listed(of)).toMatchObject({ event: 'purchase', measure: undefined })
+      const { eventFilters } = readFilterQueryParams(searchOf(tileLinks(of, WINDOW).people?.href))
+      expect(eventFilters).toMatchObject([{ ...measure, aggregationProperty: 'amount' }])
+    })
+
+    it('carries neither of two percentiles', () => {
+      const percentile = (percentile: number) => ({
+        event: purchases,
+        aggregation: PERCENTILE,
+        aggregationProperty: 'amount',
+        percentile,
+      })
+      const of = spec({ insightType: TRENDS, events: [percentile(50), percentile(90)] })
+      const { eventFilters } = readFilterQueryParams(searchOf(tileLinks(of, WINDOW).people?.href))
+      expect(eventFilters.map(({ aggregation = TOTAL }) => aggregation)).toEqual([TOTAL])
     })
 
     const sumOfAmount = { aggregation: By.SUM, property: 'amount' }

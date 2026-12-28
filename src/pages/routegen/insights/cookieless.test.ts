@@ -30,6 +30,11 @@ describe('cookielessAffectsQuery', () => {
     expect(trendsOn(AggregationType.AVG)).toBe(false)
     expect(trendsOn(AggregationType.MIN)).toBe(false)
     expect(trendsOn(AggregationType.MAX)).toBe(false)
+    expect(trendsOn(AggregationType.PERCENTILE)).toBe(false)
+    expect(trendsOn(AggregationType.TRIMMED_AVG)).toBe(false)
+    expect(trendsOn(AggregationType.MODE)).toBe(false)
+    expect(trendsOn(AggregationType.DISTINCT)).toBe(false)
+    expect(trendsOn(AggregationType.STDDEV)).toBe(false)
   })
 
   // An event row carries no aggregation until one is picked; the query then runs as TOTAL.

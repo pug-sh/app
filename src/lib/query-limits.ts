@@ -20,6 +20,7 @@ import {
   GetEventExplorerRequestSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
+  EventQuerySchema,
   FilterGroupSchema,
   InsightQuerySpecSchema,
   InsightType,
@@ -59,6 +60,16 @@ const maxNumber = (field: DescField) => {
   return type.value.lessThan.value
 }
 
+// A double field's `gte` and `lte`. An end that the proto leaves open stays open.
+const numberRange = (field: DescField) => {
+  const { type } = rulesOf(field)
+  const rules = type.case === 'double' ? type.value : undefined
+  return {
+    min: rules?.greaterThan.case === 'gte' ? rules.greaterThan.value : -Infinity,
+    max: rules?.lessThan.case === 'lte' ? rules.lessThan.value : Infinity,
+  }
+}
+
 // The strictest of the server's rules for a property's name. Ingest takes any name, so one this refuses is never
 // offered.
 const { type: propertyRules } = rulesOf(PropertyFilterSchema.field.property)
@@ -81,6 +92,8 @@ export const QUERY_LIMITS = {
   dayRanges: maxItems(InsightQuerySpecSchema.field.retentionDayRanges),
   lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
 }
+
+export const PERCENTILE_RANGE = numberRange(EventQuerySchema.field.percentile)
 
 // The one limit no field option holds: it sits in the CEL rule `insight_query_spec.funnel_max_steps` on
 // InsightQuerySpec. query-limits.test.ts runs the validator at 20 and 21, so the two can't drift apart.

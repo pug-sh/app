@@ -63,6 +63,7 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) => {
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
       aggregationProperty: entry.aggregationProperty,
+      percentile: entry.percentile,
       hidden: entry.hidden,
     }),
   )
@@ -109,9 +110,8 @@ export const getInitialInsightType = (spec?: InsightQuerySpec) => {
 
 export const specHasNoSubject = (spec?: InsightQuerySpec) => !spec?.session && (spec?.events.length ?? 0) === 0
 
-// True when a TRENDS spec has an event whose numeric aggregation (Sum/Avg/Min/Max)
-// is missing the property it needs to resolve. Mirrors the Insights page guard so
-// the tile doesn't fire an incomplete query.
+// True when a TRENDS spec has an event whose aggregation is missing the property it needs to
+// resolve. Mirrors the Insights page guard so the tile doesn't fire an incomplete query.
 export const specHasIncompleteNumericAggregation = (spec?: InsightQuerySpec) => {
   if (spec?.insightType !== InsightType.TRENDS) return false
   return (spec.events ?? []).some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty))

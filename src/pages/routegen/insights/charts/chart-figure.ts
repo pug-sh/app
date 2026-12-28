@@ -1,9 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { msg, selectOrdinal, t } from '@lingui/core/macro'
 import { VisualizationOptions_YAxisFormat as Format } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, type InsightQuerySpec, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { i18n } from '@/lib/language'
+import { MEDIAN } from '../constants'
 import type { ValueFormat } from '../value-format'
 
 // What a chart of one figure draws: its name, and how it prints.
@@ -51,6 +52,24 @@ const eventFigureName = (chart: InsightQuerySpec) => {
       return t`Min of ${property}: ${label}`
     case AggregationType.MAX:
       return t`Max of ${property}: ${label}`
+    case AggregationType.PERCENTILE: {
+      const { percentile } = measured
+      if (percentile === MEDIAN) return t`Median of ${property}: ${label}`
+      return selectOrdinal(percentile, {
+        one: `#st percentile of ${property}: ${label}`,
+        two: `#nd percentile of ${property}: ${label}`,
+        few: `#rd percentile of ${property}: ${label}`,
+        other: `#th percentile of ${property}: ${label}`,
+      })
+    }
+    case AggregationType.TRIMMED_AVG:
+      return t`Average of ${property} without extremes: ${label}`
+    case AggregationType.MODE:
+      return t`Most common value of ${property}: ${label}`
+    case AggregationType.DISTINCT:
+      return t`Different values of ${property}: ${label}`
+    case AggregationType.STDDEV:
+      return t`Standard deviation of ${property}: ${label}`
     default:
       return label
   }

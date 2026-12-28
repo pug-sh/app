@@ -547,7 +547,7 @@ const Insights = () => {
     if (trendSeries.length > 0 || !priorSeries || !fillRange) return trendSeries
     const time = timestampFromDate(fillRange.from)
     return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>
-      create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }] }),
+      create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }], total: 0 }),
     )
   }, [trendSeries, priorSeries, fillRange])
   let resultSeriesCount = 0
@@ -641,7 +641,7 @@ const Insights = () => {
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
-  const isOlder = result.case === 'retention' && isOlderAnswer(result.value, resultSpec)
+  const isOlder = drawing.lacksTotals || (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType,
@@ -652,7 +652,7 @@ const Insights = () => {
     queryKey,
     resultKey,
   })
-  const canExportTrends = result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0
+  const canExportTrends = drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0
   const canExportRetention = drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)
   const canExport = resultKey === queryKey && asks && !loading && !error && (canExportTrends || canExportRetention)
 
@@ -733,7 +733,7 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec ? (
+            {tileSpec && !isOlder ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -992,6 +992,7 @@ const Insights = () => {
                 seriesParts={drawing.parts}
                 seriesAggregations={seriesAggregations}
                 seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
+                lacksTotals={drawing.lacksTotals}
                 recorded={result.case === 'trends' ? drawing.recorded : undefined}
                 comparison={comparison}
                 comparisonEmpty={prior.empty}

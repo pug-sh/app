@@ -129,6 +129,7 @@ export const InsightsContent = memo(function InsightsContent({
   seriesParts,
   seriesAggregations,
   seriesTotals,
+  lacksTotals = false,
   recorded,
   viewMode,
   granularity,
@@ -197,6 +198,8 @@ export const InsightsContent = memo(function InsightsContent({
   seriesParts?: readonly ChartPart[]
   seriesAggregations: AggregationType[]
   seriesTotals?: (number | undefined)[]
+  // The answer of a server too old for one of the measures, which counted its events instead.
+  lacksTotals?: boolean
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
@@ -713,7 +716,8 @@ export const InsightsContent = memo(function InsightsContent({
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
   if (!isTrends) return renderFunnelContent()
-  if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
+  if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
+  if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0) {

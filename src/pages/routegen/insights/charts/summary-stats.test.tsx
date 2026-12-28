@@ -55,6 +55,25 @@ it("reads a formula's buckets with no value as nothing, not as zeros", () => {
   expect(screen.getByText('peak').nextElementSibling?.textContent).toBe('0.4')
 })
 
+it.each([
+  AggregationType.PERCENTILE,
+  AggregationType.TRIMMED_AVG,
+  AggregationType.MODE,
+  AggregationType.DISTINCT,
+  AggregationType.STDDEV,
+])("heads %s with the server's total, over its highest and lowest bucket", aggregation => {
+  const { container } = render(
+    <SummaryStats
+      series={['purchase']}
+      data={[40, 5, 90].map((value, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values: [value] }))}
+      seriesColors={[]}
+      aggregations={[aggregation]}
+      totals={[12.5]}
+    />,
+  )
+  expect(container.textContent).toBe('purchase12.50peak90 · floor5')
+})
+
 it('leaves a Percent average to its own precision', () => {
   legend([0.25, 0.5], { kind: VisualizationOptions_YAxisFormat.PERCENT })
   expect(averageText()).toBe('37.5%')

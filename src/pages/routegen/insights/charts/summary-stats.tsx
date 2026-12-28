@@ -39,7 +39,8 @@ export const SummaryStats = ({
   data: ChartPoint[]
   seriesColors: SeriesColor[]
   aggregations: AggregationType[]
-  // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals.
+  // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals, and a
+  // median's is the server's.
   totals?: (number | undefined)[]
   compact?: boolean
   showSeriesNames?: boolean
@@ -115,7 +116,7 @@ export const SummaryStats = ({
             { label: t`avg`, value: average },
             { label: t`floor`, value: format(min) },
           ]
-        } else if (collapse === 'avg' || collapse === 'avg-count') {
+        } else if (collapse === 'avg' || collapse === 'avg-count' || collapse === 'given') {
           stats = [
             { label: t`peak`, value: format(max) },
             { label: t`floor`, value: format(min) },

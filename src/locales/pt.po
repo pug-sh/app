@@ -1055,6 +1055,14 @@ msgstr "{people, plural, one {Com dados de {count} de # pessoa. As demais começ
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, one {Com dados de # pessoa} many {Com dados de # de pessoas} other {Com dados de # pessoas}}"
 
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
+msgstr "{percentile, selectordinal, other {Percentil # de {property}: {label}}}"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "{percentile, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+msgstr "{percentile, selectordinal, other {#}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{pixels} from the top"
 msgstr "{pixels} a partir do topo"
@@ -2562,12 +2570,20 @@ msgid "Average"
 msgstr "Média"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Average of {property} without extremes: {label}"
+msgstr "Média de {property} sem extremos: {label}"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "Média de {property}: {label}"
 
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Average of <0>{property}</0>"
 msgstr "Média de <0>{property}</0>"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Average without extremes"
+msgstr "Média sem extremos"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4126,6 +4142,14 @@ msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "Quem fez"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Different values"
+msgstr "Valores distintos"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Different values of {property}: {label}"
+msgstr "Valores distintos em {property}: {label}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Discard"
@@ -4615,6 +4639,10 @@ msgstr "eventos"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Events"
 msgstr "Eventos"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Events and people"
+msgstr "Eventos e pessoas"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Events API"
@@ -5447,6 +5475,10 @@ msgstr "Como funciona o consentimento"
 msgid "How days, weeks and months are grouped in insights and dashboards."
 msgstr "Como dias, semanas e meses são agrupados em análises e painéis."
 
+#: src/pages/routegen/insights/constants.ts
+msgid "How far values usually are from the average"
+msgstr "O quanto os valores costumam se afastar da média"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
 msgstr "Como deixá-los de fora"
@@ -5948,6 +5980,10 @@ msgstr "Sair da organização"
 msgid "Leave out details that could identify the visitor"
 msgstr "Deixar de fora detalhes que possam identificar o visitante"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Leaves out the lowest and highest 5%"
+msgstr "Exclui os 5% mais baixos e os 5% mais altos"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Left"
 msgstr "Saiu"
@@ -6300,6 +6336,14 @@ msgstr "Pode explicar a alta: a primeira saiu cerca de {ago} antes."
 msgid "measure"
 msgstr "métrica"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Median"
+msgstr "Mediana"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Median of {property}: {label}"
+msgstr "Mediana de {property}: {label}"
+
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Medium"
@@ -6423,6 +6467,14 @@ msgstr "Mais usuários com o evento {name} que o normal: {count}"
 msgid "More visitors than usual: {count}"
 msgstr "Mais visitantes que o normal: {count}"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Most common value"
+msgstr "Valor mais frequente"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Most common value of {property}: {label}"
+msgstr "Valor mais frequente de {property}: {label}"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Most conversions"
 msgstr "Mais conversões"
@@ -6510,7 +6562,12 @@ msgstr "Exige um período de no máximo 6 horas"
 msgid "Needs more people"
 msgstr "Precisa de mais pessoas"
 
+#: src/pages/routegen/dashboards/kpi-tile.tsx
+msgid "Needs no breakdown"
+msgstr "Exige que não haja detalhamento"
+
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/dashboards/kpi-tile.tsx
 msgid "Needs one event and no breakdown"
 msgstr "Exige um único evento e nenhum detalhamento"
 
@@ -7211,6 +7268,10 @@ msgstr "Oceania"
 msgid "of {total}"
 msgstr "de {total}"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Of a property"
+msgstr "De uma propriedade"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "As visitas em que isso foi feito chegaram depois ao resultado “{result}” em {did} dos casos. As visitas semelhantes, em {others}."
@@ -7487,6 +7548,10 @@ msgstr "Outros crawlers"
 msgid "Other projects"
 msgstr "Outros projetos"
 
+#: src/pages/routegen/insights/controls.tsx
+msgid "Other, {least} to {most}"
+msgstr "Outro, de {least} a {most}"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Others like them"
 msgstr "Semelhantes"
@@ -7746,6 +7811,14 @@ msgstr "Porcentagem"
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Percent stack"
 msgstr "100% empilhado"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "percentile"
+msgstr "percentil"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Percentile"
+msgstr "Percentil"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
@@ -8878,26 +8951,18 @@ msgstr "Vistos recentemente"
 msgid "Seen today"
 msgstr "Visitou hoje"
 
-#: src/pages/routegen/dashboards/upsert-dashboard.ts
-msgid "Select a numeric property for the aggregation in {name}"
-msgstr "Selecione uma propriedade numérica para a métrica no bloco “{name}”"
-
 #: src/pages/routegen/insights/map.ts
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a numeric property for this measure"
 msgstr "Selecione uma propriedade numérica para esta métrica"
 
-#: src/pages/routegen/insights/content.tsx
-msgid "Select a numeric property to run this aggregation"
-msgstr "Selecione uma propriedade numérica para calcular esta métrica"
-
-#: src/pages/routegen/dashboards/panels/data-tab.tsx
-msgid "Select a numeric property to run this aggregation."
-msgstr "Selecione uma propriedade numérica para calcular esta métrica."
-
 #: src/components/no-project.tsx
 msgid "Select a project first"
 msgstr "Primeiro, selecione um projeto"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Select a property for the aggregation in {name}"
+msgstr "Selecione uma propriedade para a métrica no bloco “{name}”"
 
 #: src/pages/routegen/insights/user-flow.ts
 msgid "Select a property to group the flow by"
@@ -8906,6 +8971,14 @@ msgstr "Selecione uma propriedade para agrupar o fluxo"
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a property to rank"
 msgstr "Selecione uma propriedade para o ranking"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Select a property to run this aggregation"
+msgstr "Selecione uma propriedade para calcular esta métrica"
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+msgid "Select a property to run this aggregation."
+msgstr "Selecione uma propriedade para calcular esta métrica."
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Select an organization first"
@@ -8925,6 +8998,7 @@ msgstr "Selecione uma propriedade numérica"
 msgid "Select project"
 msgstr "Selecionar projeto"
 
+#: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/spend-row.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
 #: src/pages/routegen/insights/user-flow-controls.tsx
@@ -9551,6 +9625,14 @@ msgstr "Padrão"
 msgctxt "contrast"
 msgid "Standard"
 msgstr "Padrão"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Standard deviation"
+msgstr "Desvio padrão"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Standard deviation of {property}: {label}"
+msgstr "Desvio padrão de {property}: {label}"
 
 #: src/pages/routegen/insights/controls.tsx
 msgctxt "when somebody is first counted"
@@ -10557,6 +10639,7 @@ msgid "This server doesn't support that role."
 msgstr "Este servidor não aceita essa função."
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/content.tsx
 msgid "This server doesn't support this kind of chart yet"
 msgstr "Este servidor ainda não tem suporte a este tipo de gráfico"

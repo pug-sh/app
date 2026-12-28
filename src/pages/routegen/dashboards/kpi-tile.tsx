@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { TrendingDown, TrendingUp } from 'lucide-react'
@@ -15,8 +16,9 @@ import { cn } from '@/lib/utils'
 import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
 import { CompareUnavailable } from '../insights/content'
-import type { FormulaFigure } from '../insights/formula-series'
-import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
+import { rowsRead } from '../insights/formula'
+import type { FormulaFigure, TrendsDraw } from '../insights/formula-series'
+import { needsTotal, type SeriesAggregationResolver, seriesTotal } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
 
@@ -52,19 +54,29 @@ type KpiTileProps = {
 //
 // Each series is asked what produced it rather than being read off a position, so the comparison
 // window (a separate query, with its own series) summarizes correctly instead of borrowing the
-// current window's order. Only counts sum; SERIES_COLLAPSE decides.
+// current window's order. Only counts sum; SERIES_COLLAPSE decides. Several series whose totals only
+// the server knows have none together.
 const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResolver) => {
   if (series.length === 0) return Number.NaN
-  return series.reduce(
-    (acc, entry) =>
-      acc +
-      collapseValues(
-        entry.points.map(point => point.value),
-        SERIES_COLLAPSE[aggregationFor(entry)],
-      ),
-    0,
-  )
+  if (series.length > 1 && series.some(entry => needsTotal(aggregationFor(entry)))) return Number.NaN
+  return series.reduce((acc, entry) => acc + seriesTotal(entry, aggregationFor(entry)), 0)
 }
+
+// Why a query has no one number: several series whose totals only the server knows have none together.
+export const kpiBlockedReason = ({ kinds, rows, formulas: [formula] }: TrendsDraw, isSplit: boolean) => {
+  const hasServerTotal = (row: number) => needsTotal(rows[row]?.aggregation)
+  if (formula) return isSplit && rowsRead(formula.node).some(hasServerTotal) ? t`Needs no breakdown` : undefined
+  const isOneSeries = kinds.length === 1 && kinds[0] !== '' && !isSplit
+  return !isOneSeries && kinds.some((_, row) => hasServerTotal(row)) ? t`Needs one event and no breakdown` : undefined
+}
+
+export const KpiReason = ({ reason }: { reason: string }) => (
+  <div className="flex h-full flex-col items-start justify-center">
+    <p className="line-clamp-4 text-sm text-muted-foreground" title={reason}>
+      {reason}
+    </p>
+  </div>
+)
 
 // A figure's width in em, at most. The glyph table is in 12px, and tabular-nums sets every digit as wide as the widest.
 export const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
