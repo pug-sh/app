@@ -35,6 +35,7 @@ import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
+import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
@@ -87,7 +88,7 @@ const isOver = (items: readonly unknown[], most: number | undefined) => most !==
 
 // Whether the insights page has controls for all of a chart's query. Where it hasn't, it would draw other numbers.
 const drawnByInsights = (spec: InsightQuerySpec) => {
-  if (spec.session || spec.conversionWindow || takesEither(spec)) return false
+  if (spec.conversionWindow || takesEither(spec)) return false
   // It draws as much of a flow as the server does by itself.
   const { maxHops, maxNodes, maxLinks } = spec.userFlow ?? {}
   if (maxHops || maxNodes || maxLinks) return false
@@ -99,6 +100,8 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   // It writes every group's filters as one, which takes only so many.
   if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
+  // It has no list of the pages that visits began or ended on.
+  if (spec.session) return spec.insightType === TRENDS && isSessionMeasure(spec.session.metric)
   // These have a row for each event, and none for every event at once. A retention's can be filters alone.
   if (spec.insightType === RETENTION) {
     const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events

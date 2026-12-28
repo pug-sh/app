@@ -99,11 +99,8 @@ export const InsightFields = ({
               showLetters={!isTopK && !isMap && !addsUp}
               rowNames={addsUp ? totalsRowNames() : undefined}
               anyEvent={isRetention}
-              seriesColors={eventRowColors(
-                eventFilters.entries,
-                eventFilters.validEntries,
-                insightType === InsightType.TRENDS,
-              )}
+              onlyRow={insightType === InsightType.SESSION_STATS}
+              seriesColors={eventRowColors(eventFilters.entries, eventFilters.validEntries, insightType)}
               getEventColor={getEventColor}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}

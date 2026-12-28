@@ -19,6 +19,7 @@ import {
   InsightType,
   QueryRequestSchema,
   RetentionMeasure,
+  SessionMetric,
   TrendSeriesSchema,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -115,6 +116,8 @@ import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retent
 import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
+import { askWithTotalAtom } from './session-total'
+import { formType, sessionFormat, sessionQuery } from './sessions'
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
@@ -142,6 +145,7 @@ const Insights = () => {
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
+  const askWithTotal = useSetAtom(askWithTotalAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
@@ -251,9 +255,12 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isTrends = insightType === InsightType.TRENDS
+  const isSessions = insightType === InsightType.SESSION_STATS
+  // A trend of events or of sessions, which are the same chart.
+  const drawsTrends = isTrends || isSessions
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
-  const isTimeSeriesInsight = isTrends || isRetention
+  const isTimeSeriesInsight = drawsTrends || isRetention
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
@@ -268,7 +275,7 @@ const Insights = () => {
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
-      comparePrior: isTrends && comparePrior,
+      comparePrior: drawsTrends && comparePrior,
       breakdowns,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       topK: isTopK ? topK : undefined,
@@ -281,6 +288,7 @@ const Insights = () => {
     sentEntries,
     formulas.formulas,
     isTrends,
+    drawsTrends,
     propFilters,
     insightType,
     granularity,
@@ -344,6 +352,14 @@ const Insights = () => {
         map: buildMapQuery(map, validEntries[0]),
         includeCookieless,
       }
+    } else if (isSessions) {
+      base = {
+        ...sessionQuery(sentEntries[0]),
+        filterGroups,
+        filterGroupsOperator: LogicalOperator.AND,
+        breakdowns: breakdowns.map(property => ({ property })),
+        breakdownLimit: breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+      }
     } else {
       base = {
         insightType,
@@ -371,6 +387,7 @@ const Insights = () => {
     propFilters,
     isTopK,
     isMap,
+    isSessions,
     isUserFlow,
     insightType,
     topK,
@@ -438,7 +455,7 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const resp = await insightsRPC.query(request, { headers, signal })
+      const resp = await askWithTotal(request, sent => insightsRPC.query(sent, { headers, signal }))
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
       // filter values: insightType/counts answer "what kinds of insights get run, how complex"
@@ -462,6 +479,7 @@ const Insights = () => {
         ...(askedSpec.retentionMeasure
           ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
           : {}),
+        ...(askedSpec.session ? { sessionMetric: SessionMetric[askedSpec.session.metric].toLowerCase() } : {}),
       })
       return resultFor(request, resp)
     },
@@ -485,7 +503,7 @@ const Insights = () => {
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && resultSpec?.insightType !== insightType
+  const pending = asks && !error && formType(resultSpec) !== insightType
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -532,7 +550,7 @@ const Insights = () => {
     tileViewModeFor(insightType, viewMode),
     resultKey === queryKey ? noteChart : tileSpec,
   )
-  const comparing = isTrends && comparePrior && !compareBlocked
+  const comparing = drawsTrends && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
     queried?.coveredRange,
@@ -620,8 +638,8 @@ const Insights = () => {
 
   const seriesAggregations = result.case === 'trends' ? drawing.aggregations : EMPTY_ARRAY
   const eventFilterColors = useMemo(
-    () => eventRowColors(eventFilters.entries, validEntries, isTrends),
-    [eventFilters.entries, validEntries, isTrends, themeRevision],
+    () => eventRowColors(eventFilters.entries, validEntries, insightType),
+    [eventFilters.entries, validEntries, insightType, themeRevision],
   )
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
 
@@ -660,7 +678,7 @@ const Insights = () => {
     if (canExportTrends) {
       downloadBlob(
         trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone),
-        'pug-insights-trends.csv',
+        isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv',
       )
     } else if (resultSpec) {
       downloadBlob(
@@ -672,7 +690,7 @@ const Insights = () => {
 
   const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
-    if (!isTrends && !isRetention) return undefined
+    if (!drawsTrends && !isRetention) return undefined
 
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
@@ -703,10 +721,16 @@ const Insights = () => {
     hasFormulas,
     insightType,
     isTrends,
+    drawsTrends,
     isRetention,
   ])
 
-  const chartTitle = shareCardTitle({ insightType, eventKinds: chartEventKinds(), topK })
+  const chartTitle = shareCardTitle({
+    insightType,
+    eventKinds: chartEventKinds(),
+    topK,
+    sessionMetric: askedSpec.session?.metric,
+  })
   // Page render.
   if (!project) return <NoProject title={i18n._(SECTION_LABELS.insights)} icon={TrendingUp} />
 
@@ -739,11 +763,11 @@ const Insights = () => {
                 spec={tileSpec}
                 limitReason={limitReason}
                 viewMode={viewMode}
-                visualization={isTrends ? visualization : undefined}
+                visualization={drawsTrends ? visualization : undefined}
                 range={timeRange}
               />
             ) : null}
-            {isTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
+            {drawsTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
           </div>
         </>
       }
@@ -782,7 +806,7 @@ const Insights = () => {
                   timeRange={timeRange}
                 />
               )}
-              {isTrends && (
+              {drawsTrends && (
                 <OptionChip
                   label={t`view`}
                   icon={BarChart3}
@@ -791,7 +815,7 @@ const Insights = () => {
                   onChange={setViewMode}
                 />
               )}
-              {isTrends && (
+              {drawsTrends && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -804,7 +828,7 @@ const Insights = () => {
                   isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
-              {isTrends && viewMode !== 'pie' && (
+              {drawsTrends && viewMode !== 'pie' && (
                 <AnalysisMenu
                   viz={visualization}
                   view={viewMode}
@@ -813,7 +837,7 @@ const Insights = () => {
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
               )}
-              {isTrends && viewDrawsNotes(viewMode) && <NotesControl />}
+              {drawsTrends && viewDrawsNotes(viewMode) && <NotesControl />}
             </>
           )}
         </div>
@@ -837,6 +861,7 @@ const Insights = () => {
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
                 anyEvent={isRetention}
+                onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
@@ -980,7 +1005,7 @@ const Insights = () => {
                 resultCase={result.case}
                 resultSeriesCount={resultSeriesCount}
                 isRetention={isRetention}
-                isTrends={isTrends}
+                isTrends={drawsTrends}
                 isUserFlow={isUserFlow}
                 hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
                 chartData={drawing.chartData}
@@ -1008,6 +1033,7 @@ const Insights = () => {
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
+                valueFormat={sessionFormat(resultSpec)}
                 onCurrency={addsUp ? showCurrency : undefined}
                 userFlowResult={userFlowResult}
                 userFlowProperty={userFlowNodeProperty(userFlowConfig)}

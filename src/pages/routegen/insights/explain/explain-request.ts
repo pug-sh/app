@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { GRANULARITY_MAX_RANGE_MS } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import type { GivenFigure } from '../charts/chart-figure'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '../charts/note-ranges'
 import { disambiguateLabels } from '../helpers'
 
@@ -42,8 +43,10 @@ export const explainBlocked = (
   spec: InsightQuerySpec | undefined,
   granularity: Granularity | undefined,
   { from, to }: Span,
+  figure?: GivenFigure,
 ) => {
-  if (spec?.session) return t`Works on Visitors and Pageviews`
+  // Only the Overview names its charts, each after what it measures.
+  if (spec?.session && figure?.name) return t`Works on Visitors and Pageviews`
   if (!spec || explainableEvents(spec).length === 0) return t`Works on event counts and unique users`
   const ms = to.getTime() - from.getTime()
   // As a point that has only just begun.

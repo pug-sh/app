@@ -16,7 +16,7 @@ import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
 import { CompareUnavailable } from '../insights/content'
 import type { FormulaFigure } from '../insights/formula-series'
-import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
+import { collapseValues, rangeTotal, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
 
@@ -45,6 +45,8 @@ type KpiTileProps = {
   formatValue: (value: number) => string
   formatDate: (date: Date) => string
   metadata?: string
+  // Whether a fall is good news, which it is green for.
+  lowerIsBetter?: boolean
   lightMetric?: boolean
   // Only for a settled count: a pending query, or an average of nothing, has no value, not zero.
   zeroWhenEmpty?: boolean
@@ -58,16 +60,17 @@ type KpiTileProps = {
 //
 // Each series is asked what produced it rather than being read off a position, so the comparison
 // window (a separate query, with its own series) summarizes correctly instead of borrowing the
-// current window's order. Only counts sum; SERIES_COLLAPSE decides.
+// current window's order. Only counts sum; SERIES_COLLAPSE decides, unless the server sent the range's own number.
 const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResolver) => {
   if (series.length === 0) return Number.NaN
   return series.reduce(
     (acc, entry) =>
       acc +
-      collapseValues(
-        entry.points.map(point => point.value),
-        SERIES_COLLAPSE[aggregationFor(entry)],
-      ),
+      (rangeTotal(entry) ??
+        collapseValues(
+          entry.points.map(point => point.value),
+          SERIES_COLLAPSE[aggregationFor(entry)],
+        )),
     0,
   )
 }
@@ -145,6 +148,7 @@ export const KpiTile = ({
   formatValue,
   formatDate,
   metadata,
+  lowerIsBetter,
   lightMetric,
   zeroWhenEmpty = false,
   pending = false,
@@ -173,8 +177,10 @@ export const KpiTile = ({
 
   // Sparkline hue tracks the trend vs the comparison period; neutral when there
   // is nothing to compare against.
-  const sparkColor =
-    prior === undefined || !Number.isFinite(prior) ? 'text-faint' : current >= prior ? 'text-positive' : 'text-negative'
+  let sparkColor = 'text-faint'
+  if (prior !== undefined && Number.isFinite(prior)) {
+    sparkColor = (lowerIsBetter ? current <= prior : current >= prior) ? 'text-positive' : 'text-negative'
+  }
 
   const contextParts = [compare && !('error' in compare) ? compare.label : null, metadata].filter(Boolean)
 
@@ -196,7 +202,7 @@ export const KpiTile = ({
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')
     ) : compare ? (
-      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} />)
+      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />)
     ) : contextParts.length > 0 ? (
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null

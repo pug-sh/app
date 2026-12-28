@@ -30,12 +30,14 @@ import {
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
+  rangeTotal,
   seriesName,
   sortFunnelSteps,
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { totalsMissing } from '../insights/retention-totals'
+import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
@@ -135,7 +137,7 @@ export const InsightTileView = ({
   const timeZone = timeZoneProp ?? projectTimeZone
 
   const visualization = tile?.visualization
-  const valueFormat = useMemo(() => tileValueFormat(visualization), [visualization])
+  const valueFormat = useMemo(() => sessionFormat(spec, tileValueFormat(visualization)), [spec, visualization])
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)
@@ -235,6 +237,10 @@ export const InsightTileView = ({
     [spec?.events],
   )
 
+  // What a number of sessions is where the server is too old to send the whole range's own.
+  const averagesBuckets =
+    !!spec?.session && !emptyReadsAsZero(spec) && trendSeries.some(series => rangeTotal(series) === undefined)
+
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
   // undefined and KpiTile degrades to a no-delta sparkline.
@@ -267,7 +273,8 @@ export const InsightTileView = ({
             compare={compare}
             formatValue={value => formatValue(value, valueFormat, 'full')}
             formatDate={date => formatTooltipDate(date, granularity, timeZone)}
-            metadata={kpiMetadata}
+            metadata={averagesBuckets ? t`avg` : kpiMetadata}
+            lowerIsBetter={lowerIsBetter(spec)}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
             pending={pending}

@@ -224,10 +224,11 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
   )
   // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
-  // supports every one of them; retention has its own for its second event, and a funnel always uses total counts.
+  // supports every one of them; retention has its own for its second event, sessions for their one row, and a funnel
+  // always uses total counts.
   // With a formula, the eye that hides the row.
   const renderRowExtra = useMemo(() => {
-    if (!isTrends && !isRetention) return undefined
+    if (!isTrends && !isRetention && insightType !== InsightType.SESSION_STATS) return undefined
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls

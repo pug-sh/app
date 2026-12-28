@@ -2337,6 +2337,10 @@ msgid "Analyze retention over time"
 msgstr "Analiza la retención a lo largo del tiempo"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Analyze sessions over time"
+msgstr "Analiza las sesiones a lo largo del tiempo"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
 msgstr "Analiza la conversión paso a paso"
 
@@ -2569,6 +2573,7 @@ msgstr "Promedio de {property}: {label}"
 msgid "Average of <0>{property}</0>"
 msgstr "Promedio de <0>{property}</0>"
 
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
 msgstr "prom."
@@ -2760,7 +2765,7 @@ msgstr "Bots visibles"
 msgid "Bottom"
 msgstr "Abajo"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Bounce rate"
 msgstr "Tasa de rebote"
@@ -4644,7 +4649,7 @@ msgstr "Eventos por encima de tu límite gratuito en el período de facturación
 msgid "Events past your free allowance in this billing period, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late."
 msgstr "Eventos por encima de tu límite gratuito en este período de facturación, según el último envío al proveedor de pagos: es un recuento parcial, no una factura. Incluye los eventos del período anterior que se contaron con retraso."
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 msgid "Events per session"
 msgstr "Eventos por sesión"
 
@@ -5400,6 +5405,10 @@ msgstr "Alto"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "High contrast"
 msgstr "Alto contraste"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "highest"
+msgstr "máximo"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Highest conversion rate"
@@ -6179,6 +6188,10 @@ msgstr "Revísalo primero, ya que también llega el nombre que usa Pug. Si tu si
 msgctxt "amount"
 msgid "Low"
 msgstr "Bajo"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "lowest"
+msgstr "mínimo"
 
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
@@ -8965,6 +8978,10 @@ msgstr "Solo para servidores. Se muestra una sola vez, al crearla."
 msgid "Session"
 msgstr "Sesión"
 
+#: src/pages/routegen/insights/sessions.ts
+msgid "Session duration"
+msgstr "Duración de la sesión"
+
 #: src/network/transport.ts
 msgid "Session expired. Please sign in again."
 msgstr "Tu sesión expiró. Inicia sesión de nuevo."
@@ -8977,8 +8994,9 @@ msgstr "Vista de la sesión"
 msgid "sessions"
 msgstr "sesiones"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -11506,7 +11524,6 @@ msgstr "Lector"
 msgid "Views"
 msgstr "Vistas"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "Tiempo de visita"

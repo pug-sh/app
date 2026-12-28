@@ -371,8 +371,13 @@ describe('noteChartHref', () => {
   // It has no controls for these, and would draw other numbers.
   it.each<[string, SpecInit]>([
     [
-      'a session metric',
-      { insightType: TRENDS, session: { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } } },
+      'the pages that sessions began on',
+      {
+        insightType: TRENDS,
+        session: { metric: SessionMetric.ENTRY, scope: { kind: 'page_view' } },
+        breakdowns: [{ property: '$pathname' }],
+        breakdownLimit: 25,
+      },
     ],
     ['every event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
     ['an event nobody named', { insightType: TRENDS, events: [{}] }],
