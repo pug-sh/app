@@ -200,10 +200,10 @@ describe('the menu', () => {
     expect(screen.getByRole('link', { name: 'Insights' }).classList).toContain('group/menu-button')
   })
 
-  // Its settings hold the account that every visitor shares, and it has no ideas and no goals.
-  it('has no settings, ideas or goals in the demo', () => {
+  // Its settings hold the account that every visitor shares, and it has no ideas.
+  it('has no settings or ideas in the demo', () => {
     expect(pages(true)).toEqual(
-      ['overview', 'live', 'dashboards', 'notes', 'insights', 'events', 'profiles', 'members'].map(
+      ['overview', 'live', 'dashboards', 'notes', 'insights', 'events', 'profiles', 'goals', 'members'].map(
         page => `/p/p1/${page}`,
       ),
     )

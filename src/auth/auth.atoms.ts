@@ -358,10 +358,10 @@ export const completeOIDCAtom = atom(
 // an ordinary viewer JWT (the role is never in the JWT, by design); viewer mode follows from the
 // account's ORG_ROLE_VIEWER membership, which WorkspaceBootstrap loads into activeOrgAtom and
 // currentRoleAtom reads, flipping useCan() read-only. We deliberately ignore the response's
-// projectId rather than pinning it as x-project-id: correctness instead relies on the demo account
-// being seeded with exactly one project, so WorkspaceBootstrap's default pick (projects[0]) is it.
-// The frontend does no ordering of its own: revisit (pin projectId) if the demo account ever gains
-// a second project, or it could scope the demo to the wrong data.
+// projectId rather than pinning it as x-project-id: it is the oldest project of the demo's org,
+// which is WorkspaceBootstrap's default pick as well (projects[0], in the server's order). The org
+// has a second one while the server builds a new demo: the younger of the two until it is finished,
+// the older one from then on.
 export const demoSignInAtom = atom(null, async (get, set): Promise<AuthResult> => {
   const authRPC = get(authRPCAtom)
   try {

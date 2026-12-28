@@ -65,8 +65,8 @@ const navGroups = [
 
 // Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
 // email/password + org config; its /settings route is guarded in SettingsLayout as well. The demo
-// has no ideas and no goals, and nobody in it can write one down.
-const DEMO_HIDDEN_PATHS = ['ideas', 'goals', 'settings']
+// has no ideas, and nobody in it can write one down.
+const DEMO_HIDDEN_PATHS = ['ideas', 'settings']
 
 export const SidebarNav = () => {
   const [location, navigate] = useLocation()
