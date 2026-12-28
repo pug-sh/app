@@ -19,12 +19,13 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
-import { isIncompleteNumericAggregation } from '../insights/constants'
+import { INSIGHT_TYPE_VALUES, isIncompleteNumericAggregation } from '../insights/constants'
 import { askedRows, rowMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
 import { parseSpecRetention, type RetentionOptions, retentionFields } from '../insights/retention-options'
 import { totalsMeasure } from '../insights/retention-totals'
+import { formType, sessionQuery, sessionRow } from '../insights/sessions'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -95,17 +96,8 @@ export const getInitialGranularity = (query?: QueryRequest) => {
 }
 
 export const getInitialInsightType = (spec?: InsightQuerySpec) => {
-  if (
-    spec?.insightType === InsightType.TRENDS ||
-    spec?.insightType === InsightType.FUNNEL ||
-    spec?.insightType === InsightType.RETENTION ||
-    spec?.insightType === InsightType.USER_FLOW ||
-    spec?.insightType === InsightType.TOP_K ||
-    spec?.insightType === InsightType.MAP
-  ) {
-    return spec.insightType
-  }
-  return InsightType.TRENDS
+  const insightType = formType(spec)
+  return insightType !== undefined && INSIGHT_TYPE_VALUES.includes(insightType) ? insightType : InsightType.TRENDS
 }
 
 export const specHasNoSubject = (spec?: InsightQuerySpec) => !spec?.session && (spec?.events.length ?? 0) === 0
@@ -125,15 +117,18 @@ const parseSpecScopeEntries = (spec?: InsightQuerySpec) => {
   return [createEntry(scope.kind, { filters: (scope.filters ?? []).map(filter => fromProtoFilter(filter)) })]
 }
 
+const parseSpecRows = (insightType: InsightType, spec?: InsightQuerySpec) => {
+  if (spec?.session) return [sessionRow(spec.session)]
+  if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return parseSpecScopeEntries(spec)
+  return parseSpecEntries(spec)
+}
+
 // What the insight controls show for a saved query.
 export const parseSpec = (spec?: InsightQuerySpec) => {
   const insightType = getInitialInsightType(spec)
   return {
     insightType,
-    eventEntries:
-      insightType === InsightType.TOP_K || insightType === InsightType.MAP
-        ? parseSpecScopeEntries(spec)
-        : parseSpecEntries(spec),
+    eventEntries: parseSpecRows(insightType, spec),
     formulas: parseSpecFormulas(spec),
     propFilters: parseSpecPropFilters(spec),
     breakdowns: parseSpecBreakdowns(spec),
@@ -265,6 +260,14 @@ const buildSpecBody = ({
     })
   }
 
+  const splits = {
+    breakdowns: breakdowns.map(property => ({ property })),
+    breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+  }
+  if (insightType === InsightType.SESSION_STATS) {
+    return create(InsightQuerySpecSchema, { ...sessionQuery(rows[0]), ...splits, ...filters })
+  }
+
   const written = insightType === InsightType.TRENDS && rows.length > 0 ? writtenFormulas(formulas) : []
   return create(InsightQuerySpecSchema, {
     insightType,
@@ -277,8 +280,7 @@ const buildSpecBody = ({
       ...rowMeasure(insightType, entry),
       hidden: written.length > 0 && entry.hidden === true,
     })),
-    breakdowns: breakdowns.map(property => ({ property })),
-    breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+    ...splits,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
     ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,

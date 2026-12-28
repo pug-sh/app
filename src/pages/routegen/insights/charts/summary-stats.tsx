@@ -34,14 +34,17 @@ export const SummaryStats = ({
   valueFormat,
   granularity,
   totals,
+  ofSessions = false,
 }: {
   series: string[]
   data: ChartPoint[]
   seriesColors: SeriesColor[]
   aggregations: AggregationType[]
-  // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals, and a
-  // median's is the server's.
+  // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals, and the
+  // server sends a median's, and that of an average of sessions.
   totals?: (number | undefined)[]
+  // Whether the series are of sessions, whose averages say so when the server sent no headline for them.
+  ofSessions?: boolean
   compact?: boolean
   showSeriesNames?: boolean
   lightNumbers?: boolean
@@ -69,6 +72,11 @@ export const SummaryStats = ({
     collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
   )
   const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
+  // What a headline is, where that isn't the number for the whole range.
+  const headlineOf = (si: number) => {
+    if (collapses[si] === 'avg-count') return perBucket
+    return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
+  }
   // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
   const namedTrack = `${8 + Math.max(0, ...headlines.map(text => roomInCh(text ?? '') - 8)) / 2}rem`
   return (
@@ -97,6 +105,7 @@ export const SummaryStats = ({
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
 
         const collapse = collapses[si]
+        const headline = headlineOf(si)
 
         // Which two figures give the headline context isn't derivable from the collapse rule: an
         // averaged headline wants different neighbours depending on whether it averages counts of
@@ -108,8 +117,8 @@ export const SummaryStats = ({
         ]
         if (aggregation === AggregationType.AVG) {
           stats = [
-            { label: t`min`, value: format(min) },
-            { label: t`max`, value: format(max) },
+            { label: ofSessions ? t`lowest` : t`min`, value: format(min) },
+            { label: ofSessions ? t`highest` : t`max`, value: format(max) },
           ]
         } else if (aggregation === AggregationType.MAX) {
           stats = [
@@ -130,8 +139,8 @@ export const SummaryStats = ({
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
                 {headlines[si]}
               </span>
-              {collapse === 'avg-count' ? (
-                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{perBucket}</span>
+              {headline ? (
+                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{headline}</span>
               ) : null}
               <span translate="no" className="truncate text-xs text-muted-foreground">
                 {name}
@@ -163,9 +172,9 @@ export const SummaryStats = ({
               >
                 {headlines[si]}
               </p>
-              {collapse === 'avg-count' ? (
+              {headline ? (
                 <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>
-                  {perBucket}
+                  {headline}
                 </span>
               ) : null}
             </div>

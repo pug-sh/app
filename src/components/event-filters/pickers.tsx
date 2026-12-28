@@ -207,6 +207,7 @@ export const EventChip = ({
   value,
   anyLabel,
   onChange,
+  clearable = true,
   events,
   eventsLoaded,
   schemaError,
@@ -217,6 +218,8 @@ export const EventChip = ({
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
   anyLabel?: string
   onChange: (v: string) => void
+  // Whether its button that empties it is there.
+  clearable?: boolean
   events: EventNameMeta[]
   eventsLoaded: boolean
   schemaError: string | null
@@ -286,13 +289,15 @@ export const EventChip = ({
           />
         </PopoverContent>
       </Popover>
-      <button
-        type="button"
-        onClick={() => onChange('')}
-        className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
-      >
-        <X className="w-3 h-3" />
-      </button>
+      {clearable ? (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
+        >
+          <X className="w-3 h-3" />
+        </button>
+      ) : null}
     </span>
   )
 }

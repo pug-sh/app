@@ -48,6 +48,7 @@ export const usePriorPeriod = (
     if (dataKey !== key || data?.result.case !== 'trends') return { loading }
     const { series } = data.result.value
     if (series.every(entry => entry.points.length === 0)) return { empty: true }
-    return { trends: { series, label, granularity: data.granularity, fillRange: data.fillRange } }
+    const { granularity, fillRange, coveredRange } = data
+    return { trends: { series, label, granularity, fillRange, coveredRange } }
   }, [request, compareWindow, error, data, dataKey, key, loading, retry])
 }

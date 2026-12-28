@@ -343,13 +343,13 @@ export const DashboardInsightContent = ({
     if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
       return { pending: true, label: compareLabel }
     }
-    const { result, granularity, fillRange } = comparisonData
+    const { result, granularity, fillRange, coveredRange } = comparisonData
     if (result.case !== 'trends') return undefined
     // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
     if (result.value.series.every(series => series.points.length === 0)) {
       return { empty: true, label: noDataText(compareSetting) }
     }
-    return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
+    return { series: [...result.value.series], label: compareLabel, granularity, fillRange, coveredRange }
   }, [
     comparisonQuery,
     comparisonError,

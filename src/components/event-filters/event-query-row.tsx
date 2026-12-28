@@ -25,6 +25,7 @@ export const EventQueryRow = memo(
     rowName,
     color,
     anyEvent = false,
+    onlyRow = false,
     withProfile = true,
     dates,
     renderExtra,
@@ -42,6 +43,8 @@ export const EventQueryRow = memo(
     color?: string
     // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
     anyEvent?: boolean
+    // Whether its chart has no other row, so clearing it leaves it there.
+    onlyRow?: boolean
     // Off for an event that counts whoever did it, such as what an ad cost: it has no person to filter by.
     withProfile?: boolean
     // Drawn after the event, where it has dates of its own.
@@ -62,11 +65,13 @@ export const EventQueryRow = memo(
     const resolvedSchema = entry.kind ? scopedSchema : schema
     const resolvedSchemaError = entry.kind ? scopedSchemaError : schemaError
     const { id: entryId } = entry
+    const stays = onlyRow || !!rowName
+    const isClear = onlyRow && !entry.kind && entry.filters.length === 0
 
     const onUpdateKind = useCallback(
       (kind: string) => {
         const trimmed = kind.trim()
-        if (!trimmed && !rowName) {
+        if (!trimmed && !stays) {
           setEntries(prev => prev.filter(e => e.id !== entryId))
         } else {
           setEntries(prev =>
@@ -74,12 +79,8 @@ export const EventQueryRow = memo(
           )
         }
       },
-      [entryId, rowName, setEntries],
+      [entryId, stays, setEntries],
     )
-
-    const onRemove = useCallback(() => {
-      setEntries(prev => prev.filter(e => e.id !== entryId))
-    }, [entryId, setEntries])
 
     const onAddFilter = useCallback(
       (filter: ActiveFilter) => {
@@ -122,6 +123,7 @@ export const EventQueryRow = memo(
             value={entry.kind}
             anyLabel={anyEvent ? t`Any event` : undefined}
             onChange={onUpdateKind}
+            clearable={!isClear}
             events={events}
             eventsLoaded={eventsLoaded}
             schemaError={resolvedSchemaError}
@@ -162,10 +164,10 @@ export const EventQueryRow = memo(
             </>
           )}
         </div>
-        {!rowName && (
+        {!rowName && !isClear && (
           <button
             type="button"
-            onClick={onRemove}
+            onClick={() => onUpdateKind('')}
             className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
           >
             <X className="w-3 h-3" />

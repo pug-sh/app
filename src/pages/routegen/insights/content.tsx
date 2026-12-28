@@ -304,7 +304,12 @@ export const InsightsContent = memo(function InsightsContent({
     fill: slice.color,
     dot: slice.color,
   }))
-  const pieLegendAggregations = pieSlices.map(() => AggregationType.TOTAL)
+  // A slice is a whole range's number, so its legend adds nothing up. One of sessions is the average of its buckets
+  // where the server sent no number, and says so there.
+  const ofSessions = !!resultSpec?.session
+  const averagesBuckets = ofSessions && seriesTotals?.some(total => total === undefined)
+  const pieLegendAggregation = averagesBuckets ? seriesAggregations[0] : AggregationType.TOTAL
+  const pieLegendAggregations = pieSlices.map(() => pieLegendAggregation)
   const resolvedLegendPosition = legendPosition ?? (viewMode === 'pie' ? 'bottom' : 'top')
 
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
@@ -721,6 +726,7 @@ export const InsightsContent = memo(function InsightsContent({
         seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
         aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
         totals={viewMode === 'pie' ? undefined : seriesTotals}
+        ofSessions={ofSessions}
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}

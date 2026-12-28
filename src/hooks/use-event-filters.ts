@@ -1,6 +1,10 @@
 import { atom, type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
-import { AggregationType, type RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  type RetentionMeasure,
+  type SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { PROPERTY_AGGREGATIONS, percentileOf } from '@/pages/routegen/insights/constants'
 
@@ -19,6 +23,8 @@ export type EventFilterEntry = {
   readonly hidden?: boolean
   // How Retention adds this event up. Without it, Retention says who came back to it.
   readonly retentionMeasure?: RetentionMeasure
+  // What a chart of sessions says of those with this event. Without it, how many there were.
+  readonly sessionMetric?: SessionMetric
 }
 
 export const newEntryId = () =>
@@ -33,6 +39,7 @@ export const createEntry = (
     percentile?: number
     hidden?: boolean
     retentionMeasure?: RetentionMeasure
+    sessionMetric?: SessionMetric
   },
 ): EventFilterEntry => {
   const percentile = percentileOf(opts?.aggregation, opts?.percentile)
@@ -45,6 +52,7 @@ export const createEntry = (
     ...(percentile !== undefined && { percentile }),
     ...(opts?.hidden && { hidden: true }),
     ...(opts?.retentionMeasure && { retentionMeasure: opts.retentionMeasure }),
+    ...(opts?.sessionMetric && { sessionMetric: opts.sessionMetric }),
   }
 }
 
@@ -56,6 +64,7 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   ...(e.percentile !== undefined && { percentile: e.percentile }),
   ...(e.hidden && { hidden: true }),
   ...(e.retentionMeasure && { retentionMeasure: e.retentionMeasure }),
+  ...(e.sessionMetric && { sessionMetric: e.sessionMetric }),
 })
 
 export type EventFiltersController = {

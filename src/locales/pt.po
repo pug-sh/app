@@ -2345,6 +2345,10 @@ msgid "Analyze retention over time"
 msgstr "Analise a retenção ao longo do tempo"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Analyze sessions over time"
+msgstr ""
+
+#: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
 msgstr "Analise a conversão etapa por etapa"
 
@@ -2776,7 +2780,7 @@ msgstr "Bots visíveis"
 msgid "Bottom"
 msgstr "Embaixo"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Bounce rate"
 msgstr "Taxa de rejeição"
@@ -4678,7 +4682,7 @@ msgstr "Eventos além da sua cota gratuita no período de cobrança que terminou
 msgid "Events past your free allowance in this billing period, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late."
 msgstr "Eventos além da sua cota gratuita neste período de cobrança, conforme o último envio ao provedor de pagamentos: é uma contagem parcial, não uma fatura. Inclui os eventos do período anterior que tenham sido contados com atraso."
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 msgid "Events per session"
 msgstr "Eventos por sessão"
 
@@ -5451,6 +5455,10 @@ msgstr "Alto"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "High contrast"
 msgstr "Alto contraste"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "highest"
+msgstr ""
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Highest conversion rate"
@@ -6242,6 +6250,10 @@ msgstr "Confira primeiro, já que o nome usado pelo Pug também chega. Se o seu 
 msgctxt "amount"
 msgid "Low"
 msgstr "Baixo"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "lowest"
+msgstr ""
 
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
@@ -9070,6 +9082,10 @@ msgstr "Só para servidores. Aparece uma única vez, na criação."
 msgid "Session"
 msgstr "Sessão"
 
+#: src/pages/routegen/insights/sessions.ts
+msgid "Session duration"
+msgstr ""
+
 #: src/network/transport.ts
 msgid "Session expired. Please sign in again."
 msgstr "Sua sessão expirou. Entre novamente."
@@ -9082,9 +9098,10 @@ msgstr "Visualização da sessão"
 msgid "sessions"
 msgstr "sessões"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/constants.ts
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -11644,7 +11661,6 @@ msgstr "Leitor"
 msgid "Views"
 msgstr "Visualizações"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "Tempo de visita"

@@ -23,7 +23,13 @@ import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
 
 export type KpiCompare =
-  | { series: TrendSeries[]; label: string; granularity: Granularity; fillRange: TimeRange | undefined }
+  | {
+      series: TrendSeries[]
+      label: string
+      granularity: Granularity
+      fillRange: TimeRange | undefined
+      coveredRange?: TimeRange
+    }
   // The window answered and held nothing, and the label says so.
   | { empty: true; label: string }
   | { error: true; label: string; retry?: () => void }

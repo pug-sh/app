@@ -8,8 +8,10 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   RetentionCohortSchema,
   RetentionSeriesSchema,
+  SessionMetric,
   TopKQuery_Dimension,
   type UserFlowResult,
   UserFlowResultSchema,
@@ -405,6 +407,37 @@ describe('InsightsContent pie view', () => {
 
     expect(screen.getByText('Pie charts require non-negative values')).toBeTruthy()
     expect(screen.queryByText('positive')).toBeNull()
+  })
+})
+
+describe('InsightsContent of sessions', () => {
+  const rate = create(InsightQuerySpecSchema, { session: { metric: SessionMetric.BOUNCE_RATE } })
+  const days = [40, Number.NaN, 10].map((value, i) => ({ date: at(i), values: [value] }))
+  const pie = (total?: number) =>
+    render(
+      <InsightsContent
+        {...base}
+        chartData={days}
+        points={days}
+        resultSpec={rate}
+        breakdowns={['$os']}
+        seriesNames={['iOS']}
+        seriesAggregations={[AggregationType.AVG]}
+        seriesTotals={[total]}
+        viewMode="pie"
+        hideLegend={false}
+      />,
+    )
+
+  it("gives a slice of a pie the server's number for the whole range", () => {
+    pie(13)
+    expect(screen.getAllByText('13').length).toBeGreaterThan(0)
+    expect(screen.queryByText('avg')).toBeNull()
+  })
+
+  it('says where a slice is only the average of its days', () => {
+    pie()
+    expect(screen.getByText('avg').previousElementSibling?.textContent).toBe('25')
   })
 })
 

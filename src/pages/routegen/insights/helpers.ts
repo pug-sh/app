@@ -61,9 +61,9 @@ export const SERIES_COLLAPSE = {
 // Session specs carry no event rows, so their series collapse by metric instead, named as the
 // AggregationType that behaves alike, which is what SERIES_COLLAPSE and the summary ladder read.
 // Session counts add across buckets (a session lands in exactly one, keyed on its start: the same
-// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. Bucket-weighted
-// averaging is the only reading the buckets afford: the exact figure is the server's (see rangeTotal).
-// Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
+// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. The average of its
+// buckets is the only reading a series' points afford, and isn't the range's own, which rangeTotal
+// has where the server sent one. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
   // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
