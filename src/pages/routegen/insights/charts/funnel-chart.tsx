@@ -23,8 +23,8 @@ export interface FunnelSeriesData {
 
 // ── Single funnel ───────────────────────────────────────────────────────────
 
-// Step names repeat whenever a funnel revisits an event (page_view → signup →
-// page_view). The vendored chart keys its segments by label, so make them unique.
+// Step names repeat whenever a funnel revisits an event, as in page_view, signup and page_view again. The vendored
+// chart keys its segments by label, so make them unique.
 const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
   const seen = new Map<string, number>()
   return steps.map(step => {
@@ -161,7 +161,7 @@ export const FunnelChart = ({
   const [first, ...rest] = series
   if (!first || first.steps.length === 0) return null
 
-  // Single series → per-step palette; a breakdown → per-series color so series identity wins.
+  // One series has a colour for each step. With a breakdown each series has its own, to tell them apart.
   const useStepColors = colorByStep ?? rest.length === 0
 
   if (rest.length === 0) {

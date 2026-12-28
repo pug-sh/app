@@ -38,9 +38,10 @@ describe('groupsDiffer', () => {
     expect(groupsDiffer([group(4, 4), group(50, 1000)])).toEqual(['chance', 'chance'])
   })
 
+  // A chance of 0.024, against a line of 0.025 for two groups. It would be 0.017 with the rest as a third.
   it('counts the rest among the others, without a word for it', () => {
-    expect(groupsDiffer([group(17, 100), group(30, 100)])).toEqual(['chance', 'chance'])
-    expect(groupsDiffer([group(17, 100), group(30, 100), group(270, 900, true)])).toEqual(['real', 'chance', undefined])
+    expect(groupsDiffer([group(19, 100), group(30, 100)])).toEqual(['chance', 'chance'])
+    expect(groupsDiffer([group(19, 100), group(30, 100), group(270, 900, true)])).toEqual(['real', 'chance', undefined])
   })
 
   it('says nothing where there is nothing to compare', () => {

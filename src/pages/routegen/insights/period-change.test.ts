@@ -9,7 +9,7 @@ import {
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor } from '@/lib/event-colors'
-import { nextZoneBucket } from '@/lib/timezone'
+import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { parseFormula } from './formula'
 import type { TrendsDraw } from './formula-series'
 import { compareWithPrior } from './period-change'
@@ -43,10 +43,10 @@ const ratio = (): TrendsDraw => {
 
 type Window = { from: string; to: string; rows: number[][] }
 
-// Each row's values from the window's first bucket on. The answer has no point for one without a value.
+// Each row's values from the bucket on that the window starts in. The answer has no point for one without a value.
 const seriesOf = ({ from, rows }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
   rows.map((values, eventIndex) => {
-    let time = new Date(from)
+    let time = floorToZoneBucket(new Date(from), granularity, timeZone)
     const points = values.flatMap(value => {
       const point = create(DataPointSchema, { time: timestampFromDate(time), value })
       time = nextZoneBucket(time, granularity, timeZone) ?? time
@@ -90,6 +90,12 @@ it("compares whole days alone: not today's, nor the one more that the earlier pe
   expect(changeOf(now, { ...before, rows: [[900, ...days(7, 80)]] })).toEqual({ percent: 25 })
 })
 
+it('leaves out a first day that had begun before the range', () => {
+  const now = { from: '2026-12-20T18:00:00Z', to: '2026-12-28T00:00:00Z', rows: [[25, ...days(7, 100)]] }
+  const before = { from: '2026-12-13T12:00:00Z', to: now.from, rows: [[50, ...days(6, 100), 75]] }
+  expect(changeOf(now, before)).toEqual({ percent: 0 })
+})
+
 it('says what a change is worth from two weeks on', () => {
   const from = { now: '2026-12-14T00:00:00Z', before: '2026-11-30T00:00:00Z' }
   const now = { from: from.now, to: NOW, rows: [[...wavy(14, 70), 3]] }
@@ -103,6 +109,12 @@ it('says what a change is worth from two weeks on', () => {
   expect(changeOf(shorter, { ...before, from: '2026-12-01T00:00:00Z', rows: [wavy(13, 100)] })).toEqual({
     percent: expect.closeTo(-30, 0),
   })
+})
+
+it('has no word for a change that prints as 0.0%', () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: '2026-12-28T00:00:00Z', rows: [wavy(14, 10_003)] }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 10_000)] }
+  expect(changeOf(now, before)).toEqual({ percent: 0 })
 })
 
 it('has no word for hours, weeks and months', () => {
