@@ -66,9 +66,11 @@ const patchVendoredCharts = (): Plugin => ({
   name: 'patch-vendored-charts',
   enforce: 'pre',
   transform(code, id) {
-    const [, file] = id.split('?')[0].split('/components/charts/')
+    const [path, query] = id.split('?')
+    const [, file] = path.split('/components/charts/')
     const patches = CHART_PATCHES[file]
-    if (!patches) return
+    // Vite has already serialized the source for raw imports.
+    if (!patches || new URLSearchParams(query).has('raw')) return
     const patched = patches.reduce((source, [from, to]) => {
       if (!source.includes(from)) throw new Error(`${file} changed upstream; re-check: ${from}`)
       return source.replace(from, to)
