@@ -381,14 +381,13 @@ html:has([data-slot="shared-dashboard"]) {
 
   /* Firefox knows how wide its containers are only when it lays a page out again, which it does for a page wider than
      the paper. So each one is, by half a percent (0.1% is too little). Without this, what a container query shows is
-     missing, and a page scaled as below falls apart. Only a print from Firefox's own dialog tells, so no test does. */
+     missing. Only a print from Firefox's own dialog tells any of what follows, so no test does. */
   @supports (-moz-appearance: none) {
     body {
       width: 100.5%;
     }
 
-    /* A dashboard's tiles are moved to their places. Those that land on a later page would lie under its ground, or be
-       cut off by a box around them. */
+    /* What of a dashboard lands on a later page would lie under its ground, or be cut off by a box around it. */
     .react-grid-layout {
       z-index: 1;
     }
@@ -409,6 +408,15 @@ html:has([data-slot="shared-dashboard"]) {
   [data-fits-paper] {
     --paper-width: 100cqw;
     zoom: min(1, tan(atan2(var(--paper-width), var(--needed-width))));
+  }
+
+  /* In Firefox 100cqw grows a little with every layout, and after a zoom that still changes with the last one, the
+     letters that charts draw are missing. 100vw stays the same, but it is the paper less the dialog's usual margins,
+     which a page doesn't have (@page above). So what 100cqw has more is added, in whole quarter inches. */
+  @supports (-moz-appearance: none) {
+    [data-fits-paper] {
+      --paper-width: calc(100vw + round(down, 100cqw - 100vw, 24px));
+    }
   }
 
   /* The line that says a table's columns are missing: as high as it needs where the table is wider than its box, and
