@@ -500,13 +500,14 @@ describe('pointing at a value', () => {
     expect(await lines()).toEqual(['All days · +1', ...values, FROM])
   })
 
-  // Worked out from their number, the share of 7 people in 7 is 99.99999999999999%.
-  it('has no likely range for everybody at the start, in total either', async () => {
-    const everybody = answer(total(7, [7, 7]), [day('2026-12-22', 7, [7, 7])], { currencyCodes: [] })
-    draw(everybody, { spec: asked([], { aggregation: UNIQUE_USERS }, RetentionMeasure.TOTAL) })
-    const share = ['Number of people: 7', 'Share of people: 100.0%']
-    expect(await linesAt(1, 0, 'Tue, Dec 22 · Start')).toEqual([...share, 'From 7 people'])
-    expect(await linesAt(1, 1, 'Tue, Dec 22 · +1')).toEqual([...share, 'likely 64.6–100.0%', 'From 7 people'])
+  // Worked out from their number, the share of 57 people in 57 is 100.00000000000001%.
+  it('has no likely range at the start of the same event twice, in total either', async () => {
+    const everybody = answer(total(57, [57, 57]), [day('2026-12-22', 57, [57, 57])], { currencyCodes: [] })
+    const again = { event: { kind: 'signup' }, aggregation: UNIQUE_USERS }
+    draw(everybody, { spec: asked([], again, RetentionMeasure.TOTAL) })
+    const share = ['Number of people: 57', 'Share of people: 100.0%']
+    expect(await linesAt(1, 0, 'Tue, Dec 22 · Start')).toEqual([...share, 'From 57 people'])
+    expect(await linesAt(1, 1, 'Tue, Dec 22 · +1')).toEqual([...share, 'likely 93.7–100.0%', 'From 57 people'])
   })
 
   it('says until when a week goes, whose row has its first day alone', async () => {
@@ -805,18 +806,20 @@ describe('who came back by 24-hour days', () => {
     ])
   })
 
-  // Where people come back to the event they start with, that is always everybody.
-  it('has no likely range at the start where everybody is back', async () => {
-    const { unmount } = drawExample(ROLLING_DAYS)
-    expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toContain('likely 9.5–90.5%')
-    unmount()
+  // Everybody can also be back to another event by chance, and the next ones may not be.
+  it('has a likely range at the start, but for that of one event alone', async () => {
     const { overall, series } = ROLLING_DAYS.answer
     const values = [100, 100]
     const cohorts = [{ ...series[0].cohorts[0], values }]
-    drawExample(ROLLING_DAYS, { overall: { ...overall, values }, series: [{ ...series[0], cohorts }] })
+    const everybody = { overall: { ...overall, values }, series: [{ ...series[0], cohorts }] }
     const people = ['Number of people: 2', 'From 2 people']
+    const measured = ['Came back: 100.0%', 'likely 34.2–100.0%', ...people]
+    const { unmount } = drawExample(ROLLING_DAYS, everybody)
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toEqual(measured)
+    unmount()
+    drawExample(ROLLING_DAYS, everybody, {}, { events: [ROLLING_DAYS.spec.events[1]] })
     expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toEqual(['Came back: 100.0%', ...people])
-    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(['Came back: 100.0%', 'likely 34.2–100.0%', ...people])
+    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(measured)
   })
 
   // Or two people of two would leave every other row pale.
@@ -865,8 +868,9 @@ describe('ranges of days', () => {
     ])
   })
 
-  it('have a likely range where everybody is back, but for one from the first day on', async () => {
+  it('have a likely range where everybody is back, but for one that has the start of the same event', async () => {
     const values = [100, 100]
+    const events = [DAY_RANGES.spec.events[1]]
     const cohorts = [{ ...series[0].cohorts[0], values }]
     const retentionDayRanges = [
       { firstDay: 0, lastDay: 3 },
@@ -874,10 +878,10 @@ describe('ranges of days', () => {
     ]
     const everybody = { overall: { ...overall, values }, series: [{ ...series[0], cohorts }] }
     const people = ['Number of people: 4', 'From 4 people']
-    const { unmount } = drawExample(DAY_RANGES, everybody, {}, { retentionDayRanges })
+    const { unmount } = drawExample(DAY_RANGES, everybody, {}, { retentionDayRanges, events })
     expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 0–3')).toEqual(['Came back: 100.0%', ...people])
     unmount()
-    drawExample(DAY_RANGES, everybody)
+    drawExample(DAY_RANGES, everybody, {}, { events })
     expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 1–3')).toEqual(['Came back: 100.0%', 'likely 51.0–100.0%', ...people])
   })
 

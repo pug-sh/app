@@ -48,7 +48,7 @@ import { CountryMap } from './country-map'
 import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
+import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -645,6 +645,7 @@ export const InsightsContent = memo(function InsightsContent({
             buckets={buckets}
             granularity={granularity}
             timeZone={timeZone}
+            startIsReturn={startIsReturn(resultSpec)}
             compact={compact}
           />
           {renderTruncationNotice(retentionSeriesList.length)}
@@ -660,6 +661,7 @@ export const InsightsContent = memo(function InsightsContent({
         buckets={buckets}
         granularity={granularity}
         timeZone={timeZone}
+        startIsReturn={startIsReturn(resultSpec)}
         compact={compact}
       />
     )

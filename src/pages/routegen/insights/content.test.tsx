@@ -8,6 +8,8 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
   RetentionCohortSchema,
   RetentionSeriesSchema,
   TopKQuery_Dimension,
@@ -556,6 +558,42 @@ describe('InsightsContent line for a retention that is cut on paper', () => {
       />,
     )
     expect(screen.getByText(/^Not every column fits/).textContent).toBe(line)
+  })
+})
+
+describe('InsightsContent likely range of who came back', () => {
+  const start = '2026-11-11T00:00:00Z'
+  const points = [{ time: timestampFromDate(new Date(start)), value: 100 }]
+  const cohort = create(RetentionCohortSchema, { cohort: start, cohortSize: 4, points })
+
+  it.each([
+    ['one table', []],
+    ['a table for each value of a split', ['$browser']],
+  ])('is at the start too in %s, but not where that is a return itself', (_, breakdowns) => {
+    const titleOf = (...kinds: string[]) => {
+      const events = kinds.map(kind => ({ event: { kind } }))
+      const { container, unmount } = render(
+        <InsightsContent
+          {...base}
+          isTrends={false}
+          isRetention
+          resultCase="retention"
+          resultSpec={create(InsightQuerySpecSchema, { insightType: InsightType.RETENTION, events })}
+          granularity={Granularity.DAY}
+          timeZone="UTC"
+          breakdowns={breakdowns}
+          retentionLabels={['Chrome']}
+          retentionSeriesList={[create(RetentionSeriesSchema, { cohorts: [cohort] })]}
+          retentionCohorts={[cohort]}
+          chartData={[]}
+        />,
+      )
+      const title = container.querySelector('tbody [title]')?.getAttribute('title')
+      unmount()
+      return title
+    }
+    expect(titleOf('signup', 'visit')).toBe('Nov 11, 2026 · Nov 11 · 100.0% · likely 51.0–100.0%')
+    expect(titleOf('visit')).toBe('Nov 11, 2026 · Nov 11 · 100.0%')
   })
 })
 

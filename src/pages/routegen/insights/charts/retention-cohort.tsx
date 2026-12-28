@@ -45,10 +45,10 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
 
 type DrawnRow = { label: string; size: number; cells: ReturnType<typeof cohortShares> }
 
-const cellTitle = ({ label, size, cells }: DrawnRow, column: number) => {
+const cellTitle = ({ label, size, cells }: DrawnRow, column: number, startIsReturn: boolean) => {
   const cell = cells[column]
   if (!cell) return t`${label} · N/A`
-  const likely = likelyShare(cell.share, size, column === 0)
+  const likely = likelyShare(cell.share, size, startIsReturn && column === 0)
   return [label, cell.name, formatShare(cell.share), likely].filter(Boolean).join(' · ')
 }
 
@@ -60,6 +60,7 @@ export const RetentionCohort = ({
   buckets,
   granularity,
   timeZone,
+  startIsReturn,
   compact = false,
   held = false,
   top = topShare(cohorts),
@@ -68,6 +69,8 @@ export const RetentionCohort = ({
   buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
+  // Whether everybody is back at the start, whoever they are.
+  startIsReturn: boolean
   // In a tile, which has no CSV to download.
   compact?: boolean
   // Leaves the rows out until the page has scrolled near the table.
@@ -179,7 +182,7 @@ export const RetentionCohort = ({
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
                         style={cell ? shades[shadeOf(cell.share, top)] : EMPTY_CELL_STYLE}
-                        title={cellTitle(row, ci)}
+                        title={cellTitle(row, ci, startIsReturn)}
                       >
                         {cell ? shareInCell(cell.share) : '–'}
                       </div>

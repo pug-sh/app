@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { likelyRange, likelyText } from './likely-range'
+import { likelyRange, likelyShare, likelyText } from './likely-range'
 
 // Found by trying every true rate, and keeping those no more than 1.96 of their own standard errors from the measured one.
 it.each([
@@ -35,6 +35,11 @@ it.each([
 it('is written to a tenth', () => {
   expect(likelyText(50, 100)).toBe('likely 40.4–59.6%')
   expect(likelyText(300_000, 1_000_000)).toBe('likely 29.9–30.1%')
+})
+
+it('is there for a share of 100% too, but not where that is certain', () => {
+  expect(likelyShare(100, 4, false)).toBe('likely 51.0–100.0%')
+  expect(likelyShare(100, 4, true)).toBeUndefined()
 })
 
 it('says nothing where both ends read the same, as they do with millions of people', () => {

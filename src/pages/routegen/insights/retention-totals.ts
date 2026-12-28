@@ -1,7 +1,8 @@
+import { equals } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   Granularity,
   type InsightQuerySpec,
@@ -33,6 +34,17 @@ export const hasValues = (spec: Asked | undefined) => {
   if (spec?.insightType !== InsightType.RETENTION) return false
   if (spec.retentionRollingDays || spec.retentionDayRanges?.length) return true
   return !!spec.retentionMeasure && spec.retentionMeasure !== CAME_BACK
+}
+
+/**
+ * Whether the event that people start with is a return itself, so that at the start everybody is back. The server looks
+ * for the second event from the first one on, that one included, and puts an "and" between the filters of an event.
+ */
+export const startIsReturn = (spec: InsightQuerySpec | undefined) => {
+  const [first, second = first] = spec?.events.map(({ event }) => event) ?? []
+  if (!first || !second) return false
+  if (second.kind && second.kind !== first.kind) return false
+  return second.filters.every(filter => first.filters.some(other => equals(PropertyFilterSchema, filter, other)))
 }
 
 /** Whether a server from before there were values answered. It says who came back in each bucket instead. */

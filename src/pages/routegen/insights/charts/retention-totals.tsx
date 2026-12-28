@@ -32,6 +32,7 @@ import {
   shadeOf,
   shadeTop,
   shareTop,
+  startIsReturn,
   totalsColumns,
   totalsFall,
   totalsMeasure,
@@ -551,8 +552,9 @@ export const RetentionTotals = ({
     let lines = [valueText(value, inTotal), valueText(other, !inTotal)]
     if (ofSpend) lines = dividedLines(value, row.spends?.[n] ?? row.spend)
     if (did === 0) lines = []
+    const certain = atStart(n) && startIsReturn(spec)
     // Of a share of people alone, and under it: in total that is the second line.
-    const likely = measure === UNIQUE_USERS ? likelyShare(inTotal ? other : value, counted, atStart(n)) : undefined
+    const likely = measure === UNIQUE_USERS ? likelyShare(inTotal ? other : value, counted, certain) : undefined
     const shareAt = inTotal ? 1 : 0
     return (
       <div className="space-y-0.5">
