@@ -1803,6 +1803,14 @@ msgstr "之前7天"
 msgid "7 days before it"
 msgstr "激增前7天"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "95th percentile"
+msgstr "第95百分位数"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "95th-percentile time (s)"
+msgstr "第95百分位用时（秒）"
+
 #: src/components/event-cards/heroes.ts
 msgid "a {words}"
 msgstr "{words}"
@@ -2502,6 +2510,7 @@ msgid "Applies in light mode, in projects without a default"
 msgstr "适用于没有默认主题的项目，在浅色模式下生效"
 
 #: src/components/event-filters/value-editors.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Apply"
 msgstr "应用"
 
@@ -2622,6 +2631,7 @@ msgstr "自动化流量"
 msgid "avatar {hex} is {has} under black line art"
 msgstr "头像颜色 {hex} 与黑色线条的对比度为{has}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Average"
 msgstr "平均值"
@@ -2641,6 +2651,10 @@ msgstr "{property} 的平均值：{label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Average of <0>{property}</0>"
 msgstr "<0>{property}</0> 的平均值"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Average time (s)"
+msgstr "平均用时（秒）"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Average without extremes"
@@ -3497,6 +3511,11 @@ msgstr "按顺序完成各步骤的转化情况。"
 msgid "Conversion trend"
 msgstr "转化趋势"
 
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Conversion window"
+msgstr "转化窗口"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversions"
 msgstr "转化数"
@@ -3966,6 +3985,10 @@ msgstr "自定义图表"
 msgid "Custom traits"
 msgstr "自定义属性"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Custom window"
+msgstr "自定义窗口"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Daily active users"
 msgstr "日活跃用户"
@@ -4090,6 +4113,10 @@ msgstr "天数区间需要每天、每周或每月一行"
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Day-7 retention"
 msgstr "第7天留存"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Days"
+msgstr "天"
 
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Days {firstDay}–{lastDay}"
@@ -4380,6 +4407,7 @@ msgid "Duplicating the dashboard"
 msgstr "正在创建看板副本…"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 msgid "Duration"
@@ -5410,6 +5438,10 @@ msgstr "全宽"
 msgid "Full changelog"
 msgstr "完整更新日志"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Full date range"
+msgstr "整个日期范围"
+
 #: src/pages/routegen/dashboards/grid.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
@@ -5591,6 +5623,7 @@ msgid "hours"
 msgstr "小时"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Hours"
 msgstr "小时"
 
@@ -6493,6 +6526,7 @@ msgstr "指标"
 msgid "median"
 msgstr "中位数"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
 msgstr "中位数"
@@ -6500,6 +6534,10 @@ msgstr "中位数"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Median of {property}: {label}"
 msgstr "{property} 的中位数：{label}"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Median time (s)"
+msgstr "用时中位数（秒）"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
@@ -6550,6 +6588,7 @@ msgid "Min of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最小值"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Minutes"
 msgstr "分钟"
 
@@ -6925,6 +6964,10 @@ msgstr "没有修改"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "no clear trend"
 msgstr "无明显趋势"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "No conversions"
+msgstr "无转化"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7467,6 +7510,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "这样做的人中有{did}回来了，类似的人中有{others}。"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
@@ -7493,6 +7537,7 @@ msgid "Omit {others}"
 msgstr "省略{others}"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "On"
 msgstr "开"
 
@@ -9101,6 +9146,7 @@ msgid "sec"
 msgstr "秒"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Seconds"
 msgstr "秒"
 
@@ -9966,6 +10012,7 @@ msgstr "新组织为空，由你担任管理员。可在侧边栏中切换组织
 msgid "Status code"
 msgstr "状态码"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Step"
 msgstr "步骤"
@@ -9977,6 +10024,11 @@ msgstr "第{number}步"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "第{step}步已完成"
+
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Step timing"
+msgstr "各步骤用时"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "steps"
@@ -10972,9 +11024,17 @@ msgstr "时间"
 msgid "Time"
 msgstr "时间"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Time from previous step"
+msgstr "与上一步的时间间隔"
+
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "时间范围过长，不适用于此粒度"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Time unit"
+msgstr "时间单位"
 
 #: src/components/event-cards/sections.ts
 msgid "Time zone"

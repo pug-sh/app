@@ -33,7 +33,6 @@ export const opened = (search: string) => {
       entries: eventFilters,
       includeBots,
       breakdownLimit: 0,
-      conversionWindow: undefined,
       savedGroups: undefined,
     }),
   }

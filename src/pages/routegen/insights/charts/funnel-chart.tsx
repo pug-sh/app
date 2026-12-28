@@ -3,21 +3,25 @@ import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
+import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { durationSeconds } from '../funnel-options'
 import { isOthersBreakdown, stepRates } from '../helpers'
 import { likelyText } from '../likely-range'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
+import { formatValue } from '../value-format'
 
 export interface FunnelSeriesData {
   label: string
   // The values of the split it is for.
   breakdown?: Record<string, string>
-  steps: ReadonlyArray<{ readonly name: string; readonly count: number }>
+  steps: ReadonlyArray<{ readonly name: string; readonly count: number; readonly timing?: StepTiming }>
   color: string
 }
 
@@ -45,6 +49,65 @@ const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: st
   </>
 )
 
+const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
+  const labels = uniqueStepLabels(steps)
+  return (
+    <div className="mt-3 shrink-0 overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <caption className="pb-2 text-left font-medium">
+          <Trans>Time from previous step</Trans>
+        </caption>
+        <thead className="text-muted-foreground">
+          <tr>
+            <th scope="col" className="py-1 pr-2 font-medium">
+              <Trans>Step</Trans>
+            </th>
+            <th scope="col" className="px-2 py-1 text-right font-medium">
+              <Trans>Average</Trans>
+            </th>
+            <th scope="col" className="px-2 py-1 text-right font-medium">
+              <Trans>Median</Trans>
+            </th>
+            <th scope="col" className="py-1 pl-2 text-right font-medium">
+              <Trans>95th percentile</Trans>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {steps.slice(1).map(({ count, timing }, index) => (
+            <tr key={labels[index + 1]} className="border-t border-border/50">
+              <th
+                scope="row"
+                translate="no"
+                className="max-w-40 truncate py-1.5 pr-2 font-normal"
+                title={labels[index + 1]}
+              >
+                {labels[index + 1]}
+              </th>
+              {count > 0 ? (
+                [timing?.avg, timing?.median, timing?.p95].map((duration, column) => {
+                  const seconds = durationSeconds(duration)
+                  return (
+                    <td key={column} className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">
+                      {seconds === undefined
+                        ? '–'
+                        : formatValue(seconds, { kind: VisualizationOptions_YAxisFormat.DURATION_SECONDS }, 'full')}
+                    </td>
+                  )
+                })
+              ) : (
+                <td colSpan={3} className="py-1.5 pl-2 text-right text-muted-foreground">
+                  <Trans>No conversions</Trans>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 // Wraps the vendored funnel (src/components/charts); never edit that directory.
 // It renders values, percentage and step name inline; the drop-off tooltip and
 // the step palette are ours to inject through props.
@@ -53,11 +116,13 @@ const SingleFunnel = ({
   color,
   colorByStep,
   compact = false,
+  showsTiming,
 }: {
   steps: FunnelSeriesData['steps']
   color: string
   colorByStep: boolean
   compact?: boolean
+  showsTiming: boolean
 }) => {
   const [hovered, setHovered] = useState<number | null>(null)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -92,7 +157,10 @@ const SingleFunnel = ({
 
   return (
     // Its steps are placed in pixels.
-    <div className={cn('relative', compact && 'h-full min-h-0')} data-keeps-width>
+    <div
+      className={cn('relative', compact && (showsTiming ? 'h-2/3 min-h-28 shrink-0' : 'h-full min-h-0'))}
+      data-keeps-width
+    >
       <div translate="no" className="contents">
         <VendoredFunnel
           className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
@@ -165,9 +233,23 @@ export const FunnelChart = ({
   const useStepColors = colorByStep ?? rest.length === 0
 
   if (rest.length === 0) {
+    const showsTiming = first.steps.slice(1).some(({ timing }) => timing)
     return (
-      <div className={cn(compact ? 'flex h-full min-h-0 flex-col' : 'mt-4 p-4', className)}>
-        <SingleFunnel colorByStep={useStepColors} color={first.color} compact={compact} steps={first.steps} />
+      <div
+        className={cn(
+          compact ? 'flex h-full min-h-0 w-full flex-col' : 'mt-4 p-4',
+          compact && showsTiming && 'overflow-auto',
+          className,
+        )}
+      >
+        <SingleFunnel
+          colorByStep={useStepColors}
+          color={first.color}
+          compact={compact}
+          steps={first.steps}
+          showsTiming={showsTiming}
+        />
+        {showsTiming && <FunnelTiming steps={first.steps} />}
       </div>
     )
   }
@@ -184,7 +266,8 @@ export const FunnelChart = ({
               {s.label}
             </span>
           </div>
-          <SingleFunnel colorByStep={useStepColors} color={s.color} steps={s.steps} />
+          <SingleFunnel colorByStep={useStepColors} color={s.color} steps={s.steps} showsTiming={false} />
+          {s.steps.slice(1).some(({ timing }) => timing) && <FunnelTiming steps={s.steps} />}
         </div>
       ))}
     </div>

@@ -1803,6 +1803,14 @@ msgstr "7 дней до"
 msgid "7 days before it"
 msgstr "7 дней до всплеска"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "95th percentile"
+msgstr "95-й процентиль"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "95th-percentile time (s)"
+msgstr "95-й процентиль времени (с)"
+
 #: src/components/event-cards/heroes.ts
 msgid "a {words}"
 msgstr "{words}"
@@ -2502,6 +2510,7 @@ msgid "Applies in light mode, in projects without a default"
 msgstr "Действует в светлом режиме в проектах без темы по умолчанию"
 
 #: src/components/event-filters/value-editors.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Apply"
 msgstr "Применить"
 
@@ -2622,6 +2631,7 @@ msgstr "Автоматический трафик"
 msgid "avatar {hex} is {has} under black line art"
 msgstr "аватар {hex} под чёрным рисунком: {has}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Average"
 msgstr "Среднее"
@@ -2641,6 +2651,10 @@ msgstr "Среднее по свойству {property}: {label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Average of <0>{property}</0>"
 msgstr "Среднее: <0>{property}</0>"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Average time (s)"
+msgstr "Среднее время (с)"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Average without extremes"
@@ -3497,6 +3511,11 @@ msgstr "Конверсия по шагам, идущим друг за друг�
 msgid "Conversion trend"
 msgstr "Динамика конверсий"
 
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Conversion window"
+msgstr "Период конверсии"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversions"
 msgstr "Конверсии"
@@ -3966,6 +3985,10 @@ msgstr "Свой график"
 msgid "Custom traits"
 msgstr "Пользовательские свойства"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Custom window"
+msgstr "Другой период"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Daily active users"
 msgstr "Активные пользователи за день"
@@ -4090,6 +4113,10 @@ msgstr "Для интервалов дней нужна строка на каж
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Day-7 retention"
 msgstr "Удержание 7-го дня"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Days"
+msgstr "Дни"
 
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Days {firstDay}–{lastDay}"
@@ -4380,6 +4407,7 @@ msgid "Duplicating the dashboard"
 msgstr "Создаём копию дашборда…"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 msgid "Duration"
@@ -5410,6 +5438,10 @@ msgstr "Вся"
 msgid "Full changelog"
 msgstr "Все изменения"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Full date range"
+msgstr "Весь период"
+
 #: src/pages/routegen/dashboards/grid.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
@@ -5591,6 +5623,7 @@ msgid "hours"
 msgstr "ч"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Hours"
 msgstr "Часы"
 
@@ -6493,6 +6526,7 @@ msgstr "показатель"
 msgid "median"
 msgstr "медиана"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
 msgstr "Медиана"
@@ -6500,6 +6534,10 @@ msgstr "Медиана"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Median of {property}: {label}"
 msgstr "Медиана по свойству {property}: {label}"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Median time (s)"
+msgstr "Медианное время (с)"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
@@ -6550,6 +6588,7 @@ msgid "Min of <0>{property}</0>"
 msgstr "Мин.: <0>{property}</0>"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Minutes"
 msgstr "Минуты"
 
@@ -6925,6 +6964,10 @@ msgstr "Нет изменений"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "no clear trend"
 msgstr "нет явного тренда"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "No conversions"
+msgstr "Нет конверсий"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7467,6 +7510,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "Из тех, кто это сделал, вернулось {did}, а из похожих на них {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
@@ -7493,6 +7537,7 @@ msgid "Omit {others}"
 msgstr "Скрыть {others}"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "On"
 msgstr "Вкл."
 
@@ -9101,6 +9146,7 @@ msgid "sec"
 msgstr "с"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Seconds"
 msgstr "Секунды"
 
@@ -9966,6 +10012,7 @@ msgstr "Сначала она пустая, а вы в ней администр
 msgid "Status code"
 msgstr "Код статуса"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Step"
 msgstr "Шаг"
@@ -9977,6 +10024,11 @@ msgstr "Шаг {number}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "Шаг {step} пройден"
+
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Step timing"
+msgstr "Время по шагам"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "steps"
@@ -10972,9 +11024,17 @@ msgstr "период"
 msgid "Time"
 msgstr "Время"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Time from previous step"
+msgstr "Время с предыдущего шага"
+
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "Период слишком длинный для этой детализации"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Time unit"
+msgstr "Единица времени"
 
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
