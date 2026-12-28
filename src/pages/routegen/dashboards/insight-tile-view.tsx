@@ -43,7 +43,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
-import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
+import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
@@ -257,6 +257,9 @@ export const InsightTileView = ({
     [spec?.events],
   )
 
+  let kpiReason = kpiBlockedReason(draw, breakdowns.length > 0)
+  if (drawing.lacksTotals) kpiReason = t`This server doesn't support this kind of chart yet`
+
   // What a number of sessions is where the server is too old to send the whole range's own.
   const averagesBuckets =
     !!spec?.session && !emptyReadsAsZero(spec) && trendSeries.some(series => rangeTotal(series) === undefined)
@@ -268,11 +271,7 @@ export const InsightTileView = ({
     return (
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
-          <div className="flex h-full flex-col items-start justify-center">
-            <p className="line-clamp-4 text-sm text-muted-foreground" title={limitReason}>
-              {limitReason}
-            </p>
-          </div>
+          <KpiReason reason={limitReason} />
         ) : error ? (
           <div className="flex h-full flex-col items-start justify-center gap-2">
             <p className="line-clamp-2 text-sm font-medium">{error}</p>
@@ -284,6 +283,8 @@ export const InsightTileView = ({
           </div>
         ) : spec && specHasNoSubject(spec) ? (
           <KpiAwaitingEvent />
+        ) : kpiReason ? (
+          <KpiReason reason={kpiReason} />
         ) : (
           <KpiTile
             tile={tile}
@@ -331,6 +332,7 @@ export const InsightTileView = ({
         seriesParts={drawing.parts}
         seriesAggregations={drawing.aggregations}
         seriesTotals={drawing.totals}
+        lacksTotals={drawing.lacksTotals}
         recorded={drawing.recorded}
         viewMode={effectiveViewMode}
         granularity={granularity}

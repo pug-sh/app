@@ -18,7 +18,7 @@ const trendsOn = (aggregation: AggregationType) => affects({ entries: [createEnt
 
 describe('cookielessAffectsQuery', () => {
   // The two halves of the backend's excludeCookielessForAgg, which is what the toggle has to
-  // agree with. Counting events is never affected — a consent-rejector's pageview is a pageview.
+  // agree with. Counting events is never affected: a consent-rejector's pageview is a pageview.
   it('is true for the trends measures that count or divide by people', () => {
     expect(trendsOn(AggregationType.UNIQUE_USERS)).toBe(true)
     expect(trendsOn(AggregationType.PER_USER_AVG)).toBe(true)
@@ -30,6 +30,11 @@ describe('cookielessAffectsQuery', () => {
     expect(trendsOn(AggregationType.AVG)).toBe(false)
     expect(trendsOn(AggregationType.MIN)).toBe(false)
     expect(trendsOn(AggregationType.MAX)).toBe(false)
+    expect(trendsOn(AggregationType.PERCENTILE)).toBe(false)
+    expect(trendsOn(AggregationType.TRIMMED_AVG)).toBe(false)
+    expect(trendsOn(AggregationType.MODE)).toBe(false)
+    expect(trendsOn(AggregationType.DISTINCT)).toBe(false)
+    expect(trendsOn(AggregationType.STDDEV)).toBe(false)
   })
 
   // An event row carries no aggregation until one is picked; the query then runs as TOTAL.
@@ -55,8 +60,8 @@ describe('cookielessAffectsQuery', () => {
     }
   })
 
-  // Top-K is the one type that consults both predicates: the metric, and — since ranking users
-  // ranks people themselves — the dimension.
+  // Top-K is the one type that consults both predicates: the metric, and the dimension too, since ranking users ranks
+  // people themselves.
   it('is true for a top-K over users on a measure that counts events', () => {
     const topK = { ...DEFAULT_TOP_K, dimension: TopKQuery_Dimension.USER, metric: AggregationType.TOTAL }
     expect(affects({ insightType: InsightType.TOP_K, topK })).toBe(true)

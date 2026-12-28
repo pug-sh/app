@@ -38,6 +38,43 @@ describe('PieChart', () => {
     expect(slices.map(slice => slice.value)).toEqual([30, 0.25])
   })
 
+  describe('of a measure that only the server can total', () => {
+    const { PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
+    const drawn = (aggregation: AggregationType, totals: number[]) => {
+      const names = totals.map((_, index) => `split ${index}`)
+      const aggregations = names.map(() => aggregation)
+      return render(
+        <PieChart data={data} seriesNames={names} seriesColors={COLORS} aggregations={aggregations} totals={totals} />,
+      )
+    }
+
+    it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])('has no total or shares of one for %s', aggregation => {
+      drawn(aggregation, [30, 12])
+      expect(screen.queryByText('total')).toBeNull()
+      expect(screen.queryByText('42')).toBeNull()
+      expect(screen.queryByText(/%/)).toBeNull()
+      expect(screen.getByText('30')).toBeTruthy()
+      expect(screen.getByRole('img', { name: 'split 0: 30' })).toBeTruthy()
+
+      fireEvent.mouseEnter(screen.getByRole('img', { name: 'split 1: 12' }))
+      expect(screen.getAllByText('split 1')).toHaveLength(2)
+      expect(screen.getAllByText('12')).toHaveLength(2)
+    })
+
+    it('has none where a split of 0 leaves only one slice', () => {
+      drawn(STDDEV, [30, 0])
+      expect(screen.queryByText('total')).toBeNull()
+      expect(screen.queryByText(/%/)).toBeNull()
+      expect(screen.getAllByRole('img').map(slice => slice.getAttribute('aria-label'))).toEqual(['split 0: 30'])
+    })
+
+    it('has a total where it is of one series', () => {
+      drawn(PERCENTILE, [30])
+      expect(screen.getByText('total')).toBeTruthy()
+      expect(screen.getByRole('img', { name: 'split 0: 30 (100.0%)' })).toBeTruthy()
+    })
+  })
+
   it('leaves a day without a value out of an average', () => {
     const days = [40, Number.NaN, 10].map((value, day) => ({
       date: new Date(Date.UTC(2026, 6, day + 1)),

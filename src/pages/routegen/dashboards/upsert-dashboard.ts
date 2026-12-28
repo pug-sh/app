@@ -100,7 +100,7 @@ export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const incomplete = tileMissingAggregationProperty(draft) ?? tileLacking(draft, 'property')
   if (incomplete) {
     const name = nameOf(incomplete)
-    return { tile: incomplete, error: t`Select a numeric property for the aggregation in ${name}` }
+    return { tile: incomplete, error: t`Select a property for the aggregation in ${name}` }
   }
   const broken = tileWithInvalidFormula(draft)
   if (broken) {

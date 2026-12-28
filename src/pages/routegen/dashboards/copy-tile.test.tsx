@@ -144,7 +144,7 @@ it('says what a tile the server would refuse needs, and lists nothing', async ()
   const error = vi.spyOn(toast, 'error').mockReturnValue(1)
   await openMenu({ shown: tile(AggregationType.SUM) })
   fireEvent.click(copyItem() as HTMLElement)
-  expect(error).toHaveBeenCalledWith('Select a numeric property for the aggregation in Visitors')
+  expect(error).toHaveBeenCalledWith('Select a property for the aggregation in Visitors')
   expect(rpc.list).not.toHaveBeenCalled()
 })
 

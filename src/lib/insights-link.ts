@@ -246,8 +246,10 @@ const measuredRow = (spec: InsightQuerySpec) => {
   const rest = rows.filter(({ aggregation }) => aggregation !== AggregationType.UNIQUE_USERS)
   const [row, ...others] = rest.length > 0 ? rest : rows
   const isShared = others.every(
-    ({ aggregation, aggregationProperty }) =>
-      aggregation === row.aggregation && aggregationProperty === row.aggregationProperty,
+    ({ aggregation, aggregationProperty, percentile }) =>
+      aggregation === row.aggregation &&
+      aggregationProperty === row.aggregationProperty &&
+      percentile === row.percentile,
   )
   return isShared ? row : undefined
 }
@@ -270,7 +272,12 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   const row = measuredRow(spec)
   const { metric, metricProperty } = topK ??
     map ?? { metric: row?.aggregation, metricProperty: row?.aggregationProperty }
-  const entry = createEntry(subject.kind, { filters, aggregation: metric, aggregationProperty: metricProperty })
+  const entry = createEntry(subject.kind, {
+    filters,
+    aggregation: metric,
+    aggregationProperty: metricProperty,
+    percentile: row?.percentile,
+  })
   const asked = create(ListRequestSchema, { eventCondition: eventConditionRequest(entry, range) })
   if (limitViolation(ListRequestSchema, asked)) return undefined
 

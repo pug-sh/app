@@ -87,6 +87,7 @@ import {
   INSIGHT_TYPE_VALUES,
   insightTypes,
   isIncompleteNumericAggregation,
+  measureKinds,
   type ViewMode,
   viewDrawsNotes,
   viewModes,
@@ -484,6 +485,7 @@ const Insights = () => {
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
           : {}),
+        ...(isTrends && askedSpec.events.length > 0 ? { measures: measureKinds(askedSpec.events) } : {}),
         ...(askedSpec.retentionMeasure
           ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
           : {}),
@@ -573,7 +575,7 @@ const Insights = () => {
     if (trendSeries.length > 0 || !priorSeries || !fillRange) return trendSeries
     const time = timestampFromDate(fillRange.from)
     return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>
-      create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }] }),
+      create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }], total: 0 }),
     )
   }, [trendSeries, priorSeries, fillRange])
   let resultSeriesCount = 0
@@ -673,7 +675,7 @@ const Insights = () => {
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
-  const isOlder = result.case === 'retention' && isOlderAnswer(result.value, resultSpec)
+  const isOlder = drawing.lacksTotals || (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType,
@@ -687,7 +689,7 @@ const Insights = () => {
   // What is on screen, as a file. None where there is nothing to see, or not yet.
   const drawnCsv = () => {
     if (!resultSpec || resultKey !== queryKey || !asks || loading || error) return undefined
-    if (result.case === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
+    if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
       const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
       return { name: isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv', write }
     }
@@ -784,7 +786,7 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec ? (
+            {tileSpec && !isOlder ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -1044,6 +1046,7 @@ const Insights = () => {
                 seriesParts={drawing.parts}
                 seriesAggregations={seriesAggregations}
                 seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
+                lacksTotals={drawing.lacksTotals}
                 recorded={result.case === 'trends' ? drawing.recorded : undefined}
                 comparison={comparison}
                 comparisonLabel={prior.label}

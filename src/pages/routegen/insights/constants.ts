@@ -2,12 +2,13 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import {
   AggregationType,
+  type EventQuery,
   Granularity,
   InsightType,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
-import { chartEventLimit, formatLimit, limitReason } from '@/lib/query-limits'
+import { chartEventLimit, formatLimit, limitReason, PERCENTILE_RANGE } from '@/lib/query-limits'
 
 const translated = <Value>(options: readonly { label: MessageDescriptor; value: Value }[]) =>
   options.map(({ label, value }) => ({ label: i18n._(label), value }))
@@ -23,17 +24,104 @@ export const granularities = () => translated(GRANULARITIES)
 
 export const GRANULARITY_VALUES = GRANULARITIES.map(x => x.value) as Granularity[]
 
-const AGGREGATIONS = [
-  { label: msg`Total events`, value: AggregationType.TOTAL },
-  { label: msg`Unique users`, value: AggregationType.UNIQUE_USERS },
-  { label: msg`Avg per user`, value: AggregationType.PER_USER_AVG },
-  { label: msg`Sum`, value: AggregationType.SUM },
-  { label: msg`Average`, value: AggregationType.AVG },
-  { label: msg`Min`, value: AggregationType.MIN },
-  { label: msg`Max`, value: AggregationType.MAX },
-] as const
+export const MEDIAN = 50
+const FIRST_PERCENTILE = 90
 
-export const aggregations = () => translated(AGGREGATIONS)
+type Measure = {
+  label: MessageDescriptor
+  aggregation: AggregationType
+  // Which one, for a percentile.
+  percentile?: number
+  // What it is worked out of, for one that isn't a count of events or people.
+  reads?: 'numbers' | 'anything'
+  hint?: MessageDescriptor
+  // Rankings and maps don't have it.
+  trendsOnly?: boolean
+}
+
+// Every measure of an event, in the order that menus list them. An address can hold these and no other.
+const MEASURES: readonly Measure[] = [
+  { label: msg`Total events`, aggregation: AggregationType.TOTAL },
+  { label: msg`Unique users`, aggregation: AggregationType.UNIQUE_USERS },
+  { label: msg`Avg per user`, aggregation: AggregationType.PER_USER_AVG },
+  { label: msg`Sum`, aggregation: AggregationType.SUM, reads: 'numbers' },
+  { label: msg`Average`, aggregation: AggregationType.AVG, reads: 'numbers' },
+  {
+    label: msg`Average without extremes`,
+    aggregation: AggregationType.TRIMMED_AVG,
+    reads: 'numbers',
+    hint: msg`Leaves out the lowest and highest 5%`,
+    trendsOnly: true,
+  },
+  {
+    label: msg`Median`,
+    aggregation: AggregationType.PERCENTILE,
+    percentile: MEDIAN,
+    reads: 'numbers',
+    trendsOnly: true,
+  },
+  {
+    label: msg`Percentile`,
+    aggregation: AggregationType.PERCENTILE,
+    percentile: FIRST_PERCENTILE,
+    reads: 'numbers',
+    trendsOnly: true,
+  },
+  { label: msg`Min`, aggregation: AggregationType.MIN, reads: 'numbers' },
+  { label: msg`Max`, aggregation: AggregationType.MAX, reads: 'numbers' },
+  { label: msg`Most common value`, aggregation: AggregationType.MODE, reads: 'numbers', trendsOnly: true },
+  { label: msg`Different values`, aggregation: AggregationType.DISTINCT, reads: 'anything', trendsOnly: true },
+  {
+    label: msg`Standard deviation`,
+    aggregation: AggregationType.STDDEV,
+    reads: 'numbers',
+    hint: msg`How far values usually are from the average`,
+    trendsOnly: true,
+  },
+]
+
+export const trendMeasures = () =>
+  MEASURES.map(({ label, hint, ...measure }) => ({
+    ...measure,
+    label: i18n._(label),
+    hint: hint && i18n._(hint),
+    group: measure.reads ? t`Of a property` : t`Events and people`,
+  }))
+
+const RANKED = MEASURES.filter(({ trendsOnly }) => !trendsOnly).map(({ label, aggregation: value }) => ({
+  label,
+  value,
+}))
+
+/** What a ranking and a map can go by. */
+export const aggregations = () => translated(RANKED)
+
+export const AGGREGATION_VALUES = RANKED.map(({ value }) => value)
+
+export const TREND_AGGREGATIONS: ReadonlySet<unknown> = new Set(MEASURES.map(({ aggregation }) => aggregation))
+
+/** Those worked out of a property, without which they say nothing. */
+export const PROPERTY_AGGREGATIONS = new Set(
+  MEASURES.filter(({ reads }) => reads).map(({ aggregation }) => aggregation),
+)
+
+export const isPercentile = (value: number | undefined): value is number =>
+  value !== undefined && value >= PERCENTILE_RANGE.min && value <= PERCENTILE_RANGE.max
+
+/** The number that goes with a measure. Only a percentile has one: the server refuses it beside any other. */
+export const percentileOf = (aggregation: AggregationType | undefined, percentile: number | undefined) => {
+  if (aggregation !== AggregationType.PERCENTILE) return undefined
+  return isPercentile(percentile) ? percentile : FIRST_PERCENTILE
+}
+
+/** What a query measures, as a category for our own analytics: never which other percentile, nor of what. */
+export const measureKinds = (events: readonly Pick<EventQuery, 'aggregation' | 'percentile'>[]) => {
+  const kinds = events.map(({ aggregation, percentile }) => {
+    if (aggregation !== AggregationType.PERCENTILE) return AggregationType[aggregation].toLowerCase()
+    return percentile === MEDIAN ? 'median' : 'other_percentile'
+  })
+  return [...new Set(kinds)].sort().join(',')
+}
 
 export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?: RetentionMeasure }
 
@@ -63,20 +151,10 @@ const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor
 
 export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
 
-export const AGGREGATION_VALUES = AGGREGATIONS.map(x => x.value) as AggregationType[]
-
-export const NUMERIC_AGGREGATIONS = new Set([
-  AggregationType.SUM,
-  AggregationType.AVG,
-  AggregationType.MIN,
-  AggregationType.MAX,
-])
-
-// A numeric aggregation (Sum/Avg/Min/Max) needs a property to resolve against;
-// it's "incomplete" until one is chosen. Shared by the Insights page and the
+// An aggregation of a property is "incomplete" until one is chosen. Shared by the Insights page and the
 // dashboard tile editor/renderer so the check can't drift between them.
 export const isIncompleteNumericAggregation = (aggregation?: AggregationType, aggregationProperty?: string) =>
-  NUMERIC_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL) && !(aggregationProperty ?? '').trim()
+  PROPERTY_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL) && !(aggregationProperty ?? '').trim()
 
 const INSIGHT_TYPES = [
   { label: msg`Trends`, value: InsightType.TRENDS },

@@ -6,7 +6,8 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
 
-const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX } = AggregationType
+const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
+  AggregationType
 const { TRENDS, FUNNEL, RETENTION, TOP_K } = InsightType
 const { CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
 
@@ -100,6 +101,11 @@ describe('another measure for the second event of a retention', () => {
     expect(measuredAs(alone, later)).toBe(alone)
   })
 
+  it('leaves the number of a percentile behind', () => {
+    const median = createEntry('purchase', { aggregation: PERCENTILE, aggregationProperty: 'amount', percentile: 50 })
+    expect(measuredAs([row('signup'), median], sum)[1].percentile).toBeUndefined()
+  })
+
   it('says who came back again, which needs no second event', () => {
     expect(read(measuredAs([row('signup'), added('purchase', SUM, 'amount')], cameBack))).toEqual([
       'signup',
@@ -141,6 +147,11 @@ describe('what a row asks of its events', () => {
     ['an average', AVG, amount],
     ['the lowest', MIN, amount],
     ['the highest', MAX, amount],
+    ['a percentile', PERCENTILE, amount],
+    ['an average without extremes', TRIMMED_AVG, amount],
+    ['the most common value', MODE, amount],
+    ['a standard deviation', STDDEV, amount],
+    ['the number of different values', DISTINCT, NOTHING],
   ])('is the nearest that a retention adds up, for %s of a trend', (_, aggregation, expected) => {
     expect(rowMeasure(RETENTION, added('purchase', aggregation, 'amount'))).toEqual(expected)
   })

@@ -30,11 +30,17 @@ const KINDS = ['visit', 'signup']
 const day = (n: number) => new Date(Date.UTC(2026, 11, 1 + n))
 
 // A row's series, a value per day, where undefined is a day with no point.
-const series = (eventIndex: number, values: (number | undefined)[], breakdown: Record<string, string> = {}) =>
+const series = (
+  eventIndex: number,
+  values: (number | undefined)[],
+  breakdown: Record<string, string> = {},
+  total?: number,
+) =>
   create(TrendSeriesSchema, {
     eventIndex,
     eventKind: KINDS[eventIndex],
     breakdown,
+    total,
     points: values.flatMap((value, n) =>
       value === undefined ? [] : [create(DataPointSchema, { time: timestampFromDate(day(n)), value })],
     ),
@@ -179,6 +185,114 @@ describe('drawTrends', () => {
     expect(drawing.names).toEqual(['visit'])
     expect(values(drawing, 0)).toEqual([3, 0, 4])
     expect(drawing.totals).toEqual([undefined])
+  })
+})
+
+// The server works these out of the events themselves, for a bucket and for the whole range apart.
+describe('a measure whose buckets say nothing about the whole range', () => {
+  const { TOTAL, UNIQUE_USERS, AVG, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
+  const GIVEN = [PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV]
+  const [iOS, android] = [{ $os: 'iOS' }, { $os: 'Android' }]
+
+  it.each(GIVEN)("has the server's total for %s, beside a measure that has none", aggregation => {
+    const by = formulaDraw('A', [aggregation, TOTAL], false)
+    const drawing = draw([series(0, [4, 90], {}, 7), series(1, [1, 2])], { ...by, formulas: [] })
+    expect(drawing.totals).toEqual([7, undefined])
+    expect(drawing.chartData.map(({ values }) => values[0])).toEqual([4, 90])
+  })
+
+  // A month's average is not that of its days' averages either, but they are close enough to do without.
+  it('has the one that a server sends for an average of sessions, and lacks nothing without it', () => {
+    const sessions = { kinds: [], rows: [], formulas: [], aggregationFor: () => AVG }
+    expect(draw([series(0, [10, 30], {}, 14)], sessions).totals).toEqual([14])
+    const older = draw([series(0, [10, 30])], sessions)
+    expect(older.totals).toEqual([undefined])
+    expect(older.lacksTotals).toBe(false)
+  })
+
+  it('has one for each split', () => {
+    const by = { ...formulaDraw('A', [PERCENTILE], false), formulas: [] }
+    expect(draw([series(0, [4, 90], iOS, 7), series(0, [1, 1], android, 1)], by).totals).toEqual([7, 1])
+  })
+
+  it('knows an answer that lacks one, though its row is hidden', () => {
+    const by = formulaDraw('B / A', [PERCENTILE, TOTAL])
+    expect(draw([series(0, [4, 90], {}, 0), series(1, [1, 2])], by).lacksTotals).toBe(false)
+    expect(draw([series(0, [4, 90]), series(1, [1, 2])], by).lacksTotals).toBe(true)
+    expect(draw([series(0, [4, 90]), series(1, [1, 2])], formulaDraw('B / A')).lacksTotals).toBe(false)
+  })
+
+  it('goes into a formula by its total, beside a sum or another of its kind', () => {
+    const rows = [series(0, [4, 90], {}, 6), series(1, [1, 2], {}, 2)]
+    const beside = (aggregation: AggregationType) => draw(rows, formulaDraw('A / B', [PERCENTILE, aggregation]))
+    expect(values(beside(TOTAL), 0)).toEqual([4, 45])
+    expect(beside(TOTAL).totals).toEqual([6 / 3])
+    expect(beside(DISTINCT).totals).toEqual([6 / 2])
+    // Those are a typical bucket's, so the formula's own buckets are averaged, as they are without a total.
+    expect(beside(UNIQUE_USERS).totals).toEqual([(4 + 45) / 2])
+    expect(beside(AVG).totals).toEqual([(4 + 45) / 2])
+  })
+
+  it('goes into a formula of each split by the total of that split', () => {
+    const rows = [series(0, [4, 90], iOS, 6), series(0, [8, 8], android, 8), series(1, [1, 2], iOS)]
+    const drawing = draw(rows, formulaDraw('A - B', [PERCENTILE, TOTAL]))
+    expect(drawing.names).toEqual(['Rate · iOS', 'Rate · Android'])
+    expect(drawing.totals).toEqual([3, 8])
+  })
+
+  it('gives a formula that reads it its own kind, as neither adds up', () => {
+    const rows = [series(0, [1, 2], iOS), series(1, [4, 90], iOS, 6), series(0, [3, 4], android)]
+    const kinds = (expression: string) => draw(rows, formulaDraw(expression, [TOTAL, DISTINCT])).aggregations
+    expect(kinds('B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A / B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A * 2')).toEqual([TOTAL, TOTAL])
+  })
+
+  it('has none in a split without its event, but for the number of different values, which is 0', () => {
+    const rows = [series(0, [10, 20], iOS), series(0, [4, 4], android), series(1, [5, 5], iOS, 5)]
+    const lastSplit = (aggregation: AggregationType) => {
+      const drawing = draw(rows, formulaDraw('A + B', [TOTAL, aggregation]))
+      return [...values(drawing, 1), drawing.totals[1]]
+    }
+    expect(lastSplit(PERCENTILE)).toEqual([Number.NaN, Number.NaN, Number.NaN])
+    expect(lastSplit(DISTINCT)).toEqual([4, 4, 8])
+  })
+
+  // One line for each kind. Neither their medians nor their numbers of different values add up to one of both.
+  it('gives a formula nothing where its row has several series', () => {
+    const anyEvent = (aggregation: AggregationType) => ({
+      ...formulaDraw('A', [aggregation]),
+      kinds: [''],
+    })
+    const kind = (eventKind: string, input: TrendSeries) => create(TrendSeriesSchema, { ...input, eventKind })
+    const both = [kind('visit', series(0, [4, 6], {}, 5)), kind('signup', series(0, [1, undefined], {}, 1))]
+    for (const aggregation of GIVEN) {
+      const drawing = draw(both, anyEvent(aggregation))
+      expect(values(drawing, 0)).toEqual([Number.NaN, Number.NaN])
+      expect(drawing.totals).toEqual([Number.NaN])
+      expect(draw(both.slice(0, 1), anyEvent(aggregation)).totals).toEqual([5])
+    }
+    expect(draw(both, anyEvent(TOTAL)).totals).toEqual([11])
+  })
+
+  it('leaves the total of a rolling average as it is', () => {
+    const by = { ...formulaDraw('A', [PERCENTILE], false), formulas: [] }
+    const averaged = drawTrends([series(0, [4, 90], {}, 7)], by, Granularity.DAY, 'UTC', undefined, {
+      rolling: 2,
+      runningTotal: false,
+    })
+    expect(values(averaged, 0)).toEqual([4, 47])
+    expect(averaged.totals).toEqual([7])
+  })
+
+  it('is a number for a formula in one figure, unless a breakdown splits it', () => {
+    const by = formulaDraw('A / B', [PERCENTILE, TOTAL])
+    const figure = (input: TrendSeries[]) => formulaFigure(input, by, by.formulas[0], Granularity.DAY, 'UTC')
+    const whole = figure([series(0, [4, 90], {}, 6), series(1, [1, 2])])
+    expect(whole.total).toBe(2)
+    expect(whole.points.map(({ value }) => value)).toEqual([4, 45])
+    const split = figure([series(0, [4, 90], iOS, 6), series(0, [8, 8], android, 8), series(1, [1, 2], iOS)])
+    expect(split).toEqual({ total: Number.NaN, points: [] })
   })
 })
 

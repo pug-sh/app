@@ -3,14 +3,14 @@ import { Ruler } from 'lucide-react'
 import { useMemo } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { OptionChip } from '@/components/option-chip'
-import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, PROPERTY_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
 import type { MapState } from './map'
 import { InsightPropertyChip } from './property-chip'
 
 // The chip row configuring a map insight: just the measure, plus its property for numeric measures.
-// There is no dimension chip — a map is always by country, which is what separates it from a top-k
-// over $country — and no limit chip, since every country is returned.
+// There is no dimension chip, since a map is always by country, which is what separates it from a top-k over $country.
+// There is no limit chip either, since every country is returned.
 export const MapControls = ({
   map,
   onChange,
@@ -33,7 +33,7 @@ export const MapControls = ({
         value={map.metric}
         onChange={metric => onChange({ ...map, metric })}
       />
-      {NUMERIC_AGGREGATIONS.has(map.metric) && (
+      {PROPERTY_AGGREGATIONS.has(map.metric) && (
         <InsightPropertyChip
           label={t`property`}
           value={map.metricProperty}

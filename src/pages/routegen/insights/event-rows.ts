@@ -1,8 +1,9 @@
 import { AggregationType, InsightType, RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
-import { ADDED_UP, eventEntryCap, NUMERIC_AGGREGATIONS, type RetentionChoice } from './constants'
+import { ADDED_UP, eventEntryCap, PROPERTY_AGGREGATIONS, percentileOf, type RetentionChoice } from './constants'
 
-const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX } = AggregationType
+const { UNSPECIFIED, TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX } = AggregationType
+const { PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
 const { RETURN_ON_SPEND, PER_CONVERTED_PERSON } = RetentionMeasure
 
 /** Whether an event is there to ask about: by its name, or by its filters alone, as an assistant can save one. */
@@ -16,19 +17,28 @@ const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]
 export const rowsMeasure = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   addedRow(insightType, entries)?.retentionMeasure
 
-// The nearest measure Retention has for one of Trends that it lacks.
-const NEAREST: Partial<Record<AggregationType, AggregationType>> = {
+// Trends' measures as Retention has them, or the nearest that it has.
+const NEAREST: Record<AggregationType, AggregationType> = {
+  [UNSPECIFIED]: TOTAL,
+  [TOTAL]: TOTAL,
+  [UNIQUE_USERS]: UNIQUE_USERS,
   [PER_USER_AVG]: TOTAL,
+  [SUM]: SUM,
   [AVG]: SUM,
   [MIN]: SUM,
   [MAX]: SUM,
+  [PERCENTILE]: SUM,
+  [TRIMMED_AVG]: SUM,
+  [MODE]: SUM,
+  [DISTINCT]: TOTAL,
+  [STDDEV]: SUM,
 }
 
 const addedUp = (picked: AggregationType, retentionMeasure: RetentionMeasure) => {
   if (retentionMeasure === RETURN_ON_SPEND) return SUM
   // Of those who did it, everybody did.
   if (retentionMeasure === PER_CONVERTED_PERSON && picked === UNIQUE_USERS) return TOTAL
-  return NEAREST[picked] ?? picked
+  return NEAREST[picked]
 }
 
 /**
@@ -37,12 +47,16 @@ const addedUp = (picked: AggregationType, retentionMeasure: RetentionMeasure) =>
  */
 export const rowMeasure = (
   insightType: InsightType,
-  { aggregation: picked = TOTAL, aggregationProperty = '', retentionMeasure }: EventFilterEntry,
+  { aggregation: picked = TOTAL, aggregationProperty = '', percentile, retentionMeasure }: EventFilterEntry,
 ) => {
   let aggregation: AggregationType = TOTAL
   if (insightType === InsightType.TRENDS) aggregation = picked
   if (insightType === InsightType.RETENTION && retentionMeasure) aggregation = addedUp(picked, retentionMeasure)
-  return { aggregation, aggregationProperty: NUMERIC_AGGREGATIONS.has(aggregation) ? aggregationProperty : '' }
+  return {
+    aggregation,
+    aggregationProperty: PROPERTY_AGGREGATIONS.has(aggregation) ? aggregationProperty : '',
+    percentile: percentileOf(aggregation, percentile),
+  }
 }
 
 const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
@@ -81,7 +95,7 @@ export const measuredAs = (entries: EventFilterEntry[], { aggregation, retention
   const added = ADDED_UP.has(retentionMeasure) ? retentionMeasure : undefined
   return rowsFor(InsightType.RETENTION, [
     first,
-    { ...second, aggregation, aggregationProperty, retentionMeasure: added },
+    { ...second, aggregation, aggregationProperty, percentile: undefined, retentionMeasure: added },
   ])
 }
 

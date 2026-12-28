@@ -290,6 +290,25 @@ it('marks the text of ranges of 24-hour days, and of the menu they are chosen in
   expect(unmarked()).toEqual(LETTERS)
 })
 
+it('marks the text of a percentile, and of the menus that its row opens', async () => {
+  const series = [{ eventIndex: 0, eventKind: 'visit', points: points(10, 30), total: 28 }]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+  const [first] = rows(AggregationType.PERCENTILE)
+  await open(param('ef', [{ ...first, percentile: 90, aggregationProperty: 'amount' }]))
+  await answered()
+
+  const letter = LETTERS.slice(0, 1)
+
+  await press('^measure')
+  expect(screen.getByText(wide('Of a property'))).toBeTruthy()
+  expect(unmarked()).toEqual(letter)
+  await press('^measure')
+
+  await press('^percentile')
+  expect(screen.getByRole('textbox')).toBeTruthy()
+  expect(unmarked()).toEqual(letter)
+})
+
 it('marks the text of a formula, and of one that does not parse', async () => {
   await open(param('ef', rows()), param('fm', [{ expression: 'B / A' }, { expression: 'B /' }]))
   await answered()

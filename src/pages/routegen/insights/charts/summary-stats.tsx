@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { type CSSProperties, Fragment } from 'react'
+import type { CSSProperties } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
@@ -11,9 +11,8 @@ import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import type { PeriodChange } from '../period-change'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
+import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
-
-type DetailStat = { label: string; value: string }
 
 // People counted per bucket can't be added up, so their headline is a typical bucket's and says which.
 const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
@@ -68,7 +67,7 @@ export const SummaryStats = ({
   seriesColors: SeriesColor[]
   aggregations: AggregationType[]
   // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals, and the
-  // server sends that of an average of sessions.
+  // server sends a median's, and that of an average of sessions.
   totals?: (number | undefined)[]
   // Whether the series are of sessions, whose averages say so when the server sent no headline for them.
   ofSessions?: boolean
@@ -82,6 +81,12 @@ export const SummaryStats = ({
   comparedTo?: string
   change?: PeriodChange
 }) => {
+  const compared = comparedTo && {
+    label: comparedTo,
+    longest: longestChange(granularity === Granularity.DAY && data.length >= 14),
+    value: change && changeText(change),
+    hint: change?.word && t`Judged by how much the weeks in each period differ anyway`,
+  }
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
@@ -103,8 +108,8 @@ export const SummaryStats = ({
     collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
   )
   const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
-  // What a headline is, where that isn't the number for the whole range.
-  const headlineOf = (si: number) => {
+  // What stands beside a headline that isn't the number for the whole range.
+  const unitOf = (si: number) => {
     if (collapses[si] === 'avg-count') return perBucket
     return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
   }
@@ -136,13 +141,13 @@ export const SummaryStats = ({
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
 
         const collapse = collapses[si]
-        const headline = headlineOf(si)
+        const unit = unitOf(si)
 
         // Which two figures give the headline context isn't derivable from the collapse rule: an
         // averaged headline wants different neighbours depending on whether it averages counts of
         // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
         // collapse it shares with the user counts.
-        let stats: DetailStat[] = [
+        let stats: ChartFigures['stats'] = [
           { label: t`avg`, value: average },
           { label: t`peak`, value: format(max) },
         ]
@@ -156,7 +161,7 @@ export const SummaryStats = ({
             { label: t`avg`, value: average },
             { label: t`floor`, value: format(min) },
           ]
-        } else if (collapse === 'avg' || collapse === 'avg-count') {
+        } else if (collapse === 'avg' || collapse === 'avg-count' || collapse === 'given') {
           stats = [
             { label: t`peak`, value: format(max) },
             { label: t`floor`, value: format(min) },
@@ -170,8 +175,8 @@ export const SummaryStats = ({
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
                 {headlines[si]}
               </span>
-              {headline ? (
-                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{headline}</span>
+              {unit ? (
+                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{unit}</span>
               ) : null}
               <span translate="no" className="truncate text-xs text-muted-foreground">
                 {name}
@@ -181,67 +186,14 @@ export const SummaryStats = ({
         }
 
         return (
-          <div key={si} className={cn('min-w-0 space-y-1', series.length === 1 && 'col-span-full')}>
-            {!compact && (
-              <div className="flex items-center gap-1.5">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-                <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
-                  {name}
-                </span>
-              </div>
-            )}
-            <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>
-              {compact && (
-                <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-              )}
-              <p
-                className={cn(
-                  'whitespace-nowrap tracking-tight tabular-nums text-foreground',
-                  'font-medium',
-                  compact ? 'text-lg' : 'text-[22px]',
-                )}
-              >
-                {headlines[si]}
-              </p>
-              {headline ? (
-                <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>
-                  {headline}
-                </span>
-              ) : null}
-            </div>
-            {/* As high as the other while it's one line. */}
-            <p className={cn('text-xs', comparedTo ? '-my-0.5 leading-4' : 'truncate leading-none')}>
-              {stats.map((stat, i) => (
-                <Fragment key={stat.label}>
-                  {i > 0 && <span className="text-muted-foreground/30"> · </span>}
-                  <span className="text-faint">{stat.label}</span>
-                  <span className="ml-0.5 text-muted-foreground tabular-nums">{stat.value}</span>
-                </Fragment>
-              ))}
-              {comparedTo && (
-                <>
-                  <span className={cn('text-muted-foreground/30', !change && 'invisible')}> · </span>
-                  {/* The change on top of the longest there is, so the line breaks at the same place without it. */}
-                  <span className="inline-grid tabular-nums *:[grid-area:1/1]">
-                    <span className="invisible">
-                      {comparedTo} {longestChange(granularity === Granularity.DAY && data.length >= 14)}
-                    </span>
-                    {change && (
-                      <span>
-                        <span className="text-faint">{comparedTo}</span>{' '}
-                        <span
-                          title={change.word && t`Judged by how much the weeks in each period differ anyway`}
-                          className="text-muted-foreground"
-                        >
-                          {changeText(change)}
-                        </span>
-                      </span>
-                    )}
-                  </span>
-                </>
-              )}
-            </p>
-          </div>
+          <Figures
+            key={si}
+            compact={compact}
+            dot={seriesColors[si]?.dot}
+            figures={{ headline: headlines[si] ?? '', unit, stats, change: compared || undefined }}
+            name={name}
+            className={series.length === 1 ? 'col-span-full' : undefined}
+          />
         )
       })}
     </div>

@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
-  AggregationType,
+  type AggregationType,
   Granularity,
   InsightType,
   RetentionJoin,
@@ -14,7 +14,7 @@ import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
-import { ADDED_UP } from '@/pages/routegen/insights/constants'
+import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
 import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
@@ -50,15 +50,6 @@ const VALID_INSIGHT_TYPES = [
   InsightType.MAP,
 ]
 const VALID_GRANULARITIES = [Granularity.HOUR, Granularity.DAY, Granularity.WEEK, Granularity.MONTH]
-const VALID_AGGREGATIONS = [
-  AggregationType.TOTAL,
-  AggregationType.UNIQUE_USERS,
-  AggregationType.PER_USER_AVG,
-  AggregationType.SUM,
-  AggregationType.AVG,
-  AggregationType.MIN,
-  AggregationType.MAX,
-]
 const VALID_JOINS = [RetentionJoin.FIRST_IN_RANGE, RetentionJoin.FIRST_EVER]
 const VALID_OPERATORS = new Set([
   FilterOperator.EQUALS,
@@ -184,15 +175,13 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
   const kind = v.kind.trim()
   if (!kind && !allowEmptyKind) return null
   const filters = v.filters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[]
-  const aggregation =
-    typeof v.aggregation === 'number' && VALID_AGGREGATIONS.includes(v.aggregation as AggregationType)
-      ? (v.aggregation as AggregationType)
-      : undefined
+  const aggregation = TREND_AGGREGATIONS.has(v.aggregation) ? (v.aggregation as AggregationType) : undefined
   const aggregationProperty = typeof v.aggregationProperty === 'string' ? v.aggregationProperty.trim() : ''
   return createEntry(kind, {
     filters,
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
+    percentile: typeof v.percentile === 'number' ? v.percentile : undefined,
     hidden: v.hidden === true,
     retentionMeasure: parseRetentionMeasure(value),
     sessionMetric: parseSessionMetric(value),

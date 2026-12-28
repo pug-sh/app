@@ -15,6 +15,7 @@ import type { TrendsDraw } from './formula-series'
 import { compareWithPrior } from './period-change'
 
 const { AVG, MIN, SUM, TOTAL, UNIQUE_USERS } = AggregationType
+const { PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
 const { DAY, HOUR, MONTH, WEEK } = Granularity
 
 beforeEach(() => {
@@ -41,10 +42,11 @@ const ratio = (): TrendsDraw => {
   }
 }
 
-type Window = { from: string; to: string; rows: number[][] }
+// `total` is the server's own number for the whole of it.
+type Window = { from: string; to: string; rows: number[][]; total?: number }
 
 // Each row's values from the bucket on that the window starts in. The answer has no point for one without a value.
-const seriesOf = ({ from, rows }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
+const seriesOf = ({ from, rows, total }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
   rows.map((values, eventIndex) => {
     let time = floorToZoneBucket(new Date(from), granularity, timeZone)
     const points = values.flatMap(value => {
@@ -52,16 +54,16 @@ const seriesOf = ({ from, rows }: Window, granularity: Granularity, timeZone: st
       time = nextZoneBucket(time, granularity, timeZone) ?? time
       return Number.isNaN(value) ? [] : [point]
     })
-    return create(TrendSeriesSchema, { eventIndex, points })
+    return create(TrendSeriesSchema, { eventIndex, points, total })
   })
 
-const changeOf = (
+const comparisonOf = (
   now: Window,
   before: Window,
   { draw = drawOf(TOTAL), granularity = DAY, timeZone = 'UTC', analysis = {} } = {},
 ) => {
   const rangeOf = ({ from, to }: Window) => ({ from: new Date(from), to: new Date(to) })
-  const comparison = compareWithPrior(
+  return compareWithPrior(
     { series: seriesOf(before, granularity, timeZone), label: 'vs prior', granularity, coveredRange: rangeOf(before) },
     {
       series: seriesOf(now, granularity, timeZone),
@@ -74,6 +76,10 @@ const changeOf = (
       analysis: { rolling: 0, runningTotal: false, ...analysis },
     },
   )
+}
+
+const changeOf = (...asked: Parameters<typeof comparisonOf>) => {
+  const comparison = comparisonOf(...asked)
   expect(comparison?.label).toBe('vs prior')
   return comparison?.change
 }
@@ -152,6 +158,15 @@ it("goes by an average day's people, and by the sum of anything that adds up", (
   expect(changeOf(now, { ...before, rows: [[4, 5]] }, { draw: drawOf(AVG) })).toBeUndefined()
 })
 
+it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])("goes by the server's own numbers for %s", aggregation => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...wavy(14, 70), 3]], total: 66 }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 100)], total: 110 }
+  const draw = drawOf(aggregation)
+  expect(changeOf(now, before, { draw })).toEqual({ percent: -40, word: 'real' })
+  // A server too old for it sends none, and its values are counts of events.
+  expect(comparisonOf(now, { ...before, total: undefined }, { draw })).toBeUndefined()
+})
+
 it('has no value for a day without events where that is no 0', () => {
   const now = { from: '2026-12-14T00:00:00Z', to: '2026-12-28T00:00:00Z', rows: [[...wavy(13, 5), Number.NaN]] }
   const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [[Number.NaN, ...wavy(13, 10)]] }
@@ -208,6 +223,15 @@ it('counts whole days without events as 0, where events came only today', () => 
   }
   // The lowest of nothing is unknown.
   expect(changeOf(now, before, { draw: drawOf(MIN) })).toBeUndefined()
+})
+
+it("has no word for the server's own number of today alone, but for different values, of which a day can have 0", () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...days(14, Number.NaN), 5]], total: 5 }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 70)], total: 50 }
+  for (const aggregation of [PERCENTILE, TRIMMED_AVG, MODE, STDDEV]) {
+    expect(changeOf(now, before, { draw: drawOf(aggregation) })).toEqual({ percent: -90 })
+  }
+  expect(changeOf(now, before, { draw: drawOf(DISTINCT) })).toEqual({ percent: -90, word: 'real' })
 })
 
 it('has none before a whole bucket has passed', () => {

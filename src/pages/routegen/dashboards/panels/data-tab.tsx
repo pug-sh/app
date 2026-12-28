@@ -326,7 +326,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         />
         {hasIncompleteNumericAggregation ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            <Trans>Select a numeric property to run this aggregation.</Trans>
+            <Trans>Select a property to run this aggregation.</Trans>
           </p>
         ) : null}
       </Section>

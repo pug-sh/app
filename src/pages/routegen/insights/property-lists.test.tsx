@@ -53,7 +53,7 @@ const { DataTab } = await import('../dashboards/panels/data-tab')
 const { insightsSearchFromSpec } = await import('@/lib/insights-link')
 
 const { TRENDS, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
-const { SUM } = AggregationType
+const { SUM, PERCENTILE, DISTINCT } = AggregationType
 const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
 
 // Events carry a browser and an amount. A plan and seats are only known of people.
@@ -130,6 +130,26 @@ const LISTS: {
     uses: spec => spec.events[0].aggregationProperty,
     opener: 'seats',
     offers: ['amount'],
+  },
+  {
+    list: "an event's median",
+    spec: {
+      insightType: TRENDS,
+      events: [{ event: { kind: 'purchase' }, aggregation: PERCENTILE, aggregationProperty: 'seats', percentile: 50 }],
+    },
+    uses: spec => spec.events[0].aggregationProperty,
+    opener: 'seats',
+    offers: ['amount'],
+  },
+  {
+    list: "an event's different values",
+    spec: {
+      insightType: TRENDS,
+      events: [{ event: { kind: 'purchase' }, aggregation: DISTINCT, aggregationProperty: 'plan' }],
+    },
+    uses: spec => spec.events[0].aggregationProperty,
+    opener: 'plan',
+    offers: ['$browser', 'amount'],
   },
   {
     list: 'a ranking',

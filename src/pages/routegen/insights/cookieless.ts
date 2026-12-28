@@ -14,6 +14,11 @@ const COUNTS_PEOPLE = {
   [AggregationType.AVG]: false,
   [AggregationType.MIN]: false,
   [AggregationType.MAX]: false,
+  [AggregationType.PERCENTILE]: false,
+  [AggregationType.TRIMMED_AVG]: false,
+  [AggregationType.MODE]: false,
+  [AggregationType.DISTINCT]: false,
+  [AggregationType.STDDEV]: false,
 } as const satisfies Record<AggregationType, boolean>
 
 const PERSON_INSIGHT_TYPES = new Set([InsightType.FUNNEL, InsightType.RETENTION, InsightType.USER_FLOW])

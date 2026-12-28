@@ -1159,7 +1159,7 @@ describe('a line tile set to compare', () => {
       },
     })
     render(lineTile(unfinished))
-    await screen.findByText('Select a numeric property to run this aggregation')
+    await screen.findByText('Select a property to run this aggregation')
     await settle()
     expect(query).not.toHaveBeenCalled()
   })

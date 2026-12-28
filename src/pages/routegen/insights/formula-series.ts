@@ -28,10 +28,13 @@ import {
   disambiguateLabels,
   hasBreakdown,
   isOthersBreakdown,
+  lacksTotal,
+  needsTotal,
   rangeTotal,
   SERIES_COLLAPSE,
   type SeriesAggregationResolver,
   seriesEventIndex,
+  seriesTotal,
   sessionMetricReadsAsZero,
   specAggregationResolver,
   trendSeriesColor,
@@ -52,21 +55,42 @@ export type TrendsDraw = {
   session?: SessionMetric
 }
 
-type RowGroup = { breakdown: Record<string, string>; rows: number[][] }
+// Each row's values per bucket, and what it comes to over the whole range.
+type RowGroup = { breakdown: Record<string, string>; rows: number[][]; totals: number[] }
+
+type RowSeries = { values: number[]; series: TrendSeries[] }
 
 const breakdownKey = (breakdown: Record<string, string>) => {
   const keys = Object.keys(breakdown).sort()
   return JSON.stringify(keys.map(key => [key, breakdown[key]]))
 }
 
-// Each row's values per bucket for one breakdown value, or with `merged` for all of them at once. A row's series of
-// one value are added up: an all-events row has one per kind.
+// A row with no series for a value reads as it would in an empty bucket. Several that only the server can total have
+// no value together.
+const settleRow = ({ values, series }: RowSeries, aggregation: AggregationType) => {
+  if (needsTotal(aggregation) && series.length > 1) {
+    return { values: values.map(() => Number.NaN), total: Number.NaN }
+  }
+  const empty = aggregationReadsAsZero(aggregation) ? 0 : Number.NaN
+  const settled = values.map(value => (Number.isNaN(value) ? empty : value))
+  if (needsTotal(aggregation)) {
+    return { values: settled, total: series.length > 0 ? seriesTotal(series[0], aggregation) : empty }
+  }
+  const present = settled.filter(value => !Number.isNaN(value))
+  return {
+    values: settled,
+    total: present.length > 0 ? collapseValues(present, SERIES_COLLAPSE[aggregation]) : empty,
+  }
+}
+
+// Each row for one breakdown value, or with `merged` for all of them at once. A row's series of one value are added up:
+// an all-events row has one per kind.
 const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: TrendsDraw, merged: boolean) => {
-  const groups = new Map<string, RowGroup>()
+  const groups = new Map<string, { breakdown: Record<string, string>; rows: RowSeries[] }>()
   const group = (key: string, breakdown: Record<string, string>) => {
     let found = groups.get(key)
     if (!found) {
-      found = { breakdown, rows: draw.rows.map(() => grid.map(() => Number.NaN)) }
+      found = { breakdown, rows: draw.rows.map(() => ({ values: grid.map(() => Number.NaN), series: [] })) }
       groups.set(key, found)
     }
     return found
@@ -74,29 +98,19 @@ const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: Tre
   series.forEach((entry, si) => {
     const row = seriesEventIndex(entry, draw.kinds)
     if (row < 0 || row >= draw.rows.length) return
-    const values = (merged ? group('', {}) : group(breakdownKey(entry.breakdown), entry.breakdown)).rows[row]
+    const found = merged ? group('', {}) : group(breakdownKey(entry.breakdown), entry.breakdown)
+    const { values, series: own } = found.rows[row]
+    own.push(entry)
     grid.forEach((point, t) => {
       const value = point.values[si]
       if (!Number.isNaN(value)) values[t] = Number.isNaN(values[t]) ? value : values[t] + value
     })
   })
   if (merged) group('', {})
-  // A row with no series for a value reads as it would in an empty bucket.
-  for (const { rows } of groups.values()) {
-    rows.forEach((values, r) => {
-      if (!aggregationReadsAsZero(draw.rows[r].aggregation)) return
-      values.forEach((value, t) => {
-        if (Number.isNaN(value)) values[t] = 0
-      })
-    })
-  }
-  return [...groups.values()]
-}
-
-const rowTotal = (values: number[], aggregation: AggregationType) => {
-  const present = values.filter(value => !Number.isNaN(value))
-  if (present.length === 0) return aggregationReadsAsZero(aggregation) ? 0 : Number.NaN
-  return collapseValues(present, SERIES_COLLAPSE[aggregation])
+  return [...groups.values()].map(({ breakdown, rows }): RowGroup => {
+    const settled = rows.map((row, r) => settleRow(row, draw.rows[r].aggregation))
+    return { breakdown, rows: settled.map(({ values }) => values), totals: settled.map(({ total }) => total) }
+  })
 }
 
 const formulaAt = (node: FormulaNode, { rows }: RowGroup, t: number) =>
@@ -105,19 +119,24 @@ const formulaAt = (node: FormulaNode, { rows }: RowGroup, t: number) =>
     rows.map(values => values[t]),
   )
 
-// The formula of its rows' totals when every row it reads adds up. Any other row's total is a bucket's (unique users
-// average over the window), which beside a sum would make a ratio many times any of its buckets, so the formula's
-// buckets are averaged instead.
+// The formula of its rows' totals when every row it reads adds up or has its total from the server. Any other row's
+// total is a bucket's (unique users average over the window), which beside a sum would make a ratio many times any of
+// its buckets, so the formula's buckets are averaged instead.
 const formulaTotal = (node: FormulaNode, group: RowGroup, draw: TrendsDraw) => {
-  if (rowsRead(node).every(row => SERIES_COLLAPSE[draw.rows[row]?.aggregation] === 'sum')) {
-    return evaluateFormula(
-      node,
-      group.rows.map((values, r) => rowTotal(values, draw.rows[r].aggregation)),
-    )
+  const hasWholeTotal = (row: number) => {
+    const collapse = SERIES_COLLAPSE[draw.rows[row]?.aggregation]
+    return collapse === 'sum' || collapse === 'given'
   }
+  if (rowsRead(node).every(hasWholeTotal)) return evaluateFormula(node, group.totals)
   const buckets = (group.rows[0] ?? []).map((_, t) => formulaAt(node, group, t)).filter(value => !Number.isNaN(value))
   return buckets.length > 0 ? collapseValues(buckets, 'avg') : Number.NaN
 }
+
+// A formula's lines add up as counts do, unless it reads a row whose own don't, such as a median: then it goes by that.
+const formulaAggregation = (node: FormulaNode, { rows }: TrendsDraw) =>
+  rowsRead(node)
+    .map(row => rows[row]?.aggregation)
+    .find(needsTotal) ?? AggregationType.TOTAL
 
 const valueGrid = (
   series: readonly TrendSeries[],
@@ -227,13 +246,18 @@ export const drawTrends = (
         return getIndexedColor(split ? series.length + j : formula.index)
       }),
     ],
-    aggregations: [...shown.map(si => draw.aggregationFor(series[si])), ...formulas.map(() => AggregationType.TOTAL)],
+    aggregations: [
+      ...shown.map(si => draw.aggregationFor(series[si])),
+      ...formulas.map(({ formula }) => formulaAggregation(formula.node, draw)),
+    ],
     // The number for the whole range, where it isn't the buckets' own collapsed: a formula's, and a row's that the
     // server sent with it.
     totals: [
       ...shown.map(si => rangeTotal(series[si])),
       ...formulas.map(({ formula, group }) => formulaTotal(formula.node, group, draw)),
     ],
+    // Whether a server too old for a row's measure answered, whose values are counts of its events.
+    lacksTotals: series.some(entry => lacksTotal(entry, draw.aggregationFor(entry))),
     // Whether any row, hidden ones included, has a value: a formula can be 0 or have none where its rows do. For an
     // average of sessions 0 is one too, as when nobody bounced.
     recorded: grid.some(point => point.values.some(value => !Number.isNaN(value) && (hasGaps || value !== 0))),
@@ -266,7 +290,7 @@ export const drawTrendComparison = (
   if (prior.granularity !== granularity || bucketCount === 0 || colors.length !== 1) return
   const { series, fillRange, coveredRange } = prior
   const drawing = drawTrends(series, draw, granularity, timeZone, fillRange, analysis, coveredRange)
-  if (drawing.names.length !== 1) return
+  if (drawing.names.length !== 1 || drawing.lacksTotals) return
   const values = alignComparisonValues(
     drawing.chartData.slice(0, bucketCount).map(point => point.values[0]),
     bucketCount,

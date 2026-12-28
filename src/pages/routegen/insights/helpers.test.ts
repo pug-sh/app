@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, fromJson } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
@@ -14,6 +14,7 @@ import {
   QueryResponseSchema,
   SessionMetric,
   SessionQuerySchema,
+  type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
@@ -27,8 +28,11 @@ import {
   collapseValues,
   emptyReadsAsZero,
   eventRowColors,
+  lacksTotal,
+  rangeTotal,
   resultFor,
   SERIES_COLLAPSE,
+  seriesTotal,
   sortFunnelSteps,
   sortTrendSeries,
   specAggregationResolver,
@@ -100,6 +104,42 @@ describe('specAggregationResolver on session specs', () => {
   // A pie slice and a KPI's delta read this value, so it stays unrounded: one user in three days is still a slice.
   it('collapses unique users to their unrounded mean', () => {
     expect(collapseValues([1, 0, 0], SERIES_COLLAPSE[AggregationType.UNIQUE_USERS])).toBeCloseTo(1 / 3)
+  })
+})
+
+describe('what a series comes to over the whole range', () => {
+  const { SUM, AVG, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
+  const days = (total?: number) => create(TrendSeriesSchema, { points: [10, 30].map(value => ({ value })), total })
+
+  it("is the server's number where it sent one, also a 0", () => {
+    expect(seriesTotal(days(14), AVG)).toBe(14)
+    expect(seriesTotal(days(14), PERCENTILE)).toBe(14)
+    expect(seriesTotal(days(0), PERCENTILE)).toBe(0)
+  })
+
+  it('is otherwise made of its buckets', () => {
+    expect(seriesTotal(days(), SUM)).toBe(40)
+    expect(seriesTotal(days(), AVG)).toBe(20)
+  })
+
+  it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])(
+    'is unknown for %s, whose buckets do not say it',
+    aggregation => {
+      expect(seriesTotal(days(), aggregation)).toBeNaN()
+    },
+  )
+
+  // Most prices have a discount of 0. An older server leaves the field out.
+  it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV])('tells a 0 for %s from no answer', aggregation => {
+    const read = (series: TrendSeries) => [
+      rangeTotal(series),
+      lacksTotal(series, aggregation),
+      seriesTotal(series, aggregation),
+    ]
+    const sent = (answer: { total?: number }) => read(fromJson(TrendSeriesSchema, { eventKind: 'purchase', ...answer }))
+    expect(read(days(0))).toEqual([0, false, 0])
+    expect(sent({ total: 0 })).toEqual([0, false, 0])
+    expect(sent({})).toEqual([undefined, true, Number.NaN])
   })
 })
 
@@ -361,8 +401,10 @@ describe('resultFor', () => {
   it.each([
     ['a count', AggregationType.TOTAL, true],
     ['unique users', AggregationType.UNIQUE_USERS, true],
+    ['the number of different values', AggregationType.DISTINCT, true],
     ['an average', AggregationType.AVG, false],
     ['a minimum', AggregationType.MIN, false],
+    ['a percentile', AggregationType.PERCENTILE, false],
   ])('fills %s out to the range only if an empty bucket reads as zero', (_, aggregation, fills) => {
     const answered = resultFor(request(aggregation), create(QueryResponseSchema))
     expect(answered.granularity).toBe(Granularity.HOUR)
@@ -501,6 +543,11 @@ describe('emptyReadsAsZero', () => {
     ['AVG', false, AggregationType.AVG],
     ['MIN', false, AggregationType.MIN],
     ['MAX', false, AggregationType.MAX],
+    ['PERCENTILE', false, AggregationType.PERCENTILE],
+    ['TRIMMED_AVG', false, AggregationType.TRIMMED_AVG],
+    ['MODE', false, AggregationType.MODE],
+    ['DISTINCT', true, AggregationType.DISTINCT],
+    ['STDDEV', false, AggregationType.STDDEV],
   ])('reads an empty %s result as zero: %s', (_, zero, aggregation) => {
     expect(emptyReadsAsZero(eventSpec('signup', aggregation))).toBe(zero)
   })
