@@ -3056,6 +3056,10 @@ msgstr "Controlado"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "caution se ve demasiado parecido a positive o negative con daltonismo"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "El tamaño de cada celda representa su valor en relación con los demás."
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "Cambia o cancela tu plan, actualiza tu tarjeta y descarga facturas en el portal de facturación."
@@ -7117,6 +7121,10 @@ msgstr "No se registró ninguna página ni pantalla"
 msgid "No people recorded in this period"
 msgstr "No hay personas registradas en este período"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "No hay valores positivos que mostrar en este período"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
 msgstr "sin datos anteriores"
@@ -9237,6 +9245,10 @@ msgstr "En su lugar, envía el nombre que usa Pug."
 msgid "SEO tools"
 msgstr "SEO"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "Serie"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "Serie {number}"
@@ -9403,6 +9415,10 @@ msgstr "Compartir panel"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Porcentaje de la app"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "Porcentaje del gráfico"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11247,6 +11263,18 @@ msgstr "El tráfico marcado como automatizado al recibirse está oculto"
 msgid "Trained on"
 msgstr "Para entrenar"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "Mapa de árbol"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "Gráfico de mapa de árbol"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "Los mapas de árbol no admiten valores negativos"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "tendencia"
@@ -11755,6 +11783,7 @@ msgstr "Fuente UTM"
 msgid "UTM term"
 msgstr "Término UTM"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Valor"

@@ -3056,6 +3056,10 @@ msgstr "Перехвачена"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "caution слишком похож на positive или negative при нарушении цветового зрения"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "Размер каждой ячейки показывает её значение относительно остальных."
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "На платёжном портале можно сменить тариф, отменить подписку, обновить карту и получить счета."
@@ -7117,6 +7121,10 @@ msgstr "Нет данных о странице или экране"
 msgid "No people recorded in this period"
 msgstr "За этот период нет данных о людях"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "Нет положительных значений за этот период"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
 msgstr "нет данных для сравнения"
@@ -9237,6 +9245,10 @@ msgstr "Вместо этого отправляйте под названием
 msgid "SEO tools"
 msgstr "SEO-сервисы"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "Ряд"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "Ряд {number}"
@@ -9403,6 +9415,10 @@ msgstr "Поделиться дашбордом"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Доля в приложении"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "Доля на диаграмме"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11247,6 +11263,18 @@ msgstr "Трафик, помеченный при приёме как автом
 msgid "Trained on"
 msgstr "Для обучения"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "Древовидная карта"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "Древовидная диаграмма"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "На древовидной карте можно отобразить только неотрицательные значения"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "тренд"
@@ -11755,6 +11783,7 @@ msgstr "UTM: источник"
 msgid "UTM term"
 msgstr "UTM: ключевое слово"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Значение"

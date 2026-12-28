@@ -97,6 +97,7 @@ import {
   type ViewMode,
   viewDrawsNotes,
   viewModes,
+  viewShowsRangeValues,
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
@@ -233,6 +234,7 @@ const Insights = () => {
 
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
+  const isSessions = insightType === InsightType.SESSION_STATS
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
   const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -247,7 +249,11 @@ const Insights = () => {
   })
   // Drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
-  const viewMode = pickedView === 'weekday-hour' && !isWeekdayHour ? 'line' : pickedView
+  const viewMode =
+    (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'treemap' && !isTrends && !isSessions)
+      ? 'line'
+      : pickedView
+  const isTreemap = viewMode === 'treemap'
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
@@ -305,7 +311,6 @@ const Insights = () => {
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
-  const isSessions = insightType === InsightType.SESSION_STATS
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -604,11 +609,10 @@ const Insights = () => {
         savedGroups: undefined,
       })
     : undefined
-  const compareBlocked = compareBlockedReason(
-    tileViewModeFor(insightType, viewMode),
-    resultKey === queryKey ? noteChart : tileSpec,
-  )
-  const comparing = drawsTrends && comparePrior && !compareBlocked
+  const compareBlocked = isTreemap
+    ? null
+    : compareBlockedReason(tileViewModeFor(insightType, viewMode), resultKey === queryKey ? noteChart : tileSpec)
+  const comparing = drawsTrends && !isTreemap && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
     queried?.coveredRange,
@@ -640,10 +644,10 @@ const Insights = () => {
         resultGranularity,
         reportingTimeZone,
         queried?.fillRange,
-        { rolling, runningTotal },
+        isTreemap ? undefined : { rolling, runningTotal },
         queried?.coveredRange,
       ),
-    [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
+    [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, isTreemap, themeRevision],
   )
   const trends = useMemo(
     () =>
@@ -869,7 +873,7 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec && !isOlder ? (
+            {tileSpec && !isOlder && !isTreemap ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -922,7 +926,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && (
+              {drawsTrends && !isTreemap && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -935,7 +939,7 @@ const Insights = () => {
                   isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
-              {drawsTrends && viewMode !== 'pie' && (
+              {drawsTrends && !viewShowsRangeValues(viewMode) && (
                 <AnalysisMenu
                   viz={visualization}
                   view={viewMode}

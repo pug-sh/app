@@ -3056,6 +3056,10 @@ msgstr "已捕获"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "对色觉障碍者而言，caution 与 positive 或 negative 过于接近"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "单元格的大小表示该值相对于其他值的大小。"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "在账单门户中更改或取消套餐、更新银行卡以及获取账单。"
@@ -7117,6 +7121,10 @@ msgstr "没有记录到页面或屏幕"
 msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "此期间没有可绘制的正值"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
 msgstr "上一周期无数据"
@@ -9237,6 +9245,10 @@ msgstr "请改为发送 Pug 使用的名称。"
 msgid "SEO tools"
 msgstr "SEO 工具"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "系列"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "系列{number}"
@@ -9403,6 +9415,10 @@ msgstr "分享看板"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "占应用访客"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "图中占比"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11247,6 +11263,18 @@ msgstr "采集时标记为自动化的流量已隐藏"
 msgid "Trained on"
 msgstr "用于训练"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "矩形树图要求值为非负数"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "趋势"
@@ -11755,6 +11783,7 @@ msgstr "UTM 来源"
 msgid "UTM term"
 msgstr "UTM 关键词"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"

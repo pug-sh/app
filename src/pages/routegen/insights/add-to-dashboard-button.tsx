@@ -14,8 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AddToDashboard } from '../dashboards/add-to-dashboard'
 import { dashboardName } from '../dashboards/dashboard.atoms'
-import { tileViewModeFor } from '../dashboards/tile-settings'
-import type { ViewMode } from './constants'
+import { type DashboardInsightView, tileViewModeFor } from '../dashboards/tile-settings'
 import { formulaError } from './formula-state'
 
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
@@ -33,7 +32,7 @@ export const AddToDashboardButton = ({
   spec: InsightQuerySpec
   // The limit the chart is over, which keeps the page from drawing it.
   limitReason: string | null
-  viewMode: ViewMode
+  viewMode: DashboardInsightView
   visualization?: VisualizationOptions
   range: TimeRange | undefined
 }) => {
