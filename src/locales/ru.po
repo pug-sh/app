@@ -6032,6 +6032,10 @@ msgstr "Светлая"
 msgid "Light only"
 msgstr "Светлая"
 
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "вероятно, {percentages}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "Посетители, похожие на ботов, не учитываются."

@@ -6032,6 +6032,10 @@ msgstr "Clara"
 msgid "Light only"
 msgstr "Solo claro"
 
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "probablemente {percentages}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "Los visitantes probablemente automatizados no se cuentan."

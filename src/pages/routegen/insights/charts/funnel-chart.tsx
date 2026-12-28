@@ -1,7 +1,7 @@
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -9,6 +9,7 @@ import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { stepRates } from '../helpers'
+import { likelyText } from '../likely-range'
 
 export interface FunnelSeriesData {
   label: string
@@ -29,6 +30,16 @@ const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
     return `${step.name} (${count + 1})`
   })
 }
+
+const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: string; children: ReactNode }) => (
+  <>
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="tabular-nums">{children}</span>
+    </div>
+    {likely ? <p className="text-right text-muted-foreground tabular-nums">{likely}</p> : null}
+  </>
+)
 
 // Wraps the vendored funnel (src/components/charts); never edit that directory.
 // It renders values, percentage and step name inline; the drop-off tooltip and
@@ -61,8 +72,9 @@ const SingleFunnel = ({
     const step = hovered === null ? undefined : steps[hovered]
     if (hovered === null || !step) return null
 
-    const dropOff = hovered > 0 ? steps[hovered - 1].count - step.count : undefined
-    return { step, ...stepRates(steps, hovered), dropOff }
+    // The first step is always everybody, so it has nothing to be a share of.
+    const before = hovered > 0 ? { start: steps[0].count, previous: steps[hovered - 1].count } : undefined
+    return { ...step, ...stepRates(steps, hovered), before }
   }, [hovered, steps])
 
   // Anchor the tooltip over the hovered segment, biting back at the edges so the
@@ -97,36 +109,30 @@ const SingleFunnel = ({
           style={{ left: `${anchor}%`, transform: `translateX(${anchorShift()})` }}
         >
           <p translate="no" className="font-medium text-foreground mb-1.5">
-            {detail.step.name}
+            {detail.name}
           </p>
           <div className="space-y-0.5">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">
-                <Trans context="how many got through a funnel">Completed</Trans>
-              </span>
-              <span className="tabular-nums">{compactNumber(detail.step.count)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">
-                <Trans>From start</Trans>
-              </span>
-              <span className="tabular-nums">{formatPercent(detail.fromStart, 1)}</span>
-            </div>
-            {detail.fromPrevious !== undefined && (
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">
-                  <Trans>From previous</Trans>
-                </span>
-                <span className="tabular-nums">{formatPercent(detail.fromPrevious, 1)}</span>
-              </div>
-            )}
-            {detail.dropOff !== undefined && (
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">
-                  <Trans>Drop-off</Trans>
-                </span>
-                <span className="tabular-nums">{compactNumber(detail.dropOff)}</span>
-              </div>
+            <DetailLine label={<Trans context="how many got through a funnel">Completed</Trans>}>
+              {compactNumber(detail.count)}
+            </DetailLine>
+            <DetailLine
+              label={<Trans>From start</Trans>}
+              likely={detail.before && likelyText(detail.count, detail.before.start)}
+            >
+              {formatPercent(detail.fromStart, 1)}
+            </DetailLine>
+            {detail.before && detail.fromPrevious !== undefined && (
+              <>
+                <DetailLine
+                  label={<Trans>From previous</Trans>}
+                  likely={likelyText(detail.count, detail.before.previous)}
+                >
+                  {formatPercent(detail.fromPrevious, 1)}
+                </DetailLine>
+                <DetailLine label={<Trans>Drop-off</Trans>}>
+                  {compactNumber(detail.before.previous - detail.count)}
+                </DetailLine>
+              </>
             )}
           </div>
         </div>

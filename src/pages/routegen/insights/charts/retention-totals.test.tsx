@@ -471,10 +471,16 @@ describe('pointing at a value', () => {
     return [...(screen.getByText('All days · +1').parentElement?.children ?? [])].map(line => line.textContent)
   }
 
-  // The one that the cell has comes first, and more exactly than there.
+  // The one that the cell has comes first, and more exactly than there. A share has the range that likely holds the true
+  // one, of the people who are old enough.
   it.each([
     ['how often', { aggregation: TOTAL }, TIMES, ['Times per person: 1.14', 'Total events: 170']],
-    ['how many of them', { aggregation: UNIQUE_USERS }, SHARES, ['Share of people: 11.3%', 'Number of people: 17']],
+    [
+      'how many of them',
+      { aggregation: UNIQUE_USERS },
+      SHARES,
+      ['Share of people: 11.3%', 'likely 7.2–17.4%', 'Number of people: 17'],
+    ],
   ])('says %s both ways, per person and in total', async (_, second, result, values) => {
     draw(result, { spec: asked([], second) })
     expect(await lines()).toEqual(['All days · +1', ...values, FROM])
@@ -483,10 +489,24 @@ describe('pointing at a value', () => {
   it.each([
     ['a sum', sumOf('amount'), { ...TOTALS, currencyCodes: ['USD'] }, ['Sum: $180.00', 'Sum per person: $1.20']],
     ['events', { aggregation: TOTAL }, TOTALS, ['Total events: 180', 'Times per person: 1.2']],
-    ['people', { aggregation: UNIQUE_USERS }, PEOPLE, ['Number of people: 22', 'Share of people: 14.7%']],
+    [
+      'people',
+      { aggregation: UNIQUE_USERS },
+      PEOPLE,
+      ['Number of people: 22', 'Share of people: 14.7%', 'likely 9.9–21.2%'],
+    ],
   ])('says %s both ways, in total and per person', async (_, second, result, values) => {
     draw(result, { spec: asked([], second, RetentionMeasure.TOTAL) })
     expect(await lines()).toEqual(['All days · +1', ...values, FROM])
+  })
+
+  // Worked out from their number, the share of 7 people in 7 is 99.99999999999999%.
+  it('has no likely range for everybody at the start, in total either', async () => {
+    const everybody = answer(total(7, [7, 7]), [day('2026-12-22', 7, [7, 7])], { currencyCodes: [] })
+    draw(everybody, { spec: asked([], { aggregation: UNIQUE_USERS }, RetentionMeasure.TOTAL) })
+    const share = ['Number of people: 7', 'Share of people: 100.0%']
+    expect(await linesAt(1, 0, 'Tue, Dec 22 · Start')).toEqual([...share, 'From 7 people'])
+    expect(await linesAt(1, 1, 'Tue, Dec 22 · +1')).toEqual([...share, 'likely 64.6–100.0%', 'From 7 people'])
   })
 
   it('says until when a week goes, whose row has its first day alone', async () => {
@@ -727,6 +747,7 @@ describe('who came back then or later', () => {
     drawExample(ON_OR_AFTER)
     expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual([
       'Came back that day or later: 50.0%',
+      'likely 15.0–85.0%',
       'Number of people: 2',
       'From 4 people',
     ])
@@ -776,7 +797,26 @@ describe('who came back by 24-hour days', () => {
     ])
     expect(screen.getByRole('table', { name: 'Came back' })).toBeTruthy()
     expect(shade('50%')).toBe(100)
-    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(['Came back: 50.0%', 'Number of people: 1', 'From 2 people'])
+    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual([
+      'Came back: 50.0%',
+      'likely 9.5–90.5%',
+      'Number of people: 1',
+      'From 2 people',
+    ])
+  })
+
+  // Where people come back to the event they start with, that is always everybody.
+  it('has no likely range at the start where everybody is back', async () => {
+    const { unmount } = drawExample(ROLLING_DAYS)
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toContain('likely 9.5–90.5%')
+    unmount()
+    const { overall, series } = ROLLING_DAYS.answer
+    const values = [100, 100]
+    const cohorts = [{ ...series[0].cohorts[0], values }]
+    drawExample(ROLLING_DAYS, { overall: { ...overall, values }, series: [{ ...series[0], cohorts }] })
+    const people = ['Number of people: 2', 'From 2 people']
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Start')).toEqual(['Came back: 100.0%', ...people])
+    expect(await linesAt(1, 1, 'Thu, Jan 1 · +1')).toEqual(['Came back: 100.0%', 'likely 34.2–100.0%', ...people])
   })
 
   // Or two people of two would leave every other row pale.
@@ -819,9 +859,26 @@ describe('ranges of days', () => {
     expect(screen.getByRole('table', { name: 'Came back' })).toBeTruthy()
     expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 1–3')).toEqual([
       'Came back: 50.0%',
+      'likely 15.0–85.0%',
       'Number of people: 2',
       'From 4 people',
     ])
+  })
+
+  it('have a likely range where everybody is back, but for one from the first day on', async () => {
+    const values = [100, 100]
+    const cohorts = [{ ...series[0].cohorts[0], values }]
+    const retentionDayRanges = [
+      { firstDay: 0, lastDay: 3 },
+      { firstDay: 4, lastDay: 7 },
+    ]
+    const everybody = { overall: { ...overall, values }, series: [{ ...series[0], cohorts }] }
+    const people = ['Number of people: 4', 'From 4 people']
+    const { unmount } = drawExample(DAY_RANGES, everybody, {}, { retentionDayRanges })
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 0–3')).toEqual(['Came back: 100.0%', ...people])
+    unmount()
+    drawExample(DAY_RANGES, everybody)
+    expect(await linesAt(1, 0, 'Thu, Jan 1 · Days 1–3')).toEqual(['Came back: 100.0%', 'likely 51.0–100.0%', ...people])
   })
 
   // Nearly everybody is back on the day they start, and every other day would be pale beside it.

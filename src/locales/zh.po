@@ -6032,6 +6032,10 @@ msgstr "浅色"
 msgid "Light only"
 msgstr "仅浅色"
 
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "可能在{percentages}之间"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "可能为自动化流量的访客未计入。"

@@ -14,6 +14,7 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, formatShare } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { cohortName } from '../helpers'
+import { likelyShare } from '../likely-range'
 import { rowHead, shadeOf } from '../retention-totals'
 import { shareInCell } from '../value-format'
 import { fmtInZone, yearIn } from './helpers'
@@ -40,6 +41,15 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
     })
   }
   return trimmed
+}
+
+type DrawnRow = { label: string; size: number; cells: ReturnType<typeof cohortShares> }
+
+const cellTitle = ({ label, size, cells }: DrawnRow, column: number) => {
+  const cell = cells[column]
+  if (!cell) return t`${label} · N/A`
+  const likely = likelyShare(cell.share, size, column === 0)
+  return [label, cell.name, formatShare(cell.share), likely].filter(Boolean).join(' · ')
 }
 
 // Two columns that stand still would cover the values in a narrow box (`@max-2xl`), so there the first one holds both.
@@ -164,14 +174,12 @@ export const RetentionCohort = ({
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
                   const cell = row.cells[ci]
-                  const { label } = row
-                  const title = cell ? `${label} · ${cell.name} · ${formatShare(cell.share)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
                         style={cell ? shades[shadeOf(cell.share, top)] : EMPTY_CELL_STYLE}
-                        title={title}
+                        title={cellTitle(row, ci)}
                       >
                         {cell ? shareInCell(cell.share) : '–'}
                       </div>
