@@ -1,4 +1,4 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -9,6 +9,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
   DataPointSchema,
+  FormulaSchema,
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
@@ -19,11 +20,12 @@ import {
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
 
-// The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport, and
-// that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
+// The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms, then api/rpc, then transport, and that throws
+// at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}) }
@@ -175,6 +177,24 @@ const flow = {
   ],
   links: [{ source: '0:visit', target: '1:signup', value: 9n }],
 }
+
+it("names the values of a flow's property", () => {
+  const nodes = flow.nodes.map((node, i) => ({ ...node, label: ['IN', 'NP'][i] }))
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.USER_FLOW,
+          userFlow: { nodeKind: UserFlowQuery_NodeKind.PROPERTY, nodeProperty: '$country' },
+        })}
+        result={create(QueryResponseSchema, { result: { case: 'userFlow', value: { ...flow, nodes } } }).result}
+        granularity={Granularity.DAY}
+      />
+    </Provider>,
+  )
+  expect(container.textContent).toMatch(/India.*Nepal/)
+})
 
 // A tile keeps a number's view when its type changes, and can be saved so.
 it.each([
@@ -413,6 +433,124 @@ it('shows a formula KPI no figure while it has no answer', () => {
     </Provider>,
   )
   expect(container.querySelector('.tabular-nums')?.textContent).toBe('\u2013')
+})
+
+describe('a tile of a measure that only the server can total', () => {
+  const { TOTAL, PERCENTILE } = AggregationType
+  const { KPI, LINE } = DashboardTileViewMode
+  const median = (kind: string) => ({
+    event: { kind },
+    aggregation: PERCENTILE,
+    aggregationProperty: 'amount',
+    percentile: 50,
+  })
+  const count = { event: { kind: 'signup' }, aggregation: TOTAL }
+  const country = { breakdowns: [{ property: '$country' }] }
+  const drawn = (
+    viewMode: DashboardTileViewMode,
+    asked: MessageInitShape<typeof InsightQuerySpecSchema>,
+    totals: (number | undefined)[],
+    formula?: string,
+  ) => {
+    const spec = create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, ...asked })
+    const tileSpec = clone(InsightQuerySpecSchema, spec)
+    if (formula) tileSpec.formulas = [create(FormulaSchema, { expression: formula })]
+    const series = totals.map((total, eventIndex) =>
+      create(TrendSeriesSchema, {
+        eventIndex: Math.min(eventIndex, spec.events.length - 1),
+        eventKind: 'purchase',
+        total,
+        points: [5, 40].map((value, i) => ({ time: timestampFromDate(at(i)), value })),
+      }),
+    )
+    const { container } = render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={tileOf(viewMode)}
+          spec={spec}
+          tileSpec={tileSpec}
+          result={{ case: 'trends', value: create(TrendsResultSchema, { series }) }}
+          granularity={Granularity.HOUR}
+        />
+      </Provider>,
+    )
+    return container
+  }
+
+  it.each([
+    ['as a number', KPI],
+    ['as a chart', LINE],
+  ])('is not shown %s where the server is too old for it', (_, viewMode) => {
+    const { textContent } = drawn(viewMode, { events: [median('purchase')] }, [undefined])
+    expect(textContent).toBe("This server doesn't support this kind of chart yet")
+  })
+
+  it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | undefined, string]>([
+    ['of a split event', { events: [median('purchase')], ...country }, undefined, 'Needs one event and no breakdown'],
+    ['beside a second event', { events: [count, median('purchase')] }, undefined, 'Needs one event and no breakdown'],
+    ['of any event', { events: [median('')] }, undefined, 'Needs one event and no breakdown'],
+    ['in a formula that is split', { events: [median('purchase'), count], ...country }, 'A / B', 'Needs no breakdown'],
+    ['in a formula of any event', { events: [median(''), count] }, 'A / B', 'Needs one event and no breakdown'],
+  ])('says why it has no number %s', (_, asked, formula, reason) => {
+    expect(drawn(KPI, asked, [12, 7], formula).textContent).toBe(reason)
+    expect(drawn(LINE, asked, [12, 7], formula).textContent).not.toContain(reason)
+  })
+
+  it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | undefined, string]>([
+    ['one event', { events: [median('purchase')] }, undefined, '12'],
+    ['a formula', { events: [median('purchase'), count] }, 'A * 2', '24'],
+    ['a split formula that leaves it out', { events: [median('purchase'), count], ...country }, 'B', '45'],
+    ['a formula that leaves any event out', { events: [median(''), count] }, 'B', '45'],
+  ])('is a number for %s', (_, asked, formula, figure) => {
+    const totals = asked.events?.length === 1 ? [12] : [12, 7]
+    expect(drawn(KPI, asked, totals, formula).querySelector('.tabular-nums')?.textContent).toBe(figure)
+  })
+
+  it.each([
+    ['itself', undefined],
+    ['a formula of it', 'A'],
+  ])('has slices without a total or a share in a pie of %s', (_, expression) => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      events: [median('purchase')],
+      ...country,
+    })
+    const tileSpec = clone(InsightQuerySpecSchema, spec)
+    if (expression) {
+      tileSpec.formulas = [create(FormulaSchema, { expression })]
+      tileSpec.events[0].hidden = true
+    }
+    const split = ($country: string, total: number) => ({
+      eventKind: 'purchase',
+      breakdown: { $country },
+      total,
+      points: [{ time: timestampFromDate(at(0)), value: 5 }],
+    })
+    const series = [split('DE', 30), split('FR', 12)]
+    const { container } = render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={tileOf(DashboardTileViewMode.PIE)}
+          spec={spec}
+          tileSpec={tileSpec}
+          result={{ case: 'trends', value: create(TrendsResultSchema, { series }) }}
+          granularity={Granularity.HOUR}
+        />
+      </Provider>,
+    )
+    expect(container.querySelectorAll('[data-pie-slice]')).toHaveLength(2)
+    expect(container.textContent).toContain('30')
+    expect(container.textContent).not.toMatch(/42|total|%/)
+  })
+
+  it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>]>([
+    ['a split event', { events: [count], ...country }],
+    ['two events', { events: [count, count] }],
+    ['any event', { events: [{ event: { kind: '' }, aggregation: TOTAL }] }],
+  ])('leaves the number of %s alone where each line is a count', (_, asked) => {
+    const lines = [undefined, undefined]
+    expect(drawn(KPI, asked, lines).querySelector('.tabular-nums')?.textContent).toBe('90')
+  })
 })
 
 it('draws a formula with no value or a zero while its events have data', () => {

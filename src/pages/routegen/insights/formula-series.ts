@@ -7,6 +7,7 @@ import {
   type Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
+  type SessionMetric,
   type TrendSeries,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -27,13 +28,19 @@ import {
   disambiguateLabels,
   hasBreakdown,
   isOthersBreakdown,
+  lacksTotal,
+  needsTotal,
+  rangeTotal,
   SERIES_COLLAPSE,
   type SeriesAggregationResolver,
   seriesEventIndex,
+  seriesTotal,
+  sessionMetricReadsAsZero,
   specAggregationResolver,
   trendSeriesColor,
   trendSeriesNames,
 } from './helpers'
+import { sessionMeasureName } from './sessions'
 
 // `index` is the formula's place among those written, which its colour follows. `expression` is the one it draws.
 export type DrawnFormula = { index: number; label: string; node: FormulaNode } & WrittenFormula
@@ -44,23 +51,46 @@ export type TrendsDraw = {
   rows: readonly { aggregation: AggregationType; hidden: boolean }[]
   formulas: readonly DrawnFormula[]
   aggregationFor: SeriesAggregationResolver
+  // What a chart of sessions measures. It has no rows.
+  session?: SessionMetric
 }
 
-type RowGroup = { breakdown: Record<string, string>; rows: number[][] }
+// Each row's values per bucket, and what it comes to over the whole range.
+type RowGroup = { breakdown: Record<string, string>; rows: number[][]; totals: number[] }
+
+type RowSeries = { values: number[]; series: TrendSeries[] }
 
 const breakdownKey = (breakdown: Record<string, string>) => {
   const keys = Object.keys(breakdown).sort()
   return JSON.stringify(keys.map(key => [key, breakdown[key]]))
 }
 
-// Each row's values per bucket for one breakdown value, or with `merged` for all of them at once. A row's series of
-// one value are added up: an all-events row has one per kind.
+// A row with no series for a value reads as it would in an empty bucket. Several that only the server can total have
+// no value together.
+const settleRow = ({ values, series }: RowSeries, aggregation: AggregationType) => {
+  if (needsTotal(aggregation) && series.length > 1) {
+    return { values: values.map(() => Number.NaN), total: Number.NaN }
+  }
+  const empty = aggregationReadsAsZero(aggregation) ? 0 : Number.NaN
+  const settled = values.map(value => (Number.isNaN(value) ? empty : value))
+  if (needsTotal(aggregation)) {
+    return { values: settled, total: series.length > 0 ? seriesTotal(series[0], aggregation) : empty }
+  }
+  const present = settled.filter(value => !Number.isNaN(value))
+  return {
+    values: settled,
+    total: present.length > 0 ? collapseValues(present, SERIES_COLLAPSE[aggregation]) : empty,
+  }
+}
+
+// Each row for one breakdown value, or with `merged` for all of them at once. A row's series of one value are added up:
+// an all-events row has one per kind.
 const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: TrendsDraw, merged: boolean) => {
-  const groups = new Map<string, RowGroup>()
+  const groups = new Map<string, { breakdown: Record<string, string>; rows: RowSeries[] }>()
   const group = (key: string, breakdown: Record<string, string>) => {
     let found = groups.get(key)
     if (!found) {
-      found = { breakdown, rows: draw.rows.map(() => grid.map(() => Number.NaN)) }
+      found = { breakdown, rows: draw.rows.map(() => ({ values: grid.map(() => Number.NaN), series: [] })) }
       groups.set(key, found)
     }
     return found
@@ -68,29 +98,19 @@ const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: Tre
   series.forEach((entry, si) => {
     const row = seriesEventIndex(entry, draw.kinds)
     if (row < 0 || row >= draw.rows.length) return
-    const values = (merged ? group('', {}) : group(breakdownKey(entry.breakdown), entry.breakdown)).rows[row]
+    const found = merged ? group('', {}) : group(breakdownKey(entry.breakdown), entry.breakdown)
+    const { values, series: own } = found.rows[row]
+    own.push(entry)
     grid.forEach((point, t) => {
       const value = point.values[si]
       if (!Number.isNaN(value)) values[t] = Number.isNaN(values[t]) ? value : values[t] + value
     })
   })
   if (merged) group('', {})
-  // A row with no series for a value reads as it would in an empty bucket.
-  for (const { rows } of groups.values()) {
-    rows.forEach((values, r) => {
-      if (!aggregationReadsAsZero(draw.rows[r].aggregation)) return
-      values.forEach((value, t) => {
-        if (Number.isNaN(value)) values[t] = 0
-      })
-    })
-  }
-  return [...groups.values()]
-}
-
-const rowTotal = (values: number[], aggregation: AggregationType) => {
-  const present = values.filter(value => !Number.isNaN(value))
-  if (present.length === 0) return aggregationReadsAsZero(aggregation) ? 0 : Number.NaN
-  return collapseValues(present, SERIES_COLLAPSE[aggregation])
+  return [...groups.values()].map(({ breakdown, rows }): RowGroup => {
+    const settled = rows.map((row, r) => settleRow(row, draw.rows[r].aggregation))
+    return { breakdown, rows: settled.map(({ values }) => values), totals: settled.map(({ total }) => total) }
+  })
 }
 
 const formulaAt = (node: FormulaNode, { rows }: RowGroup, t: number) =>
@@ -99,19 +119,24 @@ const formulaAt = (node: FormulaNode, { rows }: RowGroup, t: number) =>
     rows.map(values => values[t]),
   )
 
-// The formula of its rows' totals when every row it reads adds up. Any other row's total is a bucket's (unique users
-// average over the window), which beside a sum would make a ratio many times any of its buckets, so the formula's
-// buckets are averaged instead.
+// The formula of its rows' totals when every row it reads adds up or has its total from the server. Any other row's
+// total is a bucket's (unique users average over the window), which beside a sum would make a ratio many times any of
+// its buckets, so the formula's buckets are averaged instead.
 const formulaTotal = (node: FormulaNode, group: RowGroup, draw: TrendsDraw) => {
-  if (rowsRead(node).every(row => SERIES_COLLAPSE[draw.rows[row]?.aggregation] === 'sum')) {
-    return evaluateFormula(
-      node,
-      group.rows.map((values, r) => rowTotal(values, draw.rows[r].aggregation)),
-    )
+  const hasWholeTotal = (row: number) => {
+    const collapse = SERIES_COLLAPSE[draw.rows[row]?.aggregation]
+    return collapse === 'sum' || collapse === 'given'
   }
+  if (rowsRead(node).every(hasWholeTotal)) return evaluateFormula(node, group.totals)
   const buckets = (group.rows[0] ?? []).map((_, t) => formulaAt(node, group, t)).filter(value => !Number.isNaN(value))
   return buckets.length > 0 ? collapseValues(buckets, 'avg') : Number.NaN
 }
+
+// A formula's lines add up as counts do, unless it reads a row whose own don't, such as a median: then it goes by that.
+const formulaAggregation = (node: FormulaNode, { rows }: TrendsDraw) =>
+  rowsRead(node)
+    .map(row => rows[row]?.aggregation)
+    .find(needsTotal) ?? AggregationType.TOTAL
 
 const valueGrid = (
   series: readonly TrendSeries[],
@@ -131,9 +156,16 @@ const partOf = (entry: TrendSeries, kinds: readonly string[]): ChartPart => {
   return kinds[row] === '' ? { ...part, kind: entry.eventKind } : part
 }
 
+// A chart of sessions is named by what it measures: its event only says which sessions.
+const seriesNames = (series: readonly TrendSeries[], { kinds, session }: TrendsDraw) => {
+  const measure = session === undefined ? undefined : sessionMeasureName(session)
+  return measure ? series.map(entry => breakdownLabel(entry.breakdown, measure)) : trendSeriesNames(series, kinds)
+}
+
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
 // empty bucket at 0; a formula has no value where a row it reads has none. A rolling average or a running total is
 // taken of the rows and the formulas run on those, so a 7-day conversion is 7 days of signups over 7 days of visits.
+// An average of sessions has none in a bucket that nobody came in, and draws a gap there, over all the answer covers.
 export const drawTrends = (
   series: readonly TrendSeries[],
   draw: TrendsDraw,
@@ -143,8 +175,10 @@ export const drawTrends = (
   analysis?: Pick<Analysis, 'rolling' | 'runningTotal'>,
   covered = range,
 ) => {
-  const grid = valueGrid(series, draw, granularity, timeZone, range)
-  const rowNames = trendSeriesNames(series, draw.kinds)
+  const hasGaps = draw.session !== undefined && !sessionMetricReadsAsZero(draw.session)
+  const drawn = hasGaps ? covered : range
+  const grid = valueGrid(series, draw, granularity, timeZone, drawn)
+  const rowNames = seriesNames(series, draw)
   const shown = series.flatMap((entry, index) =>
     draw.rows[seriesEventIndex(entry, draw.kinds)]?.hidden ? [] : [index],
   )
@@ -170,7 +204,7 @@ export const drawTrends = (
     }))
   }
   const tablePoints = layOut(grid, groups, values => values)
-  const missingRow = (value: number, index: number) => index < shown.length && Number.isNaN(value)
+  const missingRow = (value: number, index: number) => !hasGaps && index < shown.length && Number.isNaN(value)
   // The chart's own rows draw gaps at zero. The data table and CSV distinguish an unavailable measure from a zero.
   const points = tablePoints.map(point =>
     point.values.some(missingRow)
@@ -179,13 +213,13 @@ export const drawTrends = (
   )
 
   // An average counts every empty bucket the answer covers, and the chart can start after some of them.
-  const whole = covered === range ? grid : valueGrid(series, draw, granularity, timeZone, covered)
+  const whole = covered === drawn ? grid : valueGrid(series, draw, granularity, timeZone, covered)
   const dates = whole.map(point => point.date)
   const transform = rowTransform(analysis, dates, granularity, timeZone, covered, grid.length)
   let chartData = points
   if (transform) {
-    const drawn = new Set(grid.map(point => point.date.getTime()))
-    chartData = layOut(whole, groupsOver(whole), transform).filter(point => drawn.has(point.date.getTime()))
+    const times = new Set(grid.map(point => point.date.getTime()))
+    chartData = layOut(whole, groupsOver(whole), transform).filter(point => times.has(point.date.getTime()))
   }
 
   return {
@@ -193,6 +227,8 @@ export const drawTrends = (
     points,
     chartData,
     tableData: transform ? chartData : tablePoints,
+    // The same own values, with a bucket that has none left without one, which a trend line goes through.
+    tablePoints,
     names: [
       ...shown.map(si => rowNames[si]),
       ...formulas.map(({ formula, group }) =>
@@ -212,14 +248,21 @@ export const drawTrends = (
         return getIndexedColor(split ? series.length + j : formula.index)
       }),
     ],
-    aggregations: [...shown.map(si => draw.aggregationFor(series[si])), ...formulas.map(() => AggregationType.TOTAL)],
-    // Set for a formula only: a row's values collapse as they always have.
+    aggregations: [
+      ...shown.map(si => draw.aggregationFor(series[si])),
+      ...formulas.map(({ formula }) => formulaAggregation(formula.node, draw)),
+    ],
+    // The number for the whole range, where it isn't the buckets' own collapsed: a formula's, and a row's that the
+    // server sent with it.
     totals: [
-      ...shown.map(() => undefined),
+      ...shown.map(si => rangeTotal(series[si])),
       ...formulas.map(({ formula, group }) => formulaTotal(formula.node, group, draw)),
     ],
-    // Whether any row, hidden ones included, has a value: a formula can be 0 or have none where its rows do.
-    recorded: grid.some(point => point.values.some(value => value !== 0 && !Number.isNaN(value))),
+    // Whether a server too old for a row's measure answered, whose values are counts of its events.
+    lacksTotals: series.some(entry => lacksTotal(entry, draw.aggregationFor(entry))),
+    // Whether any row, hidden ones included, has a value: a formula can be 0 or have none where its rows do. For an
+    // average of sessions 0 is one too, as when nobody bounced.
+    recorded: grid.some(point => point.values.some(value => !Number.isNaN(value) && (hasGaps || value !== 0))),
   }
 }
 
@@ -230,6 +273,7 @@ type PriorTrends = {
   label: string
   granularity: Granularity
   fillRange?: TimeRange
+  coveredRange?: TimeRange
 }
 
 // Use the same transforms and formula for both periods. A dashed series needs a single counterpart on the live chart.
@@ -246,8 +290,9 @@ export const drawTrendComparison = (
 ): ChartComparison | undefined => {
   const { granularity, timeZone, draw, bucketCount, colors, analysis } = current
   if (prior.granularity !== granularity || bucketCount === 0 || colors.length !== 1) return
-  const drawing = drawTrends(prior.series, draw, granularity, timeZone, prior.fillRange, analysis)
-  if (drawing.names.length !== 1) return
+  const { series, fillRange, coveredRange } = prior
+  const drawing = drawTrends(series, draw, granularity, timeZone, fillRange, analysis, coveredRange)
+  if (drawing.names.length !== 1 || drawing.lacksTotals) return
   const values = alignComparisonValues(
     drawing.chartData.slice(0, bucketCount).map(point => point.values[0]),
     bucketCount,
@@ -344,6 +389,7 @@ export const useTrendsDraw = (
       })),
       formulas: drawn,
       aggregationFor: specAggregationResolver(answered),
+      session: answered?.session?.metric,
     }
     last.current = { answered, draw }
     return draw

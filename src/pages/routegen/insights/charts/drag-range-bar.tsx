@@ -58,7 +58,7 @@ Object.assign(DragRangeBar, { __isPostOverlay: true })
 const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground/10'
 
 function DraggedRange({ annotations, names, colors, parts }: { annotations: ChartAnnotations } & DrawnSeries) {
-  const { chartQuery, granularity, range, timeZone, canWrite, zoom } = annotations
+  const { chartQuery, figure, granularity, range, timeZone, canWrite, zoom } = annotations
   const { containerRef, margin, width, innerHeight, xScale, composedBarDataKeys } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { selection } = useChartHover()
@@ -268,7 +268,7 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
               onPointerEnter={() => leavePlot(child.current)}
             >
               <WhyButton
-                blocked={explainBlocked(chartQuery, granularity, cutToChart(picked, range))}
+                blocked={explainBlocked(chartQuery, granularity, cutToChart(picked, range), figure)}
                 onClick={e => explain(picked, e)}
               />
               {zoom && !isOne ? (

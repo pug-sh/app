@@ -137,7 +137,7 @@ describe('the check of a retention that adds up', () => {
 
   it('asks for the property of a sum once both are picked', () => {
     const unfinished = draft(signUp, { ...amount, aggregationProperty: '' })
-    expect(unsavableTile(unfinished)?.error).toBe('Select a numeric property for the aggregation in Spend')
+    expect(unsavableTile(unfinished)?.error).toBe('Select a property for the aggregation in Spend')
   })
 })
 
@@ -160,11 +160,7 @@ describe('the check of a sum divided by another event', () => {
   it.each([
     ['nothing to divide by', undefined, 'Pick the event to divide by in ROAS'],
     ['no event to divide by', { amountProperty: 'amount' }, 'Pick the event to divide by in ROAS'],
-    [
-      'no property to add up in it',
-      { event: { kind: 'ad_spend' } },
-      'Select a numeric property for the aggregation in ROAS',
-    ],
+    ['no property to add up in it', { event: { kind: 'ad_spend' } }, 'Select a property for the aggregation in ROAS'],
     ['both', RETURN_ON_SPEND.spec.retentionSpend, undefined],
   ])('says what is missing with %s, as the request validator refuses it', (_, spend, error) => {
     expect(unsavableTile(draft(spend))?.error).toBe(error)

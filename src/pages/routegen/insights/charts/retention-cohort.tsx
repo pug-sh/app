@@ -14,6 +14,7 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, formatShare } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { cohortName } from '../helpers'
+import { likelyShare } from '../likely-range'
 import { rowHead, shadeOf } from '../retention-totals'
 import { shareInCell } from '../value-format'
 import { fmtInZone, yearIn } from './helpers'
@@ -42,6 +43,15 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
   return trimmed
 }
 
+type DrawnRow = { label: string; size: number; cells: ReturnType<typeof cohortShares> }
+
+const cellTitle = ({ label, size, cells }: DrawnRow, column: number, startIsReturn: boolean) => {
+  const cell = cells[column]
+  if (!cell) return t`${label} · N/A`
+  const likely = likelyShare(cell.share, size, startIsReturn && column === 0)
+  return [label, cell.name, formatShare(cell.share), likely].filter(Boolean).join(' · ')
+}
+
 // Two columns that stand still would cover the values in a narrow box (`@max-2xl`), so there the first one holds both.
 // The box's `@container` is the tile's or the page's: one in here would cut off the exported picture in Safari before
 // 18.4.
@@ -50,6 +60,8 @@ export const RetentionCohort = ({
   buckets,
   granularity,
   timeZone,
+  startIsReturn,
+  compact = false,
   held = false,
   top = topShare(cohorts),
 }: {
@@ -57,6 +69,10 @@ export const RetentionCohort = ({
   buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
+  // Whether everybody is back at the start, whoever they are.
+  startIsReturn: boolean
+  // In a tile, which has no CSV to download.
+  compact?: boolean
   // Leaves the rows out until the page has scrolled near the table.
   held?: boolean
   // The share for the darkest shade, where other tables go by it too.
@@ -79,14 +95,24 @@ export const RetentionCohort = ({
   })
 
   return (
-    <div ref={watch} className="mt-4 flex flex-col max-h-full">
+    // On paper nobody can scroll to the columns that a narrower page has no room for.
+    <div ref={watch} className="mt-4 flex flex-col max-h-full" data-keeps-width>
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
-      <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
-        <p className="text-xs text-muted-foreground">
-          <Trans>Came back</Trans>
+      <div className="px-3 py-2 border-b border-border bg-muted/15 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            <Trans>Came back</Trans>
+          </p>
+          {top > 0 && <ShadeKey />}
+        </div>
+        <p data-columns-cut className="hidden text-xs text-muted-foreground print:block">
+          {compact ? (
+            <Trans>Not every column fits on the paper.</Trans>
+          ) : (
+            <Trans>Not every column fits on the paper. Download the CSV to see them all.</Trans>
+          )}
         </p>
-        {top > 0 && <ShadeKey />}
       </div>
       <div className="overflow-auto min-h-0">
         <table
@@ -151,14 +177,12 @@ export const RetentionCohort = ({
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
                   const cell = row.cells[ci]
-                  const { label } = row
-                  const title = cell ? `${label} · ${cell.name} · ${formatShare(cell.share)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
                         style={cell ? shades[shadeOf(cell.share, top)] : EMPTY_CELL_STYLE}
-                        title={title}
+                        title={cellTitle(row, ci, startIsReturn)}
                       >
                         {cell ? shareInCell(cell.share) : '–'}
                       </div>

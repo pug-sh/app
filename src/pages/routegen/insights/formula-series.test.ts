@@ -7,23 +7,40 @@ import {
   DataPointSchema,
   Granularity,
   InsightQuerySpecSchema,
+  InsightType,
+  SessionMetric,
   type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { parseFormula } from './formula'
-import { drawnSpec, drawTrends, formulaFigure, type TrendsDraw, useTrendsDraw, withoutFormulas } from './formula-series'
+import {
+  drawnSpec,
+  drawTrendComparison,
+  drawTrends,
+  formulaFigure,
+  type TrendsDraw,
+  useTrendsDraw,
+  withoutFormulas,
+} from './formula-series'
 import type { WrittenFormula } from './formula-state'
+import { emptyReadsAsZero } from './helpers'
 
 const KINDS = ['visit', 'signup']
 const day = (n: number) => new Date(Date.UTC(2026, 11, 1 + n))
 
 // A row's series, a value per day, where undefined is a day with no point.
-const series = (eventIndex: number, values: (number | undefined)[], breakdown: Record<string, string> = {}) =>
+const series = (
+  eventIndex: number,
+  values: (number | undefined)[],
+  breakdown: Record<string, string> = {},
+  total?: number,
+) =>
   create(TrendSeriesSchema, {
     eventIndex,
     eventKind: KINDS[eventIndex],
     breakdown,
+    total,
     points: values.flatMap((value, n) =>
       value === undefined ? [] : [create(DataPointSchema, { time: timestampFromDate(day(n)), value })],
     ),
@@ -168,6 +185,114 @@ describe('drawTrends', () => {
     expect(drawing.names).toEqual(['visit'])
     expect(values(drawing, 0)).toEqual([3, 0, 4])
     expect(drawing.totals).toEqual([undefined])
+  })
+})
+
+// The server works these out of the events themselves, for a bucket and for the whole range apart.
+describe('a measure whose buckets say nothing about the whole range', () => {
+  const { TOTAL, UNIQUE_USERS, AVG, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
+  const GIVEN = [PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV]
+  const [iOS, android] = [{ $os: 'iOS' }, { $os: 'Android' }]
+
+  it.each(GIVEN)("has the server's total for %s, beside a measure that has none", aggregation => {
+    const by = formulaDraw('A', [aggregation, TOTAL], false)
+    const drawing = draw([series(0, [4, 90], {}, 7), series(1, [1, 2])], { ...by, formulas: [] })
+    expect(drawing.totals).toEqual([7, undefined])
+    expect(drawing.chartData.map(({ values }) => values[0])).toEqual([4, 90])
+  })
+
+  // A month's average is not that of its days' averages either, but they are close enough to do without.
+  it('has the one that a server sends for an average of sessions, and lacks nothing without it', () => {
+    const sessions = { kinds: [], rows: [], formulas: [], aggregationFor: () => AVG }
+    expect(draw([series(0, [10, 30], {}, 14)], sessions).totals).toEqual([14])
+    const older = draw([series(0, [10, 30])], sessions)
+    expect(older.totals).toEqual([undefined])
+    expect(older.lacksTotals).toBe(false)
+  })
+
+  it('has one for each split', () => {
+    const by = { ...formulaDraw('A', [PERCENTILE], false), formulas: [] }
+    expect(draw([series(0, [4, 90], iOS, 7), series(0, [1, 1], android, 1)], by).totals).toEqual([7, 1])
+  })
+
+  it('knows an answer that lacks one, though its row is hidden', () => {
+    const by = formulaDraw('B / A', [PERCENTILE, TOTAL])
+    expect(draw([series(0, [4, 90], {}, 0), series(1, [1, 2])], by).lacksTotals).toBe(false)
+    expect(draw([series(0, [4, 90]), series(1, [1, 2])], by).lacksTotals).toBe(true)
+    expect(draw([series(0, [4, 90]), series(1, [1, 2])], formulaDraw('B / A')).lacksTotals).toBe(false)
+  })
+
+  it('goes into a formula by its total, beside a sum or another of its kind', () => {
+    const rows = [series(0, [4, 90], {}, 6), series(1, [1, 2], {}, 2)]
+    const beside = (aggregation: AggregationType) => draw(rows, formulaDraw('A / B', [PERCENTILE, aggregation]))
+    expect(values(beside(TOTAL), 0)).toEqual([4, 45])
+    expect(beside(TOTAL).totals).toEqual([6 / 3])
+    expect(beside(DISTINCT).totals).toEqual([6 / 2])
+    // Those are a typical bucket's, so the formula's own buckets are averaged, as they are without a total.
+    expect(beside(UNIQUE_USERS).totals).toEqual([(4 + 45) / 2])
+    expect(beside(AVG).totals).toEqual([(4 + 45) / 2])
+  })
+
+  it('goes into a formula of each split by the total of that split', () => {
+    const rows = [series(0, [4, 90], iOS, 6), series(0, [8, 8], android, 8), series(1, [1, 2], iOS)]
+    const drawing = draw(rows, formulaDraw('A - B', [PERCENTILE, TOTAL]))
+    expect(drawing.names).toEqual(['Rate · iOS', 'Rate · Android'])
+    expect(drawing.totals).toEqual([3, 8])
+  })
+
+  it('gives a formula that reads it its own kind, as neither adds up', () => {
+    const rows = [series(0, [1, 2], iOS), series(1, [4, 90], iOS, 6), series(0, [3, 4], android)]
+    const kinds = (expression: string) => draw(rows, formulaDraw(expression, [TOTAL, DISTINCT])).aggregations
+    expect(kinds('B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A / B')).toEqual([DISTINCT, DISTINCT])
+    expect(kinds('A * 2')).toEqual([TOTAL, TOTAL])
+  })
+
+  it('has none in a split without its event, but for the number of different values, which is 0', () => {
+    const rows = [series(0, [10, 20], iOS), series(0, [4, 4], android), series(1, [5, 5], iOS, 5)]
+    const lastSplit = (aggregation: AggregationType) => {
+      const drawing = draw(rows, formulaDraw('A + B', [TOTAL, aggregation]))
+      return [...values(drawing, 1), drawing.totals[1]]
+    }
+    expect(lastSplit(PERCENTILE)).toEqual([Number.NaN, Number.NaN, Number.NaN])
+    expect(lastSplit(DISTINCT)).toEqual([4, 4, 8])
+  })
+
+  // One line for each kind. Neither their medians nor their numbers of different values add up to one of both.
+  it('gives a formula nothing where its row has several series', () => {
+    const anyEvent = (aggregation: AggregationType) => ({
+      ...formulaDraw('A', [aggregation]),
+      kinds: [''],
+    })
+    const kind = (eventKind: string, input: TrendSeries) => create(TrendSeriesSchema, { ...input, eventKind })
+    const both = [kind('visit', series(0, [4, 6], {}, 5)), kind('signup', series(0, [1, undefined], {}, 1))]
+    for (const aggregation of GIVEN) {
+      const drawing = draw(both, anyEvent(aggregation))
+      expect(values(drawing, 0)).toEqual([Number.NaN, Number.NaN])
+      expect(drawing.totals).toEqual([Number.NaN])
+      expect(draw(both.slice(0, 1), anyEvent(aggregation)).totals).toEqual([5])
+    }
+    expect(draw(both, anyEvent(TOTAL)).totals).toEqual([11])
+  })
+
+  it('leaves the total of a rolling average as it is', () => {
+    const by = { ...formulaDraw('A', [PERCENTILE], false), formulas: [] }
+    const averaged = drawTrends([series(0, [4, 90], {}, 7)], by, Granularity.DAY, 'UTC', undefined, {
+      rolling: 2,
+      runningTotal: false,
+    })
+    expect(values(averaged, 0)).toEqual([4, 47])
+    expect(averaged.totals).toEqual([7])
+  })
+
+  it('is a number for a formula in one figure, unless a breakdown splits it', () => {
+    const by = formulaDraw('A / B', [PERCENTILE, TOTAL])
+    const figure = (input: TrendSeries[]) => formulaFigure(input, by, by.formulas[0], Granularity.DAY, 'UTC')
+    const whole = figure([series(0, [4, 90], {}, 6), series(1, [1, 2])])
+    expect(whole.total).toBe(2)
+    expect(whole.points.map(({ value }) => value)).toEqual([4, 45])
+    const split = figure([series(0, [4, 90], iOS, 6), series(0, [8, 8], android, 8), series(1, [1, 2], iOS)])
+    expect(split).toEqual({ total: Number.NaN, points: [] })
   })
 })
 
@@ -394,4 +519,73 @@ it('ends a day at midnight in the reporting zone', () => {
   )
   vi.useRealTimers()
   expect(values(drawing, 0)).toEqual([10, 10, Number.NaN])
+})
+
+describe('a chart of sessions', () => {
+  const { SESSIONS, AVG_DURATION, BOUNCE_RATE } = SessionMetric
+  const covered = { from: day(0), to: new Date(day(5).getTime() - 1) }
+  const some = [undefined, 40, undefined, 0, undefined]
+  const { NaN: none } = Number
+
+  // Drawn as a page or a tile does it.
+  const drawing = (metric: SessionMetric, lines: TrendSeries[], rolling?: number) => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      session: { metric, scope: { kind: 'visit' } },
+    })
+    const by = renderHook(() => useTrendsDraw(spec, spec)).result.current
+    const filled = emptyReadsAsZero(spec) ? covered : undefined
+    const analysis = { rolling, runningTotal: false }
+    return { by, ...drawTrends(lines, by, Granularity.DAY, 'UTC', filled, analysis, covered) }
+  }
+  const inAll = (points: { values: number[] }[]) => points.map(point => point.values[0])
+
+  it('has no rate for a day that nobody came, over the whole range', () => {
+    const { points, chartData, tableData } = drawing(BOUNCE_RATE, [series(0, some)])
+    for (const drawn of [points, chartData, tableData]) expect(inAll(drawn)).toEqual([none, 40, none, 0, none])
+    expect(chartData.map(point => point.date)).toEqual([0, 1, 2, 3, 4].map(day))
+  })
+
+  it('counts none on such a day', () => {
+    expect(inAll(drawing(SESSIONS, [series(0, some)]).chartData)).toEqual([0, 40, 0, 0, 0])
+  })
+
+  it('leaves such a day out of the average of several', () => {
+    expect(inAll(drawing(BOUNCE_RATE, [series(0, some)], 2).chartData)).toEqual([none, 40, 40, 0, 0])
+  })
+
+  it('is named by what it measures, and a split by its value', () => {
+    const anyEvent = create(TrendSeriesSchema, { eventKind: '$session', points: series(0, [1]).points })
+    expect(drawing(BOUNCE_RATE, [series(0, [1])]).names).toEqual(['Bounce rate'])
+    expect(drawing(SESSIONS, [anyEvent]).names).toEqual(['Sessions'])
+    const split = ['iOS', '$others'].map($os => series(0, [1], { $os }))
+    expect(drawing(AVG_DURATION, split).names).toEqual(['iOS', '(others)'])
+  })
+
+  it("has the server's own number for the whole range, a 0 included, or none", () => {
+    const sent = (total: number) => Object.assign(series(0, [40, 10]), { total })
+    expect(drawing(BOUNCE_RATE, [sent(13), sent(0), series(0, [40, 10])]).totals).toEqual([13, 0, undefined])
+  })
+
+  it('has something to draw once anybody came, at a rate of 0 too', () => {
+    expect(drawing(BOUNCE_RATE, [series(0, [0, undefined, 0])]).recorded).toBe(true)
+    expect(drawing(BOUNCE_RATE, []).recorded).toBe(false)
+    expect(drawing(SESSIONS, [series(0, [0, 0])]).recorded).toBe(false)
+  })
+
+  // The period before starts and ends with days that nobody came. Drawn from its first session on, it would be
+  // stretched, and each day of it stand under another.
+  it('is compared day by day, whichever of them nobody came', () => {
+    const { by, chartData } = drawing(BOUNCE_RATE, [series(0, [50, 40, 30, 20, 10])])
+    const prior = { series: [series(0, some)], label: 'before', granularity: Granularity.DAY, coveredRange: covered }
+    const comparison = drawTrendComparison(prior, {
+      draw: by,
+      granularity: Granularity.DAY,
+      timeZone: 'UTC',
+      bucketCount: chartData.length,
+      colors: [getIndexedColor(0)],
+      analysis: { runningTotal: false },
+    })
+    expect(comparison?.values).toEqual([none, 40, none, 0, none])
+  })
 })

@@ -1,10 +1,10 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type Granularity,
   type InsightQuerySpec,
@@ -22,7 +22,6 @@ import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.a
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
-import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
@@ -34,9 +33,12 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
 import { totalsMissing } from '../insights/retention-totals'
+import { askWithTotalAtom } from '../insights/session-total'
+import { ofAllSessions } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { tileValueFormat } from '../insights/value-format'
+import { boardRangeStart, weekdayHourRangeReason } from '../insights/weekday-hour-view'
 import {
   buildComparisonQuery,
   type CompareTo,
@@ -53,6 +55,7 @@ import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
+import { drawnViewMode } from './tile-settings'
 
 type TileAnswer = ReturnType<typeof resultFor> & {
   age?: AnswerAge
@@ -168,6 +171,7 @@ export const DashboardInsightContent = ({
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
+  const askWithTotal = useSetAtom(askWithTotalAtom)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const zoomPage = use(PageZoomContext)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
@@ -196,13 +200,18 @@ export const DashboardInsightContent = ({
 
   // The window actually sent. Compare-vs-prior derives from this and not the raw range, so the two
   // periods stay equal-length and adjacent rather than overlapping by the flooring slice.
+  const insightType = query?.spec?.insightType
   const alignedTimeRange = useMemo(
-    () => ({ from: alignRangeStart(effectiveTimeRange, effectiveGranularity, timeZone), to: effectiveTimeRange.to }),
-    [effectiveTimeRange, effectiveGranularity, timeZone],
+    () => ({
+      from: boardRangeStart(insightType, effectiveTimeRange, effectiveGranularity, timeZone),
+      to: effectiveTimeRange.to,
+    }),
+    [insightType, effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
+  const drawnView = drawnViewMode(insightType, tile?.viewMode ?? viewMode)
   // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
-  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
+  const pairsBuckets = drawsComparisonLine(drawnView)
   const compareWindow = useMemo(
     () => ({
       queried: alignedTimeRange,
@@ -214,15 +223,17 @@ export const DashboardInsightContent = ({
     [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone, pairsBuckets],
   )
 
+  const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
+    const spec = query.spec && withoutFormulas(query.spec)
     return create(QueryRequestSchema, {
       ...query,
-      spec: query.spec && withoutFormulas(query.spec),
+      spec: spec && isNumber ? ofAllSessions(spec) : spec,
       granularity: effectiveGranularity,
       timeRange: create(TimeRangeSchema, toProtoTimeRange(alignedTimeRange)),
     })
-  }, [effectiveGranularity, alignedTimeRange, query])
+  }, [effectiveGranularity, alignedTimeRange, query, isNumber])
 
   // The Refresh each query last landed, so a Refresh runs the tile again until it lands, and only then.
   const mainRefreshes = useRef(refreshes)
@@ -238,7 +249,9 @@ export const DashboardInsightContent = ({
     const ask = async (maxAgeMs?: number) => {
       const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
       const askedAt = new Date()
-      const resp = await queryInsights(insightsRPC, sent, headers, signal)
+      const send = (asked: QueryRequest) => queryInsights(insightsRPC, asked, headers, signal)
+      // The Overview's chart has its numbers in the tiles above it.
+      const resp = await (tile ? askWithTotal(sent, send) : send(sent))
       const age = answerAge(resp.computedAt, request.granularity, live, timeZone)
       // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
       // ready and knows it by its length, so a shorter one would miss it.
@@ -254,12 +267,15 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  // A tile over a limit, or one that doesn't go with its board's granularity, sends nothing, its comparison included:
-  // the server would refuse it.
+  // A tile over a limit, or one that doesn't go with its board's granularity or range, sends nothing, its comparison
+  // included: the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
   const limitReason = useMemo(
-    () => tileLimitReason(savedSpec, query?.spec) ?? boardBlockedReason(query?.spec, effectiveGranularity),
-    [savedSpec, query?.spec, effectiveGranularity],
+    () =>
+      tileLimitReason(savedSpec, query?.spec) ??
+      boardBlockedReason(query?.spec, effectiveGranularity) ??
+      weekdayHourRangeReason(insightType, alignedTimeRange),
+    [savedSpec, query?.spec, insightType, effectiveGranularity, alignedTimeRange],
   )
   const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const runs = canRun && !held
@@ -343,13 +359,13 @@ export const DashboardInsightContent = ({
     if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
       return { pending: true, label: compareLabel }
     }
-    const { result, granularity, fillRange } = comparisonData
+    const { result, granularity, fillRange, coveredRange } = comparisonData
     if (result.case !== 'trends') return undefined
     // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
     if (result.value.series.every(series => series.points.length === 0)) {
       return { empty: true, label: noDataText(compareSetting) }
     }
-    return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
+    return { series: [...result.value.series], label: compareLabel, granularity, fillRange, coveredRange }
   }, [
     comparisonQuery,
     comparisonError,

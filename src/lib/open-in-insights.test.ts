@@ -426,6 +426,11 @@ describe('peopleChartHref', () => {
     expect(chartOfPeople({ entry })?.spec.events).toMatchObject([{ aggregation, aggregationProperty }])
   })
 
+  it('keeps which percentile it came with', () => {
+    const measure = { aggregation: AggregationType.PERCENTILE, aggregationProperty: 'amount', percentile: 75 }
+    expect(chartOfPeople({ entry: createEntry('purchase', measure) })?.spec.events).toMatchObject([measure])
+  })
+
   it('counts people where that measure has no property yet', () => {
     const entry = createEntry('purchase', { aggregation: AggregationType.SUM })
     expect(chartOfPeople({ entry })?.spec.events).toMatchObject([{ aggregation: AggregationType.UNIQUE_USERS }])

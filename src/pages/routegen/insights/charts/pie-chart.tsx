@@ -9,7 +9,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
-import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import { collapseValues, needsTotal, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
 
@@ -27,7 +27,7 @@ export const buildPieSlices = (
   totals?: (number | undefined)[],
 ) =>
   seriesNames.map((name, index) => {
-    const values = data.map(point => point.values[index] ?? 0)
+    const values = data.map(point => point.values[index] ?? 0).filter(value => !Number.isNaN(value))
     const aggregation = aggregations[index] ?? AggregationType.TOTAL
     return {
       name,
@@ -91,6 +91,9 @@ export const PieChart = ({
   const hasNegativeValue = collapsed.some(slice => slice.value < 0)
   const slices = collapsed.filter(slice => slice.value > 0)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
+  // Medians of several splits come to nothing together, so a slice says its median and no share. A split with a median
+  // of 0 is one of them, though it has no slice.
+  const addsUp = collapsed.length < 2 || !aggregations.some(needsTotal)
   const active = slices.find(slice => slice.name === activeName) ?? null
 
   useEffect(() => {
@@ -106,6 +109,15 @@ export const PieChart = ({
   }
 
   if (total === 0) return null
+
+  const printed = (value: number) => formatValue(value, valueFormat, 'short')
+  let middle: { figure: string; caption: string } | undefined
+  if (active) {
+    const share = addsUp ? ` · ${percent(active.value, total)}` : ''
+    middle = { figure: labelName(active.name, 18), caption: `${printed(active.value)}${share}` }
+  } else if (addsUp) {
+    middle = { figure: printed(total), caption: t`total` }
+  }
 
   return (
     <div
@@ -128,6 +140,9 @@ export const PieChart = ({
         {pie(slices).map((arc, index) => {
           const [labelX, labelY] = path.centroid(arc)
           const share = arc.data.value / total
+          const shareText = percent(arc.data.value, total)
+          const full = formatValue(arc.data.value, valueFormat, 'full')
+          const spoken = addsUp ? `${full} (${shareText})` : full
           return (
             <g key={`${index}-${arc.data.name}`}>
               <path
@@ -138,7 +153,7 @@ export const PieChart = ({
                 data-pie-slice={arc.data.name}
                 tabIndex={0}
                 role="img"
-                aria-label={`${arc.data.name}: ${formatValue(arc.data.value, valueFormat, 'full')} (${percent(arc.data.value, total)})`}
+                aria-label={`${arc.data.name}: ${spoken}`}
                 onMouseEnter={() => setActiveName(arc.data.name)}
                 onMouseLeave={() => setActiveName(null)}
                 onFocus={() => setActiveName(arc.data.name)}
@@ -158,7 +173,7 @@ export const PieChart = ({
                     {labelName(arc.data.name)}
                   </tspan>
                   <tspan x={labelX} dy="1.2em" className="tabular-nums">
-                    {percent(arc.data.value, total)}
+                    {addsUp ? shareText : printed(arc.data.value)}
                   </tspan>
                 </text>
               ) : null}
@@ -171,10 +186,10 @@ export const PieChart = ({
           className="fill-foreground font-(family-name:--title-font) font-[max(500,var(--title-weight))] text-[22px] tabular-nums"
           data-pie-active-label
         >
-          {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}
+          {middle?.figure}
         </text>
         <text textAnchor="middle" y="18" className="fill-muted-foreground text-xs">
-          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : t`total`}
+          {middle?.caption}
         </text>
       </svg>
     </div>

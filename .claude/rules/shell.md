@@ -28,6 +28,7 @@ The sidebar and the project switcher open Insights, Events and Profiles as they 
 
 The page panel prints as one flowing page, through `print:` classes in `App.tsx` and the `@media print` block at the end of `src/index.css`.
 
+- **A page with a chart is scaled to the paper as a whole**, never larger than shown, since a script gave the chart its width on the screen and nothing measures again for a print. `lib/print-width.ts` finds charts, maps and a dashboard's tiles in the box marked `data-fits-paper`. Anything else that a narrower page has no room for takes `data-keeps-width`. A wide table gets a `data-fits-paper` box of its own instead, right around it: it can be laid out anew, so it is scaled from its least width only, and its letters stay larger.
 - A control takes `print:hidden`. A part the page holds back prints a line saying what is missing.
 - Check a change in Chrome's print preview or with `page.pdf()`. In Playwright, reset an `emulateMedia` with `media: null`, since `page.pdf()` prints with whatever media is emulated.
 

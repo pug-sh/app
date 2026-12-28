@@ -6,12 +6,13 @@ import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
+  type HowOftenResult,
   type InsightQuerySpec,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
-  type UserFlowResult,
+  type WeekdayHourResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
@@ -34,6 +35,7 @@ import {
   FunnelBreakdownView,
   FunnelChart,
   type FunnelSeriesData,
+  HowOftenChart,
   LineChart,
   PieChart,
   RetentionCohort,
@@ -42,14 +44,17 @@ import {
   SankeyChart,
   SummaryStats,
   TopKList,
+  WeekdayHourGrid,
 } from './charts'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
+import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
-import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
+import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
+import { MAX_TREND_LINES, type Trends } from './trend'
+import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
 export type CompareCaption = 'line' | 'empty'
@@ -119,16 +124,22 @@ export const InsightsContent = memo(function InsightsContent({
   isRetention,
   isTrends,
   isUserFlow,
+  isHowOften = false,
+  howOften,
+  isWeekdayHour = false,
+  weekdayHour,
   hasIncompleteNumericAggregation,
   chartData,
   tableData,
   points,
   analysis,
+  trends,
   seriesNames,
   seriesColors,
   seriesParts,
   seriesAggregations,
   seriesTotals,
+  lacksTotals = false,
   recorded,
   viewMode,
   granularity,
@@ -143,13 +154,13 @@ export const InsightsContent = memo(function InsightsContent({
   retentionResult,
   resultSpec,
   onCurrency,
-  userFlowResult,
-  userFlowProperty,
+  userFlow,
   hideLegend,
   legendPosition,
   showPieLabels = true,
   valueFormat,
   comparison,
+  comparisonLabel,
   comparisonEmpty = false,
   comparisonFailed,
   onComparisonCaption,
@@ -184,6 +195,10 @@ export const InsightsContent = memo(function InsightsContent({
   isRetention: boolean
   isTrends: boolean
   isUserFlow: boolean
+  isHowOften?: boolean
+  howOften?: HowOftenResult
+  isWeekdayHour?: boolean
+  weekdayHour?: WeekdayHourResult
   hasIncompleteNumericAggregation: boolean
   chartData: ChartPoint[]
   tableData?: ChartPoint[]
@@ -191,12 +206,16 @@ export const InsightsContent = memo(function InsightsContent({
   points: ChartPoint[]
   // The averages and running totals are in chartData already.
   analysis?: Analysis
+  // Set where the view draws trend lines and they are on.
+  trends?: Trends
   seriesNames: string[]
   seriesColors: SeriesColor[]
   // What each series of a trends chart counts, for the links to it.
   seriesParts?: readonly ChartPart[]
   seriesAggregations: AggregationType[]
   seriesTotals?: (number | undefined)[]
+  // The answer of a server too old for one of the measures, which counted its events instead.
+  lacksTotals?: boolean
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
@@ -213,12 +232,13 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
   retentionResult?: RetentionResult
-  // What the answer was asked with: whether it has values by position, and the words of their table.
+  // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
+  // one event is about.
   resultSpec?: InsightQuerySpec
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
-  userFlowResult?: UserFlowResult
-  userFlowProperty?: string
+  // Built where the answer is, so that all who ask what of it is drawn get the same.
+  userFlow?: SankeyGraph
   // Hides the shared series-summary legend. The traffic-analytics
   // main chart opts in via InsightTileView's hideSummary (summing per-bucket session averages is
   // meaningless there, and the stat cards already carry the accurate scalar).
@@ -232,6 +252,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
+  // What the earlier window is called. Known before it answers, so the change has its room from the start.
+  comparisonLabel?: string
   // The earlier window answered and held no data. There is no line to draw, and the caption says why.
   comparisonEmpty?: boolean
   // The earlier window failed to load: there is no line, and Retry asks for it again.
@@ -281,7 +303,6 @@ export const InsightsContent = memo(function InsightsContent({
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero =
     !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
-  const hasFunnelData = funnelSeriesData.some(s => s.steps.some(step => step.count > 0))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
   else if (drawsLines && comparisonEmpty) compareCaption = 'empty'
@@ -303,16 +324,15 @@ export const InsightsContent = memo(function InsightsContent({
     fill: slice.color,
     dot: slice.color,
   }))
-  const pieLegendAggregations = pieSlices.map(() => AggregationType.TOTAL)
+  // A slice is a whole range's number, so its legend adds nothing up. One of sessions is the average of its buckets
+  // where the server sent no number, and says so there.
+  const ofSessions = !!resultSpec?.session
+  const averagesBuckets = ofSessions && seriesTotals?.some(total => total === undefined)
+  const pieLegendAggregation = averagesBuckets ? seriesAggregations[0] : AggregationType.TOTAL
+  const pieLegendAggregations = pieSlices.map(() => pieLegendAggregation)
   const resolvedLegendPosition = legendPosition ?? (viewMode === 'pie' ? 'bottom' : 'top')
 
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
-  // Built once here so the empty-state decision below and the chart itself agree on which links
-  // are drawable.
-  const userFlowData = useMemo(
-    () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
-    [userFlowResult, userFlowProperty],
-  )
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
   const buckets = useMemo(() => {
@@ -438,6 +458,8 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
+
   const renderChart = () => {
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
@@ -452,6 +474,7 @@ export const InsightsContent = memo(function InsightsContent({
           timeZone={timeZone}
           comparison={drawableComparison}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -469,6 +492,7 @@ export const InsightsContent = memo(function InsightsContent({
           band={drawableBand}
           takesBand={!!onBandDrawn}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -510,6 +534,7 @@ export const InsightsContent = memo(function InsightsContent({
         percentStack={analysis?.percentStack}
         valueFormat={valueFormat}
         goals={analysis?.goals}
+        trends={trendLines}
         className={chartClassName}
       />
     )
@@ -517,7 +542,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const renderFunnelContent = () => {
     if (funnelSeriesData.length === 0) return renderLoadingEmptyState()
-    if (!hasFunnelData) return renderNoEvents()
+    if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
 
     if (breakdowns.length > 0) {
       const breakdownBody = (
@@ -547,14 +572,14 @@ export const InsightsContent = memo(function InsightsContent({
         </div>
       )
     }
-    if (!userFlowResult || !userFlowData) return renderLoadingEmptyState()
+    if (!userFlow) return renderLoadingEmptyState()
 
     // Ask the built graph, not the response: buildSankeyData drops links whose endpoints don't
     // resolve, whose count isn't positive, or that don't advance exactly one step, so a non-empty
     // response can still have nothing to draw. Guarding on the raw count let that case fall
     // through to a chart with no chart in it.
-    const degraded = sankeyIncompleteReason(userFlowData)
-    if (userFlowData.links.length === 0) {
+    const degraded = sankeyIncompleteReason(userFlow)
+    if (userFlow.links.length === 0) {
       // "No transitions recorded in this period" is only true when the server sent none. Saying it
       // over transitions we merely failed to read tells the reader their sessions are single-event
       // bounces: a wrong, actionable conclusion, and the worst thing this chart can claim.
@@ -574,7 +599,7 @@ export const InsightsContent = memo(function InsightsContent({
 
     return (
       <>
-        <SankeyChart data={userFlowData} className={compact ? 'h-full min-h-[120px] w-full' : undefined} />
+        <SankeyChart data={userFlow} className={compact ? 'h-full min-h-[120px] w-full' : undefined} />
         {/* The chart is internally consistent about numbers that understate, so there is nothing in
             it to be suspicious of. Same slot and treatment as the breakdown truncation notice. */}
         {degraded ? <p className="mt-2 text-xs text-muted-foreground">{degraded}</p> : null}
@@ -653,6 +678,8 @@ export const InsightsContent = memo(function InsightsContent({
             buckets={buckets}
             granularity={granularity}
             timeZone={timeZone}
+            startIsReturn={startIsReturn(resultSpec)}
+            compact={compact}
           />
           {renderTruncationNotice(retentionSeriesList.length)}
         </div>
@@ -662,8 +689,30 @@ export const InsightsContent = memo(function InsightsContent({
     }
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
     return (
-      <RetentionCohort cohorts={retentionCohorts} buckets={buckets} granularity={granularity} timeZone={timeZone} />
+      <RetentionCohort
+        cohorts={retentionCohorts}
+        buckets={buckets}
+        granularity={granularity}
+        timeZone={timeZone}
+        startIsReturn={startIsReturn(resultSpec)}
+        compact={compact}
+      />
     )
+  }
+
+  const renderHowOften = () => {
+    if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
+    if (!howOften || !resultSpec) return renderLoadingEmptyState()
+    if (howOften.ranges.length === 0) return renderNoEvents()
+    return <HowOftenChart result={howOften} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
+  }
+
+  const renderWeekdayHour = () => {
+    if (!weekdayHour || !resultSpec) return renderLoadingEmptyState()
+    const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
+    if (over.length === 0) return stale ? renderPending() : renderReason(t`No full hour in this time range yet`)
+    if (over.every(({ value }) => value === 0)) return renderNoEvents()
+    return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }
 
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
@@ -705,8 +754,11 @@ export const InsightsContent = memo(function InsightsContent({
   if (isMap) return renderMapContent()
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
+  if (isHowOften) return renderHowOften()
+  if (isWeekdayHour) return renderWeekdayHour()
   if (!isTrends) return renderFunnelContent()
-  if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
+  if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
+  if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0) {
@@ -718,11 +770,15 @@ export const InsightsContent = memo(function InsightsContent({
         seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
         aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
         totals={viewMode === 'pie' ? undefined : seriesTotals}
+        ofSessions={ofSessions}
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
         granularity={granularity}
+        comparedTo={drawsLines ? comparisonLabel : undefined}
+        change={drawableComparison?.change}
+        trends={trends}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

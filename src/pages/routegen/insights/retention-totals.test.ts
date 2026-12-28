@@ -1,7 +1,7 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
@@ -24,6 +24,7 @@ import {
   shadeOf,
   shadeTop,
   shareTop,
+  startIsReturn,
   totalsColumns,
   totalsFall,
   totalsHint,
@@ -83,6 +84,56 @@ describe('hasValues', () => {
     expect(asks({ insightType: TRENDS, retentionMeasure: PER_PERSON })).toBe(false)
     expect(asks({ insightType: TRENDS, retentionRollingDays: true, retentionDayRanges: [FIRST_WEEK] })).toBe(false)
     expect(hasValues(undefined)).toBe(false)
+  })
+})
+
+describe('startIsReturn', () => {
+  type Event = Exclude<MessageInitShape<typeof EventFilterSchema>, Message>
+  const asks = (...events: Event[]) =>
+    startIsReturn(create(InsightQuerySpecSchema, { events: events.map(event => ({ event })) }))
+  const where = (property: string, value: string) => ({ property, operator: FilterOperator.EQUALS, value })
+  const [paid, free, mobile] = [where('plan', 'paid'), where('plan', 'free'), where('$device', 'mobile')]
+
+  it.each<[string, Event[]]>([
+    ['one event alone', [{ kind: 'visit' }]],
+    ['the same event twice', [{ kind: 'visit' }, { kind: 'visit' }]],
+    [
+      'a return that leaves a filter out',
+      [
+        { kind: 'visit', filters: [paid, mobile] },
+        { kind: 'visit', filters: [mobile] },
+      ],
+    ],
+    ['a return to any event that passes the same filter', [{ kind: 'visit', filters: [paid] }, { filters: [paid] }]],
+  ])('is so of %s', (_, events) => {
+    expect(asks(...events)).toBe(true)
+  })
+
+  it.each<[string, Event[]]>([
+    ['another event', [{ kind: 'signup' }, { kind: 'visit' }]],
+    ['a return with a filter of its own', [{ kind: 'visit' }, { kind: 'visit', filters: [paid] }]],
+    [
+      'a return with one filter of the start and one of its own',
+      [
+        { kind: 'visit', filters: [paid] },
+        { kind: 'visit', filters: [paid, mobile] },
+      ],
+    ],
+    [
+      'a return that asks for another value',
+      [
+        { kind: 'visit', filters: [paid] },
+        { kind: 'visit', filters: [free] },
+      ],
+    ],
+    ['a return by name where any event starts', [{ filters: [paid] }, { kind: 'visit', filters: [paid] }]],
+  ])('is not so of %s', (_, events) => {
+    expect(asks(...events)).toBe(false)
+  })
+
+  it('is not so before there is a chart', () => {
+    expect(startIsReturn(undefined)).toBe(false)
+    expect(asks()).toBe(false)
   })
 })
 

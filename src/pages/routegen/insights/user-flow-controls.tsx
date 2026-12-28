@@ -7,7 +7,7 @@ import { PropertyPickerList } from '@/components/event-filters'
 import { OptionChip } from '@/components/option-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { type UserFlowConfig, type UserFlowScope, userFlowNodeKinds } from './user-flow'
+import { type UserFlowConfig, type UserFlowScope, userFlowNodeKinds, userFlowSteps } from './user-flow'
 import { UserFlowScopeControls } from './user-flow-scope'
 
 export const UserFlowControls = ({
@@ -64,6 +64,12 @@ export const UserFlowControls = ({
             </PopoverContent>
           </Popover>
         ) : null}
+        <OptionChip
+          label={t`steps`}
+          options={userFlowSteps()}
+          value={config.steps}
+          onChange={steps => onChange({ ...config, steps })}
+        />
       </div>
       <UserFlowScopeControls scope={config.scope} onChange={setScope} events={events} schemaError={schemaError} />
     </div>

@@ -20,10 +20,13 @@ describe('main', () => {
     initAnalytics.mockReset()
     loadLanguage.mockReset().mockResolvedValue(undefined)
     document.body.innerHTML = '<div id="root"></div>'
+    vi.spyOn(window, 'addEventListener')
     vi.stubEnv('VITE_APP_ORIGIN', window.location.origin)
     vi.stubEnv('VITE_DEMO_ORIGIN', 'https://demo.example.com')
   })
   afterEach(() => {
+    // The window outlives a startup, and a listener left on it would answer in the next test.
+    for (const added of vi.mocked(window.addEventListener).mock.calls) window.removeEventListener(...added)
     delete window.stylesheetReady
     document.body.innerHTML = ''
     window.history.replaceState(null, '', '/')
@@ -43,6 +46,16 @@ describe('main', () => {
     await act(async () => arrive())
     expect(screen.getByText('the app')).toBeTruthy()
     expect(initAnalytics).toHaveBeenCalledOnce()
+  })
+
+  // index.css scales the page by it, and the first print can come from the browser's own menu.
+  it('notes how wide a page with a chart is shown as a print starts', async () => {
+    await load()
+    document.body.insertAdjacentHTML('beforeend', '<main data-fits-paper><svg width="800" /></main>')
+    const page = document.querySelector('main') as HTMLElement
+    vi.spyOn(page, 'offsetWidth', 'get').mockReturnValue(1173)
+    window.dispatchEvent(new Event('beforeprint'))
+    expect(page.style.getPropertyValue('--needed-width')).toBe('1173px')
   })
 
   it('draws nothing in English while another language is on its way', async () => {

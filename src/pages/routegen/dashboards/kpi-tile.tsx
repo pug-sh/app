@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { TrendingDown, TrendingUp } from 'lucide-react'
@@ -15,13 +16,20 @@ import { cn } from '@/lib/utils'
 import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
 import { CompareUnavailable } from '../insights/content'
-import type { FormulaFigure } from '../insights/formula-series'
-import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
+import { rowsRead } from '../insights/formula'
+import type { FormulaFigure, TrendsDraw } from '../insights/formula-series'
+import { needsTotal, type SeriesAggregationResolver, seriesTotal } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
 
 export type KpiCompare =
-  | { series: TrendSeries[]; label: string; granularity: Granularity; fillRange: TimeRange | undefined }
+  | {
+      series: TrendSeries[]
+      label: string
+      granularity: Granularity
+      fillRange: TimeRange | undefined
+      coveredRange?: TimeRange
+    }
   // The window answered and held nothing, and the label says so.
   | { empty: true; label: string }
   | { error: true; label: string; retry?: () => void }
@@ -39,6 +47,8 @@ type KpiTileProps = {
   formatValue: (value: number) => string
   formatDate: (date: Date) => string
   metadata?: string
+  // Whether a fall is good news, which it is green for.
+  lowerIsBetter?: boolean
   lightMetric?: boolean
   // Only for a settled count: a pending query, or an average of nothing, has no value, not zero.
   zeroWhenEmpty?: boolean
@@ -52,19 +62,33 @@ type KpiTileProps = {
 //
 // Each series is asked what produced it rather than being read off a position, so the comparison
 // window (a separate query, with its own series) summarizes correctly instead of borrowing the
-// current window's order. Only counts sum; SERIES_COLLAPSE decides.
+// current window's order. Only counts sum; SERIES_COLLAPSE decides. Several series whose totals only
+// the server knows have none together.
 const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResolver) => {
   if (series.length === 0) return Number.NaN
-  return series.reduce(
-    (acc, entry) =>
-      acc +
-      collapseValues(
-        entry.points.map(point => point.value),
-        SERIES_COLLAPSE[aggregationFor(entry)],
-      ),
-    0,
-  )
+  if (series.length > 1 && series.some(entry => needsTotal(aggregationFor(entry)))) return Number.NaN
+  return series.reduce((acc, entry) => acc + seriesTotal(entry, aggregationFor(entry)), 0)
 }
+
+// Why a query has no one number: several series whose totals only the server knows have none together.
+export const kpiBlockedReason = ({ kinds, rows, formulas: [formula] }: TrendsDraw, isSplit: boolean) => {
+  const read = formula ? rowsRead(formula.node) : kinds.map((_, row) => row)
+  const serverTotals = read.filter(row => needsTotal(rows[row]?.aggregation))
+  if (serverTotals.length === 0) return undefined
+  // A row of any event has a series for each kind.
+  const isOfAny = serverTotals.some(row => kinds[row] === '')
+  if (formula && !isOfAny) return isSplit ? t`Needs no breakdown` : undefined
+  const isOneSeries = kinds.length === 1 && !isOfAny && !isSplit
+  return isOneSeries ? undefined : t`Needs one event and no breakdown`
+}
+
+export const KpiReason = ({ reason }: { reason: string }) => (
+  <div className="flex h-full flex-col items-start justify-center">
+    <p className="line-clamp-4 text-sm text-muted-foreground" title={reason}>
+      {reason}
+    </p>
+  </div>
+)
 
 // A figure's width in em, at most. The glyph table is in 12px, and tabular-nums sets every digit as wide as the widest.
 export const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
@@ -139,6 +163,7 @@ export const KpiTile = ({
   formatValue,
   formatDate,
   metadata,
+  lowerIsBetter,
   lightMetric,
   zeroWhenEmpty = false,
   pending = false,
@@ -167,8 +192,10 @@ export const KpiTile = ({
 
   // Sparkline hue tracks the trend vs the comparison period; neutral when there
   // is nothing to compare against.
-  const sparkColor =
-    prior === undefined || !Number.isFinite(prior) ? 'text-faint' : current >= prior ? 'text-positive' : 'text-negative'
+  let sparkColor = 'text-faint'
+  if (prior !== undefined && Number.isFinite(prior)) {
+    sparkColor = (lowerIsBetter ? current <= prior : current >= prior) ? 'text-positive' : 'text-negative'
+  }
 
   const contextParts = [compare && !('error' in compare) ? compare.label : null, metadata].filter(Boolean)
 
@@ -190,7 +217,7 @@ export const KpiTile = ({
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')
     ) : compare ? (
-      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} />)
+      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />)
     ) : contextParts.length > 0 ? (
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null

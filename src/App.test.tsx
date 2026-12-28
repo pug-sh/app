@@ -1237,6 +1237,14 @@ const mountApp = (path: string, { signedIn = true, lastProjectId = '' } = {}) =>
   return { store, history, navigate }
 }
 
+// What lib/print-width.ts looks for: a page with a chart is scaled to the paper.
+it('marks its page as the part that prints', async () => {
+  orgsGet.mockResolvedValue({ org: orgA })
+  batchGet.mockResolvedValue({ projects })
+  mountApp('/p/p1/live')
+  expect((await screen.findByText('live page')).closest('main[data-fits-paper]')).not.toBeNull()
+})
+
 describe('a restored session while its workspace boots', () => {
   it("draws the menu and the page's heading", async () => {
     orgsGet.mockReturnValue(new Promise(() => {}))

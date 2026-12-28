@@ -21,14 +21,14 @@ import { chartHref, listTarget } from '@/lib/insights-link'
 import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
-import { isIncompleteNumericAggregation } from '@/pages/routegen/insights/constants'
+import { isIncompleteNumericAggregation, percentileOf } from '@/pages/routegen/insights/constants'
 import { pickBindings } from '@/pages/routegen/overview/tile-bindings'
 import { filterGroupFields } from '@/pages/routegen/overview/traffic-filters'
 import { resolveNavEvent } from '@/pages/routegen/overview/traffic-queries'
 
 const { UNIQUE_USERS } = AggregationType
 
-type Counted = Pick<EventFilterEntry, 'kind' | 'filters' | 'aggregation' | 'aggregationProperty'>
+type Counted = Pick<EventFilterEntry, 'kind' | 'filters' | 'aggregation' | 'aggregationProperty' | 'percentile'>
 
 const trendsHref = (
   events: readonly Counted[],
@@ -39,10 +39,11 @@ const trendsHref = (
 ) => {
   const spec = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
-    events: events.map(({ kind, filters, aggregation, aggregationProperty }) => ({
+    events: events.map(({ kind, filters, aggregation, aggregationProperty, percentile }) => ({
       event: { kind, filters: toProtoFilters(filters) },
       aggregation,
       aggregationProperty,
+      percentile: percentileOf(aggregation, percentile),
     })),
     ...filterGroupFields(filters),
     ...include,

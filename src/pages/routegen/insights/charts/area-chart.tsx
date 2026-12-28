@@ -12,6 +12,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import type { Goal } from '../analysis'
+import type { Trends } from '../trend'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
@@ -23,6 +24,7 @@ import {
   type ChartBand,
   type ChartComparison,
   compareLineProps,
+  quietWidth,
   SERIES_CURVE,
   useChartMargin,
   useVendoredChartPrep,
@@ -30,6 +32,7 @@ import {
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
+import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -83,6 +86,7 @@ export const AreaChart = memo(function AreaChart({
   band,
   takesBand = false,
   goals = [],
+  trends,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -98,15 +102,16 @@ export const AreaChart = memo(function AreaChart({
   // Set where a band can come. Keep it for the chart's life: changed as the line glides, it stops the line there.
   takesBand?: boolean
   goals?: readonly Goal[]
+  trends?: Trends
   className?: string
 }) {
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, band, goals },
+    { valueFormat, comparison, band, goals, trends },
   )
   const polarity = useAtomValue(resolvedThemeAtom)
   const { contrast } = useAtomValue(accessModeAtom)
@@ -115,7 +120,7 @@ export const AreaChart = memo(function AreaChart({
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
     band: !!band,
-    goals: goals.length > 0,
+    goals: hasGoalKeys,
     atOnce: takesBand,
     ...notes.room,
   })
@@ -196,6 +201,9 @@ export const AreaChart = memo(function AreaChart({
               strokeWidth={style.line ?? undefined}
             />
           ))}
+          {trends?.some(Boolean) ? (
+            <TrendLines trends={trends} colors={seriesColors} strokeWidth={quietWidth(style.line)} {...GOAL_KEYS} />
+          ) : null}
           {/* Last, to match the row order in the prep. */}
           {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />

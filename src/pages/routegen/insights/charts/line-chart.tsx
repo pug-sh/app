@@ -7,14 +7,23 @@ import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import type { Goal } from '../analysis'
+import type { Trends } from '../trend'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { type ChartComparison, compareLineProps, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
+import {
+  type ChartComparison,
+  compareLineProps,
+  quietWidth,
+  SERIES_CURVE,
+  useChartMargin,
+  useVendoredChartPrep,
+} from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
+import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -31,6 +40,7 @@ export const LineChart = memo(function LineChart({
   timeZone,
   comparison,
   goals = [],
+  trends,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -43,21 +53,22 @@ export const LineChart = memo(function LineChart({
   timeZone: string
   comparison?: ChartComparison
   goals?: readonly Goal[]
+  trends?: Trends
   className?: string
 }) {
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, goals },
+    { valueFormat, comparison, goals, trends },
   )
   const style = useAtomValue(themeStyleAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
-    goals: goals.length > 0,
+    goals: hasGoalKeys,
     ...notes.room,
   })
 
@@ -88,6 +99,9 @@ export const LineChart = memo(function LineChart({
               strokeWidth={style.line ?? undefined}
             />
           ))}
+          {trends?.some(Boolean) ? (
+            <TrendLines trends={trends} colors={seriesColors} strokeWidth={quietWidth(style.line)} {...GOAL_KEYS} />
+          ) : null}
           {/* Last, to match the row order in the prep. */}
           {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />

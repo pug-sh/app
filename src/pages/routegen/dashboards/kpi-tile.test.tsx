@@ -180,6 +180,37 @@ describe('KpiTile', () => {
     expect(longer).toBeLessThan(fit('1235'))
   })
 
+  describe('for a measure whose buckets say nothing about the whole range', () => {
+    const { AVG, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } = AggregationType
+    const given = (total: number, values: number[]) => create(TrendSeriesSchema, { ...series(values), total })
+    const headline = (aggregation: AggregationType, ...currentSeries: TrendSeries[]) => {
+      const prior = { series: [given(8, [1, 100])], label: 'vs previous', granularity: Granularity.DAY }
+      const { container } = render(
+        <KpiTile
+          tile={create(DashboardTileSchema)}
+          currentSeries={currentSeries}
+          aggregationFor={() => aggregation}
+          compare={{ ...prior, fillRange: undefined }}
+          formatValue={value => (Number.isNaN(value) ? 'none' : String(value))}
+          formatDate={String}
+        />,
+      )
+      return [...container.querySelectorAll('.tabular-nums')].map(({ textContent }) => textContent)
+    }
+
+    // An average of sessions has one as well.
+    it.each([PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV, AVG])(
+      "shows the server's total for %s, and compares it with the total before",
+      aggregation => {
+        expect(headline(aggregation, given(12, [5, 40, 9]))).toEqual(['12', '50.0%'])
+      },
+    )
+
+    it('shows none for several series, which have no total together', () => {
+      expect(headline(PERCENTILE, given(12, [5, 40]), given(3, [3, 3]))).toEqual(['none'])
+    })
+  })
+
   it('leaves a multi-series headline on the window', () => {
     const { container } = render(kpi([series([10, 20, 30, 40, 50]), series([1, 2, 3, 4, 5])]))
     fireEvent.pointerMove(sparklineIn(container), { clientX: 100 })

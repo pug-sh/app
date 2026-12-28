@@ -20,8 +20,10 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { SUMS, TIMES } from '@/test/how-often-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
 
@@ -200,7 +202,7 @@ it('marks the text of a user flow', async () => {
     nodeProperty: '',
     groupBy: UserFlowQuery_GroupBy.SESSION,
     scope: { kind: 'visit', filters: [] },
-    maxHops: 3,
+    steps: 4,
   }
   await open(`it=${InsightType.USER_FLOW}`, param('uf', flow))
   await answered()
@@ -288,6 +290,45 @@ it('marks the text of ranges of 24-hour days, and of the menu they are chosen in
   await press('^columns')
   expect(screen.getAllByRole('textbox')).toHaveLength(4)
   expect(unmarked()).toEqual(LETTERS)
+})
+
+it('marks the text of a percentile, and of the menus that its row opens', async () => {
+  const series = [{ eventIndex: 0, eventKind: 'visit', points: points(10, 30), total: 28 }]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+  const [first] = rows(AggregationType.PERCENTILE)
+  await open(param('ef', [{ ...first, percentile: 90, aggregationProperty: 'amount' }]))
+  await answered()
+
+  const letter = LETTERS.slice(0, 1)
+
+  await press('^measure')
+  expect(screen.getByText(wide('Of a property'))).toBeTruthy()
+  expect(unmarked()).toEqual(letter)
+  await press('^measure')
+
+  await press('^percentile')
+  expect(screen.getByRole('textbox')).toBeTruthy()
+  expect(unmarked()).toEqual(letter)
+})
+
+it.each([
+  ['times', {}, TIMES, 'times per person'],
+  ['a sum', { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }, SUMS, 'per person'],
+])('marks the text of how often, by %s', async (_, measure, value, unit) => {
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'howOften', value } }))
+  await open(`it=${InsightType.HOW_OFTEN}`, param('ef', [{ ...rows()[0], ...measure }]))
+  await answered()
+  expect(screen.getByText(wide(unit))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+})
+
+it('marks the text of the hours of a week, and of the card over one', async () => {
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'weekdayHour', value: EIGHT_WEEKS } }))
+  await open(`it=${InsightType.WEEKDAY_HOUR}`, param('ef', rows().slice(0, 1)))
+  await answered()
+  fireEvent.pointerOver(screen.getAllByRole('gridcell')[0])
+  expect(screen.getByText(wide('Average of'))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
 })
 
 it('marks the text of a formula, and of one that does not parse', async () => {

@@ -1,24 +1,30 @@
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { isOthersBreakdown, stepRates } from '../helpers'
+import { likelyText } from '../likely-range'
+import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 
 export interface FunnelSeriesData {
   label: string
+  // The values of the split it is for.
+  breakdown?: Record<string, string>
   steps: ReadonlyArray<{ readonly name: string; readonly count: number }>
   color: string
 }
 
 // ── Single funnel ───────────────────────────────────────────────────────────
 
-// Step names repeat whenever a funnel revisits an event (page_view → signup →
-// page_view). The vendored chart keys its segments by label, so make them unique.
+// Step names repeat whenever a funnel revisits an event, as in page_view, signup and page_view again. The vendored
+// chart keys its segments by label, so make them unique.
 const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
   const seen = new Map<string, number>()
   return steps.map(step => {
@@ -28,6 +34,16 @@ const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
     return `${step.name} (${count + 1})`
   })
 }
+
+const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: string; children: ReactNode }) => (
+  <>
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="tabular-nums">{children}</span>
+    </div>
+    {likely ? <p className="text-right text-muted-foreground tabular-nums">{likely}</p> : null}
+  </>
+)
 
 // Wraps the vendored funnel (src/components/charts); never edit that directory.
 // It renders values, percentage and step name inline; the drop-off tooltip and
@@ -60,13 +76,9 @@ const SingleFunnel = ({
     const step = hovered === null ? undefined : steps[hovered]
     if (hovered === null || !step) return null
 
-    const first = steps[0]?.count ?? 0
-    const fromStart = first > 0 ? (step.count / first) * 100 : 0
-    if (hovered === 0) return { step, fromStart, fromPrev: null, dropOff: null }
-
-    const prev = steps[hovered - 1]?.count ?? 0
-    const fromPrev = prev > 0 ? (step.count / prev) * 100 : 0
-    return { step, fromStart, fromPrev, dropOff: prev - step.count }
+    // The first step is always everybody, so it has nothing to be a share of.
+    const before = hovered > 0 ? { start: steps[0].count, previous: steps[hovered - 1].count } : undefined
+    return { ...step, ...stepRates(steps, hovered), before }
   }, [hovered, steps])
 
   // Anchor the tooltip over the hovered segment, biting back at the edges so the
@@ -79,7 +91,8 @@ const SingleFunnel = ({
   }
 
   return (
-    <div className={cn('relative', compact && 'h-full min-h-0')}>
+    // Its steps are placed in pixels.
+    <div className={cn('relative', compact && 'h-full min-h-0')} data-keeps-width>
       <div translate="no" className="contents">
         <VendoredFunnel
           className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
@@ -100,36 +113,30 @@ const SingleFunnel = ({
           style={{ left: `${anchor}%`, transform: `translateX(${anchorShift()})` }}
         >
           <p translate="no" className="font-medium text-foreground mb-1.5">
-            {detail.step.name}
+            {detail.name}
           </p>
           <div className="space-y-0.5">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">
-                <Trans context="how many got through a funnel">Completed</Trans>
-              </span>
-              <span className="tabular-nums">{compactNumber(detail.step.count)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">
-                <Trans>From start</Trans>
-              </span>
-              <span className="tabular-nums">{formatPercent(detail.fromStart, 1)}</span>
-            </div>
-            {detail.fromPrev !== null && (
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">
-                  <Trans>From previous</Trans>
-                </span>
-                <span className="tabular-nums">{formatPercent(detail.fromPrev, 1)}</span>
-              </div>
-            )}
-            {detail.dropOff !== null && (
-              <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">
-                  <Trans>Drop-off</Trans>
-                </span>
-                <span className="tabular-nums">{compactNumber(detail.dropOff)}</span>
-              </div>
+            <DetailLine label={<Trans context="how many got through a funnel">Completed</Trans>}>
+              {compactNumber(detail.count)}
+            </DetailLine>
+            <DetailLine
+              label={<Trans>From start</Trans>}
+              likely={detail.before && likelyText(detail.count, detail.before.start)}
+            >
+              {formatPercent(detail.fromStart, 1)}
+            </DetailLine>
+            {detail.before && detail.fromPrevious !== undefined && (
+              <>
+                <DetailLine
+                  label={<Trans>From previous</Trans>}
+                  likely={likelyText(detail.count, detail.before.previous)}
+                >
+                  {formatPercent(detail.fromPrevious, 1)}
+                </DetailLine>
+                <DetailLine label={<Trans>Drop-off</Trans>}>
+                  {compactNumber(detail.before.previous - detail.count)}
+                </DetailLine>
+              </>
             )}
           </div>
         </div>
@@ -154,7 +161,7 @@ export const FunnelChart = ({
   const [first, ...rest] = series
   if (!first || first.steps.length === 0) return null
 
-  // Single series → per-step palette; a breakdown → per-series color so series identity wins.
+  // One series has a colour for each step. With a breakdown each series has its own, to tell them apart.
   const useStepColors = colorByStep ?? rest.length === 0
 
   if (rest.length === 0) {
@@ -190,6 +197,14 @@ export const FunnelChart = ({
 // default shows fewer splits; the list below toggles the rest in.
 const DEFAULT_VISIBLE = 4
 
+// What a split's rate is worth beside the others'.
+const Word = ({ word, className }: { word: RealOrChance | undefined; className?: string }) =>
+  word && (
+    <span title={t`Compared with all the others together`} className={cn('shrink-0 text-xs', className)}>
+      {word === 'real' ? t`likely real` : t`could be chance`}
+    </span>
+  )
+
 export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) => {
   // Visibility tracked by label (not index) so user toggles persist when bucket
   // ordering shifts. null = use default (first DEFAULT_VISIBLE entries).
@@ -199,15 +214,18 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
 
   const visibleSeries = useMemo(() => series.filter(s => resolvedVisible.has(s.label)), [series, resolvedVisible])
 
-  const seriesStats = useMemo(
-    () =>
-      series.map(s => {
-        const first = s.steps[0]?.count ?? 0
-        const last = s.steps[s.steps.length - 1]?.count ?? 0
-        return { ...s, rate: first > 0 ? (last / first) * 100 : 0, completed: last }
-      }),
-    [series],
-  )
+  const seriesStats = useMemo(() => {
+    const groups = series.map(({ steps, breakdown = {} }) => ({
+      people: steps[0]?.count ?? 0,
+      did: steps.at(-1)?.count ?? 0,
+      isRest: isOthersBreakdown(breakdown),
+    }))
+    const words = groupsDiffer(groups)
+    return series.map((s, i) => {
+      const { people, did } = groups[i]
+      return { ...s, rate: people > 0 ? (did / people) * 100 : 0, completed: did, word: words[i] }
+    })
+  }, [series])
 
   const highestConv = seriesStats.reduce((best, s) => (s.rate > best.rate ? s : best), seriesStats[0])
   const mostCompleted = seriesStats.reduce((best, s) => (s.completed > best.completed ? s : best), seriesStats[0])
@@ -231,7 +249,7 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
           <p className="text-xs font-normal text-muted-foreground">
             <Trans>Highest conversion rate</Trans>
           </p>
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2">
             {allRatesZero ? (
               <span className="text-lg font-medium tabular-nums text-muted-foreground">–</span>
             ) : (
@@ -242,6 +260,7 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
                 <span className="text-lg font-medium tabular-nums text-foreground">
                   {formatPercent(highestConv?.rate ?? 0, 1)}
                 </span>
+                <Word word={highestConv?.word} className="text-muted-foreground" />
               </>
             )}
           </div>
@@ -275,7 +294,7 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
           return (
             <div
               key={s.label}
-              className="group flex items-center gap-3 py-2.5 border-b border-border/50 last:border-0 hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors cursor-pointer"
+              className="group flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 border-b border-border/50 last:border-0 hover:bg-muted/40 -mx-2 px-2 rounded-sm transition-colors cursor-pointer"
               onClick={() => toggleSeries(s.label)}
             >
               <span
@@ -284,17 +303,26 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
               >
                 {isVisible && <Check className="w-2.5 h-2.5 text-white dark:text-black" strokeWidth={3} />}
               </span>
-              <span translate="no" className="text-sm flex-1 min-w-0 truncate">
-                {s.label}
+              <span className="flex min-w-0 flex-1 basis-56 items-baseline gap-3">
+                <span translate="no" className="text-sm truncate">
+                  {s.label}
+                </span>
+                <Word
+                  word={s.word}
+                  className={s.word === 'real' ? 'font-medium text-foreground' : 'text-muted-foreground'}
+                />
               </span>
-              <span className="text-xs text-muted-foreground">
-                <Trans context="a funnel's rate">Conversion</Trans>
+              {/* Below the name where the box is too narrow for both. */}
+              <span className="ml-auto flex items-center gap-3">
+                <span className="text-xs text-muted-foreground">
+                  <Trans context="a funnel's rate">Conversion</Trans>
+                </span>
+                <span className="text-xs font-medium tabular-nums w-12 text-right">{formatPercent(s.rate, 1)}</span>
+                <span className="text-xs text-muted-foreground ml-3">
+                  <Trans context="how many got through a funnel">Completed</Trans>
+                </span>
+                <span className="text-xs font-medium tabular-nums w-14 text-right">{compactNumber(s.completed)}</span>
               </span>
-              <span className="text-xs font-medium tabular-nums w-12 text-right">{formatPercent(s.rate, 1)}</span>
-              <span className="text-xs text-muted-foreground ml-3">
-                <Trans context="how many got through a funnel">Completed</Trans>
-              </span>
-              <span className="text-xs font-medium tabular-nums w-14 text-right">{compactNumber(s.completed)}</span>
             </div>
           )
         })}

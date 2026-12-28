@@ -8,26 +8,34 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
   RetentionCohortSchema,
   RetentionSeriesSchema,
+  SessionMetric,
   TopKQuery_Dimension,
   type UserFlowResult,
   UserFlowResultSchema,
+  WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { inZone } from '@/test/timezone'
+import { weekOf } from '@/test/weekday-hour-answers'
 import type { ChartPoint } from './charts/types'
+import type { ViewMode } from './constants'
 import { InsightsContent } from './content'
+import type { Trend } from './trend'
+import { buildSankeyData } from './user-flow'
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
     children({ width: 800, height: 400 }),
 }))
 
-// content.tsx reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport,
-// and that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom; the
-// stubs exist only to keep transport out of the graph.
+// content.tsx reads activeProjectTimezoneAtom, which pulls workspace.atoms, then api/rpc, then transport, and that
+// throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom; the stubs exist only to keep
+// transport out of the graph.
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}) }
@@ -221,7 +229,7 @@ describe('InsightsContent compare-vs-prior', () => {
 })
 
 describe('InsightsContent analysis', () => {
-  const analysis = { rolling: 24, runningTotal: false, percentStack: false, goals: [] }
+  const analysis = { rolling: 24, runningTotal: false, percentStack: false, trendLine: false, goals: [] }
 
   it('names what each point holds, before the dashed line', () => {
     const alone = render(<InsightsContent {...base} chartData={LIVE} analysis={analysis} />)
@@ -269,12 +277,48 @@ describe('InsightsContent analysis', () => {
   })
 })
 
+describe('InsightsContent trends', () => {
+  const trend: Trend = { from: at(0), to: at(2), start: 1, end: 3, clear: true, growth: 0.05 }
+  const draw = (count: number, viewMode: ViewMode = 'line') => {
+    const each = <T,>(value: T) => Array.from({ length: count }, () => value)
+    const rows = LIVE.map(point => ({ ...point, values: each(point.values[0]) }))
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        hideLegend={false}
+        viewMode={viewMode}
+        granularity={Granularity.DAY}
+        breakdowns={count > 1 ? ['$os'] : []}
+        chartData={rows}
+        points={rows}
+        seriesNames={each('page_view')}
+        seriesColors={each(COLORS[0])}
+        seriesAggregations={each(AggregationType.TOTAL)}
+        trends={each(trend)}
+      />,
+    )
+    return {
+      lines: container.querySelectorAll('.trend-lines line:not(.trend-halo)').length,
+      figures: container.textContent?.match(/\+5% a week/g)?.length,
+    }
+  }
+
+  it.each(['line', 'area', 'bar-grouped'] as const)(
+    'draws up to five in a %s view, and only the figures of more',
+    view => {
+      expect(draw(1, view)).toEqual({ lines: 1, figures: 1 })
+      expect(draw(5, view)).toEqual({ lines: 5, figures: 5 })
+      expect(draw(6, view)).toEqual({ lines: 0, figures: 6 })
+    },
+  )
+})
+
 // A user-flow response can be non-empty and still have nothing drawable, because buildSankeyData
 // drops links whose endpoints don't resolve, whose count isn't positive, or that don't advance
 // exactly one step. What the reader is told about that is the whole point of these.
 describe('InsightsContent user flow', () => {
   const flow = (nodes: unknown[], links: unknown[]) =>
-    create(UserFlowResultSchema, { nodes, links } as never) as UserFlowResult
+    buildSankeyData(create(UserFlowResultSchema, { nodes, links } as never) as UserFlowResult)
 
   const WHOLE = flow(
     [
@@ -298,23 +342,21 @@ describe('InsightsContent user flow', () => {
   const userFlow = { ...base, chartData: [], isTrends: false, isUserFlow: true, resultCase: 'userFlow' }
 
   it('draws the flow when there is something to draw', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={WHOLE} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={WHOLE} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
     expect(shows(container, 'No transitions recorded in this period')).toBe(false)
   })
 
   it('says nothing happened only when nothing did', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={flow([], [])} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={flow([], [])} />)
 
     expect(shows(container, 'No transitions recorded in this period')).toBe(true)
   })
 
   // Matching events with no transitions between them are still events: "no events match" would be false.
   it('keeps its own wording under dashboard filters', () => {
-    const { container } = render(
-      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="dashboard" />,
-    )
+    const { container } = render(<InsightsContent {...userFlow} userFlow={flow([], [])} emptyQualifier="dashboard" />)
     expect(shows(container, 'No transitions recorded in this period under the dashboard filters')).toBe(true)
   })
 
@@ -322,7 +364,7 @@ describe('InsightsContent user flow', () => {
   // sessions tells a growth manager their traffic is single-event bounces. It is the one sentence
   // this feature must never emit about data it merely failed to read.
   it('does not claim an empty period when the transitions were dropped', () => {
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={ALL_DROPPED} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={ALL_DROPPED} />)
 
     expect(shows(container, 'No transitions recorded in this period')).toBe(false)
     expect(shows(container, 'could not be drawn')).toBe(true)
@@ -340,7 +382,7 @@ describe('InsightsContent user flow', () => {
         { source: 'a0', target: 'c9', value: 7n },
       ],
     )
-    const { container } = render(<InsightsContent {...userFlow} userFlowResult={partial} />)
+    const { container } = render(<InsightsContent {...userFlow} userFlow={partial} />)
 
     expect(container.querySelector('svg')).toBeTruthy()
     expect(shows(container, 'flow totals may be incomplete')).toBe(true)
@@ -406,6 +448,37 @@ describe('InsightsContent pie view', () => {
 
     expect(screen.getByText('Pie charts require non-negative values')).toBeTruthy()
     expect(screen.queryByText('positive')).toBeNull()
+  })
+})
+
+describe('InsightsContent of sessions', () => {
+  const rate = create(InsightQuerySpecSchema, { session: { metric: SessionMetric.BOUNCE_RATE } })
+  const days = [40, Number.NaN, 10].map((value, i) => ({ date: at(i), values: [value] }))
+  const pie = (total?: number) =>
+    render(
+      <InsightsContent
+        {...base}
+        chartData={days}
+        points={days}
+        resultSpec={rate}
+        breakdowns={['$os']}
+        seriesNames={['iOS']}
+        seriesAggregations={[AggregationType.AVG]}
+        seriesTotals={[total]}
+        viewMode="pie"
+        hideLegend={false}
+      />,
+    )
+
+  it("gives a slice of a pie the server's number for the whole range", () => {
+    pie(13)
+    expect(screen.getAllByText('13').length).toBeGreaterThan(0)
+    expect(screen.queryByText('avg')).toBeNull()
+  })
+
+  it('says where a slice is only the average of its days', () => {
+    pie()
+    expect(screen.getByText('avg').previousElementSibling?.textContent).toBe('25')
   })
 })
 
@@ -518,11 +591,100 @@ describe('InsightsContent completed but empty', () => {
     expect(container.textContent).toBe('Loading')
   })
 
+  it('says that no hour is over about the range that was asked, and not about the next one', () => {
+    const hours = {
+      ...base,
+      isTrends: false,
+      isWeekdayHour: true,
+      resultCase: 'weekdayHour',
+      chartData: [],
+      weekdayHour: create(
+        WeekdayHourResultSchema,
+        weekOf(() => undefined),
+      ),
+      resultSpec: create(InsightQuerySpecSchema, { insightType: InsightType.WEEKDAY_HOUR }),
+    }
+    const { container, rerender } = render(<InsightsContent {...hours} />)
+    expect(container.textContent).toBe('No full hour in this time range yet')
+    rerender(<InsightsContent {...hours} stale />)
+    expect(container.textContent).toBe('Loading')
+  })
+
   it('says the map has no data in this period, and under what condition when the caller has one', () => {
     const map = { ...base, isTrends: false, isMap: true, resultCase: 'topK', chartData: [] }
     expect(shows(render(<InsightsContent {...map} />).container, 'No location data in this period')).toBe(true)
     const { container } = render(<InsightsContent {...map} emptyQualifier="dashboard" />)
     expect(shows(container, 'No location data in this period under the dashboard filters')).toBe(true)
+  })
+})
+
+// What paper leaves out of the table is all in the CSV, which only the page has a button for.
+describe('InsightsContent line for a retention that is cut on paper', () => {
+  const ON_PAGE = 'Not every column fits on the paper. Download the CSV to see them all.'
+  const IN_TILE = 'Not every column fits on the paper.'
+  const cohort = create(RetentionCohortSchema, {
+    cohort: '2026-11-11T00:00:00Z',
+    cohortSize: 10,
+    points: [{ value: 1 }],
+  })
+
+  it.each([
+    ['names the CSV on the page', false, [], ON_PAGE],
+    ['names it for a split too', false, ['$browser'], ON_PAGE],
+    ['names none in a tile', true, [], IN_TILE],
+    ['names none for a split in a tile', true, ['$browser'], IN_TILE],
+  ])('%s', (_, compact, breakdowns, line) => {
+    render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        compact={compact}
+        breakdowns={breakdowns}
+        retentionLabels={['Chrome']}
+        retentionSeriesList={[create(RetentionSeriesSchema, { cohorts: [cohort] })]}
+        retentionCohorts={[cohort]}
+        chartData={[]}
+      />,
+    )
+    expect(screen.getByText(/^Not every column fits/).textContent).toBe(line)
+  })
+})
+
+describe('InsightsContent likely range of who came back', () => {
+  const start = '2026-11-11T00:00:00Z'
+  const points = [{ time: timestampFromDate(new Date(start)), value: 100 }]
+  const cohort = create(RetentionCohortSchema, { cohort: start, cohortSize: 4, points })
+
+  it.each([
+    ['one table', []],
+    ['a table for each value of a split', ['$browser']],
+  ])('is at the start too in %s, but not where that is a return itself', (_, breakdowns) => {
+    const titleOf = (...kinds: string[]) => {
+      const events = kinds.map(kind => ({ event: { kind } }))
+      const { container, unmount } = render(
+        <InsightsContent
+          {...base}
+          isTrends={false}
+          isRetention
+          resultCase="retention"
+          resultSpec={create(InsightQuerySpecSchema, { insightType: InsightType.RETENTION, events })}
+          granularity={Granularity.DAY}
+          timeZone="UTC"
+          breakdowns={breakdowns}
+          retentionLabels={['Chrome']}
+          retentionSeriesList={[create(RetentionSeriesSchema, { cohorts: [cohort] })]}
+          retentionCohorts={[cohort]}
+          chartData={[]}
+        />,
+      )
+      const title = container.querySelector('tbody [title]')?.getAttribute('title')
+      unmount()
+      return title
+    }
+    expect(titleOf('signup', 'visit')).toBe('Nov 11, 2026 · Nov 11 · 100.0% · likely 51.0–100.0%')
+    expect(titleOf('visit')).toBe('Nov 11, 2026 · Nov 11 · 100.0%')
   })
 })
 

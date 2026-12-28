@@ -293,6 +293,22 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change}/月"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change}/周"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, could be chance"
+msgstr "{change}，可能只是偶然"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, likely real"
+msgstr "{change}，很可能是真实变化"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, other {#次点击}}"
@@ -457,6 +473,10 @@ msgstr "{day} – {lastDay}"
 #: src/lib/date-presets.ts
 msgid "{day}, {clock}"
 msgstr "{day} {clock}"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "{day}, {start} to {end}"
+msgstr "{day} {start} – {end}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day}, {start} to {endDay}, {end}"
@@ -667,6 +687,14 @@ msgstr "{folded, plural, =0 {所选时间范围内的用量。} =1 {所选时间
 msgid "{format} export"
 msgstr "{format} 导出"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "{from, plural, one {# time} other {# times}}"
+msgstr "{from, plural, other {#次}}"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "{from, plural, other {# or more times}}"
+msgstr "{from, plural, other {#次以上}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{from} to {to} a day"
 msgstr "日均从{from}位变为{to}位"
@@ -702,6 +730,10 @@ msgstr "{hidden, plural, other {还有#项}}"
 #: src/pages/routegen/notes/show-more.tsx
 msgid "{hidden, plural, other {Show # more}}"
 msgstr "{hidden, plural, other {再显示#条}}"
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "{hours, plural, one {# such hour} other {# such hours}}"
+msgstr "{hours, plural, other {#个相同时段}}"
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "{hours, plural, one {It shows the last hour there, as the rest of the dashboard does.} other {It shows the last # hours there, as the rest of the dashboard does.}}"
@@ -799,9 +831,18 @@ msgstr "{looks, plural, other {#项建议查看}}"
 msgid "{lost, plural, one {Could not restore # filter from URL} other {Could not restore # filters from URL}}"
 msgstr "{lost, plural, other {无法从 URL 恢复#个筛选条件}}"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "{low} or more"
+msgstr "{low}以上"
+
 #: src/pages/routegen/insights/charts/common.ts
+#: src/pages/routegen/insights/how-often.ts
 msgid "{low} to {high}"
 msgstr "{low} – {high}"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "{low} to under {high}"
+msgstr "{low}以上，低于{high}"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "{major}.x, now {release}"
@@ -1055,6 +1096,14 @@ msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人�
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, other {根据#人计算}}"
 
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
+msgstr "{percentile, selectordinal, other {{property} 的第#百分位数：{label}}}"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "{percentile, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
+msgstr "{percentile, selectordinal, other {第#}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{pixels} from the top"
 msgstr "距顶部{pixels}"
@@ -1245,6 +1294,10 @@ msgstr "{title}（{filters}）"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{title}: {amount}"
 msgstr "{title}：{amount}"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "{to, plural, other {{range} times}}"
+msgstr "{to, plural, other {{range}次}}"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1502,6 +1555,10 @@ msgstr "{what}：{why}"
 #: src/pages/routegen/insights/charts/rail-ranges.tsx
 msgid "{what}: all of this window"
 msgstr "{what}：覆盖整个时间范围"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "{when} ({count})"
+msgstr "{when}（{count}）"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "{when} and before: not tracked yet."
@@ -1857,6 +1914,10 @@ msgstr "时段最长为400天。"
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "A range lasts at least a minute."
 msgstr "时段最短为1分钟。"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "累计值总是上升"
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -2337,6 +2398,10 @@ msgid "Analyze retention over time"
 msgstr "分析留存随时间的变化"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Analyze sessions over time"
+msgstr "分析会话随时间的变化"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
 msgstr "分析每一步的转化"
 
@@ -2561,6 +2626,14 @@ msgstr "头像颜色 {hex} 与黑色线条的对比度为{has}"
 msgid "Average"
 msgstr "平均值"
 
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "Average of"
+msgstr "平均基于"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Average of {property} without extremes: {label}"
+msgstr "{property} 的平均值（不含极值）：{label}"
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "{property} 的平均值：{label}"
@@ -2569,6 +2642,11 @@ msgstr "{property} 的平均值：{label}"
 msgid "Average of <0>{property}</0>"
 msgstr "<0>{property}</0> 的平均值"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Average without extremes"
+msgstr "平均值（不含极值）"
+
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
 msgstr "平均"
@@ -2680,6 +2758,11 @@ msgstr "税前"
 msgid "Before that, it was {did} against {others}."
 msgstr "在此之前是{did}对{others}。"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the number that a range ends before"
+msgid "Below"
+msgstr "低于"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Best day in over a year"
 msgstr "一年多来最好的一天"
@@ -2760,7 +2843,7 @@ msgstr "已显示机器人"
 msgid "Bottom"
 msgstr "底部"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Bounce rate"
 msgstr "跳出率"
@@ -2834,6 +2917,10 @@ msgstr "内置"
 msgctxt "several themes"
 msgid "Built in"
 msgstr "内置"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "busiest"
+msgstr "高峰"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/notes/what-worked.tsx
@@ -3271,9 +3358,21 @@ msgstr "与上一周期比较"
 msgid "Compare unavailable · {label}"
 msgstr "无法比较 · {label}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Compared with all the others together"
+msgstr "与其他各组合计相比"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Compared with others like them, it was {alike} against {others}."
 msgstr "与类似的人相比，则是{alike}对{others}。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: could be chance"
+msgstr "与其他各组相比：可能只是偶然"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: likely real"
+msgstr "与其他各组相比：很可能是真实差异"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Completed"
@@ -3474,6 +3573,10 @@ msgstr "请立即复制此密钥。之后不会再显示。"
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "复制到看板"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "could be chance"
+msgstr "可能只是偶然"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Could not apply the {property} filter"
@@ -3737,11 +3840,16 @@ msgstr "已计入拒绝 Cookie 的访客。他们的 ID 每天更换，因此同
 msgid "Countries"
 msgstr "国家/地区"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Country"
 msgstr "国家/地区"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Country code"
+msgstr "国家/地区代码"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -4126,6 +4234,14 @@ msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "这样做的人"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Different values"
+msgstr "不同值数量"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Different values of {property}: {label}"
+msgstr "{property} 的不同值数量：{label}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Discard"
@@ -4183,9 +4299,17 @@ msgstr "触发 {name}"
 msgid "Do an event"
 msgstr "触发事件"
 
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with a formula"
+msgstr "不能与公式一起使用"
+
 #: src/pages/routegen/insights/controls.tsx
 msgid "Doesn't go with day ranges"
 msgstr "不能与天数区间一起使用"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with Weekday and hour"
+msgstr "不能与“星期和小时”一起使用"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -4549,6 +4673,7 @@ msgstr "事件"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -4616,6 +4741,10 @@ msgstr "事件数"
 msgid "Events"
 msgstr "事件"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Events and people"
+msgstr "事件和用户"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Events API"
 msgstr "事件 API"
@@ -4644,7 +4773,7 @@ msgstr "已于{date}结束的计费周期内超出免费额度的事件数，以
 msgid "Events past your free allowance in this billing period, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late."
 msgstr "本计费周期内超出免费额度的事件数，以最近一次上报给支付服务商的数据为准：这是累计中的数字，不是账单。包含上一周期延迟计入的事件。"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 msgid "Events per session"
 msgstr "每次会话事件数"
 
@@ -5214,6 +5343,16 @@ msgstr "本周期已用的免费事件"
 msgid "Fridays"
 msgstr "周五"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the first number of a range"
+msgid "From"
+msgstr "下限"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people came from in a user flow"
+msgid "From"
+msgstr "来源"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "from {at}"
 msgstr "始于{at}"
@@ -5247,9 +5386,21 @@ msgstr "来自 {store}"
 msgid "From previous"
 msgstr "占上一步"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From previous (%)"
+msgstr "占上一步（%）"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "From start"
 msgstr "占第一步"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From start (%)"
+msgstr "占第一步（%）"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "From step"
+msgstr "来源步骤"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
@@ -5401,6 +5552,10 @@ msgstr "高"
 msgid "High contrast"
 msgstr "高对比度"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "highest"
+msgstr "最高"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Highest conversion rate"
 msgstr "转化率最高"
@@ -5422,6 +5577,7 @@ msgid "Hostname"
 msgstr "主机名"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Hour"
 msgstr "小时"
 
@@ -5438,6 +5594,10 @@ msgstr "小时"
 msgid "Hours"
 msgstr "小时"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Hours counted"
+msgstr "计入的小时数"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 #: src/pages/routegen/profiles/_cookieless.tsx
 msgid "How consent works"
@@ -5446,6 +5606,15 @@ msgstr "了解同意机制"
 #: src/pages/routegen/settings/project/general.tsx
 msgid "How days, weeks and months are grouped in insights and dashboards."
 msgstr "决定分析和看板如何按天、周和月分组。"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "How far values usually are from the average"
+msgstr "各个值通常与平均值相差多少"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "How often"
+msgstr "频次"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
@@ -5569,7 +5738,7 @@ msgstr "input 必须不透明"
 msgid "insight"
 msgstr "分析"
 
-#: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/constants.ts
 msgid "Insight"
 msgstr "分析"
 
@@ -5732,6 +5901,10 @@ msgstr "加入了工作区"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Journey"
 msgstr "旅程"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "Judged by how much the weeks in each period differ anyway"
+msgstr "根据各周期内每周本来就有的波动判断"
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"
@@ -5948,6 +6121,10 @@ msgstr "退出组织"
 msgid "Leave out details that could identify the visitor"
 msgstr "去掉可能暴露访客身份的信息"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Leaves out the lowest and highest 5%"
+msgstr "不计最低的5%和最高的5%"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Left"
 msgstr "已离开"
@@ -6009,9 +6186,17 @@ msgstr "浅色"
 msgid "Light only"
 msgstr "仅浅色"
 
+#: src/pages/routegen/insights/likely-range.ts
+msgid "likely {percentages}"
+msgstr "可能在{percentages}之间"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "可能为自动化流量的访客未计入。"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "likely real"
+msgstr "很可能是真实差异"
 
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "limit"
@@ -6180,6 +6365,10 @@ msgctxt "amount"
 msgid "Low"
 msgstr "低"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "lowest"
+msgstr "最低"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
 msgstr "当前从低到高排序，点击改为从高到低"
@@ -6299,6 +6488,18 @@ msgstr "可能的上升原因：首个版本在上升前约{ago}发布。"
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "measure"
 msgstr "指标"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "median"
+msgstr "中位数"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Median"
+msgstr "中位数"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Median of {property}: {label}"
+msgstr "{property} 的中位数：{label}"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
@@ -6423,6 +6624,14 @@ msgstr "触发 {name} 的用户多于平常：{count}位"
 msgid "More visitors than usual: {count}"
 msgstr "访客多于平常：{count}位"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Most common value"
+msgstr "最常见的值"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Most common value of {property}: {label}"
+msgstr "{property} 最常见的值：{label}"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Most conversions"
 msgstr "转化最多"
@@ -6477,6 +6686,18 @@ msgstr "此组织的名称、域名和 SSO"
 msgid "Name, timezone and API keys for this project"
 msgstr "此项目的名称、时区和 API 密钥"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "需要14个完整自然日"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "需要3个完整自然月"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "需要4个完整自然周"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "仅适用于计数或总和指标"
@@ -6510,13 +6731,23 @@ msgstr "仅适用于不超过6小时的时间范围"
 msgid "Needs more people"
 msgstr "人数不足"
 
+#: src/pages/routegen/dashboards/kpi-tile.tsx
+msgid "Needs no breakdown"
+msgstr "仅适用于没有细分的图表"
+
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Needs total events or unique users"
+msgstr "仅适用于事件总数或独立用户"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "Needs totals or sums"
@@ -6691,6 +6922,10 @@ msgstr "无类别"
 msgid "No changes"
 msgstr "没有修改"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "无明显趋势"
+
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
 msgstr "没有找到国家/地区"
@@ -6809,6 +7044,14 @@ msgstr "没有发现时间比到达时间晚5分钟以上的事件。"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "No events yet for this profile."
 msgstr "此用户档案暂无事件。"
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "No full hour in this time range"
+msgstr "此时间范围内没有完整的小时"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No full hour in this time range yet"
+msgstr "此时间范围内还没有完整的小时"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7044,6 +7287,14 @@ msgstr "尚未统计"
 msgid "not equals"
 msgstr "不等于"
 
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper."
+msgstr "纸张放不下所有列。"
+
+#: src/pages/routegen/insights/charts/retention-cohort.tsx
+msgid "Not every column fits on the paper. Download the CSV to see them all."
+msgstr "纸张放不下所有列。请下载 CSV 查看全部列。"
+
 #: src/components/event-filters/filter-model.ts
 msgid "not in"
 msgstr "不属于"
@@ -7203,6 +7454,10 @@ msgstr "大洋洲"
 msgid "of {total}"
 msgstr "/ {total}"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Of a property"
+msgstr "基于属性"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "有人这样做的访问中，{did}随后达成了“{result}”，类似的访问中有{others}。"
@@ -7321,6 +7576,10 @@ msgstr "只有管理员可以管理 SSO 和域名。"
 msgid "Only an admin can do this."
 msgstr "只有管理员可以执行此操作。"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "粒度需为天、周或月"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
 msgstr "仅对你生效，适用于整个项目。"
@@ -7332,6 +7591,10 @@ msgstr "只能使用 https URL。"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Only in this project"
 msgstr "仅在此项目中使用"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "only once"
+msgstr "仅一次"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only one release"
@@ -7478,6 +7741,10 @@ msgstr "其他爬虫"
 #: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "Other projects"
 msgstr "其他项目"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "Other, {least} to {most}"
+msgstr "其他，{least}到{most}"
 
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Others like them"
@@ -7640,10 +7907,15 @@ msgctxt "a domain"
 msgid "Pending"
 msgstr "待验证"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "people"
+msgstr "人数"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
 msgstr "成员"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -7716,6 +7988,7 @@ msgid "per day"
 msgstr "/天"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/weekday-hour.ts
 msgid "per hour"
 msgstr "/小时"
 
@@ -7726,6 +7999,10 @@ msgstr "/分钟"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per month"
 msgstr "/月"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "per person"
+msgstr "/人"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per week"
@@ -7738,6 +8015,14 @@ msgstr "百分比"
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Percent stack"
 msgstr "百分比堆叠"
+
+#: src/pages/routegen/insights/controls.tsx
+msgid "percentile"
+msgstr "百分位数"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Percentile"
+msgstr "百分位数"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
@@ -8199,6 +8484,10 @@ msgstr "四分之一宽"
 msgid "Query failed"
 msgstr "查询失败"
 
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "quietest"
+msgstr "低谷"
+
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "range"
 msgstr "时间范围"
@@ -8210,6 +8499,10 @@ msgstr "范围"
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "rank"
 msgstr "排行"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Rank"
+msgstr "排名"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Rank top events, property values, or users"
@@ -8840,6 +9133,10 @@ msgstr "查看事件"
 msgid "See goal"
 msgstr "查看转化目标"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "See how many times people do an event"
+msgstr "查看每个人触发事件的次数"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "查看备注"
@@ -8858,6 +9155,10 @@ msgstr "在“概览”中查看其流量"
 msgid "See where in the world your traffic comes from"
 msgstr "查看你的流量来自世界哪些地方"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "See which hours of the week are busy"
+msgstr "查看一周中哪些小时更活跃"
+
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
 msgstr "\"seeds\" 为以后的版本保留，因此已忽略"
@@ -8870,26 +9171,18 @@ msgstr "最近出现"
 msgid "Seen today"
 msgstr "今天访问过"
 
-#: src/pages/routegen/dashboards/upsert-dashboard.ts
-msgid "Select a numeric property for the aggregation in {name}"
-msgstr "请为“{name}”中的指标选择一个数值属性"
-
 #: src/pages/routegen/insights/map.ts
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a numeric property for this measure"
 msgstr "请为此指标选择一个数值属性"
 
-#: src/pages/routegen/insights/content.tsx
-msgid "Select a numeric property to run this aggregation"
-msgstr "请选择一个数值属性来计算此指标"
-
-#: src/pages/routegen/dashboards/panels/data-tab.tsx
-msgid "Select a numeric property to run this aggregation."
-msgstr "请选择一个数值属性来计算此指标。"
-
 #: src/components/no-project.tsx
 msgid "Select a project first"
 msgstr "请先选择一个项目"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Select a property for the aggregation in {name}"
+msgstr "请为“{name}”中的指标选择一个属性"
 
 #: src/pages/routegen/insights/user-flow.ts
 msgid "Select a property to group the flow by"
@@ -8898,6 +9191,14 @@ msgstr "请选择用于对路径分组的属性"
 #: src/pages/routegen/insights/top-k.ts
 msgid "Select a property to rank"
 msgstr "请选择要排行的属性"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Select a property to run this aggregation"
+msgstr "请选择一个属性来计算此指标"
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+msgid "Select a property to run this aggregation."
+msgstr "请选择一个属性来计算此指标。"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Select an organization first"
@@ -8917,6 +9218,7 @@ msgstr "选择数值属性"
 msgid "Select project"
 msgstr "选择项目"
 
+#: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/spend-row.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
 #: src/pages/routegen/insights/user-flow-controls.tsx
@@ -8957,6 +9259,10 @@ msgstr "仅限服务端使用。仅在创建时显示一次。"
 msgid "Session"
 msgstr "会话"
 
+#: src/pages/routegen/insights/sessions.ts
+msgid "Session duration"
+msgstr "会话时长"
+
 #: src/network/transport.ts
 msgid "Session expired. Please sign in again."
 msgstr "登录已过期。请重新登录。"
@@ -8969,8 +9275,10 @@ msgstr "会话视图"
 msgid "sessions"
 msgstr "会话数"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -9069,10 +9377,15 @@ msgstr "阴影带为平常范围"
 msgid "Share"
 msgstr "分享"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
 msgstr "占比"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Share (%)"
+msgstr "占比（%）"
 
 #: src/components/share-chart-button.tsx
 msgid "Share card preview"
@@ -9544,6 +9857,14 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "标准"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Standard deviation"
+msgstr "标准差"
+
+#: src/pages/routegen/insights/charts/chart-figure.ts
+msgid "Standard deviation of {property}: {label}"
+msgstr "{property} 的标准差：{label}"
+
 #: src/pages/routegen/insights/controls.tsx
 msgctxt "when somebody is first counted"
 msgid "start"
@@ -9645,6 +9966,10 @@ msgstr "新组织为空，由你担任管理员。可在侧边栏中切换组织
 msgid "Status code"
 msgstr "状态码"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Step"
+msgstr "步骤"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Step {number}"
 msgstr "第{number}步"
@@ -9652,6 +9977,10 @@ msgstr "第{number}步"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "第{step}步已完成"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "步骤"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
@@ -9746,6 +10075,10 @@ msgstr "<0>{property}</0> 的总和"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> divided by {event}"
 msgstr "<0>{property}</0> 的总和除以 {event}"
+
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "sum of <0>{property}</0> in this period"
+msgstr "此时间范围内 <0>{property}</0> 的总和"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
@@ -10549,6 +10882,7 @@ msgid "This server doesn't support that role."
 msgstr "此服务器不支持该角色。"
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/content.tsx
 msgid "This server doesn't support this kind of chart yet"
 msgstr "此服务器尚不支持此类图表"
@@ -10650,6 +10984,18 @@ msgstr "时区"
 msgid "Timeline"
 msgstr "时间线"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "Times"
+msgstr "次数"
+
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "times in this period"
+msgstr "此时间范围内的次数"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "times per person"
+msgstr "次/人"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Times per person"
 msgstr "人均次数"
@@ -10674,6 +11020,16 @@ msgstr "标题"
 msgid "Title hidden"
 msgstr "标题已隐藏"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the last number of a range"
+msgid "To"
+msgstr "上限"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "where people went in a user flow"
+msgid "To"
+msgstr "去向"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "如需累计用户的消费或行为，请更改 B 的指标。"
@@ -10689,6 +11045,10 @@ msgstr "建议查看"
 #: src/pages/routegen/insights/charts/retention-cautions.tsx
 msgid "To see one of them, filter the second event by its currency."
 msgstr "要只看其中一种，请按货币筛选第二个事件。"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "To step"
+msgstr "去向步骤"
 
 #: src/lib/date-presets.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
@@ -10811,6 +11171,10 @@ msgstr "合计"
 msgid "Total events"
 msgstr "事件总数"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Total events per hour"
+msgstr "每小时事件总数"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Total events: {amount}"
 msgstr "事件总数：{amount}"
@@ -10883,9 +11247,17 @@ msgstr "采集时标记为自动化的流量已隐藏"
 msgid "Trained on"
 msgstr "用于训练"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "趋势"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "趋势"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "趋势线"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."
@@ -11012,6 +11384,10 @@ msgstr "未捕获"
 msgid "Unchanged"
 msgstr "未更改"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "Under {high}"
+msgstr "低于{high}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "under 1 a day"
 msgstr "每天不到1位"
@@ -11052,6 +11428,10 @@ msgstr "各地理位置的独立用户"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "unique users by install campaign · first deep link, not this window"
 msgstr "按带来安装的营销活动统计的独立用户 · 取自首个深度链接，与此时间范围无关"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Unique users per hour"
+msgstr "每小时独立用户"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Unique users: {label}"
@@ -11295,6 +11675,7 @@ msgstr "用于没有默认主题的项目"
 msgid "user"
 msgstr "用户"
 
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "User"
 msgstr "用户"
@@ -11323,6 +11704,7 @@ msgstr "用户路径：{1, plural, other {#个步骤}}之间的{0, plural, other
 
 #: src/components/event-filters/filter-builder.tsx
 #: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "User ID"
 msgstr "用户 ID"
 
@@ -11498,7 +11880,6 @@ msgstr "查看者"
 msgid "Views"
 msgstr "浏览量"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "访问时长"
@@ -11646,6 +12027,17 @@ msgstr "周"
 msgctxt "over dates"
 msgid "Week"
 msgstr "周"
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Weekday"
+msgstr "星期"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/constants.ts
+msgid "Weekday and hour"
+msgstr "星期和小时"
 
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"

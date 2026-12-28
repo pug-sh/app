@@ -19,6 +19,7 @@ import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from '../../insights/re
 import { SpendRow } from '../../insights/spend-row'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
+import { notWithWeekdayHour } from '../../insights/weekday-hour-view'
 
 export type InsightFieldsProps = {
   insightType: InsightType
@@ -68,12 +69,17 @@ export const InsightFields = ({
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
+  const isHowOften = insightType === InsightType.HOW_OFTEN
   const { propFilters, addFilter, updateFilter, removeFilter } = filterState
 
   const maxEvents = eventEntryCap(insightType)
   const rows = eventFilters.validEntries.length
   const formulaEditor = insightType === InsightType.TRENDS ? formulas : undefined
   const getEventColor = (eventName: string) => getSeriesColor(eventName).dot
+  const breakdownsOff = () => {
+    if (insightType === InsightType.WEEKDAY_HOUR) return { reason: notWithWeekdayHour() }
+    return breakdowns.length >= 5 ? { reason: t`Up to 5 breakdowns` } : undefined
+  }
 
   return (
     <div className="space-y-3">
@@ -99,11 +105,8 @@ export const InsightFields = ({
               showLetters={!isTopK && !isMap && !addsUp}
               rowNames={addsUp ? totalsRowNames() : undefined}
               anyEvent={isRetention}
-              seriesColors={eventRowColors(
-                eventFilters.entries,
-                eventFilters.validEntries,
-                insightType === InsightType.TRENDS,
-              )}
+              onlyRow={insightType === InsightType.SESSION_STATS}
+              seriesColors={eventRowColors(eventFilters.entries, eventFilters.validEntries, insightType)}
               getEventColor={getEventColor}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
@@ -168,8 +171,8 @@ export const InsightFields = ({
           onAdd={addFilter}
           disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
         />
-        {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown) or user flow. */}
-        {!isTopK && !isMap && !isUserFlow && (
+        {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown), how often or user flow. */}
+        {!isTopK && !isMap && !isUserFlow && !isHowOften && (
           <>
             {propFilters.length > 0 || breakdowns.length > 0 ? <span className="mx-0.5 h-4 w-px bg-border" /> : null}
             {breakdowns.map(property => (
@@ -181,7 +184,7 @@ export const InsightFields = ({
               breakdowns={breakdowns}
               onAdd={addBreakdown}
               onRemove={removeBreakdown}
-              disabled={breakdowns.length >= 5 ? { reason: t`Up to 5 breakdowns` } : undefined}
+              disabled={breakdownsOff()}
             />
           </>
         )}

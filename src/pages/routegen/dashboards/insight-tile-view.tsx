@@ -19,28 +19,33 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getIndexedColor, type SeriesColor } from '@/lib/event-colors'
-import { tileAnalysis } from '../insights/analysis'
+import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrendComparison, drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
   bandOver,
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
+  isUnknownCase,
+  rangeTotal,
   seriesName,
   sortFunnelSteps,
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
+import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
-import { userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { seriesTrends } from '../insights/trend'
+import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
-import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
+import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
@@ -94,7 +99,7 @@ export const InsightTileView = ({
   granularity: Granularity
   error?: string | null
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn in place of any answer.
-  limitReason?: string
+  limitReason?: string | null
   // No answer yet to a query that has been sent.
   pending?: boolean
   onRetry?: () => void
@@ -135,7 +140,7 @@ export const InsightTileView = ({
   const timeZone = timeZoneProp ?? projectTimeZone
 
   const visualization = tile?.visualization
-  const valueFormat = useMemo(() => tileValueFormat(visualization), [visualization])
+  const valueFormat = useMemo(() => sessionFormat(spec, tileValueFormat(visualization)), [spec, visualization])
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)
@@ -156,7 +161,11 @@ export const InsightTileView = ({
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
-  const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
+  const flowProperty = spec?.userFlow?.nodeProperty
+  const userFlow = useMemo(
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
+    [result, flowProperty],
+  )
   const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
   const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
@@ -164,6 +173,13 @@ export const InsightTileView = ({
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
+  )
+  const trends = useMemo(
+    () =>
+      analysis.trendLine && VIEW_ANALYSIS[effectiveViewMode].trendLine
+        ? seriesTrends(drawing.tablePoints, granularity, timeZone, coveredRange)
+        : undefined,
+    [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
@@ -173,6 +189,7 @@ export const InsightTileView = ({
     )
     return funnelSeriesList.map((series, index) => ({
       label: labels[index],
+      breakdown: series.breakdown,
       steps: sortFunnelSteps(series.steps, kindOrder),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(index).dot,
@@ -205,7 +222,9 @@ export const InsightTileView = ({
   }, [drawing, seriesColor])
   const chartComparison = useMemo(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
-    return drawTrendComparison(compare, {
+    return compareWithPrior(compare, {
+      series: trendSeries,
+      coveredRange,
       draw,
       granularity,
       timeZone,
@@ -213,7 +232,19 @@ export const InsightTileView = ({
       colors: seriesColors,
       analysis: { rolling, runningTotal },
     })
-  }, [comparePrior, compare, draw, chartData.length, seriesColors, granularity, timeZone, rolling, runningTotal])
+  }, [
+    comparePrior,
+    compare,
+    trendSeries,
+    coveredRange,
+    draw,
+    chartData.length,
+    seriesColors,
+    granularity,
+    timeZone,
+    rolling,
+    runningTotal,
+  ])
   // A day starts with an hour that has a range, but its count is not that hour's.
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined
@@ -235,6 +266,13 @@ export const InsightTileView = ({
     [spec?.events],
   )
 
+  let kpiReason = kpiBlockedReason(draw, breakdowns.length > 0)
+  if (drawing.lacksTotals) kpiReason = t`This server doesn't support this kind of chart yet`
+
+  // What a number of sessions is where the server is too old to send the whole range's own.
+  const averagesBuckets =
+    !!spec?.session && !emptyReadsAsZero(spec) && trendSeries.some(series => rangeTotal(series) === undefined)
+
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
   // undefined and KpiTile degrades to a no-delta sparkline.
@@ -242,11 +280,7 @@ export const InsightTileView = ({
     return (
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
-          <div className="flex h-full flex-col items-start justify-center">
-            <p className="line-clamp-4 text-sm text-muted-foreground" title={limitReason}>
-              {limitReason}
-            </p>
-          </div>
+          <KpiReason reason={limitReason} />
         ) : error ? (
           <div className="flex h-full flex-col items-start justify-center gap-2">
             <p className="line-clamp-2 text-sm font-medium">{error}</p>
@@ -258,6 +292,8 @@ export const InsightTileView = ({
           </div>
         ) : spec && specHasNoSubject(spec) ? (
           <KpiAwaitingEvent />
+        ) : kpiReason ? (
+          <KpiReason reason={kpiReason} />
         ) : (
           <KpiTile
             tile={tile}
@@ -267,7 +303,8 @@ export const InsightTileView = ({
             compare={compare}
             formatValue={value => formatValue(value, valueFormat, 'full')}
             formatDate={date => formatTooltipDate(date, granularity, timeZone)}
-            metadata={kpiMetadata}
+            metadata={averagesBuckets ? t`avg` : kpiMetadata}
+            lowerIsBetter={lowerIsBetter(spec)}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
             pending={pending}
@@ -283,9 +320,7 @@ export const InsightTileView = ({
         limitReason={limitReason}
         error={error ?? null}
         retry={onRetry ?? noop}
-        unknownResultCase={
-          !!result.case && !['trends', 'funnel', 'retention', 'topK', 'userFlow'].includes(result.case)
-        }
+        unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
           result.case === 'trends' || result.case === 'funnel' || result.case === 'retention'
@@ -299,11 +334,13 @@ export const InsightTileView = ({
         chartData={chartData}
         points={drawing.points}
         analysis={analysis}
+        trends={trends}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
         seriesParts={drawing.parts}
         seriesAggregations={drawing.aggregations}
         seriesTotals={drawing.totals}
+        lacksTotals={drawing.lacksTotals}
         recorded={drawing.recorded}
         viewMode={effectiveViewMode}
         granularity={granularity}
@@ -317,8 +354,11 @@ export const InsightTileView = ({
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
-        userFlowResult={userFlowResult}
-        userFlowProperty={spec?.userFlow?.nodeProperty}
+        userFlow={userFlow}
+        isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
+        howOften={result.case === 'howOften' ? result.value : undefined}
+        isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
+        weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}
         mapIncompleteReason={mapIncompleteReason}
         isTopK={isTopK}
@@ -335,6 +375,7 @@ export const InsightTileView = ({
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
         valueFormat={valueFormat}
         comparison={chartComparison}
+        comparisonLabel={comparePrior ? compare?.label : undefined}
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         comparisonFailed={comparePrior && compare && 'error' in compare ? compare : undefined}
         onComparisonCaption={onComparisonCaption}

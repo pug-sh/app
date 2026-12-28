@@ -650,7 +650,7 @@ const Profiles = () => {
           <CookielessNote className="mb-3" />
           {/* Only clip keeps overflow-y visible for the sticky header. Where the table doesn't fit, reach beats
               sticking. */}
-          <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'}>
+          <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'} data-fits-paper>
             <table className="w-full border-collapse">
               <thead className={cn('z-9 bg-background', fits && 'sticky')} style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">

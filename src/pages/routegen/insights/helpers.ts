@@ -21,7 +21,8 @@ import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
-import { insightTypes } from './constants'
+import { insightName } from './constants'
+import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
 // How a series' per-bucket values collapse into the one number a KPI or a summary headline shows.
@@ -35,7 +36,7 @@ import type { TopKState } from './top-k'
 // Total over AggregationType (`satisfies Record<...>`, as GRANULARITY_MAX_RANGE_MS does for
 // Granularity): a new member without an entry is a compile error rather than a silent 'sum', which
 // is the wrong answer for everything here that isn't already a count.
-export type SeriesCollapse = 'sum' | 'avg' | 'avg-count' | 'min' | 'max'
+export type SeriesCollapse = 'sum' | 'avg' | 'avg-count' | 'min' | 'max' | 'given'
 
 export const SERIES_COLLAPSE = {
   // A spec that never set an aggregation carries UNSPECIFIED (proto enums default to 0, so `??`
@@ -49,14 +50,21 @@ export const SERIES_COLLAPSE = {
   [AggregationType.AVG]: 'avg',
   [AggregationType.MIN]: 'min',
   [AggregationType.MAX]: 'max',
+  // These have to be worked out of the events themselves: a median of medians is no median, and one value can be in
+  // every bucket. So the server sends each series' total (see seriesTotal).
+  [AggregationType.PERCENTILE]: 'given',
+  [AggregationType.TRIMMED_AVG]: 'given',
+  [AggregationType.MODE]: 'given',
+  [AggregationType.DISTINCT]: 'given',
+  [AggregationType.STDDEV]: 'given',
 } as const satisfies Record<AggregationType, SeriesCollapse>
 
 // Session specs carry no event rows, so their series collapse by metric instead, named as the
 // AggregationType that behaves alike, which is what SERIES_COLLAPSE and the summary ladder read.
 // Session counts add across buckets (a session lands in exactly one, keyed on its start: the same
-// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. Bucket-weighted
-// averaging is the only reading a series affords; the exact window figure is the separate scalar
-// query the traffic stat tiles show. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
+// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. The average of its
+// buckets is the only reading a series' points afford, and isn't the range's own, which rangeTotal
+// has where the server sent one. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
   // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
@@ -69,6 +77,7 @@ const SESSION_METRIC_AGGREGATION = {
 } as const satisfies Record<SessionMetric, AggregationType>
 
 export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
+  if (collapse === 'given') return Number.NaN
   if (values.length === 0) return 0
   if (collapse === 'min') return Math.min(...values)
   if (collapse === 'max') return Math.max(...values)
@@ -76,6 +85,25 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
+
+/** A series' number for the whole range, where the server sends one: a month's average isn't that of its days'. */
+export const rangeTotal = (series: TrendSeries) =>
+  isFieldSet(series, TrendSeriesSchema.field.total) ? series.total : undefined
+
+/** Whether only the server can say what a series comes to over the whole range. */
+export const needsTotal = (aggregation: AggregationType) => SERIES_COLLAPSE[aggregation] === 'given'
+
+/** Whether the server left that out, being too old to know the measure: it counted the events instead. */
+export const lacksTotal = (series: TrendSeries, aggregation: AggregationType) =>
+  needsTotal(aggregation) && rangeTotal(series) === undefined
+
+/** What a series comes to over the whole range. */
+export const seriesTotal = (series: TrendSeries, aggregation: AggregationType) =>
+  rangeTotal(series) ??
+  collapseValues(
+    series.points.map(({ value }) => value),
+    SERIES_COLLAPSE[aggregation],
+  )
 
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 
@@ -155,6 +183,7 @@ const ZERO_WHEN_EMPTY = new Set([
   AggregationType.TOTAL,
   AggregationType.SUM,
   AggregationType.UNIQUE_USERS,
+  AggregationType.DISTINCT,
 ])
 
 export const aggregationReadsAsZero = (aggregation: AggregationType) => ZERO_WHEN_EMPTY.has(aggregation)
@@ -208,9 +237,25 @@ export const seriesName = (number: number) => t`Series ${number}`
 export const cohortName = (number: number) => t`Cohort ${number}`
 export const stepName = (number: number) => t`Step ${number}`
 
+// An event can be several steps, as with two pages of a site, and each has a number of its own.
 export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[]) => {
-  const byKind = new Map(steps.map(s => [s.eventKind, Number(s.total) || 0]))
-  return kindOrder.map((kind, i) => ({ name: kind || stepName(i + 1), count: byKind.get(kind) ?? 0 }))
+  const left = [...steps]
+  return kindOrder.map((kind, i) => {
+    const at = left.findIndex(({ eventKind }) => eventKind === kind)
+    const [step] = at < 0 ? [] : left.splice(at, 1)
+    return { name: kind || stepName(i + 1), count: Number(step?.total) || 0 }
+  })
+}
+
+type StepCount = { readonly count: number }
+
+export const hasFunnelData = (series: readonly { readonly steps: readonly StepCount[] }[]) =>
+  series.some(({ steps }) => steps.some(({ count }) => count > 0))
+
+// The percentage of a funnel's people who got to a step: of all who started, and of those at the step before it.
+export const stepRates = (steps: readonly StepCount[], at: number) => {
+  const rate = (whole: number) => (whole > 0 ? (steps[at].count / whole) * 100 : 0)
+  return { fromStart: rate(steps[0].count), fromPrevious: at > 0 ? rate(steps[at - 1].count) : undefined }
 }
 
 export const othersLabel = () => t`(others)`
@@ -280,18 +325,19 @@ export const trendSeriesColor = (series: TrendSeries, index: number, kinds: read
 }
 
 // Event row markers in their series' colours. `sent` are the rows the query sends; only a trends chart draws two
-// events of one kind apart.
+// events of one kind apart, and only one of sessions has a line for a row without an event.
 export const eventRowColors = (
   entries: readonly { kind: string }[],
   sent: readonly { kind: string }[],
-  trends: boolean,
+  insightType: InsightType,
 ) => {
   const kinds = sent.map(entry => entry.kind)
   return entries.map((entry, index) => {
     const at = sent.indexOf(entry)
-    if (trends && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    if (insightType === InsightType.TRENDS && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
     // oxlint-disable-next-line pug/no-bare-text -- picks its colour, the same in every language
-    return getSeriesColor(entry.kind || `step ${index + 1}`, index)
+    const unnamed = insightType === InsightType.SESSION_STATS ? ANY_SESSION_KIND : `step ${index + 1}`
+    return getSeriesColor(entry.kind || unnamed, index)
   })
 }
 
@@ -300,12 +346,16 @@ export const shareCardTitle = ({
   insightType,
   eventKinds,
   topK,
+  sessionMetric,
 }: {
   insightType: InsightType
   eventKinds: string[]
   topK: Pick<TopKState, 'dimension' | 'property'>
+  // What a chart of sessions says of them.
+  sessionMetric?: SessionMetric
 }) => {
-  const typeLabel = insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
+  const measure = sessionMetric ? sessionMeasureName(sessionMetric) : undefined
+  const typeLabel = measure ?? insightName(insightType)
   // Top-k's subject is its dimension, not the optional scope event.
   if (insightType === InsightType.TOP_K) {
     if (topK.dimension === TopKQuery_Dimension.USER) return t`Top users`
@@ -320,11 +370,18 @@ export const shareCardTitle = ({
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.TRENDS]: 'trends',
+  [InsightType.WEEKDAY_HOUR]: 'weekdayHour',
+  [InsightType.SESSION_STATS]: 'trends',
   [InsightType.FUNNEL]: 'funnel',
   [InsightType.RETENTION]: 'retention',
+  [InsightType.HOW_OFTEN]: 'howOften',
   [InsightType.USER_FLOW]: 'userFlow',
   [InsightType.TOP_K]: 'topK',
 }
+
+// Whether an answer is of a kind that this app is too old to draw.
+export const isUnknownCase = (resultCase: string | undefined) =>
+  !!resultCase && !Object.values(RESULT_CASE_BY_TYPE).includes(resultCase)
 
 // The query hook holds the previous result across a requery, so a card captured then would carry a
 // title and date range describing data its image doesn't show. Matching the case to the type

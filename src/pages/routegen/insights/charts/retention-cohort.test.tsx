@@ -16,7 +16,12 @@ const cohortOf = (cohort: string, points: [Date, number][]) =>
 
 const draw = (
   cohorts: ReturnType<typeof cohortOf>[],
-  { granularity = Granularity.DAY, timeZone = 'UTC', to }: { granularity?: Granularity; timeZone?: string; to?: Date },
+  {
+    granularity = Granularity.DAY,
+    timeZone = 'UTC',
+    to,
+    startIsReturn = false,
+  }: { granularity?: Granularity; timeZone?: string; to?: Date; startIsReturn?: boolean },
 ) => {
   const coveredRange = to && { from: new Date(cohorts[0].cohort), to }
   const { container } = render(
@@ -25,6 +30,7 @@ const draw = (
       buckets={retentionBuckets(cohorts, granularity, timeZone, coveredRange)}
       granularity={granularity}
       timeZone={timeZone}
+      startIsReturn={startIsReturn}
     />,
   )
   return container
@@ -33,13 +39,17 @@ const draw = (
 describe('retention cohort labels', () => {
   afterEach(() => vi.useRealTimers())
 
-  // What the first cell of each row holds for a wide box, then for a narrow one.
+  // What the first cell of each row holds for a wide box, then for a narrow one. Nothing has a width here, so each is
+  // found by the classes that show it there.
   const firstCells = (granularity: Granularity, starts: string[]) => {
     const cohorts = starts.map(start => cohortOf(start, [[new Date(start), 1]]))
     const container = draw(cohorts, { granularity, timeZone: 'Asia/Kolkata' })
     return [...container.querySelectorAll('tbody td:first-child')].map(cell => {
-      const [wide, narrow] = cell.children
-      return { wide: wide?.textContent, narrow: narrow && [...narrow.children].map(line => line.textContent) }
+      const narrow = cell.querySelector('.hidden.\\@max-2xl\\:block')
+      return {
+        wide: cell.querySelector('.\\@max-2xl\\:hidden')?.textContent,
+        narrow: narrow && [...narrow.children].map(line => line.textContent),
+      }
     })
   }
   const rowLabels = (granularity: Granularity, starts: string[]) =>
@@ -70,6 +80,9 @@ describe('retention cohort labels', () => {
       ['Dec 31, 2026', '36 people'],
       ['Jan 1', '36 people'],
     ])
+    // The number's own column goes, with its heading.
+    const gone = [...document.querySelectorAll('tr > .\\@max-2xl\\:hidden')]
+    expect(gone.map(cell => cell.textContent)).toEqual(['People', '36', '36'])
     expect(narrow(Granularity.HOUR, ['2027-01-01T14:00:00+05:30'])).toEqual([['Jan 1, 14:00', '36 people']])
   })
 })
@@ -138,13 +151,15 @@ describe('the shades', () => {
 })
 
 describe('a share', () => {
-  // What each cell prints, and what its title does.
-  const cells = (...values: number[]) => {
+  const drawnCells = (values: number[], startIsReturn = false) => {
     const points = values.map((value, i): [Date, number] => [day(1 + i), value])
-    const container = draw([cohortOf(day(1).toISOString(), points)], {})
-    const drawn = [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
-    return drawn.map(cell => [cell.textContent, cell.title.split(' · ').at(-1)])
+    const container = draw([cohortOf(day(1).toISOString(), points)], { startIsReturn })
+    return [...container.querySelectorAll<HTMLElement>('tbody div[title]')]
   }
+  // What a title says after the cohort and the day.
+  const said = (cell: HTMLElement) => cell.title.split(' · ').slice(2)
+  // What each cell prints, and what its title does.
+  const cells = (...values: number[]) => drawnCells(values).map(cell => [cell.textContent, said(cell)[0]])
 
   it('prints whole in its cell, and to a tenth in its title', () => {
     expect(cells(37.46)).toEqual([['37%', '37.5%']])
@@ -168,6 +183,21 @@ describe('a share', () => {
       ['<0.1%', '<0.1%'],
       ['0%', '0.0%'],
     ])
+  })
+
+  // The cohort has 36 people.
+  it('has in its title the range that likely holds the true one', () => {
+    expect(drawnCells([50, 100, 0]).map(said)).toEqual([
+      ['50.0%', 'likely 34.5–65.5%'],
+      ['100.0%', 'likely 90.4–100.0%'],
+      ['0.0%', 'likely 0.0–9.6%'],
+    ])
+  })
+
+  it('has no such range at the start where that is a return itself, so that everybody is back', () => {
+    const everybody = ['100.0%', 'likely 90.4–100.0%']
+    expect(drawnCells([100, 100], true).map(said)).toEqual([['100.0%'], everybody])
+    expect(drawnCells([100, 100]).map(said)).toEqual([everybody, everybody])
   })
 })
 
@@ -228,10 +258,10 @@ describe('a cohort with gaps', () => {
 
   it('names the cohort in each title as its row does, not as the server writes it', () => {
     const cohorts = [24, 25].map(d => cohortOf(day(d).toISOString(), [[day(d), 100]]))
-    const cells = draw(cohorts, { to: day(26) }).querySelectorAll<HTMLElement>('tbody [title]')
+    const cells = draw(cohorts, { to: day(26), startIsReturn: true }).querySelectorAll<HTMLElement>('tbody [title]')
     expect([...cells].map(cell => cell.title)).toEqual([
       'Dec 24, 2026 · Dec 24 · 100.0%',
-      'Dec 24, 2026 · Dec 25 · 0.0%',
+      'Dec 24, 2026 · Dec 25 · 0.0% · likely 0.0–9.6%',
       'Dec 25, 2026 · Dec 25 · 100.0%',
       'Dec 25, 2026 · N/A',
     ])

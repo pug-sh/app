@@ -10,7 +10,8 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
-import { AGGREGATION_VALUES, NUMERIC_AGGREGATIONS } from './constants'
+import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
+import { AGGREGATION_VALUES, PROPERTY_AGGREGATIONS } from './constants'
 
 // Metrics the UI actually offers (everything except UNSPECIFIED). Mirrors the
 // dimension/limit allowlists below so all three field validations use one
@@ -72,7 +73,7 @@ export const topKIncompleteReason = (topK: Pick<TopKState, 'dimension' | 'proper
   if (topK.dimension === TopKQuery_Dimension.USER && TOP_K_USER_FORBIDDEN_METRICS.has(topK.metric)) {
     return t`This measure isn’t available when ranking users`
   }
-  if (NUMERIC_AGGREGATIONS.has(topK.metric) && !topK.metricProperty.trim()) {
+  if (PROPERTY_AGGREGATIONS.has(topK.metric) && !topK.metricProperty.trim()) {
     return t`Select a numeric property for this measure`
   }
   return null
@@ -90,7 +91,7 @@ export const buildTopKQuery = (topK: TopKState, scope?: EventFilterEntry): TopKQ
     property: topK.dimension === TopKQuery_Dimension.PROPERTY ? topK.property : '',
     scope: scope ? { kind: scope.kind, filters: toProtoFilters(scope.filters) } : undefined,
     metric: topK.metric,
-    metricProperty: NUMERIC_AGGREGATIONS.has(topK.metric) ? topK.metricProperty : '',
+    metricProperty: PROPERTY_AGGREGATIONS.has(topK.metric) ? topK.metricProperty : '',
     limit: topK.limit,
     omitOthers: topK.omitOthers,
   })
@@ -129,7 +130,7 @@ export const normalizeTopKState = (raw: {
     dimension,
     property: dimension === TopKQuery_Dimension.PROPERTY ? property : '',
     metric,
-    metricProperty: NUMERIC_AGGREGATIONS.has(metric) ? metricProperty : '',
+    metricProperty: PROPERTY_AGGREGATIONS.has(metric) ? metricProperty : '',
     limit: typeof raw.limit === 'number' && isLimit(raw.limit) ? raw.limit : DEFAULT_TOP_K.limit,
     omitOthers: typeof raw.omitOthers === 'boolean' ? raw.omitOthers : DEFAULT_TOP_K.omitOthers,
   }
@@ -139,6 +140,9 @@ export const parseTopKFromSpec = (spec?: InsightQuerySpec): TopKState => {
   if (!spec?.topK) return DEFAULT_TOP_K
   return normalizeTopKState(spec.topK)
 }
+
+export const topKValueLabel = (property: string, value: string) =>
+  value ? propertyValueLabel(property, value) : emptyValueLabel(property)
 
 // Share-of-total is only valid for additive metrics. UNIQUE_USERS is excluded:
 // the same user can fall into multiple dimension groups, so per-group counts
@@ -154,7 +158,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 // than aggregated, so the grand total, and thus any share-of-total, is unknown
 // (a bare row count can't tell "all values fit" apart from "the rest were dropped").
 export const topKShareInfo = (
-  rows: Pick<TopKRow, 'value' | 'isOthers'>[],
+  rows: readonly Pick<TopKRow, 'value' | 'isOthers'>[],
   metric: AggregationType,
   omitOthers = false,
 ) => {

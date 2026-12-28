@@ -450,11 +450,16 @@ describe('compareBlockedReason', () => {
     }
   })
 
-  it('reads a session metric as one series', () => {
-    const sessions = (metric: SessionMetric) => create(InsightQuerySpecSchema, { session: { metric } })
-    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.SESSIONS))).toBeNull()
-    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.AVG_DURATION))).toBe(
-      'Needs a count or a sum',
+  // An average of sessions too: its days without any are gaps, in both windows.
+  it('compares whatever a chart says of sessions, as one series', () => {
+    const { SESSIONS, AVG_DURATION, BOUNCE_RATE, AVG_EVENTS_PER_SESSION } = SessionMetric
+    const sessions = (metric: SessionMetric, breakdowns: { property: string }[] = []) =>
+      create(InsightQuerySpecSchema, { session: { metric }, breakdowns })
+    for (const metric of [SESSIONS, AVG_DURATION, BOUNCE_RATE, AVG_EVENTS_PER_SESSION]) {
+      expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(metric))).toBeNull()
+    }
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(BOUNCE_RATE, [{ property: '$os' }]))).toBe(
+      'Needs one event and no breakdown',
     )
   })
 
@@ -476,6 +481,19 @@ describe('compareBlockedReason', () => {
       breakdowns: [{ property: '$os' }],
     })
     expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
+  })
+
+  // Each counts one event, as a line that can be compared does.
+  it.each([
+    ['how often people did it', InsightType.HOW_OFTEN, DashboardTileViewMode.HOW_OFTEN],
+    ['the hours of a week', InsightType.WEEKDAY_HOUR, DashboardTileViewMode.WEEKDAY_HOUR],
+  ])('compares nothing with %s, but a trend left on its view is a line', (_, insightType, viewMode) => {
+    const events = [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }]
+    const asked = (type: InsightType) => create(InsightQuerySpecSchema, { insightType: type, events })
+    for (const stored of [viewMode, DashboardTileViewMode.LINE]) {
+      expect(compareBlockedReason(stored, asked(insightType))).toBe('Needs a line or area chart')
+    }
+    expect(compareBlockedReason(viewMode, asked(InsightType.TRENDS))).toBeNull()
   })
 
   // It would ask for an earlier window that nothing draws.

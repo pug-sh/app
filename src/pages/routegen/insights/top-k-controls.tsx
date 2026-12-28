@@ -5,7 +5,7 @@ import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_sc
 import { AggregationType, TopKQuery_Dimension } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { OptionChip } from '@/components/option-chip'
 import { cn } from '@/lib/utils'
-import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, PROPERTY_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
 import { othersLabel } from './helpers'
 import { InsightPropertyChip } from './property-chip'
@@ -99,7 +99,7 @@ export const TopKControls = ({
         value={topK.metric}
         onChange={metric => onChange({ ...topK, metric })}
       />
-      {NUMERIC_AGGREGATIONS.has(topK.metric) && (
+      {PROPERTY_AGGREGATIONS.has(topK.metric) && (
         <InsightPropertyChip
           label={t`property`}
           value={topK.metricProperty}

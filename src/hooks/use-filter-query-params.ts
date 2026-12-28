@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
-  AggregationType,
+  type AggregationType,
   Granularity,
   InsightType,
   RetentionJoin,
@@ -14,7 +14,7 @@ import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
-import { ADDED_UP } from '@/pages/routegen/insights/constants'
+import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
 import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
@@ -30,6 +30,7 @@ import {
   type RetentionOptions,
   serializeRetentionOptions,
 } from '@/pages/routegen/insights/retention-options'
+import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { normalizeTopKState, type TopKState } from '@/pages/routegen/insights/top-k'
 import {
   DEFAULT_USER_FLOW_CONFIG,
@@ -41,22 +42,16 @@ import { type ProfileSort, parseProfileSortParam, profileSortParamValue } from '
 
 const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
+  InsightType.SESSION_STATS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
+  InsightType.HOW_OFTEN,
   InsightType.USER_FLOW,
   InsightType.TOP_K,
   InsightType.MAP,
+  InsightType.WEEKDAY_HOUR,
 ]
 const VALID_GRANULARITIES = [Granularity.HOUR, Granularity.DAY, Granularity.WEEK, Granularity.MONTH]
-const VALID_AGGREGATIONS = [
-  AggregationType.TOTAL,
-  AggregationType.UNIQUE_USERS,
-  AggregationType.PER_USER_AVG,
-  AggregationType.SUM,
-  AggregationType.AVG,
-  AggregationType.MIN,
-  AggregationType.MAX,
-]
 const VALID_JOINS = [RetentionJoin.FIRST_IN_RANGE, RetentionJoin.FIRST_EVER]
 const VALID_OPERATORS = new Set([
   FilterOperator.EQUALS,
@@ -169,7 +164,12 @@ const parseRetentionMeasure = (value: unknown) => {
   return ADDED_UP.has(measure) ? (measure as RetentionMeasure) : undefined
 }
 
-// Profiles can ask about any event, and so can a retention.
+const parseSessionMetric = (value: object) => {
+  const { sessionMetric } = value as Record<string, unknown>
+  return isSessionMeasure(sessionMetric) ? sessionMetric : undefined
+}
+
+// Profiles can ask about any event, and so can a retention and a chart of sessions.
 const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -177,17 +177,16 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
   const kind = v.kind.trim()
   if (!kind && !allowEmptyKind) return null
   const filters = v.filters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[]
-  const aggregation =
-    typeof v.aggregation === 'number' && VALID_AGGREGATIONS.includes(v.aggregation as AggregationType)
-      ? (v.aggregation as AggregationType)
-      : undefined
+  const aggregation = TREND_AGGREGATIONS.has(v.aggregation) ? (v.aggregation as AggregationType) : undefined
   const aggregationProperty = typeof v.aggregationProperty === 'string' ? v.aggregationProperty.trim() : ''
   return createEntry(kind, {
     filters,
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
+    percentile: typeof v.percentile === 'number' ? v.percentile : undefined,
     hidden: v.hidden === true,
     retentionMeasure: parseRetentionMeasure(value),
+    sessionMetric: parseSessionMetric(value),
   })
 }
 
@@ -308,10 +307,12 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
   const isRetention = insightType === InsightType.RETENTION
-  // A retention that adds up can keep a place for an event that has yet to be picked.
-  const keepsPlaces = anyEvent || (isRetention && rawEvents.some(parseRetentionMeasure))
+  const isSessions = insightType === InsightType.SESSION_STATS
+  // A retention that adds up can keep a place for an event that has yet to be picked. A chart of sessions keeps its
+  // measure in the row.
+  const keepsPlaces = anyEvent || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
   const parsedEvents = rawEvents.map(event => {
-    const entry = parseEventFilterEntry(event, anyEvent || isRetention)
+    const entry = parseEventFilterEntry(event, anyEvent || isRetention || isSessions)
     return keepsPlaces || isChosen(entry) ? entry : null
   })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
@@ -465,7 +466,7 @@ export const filterQuerySearch = (
   }
 
   const formulas = writtenFormulas(opts.formulas ?? [])
-  // Without a formula no event is hidden, and only Retention adds one up its own way.
+  // Without a formula no event is hidden, and each of the two measures is one kind of chart's own.
   setJSONParam(
     EVENT_FILTERS_PARAM,
     eventFilters.map(entry =>
@@ -473,6 +474,7 @@ export const filterQuerySearch = (
         ...entry,
         hidden: formulas.length > 0 && entry.hidden,
         retentionMeasure: opts.insightType === InsightType.RETENTION ? entry.retentionMeasure : undefined,
+        sessionMetric: opts.insightType === InsightType.SESSION_STATS ? entry.sessionMetric : undefined,
       }),
     ),
   )

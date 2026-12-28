@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -6,12 +6,18 @@ import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_s
 import {
   AggregationType,
   Granularity,
+  HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
+  TopKQuery_Dimension,
+  type TopKRowSchema,
+  UserFlowQuery_NodeKind,
+  WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { SUMS } from '@/test/how-often-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -20,7 +26,10 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
-import { retentionCsv, trendsCsv } from './csv-export'
+import { howOftenCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
+import { DEFAULT_MAP, type MapState } from './map'
+import { DEFAULT_TOP_K, type TopKState } from './top-k'
+import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
 
 const { query, getFilterSchema, downloadBlob } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -57,8 +66,14 @@ const button = () => screen.queryByRole('button', { name: 'Download CSV' })
 
 const PURCHASE = { kind: 'purchase', filters: [], aggregation: AggregationType.AVG, aggregationProperty: 'value' }
 
-const open = (insightType: InsightType, to = day(8), events: object[] = [PURCHASE]) => {
+const open = (
+  insightType: InsightType,
+  to = day(8),
+  events: object[] = [PURCHASE],
+  own: Record<string, object> = {},
+) => {
   const params = new URLSearchParams({
+    ...Object.fromEntries(Object.entries(own).map(([param, value]) => [param, JSON.stringify(value)])),
     ef: JSON.stringify(events),
     bd: JSON.stringify(['plan']),
     it: String(insightType),
@@ -217,6 +232,33 @@ it('names the rows of a retention as its table does', async () => {
   expect(await csv.text()).toContain('\uFEFFWeek,People,Start (%)')
 })
 
+it('exports what a property adds up to for each person, in ranges that end before their last number', async () => {
+  const paid = create(InsightQuerySpecSchema, {
+    insightType: InsightType.HOW_OFTEN,
+    events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }],
+  })
+  const lines = (await howOftenCsv(create(HowOftenResultSchema, SUMS), paid).text()).trimEnd().split('\r\n')
+  expect(lines).toHaveLength(10)
+  expect([lines[0], lines[1], lines[2], lines[9]]).toEqual([
+    '\uFEFFFrom,Below,People,Share (%)',
+    `,0,2,${(2 / 1204) * 100}`,
+    `0,20,402,${(402 / 1204) * 100}`,
+    `140,,45,${(45 / 1204) * 100}`,
+  ])
+})
+
+it.each([
+  [AggregationType.TOTAL, 'Total events per hour'],
+  [AggregationType.UNIQUE_USERS, 'Unique users per hour'],
+])('says what the hours of a week count, for measure %i', async (aggregation, count) => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.WEEKDAY_HOUR,
+    events: [{ event: { kind: 'purchase' }, aggregation }],
+  })
+  const [heads] = (await weekdayHourCsv(create(WeekdayHourResultSchema), spec).text()).split('\r\n')
+  expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
+})
+
 it('keeps both offsets when a local hour repeats', async () => {
   const csv = trendsCsv(
     [
@@ -230,4 +272,167 @@ it('keeps both offsets when a local hour repeats', async () => {
   expect((await csv.text()).replace(/^\uFEFF/, '')).toBe(
     'Date,purchase\r\n2026-11-01T01:00:00.000-04:00,1\r\n2026-11-01T01:00:00.000-05:00,2\r\n',
   )
+})
+
+type Answer = MessageInitShape<typeof QueryResponseSchema>['result']
+
+const answer = (result: Answer) => query.mockResolvedValueOnce(create(QueryResponseSchema, { result }))
+const rowsOf = (...kinds: string[]) => kinds.map(kind => ({ kind, filters: [] }))
+const readLines = async (name: string) => (await readDownload(name)).trimEnd().split('\r\n')
+
+it('exports each step of a funnel, and of every split of it', async () => {
+  const kinds = ['visit', 'signup', 'visit']
+  const stepsOf = (...totals: number[]) => totals.map((total, i) => ({ eventKind: kinds[i], total }))
+  const series = [
+    { breakdown: { plan: '=Pro' }, steps: stepsOf(800, 200, 150) },
+    { breakdown: { plan: '' }, steps: stepsOf(4, 1, 0) },
+    { breakdown: { plan: '$others' }, steps: stepsOf(40, 0, 0) },
+  ]
+  answer({ case: 'funnel', value: { series } })
+  open(InsightType.FUNNEL, day(8), rowsOf(...kinds))
+  expect(await readLines('pug-insights-funnel.csv')).toEqual([
+    'plan,Step,Event,People,From start (%),From previous (%)',
+    "'=Pro,1,visit,800,100,",
+    "'=Pro,2,signup,200,25,25",
+    "'=Pro,3,visit,150,18.75,75",
+    ',1,visit,4,100,',
+    ',2,signup,1,25,25',
+    ',3,visit,0,0,0',
+    '$others,1,visit,40,100,',
+    '$others,2,signup,0,0,0',
+    '$others,3,visit,0,0,0',
+  ])
+})
+
+it('exports the transitions that a user flow draws, step by step', async () => {
+  // The largest come first, whatever their step.
+  answer({
+    case: 'userFlow',
+    value: {
+      nodes: [
+        { id: 'a', label: 'IN', depth: 0 },
+        { id: 'b', label: 'NP', depth: 1 },
+        { id: 'c', label: '$others', depth: 1, isOthers: true },
+        { id: 'd', label: '@home', depth: 2 },
+      ],
+      links: [
+        { source: 'b', target: 'd', value: 25n },
+        { source: 'a', target: 'b', value: 20n },
+        { source: 'a', target: 'c', value: 12n },
+      ],
+    },
+  })
+  const byCountry = { ...DEFAULT_USER_FLOW_CONFIG, nodeKind: UserFlowQuery_NodeKind.PROPERTY, nodeProperty: '$country' }
+  open(InsightType.USER_FLOW, day(8), [], { uf: byCountry })
+  expect(await readLines('pug-insights-user-flow.csv')).toEqual([
+    'From step,From,To step,To,Sessions',
+    '1,India,2,Nepal,20',
+    '1,India,2,(others),12',
+    "2,Nepal,3,'@home,25",
+  ])
+})
+
+const BY_COUNTRY = { ...DEFAULT_TOP_K, dimension: TopKQuery_Dimension.PROPERTY, property: '$country' }
+const OTHERS = { dimensionValue: '$others', isOthers: true }
+
+it.each<[string, TopKState, MessageInitShape<typeof TopKRowSchema>[], string[]]>([
+  [
+    'a sum, with what is outside the top',
+    { ...BY_COUNTRY, metric: AggregationType.SUM, metricProperty: 'amount' },
+    [
+      { dimensionValue: 'IN', value: 37.5 },
+      { dimensionValue: '', value: 7.5 },
+      { ...OTHERS, value: 5 },
+    ],
+    ['Rank,$country,Sum (amount),Share (%)', '1,India,37.5,75', '2,(not set),7.5,15', ',(others),5,10'],
+  ],
+  [
+    // Somebody can be in two rows, so theirs don't add up to a whole.
+    'unique users, which have no share',
+    { ...DEFAULT_TOP_K, metric: AggregationType.UNIQUE_USERS },
+    [{ dimensionValue: '=visit', value: 9 }],
+    ['Rank,Event,Unique users', "1,'=visit,9"],
+  ],
+  [
+    'a total without what is outside the top, which has none either',
+    { ...BY_COUNTRY, omitOthers: true },
+    [{ dimensionValue: 'US', value: 9 }],
+    ['Rank,$country,Total events', '1,United States,9'],
+  ],
+  [
+    // Two people can have the same name.
+    'people, with their ID beside the name',
+    { ...DEFAULT_TOP_K, dimension: TopKQuery_Dimension.USER },
+    [
+      { dimensionValue: 'p1', value: 6, profile: { id: 'p1', externalId: 'acme-7', properties: { name: 'Ada' } } },
+      { dimensionValue: 'p2', value: 3, profile: { id: 'p2', properties: { name: 'Ada' } } },
+      { dimensionValue: 'anon-1', value: 1 },
+      { ...OTHERS, value: 10 },
+    ],
+    [
+      'Rank,User,User ID,Total events,Share (%)',
+      '1,Ada,acme-7,6,30',
+      '2,Ada,p2,3,15',
+      '3,anon-1,anon-1,1,5',
+      ',(others),,10,50',
+    ],
+  ],
+])('exports a ranking by %s', async (_, tk, rows, expected) => {
+  answer({ case: 'topK', value: { rows } })
+  open(InsightType.TOP_K, day(8), [], { tk })
+  expect(await readLines('pug-insights-ranking.csv')).toEqual(expected)
+})
+
+it.each<[string, MapState, string[]]>([
+  [
+    'events, and each country’s share of those on it',
+    DEFAULT_MAP,
+    ['Country,Country code,Total events,Share (%)', 'India,IN,30,75', 'Nepal,NP,10,25'],
+  ],
+  [
+    'an average, which has no share',
+    { metric: AggregationType.AVG, metricProperty: 'amount' },
+    ['Country,Country code,Average (amount)', 'India,IN,30', 'Nepal,NP,10'],
+  ],
+])('exports a map of %s', async (_, mp, expected) => {
+  const rows = [
+    { dimensionValue: 'NP', value: 10 },
+    { dimensionValue: 'IN', value: 30 },
+  ]
+  answer({ case: 'topK', value: { rows } })
+  open(InsightType.MAP, day(8), [], { mp })
+  expect(await readLines('pug-insights-map.csv')).toEqual(expected)
+})
+
+const [A, B] = [{ id: 'a' }, { id: 'b', depth: 1 }]
+const A_TO_B = { source: 'a', target: 'b', value: 2n }
+
+it.each<[string, InsightType, Answer]>([
+  ['a funnel that nobody started', InsightType.FUNNEL, { case: 'funnel', value: { series: [{ steps: [{}] }] } }],
+  ['a user flow without a transition', InsightType.USER_FLOW, { case: 'userFlow', value: {} }],
+  [
+    'a user flow that can’t be drawn',
+    InsightType.USER_FLOW,
+    { case: 'userFlow', value: { nodes: [A], links: [{ source: 'a', target: 'gone', value: 1n }] } },
+  ],
+  // Under the chart a line says so, and in the file nothing would.
+  [
+    'a user flow that lacks a transition',
+    InsightType.USER_FLOW,
+    { case: 'userFlow', value: { nodes: [A, B], links: [A_TO_B, { source: 'b', target: 'a', value: 1n }] } },
+  ],
+  [
+    'a user flow with two steps in one',
+    InsightType.USER_FLOW,
+    { case: 'userFlow', value: { nodes: [A, B, B], links: [A_TO_B] } },
+  ],
+  ['a ranking of nothing', InsightType.TOP_K, { case: 'topK', value: {} }],
+  ['a map without a country', InsightType.MAP, { case: 'topK', value: {} }],
+])('offers no file for %s', async (_, insightType, result) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  answer(result)
+  open(insightType, day(8), rowsOf('visit'))
+  await screen.findByText(/^No (events|transitions|location data)|could not be drawn|may be incomplete/)
+  expect(button()).toBeNull()
+  warn.mockRestore()
 })

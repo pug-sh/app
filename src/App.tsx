@@ -484,7 +484,7 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
 
           A popup is drawn outside <main>, so each shared one (components/ui) has a marker of its own.
         */}
-        <main className="relative flex flex-1 flex-col overflow-x-clip" data-pug-no-capture>
+        <main className="relative flex flex-1 flex-col overflow-x-clip" data-fits-paper data-pug-no-capture>
           <Suspense fallback={<PageFallback />}>{ready ? <Router /> : <PageFallback />}</Suspense>
         </main>
         {!fullBleed && (

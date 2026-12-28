@@ -6,7 +6,7 @@ import {
   InsightTileContentSchema,
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { INSIGHT_TYPE_VALUES } from '../insights/constants'
 import { tileOptionApplicability } from './panels/option-applicability'
 import {
@@ -90,6 +90,42 @@ describe('dashboard map view mode', () => {
   })
 })
 
+describe('the views of How often and of Weekday and hour', () => {
+  const { TRENDS, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+  const { TOTAL, SUM } = AggregationType
+  const View = DashboardTileViewMode
+
+  it.each([
+    [HOW_OFTEN, View.HOW_OFTEN],
+    [WEEKDAY_HOUR, View.WEEKDAY_HOUR],
+  ])('belong to their types alone, and a trend left on one is a line', (insightType, view) => {
+    expect(getInitialDashboardTileViewMode(view)).toBe(view)
+    expect(dashboardTileViewModeToViewMode(view)).toBe('line')
+    expect([View.LINE, View.KPI, view].map(stored => drawnViewMode(insightType, stored))).toEqual([view, view, view])
+    expect(drawnViewMode(TRENDS, view)).toBe(View.LINE)
+  })
+
+  it.each([
+    ['the hours of a week', WEEKDAY_HOUR, TOTAL, true],
+    ['how often people did an event', HOW_OFTEN, TOTAL, false],
+    ['what a property adds up to for each of them', HOW_OFTEN, SUM, true],
+  ])('offer a number format to %s where it has one, and nothing else', (_, insightType, aggregation, hasFormat) => {
+    const tile = create(DashboardTileSchema, {
+      viewMode: drawnViewMode(insightType, View.LINE),
+      content: { case: 'insight', value: { spec: { insightType, events: [{ aggregation }] } } },
+    })
+    expect(tileOptionApplicability(tile)).toEqual({
+      showViewMode: true,
+      showKpiOptions: false,
+      showValueFormat: hasFormat,
+      showCompareOption: false,
+      showLegendOption: false,
+      showPieLabelOption: false,
+      showAnalysis: false,
+    })
+  })
+})
+
 describe('dashboard pie view mode', () => {
   it('is selectable, preserved, and mapped to the pie renderer', () => {
     expect(dashboardTileViewModes()).toContainEqual({ label: 'Pie', value: DashboardTileViewMode.PIE })
@@ -130,9 +166,11 @@ describe('format and compare options on a trends tile', () => {
     ['table', View.TABLE, true, false],
     ['KPI', View.KPI, true, true],
     ['pie', View.PIE, true, false],
-    // Both draw a trend as a line.
+    // Each draws a trend as a line.
     ['Sankey', View.SANKEY, true, true],
     ['map', View.MAP, true, true],
+    ['how often', View.HOW_OFTEN, true, true],
+    ['weekday and hour', View.WEEKDAY_HOUR, true, true],
   ])('on a %s view', (_, viewMode, format, compare) => {
     const tile = create(DashboardTileSchema, {
       viewMode,
@@ -181,9 +219,10 @@ describe('tileDrawsNotes', () => {
 
 describe('the view a tile is drawn in', () => {
   // A new type fails this until it has a view of its own, or draws a number.
-  it('is a number for a trend alone', () => {
+  it('is a number for a trend alone, of events or of sessions', () => {
     const { KPI } = DashboardTileViewMode
-    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([InsightType.TRENDS])
+    const { TRENDS, SESSION_STATS } = InsightType
+    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([TRENDS, SESSION_STATS])
     expect(drawnViewMode(undefined, KPI)).toBe(KPI)
   })
 })
@@ -197,5 +236,7 @@ describe('the view a chart from Insights takes as a tile', () => {
     expect(tileViewModeFor(InsightType.TOP_K, 'pie')).toBe(DashboardTileViewMode.TABLE)
     expect(tileViewModeFor(InsightType.USER_FLOW, 'line')).toBe(DashboardTileViewMode.SANKEY)
     expect(tileViewModeFor(InsightType.MAP, 'line')).toBe(DashboardTileViewMode.MAP)
+    expect(tileViewModeFor(InsightType.HOW_OFTEN, 'line')).toBe(DashboardTileViewMode.HOW_OFTEN)
+    expect(tileViewModeFor(InsightType.WEEKDAY_HOUR, 'weekday-hour')).toBe(DashboardTileViewMode.WEEKDAY_HOUR)
   })
 })

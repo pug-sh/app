@@ -7,7 +7,7 @@ import { TilesSkeleton } from './routegen/dashboards/[dashboardId]/dashboard-ske
 // It needs its own boundary or click capture would read all of it back out.
 export const Shell = ({ children }: { children: ReactNode }) => (
   <div className="min-h-screen overflow-auto" data-slot="shared-dashboard" data-pug-no-capture>
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className="mx-auto max-w-6xl px-6 py-8" data-fits-paper>
       <div className="mb-8 flex items-center gap-3">
         <img src="/logo.svg" alt="" className="size-9" />
         {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}

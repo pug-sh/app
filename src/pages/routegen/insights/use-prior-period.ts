@@ -1,4 +1,4 @@
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useMemo } from 'react'
 import type { QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { insightsRPCAtom } from '@/api/rpc'
@@ -7,6 +7,7 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { buildComparisonQuery, formatComparePeriodLabel, untilNow } from '../dashboards/compare-query'
 import { resultFor } from './helpers'
+import { askWithTotalAtom } from './session-total'
 
 export const usePriorPeriod = (
   current: QueryRequest | undefined,
@@ -16,6 +17,7 @@ export const usePriorPeriod = (
 ) => {
   const rpc = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
+  const askWithTotal = useSetAtom(askWithTotalAtom)
   // The request can reach to the end of today. Compare only through the time the current answer covers.
   const compareWindow = useMemo(() => {
     if (!current || !covered || !selected) return undefined
@@ -37,17 +39,18 @@ export const usePriorPeriod = (
     async signal => {
       // oxlint-disable-next-line lingui/no-unlocalized-strings -- the query is disabled without a request
       if (!request) throw new Error('Missing prior period query')
-      return resultFor(request, await rpc.query(request, { headers, signal }))
+      return resultFor(request, await askWithTotal(request, sent => rpc.query(sent, { headers, signal })))
     },
     { enabled: !!request, debounceMs: 0 },
   )
   return useMemo(() => {
     if (!request || !compareWindow) return {}
     const label = formatComparePeriodLabel(compareWindow)
-    if (error) return { failed: { label, retry } }
-    if (dataKey !== key || data?.result.case !== 'trends') return { loading }
+    if (error) return { label, failed: { label, retry } }
+    if (dataKey !== key || data?.result.case !== 'trends') return { label, loading }
     const { series } = data.result.value
-    if (series.every(entry => entry.points.length === 0)) return { empty: true }
-    return { trends: { series, label, granularity: data.granularity, fillRange: data.fillRange } }
+    if (series.every(entry => entry.points.length === 0)) return { label, empty: true }
+    const { granularity, fillRange, coveredRange } = data
+    return { label, trends: { series, label, granularity, fillRange, coveredRange } }
   }, [request, compareWindow, error, data, dataKey, key, loading, retry])
 }

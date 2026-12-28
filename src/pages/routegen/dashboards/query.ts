@@ -19,12 +19,13 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
-import { isIncompleteNumericAggregation } from '../insights/constants'
+import { INSIGHT_TYPE_VALUES, isIncompleteNumericAggregation } from '../insights/constants'
 import { askedRows, rowMeasure, totalsEntries } from '../insights/event-rows'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
 import { parseSpecRetention, type RetentionOptions, retentionFields } from '../insights/retention-options'
 import { totalsMeasure } from '../insights/retention-totals'
+import { formType, sessionQuery, sessionRow } from '../insights/sessions'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -63,6 +64,7 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) => {
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
       aggregationProperty: entry.aggregationProperty,
+      percentile: entry.percentile,
       hidden: entry.hidden,
     }),
   )
@@ -93,27 +95,18 @@ export const getInitialGranularity = (query?: QueryRequest) => {
   return Granularity.DAY
 }
 
+// The hours of a week are a trend here, and its view says that they are what is asked (see PINNED_VIEW_MODE).
 export const getInitialInsightType = (spec?: InsightQuerySpec) => {
-  if (
-    spec?.insightType === InsightType.TRENDS ||
-    spec?.insightType === InsightType.FUNNEL ||
-    spec?.insightType === InsightType.RETENTION ||
-    spec?.insightType === InsightType.USER_FLOW ||
-    spec?.insightType === InsightType.TOP_K ||
-    spec?.insightType === InsightType.MAP
-  ) {
-    return spec.insightType
-  }
-  return InsightType.TRENDS
+  const insightType = formType(spec)
+  return insightType !== undefined && INSIGHT_TYPE_VALUES.includes(insightType) ? insightType : InsightType.TRENDS
 }
 
 export const specHasNoSubject = (spec?: InsightQuerySpec) => !spec?.session && (spec?.events.length ?? 0) === 0
 
-// True when a TRENDS spec has an event whose numeric aggregation (Sum/Avg/Min/Max)
-// is missing the property it needs to resolve. Mirrors the Insights page guard so
-// the tile doesn't fire an incomplete query.
+// True when a TRENDS or HOW_OFTEN spec has an event whose aggregation is missing the property it needs to
+// resolve. Mirrors the Insights page guard so the tile doesn't fire an incomplete query.
 export const specHasIncompleteNumericAggregation = (spec?: InsightQuerySpec) => {
-  if (spec?.insightType !== InsightType.TRENDS) return false
+  if (spec?.insightType !== InsightType.TRENDS && spec?.insightType !== InsightType.HOW_OFTEN) return false
   return (spec.events ?? []).some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty))
 }
 
@@ -125,15 +118,18 @@ const parseSpecScopeEntries = (spec?: InsightQuerySpec) => {
   return [createEntry(scope.kind, { filters: (scope.filters ?? []).map(filter => fromProtoFilter(filter)) })]
 }
 
+const parseSpecRows = (insightType: InsightType, spec?: InsightQuerySpec) => {
+  if (spec?.session) return [sessionRow(spec.session)]
+  if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return parseSpecScopeEntries(spec)
+  return parseSpecEntries(spec)
+}
+
 // What the insight controls show for a saved query.
 export const parseSpec = (spec?: InsightQuerySpec) => {
   const insightType = getInitialInsightType(spec)
   return {
     insightType,
-    eventEntries:
-      insightType === InsightType.TOP_K || insightType === InsightType.MAP
-        ? parseSpecScopeEntries(spec)
-        : parseSpecEntries(spec),
+    eventEntries: parseSpecRows(insightType, spec),
     formulas: parseSpecFormulas(spec),
     propFilters: parseSpecPropFilters(spec),
     breakdowns: parseSpecBreakdowns(spec),
@@ -186,6 +182,13 @@ type InsightSpecInput = {
   // The same, while the list of filters reads as it was saved (see filterGroupsFor).
   savedGroups: FilterGroups | undefined
 }
+
+/** The formulas a query has: those written for a trend, and none while it has no event for them to read. */
+export const askedFormulas = (
+  insightType: InsightType,
+  entries: EventFilterEntry[],
+  formulas: readonly WrittenFormula[],
+) => (insightType === InsightType.TRENDS && askedRows(insightType, entries).length > 0 ? writtenFormulas(formulas) : [])
 
 export const buildInsightSpec = (input: InsightSpecInput) => {
   const spec = buildSpecBody(input)
@@ -265,7 +268,17 @@ const buildSpecBody = ({
     })
   }
 
-  const written = insightType === InsightType.TRENDS && rows.length > 0 ? writtenFormulas(formulas) : []
+  // How often people did an event has no breakdown. The editor keeps them for the type it was switched from.
+  const splitBy = insightType === InsightType.HOW_OFTEN ? [] : breakdowns
+  const splits = {
+    breakdowns: splitBy.map(property => ({ property })),
+    breakdownLimit: splitBy.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+  }
+  if (insightType === InsightType.SESSION_STATS) {
+    return create(InsightQuerySpecSchema, { ...sessionQuery(rows[0]), ...splits, ...filters })
+  }
+
+  const written = askedFormulas(insightType, entries, formulas)
   return create(InsightQuerySpecSchema, {
     insightType,
     formulas: written,
@@ -277,8 +290,7 @@ const buildSpecBody = ({
       ...rowMeasure(insightType, entry),
       hidden: written.length > 0 && entry.hidden === true,
     })),
-    breakdowns: breakdowns.map(property => ({ property })),
-    breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+    ...splits,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
     ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,

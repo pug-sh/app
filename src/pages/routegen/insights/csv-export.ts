@@ -1,17 +1,34 @@
 import { t } from '@lingui/core/macro'
 import {
   AggregationType,
+  type FunnelSeries,
   Granularity,
+  type HowOftenResult,
   type InsightQuerySpec,
+  type MapQuery,
   RetentionMeasure,
   type RetentionSeries,
+  type TopKQuery,
+  TopKQuery_Dimension,
+  type TopKRow,
+  type WeekdayHourResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { CountryActivity } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
+import { formatCountryName } from '@/lib/location'
 import { zoneOffsetMs } from '@/lib/timezone'
+import { resolveIdentity } from '../profiles/_identity'
+import type { FunnelSeriesData } from './charts/funnel-chart'
 import { cohortShares, countColumns, retentionBuckets } from './charts/retention-buckets'
 import type { ChartPoint } from './charts/types'
+import { aggregations } from './constants'
+import { othersLabel, stepRates } from './helpers'
+import { howOften } from './how-often'
 import { rangeName } from './retention-days'
 import { hasValues, rowHead, totalsMeasure } from './retention-totals'
+import { topKShareInfo, topKValueLabel } from './top-k'
+import type { SankeyChartData } from './user-flow'
+import { weekdayHour, weekdayName } from './weekday-hour'
 
 type Cell = string | number | undefined
 
@@ -107,6 +124,136 @@ export const retentionCsv = (
           ]
         }
       }
+    })(),
+  )
+}
+
+export const funnelCsv = (
+  series: readonly (Pick<FunnelSeries, 'breakdown'> & Pick<FunnelSeriesData, 'steps'>)[],
+  breakdowns: readonly string[],
+) =>
+  csv(
+    (function* () {
+      yield [
+        ...breakdowns,
+        t`Step`,
+        t`Event`,
+        t({ context: 'how many', message: 'People' }),
+        t`From start (%)`,
+        t`From previous (%)`,
+      ]
+      for (const { breakdown, steps } of series) {
+        const split = breakdowns.map(property => breakdown[property])
+        for (const [i, { name, count }] of steps.entries()) {
+          const { fromStart, fromPrevious } = stepRates(steps, i)
+          yield [...split, i + 1, name, count, fromStart, fromPrevious]
+        }
+      }
+    })(),
+  )
+
+export const userFlowCsv = ({ nodes, links }: SankeyChartData) => {
+  const step = (node: number) => nodes[node].stepDepth + 1
+  return csv(
+    (function* () {
+      yield [
+        t`From step`,
+        t({ context: 'where people came from in a user flow', message: 'From' }),
+        t`To step`,
+        t({ context: 'where people went in a user flow', message: 'To' }),
+        t`Sessions`,
+      ]
+      // The largest of each step stays first, as the server sends them.
+      for (const { source, target, sourceName, targetName, value } of links.toSorted(
+        (a, b) => step(a.source) - step(b.source),
+      )) {
+        yield [step(source), sourceName, step(target), targetName, value]
+      }
+    })(),
+  )
+}
+
+export const howOftenCsv = (result: HowOftenResult, { events: [counted] }: InsightQuerySpec) => {
+  const summed = counted?.aggregation === AggregationType.SUM
+  const { bars } = howOften(result, { summed })
+  return csv(
+    (function* () {
+      yield [
+        t({ context: 'the first number of a range', message: 'From' }),
+        // A range of times holds its last number. One of sums ends before it.
+        summed
+          ? t({ context: 'the number that a range ends before', message: 'Below' })
+          : t({ context: 'the last number of a range', message: 'To' }),
+        t({ context: 'how many', message: 'People' }),
+        t`Share (%)`,
+      ]
+      for (const { from, to, people, share } of bars) yield [from, to, people, share]
+    })(),
+  )
+}
+
+export const weekdayHourCsv = (result: WeekdayHourResult, { events: [counted] }: InsightQuerySpec) => {
+  const ofPeople = counted?.aggregation === AggregationType.UNIQUE_USERS
+  const { rows } = weekdayHour(result)
+  return csv(
+    (function* () {
+      yield [t`Weekday`, t`Hour`, ofPeople ? t`Unique users per hour` : t`Total events per hour`, t`Hours counted`]
+      for (const { weekday, hour, value, hours } of rows.flatMap(({ squares }) => squares)) {
+        yield [weekdayName(weekday, 'long'), hour, value, hours]
+      }
+    })(),
+  )
+}
+
+// A measure's column, with one for the share of the whole where its numbers add up to one.
+const measureColumns = (
+  { metric, metricProperty }: Pick<TopKQuery, 'metric' | 'metricProperty'>,
+  rows: readonly Pick<TopKRow, 'value' | 'isOthers'>[],
+  omitOthers?: boolean,
+) => {
+  const name = aggregations().find(({ value }) => value === metric)?.label
+  const head = metricProperty ? `${name} (${metricProperty})` : name
+  const { total, showShare } = topKShareInfo(rows, metric, omitOthers)
+  return {
+    heads: showShare ? [head, t`Share (%)`] : [head],
+    cells: (value: number) => (showShare ? [value, (value / total) * 100] : [value]),
+  }
+}
+
+export const topKCsv = (rows: readonly TopKRow[], query: TopKQuery) => {
+  const { dimension, property, omitOthers } = query
+  const { heads, cells } = measureColumns(query, rows, omitOthers)
+  const isPeople = dimension === TopKQuery_Dimension.USER
+  const subjects = () => {
+    // Two people can have one name.
+    if (isPeople) return [t`User`, t`User ID`]
+    return [dimension === TopKQuery_Dimension.PROPERTY ? property : t`Event`]
+  }
+  const subject = ({ isOthers, profile, dimensionValue }: TopKRow) => {
+    if (!isPeople) return [isOthers ? othersLabel() : topKValueLabel(property, dimensionValue)]
+    if (isOthers) return [othersLabel(), undefined]
+    if (!profile) return [dimensionValue, dimensionValue]
+    return [resolveIdentity(profile).name, profile.externalId || profile.id]
+  }
+  return csv(
+    (function* () {
+      yield [t`Rank`, ...subjects(), ...heads]
+      for (const [i, row] of rows.entries()) {
+        yield [row.isOthers ? undefined : i + 1, ...subject(row), ...cells(row.value)]
+      }
+    })(),
+  )
+}
+
+export const mapCsv = (countries: readonly CountryActivity[], query: MapQuery) => {
+  const { heads, cells } = measureColumns(
+    query,
+    countries.map(({ count }) => ({ value: count, isOthers: false })),
+  )
+  return csv(
+    (function* () {
+      yield [t`Country`, t`Country code`, ...heads]
+      for (const { iso, count } of countries) yield [formatCountryName(iso), iso, ...cells(count)]
     })(),
   )
 }

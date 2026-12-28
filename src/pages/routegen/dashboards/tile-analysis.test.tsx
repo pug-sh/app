@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest'
 import {
   DashboardTileSchema,
   DashboardTileViewMode,
+  RenderedTileSchema,
   VisualizationOptions_YAxisFormat,
   type VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -43,6 +44,7 @@ vi.mock('@/components/charts/tooltip', async () => {
 })
 
 const { InsightTileView } = await import('./insight-tile-view')
+const { SharedTileBody } = await import('./shared-tile-body')
 
 const series = (values: number[], breakdown: Record<string, string> = {}) =>
   create(TrendSeriesSchema, {
@@ -57,6 +59,7 @@ const renderTile = (
   {
     rows = [series([10, 20, 30])],
     aggregation = AggregationType.TOTAL,
+    aggregationProperty = '',
     prior = undefined as number[] | undefined,
   } = {},
 ) => {
@@ -67,7 +70,7 @@ const renderTile = (
         tile={create(DashboardTileSchema, { viewMode, visualization })}
         spec={create(InsightQuerySpecSchema, {
           insightType: InsightType.TRENDS,
-          events: [{ event: { kind: 'signup' }, aggregation }],
+          events: [{ event: { kind: 'signup' }, aggregation, aggregationProperty }],
           breakdowns: split ? [{ property: '$os' }] : [],
         })}
         result={{ case: 'trends', value: create(TrendsResultSchema, { series: rows }) }}
@@ -228,4 +231,95 @@ it.each([
   ['stacked bars', BAR_STACKED],
 ])('draws the averages as %s', (_, viewMode) => {
   expect(lastBucket(renderTile(viewMode, { rollingWindow: 2 }))).toMatch(/signup25$/)
+})
+
+// Climbs by five a day, with ups and downs that an average flattens.
+const CLIMB = Array.from({ length: 20 }, (_, day) => 100 + 5 * day + [6, -9, 4, -2, 8][day % 5])
+const trendOf = (tile: HTMLElement) => ({
+  lines: tile.querySelectorAll('.trend-lines line:not(.trend-halo)').length,
+  figure: tile.textContent?.match(/trend(\+[\d.]+% a week)/)?.[1],
+})
+
+it.each([
+  ['line', LINE],
+  ['area', AREA],
+  ['grouped bars', BAR_GROUPED],
+])('draws a trend line as %s, through the days themselves beside an average', (_, viewMode) => {
+  const plain = trendOf(renderTile(viewMode, { trendLine: true }, { rows: [series(CLIMB)] }))
+  expect(plain).toEqual({ lines: 1, figure: expect.any(String) })
+  const averaged = renderTile(viewMode, { trendLine: true, rollingWindow: 7 }, { rows: [series(CLIMB)] })
+  expect(trendOf(averaged)).toEqual(plain)
+})
+
+it('takes a trend line past a day without a value, not down to 0', () => {
+  const without = series(CLIMB)
+  without.points.splice(3, 1)
+  const average = { aggregation: AggregationType.AVG, aggregationProperty: 'amount' }
+  const drawn = trendOf(renderTile(LINE, { trendLine: true }, { rows: [without], ...average }))
+  expect(drawn).toEqual({ lines: 1, figure: '+27% a week' })
+  const atZero = trendOf(renderTile(LINE, { trendLine: true }, { rows: [series(CLIMB.with(3, 0))] }))
+  expect(atZero.figure).not.toBe(drawn.figure)
+})
+
+// Four weeks from a Wednesday on. A picked range is asked for from the Monday before, and the saved one as it is.
+const FROM_WEDNESDAY = { from: new Date(Date.UTC(2026, 5, 3)), to: new Date(Date.UTC(2026, 5, 29)) }
+it.each([
+  ['keeps the first week of a picked range', { timeRange: FROM_WEDNESDAY }, { lines: 1, figure: '+10% a week' }],
+  ['leaves out the cut first week of the saved one', { savedRange: FROM_WEDNESDAY }, { lines: 0, figure: undefined }],
+])('%s in a trend line on a public link', (_, range, drawn) => {
+  const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
+  const points = [100, 110, 121, 133].map((value, week) => ({
+    time: timestampFromDate(new Date(Date.UTC(2026, 5, 1 + 7 * week))),
+    value,
+  }))
+  const value = create(TrendsResultSchema, { series: [{ eventKind: 'signup', points }] })
+  const renderedTile = create(RenderedTileSchema, {
+    tile: { content: { case: 'insight', value: { spec } }, viewMode: LINE, visualization: { trendLine: true } },
+    outcome: { case: 'result', value: { result: { case: 'trends', value } } },
+  })
+  const { container } = render(
+    <Provider store={createStore()}>
+      <SharedTileBody renderedTile={renderedTile} granularity={Granularity.WEEK} timeZone="UTC" {...range} />
+    </Provider>,
+  )
+  expect(trendOf(container)).toEqual(drawn)
+})
+
+it('takes the trend of this period alone beside the previous one', () => {
+  const plain = trendOf(renderTile(LINE, { trendLine: true }, { rows: [series(CLIMB)] }))
+  expect(plain.lines).toBe(1)
+  const compared = renderTile(LINE, { trendLine: true }, { rows: [series(CLIMB)], prior: CLIMB.toReversed() })
+  expect(lastBucket(compared)).toContain('vs prior')
+  expect(trendOf(compared)).toEqual(plain)
+})
+
+it.each([
+  ['a running total', LINE, { runningTotal: true }, CLIMB],
+  ['stacked bars', BAR_STACKED, {}, CLIMB],
+  ['a table', TABLE, {}, CLIMB],
+  ['too few days', LINE, {}, CLIMB.slice(7)],
+])('leaves a stored trend line out of %s', (_, viewMode, options, values) => {
+  const tile = renderTile(viewMode, { trendLine: true, ...options }, { rows: [series(values)] })
+  expect(trendOf(tile)).toEqual({ lines: 0, figure: undefined })
+  expect(tile.textContent).toBe(renderTile(viewMode, options, { rows: [series(values)] }).textContent)
+})
+
+it('draws a trend line on the answer it has once it is picked', () => {
+  const result = { case: 'trends' as const, value: create(TrendsResultSchema, { series: [series(CLIMB)] }) }
+  const tile = (visualization: MessageInitShape<typeof VisualizationOptionsSchema>) => (
+    <Provider store={STORE}>
+      <InsightTileView
+        tile={create(DashboardTileSchema, { viewMode: LINE, visualization })}
+        spec={SPEC}
+        result={result}
+        granularity={Granularity.DAY}
+        timeZone="UTC"
+        compact
+      />
+    </Provider>
+  )
+  const { container, rerender } = render(tile({}))
+  expect(trendOf(container).lines).toBe(0)
+  rerender(tile({ trendLine: true }))
+  expect(trendOf(container).lines).toBe(1)
 })

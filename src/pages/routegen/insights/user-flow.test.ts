@@ -12,6 +12,7 @@ import {
   buildUserFlowQuery,
   DEFAULT_USER_FLOW_CONFIG,
   parseSerializedUserFlowConfig,
+  parseUserFlowConfig,
   sankeyIncompleteReason,
   serializeUserFlowConfig,
   type UserFlowConfig,
@@ -209,10 +210,21 @@ describe('user-flow config round trip', () => {
         },
       ],
     },
+    steps: 9,
   }
 
   it('restores a configured flow through a serialize round trip', () => {
     expect(parseSerializedUserFlowConfig(serializeUserFlowConfig(configured))).toEqual(configured)
+  })
+
+  it('writes no number of steps where nobody picked one, as in the links from before there was a choice', () => {
+    const { steps: _, ...before } = DEFAULT_USER_FLOW_CONFIG
+    expect(JSON.parse(JSON.stringify(serializeUserFlowConfig(DEFAULT_USER_FLOW_CONFIG)))).toEqual(before)
+    expect(parseSerializedUserFlowConfig(before)).toEqual(DEFAULT_USER_FLOW_CONFIG)
+  })
+
+  it.each([0, 1, 12, 2.5, -3, '7', null])('reads %j steps as the usual ones, and keeps the rest', steps => {
+    expect(parseSerializedUserFlowConfig({ ...configured, steps })).toEqual({ ...configured, steps: 6 })
   })
 
   // The bug this shape exists for: switching the node kind produces a property flow with no
@@ -239,6 +251,22 @@ describe('user-flow config round trip', () => {
 
     expect(parseSerializedUserFlowConfig(bad)).toBeNull()
   })
+})
+
+// The server counts the moves between the steps.
+it.each([
+  [2, 1],
+  [5, 4],
+  [7, 6],
+  [11, 10],
+])('asks for a flow of %i steps by its %i moves, and reads it back', (steps, maxHops) => {
+  expect(buildUserFlowQuery({ ...DEFAULT_USER_FLOW_CONFIG, steps }).maxHops).toBe(maxHops)
+  expect(parseUserFlowConfig({ maxHops }).steps).toBe(steps)
+})
+
+// It draws 6 of them where none is set.
+it.each([undefined, 0, 5])('reads %j moves as the usual steps', maxHops => {
+  expect(parseUserFlowConfig({ maxHops }).steps).toBe(6)
 })
 
 describe('buildUserFlowQuery', () => {

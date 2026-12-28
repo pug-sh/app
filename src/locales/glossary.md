@@ -61,6 +61,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | retention | retención | |
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
+| How often | Frecuencia | the chart of how many times each person did an event |
+| Weekday and hour | Día de la semana y hora | the view of trends |
+| busiest, quietest | mayor actividad, menor actividad | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | volvieron | what retention measures by itself |
 | came back on or after, that day or later | volvieron en esa fecha o después, ese día o después | |
@@ -81,6 +84,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | measure, metric, aggregation | métrica | |
 | total events, unique users | total de eventos, usuarios únicos | the measures |
 | average, sum, max, min | promedio, suma, máximo, mínimo | |
+| median, percentile, standard deviation | mediana, percentil, desviación estándar | percentil 90, without an ordinal |
+| average without extremes, most common value, different values | promedio sin extremos, valor más frecuente, valores distintos | “valores distintos en” a property, since “distintos de” is other than |
 | conversion | conversión | “tasa de conversión” in a sentence |
 | completed, drop-off | completaron, abandono | in a funnel |
 | churn | bajas | |
@@ -119,6 +124,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | analysis | cálculos | the chart options, since “análisis” is an insight |
 | rolling average | promedio móvil | |
 | running total | total acumulado | |
+| trend line, trend | línea de tendencia, tendencia | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
 | not seen, not counted | no detectado, no contado | |
 | to look at, to fix | por revisar, por corregir | |
@@ -186,6 +192,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | test an idea, tested | evaluar, evaluada | what Pug does with it. “Comprobar” is also to prove, and “Probar ahora” reads as a free trial |
 | hold up | confirmarse | what an idea does whose people did better than others like them |
 | others like them | personas similares | the people whom those of an idea are compared with. “Similares” over a column, “casos similares” where they can be visits too |
+| likely real, could be chance | probablemente real, podría ser casualidad | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
 | do an event | activar un evento | did it is “lo hizo”, and “Con esto” over a column of shares: “Lo hicieron 34 %” says that 34 % did it |
 | more often | en más casos | in an idea, of a larger share of the people. What it says of them is “tienen más probabilidades de” |
@@ -236,6 +243,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | retenção | |
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
+| How often | Frequência | the chart of how many times each person did an event |
+| Weekday and hour | Dia da semana e hora | the view of trends |
+| busiest, quietest | maior movimento, menor movimento | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | voltaram | what retention measures by itself |
 | came back on or after, that day or later | voltaram nessa data ou depois, nesse dia ou depois | |
@@ -255,6 +265,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | measure, metric, aggregation | métrica | |
 | total events, unique users | total de eventos, usuários únicos | the measures |
 | average, sum, max, min | média, soma, máximo, mínimo | |
+| median, percentile, standard deviation | mediana, percentil, desvio padrão | percentil 90, without an ordinal |
+| average without extremes, most common value, different values | média sem extremos, valor mais frequente, valores distintos | “valores distintos em” a property, since “distintos de” is other than |
 | conversion | conversão | “taxa de conversão” in a sentence |
 | completed, drop-off | concluíram, abandono | in a funnel |
 | step | etapa | of a funnel or a flow. A next step is “próximo passo” |
@@ -291,6 +303,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | analysis | cálculos | the chart options, since “análise” is an insight |
 | rolling average | média móvel | |
 | running total | total acumulado | |
+| trend line, trend | linha de tendência, tendência | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
 | not seen, not counted | não detectado, não contado | |
 | to look at | a conferir | |
@@ -350,6 +363,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | test an idea, tested | testar, testada | what Pug does with it |
 | hold up | confirmar-se | what an idea does whose people did better than others like them |
 | others like them | pessoas semelhantes | the people whom those of an idea are compared with. “Semelhantes” over a column, “casos semelhantes” where they can be visits too |
+| likely real, could be chance | provavelmente real, pode ser obra do acaso | what a difference between groups or periods is |
 | visit | visita | in an idea, one visitor on one day |
 | do an event | acionar um evento | did it is “fez isso”, and “Quem fez” over a column of shares: “Fizeram 34%” says that 34% did it |
 | more often | em mais casos | in an idea, of a larger share of the people. What it says of them is “tem mais chance de” |
@@ -397,6 +411,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | удержание | |
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
+| How often | Как часто | the chart of how many times each person did an event |
+| Weekday and hour | День недели и час | the view of trends |
+| busiest, quietest | активнее всего, тише всего | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | рейтинг | |
 | came back | вернулись | what retention measures by itself |
 | came back on or after, that day or later | вернулись тогда или позже, в этот день или позже | |
@@ -414,6 +431,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | time range, window, span | период | |
 | prior period | предыдущий период | |
 | measure, metric, aggregation | показатель | |
+| median, percentile, standard deviation | медиана, процентиль, стандартное отклонение | 90-й процентиль |
+| average without extremes, most common value, different values | среднее без крайних значений, самое частое значение, число разных значений | |
 | conversion | конверсия | |
 | session | сессия | a visit. A signed-in session is «сеанс» |
 | visitor | посетитель | |
@@ -435,12 +454,14 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | target line, target | целевая линия, целевое значение | never «цель», which is a goal |
 | rolling average | скользящее среднее | |
 | running total | нарастающий итог | |
+| trend line, trend | линия тренда, тренд | the straight line through a chart, and how fast it grows |
 | usual | обычно | |
 | goal | цель | what the team wants visitors to do |
 | idea | идея | what the team thinks brings people back or to a goal |
 | test an idea, tested | проверить идею, проверена | what Pug does with it |
 | hold up | подтверждаться | what an idea does whose people did better than others like them |
 | others like them | похожие на них | the people whom those of an idea are compared with |
+| likely real, could be chance | вряд ли случайность; возможно, случайность | what a difference between groups or periods is. «Реально» is colloquial |
 | visit | визит | in an idea, one visitor on one day |
 | do an event | произойти, быть | «у кого второго события не было». Those who did it are «кто это сделал»: «на каждого, кто это сделал» |
 | surge | всплеск | |
@@ -518,6 +539,9 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | retention | 留存 | |
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
+| How often | 频次 | the chart of how many times each person did an event |
+| Weekday and hour | 星期和小时 | the view of trends |
+| busiest, quietest | 高峰, 低谷 | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | 排行 | |
 | came back | 回访 | what retention measures by itself |
 | came back on or after, that day or later | 当期或之后回访，当天或之后回访 | |
@@ -537,6 +561,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | measure, metric, aggregation | 指标 | |
 | total events, unique users | 事件总数, 独立用户 | the measures |
 | average, sum, max, min | 平均值, 总和, 最大值, 最小值 | |
+| median, percentile, standard deviation | 中位数, 百分位数, 标准差 | 第90百分位数 |
+| average without extremes, most common value, different values | 平均值（不含极值）, 最常见的值, 不同值数量 | |
 | conversion | 转化 | 转化率 beside a percentage |
 | completed, drop-off | 完成, 流失 | in a funnel |
 | session | 会话 | a visit. A signed-in session is 登录 |
@@ -569,11 +595,13 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | test an idea, tested | 验证 | what Pug does with it |
 | hold up | 成立 | what an idea does whose people did better than others like them |
 | others like them | 类似的人 | the people whom those of an idea are compared with |
+| likely real, could be chance | 很可能是真实差异, 可能只是偶然 | what a difference between groups is. Of a change since the period before it is 很可能是真实变化 |
 | visit | 访问 | in an idea, one visitor on one day: 3次访问 |
 | do an event | 触发事件 | did it is 这样做过, and those who did it are 触发者 in a value for each of them: 触发者人均值 |
 | average per user | 人均次数 | the measure |
 | rolling average | 移动平均 | |
 | running total | 累计 | |
+| trend line, trend | 趋势线, 趋势 | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | 平常, 平常, 异常 | |
 | surge | 激增 | a note about one is 流量激增备注 |
 | next step | 下一步 | took one is 采取了下一步行动 |

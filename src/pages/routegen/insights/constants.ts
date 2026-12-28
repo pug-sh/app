@@ -2,12 +2,13 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import {
   AggregationType,
+  type EventQuery,
   Granularity,
   InsightType,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
-import { chartEventLimit, formatLimit, limitReason } from '@/lib/query-limits'
+import { chartEventLimit, formatLimit, limitReason, PERCENTILE_RANGE } from '@/lib/query-limits'
 
 const translated = <Value>(options: readonly { label: MessageDescriptor; value: Value }[]) =>
   options.map(({ label, value }) => ({ label: i18n._(label), value }))
@@ -23,17 +24,104 @@ export const granularities = () => translated(GRANULARITIES)
 
 export const GRANULARITY_VALUES = GRANULARITIES.map(x => x.value) as Granularity[]
 
-const AGGREGATIONS = [
-  { label: msg`Total events`, value: AggregationType.TOTAL },
-  { label: msg`Unique users`, value: AggregationType.UNIQUE_USERS },
-  { label: msg`Avg per user`, value: AggregationType.PER_USER_AVG },
-  { label: msg`Sum`, value: AggregationType.SUM },
-  { label: msg`Average`, value: AggregationType.AVG },
-  { label: msg`Min`, value: AggregationType.MIN },
-  { label: msg`Max`, value: AggregationType.MAX },
-] as const
+export const MEDIAN = 50
+const FIRST_PERCENTILE = 90
 
-export const aggregations = () => translated(AGGREGATIONS)
+type Measure = {
+  label: MessageDescriptor
+  aggregation: AggregationType
+  // Which one, for a percentile.
+  percentile?: number
+  // What it is worked out of, for one that isn't a count of events or people.
+  reads?: 'numbers' | 'anything'
+  hint?: MessageDescriptor
+  // Rankings and maps don't have it.
+  trendsOnly?: boolean
+}
+
+// Every measure of an event, in the order that menus list them. An address can hold these and no other.
+const MEASURES: readonly Measure[] = [
+  { label: msg`Total events`, aggregation: AggregationType.TOTAL },
+  { label: msg`Unique users`, aggregation: AggregationType.UNIQUE_USERS },
+  { label: msg`Avg per user`, aggregation: AggregationType.PER_USER_AVG },
+  { label: msg`Sum`, aggregation: AggregationType.SUM, reads: 'numbers' },
+  { label: msg`Average`, aggregation: AggregationType.AVG, reads: 'numbers' },
+  {
+    label: msg`Average without extremes`,
+    aggregation: AggregationType.TRIMMED_AVG,
+    reads: 'numbers',
+    hint: msg`Leaves out the lowest and highest 5%`,
+    trendsOnly: true,
+  },
+  {
+    label: msg`Median`,
+    aggregation: AggregationType.PERCENTILE,
+    percentile: MEDIAN,
+    reads: 'numbers',
+    trendsOnly: true,
+  },
+  {
+    label: msg`Percentile`,
+    aggregation: AggregationType.PERCENTILE,
+    percentile: FIRST_PERCENTILE,
+    reads: 'numbers',
+    trendsOnly: true,
+  },
+  { label: msg`Min`, aggregation: AggregationType.MIN, reads: 'numbers' },
+  { label: msg`Max`, aggregation: AggregationType.MAX, reads: 'numbers' },
+  { label: msg`Most common value`, aggregation: AggregationType.MODE, reads: 'numbers', trendsOnly: true },
+  { label: msg`Different values`, aggregation: AggregationType.DISTINCT, reads: 'anything', trendsOnly: true },
+  {
+    label: msg`Standard deviation`,
+    aggregation: AggregationType.STDDEV,
+    reads: 'numbers',
+    hint: msg`How far values usually are from the average`,
+    trendsOnly: true,
+  },
+]
+
+export const trendMeasures = () =>
+  MEASURES.map(({ label, hint, ...measure }) => ({
+    ...measure,
+    label: i18n._(label),
+    hint: hint && i18n._(hint),
+    group: measure.reads ? t`Of a property` : t`Events and people`,
+  }))
+
+const RANKED = MEASURES.filter(({ trendsOnly }) => !trendsOnly).map(({ label, aggregation: value }) => ({
+  label,
+  value,
+}))
+
+/** What a ranking and a map can go by. */
+export const aggregations = () => translated(RANKED)
+
+export const AGGREGATION_VALUES = RANKED.map(({ value }) => value)
+
+export const TREND_AGGREGATIONS: ReadonlySet<unknown> = new Set(MEASURES.map(({ aggregation }) => aggregation))
+
+/** Those worked out of a property, without which they say nothing. */
+export const PROPERTY_AGGREGATIONS = new Set(
+  MEASURES.filter(({ reads }) => reads).map(({ aggregation }) => aggregation),
+)
+
+export const isPercentile = (value: number | undefined): value is number =>
+  value !== undefined && value >= PERCENTILE_RANGE.min && value <= PERCENTILE_RANGE.max
+
+/** The number that goes with a measure. Only a percentile has one: the server refuses it beside any other. */
+export const percentileOf = (aggregation: AggregationType | undefined, percentile: number | undefined) => {
+  if (aggregation !== AggregationType.PERCENTILE) return undefined
+  return isPercentile(percentile) ? percentile : FIRST_PERCENTILE
+}
+
+/** What a query measures, as a category for our own analytics: never which other percentile, nor of what. */
+export const measureKinds = (events: readonly Pick<EventQuery, 'aggregation' | 'percentile'>[]) => {
+  const kinds = events.map(({ aggregation, percentile }) => {
+    if (aggregation !== AggregationType.PERCENTILE) return AggregationType[aggregation].toLowerCase()
+    return percentile === MEDIAN ? 'median' : 'other_percentile'
+  })
+  return [...new Set(kinds)].sort().join(',')
+}
 
 export type RetentionChoice = { aggregation: AggregationType; retentionMeasure?: RetentionMeasure }
 
@@ -63,25 +151,24 @@ const RETENTION_MEASURES: readonly (RetentionChoice & { label: MessageDescriptor
 
 export const retentionMeasures = () => RETENTION_MEASURES.map(measure => ({ ...measure, label: i18n._(measure.label) }))
 
-export const AGGREGATION_VALUES = AGGREGATIONS.map(x => x.value) as AggregationType[]
+const HOW_OFTEN_MEASURES = [
+  { label: msg`Times per person`, value: AggregationType.TOTAL },
+  { label: msg`Sum per person`, value: AggregationType.SUM },
+] as const
 
-export const NUMERIC_AGGREGATIONS = new Set([
-  AggregationType.SUM,
-  AggregationType.AVG,
-  AggregationType.MIN,
-  AggregationType.MAX,
-])
+export const howOftenMeasures = () => translated(HOW_OFTEN_MEASURES)
 
-// A numeric aggregation (Sum/Avg/Min/Max) needs a property to resolve against;
-// it's "incomplete" until one is chosen. Shared by the Insights page and the
+// An aggregation of a property is "incomplete" until one is chosen. Shared by the Insights page and the
 // dashboard tile editor/renderer so the check can't drift between them.
 export const isIncompleteNumericAggregation = (aggregation?: AggregationType, aggregationProperty?: string) =>
-  NUMERIC_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL) && !(aggregationProperty ?? '').trim()
+  PROPERTY_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL) && !(aggregationProperty ?? '').trim()
 
 const INSIGHT_TYPES = [
   { label: msg`Trends`, value: InsightType.TRENDS },
+  { label: msg`Sessions`, value: InsightType.SESSION_STATS },
   { label: msg`Funnel`, value: InsightType.FUNNEL },
   { label: msg`Retention`, value: InsightType.RETENTION },
+  { label: msg`How often`, value: InsightType.HOW_OFTEN },
   { label: msg`User flow`, value: InsightType.USER_FLOW },
   { label: msg`Top K`, value: InsightType.TOP_K },
   { label: msg`Map`, value: InsightType.MAP },
@@ -91,12 +178,26 @@ export const insightTypes = () => translated(INSIGHT_TYPES)
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-// Retention takes 2 events (cohort + return), top-k and map 1 (the optional scope event): their shape, not a
-// limit, so their "+ Event" just goes once full. Every other chart is held to the server's limit, and says so.
+// What a chart is called where its type has no menu beside it. The hours of a week are a view there, not a type.
+export const insightName = (insightType: InsightType) => {
+  if (insightType === InsightType.WEEKDAY_HOUR) return t`Weekday and hour`
+  return insightTypes().find(({ value }) => value === insightType)?.label ?? t`Insight`
+}
+
+const TAKES_ONE_EVENT = new Set([
+  InsightType.SESSION_STATS,
+  InsightType.HOW_OFTEN,
+  InsightType.WEEKDAY_HOUR,
+  InsightType.TOP_K,
+  InsightType.MAP,
+])
+
+// Retention takes 2 events (cohort + return), sessions, how often and the hours of a week 1, and so do top-k and map
+// (the optional scope event): their shape, not a limit, so their "+ Event" just goes once full. Every other chart is
+// held to the server's limit, and says so.
 export const eventShapeCap = (insightType: InsightType) => {
   if (insightType === InsightType.RETENTION) return 2
-  if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return 1
-  return undefined
+  return TAKES_ONE_EVENT.has(insightType) ? 1 : undefined
 }
 
 const eventLimit = (insightType: InsightType) => {
@@ -124,31 +225,37 @@ export const eventCapNotice = (insightType: InsightType) => {
   return t`${sentence}. Kept the first ${kept}.`
 }
 
-// Every member here is a trends chart that `renderChart` can draw. There is deliberately no
+// Every member here but 'weekday-hour' is a trends chart that `renderChart` can draw. That one is a view in the menu
+// alone: its question is another one, and so is its insight type (see weekday-hour-view.ts). There is deliberately no
 // 'sankey': content.tsx routes a user-flow chart on its insight type or result case, before the
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table'
+export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table' | 'weekday-hour'
 
-export const viewModes = (): { label: string; value: ViewMode }[] => [
+export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
   { label: t`Line`, value: 'line' },
   { label: t`Area`, value: 'area' },
   { label: t`Bar (grouped)`, value: 'bar-grouped' },
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
   { label: t`Table`, value: 'table' },
+  // The server has no such answer for sessions.
+  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
 ]
 
 // Whether a view draws its trends over time, as the only charts with notes do.
-export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table'
+export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table' && mode !== 'weekday-hour'
 
 export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []
 
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
+  if (insightType === InsightType.SESSION_STATS) return t`Analyze sessions over time`
+  if (insightType === InsightType.WEEKDAY_HOUR) return t`See which hours of the week are busy`
   if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
+  if (insightType === InsightType.HOW_OFTEN) return t`See how many times people do an event`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`
