@@ -58,6 +58,9 @@ const labelsOf = (container: HTMLElement) =>
     x: Number.parseFloat(style.left),
   }))
 
+const peopleOnAxis = (container: HTMLElement) =>
+  [...container.querySelectorAll('div.absolute.overflow-hidden span')].map(({ textContent }) => textContent)
+
 describe('the bars of how often', () => {
   it('are one for each range, in the colour of the event', () => {
     expect(barsOf(draw(TIMES))).toHaveLength(7)
@@ -85,19 +88,37 @@ describe('the bars of how often', () => {
     }
   })
 
+  // On a phone, where the widest label of all has room for two.
+  it('label more of fifteen ranges than the longest of them would let', () => {
+    size.width = 324
+    const ends = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000]
+    const ranges = [0, ...ends].map((end, i) => ({ from: end + 1, to: ends[i], personCount: 15n - BigInt(i) }))
+    const labels = labelsOf(draw({ ...TIMES, ranges })).map(({ text }) => text)
+    expect(labels).toEqual(['1', '11–20', '501–1,000'])
+  })
+
   it('stay narrow when there are few of them', () => {
     const [only, ...others] = barsOf(draw({ personCount: 3n, mean: 1, median: 1, ranges: [TIMES.ranges![0]] }))
     expect(others).toEqual([])
     expect(Number.parseFloat(only.getAttribute('width') ?? '')).toBeCloseTo(120)
   })
 
-  it('reach up to a label when the most people are in one', () => {
-    const container = draw({ ...TIMES, ranges: [{ from: 1, to: 1, personCount: 800n }, ...TIMES.ranges!.slice(1)] })
-    const numbers = [...container.querySelectorAll('div.absolute.overflow-hidden span')].map(
-      ({ textContent }) => textContent,
-    )
-    expect(numbers.at(-1)).toBe('800')
+  it('have a label right above the tallest', () => {
+    const container = draw({ ...TIMES, ranges: [{ from: 1, to: 1, personCount: 650n }, ...TIMES.ranges!.slice(1)] })
+    expect(peopleOnAxis(container).at(-1)).toBe('700')
   })
+
+  it.each([1n, 2n, 3n])('count %i people in whole ones', personCount => {
+    const container = draw({ personCount, mean: 1, median: 1, ranges: [{ from: 1, to: 1, personCount }] })
+    expect(peopleOnAxis(container)).toEqual(
+      Array.from({ length: Number(personCount) + 1 }, (_, people) => String(people)),
+    )
+  })
+})
+
+it('has its figures whole, however narrow it is', () => {
+  draw(TIMES)
+  expect(screen.getByText('median').closest('.truncate')).toBeNull()
 })
 
 it('names the range, its people and their share over a bar', () => {
@@ -106,6 +127,11 @@ it('names the range, its people and their share over a bar', () => {
   expect(hover.getByText('2 times')).toBeTruthy()
   expect(hover.getByText('People').nextSibling?.textContent).toBe('520')
   expect(hover.getByText('Share').nextSibling?.textContent).toBe('25.0%')
+})
+
+it('never reads a few people as none', () => {
+  draw({ ...TIMES, personCount: 48_210n, ranges: [TIMES.ranges![0], { from: 2, to: 2, personCount: 12n }] })
+  expect(within(screen.getByTestId('hover')).getByText('Share').nextSibling?.textContent).toBe('<0.1%')
 })
 
 it('is a table to a screen reader, with every range in it', () => {

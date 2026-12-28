@@ -274,8 +274,8 @@ export const DashboardInsightContent = ({
     () =>
       tileLimitReason(savedSpec, query?.spec) ??
       boardBlockedReason(query?.spec, effectiveGranularity) ??
-      weekdayHourRangeReason(insightType, effectiveTimeRange),
-    [savedSpec, query?.spec, insightType, effectiveGranularity, effectiveTimeRange],
+      weekdayHourRangeReason(insightType, alignedTimeRange),
+    [savedSpec, query?.spec, insightType, effectiveGranularity, alignedTimeRange],
   )
   const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const runs = canRun && !held

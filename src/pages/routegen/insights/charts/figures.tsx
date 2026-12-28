@@ -23,23 +23,32 @@ const SmallFigure = ({ label, value }: Stat) => (
 )
 
 // The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already.
+// The small line is cut where it is too long, unless it `wraps`, each figure whole.
 export const Figures = ({
   figures: { headline, unit, stats, growth, change },
   name,
   dot,
   compact = false,
+  wraps = false,
   className,
 }: {
   figures: ChartFigures
   name: string
   dot?: string
   compact?: boolean
+  wraps?: boolean
   className?: string
 }) => {
   const context = stats.map((stat, i) => (
     <Fragment key={stat.label}>
       {i > 0 && <Dot />}
-      <SmallFigure {...stat} />
+      {wraps ? (
+        <span className="inline-block">
+          <SmallFigure {...stat} />
+        </span>
+      ) : (
+        <SmallFigure {...stat} />
+      )}
     </Fragment>
   ))
   return (
@@ -67,7 +76,7 @@ export const Figures = ({
           <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>{unit}</span>
         ) : null}
       </div>
-      {change ? (
+      {change || wraps ? (
         // As high as the other while it's one line.
         <p className="-my-0.5 text-xs leading-4">
           {context}
@@ -79,21 +88,25 @@ export const Figures = ({
               </span>
             </>
           ) : null}
-          <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
-          {/* The change on top of the longest it can be, so the line breaks at the same place with and without it. */}
-          <span className="inline-grid tabular-nums *:[grid-area:1/1]">
-            <span className="invisible">
-              {change.label} {change.longest}
-            </span>
-            {change.value ? (
-              <span>
-                <span className="text-faint">{change.label}</span>{' '}
-                <span title={change.hint} className="text-muted-foreground">
-                  {change.value}
+          {change ? (
+            <>
+              <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
+              {/* On top of the longest it can be, so the line breaks at the same place with and without it. */}
+              <span className="inline-grid tabular-nums *:[grid-area:1/1]">
+                <span className="invisible">
+                  {change.label} {change.longest}
                 </span>
+                {change.value ? (
+                  <span>
+                    <span className="text-faint">{change.label}</span>{' '}
+                    <span title={change.hint} className="text-muted-foreground">
+                      {change.value}
+                    </span>
+                  </span>
+                ) : null}
               </span>
-            ) : null}
-          </span>
+            </>
+          ) : null}
         </p>
       ) : (
         // One line high. Where the others leave a growth no room, it wraps out of sight, whole.

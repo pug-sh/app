@@ -164,3 +164,8 @@ describe('from the keyboard', () => {
     expect(screen.queryByText('Monday, 05:00 to 06:00')).toBeNull()
   })
 })
+
+it('has its figures whole, however narrow it is', () => {
+  draw(EIGHT_WEEKS)
+  expect(screen.getByText('busiest').closest('.truncate')).toBeNull()
+})

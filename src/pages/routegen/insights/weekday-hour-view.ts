@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { alignRangeStart, granularityDisabledReason } from '@/lib/granularity'
+import { DAY_MS } from './charts/note-ranges'
 
 // In the menus, the hours of a week are a view of Trends. To the server they are a question of their own, WEEKDAY_HOUR,
 // which is what an address, a tile and a link keep.
@@ -40,6 +41,7 @@ export const weekdayHourRangeReason = (insightType: InsightType | undefined, ran
 /**
  * Where a chart on a board starts: on one of the board's own buckets, as the answers that the server keeps ready do. A
  * year by the hours of a week starts on a day instead, since a whole week or month at its start would make it too long.
+ * A board's own year is 365 days and today, so there they start a day later, as they do on a public link.
  */
 export const boardRangeStart = (
   insightType: InsightType | undefined,
@@ -47,7 +49,12 @@ export const boardRangeStart = (
   granularity: Granularity,
   timeZone: string,
 ) => {
-  const from = alignRangeStart(range, granularity, timeZone)
-  const isTooLong = weekdayHourRangeReason(insightType, { from, to: range.to }) !== null
-  return isTooLong ? alignRangeStart(range, Granularity.DAY, timeZone) : from
+  const { from, to } = range
+  const dayLater = { from: new Date(from.getTime() + DAY_MS), to }
+  const starts = [
+    alignRangeStart(range, granularity, timeZone),
+    alignRangeStart(range, Granularity.DAY, timeZone),
+    alignRangeStart(dayLater, Granularity.DAY, timeZone),
+  ]
+  return starts.find(start => weekdayHourRangeReason(insightType, { from: start, to }) === null) ?? from
 }

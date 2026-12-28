@@ -3,7 +3,8 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   ComparePeriod,
@@ -22,7 +23,9 @@ import {
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { SUMS, TIMES } from '@/test/how-often-answers'
+import { inZone } from '@/test/timezone'
 import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
@@ -117,6 +120,8 @@ beforeEach(() => {
   list.mockReset().mockResolvedValue(create(ListResponseSchema))
 })
 
+afterEach(() => void vi.useRealTimers())
+
 describe('a tile of how often', () => {
   it('has its bars and their figures', async () => {
     show(of(HOW_OFTEN))
@@ -145,6 +150,16 @@ describe('a tile of the hours of a week', () => {
     expect(screen.getAllByRole('gridcell')).toHaveLength(168)
   })
 
+  it('has them on a board that is saved with "1 year"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-02T12:00Z'))
+    inZone('UTC', () => {
+      const year = resolveDashboardTimeRangePreset(TimeRangePreset.LAST_365_DAYS)
+      show(of(WEEKDAY_HOUR), {}, year, Granularity.WEEK)
+    })
+    expect(await screen.findByRole('grid')).toBeTruthy()
+  })
+
   it('says how long a range it takes, and asks nothing past it', async () => {
     show(of(WEEKDAY_HOUR), {}, PAST_A_YEAR)
     expect(await screen.findByText('Needs a time range of at most 365 days')).toBeTruthy()
@@ -152,16 +167,20 @@ describe('a tile of the hours of a week', () => {
   })
 })
 
-// The Monday before this Sunday would take the hours of a week past the longest range that the server allows them.
+// The server reads the hours of a week over 365 days at most. The Sunday that a year's first week begins on can be too
+// early for that, and so can the year's own first day: a board's "1 year" is 365 days and today.
 it.each([
-  ['how often', HOW_OFTEN, '2025-02-24T00:00:00.000Z'],
-  ['the hours of a week', WEEKDAY_HOUR, '2025-03-02T00:00:00.000Z'],
-])('starts a year of %s as early as it can on a board by week', async (_, insightType, start) => {
-  const year = { from: new Date(Date.UTC(2025, 2, 2)), to: new Date(Date.UTC(2026, 2, 1, 12)) }
+  ['a year of how often', HOW_OFTEN, '2025-03-03T00:00Z', '2025-03-02T00:00Z'],
+  ['a year of the hours of a week', WEEKDAY_HOUR, '2025-03-03T00:00Z', '2025-03-03T00:00Z'],
+  ["a board's own year of them", WEEKDAY_HOUR, '2025-03-02T00:00Z', '2025-03-03T00:00Z'],
+  ['one that starts in a browser five hours behind', WEEKDAY_HOUR, '2025-03-02T05:00Z', '2025-03-03T00:00Z'],
+  ['one that starts in a browser two hours ahead', WEEKDAY_HOUR, '2025-03-01T22:00Z', '2025-03-02T22:00Z'],
+])('starts %s as early as it can on a board by week', async (_, insightType, from, start) => {
+  const year = { from: new Date(from), to: new Date('2026-03-02T12:00Z') }
   show(of(insightType), {}, year, Granularity.WEEK)
   await vi.waitFor(() => expect(query).toHaveBeenCalled())
   const [{ timeRange, granularity }] = query.mock.calls[0] as [QueryRequest]
-  expect([timestampDate(timeRange!.from!).toISOString(), granularity]).toEqual([start, Granularity.WEEK])
+  expect([timestampDate(timeRange!.from!), granularity]).toEqual([new Date(start), Granularity.WEEK])
 })
 
 // A tile keeps what was chosen for the line it was before.

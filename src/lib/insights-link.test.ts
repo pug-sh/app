@@ -873,6 +873,27 @@ describe('tileLinks', () => {
       expect(asks(opened(searchOf(tileLinks(best, WINDOW).insights).slice(1)).spec)).toEqual(asks(best))
     })
 
+    // The page has no weeks for these two, so by itself it would start them on the Friday.
+    it.each([
+      ['how often', TIMES_EACH],
+      ['the hours of a week', HOURS_OF_WEEK],
+    ])('takes the days that a tile of %s counts on a board by week', (_, of) => {
+      const { insights } = tileLinks(of, { ...WINDOW, granularity: Granularity.WEEK })
+      expect(readFilterQueryParams(searchOf(insights)).timeRange).toEqual({
+        from: new Date('2026-04-26T00:00:00Z'),
+        to: WEEK.to,
+      })
+    })
+
+    it("starts the hours of a board's own year a day later, as their tile does", () => {
+      const range = { from: new Date('2025-03-02T00:00:00Z'), to: new Date('2026-03-02T12:00:00Z') }
+      const { insights, events, people } = tileLinks(HOURS_OF_WEEK, { ...WINDOW, range, granularity: Granularity.WEEK })
+      const starts = [insights, events?.href, people?.href].map(
+        href => readFilterQueryParams(searchOf(href)).timeRange?.from,
+      )
+      expect(starts).toEqual(Array.from({ length: 3 }, () => new Date('2025-03-03T00:00:00Z')))
+    })
+
     it('keeps the filters of a chart that names no event', () => {
       const { propFilters } = readFilterQueryParams(searchOf(tileLinks(anyEvent(), WINDOW).insights))
       expect(propertiesOf(propFilters)).toEqual(['$browser', '$country'])
