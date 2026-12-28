@@ -45,18 +45,25 @@ const faviconFromLogo = (): Plugin => {
 
 // bklit pads the y-domain a tenth past the peak, then rounds it at d3's default ten ticks while labelling five, so plots
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
-const Y_DOMAIN_PATCHES = [
-  ['scaleLinear().domain(domain).nice().range([0, 1])', 'scaleLinear().domain(domain).nice(6).range([0, 1])'],
-  ['const top = maxValue <= 0 ? 100 : maxValue * 1.1;', 'const top = maxValue <= 0 ? 100 : maxValue;'],
-  ['return [0, maxValue <= 0 ? 100 : maxValue * 1.1];', 'return [0, maxValue <= 0 ? 100 : maxValue];'],
-]
+const Y_DOMAIN_PATCHES: Record<string, [from: string, to: string][]> = {
+  'y-domain-utils.ts': [
+    ['scaleLinear().domain(domain).nice().range([0, 1])', 'scaleLinear().domain(domain).nice(6).range([0, 1])'],
+    ['const top = maxValue <= 0 ? 100 : maxValue * 1.1;', 'const top = maxValue <= 0 ? 100 : maxValue;'],
+    ['return [0, maxValue <= 0 ? 100 : maxValue * 1.1];', 'return [0, maxValue <= 0 ? 100 : maxValue];'],
+    ['return [0, (maxValue > 0 ? maxValue : 100) * 1.1];', 'return [0, maxValue > 0 ? maxValue : 100];'],
+  ],
+  // Only a chart of named bars takes its scale from here.
+  'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
+}
 const alignYDomainToAxisTicks = (): Plugin => ({
   name: 'align-y-domain-to-axis-ticks',
   enforce: 'pre',
   transform(code, id) {
-    if (!id.split('?')[0].endsWith('/components/charts/y-domain-utils.ts')) return
-    const patched = Y_DOMAIN_PATCHES.reduce((source, [from, to]) => {
-      if (!source.includes(from)) throw new Error(`y-domain-utils.ts changed upstream; re-check: ${from}`)
+    const [, file] = id.split('?')[0].split('/components/charts/')
+    const patches = Y_DOMAIN_PATCHES[file]
+    if (!patches) return
+    const patched = patches.reduce((source, [from, to]) => {
+      if (!source.includes(from)) throw new Error(`${file} changed upstream; re-check: ${from}`)
       return source.replace(from, to)
     }, code)
     // No patch moves a line, so the file's own source map still holds.

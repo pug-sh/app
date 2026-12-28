@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { type CSSProperties, Fragment } from 'react'
+import type { CSSProperties } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
@@ -9,9 +9,8 @@ import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
+import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
-
-type DetailStat = { label: string; value: string }
 
 // People counted per bucket can't be added up, so their headline is a typical bucket's and says which.
 const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
@@ -102,7 +101,7 @@ export const SummaryStats = ({
         // averaged headline wants different neighbours depending on whether it averages counts of
         // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
         // collapse it shares with the user counts.
-        let stats: DetailStat[] = [
+        let stats: ChartFigures['stats'] = [
           { label: t`avg`, value: average },
           { label: t`peak`, value: format(max) },
         ]
@@ -140,45 +139,15 @@ export const SummaryStats = ({
           )
         }
 
+        const unit = collapse === 'avg-count' ? perBucket : undefined
         return (
-          <div key={si} className="min-w-0 space-y-1">
-            {!compact && (
-              <div className="flex items-center gap-1.5">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-                <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
-                  {name}
-                </span>
-              </div>
-            )}
-            <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>
-              {compact && (
-                <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-              )}
-              <p
-                className={cn(
-                  'whitespace-nowrap tracking-tight tabular-nums text-foreground',
-                  'font-medium',
-                  compact ? 'text-lg' : 'text-[22px]',
-                )}
-              >
-                {headlines[si]}
-              </p>
-              {collapse === 'avg-count' ? (
-                <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>
-                  {perBucket}
-                </span>
-              ) : null}
-            </div>
-            <p className="truncate text-xs leading-none">
-              {stats.map((stat, i) => (
-                <Fragment key={stat.label}>
-                  {i > 0 && <span className="text-muted-foreground/30"> · </span>}
-                  <span className="text-faint">{stat.label}</span>
-                  <span className="ml-0.5 text-muted-foreground tabular-nums">{stat.value}</span>
-                </Fragment>
-              ))}
-            </p>
-          </div>
+          <Figures
+            key={si}
+            compact={compact}
+            dot={seriesColors[si]?.dot}
+            figures={{ headline: headlines[si] ?? '', unit, stats }}
+            name={name}
+          />
         )
       })}
     </div>

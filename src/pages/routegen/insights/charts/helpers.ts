@@ -75,7 +75,7 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 const AXIS_LABEL_PX_PER_CHAR = 7.0
 // All of text-xs.
 const WIDE_LETTER_PX = 12
-const AXIS_LABEL_MIN_GAP_PX = 16
+export const AXIS_LABEL_MIN_GAP_PX = 16
 
 /** How wide a label at text-xs is, counted by its letters. */
 export const axisLabelWidth = (label: string) =>

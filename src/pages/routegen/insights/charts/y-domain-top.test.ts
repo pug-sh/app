@@ -1,7 +1,9 @@
 import { scaleLinear } from 'd3-scale'
 import { describe, expect, it } from 'vitest'
+import { buildYScalesForLines } from '@/components/charts/y-axis-scales'
 import {
   niceYDomain,
+  resolveBarValueDomain,
   resolveComposedBarValueDomain,
   resolveTimeSeriesYDomain,
 } from '@/components/charts/y-domain-utils'
@@ -32,5 +34,17 @@ describe('the vendored y-domain', () => {
       expect(niceYDomain(resolveComposedBarValueDomain([{ v: peak }], ['v'], [], stacked)), `${peak}`).toEqual(
         roundedAtTickCount(peak),
       )
+  })
+
+  // And a chart of named bars, as How often is, a third.
+  it('rounds the peak of named bars at Y_TICK_COUNT', () => {
+    for (const peak of peaks) {
+      const { left } = buildYScalesForLines({
+        lines: [{ dataKey: 'v', stroke: '', strokeWidth: 0 }],
+        innerHeight: 100,
+        resolveDomain: () => resolveBarValueDomain({ minValue: 0, maxValue: peak }),
+      })
+      expect(left.domain(), `${peak}`).toEqual(roundedAtTickCount(peak))
+    }
   })
 })
