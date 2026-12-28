@@ -18,6 +18,7 @@ import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
 import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
+import type { Trends } from '../trend'
 import { formatValue, type Room, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
@@ -116,7 +117,7 @@ export const BAND_LOW_KEY = '__bandLow'
 export const BAND_HIGH_KEY = '__bandHigh'
 // Only where the low and the high are one number.
 export const BAND_FLAT_KEY = '__bandFlat'
-// The lowest and the highest goal, on every row, for the y range to take them in.
+// The lowest and the highest of the goals and the trends' upper ends, on every row, for the y range to take them in.
 export const GOAL_LOW_KEY = '__goalLow'
 export const GOAL_HIGH_KEY = '__goalHigh'
 const PENDING_KEY = '__pending'
@@ -130,9 +131,12 @@ export type BandRange = { low: number; high: number }
 // What is usual for each bucket: one entry per row of `data`, undefined where a bucket has none.
 export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 
+// For a line beside the series' own, which stays the quieter of the two: thinner than the theme's, and never thicker than
+// in Pug.
+export const quietWidth = (line: number | null) => 0.75 * Math.min(line ?? TODAYS_LINE, TODAYS_LINE)
+
 // Dashed along its whole stroke, not by a dash tail, whose overlay upstream re-measures on its own deps only, so it kept
 // a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
-// It stays the quieter of the two: thinner than the theme's line, and never thicker than in Pug.
 export const compareLineProps = (stroke: string, line: number | null) =>
   ({
     connectNulls: false,
@@ -142,7 +146,7 @@ export const compareLineProps = (stroke: string, line: number | null) =>
     showHighlight: false,
     stroke,
     strokeDasharray: '6,4',
-    strokeWidth: 0.75 * Math.min(line ?? TODAYS_LINE, TODAYS_LINE),
+    strokeWidth: quietWidth(line),
   }) satisfies LineProps
 
 // A bucket with no value, as where a formula divides by zero. The vendored path drops NaN, but its hover reads NaN as a
@@ -162,9 +166,18 @@ export const useVendoredChartPrep = (
     comparison,
     band,
     goals = [],
-  }: { valueFormat?: ValueFormat; comparison?: ChartComparison; band?: ChartBand; goals?: readonly Goal[] } = {},
+    trends = [],
+  }: {
+    valueFormat?: ValueFormat
+    comparison?: ChartComparison
+    band?: ChartBand
+    goals?: readonly Goal[]
+    trends?: Trends
+  } = {},
 ) => {
-  const [goalLow, goalHigh] = extent(goals, goal => goal.value)
+  // A trend's lower end can be under 0, where the axis of a count shouldn't go.
+  const tops = trends.flatMap(trend => (trend ? [Math.max(trend.start, trend.end)] : []))
+  const [goalLow, goalHigh] = extent([...goals.map(goal => goal.value), ...tops])
   const chartData = useMemo(() => {
     let warned = false
     return data.map((point, index) => {
@@ -256,5 +269,5 @@ export const useVendoredChartPrep = (
     [granularity, timeZone, axisNeedsDay],
   )
 
-  return { chartData, tooltipRows, formatTick, dateLabelFormatters }
+  return { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys: goalLow !== undefined }
 }

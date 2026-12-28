@@ -1,18 +1,22 @@
+import { useAtomValue } from 'jotai'
 import { memo, useMemo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ComposedChart } from '@/components/charts/composed-chart'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { bucketShares, type Goal, SHARE_FORMAT } from '../analysis'
+import type { Trends } from '../trend'
 import type { ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { shareDomain, useChartMargin, useVendoredChartPrep } from './common'
+import { quietWidth, shareDomain, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
 import { SeriesBar } from './series-bar'
+import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -35,6 +39,7 @@ export const BarChart = memo(function BarChart({
   percentStack = false,
   valueFormat: pointFormat,
   goals = [],
+  trends,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -49,24 +54,26 @@ export const BarChart = memo(function BarChart({
   percentStack?: boolean
   valueFormat?: ValueFormat
   goals?: readonly Goal[]
+  trends?: Trends
   className?: string
 }) {
   const shares = stacked && percentStack
   const data = useMemo(() => (shares ? bucketShares(points) : points), [shares, points])
   const valueFormat = shares ? SHARE_FORMAT : pointFormat
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
     // A percent stack's axis goes by its bars alone, whatever its goals.
-    { valueFormat, goals: shares ? [] : goals },
+    { valueFormat, goals: shares ? [] : goals, trends },
   )
+  const style = useAtomValue(themeStyleAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters, true)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     bars: true,
-    goals: goals.length > 0,
+    goals: hasGoalKeys,
     stacked,
     shares,
     ...notes.room,
@@ -95,6 +102,15 @@ export const BarChart = memo(function BarChart({
           {seriesNames.map((_, si) => (
             <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
           ))}
+          {trends?.some(Boolean) ? (
+            <TrendLines
+              trends={trends}
+              colors={seriesColors}
+              strokeWidth={quietWidth(style.line)}
+              halo
+              {...GOAL_KEYS}
+            />
+          ) : null}
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
           <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />

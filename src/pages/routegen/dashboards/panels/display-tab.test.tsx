@@ -160,16 +160,17 @@ describe('DisplayTab analysis', () => {
   })
 
   it.each([
-    ['line', DashboardTileViewMode.LINE, [false, true]],
-    ['area', DashboardTileViewMode.AREA, [false, true]],
-    ['bars', DashboardTileViewMode.BAR_GROUPED, [false, true]],
-    ['stacked bars', DashboardTileViewMode.BAR_STACKED, [true, true]],
-    ['table', DashboardTileViewMode.TABLE, [false, false]],
+    ['line', DashboardTileViewMode.LINE, [false, true, true]],
+    ['area', DashboardTileViewMode.AREA, [false, true, true]],
+    ['bars', DashboardTileViewMode.BAR_GROUPED, [false, true, true]],
+    ['stacked bars', DashboardTileViewMode.BAR_STACKED, [true, false, true]],
+    ['table', DashboardTileViewMode.TABLE, [false, false, false]],
   ])('offers a %s what it can draw', (_, viewMode, offered) => {
     render(<Editor start={tileOf(viewMode)} />)
     expect(pressed()).toEqual(['None'])
     expect([
       screen.queryByRole('checkbox', { name: 'Percent stack' }) !== null,
+      screen.queryByRole('checkbox', { name: 'Trend line' }) !== null,
       screen.queryByRole('button', { name: 'Add target line' }) !== null,
     ]).toEqual(offered)
   })
@@ -177,6 +178,40 @@ describe('DisplayTab analysis', () => {
   it.each([DashboardTileViewMode.PIE, DashboardTileViewMode.KPI])('offers none of it to view %i', viewMode => {
     render(<Editor start={tileOf(viewMode)} />)
     expect(screen.queryByText('Analysis')).toBeNull()
+  })
+
+  const trendBox = () => screen.getByRole('checkbox', { name: 'Trend line' })
+  const isOff = (box: HTMLElement) => box.getAttribute('aria-disabled') === 'true' || box.hasAttribute('data-disabled')
+
+  it('takes a trend line, and says how many days it needs once it is on', () => {
+    render(<Editor start={tileOf(DashboardTileViewMode.LINE)} />)
+    expect(screen.queryByText('Needs 14 whole days')).toBeNull()
+    fireEvent.click(trendBox())
+    expect(saved).toMatchObject({ trendLine: true })
+    expect(screen.getByText('Needs 14 whole days')).toBeTruthy()
+    fireEvent.click(trendBox())
+    expect(saved).toMatchObject({ trendLine: false })
+  })
+
+  it('has no trend line of a running total, and brings it back after one', () => {
+    render(<Editor start={tileOf(DashboardTileViewMode.LINE, { trendLine: true })} />)
+    expect(trendBox().getAttribute('aria-checked')).toBe('true')
+    press('Running total')
+    expect(trendBox().getAttribute('aria-checked')).toBe('false')
+    expect(isOff(trendBox())).toBe(true)
+    expect(screen.getByText('A running total always rises')).toBeTruthy()
+    fireEvent.click(trendBox())
+    expect(saved).toMatchObject({ trendLine: true, runningTotal: true })
+    press('None')
+    expect(trendBox().getAttribute('aria-checked')).toBe('true')
+    expect(isOff(trendBox())).toBe(false)
+  })
+
+  it('says why hours have no trend line', () => {
+    render(<Editor start={tileOf(DashboardTileViewMode.LINE, { trendLine: true })} granularity={Granularity.HOUR} />)
+    expect(isOff(trendBox())).toBe(true)
+    expect(trendBox().getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('checkbox', { description: 'Only by day, week or month' })).toBe(trendBox())
   })
 
   it('takes a goal as the axis prints it, and at most five', () => {

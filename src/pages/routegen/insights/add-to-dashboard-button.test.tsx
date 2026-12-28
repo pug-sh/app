@@ -288,8 +288,11 @@ it('is not there for a viewer', async () => {
   expect(button()).toBeNull()
 })
 
-const answerDays = (value: number, days: number[]) => {
-  const points = days.map(back => ({ time: timestampFromDate(new Date(Date.now() - back * 86_400_000)), value }))
+const answerDays = (value: number | ((back: number) => number), days: number[]) => {
+  const points = days.map(back => ({
+    time: timestampFromDate(new Date(Date.now() - back * 86_400_000)),
+    value: typeof value === 'number' ? value : value(back),
+  }))
   rpc.query.mockResolvedValue(
     create(QueryResponseSchema, { result: { case: 'trends', value: { series: [{ eventKind: 'signup', points }] } } }),
   )
@@ -333,6 +336,60 @@ it('the page keeps every option picked', async () => {
     percentStack: true,
     goalLines: [{ value: 0 }],
   })
+})
+
+const lastDays = (count: number) => Array.from({ length: count }, (_, i) => count - i)
+const trendBox = () => screen.getByRole('checkbox', { name: 'Trend line' })
+const analysisChip = () => screen.getByRole('button', { name: /^analysis/ }).textContent
+
+it('the page draws a trend line, and sends it with the tile', async () => {
+  answerDays(70, lastDays(20))
+  await open(param('ef', [signup]))
+  await waitFor(() => expect(legend()).toBe('1.4K'))
+  await openMenu()
+  fireEvent.click(trendBox())
+  expect(screen.getByText('no clear trend')).toBeTruthy()
+  expect(analysisChip()).toBe('analysisTrend line')
+  expect((await addToGrowth()).visualization).toMatchObject({ trendLine: true })
+})
+
+it('the page takes the trend of the days themselves, and none of too few months', async () => {
+  // Climbs by five a day, with ups and downs that an average flattens.
+  answerDays(back => 200 - 5 * back + [6, -9, 4, -2, 8][back % 5], lastDays(29))
+  await open(param('ef', [signup]))
+  await waitFor(() => expect(legend()).toBe('3.7K'))
+  await openMenu()
+  fireEvent.click(trendBox())
+  const growth = screen.getByText(/^\+[\d.]+% a week$/).textContent
+  fireEvent.click(screen.getByRole('button', { name: '7-day average' }))
+  expect(screen.getByText(/ a week$/).textContent).toBe(growth)
+  fireEvent.click(screen.getByRole('button', { name: 'None' }))
+
+  answerDays(70, [3, 2])
+  fireEvent.click(screen.getByRole('button', { name: /^granularity/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Month' }))
+  await waitFor(() => expect(analysisChip()).toBe('analysisNone'))
+  expect(screen.queryByText(/ a (week|month)$|^no clear trend$/)).toBeNull()
+  await openMenu()
+  expect(trendBox().getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByText('Needs 3 whole months')).toBeTruthy()
+})
+
+it('the page says how many whole days a trend line needs', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await waitFor(() => expect(legend()).toBe('140'))
+  await openMenu()
+  expect(screen.getByText('Needs 14 whole days')).toBeTruthy()
+  fireEvent.click(trendBox())
+  expect(analysisChip()).toBe('analysisNone')
+
+  // How many weeks there are isn't known before the answer.
+  rpc.query.mockReturnValue(new Promise(() => {}))
+  fireEvent.click(screen.getByRole('button', { name: /^granularity/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Week' }))
+  await openMenu()
+  expect(screen.queryByText(/^Needs /)).toBeNull()
 })
 
 it('a pie has no analysis menu, and a line offers no percent stack', async () => {

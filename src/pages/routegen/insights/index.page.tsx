@@ -66,7 +66,7 @@ import { buildInsightSpec } from '../dashboards/query'
 import { tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import { AddToDashboardButton } from './add-to-dashboard-button'
-import { tileAnalysis } from './analysis'
+import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
@@ -118,6 +118,7 @@ import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-total
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
+import { seriesTrends, wholeBuckets } from './trend'
 import { usePriorPeriod } from './use-prior-period'
 import { buildUserFlowQuery, isUserFlowConfigValid, userFlowIncompleteReason, userFlowNodeProperty } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
@@ -569,6 +570,13 @@ const Insights = () => {
       ),
     [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
   )
+  const trends = useMemo(
+    () =>
+      analysis.trendLine && VIEW_ANALYSIS[viewMode].trendLine
+        ? seriesTrends(drawing.tablePoints, resultGranularity, reportingTimeZone, queried?.coveredRange)
+        : undefined,
+    [analysis.trendLine, viewMode, drawing, resultGranularity, reportingTimeZone, queried],
+  )
   const priorTrends = prior.trends
   const comparison = useMemo(
     () =>
@@ -809,6 +817,11 @@ const Insights = () => {
                   viz={visualization}
                   view={viewMode}
                   granularity={granularity}
+                  buckets={
+                    resultKey === queryKey && drawing.tablePoints.length > 0
+                      ? wholeBuckets(drawing.tablePoints, resultGranularity, reportingTimeZone, queried?.coveredRange)
+                      : undefined
+                  }
                   spec={askedSpec}
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
@@ -987,6 +1000,7 @@ const Insights = () => {
                 tableData={drawing.tableData}
                 points={drawing.points}
                 analysis={analysis}
+                trends={trends}
                 seriesNames={drawing.names}
                 seriesColors={drawing.colors}
                 seriesParts={drawing.parts}

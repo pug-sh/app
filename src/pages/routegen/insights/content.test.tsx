@@ -18,7 +18,9 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { inZone } from '@/test/timezone'
 import type { ChartPoint } from './charts/types'
+import type { ViewMode } from './constants'
 import { InsightsContent } from './content'
+import type { Trend } from './trend'
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
@@ -221,7 +223,7 @@ describe('InsightsContent compare-vs-prior', () => {
 })
 
 describe('InsightsContent analysis', () => {
-  const analysis = { rolling: 24, runningTotal: false, percentStack: false, goals: [] }
+  const analysis = { rolling: 24, runningTotal: false, percentStack: false, trendLine: false, goals: [] }
 
   it('names what each point holds, before the dashed line', () => {
     const alone = render(<InsightsContent {...base} chartData={LIVE} analysis={analysis} />)
@@ -267,6 +269,42 @@ describe('InsightsContent analysis', () => {
     )
     expect(pie.container.textContent).toBe('page_view100.0%6total6page_view')
   })
+})
+
+describe('InsightsContent trends', () => {
+  const trend: Trend = { from: at(0), to: at(2), start: 1, end: 3, clear: true, growth: 0.05 }
+  const draw = (count: number, viewMode: ViewMode = 'line') => {
+    const each = <T,>(value: T) => Array.from({ length: count }, () => value)
+    const rows = LIVE.map(point => ({ ...point, values: each(point.values[0]) }))
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        hideLegend={false}
+        viewMode={viewMode}
+        granularity={Granularity.DAY}
+        breakdowns={count > 1 ? ['$os'] : []}
+        chartData={rows}
+        points={rows}
+        seriesNames={each('page_view')}
+        seriesColors={each(COLORS[0])}
+        seriesAggregations={each(AggregationType.TOTAL)}
+        trends={each(trend)}
+      />,
+    )
+    return {
+      lines: container.querySelectorAll('.trend-lines line:not(.trend-halo)').length,
+      figures: container.textContent?.match(/\+5% a week/g)?.length,
+    }
+  }
+
+  it.each(['line', 'area', 'bar-grouped'] as const)(
+    'draws up to five in a %s view, and only the figures of more',
+    view => {
+      expect(draw(1, view)).toEqual({ lines: 1, figures: 1 })
+      expect(draw(5, view)).toEqual({ lines: 5, figures: 5 })
+      expect(draw(6, view)).toEqual({ lines: 0, figures: 6 })
+    },
+  )
 })
 
 // A user-flow response can be non-empty and still have nothing drawable, because buildSankeyData

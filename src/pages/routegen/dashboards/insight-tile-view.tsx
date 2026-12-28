@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getIndexedColor, type SeriesColor } from '@/lib/event-colors'
-import { tileAnalysis } from '../insights/analysis'
+import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
@@ -37,6 +37,7 @@ import {
 import { mapSpecIncompleteReason } from '../insights/map'
 import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
+import { seriesTrends } from '../insights/trend'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -164,6 +165,13 @@ export const InsightTileView = ({
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
+  )
+  const trends = useMemo(
+    () =>
+      analysis.trendLine && VIEW_ANALYSIS[effectiveViewMode].trendLine
+        ? seriesTrends(drawing.tablePoints, granularity, timeZone, coveredRange)
+        : undefined,
+    [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
@@ -299,6 +307,7 @@ export const InsightTileView = ({
         chartData={chartData}
         points={drawing.points}
         analysis={analysis}
+        trends={trends}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
         seriesParts={drawing.parts}

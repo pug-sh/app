@@ -293,6 +293,14 @@ msgstr "{author} через {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, one {Не больше # разбивки} few {Не больше # разбивок} many {Не больше # разбивок} other {Не больше # разбивки}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change} в месяц"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change} в неделю"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, one {# клик} few {# клика} many {# кликов} other {# клика}}"
@@ -1857,6 +1865,10 @@ msgstr "Период может длиться не больше 400 дней."
 #: src/pages/routegen/insights/charts/note-ranges.ts
 msgid "A range lasts at least a minute."
 msgstr "Период должен длиться не меньше минуты."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "Нарастающий итог всегда растёт"
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -6477,6 +6489,18 @@ msgstr "Название, домены и SSO этой организации"
 msgid "Name, timezone and API keys for this project"
 msgstr "Название, часовой пояс и API-ключи этого проекта"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "Нужно 14 полных дней"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "Нужны 3 полных месяца"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "Нужны 4 полные недели"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "Нужно количество или сумма"
@@ -6690,6 +6714,10 @@ msgstr "Без категории"
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "No changes"
 msgstr "Нет изменений"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "нет явного тренда"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7328,6 +7356,10 @@ msgstr "Управлять SSO и доменами могут только ад�
 #: src/lib/error-reasons.ts
 msgid "Only an admin can do this."
 msgstr "Это может сделать только администратор."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "Только по дням, неделям или месяцам"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -10891,9 +10923,17 @@ msgstr "Трафик, помеченный при приёме как автом
 msgid "Trained on"
 msgstr "Для обучения"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "тренд"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "Динамика"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "Линия тренда"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."
