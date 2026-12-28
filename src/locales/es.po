@@ -293,6 +293,14 @@ msgstr "{author} vía {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {Hasta # desgloses}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change} por mes"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change} por semana"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "{change}, could be chance"
 msgstr "{change}, podría ser casualidad"
@@ -1907,6 +1915,10 @@ msgstr "Un período puede durar 400 días como máximo."
 msgid "A range lasts at least a minute."
 msgstr "Un período dura al menos un minuto."
 
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "El total acumulado siempre sube"
+
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
 msgstr "Una vista inicial creada automáticamente a partir de tus eventos"
@@ -2745,6 +2757,11 @@ msgstr "sin impuestos"
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Before that, it was {did} against {others}."
 msgstr "Antes de eso, era el {did} frente al {others}."
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the number that a range ends before"
+msgid "Below"
+msgstr "Menos de"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Best day in over a year"
@@ -4282,9 +4299,17 @@ msgstr "activar {name}"
 msgid "Do an event"
 msgstr "Activar un evento"
 
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with a formula"
+msgstr "No se puede combinar con una fórmula"
+
 #: src/pages/routegen/insights/controls.tsx
 msgid "Doesn't go with day ranges"
 msgstr "No se puede combinar con intervalos de días"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with Weekday and hour"
+msgstr "No se puede combinar con “Día de la semana y hora”"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -5319,6 +5344,11 @@ msgid "Fridays"
 msgstr "Viernes"
 
 #: src/pages/routegen/insights/csv-export.ts
+msgctxt "the first number of a range"
+msgid "From"
+msgstr "Desde"
+
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people came from in a user flow"
 msgid "From"
 msgstr "Origen"
@@ -5547,6 +5577,7 @@ msgid "Hostname"
 msgstr "Nombre de host"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Hour"
 msgstr "Hora"
 
@@ -5563,6 +5594,10 @@ msgstr "horas"
 msgid "Hours"
 msgstr "Horas"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Hours counted"
+msgstr "Horas contadas"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 #: src/pages/routegen/profiles/_cookieless.tsx
 msgid "How consent works"
@@ -5575,6 +5610,11 @@ msgstr "Cómo se agrupan los días, las semanas y los meses en los análisis y l
 #: src/pages/routegen/insights/constants.ts
 msgid "How far values usually are from the average"
 msgstr "Cuánto suelen alejarse los valores del promedio"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "How often"
+msgstr "Frecuencia"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
@@ -5698,7 +5738,7 @@ msgstr "input debe ser opaco"
 msgid "insight"
 msgstr "análisis"
 
-#: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/constants.ts
 msgid "Insight"
 msgstr "Análisis"
 
@@ -6646,6 +6686,18 @@ msgstr "Nombre, dominios y SSO de esta organización"
 msgid "Name, timezone and API keys for this project"
 msgstr "Nombre, zona horaria y claves de API de este proyecto"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "Necesita 14 días completos"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "Necesita 3 meses completos"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "Necesita 4 semanas completas"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "Necesita un recuento o una suma"
@@ -6685,12 +6737,17 @@ msgstr "Necesita que no haya desglose"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "Necesita un solo evento y ningún desglose"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Necesita una sola fórmula, todos los eventos ocultos y ningún desglose"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Needs total events or unique users"
+msgstr "Necesita total de eventos o usuarios únicos"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "Needs totals or sums"
@@ -6865,6 +6922,10 @@ msgstr "Sin categoría"
 msgid "No changes"
 msgstr "Sin cambios"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "sin tendencia clara"
+
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
 msgstr "No hay países"
@@ -6987,6 +7048,10 @@ msgstr "Aún no hay eventos de este perfil."
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "No full hour in this time range"
 msgstr "No hay ninguna hora completa en este período"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No full hour in this time range yet"
+msgstr "Aún no hay ninguna hora completa en este período"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7510,6 +7575,10 @@ msgstr "Solo los administradores pueden gestionar el SSO y los dominios."
 #: src/lib/error-reasons.ts
 msgid "Only an admin can do this."
 msgstr "Solo un administrador puede hacer esto."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "Solo por día, semana o mes"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -9064,6 +9133,10 @@ msgstr "Ver eventos"
 msgid "See goal"
 msgstr "Ver objetivo"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "See how many times people do an event"
+msgstr "Descubre cuántas veces activa un evento cada persona"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "Ver notas"
@@ -9081,6 +9154,10 @@ msgstr "Ver su tráfico en Resumen"
 #: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "Descubre de qué lugares del mundo viene tu tráfico"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See which hours of the week are busy"
+msgstr "Descubre en qué horas de la semana hay más actividad"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -10944,6 +11021,11 @@ msgid "Title hidden"
 msgstr "Título oculto"
 
 #: src/pages/routegen/insights/csv-export.ts
+msgctxt "the last number of a range"
+msgid "To"
+msgstr "Hasta"
+
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people went in a user flow"
 msgid "To"
 msgstr "Destino"
@@ -11089,6 +11171,10 @@ msgstr "Total"
 msgid "Total events"
 msgstr "Total de eventos"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Total events per hour"
+msgstr "Total de eventos por hora"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Total events: {amount}"
 msgstr "Total de eventos: {amount}"
@@ -11161,9 +11247,17 @@ msgstr "El tráfico marcado como automatizado al recibirse está oculto"
 msgid "Trained on"
 msgstr "Para entrenar"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "tendencia"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "Tendencia"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "Línea de tendencia"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."
@@ -11334,6 +11428,10 @@ msgstr "usuarios únicos por ubicación"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "unique users by install campaign · first deep link, not this window"
 msgstr "usuarios únicos por campaña de instalación · del primer enlace profundo, no de este período"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Unique users per hour"
+msgstr "Usuarios únicos por hora"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Unique users: {label}"
@@ -11931,10 +12029,13 @@ msgid "Week"
 msgstr "Semana"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Weekday"
 msgstr "Día de la semana"
 
+#: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/constants.ts
 msgid "Weekday and hour"
 msgstr "Día de la semana y hora"
 

@@ -25,7 +25,7 @@ import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
-import { alignRangeStart, autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
+import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
@@ -38,10 +38,11 @@ import { hasValues } from '@/pages/routegen/insights/retention-totals'
 import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
+import { boardRangeStart } from '@/pages/routegen/insights/weekday-hour-view'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
 
 // What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
 // the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
@@ -65,6 +66,8 @@ export const insightsSearchFromSpec = (
   const { eventEntries, topK, map, includeBots, ...state } = pageState(spec)
   const search = filterQuerySearch(new URL(window.location.origin), {
     ...state,
+    // A trend in the form, but the address says what is drawn.
+    insightType: spec.insightType === WEEKDAY_HOUR ? WEEKDAY_HOUR : state.insightType,
     eventFilters: eventEntries,
     topK: state.insightType === TOP_K ? topK : undefined,
     map: state.insightType === MAP ? map : undefined,
@@ -107,7 +110,7 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
     const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
     return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
   }
-  return [TRENDS, FUNNEL].includes(spec.insightType) && eventKinds(spec).length > 0
+  return [TRENDS, FUNNEL, HOW_OFTEN, WEEKDAY_HOUR].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.
@@ -292,11 +295,13 @@ export const tileLinks = (
   { range, granularity, timeZone }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string },
   pageSpec = spec,
 ): TileLinks => {
-  const fromFirstBucket = { from: alignRangeStart(range, granularity, timeZone), to: range.to }
+  const asked = { from: boardRangeStart(spec.insightType, range, granularity, timeZone), to: range.to }
+  // The insights page starts a chart on a whole bucket too, but these two have none there.
+  const hasNoBuckets = spec.insightType === HOW_OFTEN || spec.insightType === WEEKDAY_HOUR
   return {
-    insights: chartHref(spec, range, granularity),
-    events: eventsLink(pageSpec, fromFirstBucket),
-    people: peopleLink(pageSpec, fromFirstBucket),
+    insights: chartHref(spec, hasNoBuckets ? asked : range, granularity),
+    events: eventsLink(pageSpec, asked),
+    people: peopleLink(pageSpec, asked),
   }
 }
 

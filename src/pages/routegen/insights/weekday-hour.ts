@@ -25,8 +25,8 @@ export type HourSquare = {
 }
 
 // January 1, 2024, was a Monday.
-const weekdayName = (weekday: number, weekdayStyle: 'long' | 'short') =>
-  dateFormat({ weekday: weekdayStyle, timeZone: 'UTC' }).format(Date.UTC(2024, 0, weekday))
+export const weekdayName = (weekday: number, style: 'long' | 'short') =>
+  dateFormat({ weekday: style, timeZone: 'UTC' }).format(Date.UTC(2024, 0, weekday))
 
 const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`
 

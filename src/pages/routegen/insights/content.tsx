@@ -6,11 +6,13 @@ import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
+  type HowOftenResult,
   type InsightQuerySpec,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
+  type WeekdayHourResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
@@ -33,6 +35,7 @@ import {
   FunnelBreakdownView,
   FunnelChart,
   type FunnelSeriesData,
+  HowOftenChart,
   LineChart,
   PieChart,
   RetentionCohort,
@@ -41,6 +44,7 @@ import {
   SankeyChart,
   SummaryStats,
   TopKList,
+  WeekdayHourGrid,
 } from './charts'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
@@ -49,6 +53,7 @@ import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
+import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -119,11 +124,16 @@ export const InsightsContent = memo(function InsightsContent({
   isRetention,
   isTrends,
   isUserFlow,
+  isHowOften = false,
+  howOften,
+  isWeekdayHour = false,
+  weekdayHour,
   hasIncompleteNumericAggregation,
   chartData,
   tableData,
   points,
   analysis,
+  trends,
   seriesNames,
   seriesColors,
   seriesParts,
@@ -185,6 +195,10 @@ export const InsightsContent = memo(function InsightsContent({
   isRetention: boolean
   isTrends: boolean
   isUserFlow: boolean
+  isHowOften?: boolean
+  howOften?: HowOftenResult
+  isWeekdayHour?: boolean
+  weekdayHour?: WeekdayHourResult
   hasIncompleteNumericAggregation: boolean
   chartData: ChartPoint[]
   tableData?: ChartPoint[]
@@ -192,6 +206,8 @@ export const InsightsContent = memo(function InsightsContent({
   points: ChartPoint[]
   // The averages and running totals are in chartData already.
   analysis?: Analysis
+  // Set where the view draws trend lines and they are on.
+  trends?: Trends
   seriesNames: string[]
   seriesColors: SeriesColor[]
   // What each series of a trends chart counts, for the links to it.
@@ -216,7 +232,8 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
   retentionResult?: RetentionResult
-  // What the answer was asked with: whether it has values by position, and the words of their table.
+  // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
+  // one event is about.
   resultSpec?: InsightQuerySpec
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
@@ -441,6 +458,8 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
+
   const renderChart = () => {
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
@@ -455,6 +474,7 @@ export const InsightsContent = memo(function InsightsContent({
           timeZone={timeZone}
           comparison={drawableComparison}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -472,6 +492,7 @@ export const InsightsContent = memo(function InsightsContent({
           band={drawableBand}
           takesBand={!!onBandDrawn}
           goals={analysis?.goals}
+          trends={trendLines}
           className={chartClassName}
         />
       )
@@ -513,6 +534,7 @@ export const InsightsContent = memo(function InsightsContent({
         percentStack={analysis?.percentStack}
         valueFormat={valueFormat}
         goals={analysis?.goals}
+        trends={trendLines}
         className={chartClassName}
       />
     )
@@ -678,6 +700,21 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const renderHowOften = () => {
+    if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
+    if (!howOften || !resultSpec) return renderLoadingEmptyState()
+    if (howOften.ranges.length === 0) return renderNoEvents()
+    return <HowOftenChart result={howOften} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
+  }
+
+  const renderWeekdayHour = () => {
+    if (!weekdayHour || !resultSpec) return renderLoadingEmptyState()
+    const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
+    if (over.length === 0) return stale ? renderPending() : renderReason(t`No full hour in this time range yet`)
+    if (over.every(({ value }) => value === 0)) return renderNoEvents()
+    return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
+  }
+
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
   if (limitReason) {
@@ -717,6 +754,8 @@ export const InsightsContent = memo(function InsightsContent({
   if (isMap) return renderMapContent()
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
+  if (isHowOften) return renderHowOften()
+  if (isWeekdayHour) return renderWeekdayHour()
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
   if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
@@ -739,6 +778,7 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         comparedTo={drawsLines ? comparisonLabel : undefined}
         change={drawableComparison?.change}
+        trends={trends}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

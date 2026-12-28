@@ -5,31 +5,37 @@ import { Trans } from '@lingui/react/macro'
 import { SmilePlusIcon } from 'lucide-react'
 import {
   type DashboardTile,
-  type DashboardTileViewMode,
+  DashboardTileViewMode,
+  InsightTileContentSchema,
   type TileHeader,
   TileHeaderSchema,
   type VisualizationOptions,
   VisualizationOptions_LegendPosition,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EmojiPopover } from '@/components/emoji-picker/emoji-button'
 import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Checkbox } from '@/components/ui/checkbox'
 import { i18n } from '@/lib/language'
 import { AnalysisControls } from '../../insights/analysis-controls'
+import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
 import { ACCENT_TOKENS, type AccentToken, accentStripClass } from '../accent-palette'
 import { tilePosition } from '../draft-state'
 import { storedPositionToDisplay } from '../grid-layout'
+import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { TILE_ICON_PALETTE, tileIcon } from '../tile-icons'
 import {
   DEFAULT_DASHBOARD_TILE_VIEW_MODE,
   dashboardTileViewModes,
   dashboardTileViewModeToViewMode,
+  drawnViewMode,
+  howOftenTileViewModes,
   mapTileViewModes,
   resolveDashboardLegendPosition,
   userFlowTileViewModes,
+  weekdayHourTileViewMode,
 } from '../tile-settings'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
@@ -62,6 +68,14 @@ const ACCENT_LABELS: Record<AccentToken, MessageDescriptor> = {
   amber: msg`Set accent amber`,
   purple: msg`Set accent purple`,
   gray: msg`Set accent gray`,
+}
+
+const tileViews = (spec: InsightQuerySpec | undefined): { label: string; value: DashboardTileViewMode }[] => {
+  if (spec?.insightType === InsightType.USER_FLOW) return [...userFlowTileViewModes()]
+  if (spec?.insightType === InsightType.MAP) return [...mapTileViewModes()]
+  if (spec?.insightType === InsightType.HOW_OFTEN) return [...howOftenTileViewModes()]
+  // The server has no hours of a week for sessions.
+  return [...dashboardTileViewModes(), ...(spec?.session ? [] : [weekdayHourTileViewMode()])]
 }
 
 export const WidthSection = ({ tile, onWidth }: { tile: DashboardTile; onWidth: (w: number) => void }) => {
@@ -107,17 +121,30 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
 
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const insightType = spec?.insightType
-  let viewModeOptions: readonly { label: string; value: DashboardTileViewMode }[] = dashboardTileViewModes()
-  if (insightType === InsightType.USER_FLOW) viewModeOptions = userFlowTileViewModes()
-  if (insightType === InsightType.MAP) viewModeOptions = mapTileViewModes()
+  const viewModeOptions = tileViews(spec)
   // viewMode and insightType are independent fields on one persisted message, so a tile saved by
   // an older build (or written straight to the API) can hold a combination this list has no entry
   // for. OptionChip falls back to String(value) on a miss, which puts a bare enum number ("view
   // 7") on screen. Show what the tile actually renders as instead; the Data tab reconciles the
   // stored value the next time any editor state changes.
-  const viewModeValue = viewModeOptions.some(option => option.value === tile.viewMode)
-    ? tile.viewMode
-    : (viewModeOptions[0]?.value ?? DEFAULT_DASHBOARD_TILE_VIEW_MODE)
+  const drawnView = drawnViewMode(insightType, tile.viewMode)
+  const viewModeValue =
+    viewModeOptions.find(({ value }) => value === drawnView)?.value ??
+    viewModeOptions[0]?.value ??
+    DEFAULT_DASHBOARD_TILE_VIEW_MODE
+  // The hours of a week ask another query than the views beside them. It goes with the view, so that one step back
+  // undoes both.
+  const setView = (viewMode: DashboardTileViewMode) => {
+    const isWeekdayHour = viewMode === DashboardTileViewMode.WEEKDAY_HOUR
+    if (!isWeekdayHour && insightType !== InsightType.WEEKDAY_HOUR) return onPatch({ viewMode })
+    const { eventEntries: entries, ...defaults } = getInsightEditorDefaults(tile)
+    const asked = buildInsightSpec({
+      ...defaults,
+      entries,
+      insightType: isWeekdayHour ? InsightType.WEEKDAY_HOUR : InsightType.TRENDS,
+    })
+    onPatch({ viewMode, content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
+  }
   const { showViewMode, showKpiOptions, showLegendOption, showPieLabelOption, showAnalysis } =
     tileOptionApplicability(tile)
   const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
@@ -133,7 +160,10 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               label={t`view`}
               options={viewModeOptions}
               value={viewModeValue}
-              onChange={next => onPatch({ viewMode: next })}
+              onChange={setView}
+              isOptionDisabled={view =>
+                view === DashboardTileViewMode.WEEKDAY_HOUR && spec ? weekdayHourBlockedReason(spec) : null
+              }
             />
           ) : null}
           {legendShown ? (

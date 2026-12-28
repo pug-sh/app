@@ -3,6 +3,7 @@ import {
   AggregationType,
   type FunnelSeries,
   Granularity,
+  type HowOftenResult,
   type InsightQuerySpec,
   type MapQuery,
   RetentionMeasure,
@@ -10,6 +11,7 @@ import {
   type TopKQuery,
   TopKQuery_Dimension,
   type TopKRow,
+  type WeekdayHourResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { CountryActivity } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -21,10 +23,12 @@ import { cohortShares, countColumns, retentionBuckets } from './charts/retention
 import type { ChartPoint } from './charts/types'
 import { aggregations } from './constants'
 import { othersLabel, stepRates } from './helpers'
+import { howOften } from './how-often'
 import { rangeName } from './retention-days'
 import { hasValues, rowHead, totalsMeasure } from './retention-totals'
 import { topKShareInfo, topKValueLabel } from './top-k'
 import type { SankeyChartData } from './user-flow'
+import { weekdayHour, weekdayName } from './weekday-hour'
 
 type Cell = string | number | undefined
 
@@ -164,6 +168,38 @@ export const userFlowCsv = ({ nodes, links }: SankeyChartData) => {
         (a, b) => step(a.source) - step(b.source),
       )) {
         yield [step(source), sourceName, step(target), targetName, value]
+      }
+    })(),
+  )
+}
+
+export const howOftenCsv = (result: HowOftenResult, { events: [counted] }: InsightQuerySpec) => {
+  const summed = counted?.aggregation === AggregationType.SUM
+  const { bars } = howOften(result, { summed })
+  return csv(
+    (function* () {
+      yield [
+        t({ context: 'the first number of a range', message: 'From' }),
+        // A range of times holds its last number. One of sums ends before it.
+        summed
+          ? t({ context: 'the number that a range ends before', message: 'Below' })
+          : t({ context: 'the last number of a range', message: 'To' }),
+        t({ context: 'how many', message: 'People' }),
+        t`Share (%)`,
+      ]
+      for (const { from, to, people, share } of bars) yield [from, to, people, share]
+    })(),
+  )
+}
+
+export const weekdayHourCsv = (result: WeekdayHourResult, { events: [counted] }: InsightQuerySpec) => {
+  const ofPeople = counted?.aggregation === AggregationType.UNIQUE_USERS
+  const { rows } = weekdayHour(result)
+  return csv(
+    (function* () {
+      yield [t`Weekday`, t`Hour`, ofPeople ? t`Unique users per hour` : t`Total events per hour`, t`Hours counted`]
+      for (const { weekday, hour, value, hours } of rows.flatMap(({ squares }) => squares)) {
+        yield [weekdayName(weekday, 'long'), hour, value, hours]
       }
     })(),
   )

@@ -3,8 +3,10 @@ import type { RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashbo
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { reasonMessage } from '@/lib/error-reasons'
+import { alignRangeStart } from '@/lib/granularity'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
 import { boardBlockedReason } from '../insights/retention-days'
+import { weekdayHourRangeReason } from '../insights/weekday-hour-view'
 import { TileAnswerAge } from './answer-age'
 import { InsightTileView } from './insight-tile-view'
 import type { AnswerAge } from './stored-answers'
@@ -43,7 +45,8 @@ export const SharedTileBody = ({
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
   const failure = outcome.case === 'errorMessage' ? outcome.value : null
-  const covered = timeRange ?? savedRange
+  // The range that was asked for, the same for every tile. A picked one starts on a whole bucket.
+  const asked = timeRange ? { from: alignRangeStart(timeRange, granularity, timeZone), to: timeRange.to } : savedRange
 
   return (
     <TileShell tile={tile} flag={age ? <TileAnswerAge age={age} /> : null}>
@@ -53,11 +56,15 @@ export const SharedTileBody = ({
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
         error={failure && (reasonMessage(ErrorReason[renderedTile.errorReason]) ?? failure)}
         // The server's own words name what it was asked, not what to change.
-        limitReason={failure ? boardBlockedReason(spec, granularity) : undefined}
+        limitReason={
+          failure
+            ? (boardBlockedReason(spec, granularity) ?? weekdayHourRangeReason(spec?.insightType, asked))
+            : undefined
+        }
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}
-        coveredRange={covered && answeredRange(covered, computedAt)}
+        coveredRange={asked && answeredRange(asked, computedAt)}
         compact
       />
     </TileShell>

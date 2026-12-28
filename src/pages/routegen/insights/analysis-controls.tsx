@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 import {
   analysisLabel,
   type Goal,
@@ -29,6 +30,7 @@ import {
 import { Choice } from './choice'
 import type { ViewMode } from './constants'
 import { sessionFormat } from './sessions'
+import { trendBlockedReason, trendNeeds } from './trend'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
@@ -38,15 +40,20 @@ type AnalysisProps = {
   viz: VisualizationOptions | undefined
   view: ViewMode
   granularity: Granularity
+  // How many whole buckets the chart has, where that is known: a trend line needs a few.
+  buckets?: number
   spec: InsightQuerySpec | undefined
   onChange: (next: Partial<VisualizationOptions>) => void
 }
 
-export function AnalysisControls({ viz, view, granularity, spec, onChange }: AnalysisProps) {
+export function AnalysisControls({ viz, view, granularity, buckets, spec, onChange }: AnalysisProps) {
   const id = useId()
-  const { rolling, runningTotal, percentStack, goals } = tileAnalysis(viz, spec)
+  const { rolling, runningTotal, percentStack, trendLine, goals } = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
   const shares = takes.percentStack && percentStack
+  const trendBlocked = trendBlockedReason({ granularity, runningTotal, buckets })
+  // A dashboard's editor can't tell how many days the tile will have, so it says what they have to be.
+  const trendHint = trendBlocked ?? (trendLine && buckets === undefined ? trendNeeds(granularity) : null)
   const add = useRef<HTMLButtonElement>(null)
   const remove = (index: number) => {
     onChange({ goalLines: goals.filter((_, i) => i !== index) })
@@ -88,6 +95,26 @@ export function AnalysisControls({ viz, view, granularity, spec, onChange }: Ana
           <label htmlFor={`${id}-percent`}>
             <Trans>Percent stack</Trans>
           </label>
+        </div>
+      ) : null}
+
+      {takes.trendLine ? (
+        <div className="flex items-center gap-2 text-xs">
+          <Checkbox
+            id={`${id}-trend`}
+            aria-describedby={trendHint ? `${id}-trend-hint` : undefined}
+            disabled={trendBlocked !== null}
+            checked={trendLine && !trendBlocked}
+            onCheckedChange={checked => onChange({ trendLine: checked === true })}
+          />
+          <label htmlFor={`${id}-trend`} className={cn('shrink-0', trendBlocked && 'text-muted-foreground')}>
+            <Trans>Trend line</Trans>
+          </label>
+          {trendHint ? (
+            <span id={`${id}-trend-hint`} className="text-muted-foreground">
+              {trendHint}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -173,12 +200,14 @@ function GoalRow({
 
 // The Insights page's toolbar has no column for the controls, so there they open from a chip.
 export function AnalysisMenu(props: AnalysisProps) {
-  const { viz, view, granularity, spec } = props
+  const { viz, view, granularity, buckets, spec } = props
   const analysis = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
+  const drawsTrend = takes.trendLine && analysis.trendLine && !trendBlockedReason({ ...analysis, granularity, buckets })
   const on = [
     analysisLabel(analysis, granularity),
     takes.percentStack && analysis.percentStack && t`Percent stack`,
+    drawsTrend && t`Trend line`,
     takes.goals && analysis.goals.length > 0 && t`Target lines`,
   ].filter(Boolean)
 

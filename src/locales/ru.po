@@ -293,6 +293,14 @@ msgstr "{author} через {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, one {Не больше # разбивки} few {Не больше # разбивок} many {Не больше # разбивок} other {Не больше # разбивки}}"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a month"
+msgstr "{change} в месяц"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "{change} a week"
+msgstr "{change} в неделю"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "{change}, could be chance"
 msgstr "{change}, возможно, случайность"
@@ -1907,6 +1915,10 @@ msgstr "Период может длиться не больше 400 дней."
 msgid "A range lasts at least a minute."
 msgstr "Период должен длиться не меньше минуты."
 
+#: src/pages/routegen/insights/trend.ts
+msgid "A running total always rises"
+msgstr "Нарастающий итог всегда растёт"
+
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
 msgstr "Готовый обзор, собранный из ваших событий"
@@ -2745,6 +2757,11 @@ msgstr "без налогов"
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Before that, it was {did} against {others}."
 msgstr "До этого было {did} против {others}."
+
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "the number that a range ends before"
+msgid "Below"
+msgstr "Меньше"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Best day in over a year"
@@ -4282,9 +4299,17 @@ msgstr "доходят до события {name}"
 msgid "Do an event"
 msgstr "Доходят до события"
 
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with a formula"
+msgstr "Не сочетается с формулой"
+
 #: src/pages/routegen/insights/controls.tsx
 msgid "Doesn't go with day ranges"
 msgstr "Не сочетается с интервалами дней"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Doesn't go with Weekday and hour"
+msgstr "Не сочетается с видом «День недели и час»"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -5319,6 +5344,11 @@ msgid "Fridays"
 msgstr "Пятницы"
 
 #: src/pages/routegen/insights/csv-export.ts
+msgctxt "the first number of a range"
+msgid "From"
+msgstr "От"
+
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people came from in a user flow"
 msgid "From"
 msgstr "Откуда"
@@ -5547,6 +5577,7 @@ msgid "Hostname"
 msgstr "Имя хоста"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Hour"
 msgstr "Час"
 
@@ -5563,6 +5594,10 @@ msgstr "ч"
 msgid "Hours"
 msgstr "Часы"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Hours counted"
+msgstr "Учтено часов"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 #: src/pages/routegen/profiles/_cookieless.tsx
 msgid "How consent works"
@@ -5575,6 +5610,11 @@ msgstr "По нему считаются дни, недели и месяцы в
 #: src/pages/routegen/insights/constants.ts
 msgid "How far values usually are from the average"
 msgstr "Насколько значения обычно отличаются от среднего"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "How often"
+msgstr "Как часто"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
@@ -5698,7 +5738,7 @@ msgstr "input должен быть непрозрачным"
 msgid "insight"
 msgstr "отчёт"
 
-#: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/constants.ts
 msgid "Insight"
 msgstr "Отчёт"
 
@@ -6646,6 +6686,18 @@ msgstr "Название, домены и SSO этой организации"
 msgid "Name, timezone and API keys for this project"
 msgstr "Название, часовой пояс и API-ключи этого проекта"
 
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 14 whole days"
+msgstr "Нужно 14 полных дней"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 3 whole months"
+msgstr "Нужны 3 полных месяца"
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Needs 4 whole weeks"
+msgstr "Нужны 4 полные недели"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
 msgstr "Нужно количество или сумма"
@@ -6685,12 +6737,17 @@ msgstr "Работает только без разбивки"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "Нужно одно событие без разбивки"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Нужна одна формула без разбивки, все события должны быть скрыты"
+
+#: src/pages/routegen/insights/weekday-hour-view.ts
+msgid "Needs total events or unique users"
+msgstr "Нужен показатель «Всего событий» или «Уникальные пользователи»"
 
 #: src/pages/routegen/insights/analysis.ts
 msgid "Needs totals or sums"
@@ -6865,6 +6922,10 @@ msgstr "Без категории"
 msgid "No changes"
 msgstr "Нет изменений"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "no clear trend"
+msgstr "нет явного тренда"
+
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
 msgstr "Нет стран"
@@ -6987,6 +7048,10 @@ msgstr "У этого профиля пока нет событий."
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "No full hour in this time range"
 msgstr "За этот период нет полного часа"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No full hour in this time range yet"
+msgstr "За этот период ещё нет полного часа"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7510,6 +7575,10 @@ msgstr "Управлять SSO и доменами могут только ад�
 #: src/lib/error-reasons.ts
 msgid "Only an admin can do this."
 msgstr "Это может сделать только администратор."
+
+#: src/pages/routegen/insights/trend.ts
+msgid "Only by day, week or month"
+msgstr "Только по дням, неделям или месяцам"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -9064,6 +9133,10 @@ msgstr "Показать события"
 msgid "See goal"
 msgstr "Показать цель"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "See how many times people do an event"
+msgstr "Сколько раз событие происходит у каждого человека"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "Показать заметки"
@@ -9081,6 +9154,10 @@ msgstr "Посмотреть их трафик в Обзоре"
 #: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "Из каких стран приходит ваш трафик"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See which hours of the week are busy"
+msgstr "В какие часы недели активность выше"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -10944,6 +11021,11 @@ msgid "Title hidden"
 msgstr "Название скрыто"
 
 #: src/pages/routegen/insights/csv-export.ts
+msgctxt "the last number of a range"
+msgid "To"
+msgstr "До"
+
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "where people went in a user flow"
 msgid "To"
 msgstr "Куда"
@@ -11089,6 +11171,10 @@ msgstr "Итого"
 msgid "Total events"
 msgstr "Всего событий"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Total events per hour"
+msgstr "Всего событий в час"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Total events: {amount}"
 msgstr "Всего событий: {amount}"
@@ -11161,9 +11247,17 @@ msgstr "Трафик, помеченный при приёме как автом
 msgid "Trained on"
 msgstr "Для обучения"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "trend"
+msgstr "тренд"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Trend"
 msgstr "Динамика"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Trend line"
+msgstr "Линия тренда"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Trend line of unique users by day."
@@ -11334,6 +11428,10 @@ msgstr "уникальные пользователи по географии"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "unique users by install campaign · first deep link, not this window"
 msgstr "уникальные пользователи по кампании установки · по первой ссылке в приложение, а не за этот период"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Unique users per hour"
+msgstr "Уникальных пользователей в час"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Unique users: {label}"
@@ -11931,10 +12029,13 @@ msgid "Week"
 msgstr "Неделя"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgid "Weekday"
 msgstr "День недели"
 
+#: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/constants.ts
 msgid "Weekday and hour"
 msgstr "День недели и час"
 

@@ -8,7 +8,6 @@ import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_sc
 import {
   ComparePeriod,
   type DashboardTile,
-  DashboardTileViewMode,
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -25,19 +24,25 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
 import { ColumnsMenu } from '../../insights/columns-menu'
-import { eventCapNotice, eventShapeCap, insightTypes, isIncompleteNumericAggregation } from '../../insights/constants'
+import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
-import { rowsFor, rowsMeasure } from '../../insights/event-rows'
+import { askedRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
 import { UserFlowControls } from '../../insights/user-flow-controls'
+import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
 import { compareBlockedReason } from '../compare-query'
-import { buildInsightSpec, getInsightEditorDefaults } from '../query'
-import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
+import {
+  askedFormulas,
+  buildInsightSpec,
+  getInsightEditorDefaults,
+  specHasIncompleteNumericAggregation,
+} from '../query'
+import { DEFAULT_DASHBOARD_TILE_VIEW_MODE, isPinnedViewMode, PINNED_VIEW_MODE } from '../tile-settings'
 import { InsightFields } from './insight-fields'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
@@ -58,16 +63,6 @@ const sectionLabel = (insightType: InsightType) => {
   if (insightType === InsightType.MAP) return t`Map`
   return t`Events`
 }
-
-// The view a tile is pinned to by its insight type: the type's only renderer, and one no other
-// insight type can draw. Keyed off the type so the two directions of the reconciliation below
-// (pin on switch-to, release on switch-away) cannot fall out of step.
-const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode>> = {
-  [InsightType.USER_FLOW]: DashboardTileViewMode.SANKEY,
-  [InsightType.MAP]: DashboardTileViewMode.MAP,
-}
-
-const PINNED_VIEW_MODES = new Set(Object.values(PINNED_VIEW_MODE))
 
 export const DataTab = (props: DataTabProps) => {
   // Remount on tile change so useEventFilters/useFilterState re-seed cleanly.
@@ -110,7 +105,21 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isTrends = insightType === InsightType.TRENDS
   const isRetention = insightType === InsightType.RETENTION
+  const isHowOften = insightType === InsightType.HOW_OFTEN
   const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
+
+  // The hours of a week are a view of a trend, which the Display column picks, and a type of their own in the query.
+  // A row that still waited for its event can bring a second one beside them, which makes the tile a line again.
+  const savedType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
+  const isWeekdayHour =
+    isTrends &&
+    savedType === InsightType.WEEKDAY_HOUR &&
+    !weekdayHourBlockedReason({
+      events: askedRows(insightType, eventFilters.entries),
+      breakdowns,
+      formulas: askedFormulas(insightType, eventFilters.entries, formulas.formulas),
+    })
+  const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
 
   // User flow narrows by its scope event, if it has one; every other insight type narrows by the
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
@@ -131,7 +140,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const spec = useMemo(
     () =>
       buildInsightSpec({
-        insightType,
+        insightType: askedType,
         entries: eventFilters.entries,
         formulas: formulas.formulas,
         propFilters: filterState.propFilters,
@@ -146,7 +155,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       }),
     [
       kept,
-      insightType,
+      askedType,
       eventFilters.entries,
       formulas.formulas,
       filterState.propFilters,
@@ -166,22 +175,27 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const [openedSpec] = useState(spec)
   const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
   const opening = useRef(true)
+  const typeBefore = useRef(savedType)
   useEffect(() => {
     const opened = opening.current
     opening.current = false
+    const typeChanged = typeBefore.current !== savedType
+    typeBefore.current = savedType
     if (tile.content.case !== 'insight') return
     if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
     edited.current = true
+    // The Display column went to the hours of a week or away from them, and wrote the query with the view.
+    const { spec: written } = tile.content.value
+    if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
     const patch: Partial<DashboardTile> = {
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
     }
-    // Both directions, or the tile strands: Sankey and Map are each the only view their insight
-    // type can take, and the only one no other insight type can render. Switching away used to
-    // leave viewMode on SANKEY.
-    const pinnedViewMode = PINNED_VIEW_MODE[insightType]
+    // Both directions, or the tile strands: a pinned view is the only one its insight type can
+    // take, and no other insight type can render it. Switching away used to leave viewMode on SANKEY.
+    const pinnedViewMode = PINNED_VIEW_MODE[askedType]
     if (pinnedViewMode !== undefined) {
       if (tile.viewMode !== pinnedViewMode) patch.viewMode = pinnedViewMode
-    } else if (PINNED_VIEW_MODES.has(tile.viewMode)) {
+    } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
     onPatch(patch, opened)
@@ -196,7 +210,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     // patch lands synchronously in the draft the `tile` prop derives from. What the
     // exclusion does mean is that the reconciliation is fire-and-forget: a viewMode changed from
     // outside this column is not corrected until some editor state here changes. Harmless only
-    // because the Display column offers a user-flow tile no view but Sankey.
+    // because the Display column offers a user-flow tile no view but Sankey, and changes the query itself
+    // with the view that asks another one.
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
 
@@ -224,15 +239,15 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
   )
   // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
-  // supports every one of them; retention has its own for its second event, sessions for their one row, and a funnel
-  // always uses total counts.
+  // supports every one of them; retention has its own for its second event, sessions and how often for their one row,
+  // and a funnel always uses total counts.
   // With a formula, the eye that hides the row.
   const renderRowExtra = useMemo(() => {
-    if (!isTrends && !isRetention && insightType !== InsightType.SESSION_STATS) return undefined
+    if (!isTrends && !isRetention && !isHowOften && insightType !== InsightType.SESSION_STATS) return undefined
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls
-          insightType={insightType}
+          insightType={askedType}
           entry={entry}
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
@@ -251,8 +266,10 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     )
   }, [
     insightType,
+    askedType,
     isTrends,
     isRetention,
+    isHowOften,
     hasFormulas,
     eventFilters.filtersAtom,
     eventFilters.setAggregation,
@@ -260,15 +277,6 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     eventFilters.setHidden,
     retention.optionsAtom,
   ])
-
-  const hasIncompleteNumericAggregation = useMemo(
-    () =>
-      insightType === InsightType.TRENDS &&
-      eventFilters.validEntries.some(entry =>
-        isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty),
-      ),
-    [insightType, eventFilters.validEntries],
-  )
 
   const cookielessMatters = cookielessAffectsQuery({
     insightType,
@@ -309,7 +317,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           </div>
         ) : null}
         <InsightFields
-          insightType={insightType}
+          insightType={askedType}
           schema={schema}
           schemaError={schemaError}
           globalSchema={globalSchema}
@@ -324,7 +332,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           formulas={formulas}
           retention={retention}
         />
-        {hasIncompleteNumericAggregation ? (
+        {specHasIncompleteNumericAggregation(spec) ? (
           <p className="mt-2 text-xs text-muted-foreground">
             <Trans>Select a property to run this aggregation.</Trans>
           </p>

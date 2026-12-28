@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { describe, expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { speak } from '@/test/speak'
 import type { PeriodChange } from '../period-change'
+import type { Trend } from '../trend'
 import type { ValueFormat } from '../value-format'
 import { SummaryStats } from './summary-stats'
 
@@ -130,7 +132,7 @@ it('gives a name beside a longer value a wider track', () => {
       />,
     )
     const legend = container.querySelector<HTMLElement>('.grid')
-    return [legend?.querySelector('.tabular-nums')?.textContent, legend?.style.getPropertyValue('--named-track')]
+    return [legend?.querySelector('.tabular-nums')?.textContent, legend?.style.getPropertyValue('--track')]
   }
   expect(named(49_712)).toEqual(['$49.7K', '8rem'])
   speak('ru')
@@ -277,4 +279,70 @@ describe('beside an earlier period', () => {
     speak('ru')
     expect(compared({ percent: -30.4 }).text).toContain('−30\u00a0%')
   })
+})
+
+const trend = (found: Partial<Trend>): Trend => ({
+  from: new Date(Date.UTC(2026, 0, 1)),
+  to: new Date(Date.UTC(2026, 0, 2)),
+  start: 1,
+  end: 3,
+  clear: true,
+  ...found,
+})
+const withTrends = (trends: (Trend | undefined)[], props: Partial<ComponentProps<typeof SummaryStats>> = {}) =>
+  render(
+    <SummaryStats
+      series={trends.map((_, si) => `series ${si}`)}
+      data={[1, 3].map((value, day) => ({
+        date: new Date(Date.UTC(2026, 0, day + 1)),
+        values: trends.map(() => value),
+      }))}
+      seriesColors={[]}
+      aggregations={trends.map(() => AggregationType.TOTAL)}
+      granularity={Granularity.DAY}
+      trends={trends}
+      compact
+      {...props}
+    />,
+  ).container
+
+it('puts the growth last of the small figures', () => {
+  expect(withTrends([trend({ growth: 0.0234 })]).textContent).toMatch(/avg2 · peak3 · trend\+2\.3% a week$/)
+  const monthly = withTrends([trend({ growth: -0.05 })], { granularity: Granularity.MONTH })
+  expect(monthly.textContent).toMatch(/ · trend−5% a month$/)
+})
+
+it('puts the growth before a change that is still to come, so it stays where it is', () => {
+  const line = (change?: PeriodChange) => {
+    const container = withTrends([trend({ growth: 0.0234 })], { comparedTo: 'vs prior 4w', change })
+    const last = [...container.querySelectorAll('p')].at(-1)
+    for (const held of last?.querySelectorAll('.invisible') ?? []) held.remove()
+    return last?.textContent
+  }
+  expect(line()).toBe('avg2 · peak3 · trend+2.3% a week')
+  expect(line({ percent: -30.4 })).toBe('avg2 · peak3 · trend+2.3% a week · vs prior 4w −30%')
+})
+
+it('says so where there is no clear trend, whatever its line grows', () => {
+  expect(withTrends([trend({ clear: false, growth: 0.0234 })]).textContent).toMatch(/peak3 · no clear trend$/)
+})
+
+it('leaves the growth out where a line has none, and where a series has no line', () => {
+  expect(withTrends([trend({ start: -1 })]).textContent).toMatch(/avg2 · peak3$/)
+  expect(withTrends([undefined]).textContent).toMatch(/avg2 · peak3$/)
+})
+
+it('puts the growth beside each name, in columns as wide as both where two of them fit', () => {
+  const trends = [trend({ growth: 0.1 }), trend({ clear: false }), undefined]
+  const named = withTrends(trends, { showSeriesNames: true })
+  expect(named.textContent).toBe('4series 0+10% a week4series 1no clear trend4series 2')
+
+  const track = (legend: Element, name: string) =>
+    Number.parseFloat(legend.querySelector<HTMLElement>('.grid')?.style.getPropertyValue(name) ?? '')
+  expect(track(named, '--growth-track') - track(named, '--track')).toBeGreaterThan(4)
+  expect(named.querySelector('.grid')?.className).toContain('--growth-track')
+  // In a narrower tile they are what they are without a growth.
+  const without = withTrends([undefined], { showSeriesNames: true })
+  expect(track(named, '--track')).toBe(track(without, '--track'))
+  expect(without.querySelector('.grid')?.className).not.toContain('--growth-track')
 })

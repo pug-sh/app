@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import type { PeriodChange } from '../period-change'
+import { growthText, type Trends } from '../trend'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
@@ -61,6 +62,7 @@ export const SummaryStats = ({
   ofSessions = false,
   comparedTo,
   change,
+  trends,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -80,6 +82,7 @@ export const SummaryStats = ({
   // not at all, and has its room either way, so the chart below never moves.
   comparedTo?: string
   change?: PeriodChange
+  trends?: Trends
 }) => {
   const compared = comparedTo && {
     label: comparedTo,
@@ -113,22 +116,35 @@ export const SummaryStats = ({
     if (collapses[si] === 'avg-count') return perBucket
     return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
   }
+  const growths = series.map((_, si): ChartFigures['growth'] => {
+    const trend = trends?.[si]
+    if (trend && !trend.clear) return { value: t`no clear trend` }
+    if (trend?.growth === undefined) return undefined
+    return { label: t`trend`, value: growthText(trend.growth, granularity ?? Granularity.DAY) }
+  })
+  const longest = (texts: (string | undefined)[]) => Math.max(0, ...texts.map(text => roomInCh(text ?? '')))
+  const growthRoom = longest(growths.map(growth => growth?.value))
+  let track = compact ? 9 : 12
   // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
-  const namedTrack = `${8 + Math.max(0, ...headlines.map(text => roomInCh(text ?? '') - 8)) / 2}rem`
+  if (compact && showSeriesNames) track = 8 + Math.max(0, longest(headlines) - 8) / 2
+  // As wide as a name with its growth.
+  const growthTrack = showSeriesNames ? track + 0.35 * growthRoom : track
   return (
     <div
-      style={{ '--named-track': namedTrack } as CSSProperties}
+      style={{ '--track': `${track}rem`, '--growth-track': `${growthTrack}rem` } as CSSProperties}
       className={cn(
         // Width-driven columns: tiles and the insights panel size independently of the
         // viewport, so fit as many fixed-width tracks as the container allows rather than
         // capping at a viewport breakpoint. min(100%, …) keeps a single track from
         // overflowing a very narrow tile.
         'grid',
-        compact && showSeriesNames
-          ? 'mb-0 grid-cols-[repeat(auto-fill,minmax(min(100%,var(--named-track)),1fr))] gap-x-4 gap-y-2'
-          : compact
-            ? 'mb-0 grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-4'
-            : 'mb-1 grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4',
+        // Columns stay wide enough for the growths while two of them fit. In a narrower tile they go back to what they
+        // were, and the growths go, since one column of names would take the chart's height.
+        growthRoom > 0
+          ? 'grid-cols-[repeat(auto-fit,minmax(clamp(min(100%,var(--track)),(100%_-_2*var(--growth-track)_-_1rem)*999,var(--growth-track)),1fr))]'
+          : 'grid-cols-[repeat(auto-fill,minmax(min(100%,var(--track)),1fr))]',
+        compact ? 'mb-0' : 'mb-1 gap-4',
+        compact && (showSeriesNames ? 'gap-x-4 gap-y-2' : 'gap-x-5 gap-y-4'),
       )}
     >
       {series.map((name, si) => {
@@ -142,6 +158,7 @@ export const SummaryStats = ({
 
         const collapse = collapses[si]
         const unit = unitOf(si)
+        const growth = growths[si]
 
         // Which two figures give the headline context isn't derivable from the collapse rule: an
         // averaged headline wants different neighbours depending on whether it averages counts of
@@ -170,7 +187,7 @@ export const SummaryStats = ({
 
         if (showSeriesNames) {
           return (
-            <div key={si} className="flex min-w-0 items-center gap-2">
+            <div key={si} className="@container flex min-w-0 items-center gap-2">
               <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
                 {headlines[si]}
@@ -181,6 +198,11 @@ export const SummaryStats = ({
               <span translate="no" className="truncate text-xs text-muted-foreground">
                 {name}
               </span>
+              {growth ? (
+                <span className="max-w-[calc((100cqw_-_var(--growth-track)_+_1px)*999)] shrink-0 overflow-hidden whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                  {growth.value}
+                </span>
+              ) : null}
             </div>
           )
         }
@@ -190,7 +212,7 @@ export const SummaryStats = ({
             key={si}
             compact={compact}
             dot={seriesColors[si]?.dot}
-            figures={{ headline: headlines[si] ?? '', unit, stats, change: compared || undefined }}
+            figures={{ headline: headlines[si] ?? '', unit, stats, growth, change: compared || undefined }}
             name={name}
             className={series.length === 1 ? 'col-span-full' : undefined}
           />

@@ -13,8 +13,10 @@ paths:
 
 ## Aggregation
 
-- It is per event row, never global. `Sum`, `Average`, `Min` and `Max` need an `aggregationProperty`, whose picker offers only numeric properties (`INTEGER` and `FLOAT` in the schema's `valueType`). Any other aggregation clears it.
+- It is per event row, never global. `MEASURES` (`constants.ts`) is the one list of them. One that reads a property needs an `aggregationProperty`, whose picker offers only numeric properties (`INTEGER` and `FLOAT` in the schema's `valueType`), except for different values, which takes any. Every other aggregation clears it. Rankings and maps don't take those that are `trendsOnly`.
+- **A percentile, an average without extremes, a most common value, different values, a standard deviation and an average of sessions have a number of their own over the whole range** (`rangeTotal`), never one made from the buckets: a median of medians is no median. An answer to one of the first five without it comes from a server too old to know the measure, which counted the events instead, so it isn't drawn (`lacksTotals`).
 - A funnel ignores it and counts totals, and so does a retention that says who came back. Summary stats follow it rather than always showing totals.
+- **In two charts the form's type isn't the query's.** Sessions is `SESSION_STATS` in the form and the address, and a trend with `session` in the query that a tile and a note keep, since a dashboard takes no `SESSION_STATS`. Weekday and hour is a view of Trends in every menu, and a type of its own in a query, an address and a tile (`askedType`). A tile's view and type change in one write, or an undo would stop between the two.
 
 ## Filters
 
@@ -27,7 +29,7 @@ paths:
 
 ## Limits and granularity
 
-- **Limits are read from the protos** (`lib/query-limits.ts`), so no code writes one's number. The funnel's 20 steps (`FUNNEL_MAX_STEPS`) are the one constant, since a CEL rule holds them.
+- **Limits are read from the protos** (`lib/query-limits.ts`), so no code writes one's number. The funnel's 20 steps (`FUNNEL_MAX_STEPS`) and a user flow's 10 moves (`FLOW_MAX_HOPS`) are the two constants, since CEL rules hold them.
 - **The server caps the time range for each granularity**, and `lib/granularity.ts` mirrors its caps: keep the two in sync. Every page with both pickers uses these helpers, never a ladder of its own:
   - `granularityDisabledReason` as the chip's `isOptionDisabled`.
   - `clampRange`, then `clampGranularity`, when the range changes.
@@ -49,14 +51,21 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 
 ## Analysis options
 
-Rolling average, running total, percent stack and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack, trend line (`trend.ts`) and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
-- `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie add up `points`, or a total would add averages together.
+- `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie take a row's total where the server sent one, and otherwise add up `points`, or a total would add averages together.
 - A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
+- **A trend line goes through the buckets' own values (`tablePoints`), never through an average**, which smooths away the ups and downs that tell a trend from chance. Where they hide it, the line is still drawn and the figure says "no clear trend".
 - **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
 - A target is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a target as a share.
 - **A target line is a `GoalLine` in the code and the proto, and never a goal on screen.** A goal is something visitors do, such as signing up.
+
+## Real or chance
+
+- **A wrong "likely real" is worse than a missed one**, because people believe it. So whatever can't be told says "could be chance": few people, few days with a value, weeks that go the other way than the number.
+- **Periods are judged by whole weeks, never by days** (`real-or-chance.ts`). Days next to each other hang together, since a sale lifts several in a row, and a test that takes each for itself calls noise "real". So the word needs two whole weeks, and hours, weeks and months get none.
+- **Groups are judged against all the others together**, `$others` among them, and the more strictly the more there are. That holds only where each person is in one group, as in a funnel or a retention, which take the value of a person's first event.
 
 ## Retention
 

@@ -19,7 +19,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getIndexedColor, type SeriesColor } from '@/lib/event-colors'
-import { tileAnalysis } from '../insights/analysis'
+import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
@@ -30,6 +30,7 @@ import {
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
+  isUnknownCase,
   rangeTotal,
   seriesName,
   sortFunnelSteps,
@@ -40,6 +41,7 @@ import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
 import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
+import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
@@ -97,7 +99,7 @@ export const InsightTileView = ({
   granularity: Granularity
   error?: string | null
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn in place of any answer.
-  limitReason?: string
+  limitReason?: string | null
   // No answer yet to a query that has been sent.
   pending?: boolean
   onRetry?: () => void
@@ -171,6 +173,13 @@ export const InsightTileView = ({
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
+  )
+  const trends = useMemo(
+    () =>
+      analysis.trendLine && VIEW_ANALYSIS[effectiveViewMode].trendLine
+        ? seriesTrends(drawing.tablePoints, granularity, timeZone, coveredRange)
+        : undefined,
+    [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
@@ -311,9 +320,7 @@ export const InsightTileView = ({
         limitReason={limitReason}
         error={error ?? null}
         retry={onRetry ?? noop}
-        unknownResultCase={
-          !!result.case && !['trends', 'funnel', 'retention', 'topK', 'userFlow'].includes(result.case)
-        }
+        unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
           result.case === 'trends' || result.case === 'funnel' || result.case === 'retention'
@@ -327,6 +334,7 @@ export const InsightTileView = ({
         chartData={chartData}
         points={drawing.points}
         analysis={analysis}
+        trends={trends}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
         seriesParts={drawing.parts}
@@ -347,6 +355,10 @@ export const InsightTileView = ({
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlow={userFlow}
+        isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
+        howOften={result.case === 'howOften' ? result.value : undefined}
+        isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
+        weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}
         mapIncompleteReason={mapIncompleteReason}
         isTopK={isTopK}

@@ -21,7 +21,7 @@ import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
-import { insightTypes } from './constants'
+import { insightName } from './constants'
 import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
@@ -355,7 +355,7 @@ export const shareCardTitle = ({
   sessionMetric?: SessionMetric
 }) => {
   const measure = sessionMetric ? sessionMeasureName(sessionMetric) : undefined
-  const typeLabel = measure ?? insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
+  const typeLabel = measure ?? insightName(insightType)
   // Top-k's subject is its dimension, not the optional scope event.
   if (insightType === InsightType.TOP_K) {
     if (topK.dimension === TopKQuery_Dimension.USER) return t`Top users`
@@ -370,12 +370,18 @@ export const shareCardTitle = ({
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.TRENDS]: 'trends',
+  [InsightType.WEEKDAY_HOUR]: 'weekdayHour',
   [InsightType.SESSION_STATS]: 'trends',
   [InsightType.FUNNEL]: 'funnel',
   [InsightType.RETENTION]: 'retention',
+  [InsightType.HOW_OFTEN]: 'howOften',
   [InsightType.USER_FLOW]: 'userFlow',
   [InsightType.TOP_K]: 'topK',
 }
+
+// Whether an answer is of a kind that this app is too old to draw.
+export const isUnknownCase = (resultCase: string | undefined) =>
+  !!resultCase && !Object.values(RESULT_CASE_BY_TYPE).includes(resultCase)
 
 // The query hook holds the previous result across a requery, so a card captured then would carry a
 // title and date range describing data its image doesn't show. Matching the case to the type

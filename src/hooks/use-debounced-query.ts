@@ -9,8 +9,9 @@ import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
-// How a server too old to add a retention up refuses a sum in one. A newer server's words go on after these.
-const TOO_OLD = /only supported for trends and segmentation$/m
+// How a server too old for a chart refuses it: one that can't add a retention up, whose newer words go on after these,
+// and one that doesn't know the type, which it reads as none.
+const TOO_OLD = /only supported for trends and segmentation$|insight_type: value is required$/m
 
 const failureMessage = (err: unknown) => {
   if (err instanceof ConnectError) {

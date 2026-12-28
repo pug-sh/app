@@ -61,6 +61,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | retention | retención | |
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
+| How often | Frecuencia | the chart of how many times each person did an event |
+| Weekday and hour | Día de la semana y hora | the view of trends |
+| busiest, quietest | mayor actividad, menor actividad | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | volvieron | what retention measures by itself |
 | came back on or after, that day or later | volvieron en esa fecha o después, ese día o después | |
@@ -121,6 +124,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | analysis | cálculos | the chart options, since “análisis” is an insight |
 | rolling average | promedio móvil | |
 | running total | total acumulado | |
+| trend line, trend | línea de tendencia, tendencia | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
 | not seen, not counted | no detectado, no contado | |
 | to look at, to fix | por revisar, por corregir | |
@@ -239,6 +243,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | retenção | |
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
+| How often | Frequência | the chart of how many times each person did an event |
+| Weekday and hour | Dia da semana e hora | the view of trends |
+| busiest, quietest | maior movimento, menor movimento | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | ranking | |
 | came back | voltaram | what retention measures by itself |
 | came back on or after, that day or later | voltaram nessa data ou depois, nesse dia ou depois | |
@@ -296,6 +303,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | analysis | cálculos | the chart options, since “análise” is an insight |
 | rolling average | média móvel | |
 | running total | total acumulado | |
+| trend line, trend | linha de tendência, tendência | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
 | not seen, not counted | não detectado, não contado | |
 | to look at | a conferir | |
@@ -403,6 +411,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | удержание | |
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
+| How often | Как часто | the chart of how many times each person did an event |
+| Weekday and hour | День недели и час | the view of trends |
+| busiest, quietest | активнее всего, тише всего | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | рейтинг | |
 | came back | вернулись | what retention measures by itself |
 | came back on or after, that day or later | вернулись тогда или позже, в этот день или позже | |
@@ -443,6 +454,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | target line, target | целевая линия, целевое значение | never «цель», which is a goal |
 | rolling average | скользящее среднее | |
 | running total | нарастающий итог | |
+| trend line, trend | линия тренда, тренд | the straight line through a chart, and how fast it grows |
 | usual | обычно | |
 | goal | цель | what the team wants visitors to do |
 | idea | идея | what the team thinks brings people back or to a goal |
@@ -527,6 +539,9 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | retention | 留存 | |
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
+| How often | 频次 | the chart of how many times each person did an event |
+| Weekday and hour | 星期和小时 | the view of trends |
+| busiest, quietest | 高峰, 低谷 | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
 | ranking, Top K | 排行 | |
 | came back | 回访 | what retention measures by itself |
 | came back on or after, that day or later | 当期或之后回访，当天或之后回访 | |
@@ -586,6 +601,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | average per user | 人均次数 | the measure |
 | rolling average | 移动平均 | |
 | running total | 累计 | |
+| trend line, trend | 趋势线, 趋势 | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | 平常, 平常, 异常 | |
 | surge | 激增 | a note about one is 流量激增备注 |
 | next step | 下一步 | took one is 采取了下一步行动 |

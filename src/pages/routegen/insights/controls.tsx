@@ -21,10 +21,19 @@ import { isComposing } from '@/lib/composing'
 import { PERCENTILE_RANGE } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
 import { parseGoal, typedGoal } from './analysis'
-import { ADDED_UP, isPercentile, MEDIAN, PROPERTY_AGGREGATIONS, retentionMeasures, trendMeasures } from './constants'
+import {
+  ADDED_UP,
+  howOftenMeasures,
+  isPercentile,
+  MEDIAN,
+  PROPERTY_AGGREGATIONS,
+  retentionMeasures,
+  trendMeasures,
+} from './constants'
 import { measuredAs, rowMeasure } from './event-rows'
 import { formMeasure, type RetentionOptions } from './retention-options'
 import { sessionMeasures } from './sessions'
+import { measureBlockedReason } from './weekday-hour-view'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
@@ -38,11 +47,14 @@ const RowAggregationPicker = memo(
   ({
     entry,
     schema,
+    byWeekdayHour,
     setAggregation,
     setAggregationProperty,
   }: {
     entry: EventFilterEntry
     schema: GetFilterSchemaResponse | null
+    // Whether the trend is drawn by the hours of a week, which only counts can be.
+    byWeekdayHour: boolean
     setAggregation: SetAggregation
     setAggregationProperty: (id: EntryId, property: string) => void
   }) => {
@@ -68,7 +80,34 @@ const RowAggregationPicker = memo(
         options={measures.map(({ label, group, hint }, value) => ({ label, group, hint, value }))}
         value={chosen}
         onChange={choose}
+        isOptionDisabled={picked => (byWeekdayHour ? measureBlockedReason(measures[picked].aggregation) : null)}
       />
+    )
+  },
+)
+
+const HowOftenMeasurePicker = memo(
+  ({
+    entry,
+    schema,
+    setAggregation,
+    setAggregationProperty,
+  }: {
+    entry: EventFilterEntry
+    schema: GetFilterSchemaResponse | null
+    setAggregation: SetAggregation
+    setAggregationProperty: (id: EntryId, property: string) => void
+  }) => {
+    const { id, aggregationProperty } = entry
+    const measured = rowMeasure(InsightType.HOW_OFTEN, entry).aggregation
+    const choose = (picked: AggregationType) => {
+      // The same one again would put a trend's own measure of the property aside.
+      if (picked === measured) return
+      setAggregation(id, picked)
+      if (picked === AggregationType.SUM && !holdsNumbers(schema, aggregationProperty)) setAggregationProperty(id, '')
+    }
+    return (
+      <OptionChip label={t`measure`} icon={Ruler} options={howOftenMeasures()} value={measured} onChange={choose} />
     )
   },
 )
@@ -328,30 +367,32 @@ export const InsightsRowAggregationControls = ({
   const { id } = entry
   const { aggregation, percentile } = rowMeasure(insightType, entry)
   const isRetention = insightType === InsightType.RETENTION
+  const isHowOften = insightType === InsightType.HOW_OFTEN
   // The first event of a retention says when somebody starts, and the last what they did after. One alone says both.
   const isFirst = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows[0]?.id === id), [filtersAtom, id]))
   const isLast = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows.at(-1)?.id === id), [filtersAtom, id]))
   if (insightType === InsightType.SESSION_STATS) return <SessionMeasurePicker entryId={id} filtersAtom={filtersAtom} />
   if (isRetention && !isLast) return <RetentionStartPicker optionsAtom={optionsAtom} />
+  const measurePicker = () => {
+    if (isRetention) {
+      return (
+        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} optionsAtom={optionsAtom} schema={rowSchema} />
+      )
+    }
+    const row = { entry, schema: rowSchema, setAggregation, setAggregationProperty }
+    if (isHowOften) return <HowOftenMeasurePicker {...row} />
+    return <RowAggregationPicker {...row} byWeekdayHour={insightType === InsightType.WEEKDAY_HOUR} />
+  }
   return (
     <>
       {isRetention && isFirst ? <RetentionStartPicker optionsAtom={optionsAtom} /> : null}
-      {isRetention ? (
-        <RetentionMeasurePicker entryId={id} filtersAtom={filtersAtom} optionsAtom={optionsAtom} schema={rowSchema} />
-      ) : (
-        <RowAggregationPicker
-          entry={entry}
-          schema={rowSchema}
-          setAggregation={setAggregation}
-          setAggregationProperty={setAggregationProperty}
-        />
-      )}
+      {measurePicker()}
       {percentile !== undefined && percentile !== MEDIAN ? (
         <RowPercentilePicker entryId={id} percentile={percentile} setAggregation={setAggregation} />
       ) : null}
       {PROPERTY_AGGREGATIONS.has(aggregation) && (
         <RowAggregationPropertyPicker
-          label={isRetention ? t`sum of` : t`property`}
+          label={isRetention || isHowOften ? t`sum of` : t`property`}
           entryId={id}
           filtersAtom={filtersAtom}
           schema={rowSchema}
