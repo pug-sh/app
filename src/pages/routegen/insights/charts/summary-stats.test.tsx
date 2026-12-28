@@ -303,7 +303,7 @@ const withTrends = (trends: (Trend | undefined)[], props: Partial<ComponentProps
 it('puts the growth last of the small figures', () => {
   expect(withTrends([trend({ growth: 0.0234 })]).textContent).toMatch(/avg2 · peak3 · trend\+2\.3% a week$/)
   const monthly = withTrends([trend({ growth: -0.05 })], { granularity: Granularity.MONTH })
-  expect(monthly.textContent).toMatch(/ · trend-5% a month$/)
+  expect(monthly.textContent).toMatch(/ · trend−5% a month$/)
 })
 
 it('puts the growth before a change that is still to come, so it stays where it is', () => {

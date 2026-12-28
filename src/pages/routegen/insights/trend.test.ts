@@ -192,7 +192,7 @@ describe('trendBlockedReason', () => {
 
 it('prints a growth with its sign, and a slow one never as 0', () => {
   expect(growthText(0.0234, DAY)).toBe('+2.3% a week')
-  expect(growthText(-0.0234, WEEK)).toBe('-2.3% a week')
+  expect(growthText(-0.0234, WEEK)).toBe('−2.3% a week')
   expect(growthText(0.124, MONTH)).toBe('+12% a month')
   expect(growthText(0.000412, DAY)).toBe('+0.041% a week')
   expect(growthText(1.234, DAY)).toBe('+123% a week')

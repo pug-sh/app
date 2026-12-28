@@ -65,7 +65,10 @@ export const formatGrowth = (growth: number) =>
     maximumSignificantDigits: 2,
     roundingPriority: 'morePrecision',
     useGrouping: false,
-  }).format(growth)
+  })
+    .format(growth)
+    // Intl writes a hyphen, and the change since the earlier period, which can follow in the same line, a minus.
+    .replace('-', '−')
 
 /** Writes a share of a hundred to a tenth. Only nothing at all reads 0: the smallest is `<0.1%`. */
 export const formatShare = (share: number) =>

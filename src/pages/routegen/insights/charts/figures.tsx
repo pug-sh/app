@@ -109,8 +109,9 @@ export const Figures = ({
           ) : null}
         </p>
       ) : (
-        // One line high. Where the others leave a growth no room, it wraps out of sight, whole.
-        <p className="flex h-3 flex-wrap overflow-hidden text-xs leading-none">
+        // One line high, with room for the tails of its letters. Where the others leave a growth none, it wraps out of
+        // sight, whole.
+        <p className="-my-0.5 flex h-4 flex-wrap overflow-hidden text-xs leading-4">
           <span className="max-w-full truncate">{context}</span>
           {growth ? (
             <span className="whitespace-pre">
