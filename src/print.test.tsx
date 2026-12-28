@@ -44,6 +44,7 @@ const PRINT_RULES = css.slice(css.lastIndexOf('@media print {'))
 const device = () => (document.defaultView as unknown as HappyDOMWindow).happyDOM.settings.device
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   device().mediaType = 'screen'
   document.getElementById('print-rules')?.remove()
   toast.dismiss()
@@ -189,6 +190,46 @@ describe('a page drawn to the width of the screen', () => {
     expect(Number(needed)).toBe(LEAST)
     expect((Number(needed) - box) * Number(times) > 0).toBe(said)
     expect(overflow).toBe('hidden')
+  })
+
+  // Each of its small events is drawn thicker than it counts, which takes more height than the chart reckons with.
+  const pages = Array.from({ length: 30 }, (_, i) => `page_${i}`)
+  const busyFlow = {
+    ...flow,
+    nodes: ['home', ...pages].map((name, i) => ({ id: name, name, stepDepth: Math.min(i, 1), isOthers: false })),
+    links: pages.map((targetName, i) => ({
+      source: 0,
+      target: i + 1,
+      value: i === 0 ? 10_000 : 1,
+      sourceName: 'home',
+      targetName,
+    })),
+  }
+
+  // On the screen its box scrolls. On paper the box would cut off what has no room, and fade what comes last.
+  it.each([
+    ['wider', flow, { width: 200, height: 300 }],
+    ['higher', flow, { width: 1000, height: 100 }],
+    ['wider and higher', flow, { width: 200, height: 100 }],
+    ['higher, with many small events,', busyFlow, { width: 1000, height: 400 }],
+  ])('has a user flow %s than its box shrunk to it', (_, data, box) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly tell: (entries: { contentRect: typeof box }[]) => void) {}
+        observe = () => this.tell([{ contentRect: box }])
+        disconnect = () => {}
+      },
+    )
+    print(pageWith(<SankeyChart data={data} />))
+    const drawing = screen.getByRole('img')
+    const fit = Number(drawing.style.getPropertyValue('--fit'))
+    const room = (side: 'width' | 'height') => box[side] / (Number(drawing.getAttribute(side)) * fit)
+    expect(fit).toBeLessThan(1)
+    // It fills the box one way, and has room left the other.
+    expect(Math.min(room('width'), room('height'))).toBeCloseTo(1)
+    expect([...drawing.classList]).toContain('print:[zoom:var(--fit)]')
+    expect([...(drawing.parentElement?.classList ?? [])]).toContain('print:mask-none!')
   })
 
   // These fit any width by themselves, so their letters keep their size.
