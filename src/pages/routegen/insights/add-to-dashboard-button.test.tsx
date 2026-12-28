@@ -270,8 +270,16 @@ it('waits for a chart over a limit to be fixed', async () => {
   expect(button()?.title).toBe('Fix the query first. A chart can have at most 50 filters.')
 })
 
-it('is not there before an event is picked', async () => {
+it('saves the default Any event chart', async () => {
   await open('')
+  expect(await addToGrowth()).toMatchObject({
+    displayName: 'Trends · Any event',
+    content: { value: { spec: { insightType: TRENDS, events: [{ event: { kind: '' } }] } } },
+  })
+})
+
+it('is not there for a funnel without an event', async () => {
+  await open(`it=${FUNNEL}`)
   expect(button()).toBeNull()
 })
 

@@ -15,7 +15,7 @@ import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
-import { isChosen } from '@/pages/routegen/insights/event-rows'
+import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
   createFormula,
@@ -153,9 +153,9 @@ const parseActiveFilter = (value: unknown): ActiveFilter | null => {
   return null
 }
 
-const namesKind = (value: unknown) => {
+const countsAsEvent = (value: unknown, allowEmptyKind: boolean) => {
   const kind = value && typeof value === 'object' ? (value as Record<string, unknown>).kind : undefined
-  return typeof kind === 'string' && kind.trim() !== ''
+  return typeof kind === 'string' && (allowEmptyKind || kind.trim() !== '')
 }
 
 // Of an event that Retention adds up. One without it asks who came back.
@@ -169,7 +169,6 @@ const parseSessionMetric = (value: object) => {
   return isSessionMeasure(sessionMetric) ? sessionMetric : undefined
 }
 
-// Profiles can ask about any event, and so can a retention and a chart of sessions.
 const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -289,7 +288,10 @@ export const writeTimeGranularityQueryParams = (opts?: { granularity?: Granulari
   replaceUrlIfChanged(url)
 }
 
-export const readFilterQueryParams = (search = window.location.search, { anyEvent = false } = {}) => {
+export const readFilterQueryParams = (
+  search = window.location.search,
+  { anyEvent = false, defaultInsightType }: { anyEvent?: boolean; defaultInsightType?: InsightType } = {},
+) => {
   const params = new URLSearchParams(search)
   const rawEventFilters = parseJSONParam(params.get(EVENT_FILTERS_PARAM))
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
@@ -308,17 +310,18 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
   const isRetention = insightType === InsightType.RETENTION
   const isSessions = insightType === InsightType.SESSION_STATS
+  const allEventRows = takesAnyEvent(insightType ?? defaultInsightType)
   // A retention that adds up can keep a place for an event that has yet to be picked. A chart of sessions keeps its
   // measure in the row.
-  const keepsPlaces = anyEvent || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
+  const keepsPlaces = anyEvent || allEventRows || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
   const parsedEvents = rawEvents.map(event => {
-    const entry = parseEventFilterEntry(event, anyEvent || isRetention || isSessions)
+    const entry = parseEventFilterEntry(event, keepsPlaces || isRetention)
     return keepsPlaces || isChosen(entry) ? entry : null
   })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
-  // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
+  // A row that fails to parse moves the later formulas' letters up.
   const droppedRows = parsedEvents
-    .filter((_, index) => namesKind(rawEvents[index]))
+    .filter((_, index) => countsAsEvent(rawEvents[index], allEventRows))
     .flatMap((entry, row) => (entry ? [] : [row]))
   const rawFormulas = parseJSONParam(params.get(FORMULAS_PARAM))
   const formulas = Array.isArray(rawFormulas)

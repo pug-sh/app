@@ -2434,7 +2434,9 @@ msgid "Antarctica"
 msgstr "Антарктида"
 
 #: src/components/event-filters/event-query-row.tsx
+#: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "Любое событие"

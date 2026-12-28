@@ -22,6 +22,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightName } from './constants'
+import { takesAnyEvent } from './event-rows'
 import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
@@ -108,9 +109,12 @@ export const seriesTotal = (series: TrendSeries, aggregation: AggregationType) =
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 
 // The index in spec.events of the event a series counts, or -1 for none. A backend older than event_index sends
-// none, and merges two events of one kind into one series, so its series go to the first event of their kind.
-export const seriesEventIndex = (series: TrendSeries, kinds: readonly string[]) =>
-  isFieldSet(series, TrendSeriesSchema.field.eventIndex) ? series.eventIndex : kinds.indexOf(series.eventKind)
+// none, so its series go to the first event of their kind or the first Any event row.
+export const seriesEventIndex = (series: TrendSeries, kinds: readonly string[]) => {
+  if (isFieldSet(series, TrendSeriesSchema.field.eventIndex)) return series.eventIndex
+  const named = kinds.indexOf(series.eventKind)
+  return named >= 0 ? named : kinds.indexOf('')
+}
 
 // In the spec's event order, so each event's series sit together and the second of one kind reads "click (2)".
 export const sortTrendSeries = (series: readonly TrendSeries[], kinds: readonly string[]) => {
@@ -363,7 +367,10 @@ export const shareCardTitle = ({
     const { property } = topK
     return property ? t`Top ${property}` : typeLabel
   }
-  const events = [...new Set(eventKinds.filter(Boolean))]
+  const events = [...new Set(eventKinds)].flatMap(kind => {
+    if (kind) return [kind]
+    return takesAnyEvent(insightType) ? [t`Any event`] : []
+  })
   if (events.length === 0) return typeLabel
   return `${typeLabel} · ${events.join(nameComma())}`
 }

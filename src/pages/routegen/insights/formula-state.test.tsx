@@ -49,6 +49,16 @@ it('re-letters its formulas when a row is removed, so each reads the rows it did
   expect(result.current.formulas.map(formula => formula.expression)).toEqual(['B / A', 'A / ?'])
 })
 
+it('keeps the formula letter for an Any event row that survives a chart type switch', () => {
+  const entries = atom([createEntry(''), createEntry('signup')])
+  const { result, rerender } = renderHook(({ isTrends }) => useFormulas([createFormula('B / A')], entries, isTrends), {
+    initialProps: { isTrends: true },
+  })
+  rerender({ isTrends: false })
+  rerender({ isTrends: true })
+  expect(result.current.formulas[0].expression).toBe('B / A')
+})
+
 it('adds no formula past the cap', () => {
   const { result } = mount([], 'visit')
   for (let i = 0; i <= MAX_FORMULAS; i++) act(() => result.current.add())

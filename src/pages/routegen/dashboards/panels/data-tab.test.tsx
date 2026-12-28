@@ -96,6 +96,15 @@ describe('dashboard tile editor on open', () => {
     expect(screen.getByText('Total events')).toBeTruthy()
   })
 
+  it('keeps a saved Any event row when editing its tile', () => {
+    const spec = renderTile(tileOn('', false))
+    expect(screen.getByRole('button', { name: 'Any event' })).toBeTruthy()
+    expect(spec.patches).toEqual([])
+
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()).toMatchObject({ includeBots: true, events: [{ event: { kind: '' } }] })
+  })
+
   it("keeps the tile's own category limit through an edit", () => {
     const spec = renderTile(splitTile())
     fireEvent.click(screen.getByText('Cookieless excluded'))

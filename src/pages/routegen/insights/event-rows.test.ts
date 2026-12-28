@@ -194,16 +194,22 @@ describe('what a row asks of its events', () => {
 })
 
 describe('the rows of another chart', () => {
-  it('lose those without an event', () => {
+  it('keep Any event in Trends and drop it in a funnel', () => {
     const [signUp, purchase] = [row('signup'), row('purchase', SUM, 'amount')]
-    expect(rowsFor(FUNNEL, [signUp, row('', SUM)])).toEqual([signUp])
-    expect(rowsFor(TRENDS, [row(''), purchase])).toEqual([purchase])
+    const any = row('')
+    expect(rowsFor(FUNNEL, [signUp, any])).toEqual([signUp])
+    expect(rowsFor(TRENDS, [any, purchase])).toEqual([any, purchase])
   })
 
   // An assistant can save an event that is only a filter.
   it('keep one that has a filter', () => {
     const rows = [createEntry('', { filters: [inGoa] })]
     expect(rowsFor(TRENDS, rows)).toBe(rows)
+  })
+
+  it('drops unfilled retention totals rows when switching to Trends', () => {
+    const filtered = createEntry('', { filters: [inGoa] })
+    expect(rowsFor(TRENDS, [filtered, added('')], RETENTION)).toEqual([filtered])
   })
 
   it('are as many as the chart takes, the first ones', () => {
