@@ -16,8 +16,13 @@ describe('airGapProblems', () => {
     expect(airGapProblems(bundle(`\`https://${host}\``))).toEqual([`assets/a.js holds ${host}`])
   })
 
-  it('names a preconnect left in index.html', () => {
-    const files = [{ path: 'index.html', text: '<link rel="preconnect" href="https://pug.sh" />' }]
-    expect(airGapProblems(files)).toEqual(['index.html has a preconnect'])
+  it.each([
+    ['https://pug.sh', ['index.html connects to https://pug.sh']],
+    ['https://docs.pug.sh', ['index.html connects to https://docs.pug.sh']],
+    ['https://api.internal', []],
+    ['https://notpug.sh', []],
+  ])('names a preconnect to a host Pug runs: %s', (origin, problems) => {
+    const text = `<link rel="preconnect" href="${origin}" crossorigin />`
+    expect(airGapProblems([{ path: 'index.html', text }])).toEqual(problems)
   })
 })

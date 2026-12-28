@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Copy, Sparkles } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
@@ -13,6 +15,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { formatCount } from '@/lib/intl'
 import { sessionForAI } from './ai-json'
 import type { Row } from './story'
 
@@ -47,6 +50,7 @@ export const CopyForAI = ({
     return JSON.stringify(value, null, 2)
   }, [open, leaveOut, sessionId, profileId, events, rows, truncated])
   const kilobytes = json.length > LARGE_COPY_CHARS ? Math.round(new TextEncoder().encode(json).length / 1000) : 0
+  const size = formatCount(kilobytes)
 
   const onOpenChange = (next: boolean) => {
     if (next) setLeaveOut(true)
@@ -64,15 +68,17 @@ export const CopyForAI = ({
         render={
           <Button variant="outline" size="sm" disabled={disabled}>
             <Sparkles className="size-4" />
-            Copy for AI
+            <Trans>Copy for AI</Trans>
           </Button>
         }
       />
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
-          <PopoverTitle>Copy for AI</PopoverTitle>
+          <PopoverTitle>
+            <Trans>Copy for AI</Trans>
+          </PopoverTitle>
           <PopoverDescription>
-            Paste it into ChatGPT, Claude or any AI chat to ask about this session.
+            <Trans>Paste it into ChatGPT, Claude or any AI chat to ask about this session.</Trans>
           </PopoverDescription>
         </PopoverHeader>
 
@@ -86,21 +92,23 @@ export const CopyForAI = ({
           />
           <div className="space-y-0.5">
             <label htmlFor={boxId} className="block cursor-pointer select-none text-xs font-medium">
-              Leave out details that could identify the visitor
+              <Trans>Leave out details that could identify the visitor</Trans>
             </label>
             <p id={`${boxId}-what`} className="text-xs text-muted-foreground">
-              The profile id, IP address, location finer than the city, ad-click ids and URL query strings
+              <Trans>
+                The profile id, IP address, location finer than the city, ad-click ids and URL query strings
+              </Trans>
             </p>
           </div>
         </div>
 
         <Button size="sm" className="w-full" onClick={onCopy}>
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-          {copied ? 'Copied' : 'Copy JSON'}
+          <span>{copied ? t`Copied` : t`Copy JSON`}</span>
         </Button>
         {kilobytes > 0 && (
           <p className="text-xs text-muted-foreground">
-            {kilobytes.toLocaleString('en-US')} KB. That may be more than your AI chat takes in one message.
+            {t`${size} KB. That may be more than your AI chat takes in one message.`}
           </p>
         )}
       </PopoverContent>

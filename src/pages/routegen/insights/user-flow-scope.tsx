@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
 import { useScopedSchema } from '@/components/event-filters/hooks'
@@ -69,7 +70,7 @@ export const UserFlowScopeControls = ({
         ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
-        Scope limits which events can become nodes. Leave empty to include all events.
+        <Trans>Scope limits which events can become nodes. Leave empty to include all events.</Trans>
       </p>
     </div>
   )

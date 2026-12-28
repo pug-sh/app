@@ -1,5 +1,5 @@
-// Fails a built dashboard that isn't air-gapped: the address of something Pug hosts in any file, or a preconnect in
-// index.html. CI builds with VITE_AIR_GAP=true, and the hosts being gone is what proves the switch is read statically:
+// Fails a built dashboard that isn't air-gapped: the address of something Pug hosts in any file, or a preconnect to one
+// in index.html. CI builds with VITE_AIR_GAP=true, and the hosts being gone is what proves the switch is read statically:
 // Vite inlines it and the minifier drops the branch.
 //   bun run check:air-gap [dir]
 import { readdirSync, readFileSync } from 'node:fs'
@@ -7,13 +7,15 @@ import path from 'node:path'
 
 // The changelog by its path: the rest of docs.pug.sh is only ever linked to.
 const PUG_HOSTS = ['themes.pug.sh', 'favicons.pug.sh', 'docs.pug.sh/changelog']
+// The API and the map host get one too, and those are the deployment's to name.
+const PUG_PRECONNECT = /rel="preconnect" href="(https:\/\/(?:[a-z-]+\.)*pug\.sh)"/g
 
 export const airGapProblems = (files: { path: string; text: string }[]) => {
   const problems = files.flatMap(file =>
     PUG_HOSTS.filter(host => file.text.includes(host)).map(host => `${file.path} holds ${host}`),
   )
   const page = files.find(file => file.path === 'index.html')
-  if (page?.text.includes('preconnect')) problems.push('index.html has a preconnect')
+  for (const [, host] of page?.text.matchAll(PUG_PRECONNECT) ?? []) problems.push(`index.html connects to ${host}`)
   return problems
 }
 

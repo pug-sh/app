@@ -1,11 +1,15 @@
+import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import type { RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { reasonMessage } from '@/lib/error-reasons'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
+import { boardBlockedReason } from '../insights/retention-days'
 import { TileAnswerAge } from './answer-age'
 import { InsightTileView } from './insight-tile-view'
 import type { AnswerAge } from './stored-answers'
-import { DashboardMarkdownTile, TileShell } from './tiles'
+import { isUnreadableTile } from './tile-settings'
+import { DashboardMarkdownTile, DashboardUnreadableTile, TileShell } from './tiles'
 
 // Read-only body for a server-pre-rendered tile on the public shared dashboard.
 // Markdown renders the same as the authenticated view; insight tiles render the
@@ -33,10 +37,12 @@ export const SharedTileBody = ({
   if (tile.content.case === 'markdown') {
     return <DashboardMarkdownTile tile={tile} />
   }
+  if (isUnreadableTile(tile)) return <DashboardUnreadableTile tile={tile} />
 
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
+  const failure = outcome.case === 'errorMessage' ? outcome.value : null
   const covered = timeRange ?? savedRange
 
   return (
@@ -45,7 +51,9 @@ export const SharedTileBody = ({
         tile={tile}
         spec={spec}
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
-        error={outcome.case === 'errorMessage' ? outcome.value : null}
+        error={failure && (reasonMessage(ErrorReason[renderedTile.errorReason]) ?? failure)}
+        // The server's own words name what it was asked, not what to change.
+        limitReason={failure ? boardBlockedReason(spec, granularity) : undefined}
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}

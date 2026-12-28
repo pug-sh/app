@@ -1,19 +1,26 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { TrendingUp } from 'lucide-react'
+import { Divide, TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
+  type InsightQuerySpec,
+  type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
   type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ActivityMapView } from '@/components/activity-map-view'
+import type { EmptyQualifier } from '@/components/activity-map-view'
+import { CookielessNote } from '@/components/cookieless-note'
+import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { getSeriesColor, type SeriesColor } from '@/lib/event-colors'
+import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
 import {
@@ -30,24 +37,25 @@ import {
   LineChart,
   PieChart,
   RetentionCohort,
+  RetentionSplits,
+  RetentionTotals,
   SankeyChart,
   SummaryStats,
   TopKList,
 } from './charts'
+import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
+import { CountryMap } from './country-map'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
-// Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
-// one literal each so the two can't drift apart.
-export const COMPARE_CAPTIONS = {
-  line: 'Dashed line is the previous period',
-  empty: 'No data in the previous period',
-} as const
+export type CompareCaption = 'line' | 'empty'
 
-export type CompareCaption = keyof typeof COMPARE_CAPTIONS
+const compareText = (caption: CompareCaption) =>
+  caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
 
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
@@ -67,7 +75,7 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && COMPARE_CAPTIONS[comparison]].filter(Boolean).join(' · ')
+  const text = [analysis, comparison && !report && compareText(comparison)].filter(Boolean).join(' · ')
   return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
 }
 
@@ -82,12 +90,12 @@ const BandReport = ({ report }: { report: (drawn: boolean) => void }) => {
 
 export const CompareUnavailable = ({ label, retry }: { label: string; retry?: () => void }) => (
   <>
-    Compare unavailable · {label}
+    <span>{t`Compare unavailable · ${label}`}</span>
     {retry ? (
       <>
         {' · '}
         <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry} data-retry>
-          Retry
+          <Trans>Retry</Trans>
         </button>
       </>
     ) : null}
@@ -113,10 +121,12 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow,
   hasIncompleteNumericAggregation,
   chartData,
+  tableData,
   points,
   analysis,
   seriesNames,
   seriesColors,
+  seriesParts,
   seriesAggregations,
   seriesTotals,
   recorded,
@@ -127,7 +137,12 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList,
   retentionLabels,
   retentionCohorts,
+  coveredRange,
   funnelSeriesData,
+  retentionLacks,
+  retentionResult,
+  resultSpec,
+  onCurrency,
   userFlowResult,
   userFlowProperty,
   hideLegend,
@@ -171,12 +186,15 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow: boolean
   hasIncompleteNumericAggregation: boolean
   chartData: ChartPoint[]
+  tableData?: ChartPoint[]
   // Each bucket's own values, where the chart draws their average or running total. The legend and a pie read these.
   points: ChartPoint[]
   // The averages and running totals are in chartData already.
   analysis?: Analysis
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series of a trends chart counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   seriesAggregations: AggregationType[]
   seriesTotals?: (number | undefined)[]
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
@@ -188,7 +206,17 @@ export const InsightsContent = memo(function InsightsContent({
   retentionSeriesList: RetentionSeries[]
   retentionLabels: string[]
   retentionCohorts: RetentionSeries['cohorts']
+  // The range the answer covers, whose end the columns of who came back run to.
+  coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
+  // What keeps a retention from being added up (see totalsMissing).
+  retentionLacks?: ReturnType<typeof totalsMissing>
+  // The whole answer, for a retention with values by position.
+  retentionResult?: RetentionResult
+  // What the answer was asked with: whether it has values by position, and the words of their table.
+  resultSpec?: InsightQuerySpec
+  // Adds up one currency alone, where a person can change the chart.
+  onCurrency?: (code: string) => void
   userFlowResult?: UserFlowResult
   userFlowProperty?: string
   // Hides the shared series-summary legend. The traffic-analytics
@@ -232,7 +260,7 @@ export const InsightsContent = memo(function InsightsContent({
   userFlowIncompleteReason?: string | null
   compact?: boolean
   lightNumbers?: boolean
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
   // No answer for this chart yet, and "No data yet" would read as one.
@@ -285,14 +313,21 @@ export const InsightsContent = memo(function InsightsContent({
     () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
     [userFlowResult, userFlowProperty],
   )
+  const byPosition = hasValues(resultSpec)
+  // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
+  const buckets = useMemo(() => {
+    const cohorts = byPosition ? [] : retentionSeriesList.flatMap(series => series.cohorts)
+    return retentionBuckets(cohorts, granularity, timeZone, coveredRange)
+  }, [byPosition, retentionSeriesList, granularity, timeZone, coveredRange])
 
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
     // exists, so the loading branch must not reintroduce the sentence that fix removed.
-    if (showUserFlow) return compact ? 'Loading flow' : 'Adjust the query above to explore transitions'
-    if (isTopK) return 'Loading ranking'
-    if (!compact) return 'Pick an event above to start'
-    return awaitingEvent ? 'Pick an event to start' : 'Loading chart'
+    if (showUserFlow) return compact ? t`Loading flow` : t`Adjust the query above to explore transitions`
+    if (isTopK) return t`Loading ranking`
+    if (retentionLacks) return t`Pick both events to start`
+    if (!compact) return t`Pick an event above to start`
+    return awaitingEvent ? t`Pick an event to start` : t`Loading chart`
   }
 
   const renderLoadingEmptyState = () => (
@@ -304,8 +339,35 @@ export const InsightsContent = memo(function InsightsContent({
       }
     >
       <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-      <p className="text-sm font-medium mb-1">No data yet</p>
+      <p className="text-sm font-medium mb-1">
+        <Trans>No data yet</Trans>
+      </p>
       <p className="text-xs">{emptyStateHint()}</p>
+    </div>
+  )
+
+  const renderReason = (reason: string) => (
+    <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+      <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm">{reason}</p>
+    </div>
+  )
+
+  const renderSpendMissing = () => (
+    <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+      <Divide className="w-10 h-10 mb-4 opacity-15" />
+      <p className="text-sm font-medium mb-1">
+        <Trans>Pick the event to divide by</Trans>
+      </p>
+      <p className="max-w-sm text-xs">
+        <Trans>
+          Any event with a number will do. For what your ads cost, send{' '}
+          <span translate="no" className="font-mono">
+            ad_spend
+          </span>{' '}
+          from your server, one per campaign and day.
+        </Trans>
+      </p>
     </div>
   )
 
@@ -322,9 +384,31 @@ export const InsightsContent = memo(function InsightsContent({
     if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
     return (
       <Skeleton className={cn('bg-muted-foreground/8', size)}>
-        <span className="sr-only">Loading</span>
+        <span className="sr-only">
+          <Trans>Loading</Trans>
+        </span>
       </Skeleton>
     )
+  }
+
+  // Only visitors who accepted tracking can be ranked, so an empty list may be all the others. A tile has no room to
+  // say so.
+  const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
+
+  const emptyMessage = () => {
+    if (listsPeople) return t`No people recorded in this period`
+    if (byPosition && !emptyQualifier) return t`Nobody did the first event in this period`
+    if (emptyQualifier === 'both') {
+      return showUserFlow
+        ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
+        : t`No events recorded in this period under both this tile's filters and the dashboard's`
+    }
+    if (emptyQualifier === 'dashboard') {
+      return showUserFlow
+        ? t`No transitions recorded in this period under the dashboard filters`
+        : t`No events recorded in this period under the dashboard filters`
+    }
+    return showUserFlow ? t`No transitions recorded in this period` : t`No events recorded in this period`
   }
 
   // An empty period is where the previous one matters most, so a failed one is said here too.
@@ -338,14 +422,8 @@ export const InsightsContent = memo(function InsightsContent({
             : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
         }
       >
-        <p className="text-center text-sm">
-          {[
-            showUserFlow ? 'No transitions recorded in this period' : 'No events recorded in this period',
-            emptyQualifier,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
+        <p className="text-center text-sm">{emptyMessage()}</p>
+        {listsPeople && <CookielessNote className="text-center" />}
         {compareFailedRow}
       </div>
     )
@@ -355,19 +433,20 @@ export const InsightsContent = memo(function InsightsContent({
     if (breakdowns.length === 0 || count < breakdownResponseLimit) return null
     return (
       <p className="text-xs text-muted-foreground mt-2">
-        Showing top {breakdownResponseLimit}. Additional breakdown values may be hidden.
+        {t`Showing top ${breakdownResponseLimit}. Additional breakdown values may be hidden.`}
       </p>
     )
   }
 
   const renderChart = () => {
-    if (allZero) return renderNoEvents()
+    if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
       return (
         <LineChart
           data={chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
+          seriesParts={seriesParts}
           granularity={granularity}
           valueFormat={valueFormat}
           timeZone={timeZone}
@@ -382,6 +461,7 @@ export const InsightsContent = memo(function InsightsContent({
           data={chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
+          seriesParts={seriesParts}
           granularity={granularity}
           valueFormat={valueFormat}
           timeZone={timeZone}
@@ -395,7 +475,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (viewMode === 'table')
       return (
         <DataTable
-          data={chartData}
+          data={tableData ?? chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}
@@ -423,6 +503,7 @@ export const InsightsContent = memo(function InsightsContent({
         data={chartData}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
+        seriesParts={seriesParts}
         granularity={granularity}
         timeZone={timeZone}
         stacked={viewMode === 'bar-stacked'}
@@ -486,7 +567,7 @@ export const InsightsContent = memo(function InsightsContent({
               : 'flex h-48 items-center justify-center text-muted-foreground'
           }
         >
-          <p className="max-w-xs text-center text-sm">This flow could not be drawn: {degraded}</p>
+          <p className="max-w-xs text-center text-sm">{t`This flow could not be drawn: ${degraded}`}</p>
         </div>
       )
     }
@@ -502,14 +583,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderTopKContent = () => {
-    if (topKIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{topKIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (topKIncompleteReason) return renderReason(topKIncompleteReason)
     if (topKRows.length > 0) {
       return (
         <TopKList
@@ -528,17 +602,10 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderMapContent = () => {
-    if (mapIncompleteReason) {
-      return (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm">{mapIncompleteReason}</p>
-        </div>
-      )
-    }
+    if (mapIncompleteReason) return renderReason(mapIncompleteReason)
     const countries = countryCountsFromTopKRows(topKRows)
     const map = (
-      <ActivityMapView
+      <CountryMap
         countries={countries}
         loading={stale || resultCase !== 'topK'}
         error={null}
@@ -557,41 +624,51 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const renderRetentionTotals = (spec: InsightQuerySpec) => {
+    if (!retentionResult || isOlderAnswer(retentionResult, spec))
+      return renderReason(t`This server doesn't support this kind of chart yet`)
+    return (
+      <RetentionTotals
+        result={retentionResult}
+        spec={spec}
+        granularity={granularity}
+        timeZone={timeZone}
+        compact={compact}
+        onCurrency={onCurrency}
+      />
+    )
+  }
+
   const renderRetentionContent = () => {
-    if (retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
+    if (retentionLacks === 'spend') return renderSpendMissing()
+    if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
+    if (resultSpec && byPosition) return renderRetentionTotals(resultSpec)
     if (breakdowns.length > 0) {
-      return (
+      const splits = (
         <div className="space-y-6 mt-2">
-          {retentionSeriesList.map((series, si) => {
-            const cohortColors = series.cohorts.map((c, ci) => getSeriesColor(c.cohort || `Cohort ${ci + 1}`, ci))
-            return (
-              <div key={retentionLabels[si] ?? si}>
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    {retentionLabels[si]}
-                  </span>
-                  <div className="flex-1 h-px bg-border" />
-                </div>
-                <RetentionCohort
-                  cohorts={series.cohorts}
-                  granularity={granularity}
-                  timeZone={timeZone}
-                  seriesColors={cohortColors}
-                />
-              </div>
-            )
-          })}
+          <RetentionSplits
+            seriesList={retentionSeriesList}
+            labels={retentionLabels}
+            buckets={buckets}
+            granularity={granularity}
+            timeZone={timeZone}
+            compact={compact}
+          />
           {renderTruncationNotice(retentionSeriesList.length)}
         </div>
       )
+      if (compact) return <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{splits}</div>
+      return splits
     }
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
     return (
       <RetentionCohort
         cohorts={retentionCohorts}
+        buckets={buckets}
         granularity={granularity}
         timeZone={timeZone}
-        seriesColors={seriesColors}
+        compact={compact}
       />
     )
   }
@@ -621,20 +698,13 @@ export const InsightsContent = memo(function InsightsContent({
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error}</p>
         <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
   }
 
-  if (unknownResultCase) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">Unsupported result type</p>
-      </div>
-    )
-  }
+  if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
   if ((resultCase === 'retention' || resultCase === 'funnel') && resultSeriesCount === 0) return renderNoEvents()
 
@@ -643,14 +713,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
   if (!isTrends) return renderFunnelContent()
-  if (hasIncompleteNumericAggregation) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">Select a numeric property to run this aggregation</p>
-      </div>
-    )
-  }
+  if (hasIncompleteNumericAggregation) return renderReason(t`Select a numeric property to run this aggregation`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0) {

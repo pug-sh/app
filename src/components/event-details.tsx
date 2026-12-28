@@ -1,5 +1,7 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Braces, Check, Copy } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { Button } from '@/components/ui/button'
 import { PropChip } from '@/components/ui/prop-chip'
@@ -9,7 +11,8 @@ import { structToEntries } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 import { partitionEventProps } from '@/lib/well-known-events'
 
-export const EventDetails = ({ event }: { event: ActivityEvent }) => {
+// `actions` stand beside the raw data's buttons: links to what goes on with the event.
+export const EventDetails = ({ event, actions }: { event: ActivityEvent; actions?: ReactNode }) => {
   const [jsonMode, setJsonMode] = useState(false)
   const { copied, copy } = useCopyToClipboard()
   const d = tsToDate(event.occurTime)
@@ -32,7 +35,7 @@ export const EventDetails = ({ event }: { event: ActivityEvent }) => {
 
   return (
     <div className="space-y-2" onClick={e => e.stopPropagation()}>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-start gap-x-1 print:hidden">
         <Toggle size="sm" pressed={jsonMode} onPressedChange={setJsonMode}>
           <Braces className="w-3.5 h-3.5" />
         </Toggle>
@@ -40,22 +43,29 @@ export const EventDetails = ({ event }: { event: ActivityEvent }) => {
           variant="ghost"
           size="icon-sm"
           onClick={() => copy(json)}
-          aria-label="Copy raw JSON"
-          title="Copy raw JSON"
+          aria-label={t`Copy raw JSON`}
+          title={t`Copy raw JSON`}
         >
           {copied ? <Check className="w-3.5 h-3.5 text-positive" /> : <Copy className="w-3.5 h-3.5" />}
         </Button>
+        {/* Level with the buttons, and below them where the longest link wouldn't fit beside them. */}
+        {actions && <div className="mt-0.5 ml-2 flex grow basis-32 flex-wrap gap-x-4">{actions}</div>}
       </div>
       {jsonMode ? (
-        <pre className="text-xs font-mono bg-muted/50 rounded-md p-3 overflow-x-auto whitespace-pre-wrap break-all">
+        <pre
+          translate="no"
+          className="text-xs font-mono bg-muted/50 rounded-md p-3 overflow-x-auto whitespace-pre-wrap break-all"
+        >
           {json}
         </pre>
       ) : (
         <>
           {autoProps.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">System</p>
-              <div className="flex flex-wrap gap-1">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">
+                <Trans>System</Trans>
+              </p>
+              <div translate="no" className="flex flex-wrap gap-1">
                 {autoProps.map(([k, v]) => (
                   <PropChip key={k} label={k} value={v} />
                 ))}
@@ -64,8 +74,10 @@ export const EventDetails = ({ event }: { event: ActivityEvent }) => {
           )}
           {schemaProps.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">Properties</p>
-              <div className="flex flex-wrap gap-1">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">
+                <Trans>Properties</Trans>
+              </p>
+              <div translate="no" className="flex flex-wrap gap-1">
                 {schemaProps.map(([k, v]) => (
                   <PropChip key={k} label={k} value={v} />
                 ))}
@@ -74,15 +86,19 @@ export const EventDetails = ({ event }: { event: ActivityEvent }) => {
           )}
           {extraProps.length > 0 && (
             <div>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">Custom</p>
-              <div className="flex flex-wrap gap-1">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground font-medium mb-1">
+                <Trans>Custom</Trans>
+              </p>
+              <div translate="no" className="flex flex-wrap gap-1">
                 {extraProps.map(([k, v]) => (
                   <PropChip key={k} label={k} value={v} />
                 ))}
               </div>
             </div>
           )}
-          <p className="text-xs text-faint font-mono">{event.eventId}</p>
+          <p translate="no" className="text-xs text-faint font-mono">
+            {event.eventId}
+          </p>
         </>
       )}
     </div>

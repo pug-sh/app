@@ -88,6 +88,7 @@ export const maskEvent = (event: BeforeSendEvent) => {
   // The tab title names the project and its org (DocumentTitle), and the SDK sends it with every page
   // view, so it goes out as what index.html ships, the value every page view has carried. It would
   // name the wrong page anyway: the SDK reads it at pushState, before React sets the new page's title.
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
   if ('$pageTitle' in event.autoProperties) event.autoProperties.$pageTitle = 'Pug'
 
   return event

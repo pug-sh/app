@@ -1,10 +1,13 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Plus } from 'lucide-react'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { sentenceGap } from '@/lib/intl'
+import { bringIntoView } from '../bring-into-view'
 import { DashboardDeleteConfirmation, type DashboardDeleteTarget } from '../delete-confirmation'
-import { FloatingEditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
 import { McpGuideLink } from '../mcp-guide-link'
 import type { StoredAnswers } from '../stored-answers'
@@ -14,20 +17,20 @@ import { DashboardEmptyState } from '../tiles'
 import { ResumeBanner } from './resume-banner'
 import type { useDashboardEditor } from './use-dashboard-editor'
 
-const scrollIntoViewOnMount = (node: HTMLDivElement | null) => {
-  node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-}
-
 const BuildWithAgentHint = () => (
   <>
-    Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.{' '}
-    <McpGuideLink>Setup guide</McpGuideLink>
+    <Trans>
+      Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.
+    </Trans>
+    {sentenceGap()}
+    <McpGuideLink>
+      <Trans>Setup guide</Trans>
+    </McpGuideLink>
   </>
 )
 
 export const DashboardCanvas = ({
   editor,
-  editBarAnchor,
   globalTimeRange,
   tileGranularityOverride,
   globalFilters,
@@ -38,7 +41,6 @@ export const DashboardCanvas = ({
   onConfirmDelete,
 }: {
   editor: ReturnType<typeof useDashboardEditor>
-  editBarAnchor?: HTMLElement | null
   globalTimeRange: TimeRange | undefined
   tileGranularityOverride: Granularity | undefined
   globalFilters: readonly ActiveFilter[]
@@ -50,17 +52,9 @@ export const DashboardCanvas = ({
 }) => {
   const {
     mode,
-    dirtyCount,
-    saving,
-    canSave,
-    handleSave,
     handleDiscard,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
-    lastChange,
     resumeBanner,
+    resumeDrops,
     storedDraft,
     resumeEditing,
     effectiveDashboard,
@@ -69,6 +63,7 @@ export const DashboardCanvas = ({
     highlightTileId,
     showPicker,
     setShowPicker,
+    pickerPresses,
     openPicker,
     insertAt,
     openInsertAt,
@@ -89,133 +84,122 @@ export const DashboardCanvas = ({
     rewinds,
     enterEditMode,
     canEdit,
-    shortcutsOpen,
-    setShortcutsOpen,
   } = editor
 
   const tileCount = effectiveDashboard?.tiles.length ?? 0
   const editTile = useCallback((tileId: string) => enterEditMode({ tileId }), [enterEditMode])
 
+  // At every press of Add tile, since the list can be open already and far below, as on an empty dashboard.
+  const pickerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (pickerPresses === 0) return
+    // After the grid's 200ms move, which a tile's settings start as they close.
+    const timer = window.setTimeout(() => {
+      if (pickerRef.current) bringIntoView(pickerRef.current, 'start')
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [pickerPresses])
+
   return (
-    <>
-      {mode === 'edit' ? (
-        <FloatingEditBar
-          anchor={editBarAnchor}
-          dirtyCount={dirtyCount}
-          saving={saving}
-          canSave={canSave}
-          onSave={handleSave}
+    <div className="space-y-6">
+      {resumeBanner !== 'none' && storedDraft ? (
+        <ResumeBanner
+          kind={resumeBanner}
+          drops={resumeDrops}
+          startedAt={storedDraft.startedAt}
           onDiscard={handleDiscard}
-          lastChange={lastChange}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={undo}
-          onRedo={redo}
-          onAdd={openPicker}
-          shortcutsOpen={shortcutsOpen}
-          onShortcutsOpenChange={setShortcutsOpen}
+          onResume={resumeEditing}
         />
       ) : null}
-      <div className="space-y-6">
-        {resumeBanner !== 'none' && storedDraft ? (
-          <ResumeBanner
-            kind={resumeBanner}
-            startedAt={storedDraft.startedAt}
-            onDiscard={handleDiscard}
-            onResume={resumeEditing}
-          />
-        ) : null}
 
-        {deleteTarget ? (
-          <DashboardDeleteConfirmation
-            target={deleteTarget}
-            deleting={deleting}
-            onCancel={onCancelDelete}
-            onConfirm={onConfirmDelete}
-          />
-        ) : null}
+      {deleteTarget ? (
+        <DashboardDeleteConfirmation
+          target={deleteTarget}
+          deleting={deleting}
+          onCancel={onCancelDelete}
+          onConfirm={onConfirmDelete}
+        />
+      ) : null}
 
-        {mode === 'view' && tileCount === 0 ? (
-          <DashboardEmptyState title="No tiles yet" description="Click Edit to start adding tiles." />
-        ) : (
-          <div className="space-y-4">
-            {tileCount > 0 ? (
-              <DashboardGrid
-                tiles={effectiveDashboard?.tiles ?? []}
-                mode={mode}
-                selectedTileId={selectedTileId}
-                highlightTileId={highlightTileId}
-                globalTimeRange={globalTimeRange}
-                globalGranularity={tileGranularityOverride}
-                globalFilters={globalFilters}
-                storedAnswers={storedAnswers}
-                onLayoutsChange={handleLayoutsChange}
-                onSelectTile={mode === 'edit' ? selectTile : undefined}
-                onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
-                onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
-                onRemoveTile={mode === 'edit' ? removeTile : undefined}
-                onEditTile={mode === 'view' && canEdit && resumeBanner === 'none' ? editTile : undefined}
-                settingsTileId={mode === 'edit' ? selectedTileId : null}
-                insertAt={mode === 'edit' ? insertAt : null}
-                onInsertAt={mode === 'edit' ? openInsertAt : undefined}
-                renderInsert={() => (
-                  <InlineTemplatePicker
-                    onSelect={handleSelectTemplate}
-                    onCancel={closeInsert}
-                    context={templateContext}
+      {mode === 'view' && tileCount === 0 ? (
+        <DashboardEmptyState title={t`No tiles yet`} description={t`Click Edit to start adding tiles.`} />
+      ) : (
+        <div className="space-y-4">
+          {tileCount > 0 ? (
+            <DashboardGrid
+              tiles={effectiveDashboard?.tiles ?? []}
+              mode={mode}
+              selectedTileId={selectedTileId}
+              highlightTileId={highlightTileId}
+              globalTimeRange={globalTimeRange}
+              globalGranularity={tileGranularityOverride}
+              globalFilters={globalFilters}
+              storedAnswers={storedAnswers}
+              onLayoutsChange={handleLayoutsChange}
+              onSelectTile={mode === 'edit' ? selectTile : undefined}
+              onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
+              onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
+              onRemoveTile={mode === 'edit' ? removeTile : undefined}
+              onEditTile={mode === 'view' && canEdit && resumeBanner === 'none' ? editTile : undefined}
+              settingsTileId={mode === 'edit' ? selectedTileId : null}
+              insertAt={mode === 'edit' ? insertAt : null}
+              onInsertAt={mode === 'edit' ? openInsertAt : undefined}
+              renderInsert={() => (
+                <InlineTemplatePicker
+                  onSelect={handleSelectTemplate}
+                  onCancel={closeInsert}
+                  context={templateContext}
+                />
+              )}
+              renderSettings={anchor =>
+                selectedTile ? (
+                  <TileConfigPanel
+                    // Remounts on undo and redo, so the Data column seeds again from the tile restored.
+                    key={`${selectedTile.id}:${rewinds}`}
+                    tile={selectedTile}
+                    anchor={anchor}
+                    granularity={tileGranularityOverride}
+                    onClose={deselectTile}
+                    onPatch={patchSelectedTile}
+                    onWidth={w => setTileWidth(selectedTile.id, w)}
+                    onDelete={removeSelectedTile}
+                    onDuplicate={duplicateSelectedTile}
                   />
-                )}
-                renderSettings={anchor =>
-                  selectedTile ? (
-                    <TileConfigPanel
-                      // Remounts on undo and redo, so the Data column seeds again from the tile restored.
-                      key={`${selectedTile.id}:${rewinds}`}
-                      tile={selectedTile}
-                      anchor={anchor}
-                      granularity={tileGranularityOverride}
-                      onClose={deselectTile}
-                      onPatch={patchSelectedTile}
-                      onWidth={w => setTileWidth(selectedTile.id, w)}
-                      onDelete={removeSelectedTile}
-                      onDuplicate={duplicateSelectedTile}
-                    />
-                  ) : null
-                }
+                ) : null
+              }
+            />
+          ) : null}
+          {mode === 'edit' ? (
+            tileCount === 0 ? (
+              <>
+                <DashboardTemplatePicker context={templateContext} onSelect={handleSelectDashboardTemplate} />
+                <InlineTemplatePicker
+                  ref={pickerRef}
+                  onSelect={handleSelectTemplate}
+                  context={templateContext}
+                  hint={<BuildWithAgentHint />}
+                />
+              </>
+            ) : showPicker ? (
+              <InlineTemplatePicker
+                ref={pickerRef}
+                onSelect={handleSelectTemplate}
+                onCancel={() => setShowPicker(false)}
+                context={templateContext}
               />
-            ) : null}
-            {mode === 'edit' ? (
-              tileCount === 0 ? (
-                <>
-                  <DashboardTemplatePicker context={templateContext} onSelect={handleSelectDashboardTemplate} />
-                  <InlineTemplatePicker
-                    onSelect={handleSelectTemplate}
-                    context={templateContext}
-                    hint={<BuildWithAgentHint />}
-                  />
-                </>
-              ) : showPicker ? (
-                // Opened from the edit bar or a shortcut, it can be far below.
-                <div ref={scrollIntoViewOnMount}>
-                  <InlineTemplatePicker
-                    onSelect={handleSelectTemplate}
-                    onCancel={() => setShowPicker(false)}
-                    context={templateContext}
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openPicker}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/40 border-dashed py-6 text-link text-sm transition-colors hover:bg-primary/5"
-                >
-                  <Plus className="size-4" />
-                  Add tile
-                </button>
-              )
-            ) : null}
-          </div>
-        )}
-      </div>
-    </>
+            ) : (
+              <button
+                type="button"
+                onClick={openPicker}
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/40 border-dashed py-6 text-link text-sm transition-colors hover:bg-primary/5"
+              >
+                <Plus className="size-4" />
+                <Trans>Add tile</Trans>
+              </button>
+            )
+          ) : null}
+        </div>
+      )}
+    </div>
   )
 }

@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   type GetFilterSchemaResponse,
   type PropertyKeyMeta,
@@ -17,8 +18,12 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import { limitViolation } from '@/lib/query-limits'
+import { hasValues } from '../insights/retention-totals'
 
 const scopedQuery = (spec: InsightQuerySpec) => spec.session ?? spec.userFlow ?? spec.topK ?? spec.map
+
+// The events a filter on the whole chart looks at.
+const filteredEvents = (spec: InsightQuerySpec) => (hasValues(spec) ? spec.events.slice(0, 1) : spec.events)
 
 // Unscoped tiles add no kinds: intersecting every project event costs a request each and leaves almost nothing.
 export const dashboardEventKinds = (tiles: DashboardTile[]) => {
@@ -27,7 +32,7 @@ export const dashboardEventKinds = (tiles: DashboardTile[]) => {
     const spec = tile.content.value.spec
     const scoped = scopedQuery(spec)
     if (scoped) return [scoped.scope?.kind ?? '']
-    return spec.events.map(entry => entry.event?.kind ?? '')
+    return filteredEvents(spec).map(entry => entry.event?.kind ?? '')
   })
   return [...new Set(kinds.filter(Boolean))].sort()
 }
@@ -49,7 +54,7 @@ export const commonDashboardSchema = (base: GetFilterSchemaResponse, schemas: Ge
 
 const ownFilters = (spec: InsightQuerySpec) => [
   ...spec.filterGroups.flatMap(group => group.filters),
-  ...spec.events.flatMap(entry => entry.event?.filters ?? []),
+  ...filteredEvents(spec).flatMap(entry => entry.event?.filters ?? []),
   ...(scopedQuery(spec)?.scope?.filters ?? []),
 ]
 
@@ -103,8 +108,8 @@ export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filter
 export const tileLimitReason = (saved: InsightQuerySpec | undefined, sent: InsightQuerySpec | undefined) => {
   const own = saved ?? sent
   const ownSentence = own && limitViolation(InsightQuerySpecSchema, own)
-  if (ownSentence) return `This tile is over a query limit. ${ownSentence}.`
+  if (ownSentence) return t`This tile is over a query limit. ${ownSentence}.`
   const sentSentence = sent && sent !== own && limitViolation(InsightQuerySpecSchema, sent)
-  if (sentSentence) return `This board's filters take this tile over a query limit. ${sentSentence}.`
+  if (sentSentence) return t`This board's filters take this tile over a query limit. ${sentSentence}.`
   return undefined
 }

@@ -1,16 +1,22 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import type {
+  NonstandardEventNameSchema,
+  NonstandardPropertyNameSchema,
+} from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type ClocksAheadDetailsSchema,
   EmailAddressPlaceKind,
   type EmailAddressPlaceSchema,
   GetTrackingHealthResponseSchema,
+  type StoppedEventSchema,
   TrackingCheckKind,
   type TrackingCheckSchema,
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT, STOPPED_EVENTS, NONSTANDARD_NAMES } =
+  TrackingCheckKind
 const { OK, INFO, WARN, UNKNOWN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
@@ -30,6 +36,8 @@ const FINE: Check[] = [
     state: OK,
     details: { case: 'beforeProject', value: { projectCreateTime: at('2026-09-02T10:00:00Z') } },
   },
+  { kind: STOPPED_EVENTS, state: OK, details: { case: 'stoppedEvents', value: { judgedEventKindCount: 12n } } },
+  { kind: NONSTANDARD_NAMES, state: OK, details: { case: 'nonstandardNames', value: {} } },
 ]
 
 // What the server sends when all is fine, but for the checks passed in, each in the place of its kind.
@@ -93,6 +101,16 @@ export const beforeCheck = (eventCount: bigint): Check => ({
   details: { case: 'beforeProject', value: { projectCreateTime: at('2026-09-02T10:00:00Z') } },
 })
 
+// The server lists 20 at most, and counts them all.
+export const stoppedCheck = (
+  events: MessageInitShape<typeof StoppedEventSchema>[],
+  stoppedEventKindCount = BigInt(events.length),
+): Check => ({
+  kind: STOPPED_EVENTS,
+  state: INFO,
+  details: { case: 'stoppedEvents', value: { events, stoppedEventKindCount, judgedEventKindCount: 40n } },
+})
+
 export const oldSdk = sdkCheck(9_260n, { '0.0.2': 9_114n, '0.0.1': 146n })
 
 export const emails = emailCheck(
@@ -130,3 +148,61 @@ export const badDay = clocksCheck(WARN, 1_900n, LATE_DAY)
 export const fewAhead = clocksCheck(INFO, 180n, { checkedEventCount: 80_000n })
 export const manyAhead = clocksCheck(INFO, 312n, { checkedEventCount: 488n })
 export const noEvents: Check = { kind: CLOCKS_AHEAD, state: OK, details: { case: 'clocksAhead', value: {} } }
+
+export const stopped = stoppedCheck([
+  { eventKind: 'scroll', visitorCount: 5_000n, lastEventTime: at('2026-12-15T10:00:00Z'), autoCaptured: true },
+  { eventKind: 'Sign up', visitorCount: 60n, lastEventTime: at('2026-12-19T16:00:00Z') },
+  { eventKind: 'form_start', visitorCount: 20n, lastEventTime: at('2026-12-15T09:00:00Z'), autoCaptured: true },
+])
+export const noneToJudge: Check = {
+  kind: STOPPED_EVENTS,
+  state: OK,
+  details: { case: 'stoppedEvents', value: {} },
+}
+
+// The server lists 20 of each at most.
+export const namesCheck = (
+  events: MessageInitShape<typeof NonstandardEventNameSchema>[],
+  properties: MessageInitShape<typeof NonstandardPropertyNameSchema>[] = [],
+): Check => ({
+  kind: NONSTANDARD_NAMES,
+  state: INFO,
+  details: { case: 'nonstandardNames', value: { events, properties } },
+})
+
+export const otherNames = namesCheck(
+  [
+    {
+      eventKind: 'pageview',
+      wellKnownEventKind: 'page_view',
+      eventCount: 9_000n,
+      visitorCount: 800n,
+      wellKnownEventCount: 9_100n,
+      duplicate: true,
+      lastEventTime: at('2026-12-22T14:00:00Z'),
+    },
+    {
+      eventKind: 'order_completed',
+      wellKnownEventKind: 'purchase',
+      eventCount: 60n,
+      visitorCount: 50n,
+      wellKnownEventCount: 40n,
+      lastEventTime: at('2026-12-21T16:00:00Z'),
+    },
+    {
+      eventKind: 'Sign-Up',
+      wellKnownEventKind: 'signup',
+      eventCount: 30n,
+      visitorCount: 30n,
+      lastEventTime: at('2026-12-19T16:00:00Z'),
+    },
+  ],
+  [
+    {
+      eventKind: 'add_to_cart',
+      name: 'ProductID',
+      wellKnownName: 'productId',
+      lastEventTime: at('2026-12-15T10:00:00Z'),
+    },
+  ],
+)

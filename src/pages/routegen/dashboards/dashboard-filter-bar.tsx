@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { useEffect, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -65,13 +67,13 @@ export const DashboardFilterBar = ({
   if (current && !current.schema) {
     picker = (
       <button type="button" className="text-xs text-negative" onClick={() => setAttempt(value => value + 1)}>
-        Could not load filters. Retry
+        <Trans>Could not load filters. Retry</Trans>
       </button>
     )
   }
 
   return (
-    <div className="flex min-h-7 flex-wrap items-center gap-2" role="group" aria-label="Dashboard filters">
+    <div className="flex min-h-7 flex-wrap items-center gap-2" role="group" aria-label={t`Dashboard filters`}>
       {filters.map((filter, index) => (
         <FilterChip
           key={`${filter.source}:${filter.property}:${index}`}
@@ -87,7 +89,7 @@ export const DashboardFilterBar = ({
           className="text-xs text-muted-foreground hover:text-foreground"
           onClick={() => onChange([])}
         >
-          Clear all
+          <Trans>Clear all</Trans>
         </button>
       ) : null}
     </div>

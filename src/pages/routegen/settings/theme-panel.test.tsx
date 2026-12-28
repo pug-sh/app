@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { tap } from '@/test/tap'
 import { clayFile } from '@/test/theme-repository'
 import { VIVID } from '@/test/wear-theme'
 import clay from '@/theme/__fixtures__/clay.json'
@@ -187,6 +188,15 @@ describe('ThemePanel', () => {
     expect(onRemove).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Confirm remove' }))
     expect(onRemove).toHaveBeenCalledOnce()
+  })
+
+  it('stops asking whether to remove it once something else is tapped', () => {
+    mount(themeNamed('Muddy'))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove theme' }))
+
+    tap(screen.getByRole('region', { name: 'Muddy details' }))
+
+    expect(screen.getByRole('button', { name: 'Remove theme' })).toBeTruthy()
   })
 
   it('says when an installed theme passed its checks', () => {

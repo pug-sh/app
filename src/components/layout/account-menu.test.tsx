@@ -1,9 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
+import { LANGUAGES, type Language } from '@/lib/languages'
+import { twemojiFlagSrc } from '@/lib/twemoji'
 import { jwtFor } from '@/test/jwt'
+import { speak } from '@/test/speak'
 
-const { getMe } = vi.hoisted(() => ({ getMe: vi.fn() }))
+const { getMe, chooseLanguage, toastError } = vi.hoisted(() => ({
+  getMe: vi.fn(),
+  chooseLanguage: vi.fn(),
+  toastError: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
+vi.mock('@/lib/languages', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/languages')>()),
+  chooseLanguage,
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -61,5 +74,35 @@ describe('the account menu', () => {
 
     expect(await screen.findByRole('button', { name: 'Account, me@example.com' })).toBeTruthy()
     expect(getMe).toHaveBeenCalledTimes(2)
+  })
+
+  it.each<[Language, string[], Language, string, string]>([
+    ['en', ['Español', 'Português (Brasil)', 'Русский', '简体中文'], 'zh', 'CN', 'Sign out'],
+    ['es', ['English', 'Português (Brasil)', 'Русский', '简体中文'], 'pt', 'BR', 'Cerrar sesión'],
+    ['pt', ['English', 'Español', 'Русский', '简体中文'], 'ru', 'RU', 'Sair'],
+    ['ru', ['English', 'Español', 'Português (Brasil)', '简体中文'], 'en', 'GB', 'Выйти'],
+    ['zh', ['English', 'Español', 'Português (Brasil)', 'Русский'], 'es', 'ES', '退出登录'],
+  ])('offers the other languages to a page in %s, in their own words', async (current, names, other, flag, signOut) => {
+    const name = LANGUAGES[other]
+    getMe.mockResolvedValue(me)
+    chooseLanguage.mockReset().mockReturnValueOnce(true).mockReturnValueOnce(false)
+    speak(current)
+    mount()
+    const open = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: /me@example\.com/ }))
+      return screen.findByRole('menuitem', { name })
+    }
+
+    const item = await open()
+    const items = screen.getAllByRole('menuitem').map(({ textContent }) => textContent)
+    expect(items.slice(-5)).toEqual([...names, signOut])
+    expect(item.querySelector('img')?.getAttribute('src')).toBe(twemojiFlagSrc(flag))
+    fireEvent.click(item)
+    expect(chooseLanguage).toHaveBeenCalledExactlyOnceWith(other)
+    expect(toastError).not.toHaveBeenCalled()
+
+    // The browser refuses to keep it.
+    fireEvent.click(await open())
+    expect(toastError).toHaveBeenCalledOnce()
   })
 })

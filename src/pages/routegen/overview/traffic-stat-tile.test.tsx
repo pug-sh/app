@@ -10,6 +10,7 @@ import {
   type QueryRequest,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speak } from '@/test/speak'
 import type { CompareTo } from '../dashboards/compare-query'
 import type { TrafficStatId } from './traffic-queries'
 
@@ -120,6 +121,10 @@ const textProbe = (text: string) => {
   return { shown, view }
 }
 
+// Every window's total, with no trend under it.
+const totalOf = (total: number) => async (req: QueryRequest) =>
+  req.spec?.insightType === InsightType.TRENDS ? trends([]) : { result: { case: 'segmentation', value: { total } } }
+
 // Only the live window starts on day 1, so the delta reads 12 against the prior window's 10.
 const segmentation = (req: QueryRequest) => ({
   result: {
@@ -129,6 +134,19 @@ const segmentation = (req: QueryRequest) => ({
 })
 
 describe('TrafficStatTile', () => {
+  it('makes a figure smaller that a language writes too wide for the tile', async () => {
+    query.mockImplementation(totalOf(127_400))
+    const fit = async (figure: RegExp) => {
+      const { unmount } = render(pageviews({ from: day(8), to: day(11) }))
+      const share = (await screen.findByText(figure)).style.getPropertyValue('--fit')
+      unmount()
+      return share
+    }
+    expect(await fit(/^127\.4K$/)).toBe('')
+    speak('ru')
+    expect(Number.parseFloat(await fit(/^127,4\sтыс\.$/))).toBeLessThan(24)
+  })
+
   it('holds a placeholder, not a dash, from its first render until the figure lands', async () => {
     query.mockImplementation(() => new Promise(() => {}))
     render(pageviews({ from: day(8), to: day(11) }))

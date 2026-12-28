@@ -33,7 +33,7 @@ export type CompiledTheme = {
   provenance: Record<TokenName, Provenance>
   data: CompiledDataPalette
   style: CompiledStyle
-  /** The same in every mode, as a theme names its fonts once, but for a light title in high contrast. */
+  /** The same in every mode, as a theme names its fonts once, but for light titles and page names in high contrast. */
   fonts: ThemeFonts
   report: Issue[]
 }

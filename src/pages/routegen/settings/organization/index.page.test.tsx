@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { orgsCreate, orgsLeave, orgsUpdateDisplayName, listDomains } = vi.hoisted(() => ({
   orgsCreate: vi.fn(),
@@ -105,6 +107,17 @@ it('offers Save only while the name differs from the stored one', async () => {
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
+// An input method has an Escape of its own, which only drops what it was composing.
+it.each(COMPOSING)('goes on naming a new organization after the Escape pressed while %s', (_, composing) => {
+  mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Create organization' }))
+  fireEvent.keyDown(screen.getByLabelText('New organization name'), { key: 'Escape', ...composing })
+  expect(screen.getByLabelText('New organization name')).toBeTruthy()
+
+  fireEvent.keyDown(screen.getByLabelText('New organization name'), { key: 'Escape' })
+  expect(screen.queryByLabelText('New organization name')).toBeNull()
+})
+
 it('leaves domains and SSO to admins', async () => {
   mount(OrgRole.MEMBER)
 
@@ -122,4 +135,17 @@ it('leaves the organization only after a confirming click', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Leave now?' }))
   await waitFor(() => expect(store.get(activeOrgAtom)).toBeNull())
   expect(orgsLeave).toHaveBeenCalledWith({ orgId: 'org-a' })
+})
+
+it('marks its own text', async () => {
+  speakTestLanguage()
+  mount()
+  await screen.findByText(wide('Verify a domain first.'))
+  fireEvent.click(screen.getByRole('button', { name: wide('Create organization') }))
+  fireEvent.submit(screen.getByLabelText(wide('New organization name')).closest('form') as HTMLFormElement)
+  await screen.findByRole('alert')
+  fireEvent.click(screen.getByRole('button', { name: wide('Leave organization') }))
+
+  // The ID in its label.
+  expect(unmarkedTexts()).toEqual([': org-a'])
 })

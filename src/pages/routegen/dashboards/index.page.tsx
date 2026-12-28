@@ -1,14 +1,17 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { PanelsTopLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Can } from '@/auth/can'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
 import { routes } from '@/pages/routes'
@@ -30,7 +33,9 @@ import { useDuplicateDashboard } from './use-duplicate-dashboard'
 const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes: boolean }) => (
   <Button size="sm" onClick={onClick}>
     <Plus className="size-4" />
-    {resumes ? 'Continue new dashboard' : 'New dashboard'}
+    <span>
+      {resumes ? t`Continue new dashboard` : t({ message: 'New dashboard', context: 'the button on Dashboards' })}
+    </span>
   </Button>
 )
 
@@ -76,13 +81,14 @@ const Dashboards = () => {
       await deleteDashboard(id)
       setPendingDeleteId(null)
     } catch (err) {
-      toastRPCError(err, 'Failed to delete dashboard')
+      toastRPCError(err, t`Failed to delete dashboard`)
     } finally {
       setDeletingId(null)
     }
   }
 
-  if (!project) return <NoProject title="Dashboards" icon={PanelsTopLeft} />
+  const title = i18n._(SECTION_LABELS.dashboards)
+  if (!project) return <NoProject title={title} icon={PanelsTopLeft} />
 
   const showSearch = dashboards ? dashboards.length > 0 : !error
 
@@ -94,7 +100,7 @@ const Dashboards = () => {
           title={error}
           action={
             <Button variant="outline" size="sm" onClick={() => fetchDashboards()}>
-              Retry
+              <Trans>Retry</Trans>
             </Button>
           }
         />
@@ -105,7 +111,7 @@ const Dashboards = () => {
       return (
         <div
           role="status"
-          aria-label="Loading dashboards"
+          aria-label={t`Loading dashboards`}
           className="divide-y divide-border/60 border-border/60 border-y"
         >
           <DashboardRowSkeleton />
@@ -120,7 +126,7 @@ const Dashboards = () => {
       return (
         <DashboardsPlaceholder
           icon={PanelsTopLeft}
-          title="No dashboards yet"
+          title={t`No dashboards yet`}
           action={
             <Can action="create" resource="dashboard">
               <NewDashboardButton onClick={() => navigate('/dashboards/new')} resumes={unsavedNew} />
@@ -131,7 +137,7 @@ const Dashboards = () => {
     }
 
     if (filteredDashboards.length === 0) {
-      return <DashboardsPlaceholder icon={Search} title="No dashboards found" />
+      return <DashboardsPlaceholder icon={Search} title={t`No dashboards found`} />
     }
 
     return (
@@ -156,8 +162,9 @@ const Dashboards = () => {
 
   return (
     <Page
-      title="Dashboards"
-      description={SECTION_DESCRIPTIONS.dashboards}
+      title={title}
+      description={sectionDescription('dashboards')}
+      actionsWrap
       actions={
         <>
           <AiSetupLink />
@@ -174,7 +181,7 @@ const Dashboards = () => {
             <Input
               value={query}
               onChange={event => setQuery(event.target.value)}
-              placeholder="Search dashboards"
+              placeholder={t`Search dashboards`}
               className="pl-8"
             />
           </div>
@@ -184,7 +191,7 @@ const Dashboards = () => {
           <div className="flex items-center gap-2 text-muted-foreground text-sm">
             {error}
             <Button variant="outline" size="sm" onClick={() => fetchDashboards()}>
-              Retry
+              <Trans>Retry</Trans>
             </Button>
           </div>
         ) : null}

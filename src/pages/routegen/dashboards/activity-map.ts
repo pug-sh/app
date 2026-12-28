@@ -5,7 +5,6 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   MapQuerySchema,
-  type QueryRequest,
   QueryRequestSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 
@@ -19,6 +18,3 @@ export const buildCountryMapQuery = (eventKind: string) =>
       }),
     }),
   })
-
-export const activityMapFooter = (query: QueryRequest | undefined) =>
-  `via ${query?.spec?.map?.scope?.kind ?? 'event'}, by country`

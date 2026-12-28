@@ -11,7 +11,12 @@ import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/co
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type Dashboard,
+  DashboardSchema,
+  DashboardTileViewMode,
+  UnreadableTileContentSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   Granularity,
@@ -19,11 +24,16 @@ import {
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { jwtAtom } from '@/auth/jwt.atoms'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
-import { dashboardListAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
+import { jwtFor } from '@/test/jwt'
+import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
+import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
+import { draftAtomFamily } from '../draft-storage'
 
 const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
   dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
@@ -169,6 +179,7 @@ const save = () => act(async () => fireEvent.keyDown(window, { key: 's', ctrlKey
 const urlParam = (name: string) => new URLSearchParams(window.location.search).get(name)
 
 beforeEach(() => {
+  showEverything()
   clearSchemaCache()
   query.mockReset().mockResolvedValue(create(QueryResponseSchema))
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
@@ -177,6 +188,9 @@ beforeEach(() => {
 })
 
 describe('dashboard page filters', () => {
+  const takeOff = (value: string) =>
+    fireEvent.click(screen.getByText(value).closest('button')?.nextElementSibling as HTMLElement)
+
   it('applies filters restored from the URL to every tile query', async () => {
     open(`/dashboards/d1?${pf([tenant])}`)
     await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
@@ -198,8 +212,6 @@ describe('dashboard page filters', () => {
   describe('with a restored filter over a limit', () => {
     const long = createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'x'.repeat(1025))
     const REASON = "This board's filters take this tile over a query limit. A value can be at most 1,024 characters."
-    const takeOff = (value: string) =>
-      fireEvent.click(screen.getByText(value).closest('button')?.nextElementSibling as HTMLElement)
 
     // Left out, the tiles would draw more than the link asked for.
     it('keeps it, and has every tile say which limit', async () => {
@@ -260,6 +272,25 @@ describe('dashboard page filters', () => {
     expect(screen.getByText('5')).toBeTruthy()
     expect(window.location.search).toContain('amount')
     for (const request of queriesFor('signup')) expect(filteredOn(request)).toEqual(['amount'])
+  })
+
+  // Its chart stays on the last answer until the next one lands, and its menu opens what the chart shows.
+  it("a tile's links have the filters of the answer on screen while the next one loads", async () => {
+    open(`/dashboards/d1?${pf([tenant])}`)
+    await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+    await settle()
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(() => new Promise(resolve => (land = resolve)))
+    takeOff('acme')
+    await waitFor(() => expect(filteredOn(queriesFor('signup').at(-1) as QueryRequest)).toEqual([]))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    const events = (await screen.findByRole('menuitem', { name: 'See events' })) as HTMLAnchorElement
+    const filters = () => readFilterQueryParams(new URL(events.href).search).propFilters.map(filter => filter.property)
+    expect(filters()).toEqual(['tenant'])
+
+    await act(async () => land(create(QueryResponseSchema)))
+    await waitFor(() => expect(filters()).toEqual([]))
   })
 
   it('opens the next dashboard without the previous dashboard filters', async () => {
@@ -330,19 +361,26 @@ describe('the range and granularity it opens on', () => {
   })
 })
 
-describe('a dashboard opened from the list', () => {
-  const version = (minute: number, fields: Partial<Dashboard>) =>
-    Object.assign(clone(DashboardSchema, dashboards.d4), {
-      projectId: 'p1',
-      updateTime: timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute))),
-      ...fields,
-    })
-  const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
-  const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
-  const newest = version(2, { displayName: 'Newest' })
-  const heading = () => screen.getByRole('heading', { level: 1 }).textContent
-  const FAILED = 'Failed to load the latest version of this dashboard'
+const version = (minute: number, fields: Partial<Dashboard>) =>
+  Object.assign(clone(DashboardSchema, dashboards.d4), {
+    projectId: 'p1',
+    updateTime: timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute))),
+    ...fields,
+  })
+const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
+const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
+const newest = version(2, { displayName: 'Newest' })
+// As a server reads it that can't read the first tile.
+const partlyRead = (dashboard: Dashboard) => {
+  const read = clone(DashboardSchema, dashboard)
+  read.tiles[0].content = { case: 'unreadable', value: create(UnreadableTileContentSchema) }
+  return read
+}
+const unreadable = () => screen.queryAllByText("This chart can't be shown right now. It's still saved.").length
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+const FAILED = 'Failed to load the latest version of this dashboard'
 
+describe('a dashboard opened from the list', () => {
   afterEach(() => vi.useRealTimers())
 
   it('draws and queries its tiles at once, and not again when the read finds it unchanged', async () => {
@@ -377,6 +415,26 @@ describe('a dashboard opened from the list', () => {
     await waitFor(() => expect(queriesFor('signup')).toHaveLength(2))
     expect(spanDays(queriesFor('signup')[1])).toBeGreaterThan(20)
     expect(store.get(dashboardListAtom)).toEqual([dashboards.d1, newer])
+  })
+
+  // A release of the server can change which tiles it reads, but no dashboard's version.
+  it('takes the same version once the server can read another tile', async () => {
+    const answer = holdRead()
+    const store = await openListed(partlyRead(older))
+    expect(unreadable()).toBe(1)
+    expect(queriesFor('signup')).toHaveLength(0)
+
+    await answer(clone(DashboardSchema, older))
+    expect(unreadable()).toBe(0)
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(1))
+    expect(store.get(dashboardListAtom)?.[1]).toEqual(older)
+  })
+
+  it('takes the same version once the server can no longer read a tile', async () => {
+    const answer = holdRead()
+    await openListed(older)
+    await answer(partlyRead(older))
+    expect(unreadable()).toBe(1)
   })
 
   it('keeps a range picked before the newer version is read', async () => {
@@ -592,6 +650,146 @@ describe('a dashboard opened from the list', () => {
   })
 })
 
+describe('a dashboard opened again by its address', () => {
+  const signedIn = () => {
+    const store = createStore()
+    store.set(jwtAtom, jwtFor('cust-1'))
+    return store
+  }
+  const visit = async (answered: Dashboard, role?: OrgRole) => {
+    getDashboard.mockResolvedValueOnce({ dashboard: answered })
+    open('/dashboards/d4', role, signedIn())
+    await screen.findByRole('heading', { name: answered.displayName })
+  }
+  // A reload, whose read is still out.
+  const visitAgain = (role?: OrgRole, store = signedIn()) => {
+    cleanup()
+    query.mockClear()
+    const answer = holdRead()
+    open('/dashboards/d4', role, store)
+    return answer
+  }
+  const waitsForRead = () => !!screen.queryByRole('status', { name: 'Loading dashboard' })
+
+  it('draws and queries its tiles at once, and not again when the read finds it unchanged', async () => {
+    await visit(older)
+    const answer = visitAgain()
+    expect(heading()).toBe('Older')
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+
+    await answer(clone(DashboardSchema, older))
+    await settle()
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes a newer version once it is read, and opens on that one next', async () => {
+    await visit(older)
+    await visitAgain()(newer)
+    expect(heading()).toBe('Newer')
+    visitAgain()
+    expect(heading()).toBe('Newer')
+  })
+
+  it('shows a tile once the server can read it, and opens with it next', async () => {
+    await visit(partlyRead(older))
+    const answer = visitAgain()
+    expect(unreadable()).toBe(1)
+    await answer(older)
+    expect(unreadable()).toBe(0)
+    visitAgain()
+    expect(unreadable()).toBe(0)
+  })
+
+  it('opens on the last save, never on a draft', async () => {
+    await visit(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newest')
+    const answer = visitAgain(OrgRole.MEMBER)
+    expect(heading()).toBe('Older')
+
+    await answer(older)
+    dashboardWrites.upsert.mockResolvedValue({ dashboard: newest })
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await save()
+    visitAgain(OrgRole.MEMBER)
+    expect(heading()).toBe('Newest')
+  })
+
+  it('opens on it again after a read that failed', async () => {
+    await visit(older)
+    cleanup()
+    getDashboard.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    open('/dashboards/d4', undefined, signedIn())
+    expect(await screen.findByText(FAILED)).toBeTruthy()
+    visitAgain()
+    expect(heading()).toBe('Older')
+  })
+
+  it('waits for the read once one found it deleted', async () => {
+    await visit(older)
+    cleanup()
+    getDashboard.mockRejectedValueOnce(new ConnectError('dashboard not found', Code.NotFound))
+    open('/dashboards/d4', undefined, signedIn())
+    expect(await screen.findByText('Dashboard not found')).toBeTruthy()
+    visitAgain()
+    expect(waitsForRead()).toBe(true)
+  })
+
+  it('waits for the read once it is deleted from here', async () => {
+    await visit(older)
+    dashboardWrites.delete.mockResolvedValue({})
+    dashboardWrites.list.mockResolvedValue({ dashboards: [] })
+    await signedIn().set(deleteDashboardAtom, 'd4')
+    visitAgain()
+    expect(waitsForRead()).toBe(true)
+  })
+
+  it('waits for the read where the list no longer has it', async () => {
+    await visit(older)
+    const store = signedIn()
+    dashboardWrites.list.mockResolvedValue({ dashboards: [dashboards.d1] })
+    await store.set(fetchDashboardsAtom)
+    visitAgain(undefined, store)
+    expect(waitsForRead()).toBe(true)
+  })
+})
+
+it("isn't empty with nothing but tiles the server can't read", async () => {
+  const read = partlyRead(older)
+  read.tiles.length = 1
+  getDashboard.mockResolvedValue({ dashboard: read })
+  open('/dashboards/d4', OrgRole.MEMBER)
+  await waitFor(() => expect(unreadable()).toBe(1))
+  expect(screen.queryByText('No tiles yet')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(unreadable()).toBe(1)
+})
+
+it.each([
+  ['Unsaved edits', 'started just now.', partlyRead(older)],
+  [
+    'Dashboard changed since you started',
+    'started just now. Saving your edits replaces that change.',
+    partlyRead(newer),
+  ],
+])("says under '%s' that resuming drops an edit to a chart that can't be shown", async (title, started, read) => {
+  const draft = clone(DashboardSchema, older)
+  draft.tiles[0].viewMode = DashboardTileViewMode.TABLE
+  const store = createStore()
+  store.set(draftAtomFamily('d4'), { draft, viewSnapshot: older, startedAt: Date.now() })
+  getDashboard.mockResolvedValue({ dashboard: read })
+  open('/dashboards/d4', OrgRole.MEMBER, store)
+  const banner = (await screen.findByText(title)).parentElement
+  expect(banner?.textContent).toBe(
+    `${title}${started} Resuming drops your edits to charts that can't be shown right now.`,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Resume anyway' }))
+  expect(nameField().textContent).toBe('Older')
+  expect(unreadable()).toBe(1)
+})
+
 it('shows a skeleton on a direct link, and never says not found first', async () => {
   const shown: (string | null)[] = []
   const observer = new MutationObserver(records => {
@@ -803,6 +1001,50 @@ describe('dashboard stored answers', () => {
   })
 })
 
+describe('a tile further down than the page has scrolled', () => {
+  beforeEach(watchScreen)
+  // The board's tiles, from the top.
+  const openTiles = async () => {
+    open('/dashboards/d4')
+    await waitFor(() => expect(ScreenObserver.watching.size).toBe(2))
+    return [...ScreenObserver.watching]
+  }
+
+  it('asks for nothing until the page is near it', async () => {
+    const [first, second] = await openTiles()
+    await settle()
+    expect(query).not.toHaveBeenCalled()
+
+    first.report(true)
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(1))
+    second.report(false)
+    await settle()
+    expect(queriesFor('purchase')).toHaveLength(0)
+
+    second.report(true)
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+    expect(queriesFor('signup')).toHaveLength(1)
+  })
+
+  it('takes no stored answer once it is near, after a Refresh that came before', async () => {
+    const [first, second] = await openTiles()
+    first.report(true)
+    await waitFor(() => expect(maxAgesFor('signup')).toEqual([DAY_MS]))
+    fireEvent.click(screen.getByLabelText('Refresh dashboard'))
+    await waitFor(() => expect(maxAgesFor('signup')).toEqual([DAY_MS, 0]))
+
+    second.report(true)
+    await waitFor(() => expect(maxAgesFor('purchase')).toEqual([0]))
+  })
+
+  // The note opens on the first chart to read it, wherever that is, and its numbers need that chart's answer.
+  it('asks at once where the page opens with a note', async () => {
+    open(`/dashboards/d4?note=${'n'.repeat(20)}`)
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+    expect(queriesFor('signup')).toHaveLength(1)
+  })
+})
+
 describe('filter schemas', () => {
   it('asks for none while the board is viewed', async () => {
     open('/dashboards/d1')
@@ -837,6 +1079,17 @@ describe('an edit to the board', () => {
     expect(localStorage.getItem('pug:dashboard-draft:d4')).toContain('Fourth')
     expect(tileDraws.count).toBe(drawn)
   })
+})
+
+// It can only stick once the page has scrolled past where it stands: after the header, it would cover the first tile.
+it("shows its edit bar from above the header once the header's own is out of view", async () => {
+  watchScreen()
+  open('/dashboards/d1', OrgRole.MEMBER)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  for (const observer of ScreenObserver.watching) observer.report(false)
+  const [floating, inHeader] = screen.getAllByRole('button', { name: 'Save' })
+  expect(floating.compareDocumentPosition(nameField())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(inHeader.compareDocumentPosition(nameField())).toBe(Node.DOCUMENT_POSITION_PRECEDING)
 })
 
 // Edit starts over from the dashboard, so beside a kept draft it would throw the draft away.

@@ -3,7 +3,7 @@ import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import {
@@ -11,6 +11,9 @@ import {
   DescribeAuthorizationResponseSchema,
 } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { jwtFor } from '@/test/jwt'
+import { sentence } from '@/test/sentence'
+import { speak } from '@/test/speak'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const rpc = vi.hoisted(() => ({
   describeAuthorization: vi.fn(),
@@ -34,7 +37,7 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn() }))
 
 const OAuthAuthorize = (await import('./oauth-authorize')).default
-const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
+const { JWT_KEY, jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 
 const clientId = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
 const redirectUri = 'https://claude.ai/api/mcp/auth_callback'
@@ -129,18 +132,48 @@ const mount = (search = query) => {
 
 const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(() => {})
 
+// What this tab sees when another one signs in or renews the session.
+const savedByAnotherTab = (jwt: string) =>
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: JWT_KEY, newValue: JSON.stringify(jwt), storageArea: localStorage }),
+  )
+
+// Allow is off for the form's first second, which starts only once React has run the form's effects.
+const pressAllow = async (name = 'Allow') => {
+  const allow = await screen.findByRole('button', { name })
+  for (let i = 0; i < 20 && allow.hasAttribute('disabled'); i++) await act(() => vi.advanceTimersByTimeAsync(100))
+  fireEvent.click(allow)
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   rpc.describeAuthorization.mockResolvedValue(consent())
   rpc.approveAuthorization.mockResolvedValue({ redirectUri: codeUri })
   rpc.getMe.mockResolvedValue({ customerId: 'cust-1', email: 'dev@acme.com', emailVerified: true })
   rpc.signOut.mockResolvedValue({})
 })
 
+afterEach(() => vi.useRealTimers())
+
 describe('the consent page', () => {
+  // A site can get someone to double-click and bring this page up between the two clicks, so that the second one
+  // lands on Allow.
+  it('ignores a click on Allow that comes as the page appears', async () => {
+    const replace = leaving()
+    mount()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    expect(rpc.approveAuthorization).not.toHaveBeenCalled()
+
+    await pressAllow()
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
+    expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
+  })
+
   it('asks the server about the request exactly as the client sent it', async () => {
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledWith({ request })
   })
 
@@ -149,30 +182,37 @@ describe('the consent page', () => {
     rpc.describeAuthorization.mockResolvedValue(consent({ clientName: 'Totally Claude' }))
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
-    expect(screen.getByText('It calls itself “Totally Claude”.')).toBeTruthy()
-    expect(screen.getByText('After this you go back to claude.ai.')).toBeTruthy()
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
+    expect(screen.getByText(sentence('It calls itself “Totally Claude”.'))).toBeTruthy()
+    expect(screen.getByText(sentence('After this you go back to claude.ai.'))).toBeTruthy()
     expect(await screen.findByText('dev@acme.com')).toBeTruthy()
   })
 
-  // A connection reads every project in the person's orgs, so the page lists them rather than asking.
-  it('lists every project it will read, by org, then sends the browser back with the code', async () => {
+  // A connection works in every project in the person's orgs, so the page lists them rather than asking.
+  it('lists every project it will work in, by org, then sends the browser back with the code', async () => {
     const replace = leaving()
     mount()
 
-    expect(await screen.findByText('It can read every project in your orgs')).toBeTruthy()
+    expect(await screen.findByText('It can work in every project in your orgs')).toBeTruthy()
     expect(screen.getByText('Acme')).toBeTruthy()
     expect(screen.getByText('Production, Staging')).toBeTruthy()
     expect(screen.getByText('Personal')).toBeTruthy()
     expect(screen.getByText('Side project')).toBeTruthy()
-    expect(screen.getByText(/in projects added to your orgs later/)).toBeTruthy()
-    expect(
-      screen.getByText(/edit existing ones, including removing tiles\. It can't delete or share a dashboard/),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
+  })
+
+  // fullAccess tells the server that the person read these words, so the two change together.
+  it('says what the app can do, what Pug adds later included, before it asks for that', async () => {
+    mount()
+
+    expect(
+      await screen.findByText(
+        "You allow it to do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, add, change and delete things such as dashboards and chart notes, and choose which emails you get about a project. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account.",
+      ),
+    ).toBeTruthy()
   })
 
   it('approves the request it showed, even when the address changes under it', async () => {
@@ -183,10 +223,70 @@ describe('the consent page', () => {
     const moved = new URLSearchParams(query)
     moved.set('client_id', 'https://other.example/oauth/metadata')
     act(() => location.navigate(`/oauth/authorize?${moved}`))
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
+  })
+
+  // An email link opened in another tab does this without a sign-out, and Allow then answers for the new account.
+  it("starts over with the new account's projects when another tab changes the account", async () => {
+    mount()
+    await screen.findByText('Production, Staging')
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    act(() => savedByAnotherTab(jwtFor('cust-2')))
+
+    expect(await screen.findByText('Side project')).toBeTruthy()
+    expect(screen.queryByText('Production, Staging')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    expect(rpc.approveAuthorization).not.toHaveBeenCalled()
+  })
+
+  // The code in that answer is for the account that pressed Allow, which the page no longer shows.
+  it('ignores the answer to an Allow that another account pressed', async () => {
+    const replace = leaving()
+    let answer = (_: { redirectUri: string }) => {}
+    rpc.approveAuthorization.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    mount()
+    await pressAllow()
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    act(() => savedByAnotherTab(jwtFor('cust-2')))
+    await screen.findByText('Side project')
+    await act(async () => answer({ redirectUri: codeUri }))
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(screen.getByText('Side project')).toBeTruthy()
+    expect(screen.queryByText('Production, Staging')).toBeNull()
+  })
+
+  // React takes the old form away a moment after the account changes, and act() would leave no such moment.
+  it('ignores that answer while the old form is still up', async () => {
+    const replace = leaving()
+    let answer = (_: { redirectUri: string }) => {}
+    rpc.approveAuthorization.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    mount()
+    await pressAllow()
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    savedByAnotherTab(jwtFor('cust-2'))
+    answer({ redirectUri: codeUri })
+    await Promise.resolve()
+    expect(screen.getByText('Production, Staging')).toBeTruthy()
+
+    expect(await screen.findByText('Side project')).toBeTruthy()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('keeps the form when only the session is renewed', async () => {
+    mount()
+    await screen.findByText('Production, Staging')
+
+    act(() => savedByAnotherTab(jwtFor('cust-1', 9e9 + 1)))
+
+    expect(screen.getByText('Production, Staging')).toBeTruthy()
+    expect(rpc.describeAuthorization).toHaveBeenCalledTimes(1)
   })
 
   it('sends one approval however often Allow is pressed, and holds Cancel meanwhile', async () => {
@@ -195,9 +295,8 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockReturnValue(new Promise(() => {}))
     mount()
 
-    const allow = await screen.findByRole('button', { name: 'Allow' })
-    fireEvent.click(allow)
-    fireEvent.click(allow)
+    await pressAllow()
+    await pressAllow()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
@@ -238,7 +337,7 @@ describe('the consent page', () => {
     mount()
 
     expect(await screen.findByText(/This app runs on your computer\./)).toBeTruthy()
-    expect(screen.getByText('After this you go back to localhost:53682.')).toBeTruthy()
+    expect(screen.getByText(sentence('After this you go back to localhost:53682.'))).toBeTruthy()
   })
 
   it.each([
@@ -256,7 +355,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockResolvedValue({ redirectUri: url })
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     if (followed) {
       await waitFor(() => expect(replace).toHaveBeenCalledWith(new URL(url).href))
@@ -284,7 +383,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(invalidRequest())
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
     fireEvent.click(await screen.findByRole('button', { name: 'Back to claude.ai' }))
 
     expect(replace).toHaveBeenCalledWith(backUri)
@@ -321,7 +420,7 @@ describe('the consent page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledTimes(2)
   })
 
@@ -330,7 +429,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_NO_ORG'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("You aren't in any org anymore.")).toBeTruthy()
     expect(screen.getByText('You have no projects in Pug, so there is nothing to connect.')).toBeTruthy()
@@ -345,7 +444,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.Unauthenticated, reason))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("Couldn't connect the app. Try again.")).toBeTruthy()
   })
@@ -356,7 +455,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_CLIENT_UNAVAILABLE'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await screen.findByText("Pug couldn't load the app's details to confirm who it is. Try again.")
     expect(screen.getByText('Side project')).toBeTruthy()
@@ -369,7 +468,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.PermissionDenied, 'ORG_ROLE_FORBIDDEN'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("This account is read-only, so it can't connect apps.")).toBeTruthy()
   })
@@ -400,9 +499,7 @@ describe('the consent page', () => {
   it('keeps the person, their orgs and projects out of click autocapture', async () => {
     mount()
 
-    const heading = await screen.findByRole('heading', {
-      name: 'claude.ai wants to read your data and edit dashboards in Pug',
-    })
+    const heading = await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(heading.closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Production, Staging').closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Personal').closest('[data-pug-no-capture]')).not.toBeNull()
@@ -414,5 +511,68 @@ describe('the consent page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Open this in its own tab' })).toBeTruthy()
     expect(rpc.describeAuthorization).not.toHaveBeenCalled()
+  })
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('marks its own text on the form', async () => {
+    rpc.describeAuthorization.mockResolvedValue(consent({ loopbackRedirect: true }))
+    rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_NO_ORG'))
+    mount()
+    expect(await screen.findByText('dev@acme.com')).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+
+    await pressAllow(wide('Allow'))
+    expect(await screen.findByText(wide("You aren't in any org anymore."))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text when it could not load the account, and as it leaves', async () => {
+    leaving()
+    rpc.getMe.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    mount()
+    expect(await screen.findByText(wide("Couldn't load your email."))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: wide('Cancel') }))
+    expect(screen.getByRole('status').textContent).toContain('claude.ai')
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it.each([
+    ['a request with a way back', invalidRequest()],
+    ['MCP_CLIENT_INVALID', refusal(Code.InvalidArgument, 'MCP_CLIENT_INVALID')],
+    ['MCP_REDIRECT_NOT_LISTED', refusal(Code.InvalidArgument, 'MCP_REDIRECT_NOT_LISTED')],
+    ['MCP_OAUTH_DISABLED', refusal(Code.FailedPrecondition, 'MCP_OAUTH_DISABLED')],
+    ['MCP_CLIENT_UNAVAILABLE', refusal(Code.FailedPrecondition, 'MCP_CLIENT_UNAVAILABLE')],
+    ['any other failure', new Error('down')],
+  ])('marks its own text when it refuses %s', async (_kind, err) => {
+    rpc.describeAuthorization.mockRejectedValue(err)
+    mount()
+    expect(await screen.findByRole('heading')).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    speak('zh')
+    rpc.getMe.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    mount()
+
+    expect(await screen.findByText(sentence('无法加载你的邮箱地址。重试 · 切换账号'))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    expect(await screen.findByText(sentence('已使用 dev@acme.com 登录。切换账号'))).toBeTruthy()
+  })
+
+  it('marks its own text inside a frame', async () => {
+    vi.spyOn(window, 'top', 'get').mockReturnValue({} as Window)
+    mount()
+    expect(await screen.findByRole('heading', { name: wide('Open this in its own tab') })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
   })
 })

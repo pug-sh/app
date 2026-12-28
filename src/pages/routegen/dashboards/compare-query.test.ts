@@ -6,6 +6,7 @@ import {
   AggregationType,
   Granularity,
   InsightQuerySpecSchema,
+  InsightType,
   QueryRequestSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -21,10 +22,14 @@ import {
   formatComparePeriodLabel,
   noDataText,
   priorPeriodRange,
+  untilNow,
 } from './compare-query'
 
 // Local-time constructors throughout, so the zone cancels out against a host reporting zone.
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi)
+
+// Where the date picker ends a finished period.
+const endOf = (y: number, mo: number, d: number) => new Date(y, mo, d, 23, 59, 59, 999)
 
 // Host zone, no alignment. Read lazily so it picks up whatever zone inZone installed.
 const win = (selected: TimeRange, queried = selected, granularity = Granularity.UNSPECIFIED) => ({
@@ -90,10 +95,14 @@ describe('priorPeriodRange', () => {
 
   // No DST needed: adding March's length onto Feb 1 ran the prior month three days into this one.
   it('ends the prior month before the current one starts', () => {
-    const range = { from: at(2026, 2, 1), to: at(2026, 2, 31, 23, 59) }
-    const prior = priorPeriodRange(win(range))
-    expect(prior.from).toEqual(at(2026, 1, 1))
-    expect(prior.to).toEqual(at(2026, 1, 28, 23, 59))
+    const march = win({ from: at(2026, 2, 1), to: endOf(2026, 2, 31) })
+    expect(priorPeriodRange(march)).toEqual({ from: at(2026, 1, 1), to: endOf(2026, 1, 28) })
+    expect(formatComparePeriodLabel(march)).toBe('vs prior month')
+  })
+
+  it('compares a finished month against as many days of a longer one', () => {
+    const june = win({ from: at(2026, 5, 1), to: endOf(2026, 5, 30) })
+    expect(priorPeriodRange(june)).toEqual({ from: at(2026, 4, 1), to: endOf(2026, 4, 30) })
   })
 })
 
@@ -101,19 +110,25 @@ describe('priorPeriodRange', () => {
 describe('priorPeriodRange across DST', () => {
   it('still reads a 25-hour fall-back day as a day', () => {
     inZone('America/Los_Angeles', () => {
-      const range = { from: at(2025, 10, 2), to: at(2025, 10, 2, 23, 59) }
+      const range = { from: at(2025, 10, 2), to: endOf(2025, 10, 2) }
       expect(formatComparePeriodLabel(win(range))).toBe('vs prior day')
+      expect(priorPeriodRange(win(range))).toEqual({ from: at(2025, 10, 1), to: endOf(2025, 10, 1) })
+    })
+  })
 
-      const prior = priorPeriodRange(win(range))
-      expect(prior.from).toEqual(at(2025, 10, 1))
-      expect(prior.to).toEqual(at(2025, 10, 1, 23, 59))
+  it('still reads the week the clocks go back as a week', () => {
+    inZone('America/New_York', () => {
+      // Monday to Sunday.
+      const range = { from: at(2026, 9, 26), to: endOf(2026, 10, 1) }
+      expect(formatComparePeriodLabel(win(range))).toBe('vs prior week')
+      expect(priorPeriodRange(win(range))).toEqual({ from: at(2026, 9, 19), to: endOf(2026, 9, 25) })
     })
   })
 
   // Rebuilding the end from elapsed ms pushed the prior day 59 minutes into the current one.
   it('keeps the prior window clear of the current one after a short day', () => {
     inZone('America/Los_Angeles', () => {
-      const range = { from: at(2025, 2, 10), to: at(2025, 2, 10, 23, 59) }
+      const range = { from: at(2025, 2, 10), to: endOf(2025, 2, 10) }
       const prior = priorPeriodRange(win(range))
       expect(prior.to.getTime()).toBeLessThanOrEqual(range.from.getTime())
     })
@@ -207,8 +222,8 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
 
   it("shifts by the reporting zone's DST rather than the host's", () => {
     inZone('UTC', () => {
-      // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
-      const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
+      // All of Nov 2 2025 in Los Angeles: a 25-hour day the host zone knows nothing about.
+      const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:59.999Z') }
       const w = {
         queried: range,
         selected: range,
@@ -296,6 +311,19 @@ describe('comparisonRange', () => {
       )
       expect(range.from).toEqual(new Date('2026-03-02T08:00:00Z'))
     })
+  })
+})
+
+describe('untilNow', () => {
+  const now = at(2026, 6, 10, 9, 17).getTime()
+
+  it.each([
+    ['ends today so far at now', at(2026, 6, 10), at(2026, 6, 10, 23, 59), at(2026, 6, 10, 9, 17)],
+    ['leaves a window that is over', at(2026, 6, 9), at(2026, 6, 10), at(2026, 6, 10)],
+    // Ended at now, it would end before it starts, which the server refuses.
+    ["leaves one that hasn't started", at(2026, 6, 11), at(2026, 6, 12), at(2026, 6, 12)],
+  ])('%s', (_, from, to, end) => {
+    expect(untilNow({ from, to }, now)).toEqual({ from, to: end })
   })
 })
 
@@ -448,5 +476,14 @@ describe('compareBlockedReason', () => {
       breakdowns: [{ property: '$os' }],
     })
     expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
+  })
+
+  // It would ask for an earlier window that nothing draws.
+  it('compares no funnel that was a KPI before', () => {
+    const funnel = create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.KPI, funnel)).toBe('Needs a line or area chart')
   })
 })

@@ -1,7 +1,23 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { DashboardSchema, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { countDashboardChanges, dashboardVersion, insertDraftTile } from './draft-state'
+import {
+  type Dashboard,
+  DashboardSchema,
+  type DashboardTile,
+  DashboardTileInputSchema,
+  DashboardTileViewMode,
+  GridPositionSchema,
+  MarkdownTileContentSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  countDashboardChanges,
+  dashboardVersion,
+  insertDraftTile,
+  losesChange,
+  patchTile,
+  removeDraftTile,
+  replacesCopy,
+} from './draft-state'
 
 const board = (...tiles: [id: string, x: number, y: number, h?: number][]) =>
   create(DashboardSchema, {
@@ -76,6 +92,67 @@ describe('countDashboardChanges', () => {
     expect(
       countDashboardChanges(board(['a', 0, 0], ['b', 0, 18], ['c', 0, 36]), board(['a', 0, 0], ['c', 0, 18])),
     ).toBe(1)
+  })
+})
+
+const unread = { case: 'unreadable' as const, value: {} }
+const readAt = (minute: number, ...unreadable: string[]) =>
+  create(DashboardSchema, {
+    id: 'd1',
+    updateTime: { seconds: BigInt(minute * 60) },
+    tiles: ['a', 'b', 'c'].map(id => ({
+      id,
+      content: unreadable.includes(id) ? unread : { case: 'markdown' as const, value: { body: id } },
+    })),
+  })
+
+describe('replacesCopy', () => {
+  it('takes a newer version, and never an older one', () => {
+    expect(replacesCopy(readAt(2), readAt(1))).toBe(true)
+    expect(replacesCopy(readAt(1), readAt(2, 'a'))).toBe(false)
+  })
+
+  it('takes the same version once the server can read other tiles', () => {
+    expect(replacesCopy(readAt(1), readAt(1, 'a'))).toBe(true)
+    expect(replacesCopy(readAt(1, 'a'), readAt(1))).toBe(true)
+    expect(replacesCopy(readAt(1, 'b'), readAt(1, 'a'))).toBe(true)
+  })
+
+  it("doesn't take the same version with its tiles in another order", () => {
+    const reordered = readAt(1, 'a', 'b')
+    reordered.tiles.reverse()
+    expect(replacesCopy(reordered, readAt(1, 'a', 'b'))).toBe(false)
+  })
+})
+
+describe('losesChange', () => {
+  const body = create(MarkdownTileContentSchema, { body: 'mine' })
+  const loses = (change: (draft: Dashboard) => Dashboard, saved: Dashboard) =>
+    losesChange({ draft: change(readAt(1)), viewSnapshot: readAt(1), startedAt: 1 }, saved)
+  const patched = (id: string, patch: Partial<DashboardTile>) => (draft: Dashboard) => patchTile(draft, id, patch)
+
+  it.each<[string, Partial<DashboardTile>]>([
+    ['content', { content: { case: 'markdown', value: body } }],
+    ['view', { viewMode: DashboardTileViewMode.TABLE }],
+  ])('finds a changed %s of a tile that is saved as unreadable, in the same version and a newer one', (_, patch) => {
+    expect(loses(patched('a', patch), readAt(1, 'a'))).toBe(true)
+    expect(loses(patched('a', patch), readAt(2, 'a'))).toBe(true)
+  })
+
+  it('finds none in a tile that is only renamed, described and moved, or deleted', () => {
+    const position = create(GridPositionSchema, { x: 0, y: 4, w: 12, h: 9 })
+    const rest = { displayName: 'Orders', description: 'Paid', position }
+    expect(loses(patched('a', rest), readAt(1, 'a'))).toBe(false)
+    expect(loses(draft => removeDraftTile(draft, 'a'), readAt(1, 'a'))).toBe(false)
+  })
+
+  it('finds none in a tile the server can read', () => {
+    expect(loses(patched('b', { viewMode: DashboardTileViewMode.TABLE }), readAt(1, 'a'))).toBe(false)
+  })
+
+  // One about to be read again.
+  it('finds none against an older copy', () => {
+    expect(loses(patched('a', { viewMode: DashboardTileViewMode.TABLE }), readAt(0, 'a'))).toBe(false)
   })
 })
 

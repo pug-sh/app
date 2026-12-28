@@ -1,6 +1,9 @@
+import { msg, t } from '@lingui/core/macro'
 import type { GetUsageResponse, UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { getIndexedColor } from '@/lib/event-colors'
-import { tsToDate, validDate } from '@/lib/timestamp'
+import { dateFormat } from '@/lib/intl'
+import { i18n } from '@/lib/language'
+import { formatUTCDate, tsToDate, validDate } from '@/lib/timestamp'
 import type { ChartPoint } from '../../insights/charts/types'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
@@ -16,10 +19,10 @@ export const lastNUtcDays = (days: RangeDays) => {
 
 // Must stay under the request's 400-day cap and the meter's 390-day retention (backend cron/usage).
 export const RANGE_OPTIONS = [
-  { label: 'Last 30 days', value: 30 },
-  { label: 'Last 90 days', value: 90 },
-  { label: 'Last 6 months', value: 180 },
-  { label: 'Last 12 months', value: 365 },
+  { label: msg`Last 30 days`, value: 30 },
+  { label: msg`Last 90 days`, value: 90 },
+  { label: msg`Last 6 months`, value: 180 },
+  { label: msg`Last 12 months`, value: 365 },
 ] as const
 
 // Not `number`: the server accepts any span under 400 days, and the chip shows an off-list one as a bare number.
@@ -34,8 +37,10 @@ export type UsageRange = RangeDays | typeof CURRENT_PERIOD
 
 type OrgPeriod = { from: Date; to: Date; label: string }
 
-export const rangeOptions = (periodLabel: string | undefined) =>
-  periodLabel ? [{ label: periodLabel, value: CURRENT_PERIOD }, ...RANGE_OPTIONS] : RANGE_OPTIONS
+export const rangeOptions = (periodLabel: string | undefined) => {
+  const options = RANGE_OPTIONS.map(({ label, value }) => ({ label: i18n._(label), value }))
+  return periodLabel ? [{ label: periodLabel, value: CURRENT_PERIOD }, ...options] : options
+}
 
 // Whole UTC days [day(start), day(end)), or null when that is empty or past the request's 400-day cap.
 export const orgPeriod = (startMs: number | undefined, endMs: number | undefined, billing: boolean) => {
@@ -44,7 +49,7 @@ export const orgPeriod = (startMs: number | undefined, endMs: number | undefined
   const to = floorUtcDay(new Date(endMs))
   const span = to.getTime() - from.getTime()
   if (!(span > 0 && span <= 400 * DAY_MS)) return null
-  return { from, to, label: billing ? 'Current billing period' : 'Current period' }
+  return { from, to, label: billing ? t`Current billing period` : t`Current period` }
 }
 
 export const resolveUsageWindow = (picked: UsageRange, period: OrgPeriod | null) => {
@@ -75,23 +80,30 @@ export const windowState = (usage: GetUsageResponse, range: { from: Date }, read
   return { kind: 'metered', meteredAt }
 }
 
-const utcFormat = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'UTC' })
+export const formatUtcStamp = (d: Date) =>
+  dateFormat({
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  }).format(d)
 
-const DAY_FMT = utcFormat({ month: 'short', day: 'numeric', year: 'numeric' })
-const DAY_NO_YEAR_FMT = utcFormat({ month: 'short', day: 'numeric' })
-const STAMP_FMT = utcFormat({ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
-
-export const formatUtcStamp = (d: Date) => `${STAMP_FMT.format(d)} UTC`
+const formatUtcDay = (d: Date) => dateFormat({ month: 'short', day: 'numeric', timeZone: 'UTC' }).format(d)
 
 // `end` is exclusive, so the label stops the day before it.
 export const formatPeriod = (start: Date, end: Date) => {
   const last = new Date(end.getTime() - DAY_MS)
-  const startFmt = start.getUTCFullYear() === last.getUTCFullYear() ? DAY_NO_YEAR_FMT : DAY_FMT
-  return `${startFmt.format(start)} – ${DAY_FMT.format(last)}`
+  const sameYear = start.getUTCFullYear() === last.getUTCFullYear()
+  const firstDay = sameYear ? formatUtcDay(start) : formatUTCDate(start)
+  const lastDay = formatUTCDate(last)
+  return t`${firstDay} – ${lastDay}`
 }
 
 const MAX_CHART_SERIES = 6
-export const OTHERS_LABEL = 'Other projects'
+export const othersLabel = () => t`Other projects`
 
 export type ProjectTotal = {
   projectId: string
@@ -161,7 +173,7 @@ export const buildUsageSeries = (
   const charted = projectTotals.slice(0, MAX_CHART_SERIES)
   const folded = projectTotals.slice(MAX_CHART_SERIES)
   const names = charted.map(p => p.name)
-  if (folded.length > 0) names.push(OTHERS_LABEL)
+  if (folded.length > 0) names.push(othersLabel())
 
   const points: ChartPoint[] = []
   for (let t = fromMs; t < toMs; t += DAY_MS) {

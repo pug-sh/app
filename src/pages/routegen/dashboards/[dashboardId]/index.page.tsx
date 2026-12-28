@@ -1,5 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,8 +16,10 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import Page from '@/components/layout/page'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
+import { forgetDashboard, recallDashboard, rememberDashboard } from '@/data/remembered'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import {
   readPropFiltersParam,
@@ -25,11 +29,12 @@ import {
 } from '@/hooks/use-filter-query-params'
 import { isDashboardTimeRangePreset, refreshTimeRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity } from '@/lib/granularity'
+import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { NotesPrint } from '../../insights/charts/notes-print'
-import { newDashboardDraftKey, UNTITLED_DASHBOARD_NAME } from '../constants'
+import { newDashboardDraftKey, untitledDashboard } from '../constants'
 import {
   dashboardListAtom,
   deleteDashboardAtom,
@@ -38,8 +43,8 @@ import {
 } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
-import { dashboardVersion } from '../draft-state'
-import { EditBar, SavedMark } from '../edit-bar'
+import { replacesCopy } from '../draft-state'
+import { EditBar, FloatingEditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
@@ -83,17 +88,20 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const duplicateDashboard = useDuplicateDashboard()
   const navigate = useProjectNavigate()
 
-  // The list holds every dashboard whole, so one opened from it is drawn at once and read again behind. An empty copy
-  // waits for the read: a list read during a first save can hold the dashboard from before its tiles.
+  // The list holds every dashboard whole, and until it is read this browser may hold the one last open. A dashboard is
+  // drawn from that copy at once and read again behind. An empty copy waits for the read: a list read during a first save
+  // can hold the dashboard from before its tiles.
   const store = useStore()
-  const [listed] = useState(() => {
-    const copy = fresh ? undefined : store.get(dashboardListAtom)?.find(({ id }) => id === dashboardId)
-    return copy?.tiles.length ? copy : null
+  const [copy] = useState(() => {
+    if (fresh || !project || !dashboardId) return null
+    const listed = store.get(dashboardListAtom)
+    if (!listed) return recallDashboard(customerId, project.id, dashboardId)
+    return listed.find(({ id, tiles }) => id === dashboardId && tiles.length > 0) ?? null
   })
 
   // Global time and granularity controls, mirrored to the URL query string. All but the dashboard's own range (`own`): as
   // times, a reload the next day would ask for yesterday's window, which no stored answer matches.
-  const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), listed))
+  const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), copy))
   const { range: globalTimeRange, granularity: globalGranularity, own: ownRange } = controls
 
   useEffect(() => {
@@ -109,12 +117,12 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const [dashboard, drawDashboard] = useState<Dashboard | null>(() =>
     fresh
       ? create(DashboardSchema, {
-          displayName: UNTITLED_DASHBOARD_NAME,
+          displayName: untitledDashboard(),
           description: '',
           defaultTimeRange: TimeRangePreset.UNSPECIFIED,
           defaultGranularity: Granularity.UNSPECIFIED,
         })
-      : listed,
+      : copy,
   )
   const [loading, setLoading] = useState(!fresh)
   const [editBarAnchor, setEditBarAnchor] = useState<HTMLDivElement | null>(null)
@@ -142,7 +150,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
         return
       }
       const drawn = shownRef.current
-      if (drawn && dashboardVersion(nextDashboard) <= dashboardVersion(drawn)) return
+      if (drawn && !replacesCopy(nextDashboard, drawn)) return
       // Batched with setDashboard: set after the tiles mounted, they made every tile query twice.
       setControls(prev =>
         prev.range && !prev.own ? prev : openingControls({ granularity: prev.pickedGranularity }, nextDashboard),
@@ -165,6 +173,14 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   useEffect(() => {
     if (project) loadDashboard()
   }, [loadDashboard, project])
+
+  // What a reload opens on. As saved, never the draft, and not before the read has answered.
+  const projectId = project?.id
+  useEffect(() => {
+    if (fresh || loading || !projectId) return
+    if (missing) forgetDashboard()
+    else if (dashboard) rememberDashboard(customerId, projectId, dashboard)
+  }, [fresh, loading, projectId, customerId, missing, dashboard])
 
   // page_view can't say which dashboard was opened (sanitizeUrl masks the id out of $url), so the id
   // rides as a property. The ref keeps a refetch or a save from sending it again.
@@ -189,7 +205,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   useEffect(() => {
     const { dropped, refused } = restoredFilters
     if (dropped + refused.length > 0) {
-      toast.warning('Could not restore some dashboard filters from URL', {
+      toast.warning(t`Could not restore some dashboard filters from URL`, {
         id: 'dashboard-filter-parse-warning',
         description: refused.join('. ') || undefined,
       })
@@ -204,7 +220,8 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     for (const filter of next) {
       const violation = filterViolation(filter)
       if (violation) {
-        toast.error(`Could not apply the ${filter.property} filter`, { description: violation })
+        const { property } = filter
+        toast.error(t`Could not apply the ${property} filter`, { description: violation })
         return
       }
     }
@@ -287,7 +304,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       try {
         setDashboard(await setVisibility({ id: dashboard.id, isPublic: next }))
       } catch (err) {
-        toastRPCError(err, 'Failed to update sharing')
+        toastRPCError(err, t`Failed to update sharing`)
       } finally {
         setSharing(false)
       }
@@ -304,7 +321,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     setDeleteTarget({
       type: 'dashboard',
       dashboardId: dashboard.id,
-      displayName: dashboard.displayName || UNTITLED_DASHBOARD_NAME,
+      displayName: dashboard.displayName || untitledDashboard(),
     })
   }, [dashboard])
 
@@ -316,7 +333,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       setDeleteTarget(null)
       navigate('/dashboards', { replace: true })
     } catch (err) {
-      toastRPCError(err, 'Failed to delete dashboard')
+      toastRPCError(err, t`Failed to delete dashboard`)
       setDeleting(false)
     }
   }, [dashboard, deleteDashboard, deleteTarget, navigate])
@@ -327,22 +344,23 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     if (missing && editor.mode === 'view' && !deleting) setDashboard(null)
   }, [missing, editor.mode, deleting, setDashboard])
 
-  if (!project) return <NoProject title="Dashboards" icon={LayoutGrid} />
+  const section = i18n._(SECTION_LABELS.dashboards)
+  if (!project) return <NoProject title={section} icon={LayoutGrid} />
 
   if (loading && !dashboard) return <DashboardSkeleton />
 
   if (readFailed && !dashboard) {
     return (
-      <Page title="Dashboards" description="Dashboard unavailable">
-        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
+      <Page title={section} description={t`Dashboard unavailable`}>
+        <DashboardEmptyState title={t`Failed to load dashboard`} description={t`Try reloading this dashboard.`} />
       </Page>
     )
   }
 
   if (!dashboard) {
     return (
-      <Page title="Dashboards" description="Dashboard unavailable">
-        <DashboardEmptyState title="Dashboard not found" description="This dashboard may have been removed." />
+      <Page title={section} description={t`Dashboard unavailable`}>
+        <DashboardEmptyState title={t`Dashboard not found`} description={t`This dashboard may have been removed.`} />
       </Page>
     )
   }
@@ -405,41 +423,45 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const zoomPage = globalTimeRange && editor.mode === 'view' ? handleGlobalTimeRangeChange : undefined
 
   return (
-    <Page title={dashboard.displayName} description={dashboard.description} header={header}>
-      {missing && editor.mode === 'edit' ? (
-        <p className="mb-4 text-muted-foreground text-sm">This dashboard was deleted, so your edits can't be saved</p>
-      ) : null}
-      {readFailed ? (
-        <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
-          Failed to load the latest version of this dashboard
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            focusableWhenDisabled
-            className="aria-disabled:opacity-50 print:hidden"
-            onClick={loadDashboard}
-          >
-            {loading ? 'Retrying…' : 'Retry'}
-          </Button>
-        </div>
-      ) : null}
-      <PageZoomContext value={zoomPage}>
-        <DashboardCanvas
-          editor={editor}
-          editBarAnchor={editBarAnchor}
-          globalTimeRange={globalTimeRange}
-          tileGranularityOverride={tileGranularityOverride}
-          globalFilters={globalFilters}
-          storedAnswers={storedAnswers}
-          deleteTarget={deleteTarget}
-          deleting={deleting}
-          onCancelDelete={() => setDeleteTarget(null)}
-          onConfirmDelete={handleConfirmDelete}
-        />
-      </PageZoomContext>
-      <NotesPrint />
-    </Page>
+    <>
+      {editor.mode === 'edit' ? <FloatingEditBar anchor={editBarAnchor} {...editBarProps} /> : null}
+      <Page title={dashboard.displayName} description={dashboard.description} header={header}>
+        {missing && editor.mode === 'edit' ? (
+          <p className="mb-4 text-muted-foreground text-sm">
+            <Trans>This dashboard was deleted, so your edits can't be saved</Trans>
+          </p>
+        ) : null}
+        {readFailed ? (
+          <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
+            <Trans>Failed to load the latest version of this dashboard</Trans>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              focusableWhenDisabled
+              className="aria-disabled:opacity-50 print:hidden"
+              onClick={loadDashboard}
+            >
+              {loading ? t`Retrying…` : t`Retry`}
+            </Button>
+          </div>
+        ) : null}
+        <PageZoomContext value={zoomPage}>
+          <DashboardCanvas
+            editor={editor}
+            globalTimeRange={globalTimeRange}
+            tileGranularityOverride={tileGranularityOverride}
+            globalFilters={globalFilters}
+            storedAnswers={storedAnswers}
+            deleteTarget={deleteTarget}
+            deleting={deleting}
+            onCancelDelete={() => setDeleteTarget(null)}
+            onConfirmDelete={handleConfirmDelete}
+          />
+        </PageZoomContext>
+        <NotesPrint />
+      </Page>
+    </>
   )
 }
 

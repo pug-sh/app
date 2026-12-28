@@ -77,5 +77,5 @@ export const useTrafficQuery = (
   // Whether `answered` is this request's own answer, not one kept from an earlier window. `loading` can't say:
   // it flips in an effect, so the render that changes the request still reads false.
   const fresh = answered !== undefined && dataKey === queryKey
-  return { result: answered?.result ?? EMPTY_RESULT, answered, fresh, error, retry, loading }
+  return { result: answered?.result ?? EMPTY_RESULT, answered, fresh, error, retry, loading, queryKey }
 }

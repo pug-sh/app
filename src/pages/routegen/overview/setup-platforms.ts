@@ -1,3 +1,5 @@
+// oxlint-disable lingui/no-unlocalized-strings -- code to paste, and names their makers gave them
+
 // Per-platform onboarding shown on the Overview setup screen while a project has no events yet.
 //
 // Snippets are verified against the published SDKs: @pug-sh/browser (init(projectId, { apiKey })),
@@ -28,7 +30,10 @@
 // README. Docs links go to each SDK's own page (docs.pug.sh/sdks/<id>/); the CDN install is
 // documented on the web one.
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { LanguageName } from 'sugar-high'
+import { i18n } from '@/lib/language'
 
 const DOCS_BASE = 'https://docs.pug.sh/sdks'
 
@@ -38,12 +43,12 @@ const DOCS_BASE = 'https://docs.pug.sh/sdks'
 // verbatim (renovate.json), so the Script tab serves the current SDK: a stale pin still resolves
 // (paths are immutable) but serves an old bundle, and the Web tab's unpinned `npm install` drifts
 // ahead of it. Pre-1.0 pins the exact version; at 1.0 this becomes a rolling `v1` alias.
-const PUG_CDN_VERSION = 'v0.1.13'
+const PUG_CDN_VERSION = 'v0.1.14'
 const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
 // Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so this is pinned;
 // Renovate bumps it on every sh.pug:android release, matching this line verbatim (renovate.json).
-const PUG_ANDROID_VERSION = '0.3.0'
+const PUG_ANDROID_VERSION = '0.5.1'
 
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
 // Adding a platform = one entry here + one in PLATFORMS (the total Record makes the latter a
@@ -72,14 +77,15 @@ export type PlatformId = (typeof PLATFORM_ORDER)[number]
 // until it answers, which is how this module keeps the rest of its metadata honest (see
 // PLATFORM_ORDER above).
 export type CodeSection = {
-  label: string
+  label: MessageDescriptor
   credential: 'public' | 'none'
   code: (projectId: string, publicKey: string) => string
   lang?: LanguageName
 }
 
 export type Platform = {
-  label: string
+  // A string is the name its maker gave it.
+  label: MessageDescriptor | string
   icon: string
   docsUrl: string
   sections: CodeSection[]
@@ -91,13 +97,13 @@ export type Platform = {
 
 export const PLATFORMS: Record<PlatformId, Platform> = {
   web: {
-    label: 'Web',
+    label: msg`Web`,
     icon: '/sdk/javascript.svg',
     docsUrl: `${DOCS_BASE}/web/`,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'npm install @pug-sh/browser' },
+      { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/browser' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import { init, identify, track } from '@pug-sh/browser'
 
@@ -108,17 +114,17 @@ init('${projectId}', { apiKey: '${publicKey}', trackingConsent: 'granted' })
 identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
 // Track what they do
-track('signed_up', { plan: 'pro' })`,
+track('signup', { method: 'google' })`,
       },
     ],
   },
   script: {
-    label: 'Script',
+    label: msg`Script`,
     icon: '/sdk/html5.svg',
     docsUrl: `${DOCS_BASE}/web/#loader-snippet`,
     sections: [
       {
-        label: 'Add to your <head>',
+        label: msg`Add to your <head>`,
         credential: 'public',
         code: (projectId, publicKey) => `<script>
   !(function (w, d) {
@@ -141,7 +147,7 @@ track('signed_up', { plan: 'pro' })`,
 </script>`,
       },
       {
-        label: 'Or, under a strict CSP (no inline script)',
+        label: msg`Or, under a strict CSP (no inline script)`,
         credential: 'public',
         code: (projectId, publicKey) => `<script
   async
@@ -158,7 +164,7 @@ track('signed_up', { plan: 'pro' })`,
     docsUrl: `${DOCS_BASE}/android/`,
     sections: [
       {
-        label: 'Install',
+        label: msg`Install`,
         credential: 'none',
         lang: 'kotlin',
         code: () => `// app/build.gradle.kts
@@ -167,7 +173,7 @@ dependencies {
 }`,
       },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         lang: 'kotlin',
         code: (projectId, publicKey) => `import android.app.Application
@@ -186,7 +192,7 @@ class App : Application() {
 Pug.identify("user_123", mapOf("email" to "ada@example.com", "plan" to "pro"))
 
 // Track what they do
-Pug.track("signed_up", mapOf("plan" to "pro"))`,
+Pug.track.signup(method = "google")`,
       },
     ],
   },
@@ -196,12 +202,12 @@ Pug.track("signed_up", mapOf("plan" to "pro"))`,
     docsUrl: `${DOCS_BASE}/ios/`,
     sections: [
       {
-        label: 'Install in Xcode: File > Add Package Dependencies',
+        label: msg`Install in Xcode: File > Add Package Dependencies`,
         credential: 'none',
         code: () => 'https://github.com/pug-sh/sdk-ios',
       },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         lang: 'swift',
         code: (projectId, publicKey) => `import Pug
@@ -227,7 +233,7 @@ struct MyApp: App {
 Pug.identify("user_123", traits: ["email": "ada@example.com", "plan": "pro"])
 
 // Track what they do
-Pug.track("signed_up", properties: ["plan": "pro"])`,
+Pug.track.signup(method: "google")`,
       },
     ],
   },
@@ -236,9 +242,9 @@ Pug.track("signed_up", properties: ["plan": "pro"])`,
     icon: '/sdk/react.svg',
     docsUrl: `${DOCS_BASE}/react-native/`,
     sections: [
-      { label: 'Install, then rebuild the app', credential: 'none', code: () => 'npm install @pug-sh/react-native' },
+      { label: msg`Install, then rebuild the app`, credential: 'none', code: () => 'npm install @pug-sh/react-native' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import { identify, init, track } from '@pug-sh/react-native'
 
@@ -249,7 +255,7 @@ init('${projectId}', { apiKey: '${publicKey}' })
 identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
 // Track what they do
-track('signed_up', { plan: 'pro' })`,
+track('signup', { method: 'google' })`,
       },
     ],
   },
@@ -258,9 +264,9 @@ track('signed_up', { plan: 'pro' })`,
     icon: '/sdk/flutter.svg',
     docsUrl: `${DOCS_BASE}/flutter/`,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'flutter pub add pug_flutter' },
+      { label: msg`Install`, credential: 'none', code: () => 'flutter pub add pug_flutter' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import 'package:pug_flutter/pug_flutter.dart';
 
@@ -270,7 +276,7 @@ await Pug.init('${projectId}', const PugOptions(apiKey: '${publicKey}'));
 await Pug.identify('user_123', traits: {'email': 'ada@example.com', 'plan': 'pro'});
 
 // Track what they do
-Pug.track('signed_up', props: {'plan': 'pro'});`,
+Pug.track.signup(method: 'google');`,
       },
     ],
   },
@@ -280,9 +286,9 @@ Pug.track('signed_up', props: {'plan': 'pro'});`,
     docsUrl: `${DOCS_BASE}/node/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'npm install @pug-sh/node' },
+      { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/node' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         code: () => `import { Pug } from '@pug-sh/node'
 
@@ -291,7 +297,7 @@ const pug = new Pug({ apiKey: process.env.PUG_API_KEY })
 
 await pug.identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
-pug.track('user_123', 'order_completed', { revenue: 49 })`,
+pug.track('user_123', 'purchase', { amount: 49, currency: 'USD' })`,
       },
     ],
   },
@@ -301,9 +307,9 @@ pug.track('user_123', 'order_completed', { revenue: 49 })`,
     docsUrl: `${DOCS_BASE}/go/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'go get github.com/pug-sh/sdk-go' },
+      { label: msg`Install`, credential: 'none', code: () => 'go get github.com/pug-sh/sdk-go' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         lang: 'go',
         code: () => `import (
@@ -322,7 +328,7 @@ if err != nil {
 
 client.Identify("user_123", pug.Email("ada@example.com"), pug.String("plan", "pro"))
 
-client.Track("user_123", "order_completed", pug.Int("revenue", 49))
+client.Track("user_123", "purchase", pug.Float("amount", 49), pug.String("currency", "USD"))
 
 // Drain on shutdown so no queued events are lost
 client.Close(context.Background())`,
@@ -335,9 +341,9 @@ client.Close(context.Background())`,
     docsUrl: `${DOCS_BASE}/ruby/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'bundle add pug-sh' },
+      { label: msg`Install`, credential: 'none', code: () => 'bundle add pug-sh' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         lang: 'ruby',
         code: () => `require "pug"
@@ -347,11 +353,16 @@ pug = Pug::Client.new(api_key: ENV.fetch("PUG_API_KEY"))
 
 pug.identify("user_123", email: "ada@example.com", plan: "pro")
 
-pug.track("user_123", "order_completed", revenue: 49)
+pug.track("user_123", "purchase", amount: 49, currency: "USD")
 
 # Drain on shutdown so no buffered events are lost
 pug.close`,
       },
     ],
   },
+}
+
+export const platformLabel = (id: PlatformId) => {
+  const { label } = PLATFORMS[id]
+  return typeof label === 'string' ? label : i18n._(label)
 }

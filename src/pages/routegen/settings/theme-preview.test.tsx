@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import ThemeLargePreview from '@/pages/routegen/settings/theme-large-preview'
 import ThemePreview from '@/pages/routegen/settings/theme-preview'
 import { VIVID } from '@/test/wear-theme'
@@ -94,13 +94,37 @@ describe('ThemePreview of a theme with a style', () => {
   })
 })
 
+// Its line is three quarters of the app's, so under 1px it would only fade on a screen that can't draw it.
+describe.each([
+  ['ThemePreview', ThemePreview],
+  ['ThemeLargePreview', ThemeLargePreview],
+])('%s of a theme with a line under 1px', (_, Preview) => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const line = (ratio: number) => {
+    vi.stubGlobal('devicePixelRatio', ratio)
+    const { container, unmount } = render(<Preview compiled={vivid({ line: 0.6 })} />)
+    const width = Number(container.querySelector('path[data-chart=line]')?.getAttribute('stroke-width'))
+    unmount()
+    return width
+  }
+
+  it('draws it from a line one of the screen’s pixels wide', () => {
+    expect(line(1)).toBe(0.75)
+  })
+
+  it('draws it from the theme’s own where the screen’s pixels are fine enough', () => {
+    expect(line(2)).toBeCloseTo(0.45, 10)
+  })
+})
+
 // theme-fonts.test.ts shows what the attributes draw, inside a page in other fonts too.
 describe('ThemeLargePreview', () => {
-  it('names the theme’s fonts, and draws its titles and figures in the title font', () => {
+  it('names the theme’s fonts, and draws its titles, figures and page names in theirs', () => {
     const file = {
       version: 1,
       name: 'Set',
-      fonts: { text: 'figtree', title: 'rubik', titleWeight: 600 },
+      fonts: { text: 'figtree', title: 'rubik', titleWeight: 600, nav: 'manrope', navWeight: 300 },
       variants: { light: {} },
     }
     const parsed = parseThemeObject(file)
@@ -108,11 +132,16 @@ describe('ThemeLargePreview', () => {
     const theme = compileOnce({ id: 'set', builtin: false, family: parsed.family, polarity: 'light' })
     const { container } = render(<ThemeLargePreview compiled={theme} />)
     expect(container.firstElementChild?.outerHTML).toMatch(
-      /^<div [^>]*data-text-font="figtree" data-title-font="rubik" data-title-weight="600" data-code-font="geist-mono"/,
+      /^<div [^>]*data-text-font="figtree" data-title-font="rubik" data-title-weight="600" data-nav-font="manrope" data-nav-weight="300" data-code-font="geist-mono"/,
     )
     expect(container.firstElementChild?.classList).toContain('font-sans')
-    const [page] = screen.getAllByText('Overview').slice(-1)
+    const [open, page] = screen.getAllByText('Overview')
     expect(page.classList).toContain('font-title')
+    for (const name of [open, screen.getByText('Insights'), screen.getByText('Profiles')]) {
+      expect(name.classList).toContain('font-(family-name:--nav-font)')
+      expect(name.classList).toContain('font-(--nav-weight)')
+    }
+    expect(screen.getByText('Pug').classList).not.toContain('font-(family-name:--nav-font)')
     expect(screen.getByText('12,480').classList).toContain('font-title')
     // Medium in Pug, so a theme's weight counts once it's heavier.
     expect(screen.getByText('Signups by week').classList).toContain('font-[max(500,var(--title-weight))]')

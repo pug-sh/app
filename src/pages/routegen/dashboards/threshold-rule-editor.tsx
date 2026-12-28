@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { Trash2 } from 'lucide-react'
 import {
   type ThresholdRule,
@@ -17,11 +18,11 @@ const OPERATOR_OPTIONS = [
   { label: '≥', value: ThresholdRule_Operator.GTE },
 ]
 
-const TONE_OPTIONS = [
-  { label: 'Good', value: ThresholdRule_Tone.GOOD },
-  { label: 'Warn', value: ThresholdRule_Tone.WARN },
-  { label: 'Bad', value: ThresholdRule_Tone.BAD },
-  { label: 'Neutral', value: ThresholdRule_Tone.NEUTRAL },
+const toneOptions = () => [
+  { label: t`Good`, value: ThresholdRule_Tone.GOOD },
+  { label: t`Warn`, value: ThresholdRule_Tone.WARN },
+  { label: t`Bad`, value: ThresholdRule_Tone.BAD },
+  { label: t`Neutral`, value: ThresholdRule_Tone.NEUTRAL },
 ]
 
 export type ThresholdRuleEditorProps = {
@@ -45,7 +46,7 @@ export const ThresholdRuleEditor = ({ rule, onChange, onRemove }: ThresholdRuleE
     <div className="flex items-center gap-1.5">
       <span className={`inline-block h-3 w-3 rounded-sm ${toneSwatchClass(rule.tone)}`} aria-hidden />
       <OptionChip
-        label="op"
+        label={t`op`}
         options={OPERATOR_OPTIONS}
         value={rule.operator}
         onChange={op => patch({ operator: op })}
@@ -62,8 +63,8 @@ export const ThresholdRuleEditor = ({ rule, onChange, onRemove }: ThresholdRuleE
         }}
         className="w-20 rounded border border-border bg-background px-1.5 py-1 text-xs tabular-nums"
       />
-      <OptionChip label="tone" options={TONE_OPTIONS} value={rule.tone} onChange={tone => patch({ tone })} />
-      <Button size="icon-xs" variant="ghost" onClick={onRemove} aria-label="Remove threshold rule">
+      <OptionChip label={t`tone`} options={toneOptions()} value={rule.tone} onChange={tone => patch({ tone })} />
+      <Button size="icon-xs" variant="ghost" onClick={onRemove} aria-label={t`Remove threshold rule`}>
         <Trash2 className="size-3.5" />
       </Button>
     </div>

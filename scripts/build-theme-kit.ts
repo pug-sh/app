@@ -4,6 +4,7 @@
 //   bun run build:theme-kit ../themes/kit
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { linguiMacros } from './lingui-macros'
 
 const [out] = process.argv.slice(2)
 if (!out) {
@@ -27,7 +28,12 @@ if (git('status', '--porcelain') !== '') {
   process.exit(1)
 }
 const commit = git('rev-parse', 'HEAD')
-const built = await Bun.build({ entrypoints: [path.join(root, 'src/theme/kit.ts')], target: 'bun', format: 'esm' })
+const built = await Bun.build({
+  entrypoints: [path.join(root, 'src/theme/kit.ts')],
+  target: 'bun',
+  format: 'esm',
+  plugins: [linguiMacros],
+})
 if (!built.success) {
   for (const log of built.logs) console.error(log)
   process.exit(1)

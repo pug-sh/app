@@ -7,13 +7,14 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import { speak } from '@/test/speak'
 import { VIVID, wearTheme } from '@/test/wear-theme'
 import type { ValueFormat } from '../value-format'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { CHART_MARGIN, Y_LABEL_GAP } from './common'
 import { ChartTooltip } from './date-labels'
-import { AXIS_LABEL_PX_PER_CHAR, yAxisLabelWidth } from './helpers'
+import { axisLabelWidth, yAxisLabelWidth } from './helpers'
 import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
@@ -95,18 +96,23 @@ const plotLeft = (container: HTMLElement) =>
 // The right margin used to be 40px only so the last label, centred on the last bucket, had room to hang
 // past the plot. It only clears the hover halo now, so the labels have to be kept inside the chart instead.
 describe('chart edges', () => {
-  it('counts a glyph outside ASCII in a suffix as a full em', () => {
-    expect(yAxisLabelWidth('5 用户')).toBe(8 + 3.5 + 16 + 16)
+  it('counts a Chinese letter in a suffix as a full em', () => {
+    expect(yAxisLabelWidth('5 用户')).toBe(8 + 3.5 + 12 + 12)
+  })
+
+  it('counts an emoji in a suffix as wider still', () => {
+    expect(yAxisLabelWidth(`5 ${String.fromCodePoint(0x1f525)}`)).toBe(8 + 3.5 + 16)
   })
 
   // Not bars: upstream insets their ends by half a bucket.
   for (const [name, Chart] of CHARTS.slice(0, 2)) {
-    it(`${name}: keeps the end date labels inside the chart`, () => {
+    it.each(['en', 'zh'] as const)(`${name}: keeps the end date labels inside the chart in %s`, language => {
+      speak(language)
       const labels = xAxisLabels(renderChart(Chart).container)
       expect(labels.length).toBeGreaterThan(1)
 
       for (const { x, text } of labels.filter((_, i) => i === 0 || i === labels.length - 1)) {
-        const half = (text.length * AXIS_LABEL_PX_PER_CHAR) / 2
+        const half = axisLabelWidth(text) / 2
         expect(x - half).toBeGreaterThanOrEqual(0)
         expect(x + half).toBeLessThanOrEqual(WIDTH)
       }

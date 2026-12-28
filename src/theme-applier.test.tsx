@@ -72,6 +72,7 @@ const {
 const { activeOrgAtom, activeProjectAtom, bootstrapStatusAtom, commitProjectsAtom } = await import(
   '@/data/workspace.atoms'
 )
+const { wearTheme } = await import('@/test/wear-theme')
 const { PAINT_CACHE_KEY } = await import('@/theme/paint-cache')
 const { TOKENS } = await import('@/theme/tokens')
 
@@ -158,6 +159,26 @@ describe('the theme on <html>', () => {
     })
     act(() => store.set(themeModeAtom, 'system'))
     expect(root.classList.contains('dark')).toBe(true)
+  })
+})
+
+// No stylesheet carries it: each icon is handed its stroke as it draws, so App has to do the handing.
+describe('the stroke of the icons', () => {
+  const thin = (store: ReturnType<typeof createStore>) => {
+    wearTheme(store, { icons: 1.25 })
+  }
+  const strokes = () =>
+    new Set([...document.querySelectorAll('svg.lucide')].map(svg => svg.getAttribute('stroke-width')))
+
+  it('is the theme’s in the app', () => {
+    mount({ seed: thin })
+    expect(strokes()).toEqual(new Set(['1.25']))
+  })
+
+  // They stay Pug, as their colours and fonts do.
+  it('is Pug’s on the sign-in pages', () => {
+    mount({ signedIn: false, seed: thin })
+    expect(strokes()).toEqual(new Set(['2']))
   })
 })
 

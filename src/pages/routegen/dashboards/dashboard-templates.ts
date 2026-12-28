@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Bot, LayoutDashboard, type LucideIcon } from 'lucide-react'
 import type { DashboardTileInput } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { composeFunnelSteps } from '../overview/tile-bindings'
@@ -6,8 +8,8 @@ import { type TemplateContext, TILE_TEMPLATES_BY_ID, type TileTemplateId } from 
 
 export type DashboardTemplate = {
   id: string
-  displayName: string
-  description: string
+  displayName: MessageDescriptor
+  description: MessageDescriptor
   icon: LucideIcon
   // The template's tiles for this project, none when its events aren't there.
   tiles: (context: TemplateContext) => DashboardTileInput[]
@@ -27,8 +29,8 @@ const buildTiles = (ids: readonly TileTemplateId[], context: TemplateContext) =>
 const DASHBOARD_TEMPLATES: readonly DashboardTemplate[] = [
   {
     id: 'product-overview',
-    displayName: 'Product overview',
-    description: 'Who uses the product, what they do in it and whether they come back.',
+    displayName: msg`Product overview`,
+    description: msg`Who uses the product, what they do in it and whether they come back.`,
     icon: LayoutDashboard,
     tiles: context => {
       const { bindings, topEventKinds } = context
@@ -49,8 +51,8 @@ const DASHBOARD_TEMPLATES: readonly DashboardTemplate[] = [
   },
   {
     id: 'ai-crawlers',
-    displayName: 'AI crawlers',
-    description: 'Which AI and search crawlers read your site, and how much.',
+    displayName: msg`AI crawlers`,
+    description: msg`Which AI and search crawlers read your site, and how much.`,
     icon: Bot,
     tiles: context => buildTiles(['crawler-requests', 'top-crawlers'], context),
   },

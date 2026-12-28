@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Plus, X } from 'lucide-react'
 import { startTransition, useId, useMemo, useState } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -11,9 +13,9 @@ import { PROPERTY_NAME, QUERY_LIMITS } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
 
 const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaError: string | null): string => {
-  if (schemaError) return 'Failed to load'
-  if (schema) return 'No properties'
-  return 'Loading...'
+  if (schemaError) return t`Failed to load`
+  if (schema) return t`No properties`
+  return t`Loading...`
 }
 
 type PropertyPickerMode = { kind: 'pick' } | { kind: 'multi-select'; selected: ReadonlySet<string> }
@@ -45,6 +47,7 @@ export const PropertyPickerList = ({
   onSelect,
   extraGroup,
   trailingGroup,
+  withProfile = false,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -54,17 +57,20 @@ export const PropertyPickerList = ({
   extraGroup?: PickerGroup
   // Listed after every property group, and always listed, so the picker states a missing schema itself.
   trailingGroup?: PickerGroup
+  // Also offers what the project knows about people. Only a filter can use that: it says whose property it means, while
+  // the rest of a chart sends a bare name, which the server looks for on the events.
+  withProfile?: boolean
 }) => {
   const selected = mode.kind === 'multi-select' ? mode.selected : null
   const autoKeys = queryable(schema?.autoPropertyKeys)
   const customKeys = queryable(schema?.customPropertyKeys)
-  const profileKeys = queryable(schema?.profilePropertyKeys)
+  const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
 
   return (
     <Command>
       <CommandInput placeholder={placeholder} className="text-xs" />
-      <CommandList>
+      <CommandList label={t`Suggestions`}>
         {/* cmdk draws its empty line only when no item matches, so the trailing group would hide the schema's state. */}
         {trailingGroup && !schema ? (
           <div className="py-4 text-center text-xs">{schemaMessage}</div>
@@ -73,7 +79,7 @@ export const PropertyPickerList = ({
         )}
         {extraGroup && <PickerGroupItems group={extraGroup} />}
         {autoKeys.length > 0 && (
-          <CommandGroup heading="System">
+          <CommandGroup heading={t`System`}>
             {autoKeys.map(pk => (
               <CommandItem
                 key={pk.name}
@@ -84,7 +90,9 @@ export const PropertyPickerList = ({
                 {selected && (
                   <Check className={cn('w-3 h-3 shrink-0', selected.has(pk.name) ? 'opacity-100' : 'opacity-0')} />
                 )}
-                <span className="font-mono text-muted-foreground truncate">{pk.name}</span>
+                <span translate="no" className="font-mono text-muted-foreground truncate">
+                  {pk.name}
+                </span>
                 <span data-slot="command-shortcut" className="ml-auto text-xs text-faint tabular-nums shrink-0">
                   {compactNumber(pk.count)}
                 </span>
@@ -93,7 +101,7 @@ export const PropertyPickerList = ({
           </CommandGroup>
         )}
         {customKeys.length > 0 && (
-          <CommandGroup heading="Custom">
+          <CommandGroup heading={t`Custom`}>
             {customKeys.map(pk => (
               <CommandItem
                 key={pk.name}
@@ -104,7 +112,9 @@ export const PropertyPickerList = ({
                 {selected && (
                   <Check className={cn('w-3 h-3 shrink-0', selected.has(pk.name) ? 'opacity-100' : 'opacity-0')} />
                 )}
-                <span className="truncate">{pk.name}</span>
+                <span translate="no" className="truncate">
+                  {pk.name}
+                </span>
                 <span data-slot="command-shortcut" className="ml-auto text-xs text-faint tabular-nums shrink-0">
                   {compactNumber(pk.count)}
                 </span>
@@ -113,7 +123,7 @@ export const PropertyPickerList = ({
           </CommandGroup>
         )}
         {profileKeys.length > 0 && (
-          <CommandGroup heading="Profile">
+          <CommandGroup heading={t`Profile`}>
             {profileKeys.map(pk => (
               <CommandItem
                 key={pk.name}
@@ -124,7 +134,7 @@ export const PropertyPickerList = ({
                 {selected && (
                   <Check className={cn('w-3 h-3 shrink-0', selected.has(pk.name) ? 'opacity-100' : 'opacity-0')} />
                 )}
-                {pk.name}
+                <span translate="no">{pk.name}</span>
               </CommandItem>
             ))}
           </CommandGroup>
@@ -135,7 +145,7 @@ export const PropertyPickerList = ({
   )
 }
 
-const EventPopoverList = ({
+export const EventPopoverList = ({
   events,
   value,
   loaded,
@@ -151,16 +161,16 @@ const EventPopoverList = ({
   onSelect: (name: string) => void
 }) => {
   const getEmptyMessage = () => {
-    if (schemaError) return 'Failed to load events'
-    if (!loaded) return 'Loading event names...'
-    if (events.length === 0) return 'No event names'
-    return 'No events found'
+    if (schemaError) return t`Failed to load events`
+    if (!loaded) return t`Loading event names...`
+    if (events.length === 0) return t`No event names`
+    return t`No events found`
   }
 
   return (
     <Command>
-      <CommandInput placeholder="Search events..." className="text-xs" />
-      <CommandList>
+      <CommandInput placeholder={t`Search events...`} className="text-xs" />
+      <CommandList label={t`Suggestions`}>
         <CommandEmpty className="py-4 text-xs">{getEmptyMessage()}</CommandEmpty>
         <CommandGroup>
           {events.map(ev => {
@@ -178,7 +188,9 @@ const EventPopoverList = ({
                   className="w-1 h-1 rounded-full shrink-0"
                   style={{ backgroundColor: customColor ?? colors.dot }}
                 />
-                <span className="flex-1 truncate">{ev.name}</span>
+                <span translate="no" className="flex-1 truncate">
+                  {ev.name}
+                </span>
                 <span data-slot="command-shortcut" className="text-xs text-faint tabular-nums shrink-0">
                   {compactNumber(ev.count)}
                 </span>
@@ -193,6 +205,7 @@ const EventPopoverList = ({
 
 export const EventChip = ({
   value,
+  anyLabel,
   onChange,
   events,
   eventsLoaded,
@@ -201,6 +214,8 @@ export const EventChip = ({
   getEventColor,
 }: {
   value: string
+  // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
+  anyLabel?: string
   onChange: (v: string) => void
   events: EventNameMeta[]
   eventsLoaded: boolean
@@ -211,7 +226,7 @@ export const EventChip = ({
   const [open, setOpen] = useState(false)
   const colors = value ? getSeriesColor(value) : undefined
 
-  if (!value) {
+  if (!value && !anyLabel) {
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
@@ -222,7 +237,7 @@ export const EventChip = ({
           )}
         >
           <Plus className="w-3 h-3" />
-          Event
+          <Trans>Event</Trans>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <EventPopoverList
@@ -243,11 +258,19 @@ export const EventChip = ({
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-      <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">event</span>
+      <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+        <Trans>event</Trans>
+      </span>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger className="px-2 h-full flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
-          <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
-          {value}
+          {value ? (
+            <>
+              <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
+              <span translate="no">{value}</span>
+            </>
+          ) : (
+            anyLabel
+          )}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <EventPopoverList
@@ -276,8 +299,12 @@ export const EventChip = ({
 
 export const BreakdownChip = ({ property, onRemove }: { property: string; onRemove: () => void }) => (
   <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-    <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">break by</span>
-    <span className="px-2 h-full flex items-center font-mono">{property}</span>
+    <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+      <Trans>break by</Trans>
+    </span>
+    <span translate="no" className="px-2 h-full flex items-center font-mono">
+      {property}
+    </span>
     <button
       type="button"
       onClick={onRemove}
@@ -339,7 +366,7 @@ export const BreakdownBuilder = ({
   const existing = useMemo(() => new Set(breakdowns), [breakdowns])
 
   if (disabled) {
-    return <DisabledAddChip label="Breakdown" reason={disabled.reason} />
+    return <DisabledAddChip label={t`Breakdown`} reason={disabled.reason} />
   }
 
   return (
@@ -352,13 +379,13 @@ export const BreakdownBuilder = ({
         )}
       >
         <Plus className="w-3 h-3" />
-        Breakdown
+        <Trans>Breakdown</Trans>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">
         <PropertyPickerList
           schema={schema}
           schemaError={schemaError}
-          placeholder="Break down by..."
+          placeholder={t`Break down by...`}
           mode={{ kind: 'multi-select', selected: existing }}
           onSelect={name => {
             if (existing.has(name)) {

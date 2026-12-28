@@ -1,7 +1,9 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { PrimitiveAtom } from 'jotai'
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
-import { memo, useCallback } from 'react'
+import { memo, type ReactNode, useCallback } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
@@ -20,7 +22,11 @@ export const EventQueryRow = memo(
     schema,
     schemaError,
     letter,
+    rowName,
     color,
+    anyEvent = false,
+    withProfile = true,
+    dates,
     renderExtra,
     getEventColor,
   }: {
@@ -31,12 +37,20 @@ export const EventQueryRow = memo(
     schema: GetFilterSchemaResponse | null
     schemaError: string | null
     letter?: string
+    // What the row is for, in a chart that can't do without it.
+    rowName?: string
     color?: string
+    // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
+    anyEvent?: boolean
+    // Off for an event that counts whoever did it, such as what an ad cost: it has no person to filter by.
+    withProfile?: boolean
+    // Drawn after the event, where it has dates of its own.
+    dates?: ReactNode
     renderExtra?: (
       entry: EventFilterEntry,
       schema: GetFilterSchemaResponse | null,
       schemaError: string | null,
-    ) => React.ReactNode
+    ) => ReactNode
     getEventColor?: (eventName: string) => string
   }) => {
     const setEntries = useSetAtom(filtersAtom)
@@ -52,7 +66,7 @@ export const EventQueryRow = memo(
     const onUpdateKind = useCallback(
       (kind: string) => {
         const trimmed = kind.trim()
-        if (!trimmed) {
+        if (!trimmed && !rowName) {
           setEntries(prev => prev.filter(e => e.id !== entryId))
         } else {
           setEntries(prev =>
@@ -60,7 +74,7 @@ export const EventQueryRow = memo(
           )
         }
       },
-      [entryId, setEntries],
+      [entryId, rowName, setEntries],
     )
 
     const onRemove = useCallback(() => {
@@ -103,8 +117,10 @@ export const EventQueryRow = memo(
               <span className="text-xs font-medium text-muted-foreground w-3">{letter}</span>
             </span>
           )}
+          {rowName && <span className="min-w-16 text-xs font-medium text-muted-foreground">{rowName}</span>}
           <EventChip
             value={entry.kind}
+            anyLabel={anyEvent ? t`Any event` : undefined}
             onChange={onUpdateKind}
             events={events}
             eventsLoaded={eventsLoaded}
@@ -112,7 +128,8 @@ export const EventQueryRow = memo(
             color={color}
             getEventColor={getEventColor}
           />
-          {entry.kind && (
+          {dates}
+          {(entry.kind || anyEvent) && (
             <>
               {entry.filters.map((f, fi) => (
                 <FilterChip
@@ -129,6 +146,7 @@ export const EventQueryRow = memo(
                 onAdd={onAddFilter}
                 kindFilter={entry.kind}
                 disabled={limitReached(entry.filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+                withProfile={withProfile}
               />
               {scopedSchemaError && (
                 <button
@@ -137,20 +155,22 @@ export const EventQueryRow = memo(
                   title={scopedSchemaError}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  retry schema
+                  <Trans>retry schema</Trans>
                 </button>
               )}
               {renderExtra?.(entry, resolvedSchema, resolvedSchemaError)}
             </>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
-        >
-          <X className="w-3 h-3" />
-        </button>
+        {!rowName && (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        )}
       </div>
     )
   },

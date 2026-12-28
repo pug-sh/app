@@ -1,9 +1,9 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -11,6 +11,7 @@ import {
   ComparePeriod,
   DashboardTileSchema,
   DashboardTileViewMode,
+  VisualizationOptions_YAxisFormat,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
@@ -20,12 +21,16 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  RetentionMeasure,
+  TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
-import { createFilter } from '@/components/event-filters/filter-model'
-import { markerOf, personNote, trendsOf } from '@/test/note-charts'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import { eventsAsked, peopleAsked } from '@/test/events-asked'
+import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
+import { RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
 
-const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
+const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
 const WIDTH = 800
 
@@ -37,7 +42,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query }), annotationsRPCAtom: atom({ list }) }
+  return { insightsRPCAtom: atom({ query }), annotationsRPCAtom: atom({ list, compare }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -149,21 +154,24 @@ describe('a tile whose data lands in one hour', () => {
     for (const width of barWidths(container)) expect(width).toBeLessThan(WIDTH / 7)
   })
 
-  // What names the chart (Share's label, Open in Insights) names the result on screen, at the range picked for it.
+  const shownTile = (onShown: () => void, range: typeof DAY, granularity: Granularity, filters?: ActiveFilter[]) => (
+    <DashboardInsightContent
+      query={create(QueryRequestSchema, { spec: applyDashboardFilters(QUERY.spec, filters ?? []) })}
+      filters={filters}
+      defaultTimeRange={undefined}
+      timeRangeOverride={range}
+      granularityOverride={granularity}
+      viewMode={DashboardTileViewMode.LINE}
+      queryKeyPrefix="test-tile"
+      onShown={onShown}
+    />
+  )
+  const week = { from: new Date('2025-12-26T00:00:00Z'), to: DAY.to }
+
+  // What names the chart (Share's label, the menu's links) names the result on screen, at the range picked for it.
   it('reports the range picked for the result on screen, until the next one lands', async () => {
     const onShown = vi.fn()
-    const shownTile = (range: typeof DAY, granularity: Granularity) => (
-      <DashboardInsightContent
-        query={QUERY}
-        defaultTimeRange={undefined}
-        timeRangeOverride={range}
-        granularityOverride={granularity}
-        viewMode={DashboardTileViewMode.LINE}
-        queryKeyPrefix="test-tile"
-        onShown={onShown}
-      />
-    )
-    const { rerender } = render(shownTile(ROLLING, Granularity.HOUR))
+    const { rerender } = render(shownTile(onShown, ROLLING, Granularity.HOUR))
     await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: ROLLING, granularity: Granularity.HOUR }))
 
     let land: (response: unknown) => void = () => {}
@@ -173,13 +181,48 @@ describe('a tile whose data lands in one hour', () => {
           land = resolve
         }),
     )
-    const week = { from: new Date('2025-12-26T00:00:00Z'), to: DAY.to }
-    rerender(shownTile(week, Granularity.DAY))
+    rerender(shownTile(onShown, week, Granularity.DAY))
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
     expect(onShown).toHaveBeenLastCalledWith({ range: ROLLING, granularity: Granularity.HOUR })
 
     await act(async () => land(requestsAt('2026-01-01T00:00:00Z')))
     await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: week, granularity: Granularity.DAY }))
+  })
+
+  // A board's new filter is in the query at once, and on the chart only when its result lands.
+  it('reports the filters of the result on screen, until the next one lands', async () => {
+    const onShown = vi.fn()
+    const from = (country: string) => [createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)]
+    const shown = (filters: ActiveFilter[]) => ({ range: DAY, granularity: Granularity.HOUR, filters })
+    const [india, france] = [from('IN'), from('FR')]
+    const { rerender } = render(shownTile(onShown, DAY, Granularity.HOUR, india))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(shown(india)))
+
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    rerender(shownTile(onShown, DAY, Granularity.HOUR, france))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(onShown).toHaveBeenLastCalledWith(shown(india))
+
+    await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(shown(france)))
+  })
+
+  // The error stands where the result was, so nothing goes by that result's range any more.
+  it('reports none on screen once the next one fails', async () => {
+    const onShown = vi.fn()
+    const { rerender } = render(shownTile(onShown, ROLLING, Granularity.HOUR))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: ROLLING, granularity: Granularity.HOUR }))
+
+    query.mockRejectedValue(new ConnectError('The query took too long.', Code.ResourceExhausted))
+    rerender(shownTile(onShown, week, Granularity.DAY))
+    expect(await screen.findByText(/took too long/)).toBeDefined()
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(undefined))
   })
 
   // An average's empty hours have no value. Drawn under the next query's count, it would gain 23 zero hours.
@@ -295,9 +338,252 @@ describe('a tile whose data lands in one hour', () => {
     await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
     await waitFor(() => expect(isMuted(screen.getByRole('button', { name: /^Launch/ }))).toBe(false))
   })
+
+  // The name an Overview tile goes by is in no query, and neither is a tile's unit.
+  describe('an opened note', () => {
+    const { CURRENCY_USD, PERCENT_OF_HUNDRED } = VisualizationOptions_YAxisFormat
+    const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('purchase') })
+    const signups = create(QueryRequestSchema, { spec: trendsOf('signup') })
+
+    const named = (seriesLabel: string, yAxisFormat: VisualizationOptions_YAxisFormat, query = QUERY) => (
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.BAR_STACKED,
+          visualization: { yAxisFormat },
+        })}
+        query={query}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-tile"
+        seriesLabel={seriesLabel}
+      />
+    )
+    // What it calls the figure, and what that was after it.
+    const says = () => {
+      const drawer = within(screen.getByRole('dialog'))
+      return [drawer.getByRole('heading', { level: 3 }), drawer.getByRole('definition')].map(each => each.textContent)
+    }
+    const openOnRevenue = async () => {
+      list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+      compare.mockReset().mockResolvedValue(weekAfter(launch, []))
+      const { rerender } = render(named('Revenue', CURRENCY_USD))
+      fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+      await waitFor(() => expect(says()).toEqual(['Revenue', '$51.00']))
+      return rerender
+    }
+
+    it("is compared by its tile's query, told by its name and in its unit", async () => {
+      await openOnRevenue()
+      expect(compare.mock.calls.map(([request]) => request)).toEqual([{ id: launch.id, chartQuery: QUERY.spec }])
+    })
+
+    it('keeps the name and unit of the answer on screen until the next one lands', async () => {
+      const rerender = await openOnRevenue()
+      let land: (response: unknown) => void = () => {}
+      query.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            land = resolve
+          }),
+      )
+      rerender(named('Signup rate', PERCENT_OF_HUNDRED, signups))
+      await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+      expect(says()).toEqual(['Revenue', '$51.00'])
+
+      await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
+      await waitFor(() => expect(says()).toEqual(['Signup rate', '51%']))
+    })
+
+    // Without an answer to go by, it is compared by the chart it was written on.
+    it("doesn't take the name and unit of an answer that failed", async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const rerender = await openOnRevenue()
+      query.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+      rerender(named('Signup rate', PERCENT_OF_HUNDRED, signups))
+      await waitFor(() => expect(says()).toEqual(['purchase', '51']))
+    })
+
+    it("takes its tile's new name and unit without a new answer", async () => {
+      const rerender = await openOnRevenue()
+      rerender(named('Margin', PERCENT_OF_HUNDRED))
+      expect(says()).toEqual(['Margin', '51%'])
+      expect(query).toHaveBeenCalledTimes(1)
+    })
+  })
 })
 
 // The Overview draws with this component too, and stays live: only a board asks for stored answers.
+describe('the events behind a part of the chart', () => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TOP_K,
+    topK: {
+      dimension: TopKQuery_Dimension.PROPERTY,
+      property: '$os',
+      metric: AggregationType.TOTAL,
+      limit: 10,
+      scope: { kind: 'signup' },
+    },
+  })
+  const ranking = (country: string, editing = false) => {
+    const filter = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
+    return (
+      <DashboardInsightContent
+        query={create(QueryRequestSchema, { spec: applyDashboardFilters(spec, [filter]) })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={ROLLING}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="ranking"
+        editing={editing}
+        compact
+      />
+    )
+  }
+
+  beforeEach(() => {
+    const rows = [{ dimensionValue: 'iOS', value: 3 }]
+    query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'topK', value: { rows } } }))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  it('are those of the answer on screen, not of the one still loading', async () => {
+    const { rerender } = render(ranking('IN'))
+    const ios = await screen.findByRole('button', { name: /iOS/ })
+    query.mockImplementation(() => new Promise(() => {}))
+    rerender(ranking('FR'))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    fireEvent.click(ios)
+    expect(eventsAsked(screen.getByRole('menuitem', { name: 'See events' }))).toEqual({
+      events: ['signup'],
+      filters: [
+        ['$country', 'IN'],
+        ['$os', 'iOS'],
+      ],
+      // Its first hour is a whole one.
+      range: { from: new Date('2026-01-01T00:00:00Z'), to: ROLLING.to },
+    })
+  })
+
+  it("are no way out of a board that's being edited", async () => {
+    render(ranking('IN', true))
+    expect(await screen.findByText('iOS')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  const SEVEN = { from: new Date('2026-01-01T07:00:00Z'), to: new Date('2026-01-01T07:59:59.999Z') }
+  // Clicks one of a tile's bars, of as many as have a height, and gives what its link then asks for.
+  const clickBar = async (drawn: ReactElement, index: number, count: number) => {
+    // Drawn at once, since a bar that is still growing has no middle yet.
+    const { container } = render(<StaticChartPreviewProvider>{drawn}</StaticChartPreviewProvider>)
+    const bars = () =>
+      [...container.querySelectorAll('g.series-bar rect')].filter(
+        bar => Number.parseFloat(bar.getAttribute('height') ?? '') > 0,
+      )
+    await waitFor(() => expect(bars()).toHaveLength(count))
+    // The chart hears no click until its effects have run, a moment after its bars are in the page.
+    await act(async () => {})
+    fireEvent.click(plotOf(container), middleOf(container, bars()[index]))
+    return eventsAsked(screen.getByRole('link', { name: 'See events' }))
+  }
+
+  it('are those of the one piece of a bar that was clicked', async () => {
+    query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
+    expect(await clickBar(tile(DAY), 1, 2)).toEqual({
+      events: ['crawler_request'],
+      filters: [['$crawler_category', 'search']],
+      range: SEVEN,
+    })
+    expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
+  })
+
+  // Its bar at seven holds what came before as well, while the link is for the hour that the click names.
+  it('are those of the clicked hour alone on a running total', async () => {
+    const points = [5, 6, 7].map(hour => ({ time: timestampFromDate(new Date(Date.UTC(2026, 0, 1, hour))), value: 5 }))
+    const series = [{ eventKind: 'signup', points }]
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+    const events = [{ event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }]
+    const total = (
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.BAR_GROUPED,
+          visualization: { runningTotal: true },
+        })}
+        query={create(QueryRequestSchema, { spec: { insightType: InsightType.TRENDS, events } })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-running-total"
+        compact
+      />
+    )
+    // It has a bar for every hour from five to the end of the day.
+    expect(await clickBar(total, 2, 19)).toEqual({ events: ['signup'], filters: [], range: SEVEN })
+    expect(peopleAsked(screen.getByRole('link', { name: 'See people' }))).toEqual({ did: [['signup']], range: SEVEN })
+  })
+})
+
+it('asks for a retention that adds up once it has both events, and what to add up', async () => {
+  const nobody = { result: { case: 'retention', value: { overall: {} } } } as const
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, nobody))
+  const signUp = { event: { kind: 'signup' } }
+  const purchase = { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: '' }
+  const asking = (...events: (typeof signUp | typeof purchase)[]) =>
+    tile(
+      DAY,
+      Granularity.HOUR,
+      create(QueryRequestSchema, {
+        spec: { insightType: InsightType.RETENTION, retentionMeasure: RetentionMeasure.PER_PERSON, events },
+      }),
+    )
+
+  const { rerender } = render(asking(signUp))
+  expect(screen.getByText('Pick both events to start')).toBeTruthy()
+  rerender(asking(signUp, purchase))
+  expect(screen.getByText('Pick the property to add up')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(signUp, { ...purchase, aggregationProperty: 'amount' }))
+  expect(await screen.findByText('Nobody did the first event in this period')).toBeTruthy()
+  expect(query).toHaveBeenCalledTimes(1)
+})
+
+it('asks for a sum divided by another event once it has that event, and its property to add up', async () => {
+  const { at: _, spec, answer: value } = RETURN_BY_CAMPAIGN
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const asking = (retentionSpend: Partial<typeof spec.retentionSpend>) =>
+    tile(DAY, Granularity.DAY, create(QueryRequestSchema, { spec: { ...spec, retentionSpend } }))
+
+  const { rerender } = render(asking({}))
+  expect(screen.getByText('Pick the event to divide by')).toBeTruthy()
+  rerender(asking({ ...spec.retentionSpend, amountProperty: '' }))
+  expect(screen.getByText('Pick the property to add up')).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(spec.retentionSpend))
+  expect(await screen.findByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
+})
+
+// A board has one granularity for all of its tiles, and the server refuses this one at any but Day.
+it("says what to change where a retention's days don't go with its board, and asks for nothing", async () => {
+  const { spec, answer: value } = ROLLING_DAYS
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const asking = (granularity: Granularity) => tile(DAY, granularity, create(QueryRequestSchema, { spec }))
+
+  const { rerender } = render(asking(Granularity.WEEK))
+  expect(
+    screen.getByText(
+      "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile.",
+    ),
+  ).toBeTruthy()
+  await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+  expect(query).not.toHaveBeenCalled()
+
+  rerender(asking(Granularity.DAY))
+  expect(await screen.findByRole('table', { name: 'Came back' })).toBeTruthy()
+})
+
 it('asks for no stored answer outside a board', async () => {
   query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
   render(tile(DAY))
@@ -342,19 +628,16 @@ describe('a KPI tile', () => {
       },
     })
   const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
-  const kpi = (refreshes: number) => (
+  const kpi = (refreshes: number, range = DAY, viewMode = DashboardTileViewMode.KPI, held = false) => (
     <DashboardInsightContent
-      tile={create(DashboardTileSchema, {
-        id: 'kpi',
-        viewMode: DashboardTileViewMode.KPI,
-        compare: ComparePeriod.PRIOR,
-      })}
+      tile={create(DashboardTileSchema, { id: 'kpi', viewMode, compare: ComparePeriod.PRIOR })}
       query={COUNT}
       defaultTimeRange={undefined}
-      timeRangeOverride={DAY}
+      timeRangeOverride={range}
       granularityOverride={Granularity.DAY}
       queryKeyPrefix="test-kpi"
       refreshes={refreshes}
+      held={held}
     />
   )
 
@@ -370,6 +653,18 @@ describe('a KPI tile', () => {
     expect(screen.queryByText('–')).toBeNull()
     await waitFor(() => expect(query).toHaveBeenCalled())
     expect(screen.getByText('Loading')).toBeTruthy()
+  })
+
+  it('holds the same placeholder while it is held back', async () => {
+    query.mockReset().mockImplementation(async (request: QueryRequest) => counted(priorDay(request) ? 50 : 100))
+    const { rerender } = render(kpi(0, DAY, DashboardTileViewMode.KPI, true))
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(query).not.toHaveBeenCalled()
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
+
+    rerender(kpi(0))
+    expect(await screen.findByText('100')).toBeTruthy()
   })
 
   // The number goes with the failed Refresh, so a dash alone would say nothing about why.
@@ -422,6 +717,106 @@ describe('a KPI tile', () => {
     render(kpi(0))
     fireEvent.click(await screen.findByText('Retry'))
     expect(await screen.findByText('100.0%')).toBeTruthy()
+  })
+
+  // The calendar ends a range with its last day. Compared whole, today so far would read as a fall until midnight.
+  describe('over days picked up to today', () => {
+    const MONDAY_ON = { from: new Date('2026-01-12T00:00:00Z'), to: new Date('2026-01-15T23:59:59.999Z') }
+    const thursday = (time: string) => new Date(`2026-01-15T${time}Z`)
+    const weekBefore = (time: string) => ({
+      from: new Date('2026-01-05T00:00:00Z'),
+      to: new Date(`2026-01-08T${time}Z`),
+    })
+
+    const answerFrom = (time: string) =>
+      query
+        .mockReset()
+        .mockImplementation(async () => ({ ...counted(100), computedAt: timestampFromDate(thursday(time)) }))
+    const asked = () =>
+      query.mock.calls.map(([{ timeRange }]) => ({
+        from: timestampDate(timeRange.from),
+        to: timestampDate(timeRange.to),
+      }))
+    const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(thursday('09:17:00'))
+      list.mockReset().mockResolvedValue(create(ListResponseSchema))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    // The answer was stored 37 minutes ago, and is new enough to stay.
+    it('compares only as much as its figure counts', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('08:40:00')]))
+    })
+
+    it('compares as much as the new figure counts after a Refresh', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(thursday('11:40:00'))
+      answerFrom('11:40:00')
+      rerender(kpi(1, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('11:40:00')]))
+    })
+
+    // Its figure still counts up to Thursday morning.
+    it('asks for nothing more when the day ends on an open page', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(new Date('2026-01-16T00:30:00Z'))
+      rerender(kpi(0, { ...MONDAY_ON }))
+      await settle()
+      expect(asked()).toHaveLength(2)
+    })
+
+    it('keeps room for the comparison, which waits for the figure', async () => {
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON]))
+      expect(screen.getByText('vs prior week')).toBeTruthy()
+    })
+
+    it("doesn't wait once the days are over", async () => {
+      vi.setSystemTime(new Date('2026-01-16T09:17:00Z'))
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')]))
+    })
+
+    // The server keeps the days before a board's own range ready, and knows them by their length.
+    it('leaves the comparison of a range that runs to now as long as the range', async () => {
+      const last7 = { from: new Date('2026-01-08T00:00:00Z'), to: thursday('09:17:00') }
+      vi.setSystemTime(thursday('09:17:30'))
+      answerFrom('08:40:00')
+      render(kpi(0, last7))
+      await screen.findByText('100')
+      await settle()
+      expect(asked()).toEqual([last7, { from: new Date('2025-12-31T14:43:00Z'), to: last7.from }])
+    })
+
+    it('names the days that were picked, today among them', async () => {
+      answerFrom('09:17:00')
+      render(kpi(0, { from: new Date('2026-01-13T00:00:00Z'), to: MONDAY_ON.to }))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(screen.getByText('vs prior 3d')).toBeTruthy()
+    })
+
+    // Its dashed line goes as far as the axis does.
+    it('leaves the comparison of a chart whole', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON, DashboardTileViewMode.LINE))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')])
+    })
   })
 })
 
@@ -875,10 +1270,12 @@ describe('a tile over a query limit', () => {
         timeRangeOverride={DAY}
         granularityOverride={Granularity.DAY}
         queryKeyPrefix="test-kpi-limit"
+        held
       />,
     )
 
-    expect(await screen.findByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
+    // Held back or not: what it says is known already.
+    expect(screen.getByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
     expect(query).not.toHaveBeenCalled()
   })
 

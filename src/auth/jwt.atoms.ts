@@ -34,9 +34,11 @@ interface JWTPayload {
 
 export const readJWT = (token: string) => {
   const parts = token.split('.')
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (parts.length !== 3) throw new Error('invalid jwt')
   const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
   const data = JSON.parse(atob(b64))
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (typeof data.exp !== 'number' || typeof data.sub !== 'string') throw new Error('invalid jwt payload')
   return data as JWTPayload
 }

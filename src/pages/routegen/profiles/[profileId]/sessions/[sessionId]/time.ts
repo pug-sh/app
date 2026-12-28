@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { tsToDate } from '@/lib/timestamp'
 
@@ -5,13 +6,14 @@ import { tsToDate } from '@/lib/timestamp'
 export const msOf = (event: ActivityEvent) => tsToDate(event.occurTime)?.getTime() ?? 0
 
 export const formatDuration = (ms: number) => {
-  if (ms < 1000) return '< 1s'
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ${s % 60}s`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m`
+  if (ms < 1000) return t`< 1s`
+  const total = Math.floor(ms / 1000)
+  const seconds = total % 60
+  if (total < 60) return t`${seconds}s`
+  const minutes = Math.floor(total / 60) % 60
+  if (total < 3600) return t`${minutes}m ${seconds}s`
+  const hours = Math.floor(total / 3600)
+  return t`${hours}h ${minutes}m`
 }
 
 const twoDigits = (n: number) => String(n).padStart(2, '0')

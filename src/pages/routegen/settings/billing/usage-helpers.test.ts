@@ -1,15 +1,15 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
-import { inZone, inZoneAsync } from '@/test/timezone'
+import { inZone } from '@/test/timezone'
 import {
   buildUsageSeries,
   CURRENT_PERIOD,
   DAY_MS,
   DEFAULT_RANGE_DAYS,
   formatPeriod,
+  formatUtcStamp,
   lastNUtcDays,
-  OTHERS_LABEL,
   orgPeriod,
   RANGE_OPTIONS,
   resolveUsageWindow,
@@ -282,7 +282,7 @@ describe('buildUsageSeries', () => {
     const series = buildUsageSeries(daily, range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'), named)
 
     expect(series.names).toHaveLength(7)
-    expect(series.names.at(-1)).toBe(OTHERS_LABEL)
+    expect(series.names.at(-1)).toBe('Other projects')
     // p6 + p7 + p8
     expect(series.points[0].values.at(-1)).toBe(94 + 93 + 92)
     expect(series.projectTotals).toHaveLength(9)
@@ -334,16 +334,11 @@ describe('formatPeriod', () => {
     expect(label).toBe('Oct 14, 2025 – Oct 13, 2026')
   })
 
-  // Re-imported inside the zone, since the formatters are built at import time.
-  it('holds the UTC boundary west of UTC', async () => {
-    await inZoneAsync(WESTERN, async () => {
-      vi.resetModules()
-      const western = await import('./usage-helpers')
-
-      expect(western.formatPeriod(new Date('2026-08-01T00:00:00Z'), new Date('2026-09-01T00:00:00Z'))).toBe(
-        'Aug 1 – Aug 31, 2026',
-      )
-      expect(western.formatUtcStamp(new Date('2026-08-12T02:15:00Z'))).toBe('Aug 12, 02:15 UTC')
+  it('holds the UTC boundary west of UTC', () => {
+    inZone(WESTERN, () => {
+      const label = formatPeriod(new Date('2026-08-01T00:00:00Z'), new Date('2026-09-01T00:00:00Z'))
+      expect(label).toBe('Aug 1 – Aug 31, 2026')
+      expect(formatUtcStamp(new Date('2026-08-12T02:15:00Z'))).toBe('Aug 12, 02:15 UTC')
     })
   })
 })

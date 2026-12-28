@@ -1,12 +1,14 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Loader2 } from 'lucide-react'
 import type { PlanOption } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { Button } from '@/components/ui/button'
-import { formatEvents, retentionLabel } from '@/lib/billing'
+import { retentionLabel } from '@/lib/billing'
 
-// Absent is a deal, whose terms are its own once bought — never an allowance of 0.
+// Absent is a deal, whose terms are its own once bought, never an allowance of 0.
 const allowanceLabel = (plan: PlanOption) => {
-  if (plan.includedEvents === undefined) return 'Terms agreed with us'
-  return `${formatEvents(plan.includedEvents)} free events / month`
+  if (plan.includedEvents === undefined) return t`Terms agreed with us`
+  return plural(Number(plan.includedEvents), { one: '# free event / month', other: '# free events / month' })
 }
 
 // Absent is a deal's, never 0 days, so the row ends at the allowance label.
@@ -14,6 +16,8 @@ const detailLabel = (plan: PlanOption) => {
   if (plan.retentionDays === undefined) return allowanceLabel(plan)
   return `${allowanceLabel(plan)} · ${retentionLabel(plan.retentionDays)}`
 }
+
+const subscribeLabel = ({ displayName: name }: PlanOption) => t`Subscribe to ${name}`
 
 const PlanList = ({
   plans,
@@ -43,7 +47,9 @@ const PlanList = ({
               {plan.slug === currentSlug && (
                 <>
                   <Check className="size-3.5 text-positive" />
-                  <span className="sr-only">Current</span>
+                  <span className="sr-only">
+                    <Trans>Current</Trans>
+                  </span>
                 </>
               )}
             </div>
@@ -56,12 +62,12 @@ const PlanList = ({
                 <Button
                   size="sm"
                   className="min-w-20"
-                  aria-label={`Subscribe to ${plan.displayName}`}
+                  aria-label={subscribeLabel(plan)}
                   aria-busy={busySlug === plan.slug}
                   disabled={!!busySlug}
                   onClick={() => onSelect(plan)}
                 >
-                  {busySlug === plan.slug ? <Loader2 className="size-3.5 animate-spin" /> : 'Subscribe'}
+                  {busySlug === plan.slug ? <Loader2 className="size-3.5 animate-spin" /> : t`Subscribe`}
                 </Button>
               )}
             </div>

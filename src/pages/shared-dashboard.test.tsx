@@ -1,16 +1,18 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardTileViewMode,
+  type RenderedTile,
   RenderedTileSchema,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -24,8 +26,11 @@ import {
   Granularity,
   InsightType,
   QueryResponseSchema,
+  RetentionMeasure,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ROLLING_DAYS } from '@/test/retention-answers'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
 
@@ -215,22 +220,25 @@ it('fills a count out to the range the viewer picked', async () => {
   await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
 })
 
+const overLastWeek = (rendered: RenderedTile) =>
+  create(SharedDashboardsServiceQueryResponseSchema, {
+    dashboard: {
+      id: 'traffic',
+      displayName: 'Traffic',
+      defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
+      defaultGranularity: Granularity.DAY,
+      tiles: [rendered],
+    },
+    reportingTimezone: 'Asia/Kolkata',
+  })
+
 const averagedResponse = () => {
   const averaged = clone(RenderedTileSchema, tile)
   if (averaged.tile) {
     averaged.tile.viewMode = DashboardTileViewMode.TABLE
     averaged.tile.visualization = create(VisualizationOptionsSchema, { rollingWindow: 7 })
   }
-  return create(SharedDashboardsServiceQueryResponseSchema, {
-    dashboard: {
-      id: 'traffic',
-      displayName: 'Traffic',
-      defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
-      defaultGranularity: Granularity.DAY,
-      tiles: [averaged],
-    },
-    reportingTimezone: 'Asia/Kolkata',
-  })
+  return overLastWeek(averaged)
 }
 const cells = () => screen.getAllByRole('cell').map(cell => cell.textContent)
 
@@ -254,6 +262,28 @@ it('averages a stored answer over the saved range as it stood when the answer wa
   await act(async () => mount())
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   await waitFor(() => expect(cells()).toEqual(['Nov 11', '0.80', 'Nov 12', '2.00']))
+})
+
+// It was made on the evening of the 13th, so whether anyone came back that day isn't known yet, and the 14th is past it.
+it('has a retention column for each day up to when a stored answer was made', async () => {
+  onNov14()
+  const cohort = timestampDate(istDay(11)).toISOString()
+  const series = [{ cohorts: [{ cohort, cohortSize: 10, points: [{ time: istDay(11), value: 100 }] }] }]
+  const spec = { insightType: InsightType.RETENTION, events: [{ event: { kind: 'page_view' } }] }
+  const stored = create(RenderedTileSchema, {
+    tile: { id: 'back', displayName: 'Coming back', content: { case: 'insight', value: { spec } } },
+    outcome: {
+      case: 'result',
+      value: {
+        result: { case: 'retention', value: { series } },
+        computedAt: timestampFromDate(new Date(Date.now() - 20 * 3_600_000)),
+      },
+    },
+  })
+  query.mockResolvedValueOnce(overLastWeek(stored)).mockImplementation(() => new Promise(() => {}))
+  await act(async () => mount())
+  // After the cohort, which its first cell names.
+  await waitFor(() => expect(cells().slice(1)).toEqual(['10', '100%', '0%', '–']))
 })
 
 // The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile
@@ -409,16 +439,33 @@ it("keeps a tile's old answer up, with its age in view, when running it again fa
       rendered.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * 3_600_000))
     } else {
       rendered.outcome = { case: 'errorMessage', value: 'query failed' }
+      rendered.errorReason = ErrorReason.QUERY_TOO_SLOW
     }
     return answered
   })
   const { container } = await act(async () => mount())
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
-  expect(container.textContent).not.toContain('query failed')
+  expect(container.textContent).not.toMatch(/query failed|took too long/)
   const shell = screen.getByText('Meta-attributed Traffic').closest('.group') as HTMLElement
   expect(within(shell).getByText('Updated 3h ago').closest('.hidden')).toBeNull()
   expect(within(shell).queryByText('Updating…')).toBeNull()
+})
+
+it.each([
+  ["in the app's words", ErrorReason.QUERY_TOO_SLOW, /^This query took too long\./],
+  ["in the server's, when an older one gives no reason", ErrorReason.UNSPECIFIED, 'This query ran past 45 seconds.'],
+])('says why a tile failed %s', async (_, errorReason, message) => {
+  const failed = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  Object.assign(failed.dashboard!.tiles[0], {
+    outcome: { case: 'errorMessage', value: 'This query ran past 45 seconds.' },
+    errorReason,
+  })
+  query.mockResolvedValue(failed)
+
+  await act(async () => mount())
+
+  expect(await screen.findByText(message)).toBeTruthy()
 })
 
 // Asked again while old, each answer is made at its own age: the first 3 hours ago, the next one now.
@@ -509,4 +556,141 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   await waitFor(() => expect(screen.getAllByText('Updated just now').length).toBeGreaterThan(0))
   await waitFor(() => expect(container.textContent).toContain('Nov 12'))
   expect(container.textContent).toContain('floor4')
+})
+
+it("says that a tile the server can't read is still saved, and draws the others", async () => {
+  const unreadable = create(RenderedTileSchema, {
+    tile: { id: 'orders', displayName: 'Orders', content: { case: 'unreadable', value: {} } },
+    outcome: { case: 'errorMessage', value: "The server's own words" },
+    errorReason: ErrorReason.INVALID_INSIGHT_QUERY,
+  })
+  const board = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  board.dashboard?.tiles.unshift(unreadable)
+  query.mockResolvedValue(board)
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(container.textContent).toContain('Nov 12'))
+  expect(screen.getByText("This chart can't be shown right now. It's still saved.")).toBeTruthy()
+  expect(container.textContent).not.toContain("The server's own words")
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
+it('draws the table of a retention that adds up, with nothing to press but its groups', async () => {
+  const everyone = { personCount: 100n, values: [1, 2.5], maturePersonCounts: [100n, 100n] }
+  const cohorts = [{ cohort: '2026-11-11T00:00:00+05:30', cohortSize: 100, values: [1, 2.5] }]
+  const groups = ['free', 'pro'].map(plan => ({ breakdown: { plan }, overall: everyone, cohorts }))
+  const spend = create(RenderedTileSchema, {
+    tile: {
+      id: 'spend',
+      displayName: 'Spend',
+      viewMode: DashboardTileViewMode.TABLE,
+      content: {
+        case: 'insight',
+        value: {
+          spec: {
+            insightType: InsightType.RETENTION,
+            retentionMeasure: RetentionMeasure.PER_PERSON,
+            events: [
+              { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL },
+              { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
+            ],
+            breakdowns: [{ property: 'plan' }],
+          },
+        },
+      },
+    },
+    outcome: {
+      case: 'result',
+      value: {
+        result: {
+          case: 'retention',
+          value: { overall: everyone, series: groups, currencyCodes: ['EUR', 'USD'], skippedEventCount: 3n },
+        },
+      },
+    },
+  })
+  const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  if (answered.dashboard) answered.dashboard.tiles = [spend]
+  query.mockResolvedValue(answered)
+  mount()
+
+  const table = await screen.findByRole('table')
+  expect(
+    within(table)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent),
+  ).toEqual(['free', 'pro'])
+  fireEvent.click(within(table).getByRole('button', { name: 'free' }))
+  // The day in the zone the response names.
+  expect(within(table).getByText(/Nov 11/)).toBeTruthy()
+
+  const tileOf = within(table.closest('.group') as HTMLElement)
+  expect(tileOf.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
+  expect(tileOf.getByText(/^3 events aren't counted/)).toBeTruthy()
+  expect(tileOf.queryByRole('button', { name: /^Only/ })).toBeNull()
+})
+
+describe('a tile of 24-hour days', () => {
+  const NEEDS_DAYS =
+    "24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile."
+  const { spec, answer: value } = ROLLING_DAYS
+  const refused = {
+    outcome: { case: 'errorMessage', value: 'invalid query parameters: retention_rolling_days needs GRANULARITY_DAY' },
+    errorReason: ErrorReason.INVALID_INSIGHT_QUERY,
+  } as const
+  const answered = {
+    outcome: { case: 'result', value: { result: { case: 'retention', value } } },
+  } as const
+  const openOn = (defaultGranularity: Granularity, outcome: typeof refused | typeof answered) => {
+    const content = { case: 'insight', value: { spec } } as const
+    const rendered = create(RenderedTileSchema, { tile: { id: 'back', displayName: 'Back', content }, ...outcome })
+    query.mockResolvedValue(
+      create(SharedDashboardsServiceQueryResponseSchema, {
+        dashboard: { id: 'traffic', displayName: 'Traffic', defaultGranularity, tiles: [rendered] },
+        reportingTimezone: 'UTC',
+      }),
+    )
+    mount()
+  }
+
+  it('says what to change where the server refuses it on its board, and not what the server was asked', async () => {
+    openOn(Granularity.WEEK, refused)
+    expect(await screen.findByText(NEEDS_DAYS)).toBeTruthy()
+    expect(screen.queryByText(/GRANULARITY_DAY/)).toBeNull()
+  })
+
+  it('says nothing of the kind of one that failed for another reason, or was answered', async () => {
+    openOn(Granularity.DAY, refused)
+    expect(await screen.findByText(/^invalid query parameters/)).toBeTruthy()
+    expect(screen.queryByText(NEEDS_DAYS)).toBeNull()
+    cleanup()
+
+    openOn(Granularity.WEEK, answered)
+    expect(await screen.findByRole('table', { name: 'Came back' })).toBeTruthy()
+    expect(screen.queryByText(NEEDS_DAYS)).toBeNull()
+  })
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+  })
+
+  it('marks its text', async () => {
+    const dashboard = { id: 'traffic', displayName: 'Traffic', description: 'Every visit', tiles: [] }
+    query.mockResolvedValue(create(SharedDashboardsServiceQueryResponseSchema, { dashboard }))
+    mount()
+    expect(await screen.findByText(wide('No tiles yet'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Pug'])
+  })
+
+  it.each([
+    [Code.NotFound, 'Dashboard not available'],
+    [Code.Unavailable, 'Failed to load dashboard'],
+  ])('marks its own text for a link that shows nothing, code %i', async (code, title) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    query.mockRejectedValue(new ConnectError('no', code))
+    mount()
+    expect(await screen.findByText(wide(title))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Pug'])
+  })
 })

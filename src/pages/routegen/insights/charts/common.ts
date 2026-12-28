@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { extent } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
@@ -221,7 +222,7 @@ export const useVendoredChartPrep = (
         rows.push({
           color: fadedColor(seriesColors[0]?.line ?? ''),
           label: band.label,
-          value: low === high ? low : `${low} to ${high}`,
+          value: low === high ? low : t`${low} to ${high}`,
         })
       }
       return rows

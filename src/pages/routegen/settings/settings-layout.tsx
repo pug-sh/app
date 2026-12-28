@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { type ReactNode, useEffect } from 'react'
 import { useLocation } from 'wouter'
@@ -5,11 +6,11 @@ import { useCan } from '@/auth/can'
 import { isDemoSessionAtom } from '@/auth/demo'
 import Page from '@/components/layout/page'
 import ProjectLink from '@/components/project-link'
+import { alertSubscriptionAtom, loadAlertSubscriptionAtom } from '@/data/alerts.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
 import { useRouteParams } from '@/lib/route-params'
 import { cn } from '@/lib/utils'
-import { alertSubscriptionAtom, loadAlertSubscriptionAtom } from './notifications/alerts.atoms'
 
 // A phone shows about three of the tabs, so the open one can be past the edge.
 const intoView = (tab: HTMLAnchorElement | null) => tab?.scrollIntoView({ block: 'nearest', inline: 'center' })
@@ -47,44 +48,44 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
   const currentTab = location.match(/\/settings\/([^/]+)/)?.[1]
   // Only where the server sends alert emails, or the tab would offer a choice about nothing. The page that an email's
   // unsubscribe link opens links here, so the tab is there while it is the open one, whatever the answer.
-  const hasNotifications = !!alerts?.deliveryEnabled || currentTab === 'notifications'
+  const hasNotifications = !!alerts?.emails?.length || currentTab === 'notifications'
 
   // From the project outward: it, the events it sends, its organization, that organization's bill, then you. Tracking
   // health sets nothing, but as a section of Project, where Settings opens, it would run its checks on every visit.
   const tabs = [
-    { path: 'project', label: 'Project', description: 'Name, timezone and API keys for this project' },
-    { path: 'tracking-health', label: 'Tracking health', description: 'Problems in the events this project sends' },
+    { path: 'project', label: t`Project`, description: t`Name, timezone and API keys for this project` },
+    { path: 'tracking-health', label: t`Tracking health`, description: t`Problems in the events this project sends` },
     {
       path: 'organization',
-      label: 'Organization',
+      label: t`Organization`,
       description: can('read', 'domain')
-        ? 'Name, domains and SSO for this organization'
-        : 'The organization this project belongs to',
+        ? t`Name, domains and SSO for this organization`
+        : t`The organization this project belongs to`,
     },
     {
       path: 'billing',
-      label: hasBilling ? 'Usage & billing' : 'Usage',
+      label: hasBilling ? t`Usage & billing` : t`Usage`,
       description: hasBilling
-        ? 'Plan, bill and event usage for this organization'
-        : 'Event usage across this organization',
+        ? t`Plan, bill and event usage for this organization`
+        : t`Event usage across this organization`,
     },
-    { path: 'account', label: 'Account', description: 'Your account, the same in every organization' },
-    { path: 'appearance', label: 'Appearance', description: 'Theme and colours for you and this project' },
+    { path: 'account', label: t`Account`, description: t`Your account, the same in every organization` },
+    { path: 'appearance', label: t`Appearance`, description: t`Theme and colours for you and this project` },
   ]
   // Last, so nothing moves when the answer adds it.
   if (hasNotifications) {
     tabs.push({
       path: 'notifications',
-      label: 'Notifications',
-      description: 'Which emails you get about this project',
+      label: t`Notifications`,
+      description: t`Which emails you get about this project`,
     })
   }
 
   const activeTab = tabs.find(tab => tab.path === currentTab) ?? tabs[0]
 
   return (
-    <Page title="Settings" description={activeTab.description}>
-      <div className="max-w-3xl">
+    <Page title={t`Settings`} description={activeTab.description}>
+      <div className="max-w-3xl" data-fits-paper>
         <div className="border-b border-border mb-8">
           <nav className="-mb-px flex gap-6 overflow-x-auto">
             {tabs.map(tab => {

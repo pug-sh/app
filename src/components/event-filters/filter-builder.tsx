@@ -1,12 +1,15 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-model'
-import { getAllowedOperators, getPropertyMeta } from './filter-operators'
+import { getAllowedOperators, getPropertyMeta, matchesWithoutProfile } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
 import { DisabledAddChip, PropertyPickerList } from './pickers'
@@ -15,8 +18,8 @@ import {
   type SortActivityOption,
   type SortDirection,
   type SortTarget,
-  sortDirectionLabel,
   sortDirections,
+  sortOffer,
   sortValueKind,
 } from './sort-options'
 import { mergeUniqueValues } from './utils'
@@ -28,9 +31,9 @@ type ValueMode = 'property' | 'userId'
 
 // What the breadcrumb names once something is picked: the group it came from, then the pick.
 const breadcrumbParts = (activity: SortActivityOption | null, valueMode: ValueMode, prop: string) => {
-  if (activity) return { group: 'Activity', pick: activity.label, mono: false }
-  if (valueMode === 'userId') return { group: 'Identity', pick: 'User ID', mono: false }
-  return { group: 'Property', pick: prop, mono: true }
+  if (activity) return { group: t`Activity`, pick: activity.label, mono: false }
+  if (valueMode === 'userId') return { group: t`Identity`, pick: t`User ID`, mono: false }
+  return { group: t`Property`, pick: prop, mono: true }
 }
 
 // What a sort option on the operator step would sort by, if the page offers one for this pick.
@@ -55,6 +58,7 @@ export const FilterBuilder = ({
   onUserIdSet,
   sort,
   disabled,
+  withProfile = true,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -66,6 +70,8 @@ export const FilterBuilder = ({
   sort?: FilterBuilderSort
   // Set once the filters it adds to are full: it turns faint, or stays open for its sorts and User ID.
   disabled?: { reason: string }
+  // Whether it also offers what the project knows about people.
+  withProfile?: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -189,7 +195,7 @@ export const FilterBuilder = ({
   // Only a page that lists activity sorts gets the group: a heading over nothing reads as a list that failed.
   const activityOptions = sort?.activity.length ? sort.activity : undefined
   const activityGroup = activityOptions && {
-    heading: 'Activity',
+    heading: t`Activity`,
     items: activityOptions.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
   }
 
@@ -211,14 +217,19 @@ export const FilterBuilder = ({
             {crumb.group}
           </button>
           <ChevronRight className="w-2.5 h-2.5" />
-          <span className={crumb.mono ? 'font-mono text-foreground' : 'text-foreground'}>{crumb.pick}</span>
+          <span
+            translate={crumb.mono ? 'no' : undefined}
+            className={crumb.mono ? 'font-mono text-foreground' : 'text-foreground'}
+          >
+            {crumb.pick}
+          </span>
         </>
       )}
       {step === 'value' && valueMode === 'property' && (
         <>
           <ChevronRight className="w-2.5 h-2.5" />
           <button type="button" onClick={() => setStep('operator')} className="hover:text-foreground">
-            {opMeta?.label}
+            {opMeta && i18n._(opMeta.label)}
           </button>
         </>
       )}
@@ -227,7 +238,7 @@ export const FilterBuilder = ({
 
   // A full list takes no filter. Where + Filter also sorts or picks the user, neither of which adds one, it stays open
   // for those, with the limit in place of the filter operators.
-  if (disabled && !sort && !onUserIdSet) return <DisabledAddChip label="Filter" reason={disabled.reason} />
+  if (disabled && !sort && !onUserIdSet) return <DisabledAddChip label={t`Filter`} reason={disabled.reason} />
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -239,7 +250,7 @@ export const FilterBuilder = ({
         )}
       >
         <Plus className="w-3 h-3" />
-        Filter
+        <Trans>Filter</Trans>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-0">
         {step !== 'property' && breadcrumb}
@@ -248,13 +259,14 @@ export const FilterBuilder = ({
           <PropertyPickerList
             schema={schema}
             schemaError={schemaError}
-            placeholder="Filter by property..."
+            placeholder={t`Filter by property...`}
             mode={{ kind: 'pick' }}
             onSelect={(name, source) => pickProperty(name, source)}
             extraGroup={
-              onUserIdSet ? { heading: 'Identity', items: [{ label: 'User ID', onSelect: pickUserId }] } : undefined
+              onUserIdSet ? { heading: t`Identity`, items: [{ label: t`User ID`, onSelect: pickUserId }] } : undefined
             }
             trailingGroup={activityGroup}
+            withProfile={withProfile}
           />
         )}
 
@@ -273,7 +285,12 @@ export const FilterBuilder = ({
                 <span className="inline-flex h-4 w-5 shrink-0 items-center justify-center font-mono text-xs text-muted-foreground">
                   {o.symbol}
                 </span>
-                <span>{o.label}</span>
+                <span>{i18n._(o.label)}</span>
+                {matchesWithoutProfile(propSource, o.value) && (
+                  <span className="ml-auto text-muted-foreground">
+                    <Trans>or no profile</Trans>
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -307,7 +324,7 @@ export const FilterBuilder = ({
                     >
                       <Arrow className="w-3 h-3" />
                     </span>
-                    <span>{`Sort ${sortDirectionLabel(sortKind, direction)}`}</span>
+                    <span>{sortOffer(sortKind, direction)}</span>
                   </button>
                 )
               })}

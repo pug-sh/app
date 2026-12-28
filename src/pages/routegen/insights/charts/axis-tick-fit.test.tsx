@@ -22,6 +22,15 @@ describe('pickAxisTicks', () => {
     }
   })
 
+  it('counts a Chinese letter as wide as it is drawn', () => {
+    const chinese = labels.map(() => '12月20日 14:05')
+    for (const width of [280, 360, 600, 820]) {
+      const xs = at(width)
+      const picked = pickAxisTicks(chinese, xs, 25)
+      if (picked.length > 1) expect(minGap(xs, picked)).toBeGreaterThanOrEqual(2 * 12 + 10 * 7 + 16)
+    }
+  })
+
   it('spaces ticks at a constant stride', () => {
     const picked = pickAxisTicks(labels, at(600), 5)
     const strides = new Set(picked.slice(1).map((index, k) => index - picked[k]))

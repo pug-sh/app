@@ -15,7 +15,9 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { queryInsights } from '@/api/insights-query'
 import { insightsRPCAtom } from '@/api/rpc'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
@@ -24,12 +26,17 @@ import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
+import type { GivenFigure } from '../insights/charts/chart-figure'
+import { PartLinksProvider } from '../insights/charts/part-links'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { boardBlockedReason } from '../insights/retention-days'
+import { totalsMissing } from '../insights/retention-totals'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { tileValueFormat } from '../insights/value-format'
 import {
   buildComparisonQuery,
   type CompareTo,
@@ -39,6 +46,7 @@ import {
   drawsComparisonLine,
   formatCompareLabel,
   noDataText,
+  untilNow,
 } from './compare-query'
 import { tileLimitReason } from './dashboard-filters'
 import { InsightTileView } from './insight-tile-view'
@@ -46,10 +54,17 @@ import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
 
-type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge; picked?: TimeRange }
+type TileAnswer = ReturnType<typeof resultFor> & {
+  age?: AnswerAge
+  // Until when it counts, if its window wasn't over.
+  countedTo?: Date
+  picked?: TimeRange
+  filters?: readonly ActiveFilter[]
+  figure?: GivenFigure
+}
 
-// The range picked for the answer on screen, which its query's was aligned from, and its buckets.
-export type ShownAnswer = { range: TimeRange; granularity: Granularity }
+// The range picked for the answer on screen, which its query's was aligned from, its buckets, and its board's filters.
+export type ShownAnswer = { range: TimeRange; granularity: Granularity; filters?: readonly ActiveFilter[] }
 
 // What is usual for each hour, by the hour's start in ms, and the chart spec and picked range it was asked for.
 export type UsualBand = { spec: InsightQuerySpec; range: TimeRange; hours: ReadonlyMap<number, BandRange> }
@@ -64,8 +79,9 @@ export const PageZoomContext = createContext<((range: TimeRange) => void) | unde
 // User-flow, top-k, map and session specs all carry no events: user-flow runs once its flow
 // config is valid, top-k as soon as the ranking config is complete, map as soon as its measure
 // resolves, and session (traffic-analytics) specs as soon as `spec.session` is present; the
-// event-count gate would never let them run. Everything else needs at least one event and (for
-// trends) a resolved numeric-aggregation property.
+// event-count gate would never let them run. A retention that adds up needs both of its events, and
+// the property of a sum. Everything else needs at least one event and (for trends) a resolved
+// numeric-aggregation property.
 const queryReady = (query: QueryRequest) => {
   const spec = query.spec
   if (spec?.insightType === InsightType.USER_FLOW) {
@@ -77,13 +93,14 @@ const queryReady = (query: QueryRequest) => {
   if (spec?.insightType === InsightType.MAP) {
     return !mapSpecIncompleteReason(spec)
   }
-  return !specHasNoSubject(spec) && !specHasIncompleteNumericAggregation(spec)
+  return !specHasNoSubject(spec) && !specHasIncompleteNumericAggregation(spec) && !totalsMissing(spec)
 }
 
 export const DashboardInsightContent = ({
   tile,
   viewMode,
   query,
+  filters,
   defaultTimeRange,
   timeRangeOverride,
   granularityOverride,
@@ -103,12 +120,16 @@ export const DashboardInsightContent = ({
   refreshes,
   onAnswerAge,
   onShown,
+  editing = false,
+  held = false,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
   tile?: DashboardTile
   viewMode?: DashboardTileViewMode
   query: QueryRequest | undefined
+  // A board's own, which `query` has in it. They only come back with the answer, in onShown.
+  filters?: readonly ActiveFilter[]
   defaultTimeRange: TimeRangePreset | undefined
   timeRangeOverride?: TimeRange
   granularityOverride?: Granularity
@@ -131,13 +152,19 @@ export const DashboardInsightContent = ({
   // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
   // stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
   // Overview stays live.
   refreshes?: number
   // The oldest answer the tile shows, its comparison included.
   onAnswerAge?: (age: AnswerAge | undefined) => void
-  onShown?: (shown: ShownAnswer) => void
+  // Gets undefined while no answer is up, as after a failure.
+  onShown?: (shown: ShownAnswer | undefined) => void
+  // Its board is, so nothing in the chart leads away from it.
+  editing?: boolean
+  // The page hasn't scrolled near it, so it asks for no answer yet, and looks as it does while it waits for one. Held in
+  // here rather than mounted later, so that it knows of a Refresh that came before.
+  held?: boolean
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -210,8 +237,13 @@ export const DashboardInsightContent = ({
     const live = endsNow(alignedTimeRange.to)
     const ask = async (maxAgeMs?: number) => {
       const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
+      const askedAt = new Date()
       const resp = await queryInsights(insightsRPC, sent, headers, signal)
-      return { ...resultFor(request, resp), age: answerAge(resp.computedAt, request.granularity, live, timeZone) }
+      const age = answerAge(resp.computedAt, request.granularity, live, timeZone)
+      // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
+      // ready and knows it by its length, so a shorter one would miss it.
+      const countedTo = askedAt < alignedTimeRange.to ? (age?.computedAt ?? askedAt) : undefined
+      return { ...resultFor(request, resp), age, countedTo }
     }
     if (refreshes === undefined) return ask()
     if (askedRefreshes.current !== refreshes) {
@@ -222,10 +254,15 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  // A tile over a limit sends nothing, its comparison included: the server would refuse it.
+  // A tile over a limit, or one that doesn't go with its board's granularity, sends nothing, its comparison included:
+  // the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
-  const limitReason = useMemo(() => tileLimitReason(savedSpec, query?.spec), [savedSpec, query?.spec])
-  const runs = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
+  const limitReason = useMemo(
+    () => tileLimitReason(savedSpec, query?.spec) ?? boardBlockedReason(query?.spec, effectiveGranularity),
+    [savedSpec, query?.spec, effectiveGranularity],
+  )
+  const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
+  const runs = canRun && !held
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
@@ -233,11 +270,17 @@ export const DashboardInsightContent = ({
     query: effectiveQuery,
     refreshes,
   })
+  const visualization = tile?.visualization
+  const ownFigure = useMemo(
+    () => ({ name: seriesLabel, format: tileValueFormat(visualization) }),
+    [seriesLabel, visualization],
+  )
   const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing tile query')
-      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange })
+      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters, figure: ownFigure })
       return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
     },
     { enabled: runs, debounceMs: 0 },
@@ -247,10 +290,15 @@ export const DashboardInsightContent = ({
   // the tile's own spec, as the query's has no formulas.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, query?.spec) ? tile.compare : undefined
   const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
-  const comparisonQuery = useMemo(
-    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
-    [effectiveQuery, compareWindow, compareSetting],
-  )
+  // A KPI is compared only as far as its figure counts, or today so far would read as a fall. While its window isn't
+  // over, the comparison waits for the figure, since a stored one counts only up to when it was made.
+  const answered = dataKey === queryKey
+  const waitsForFigure = !pairsBuckets && !answered && alignedTimeRange.to.getTime() > Date.now()
+  const countedTo = !pairsBuckets && answered ? data?.countedTo : undefined
+  const comparisonQuery = useMemo(() => {
+    const queried = countedTo ? untilNow(compareWindow.queried, countedTo.getTime()) : compareWindow.queried
+    return buildComparisonQuery(effectiveQuery, { ...compareWindow, queried }, compareSetting)
+  }, [effectiveQuery, compareWindow, compareSetting, countedTo])
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,
     projectId,
@@ -266,14 +314,15 @@ export const DashboardInsightContent = ({
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: runs && !!comparisonQuery, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
   )
 
   useEffect(() => {
-    if (data?.picked) onShown?.({ range: data.picked, granularity: data.granularity })
+    onShown?.(data?.picked && { range: data.picked, granularity: data.granularity, filters: data.filters })
   }, [onShown, data])
 
   useEffect(() => {
@@ -290,7 +339,7 @@ export const DashboardInsightContent = ({
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
     // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
     // a new range's comparison can land first, beside the old range's total.
-    const currentAnswered = (data !== undefined && dataKey === queryKey) || error !== null
+    const currentAnswered = answered || error !== null
     if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
       return { pending: true, label: compareLabel }
     }
@@ -308,9 +357,7 @@ export const DashboardInsightContent = ({
     comparisonData,
     comparisonDataKey,
     comparisonQueryKey,
-    data,
-    dataKey,
-    queryKey,
+    answered,
     error,
     compareWindow,
     compareSetting,
@@ -319,9 +366,10 @@ export const DashboardInsightContent = ({
   const drawnGranularity = data?.granularity ?? effectiveGranularity
   const shownSpec = data?.spec ?? effectiveQuery?.spec
   // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
-  const answersTileSpec = dataKey === queryKey
-  const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
+  const draw = useTrendsDraw(shownSpec, query?.spec, answered)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
+  // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
+  const noteFigure = answered ? ownFigure : data?.figure
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
@@ -342,35 +390,38 @@ export const DashboardInsightContent = ({
       range={data?.range ?? effectiveTimeRange}
       granularity={drawnGranularity}
       chartQuery={noteChart}
+      figure={noteFigure}
       onZoom={zoomPage}
     >
-      <InsightTileView
-        tile={tile}
-        viewMode={viewMode}
-        spec={shownSpec}
-        tileSpec={query?.spec}
-        answersTileSpec={answersTileSpec}
-        result={data?.result ?? { case: undefined, value: undefined }}
-        granularity={drawnGranularity}
-        fillRange={data?.fillRange}
-        coveredRange={data?.coveredRange}
-        error={error}
-        limitReason={limitReason}
-        pending={runs && data === undefined && error === null}
-        onRetry={retry}
-        compare={compare}
-        comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
-        compact={compact}
-        kpiMetadata={kpiMetadata}
-        lightMetrics={lightMetrics}
-        hideSummary={hideSummary}
-        seriesLabel={seriesLabel}
-        seriesColor={seriesColor}
-        onComparisonCaption={onComparisonCaption}
-        usualHours={usualShown?.hours}
-        onBandDrawn={onBandDrawn}
-        emptyQualifier={emptyQualifier}
-      />
+      <PartLinksProvider spec={editing ? undefined : noteChart} range={data?.range}>
+        <InsightTileView
+          tile={tile}
+          viewMode={viewMode}
+          spec={shownSpec}
+          tileSpec={query?.spec}
+          answersTileSpec={answered}
+          result={data?.result ?? { case: undefined, value: undefined }}
+          granularity={drawnGranularity}
+          fillRange={data?.fillRange}
+          coveredRange={data?.coveredRange}
+          error={error}
+          limitReason={limitReason}
+          pending={canRun && data === undefined && error === null}
+          onRetry={retry}
+          compare={compare}
+          comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
+          compact={compact}
+          kpiMetadata={kpiMetadata}
+          lightMetrics={lightMetrics}
+          hideSummary={hideSummary}
+          seriesLabel={seriesLabel}
+          seriesColor={seriesColor}
+          onComparisonCaption={onComparisonCaption}
+          usualHours={usualShown?.hours}
+          onBandDrawn={onBandDrawn}
+          emptyQualifier={emptyQualifier}
+        />
+      </PartLinksProvider>
     </AnnotationsProvider>
   )
 }

@@ -129,9 +129,9 @@ describe('events refresh', () => {
     render(<EventExplorer />)
     await settle()
 
-    getEventExplorer.mockRejectedValueOnce(new ConnectError('refresh blew up', Code.Unavailable))
+    getEventExplorer.mockRejectedValueOnce(new ConnectError('refresh blew up', Code.ResourceExhausted))
     fireEvent.click(refreshButton())
-    // Not '[unavailable] refresh blew up': the raw ConnectError message is not user-facing.
+    // Not '[resource_exhausted] refresh blew up': the raw ConnectError message is not user-facing.
     await waitFor(() => expect(screen.getByText('refresh blew up')).toBeTruthy())
 
     fireEvent.click(screen.getByText('Retry'))
@@ -146,7 +146,7 @@ describe('events refresh', () => {
     render(<EventExplorer />)
     await settle()
 
-    getEventExplorer.mockRejectedValueOnce(new ConnectError('page two blew up', Code.Unavailable))
+    getEventExplorer.mockRejectedValueOnce(new ConnectError('page two blew up', Code.ResourceExhausted))
     fireEvent.click(screen.getByText('Load more events'))
     await waitFor(() => expect(screen.getByText('page two blew up')).toBeTruthy())
 

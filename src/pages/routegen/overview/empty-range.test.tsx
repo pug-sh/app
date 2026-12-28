@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
-import { act, render } from '@testing-library/react'
+import { msg } from '@lingui/core/macro'
+import { act, render, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
@@ -47,12 +48,12 @@ const asked = () => vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0))
 const list = (range: typeof DAY) => (
   <TrafficBreakdownPanel
     config={{
-      title: 'Sources',
-      footer: 'by referrer',
+      title: msg`Sources`,
+      footer: msg`by referrer`,
       tabs: [
         {
           id: 'referrer',
-          label: 'Referrer',
+          label: msg`Referrer`,
           source: 'property',
           property: '$referrerDomain',
           metric: AggregationType.TOTAL,
@@ -109,5 +110,5 @@ it.each([
     for (const { fail } of waiting.splice(0)) fail(new Error('down'))
   })
   expect(container.textContent).not.toContain(empty)
-  expect(container.querySelector('button')?.textContent).toBe('Retry')
+  expect(within(container).getByRole('button', { name: 'Retry' })).toBeTruthy()
 })

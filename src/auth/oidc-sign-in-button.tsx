@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { KeyRound, Loader2 } from 'lucide-react'
 import type { AuthProviderConfig } from '@/api/genproto/public/auth/v1/auth_pb'
 import { Button } from '@/components/ui/button'
@@ -36,10 +37,12 @@ export const OIDCSignInButton = ({
     <KeyRound aria-hidden />
   )
 
+  const { displayName } = provider
   return (
     <Button type="button" variant="outline" className="h-10 w-full" disabled={disabled || loading} onClick={begin}>
       {loading ? <Loader2 className="animate-spin" /> : mark}
-      Continue with {provider.displayName}
+      {/* No element of its own: our analytics records only a clicked element's own text. */}
+      {t`Continue with ${displayName}`}
     </Button>
   )
 }

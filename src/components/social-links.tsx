@@ -36,7 +36,9 @@ const DiscordIcon = () => (
   </svg>
 )
 
+/* oxlint-disable lingui/no-unlocalized-strings -- product names */
 export const SOCIAL_LINKS = [
   { label: 'Reddit', href: 'https://www.reddit.com/r/pug_sh/', Icon: RedditIcon },
   { label: 'Discord', href: 'https://discord.gg/kDNHDWcBHP', Icon: DiscordIcon },
 ]
+/* oxlint-enable lingui/no-unlocalized-strings */

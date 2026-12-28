@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import type { ReactNode } from 'react'
 import SectionHeader from '@/components/section-header'
@@ -47,24 +48,26 @@ const InUse = ({
       access,
     })
   }
-  const other = mode === 'light' ? 'dark' : 'light'
   const holds = project?.holds
   const yours = selection[split ? mode : 'light']
   const compiled = drawn(holds ?? yours)
 
-  let caption = split ? `Your theme in ${mode}` : 'Your theme'
-  let elsewhere = split ? `In ${other}: ${name(selection[other])}.` : null
-  if (holds && split) {
-    caption = 'This project'
-    elsewhere = `Your theme is ${name(selection.light)} in light and ${name(selection.dark)} in dark. It shows in projects without one of their own.`
-  } else if (holds) {
-    caption = 'This project'
-    elsewhere = `Your theme, ${name(selection.light)}, shows in projects without one of their own.`
+  const [inLight, inDark] = [name(selection.light), name(selection.dark)]
+  let caption = t`Your theme`
+  let elsewhere: string | null = null
+  if (holds) {
+    caption = t`This project`
+    elsewhere = split
+      ? t`Your theme is ${inLight} in light and ${inDark} in dark. It shows in projects without one of their own.`
+      : t`Your theme, ${inLight}, shows in projects without one of their own.`
+  } else if (split) {
+    caption = mode === 'light' ? t`Your theme in light` : t`Your theme in dark`
+    elsewhere = mode === 'light' ? t`In dark: ${inDark}.` : t`In light: ${inLight}.`
   }
 
   return (
     <>
-      <SectionHeader title="In use" />
+      <SectionHeader title={t`In use`} />
       <figure className="flex min-w-0 items-center gap-2">
         <span
           className={cn(
@@ -83,7 +86,7 @@ const InUse = ({
       <div className="mt-2 space-y-1">
         {elsewhere && <p className="text-xs text-muted-foreground">{elsewhere}</p>}
         <Button variant="link" size="xs" onClick={onSplit} className="px-0">
-          {split ? 'Use one theme for both' : 'Use a different theme for dark'}
+          {split ? t`Use one theme for both` : t`Use a different theme for dark`}
         </Button>
       </div>
     </>

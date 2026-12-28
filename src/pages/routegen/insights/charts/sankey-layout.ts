@@ -274,5 +274,6 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
 // its node horizontally, so it meets the node edge square rather than at an angle.
 export const sankeyLinkPath = (link: LaidOutLink) => {
   const midX = (link.sourceX + link.targetX) / 2
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an SVG path
   return `M${link.sourceX},${link.sourceY}C${midX},${link.sourceY} ${midX},${link.targetY} ${link.targetX},${link.targetY}`
 }

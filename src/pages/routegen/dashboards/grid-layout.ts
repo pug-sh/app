@@ -4,11 +4,11 @@ import {
   type Dashboard,
   type DashboardTile,
   type DashboardTileInput,
-  DashboardTileViewMode,
   GridPositionSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { TILE_MIN_H } from './constants'
 import { appendDraftTile, tilePosition } from './draft-state'
+import { isKpiTile, isUnreadableTile } from './tile-settings'
 
 // Positions are stored in the API's 72 columns, which every dashboard and server reads; the editor draws them on 12.
 export const STORED_GRID_COLUMNS = 72
@@ -33,11 +33,12 @@ export const displayPositionToStored = ({ x, y, w, h }: Position): Position => (
   h,
 })
 
-// Min heights in fine rows (~18px each): a chart needs real height, a KPI or a text tile less.
+// Min heights in fine rows (~18px each): a chart needs real height, a KPI or a text tile less. One the server can't read
+// may be a KPI, and a drag stores each tile at the height it is drawn.
 const KPI_MIN_H = 9
 export const getTileMinHeight = (tile: DashboardTile) => {
-  if (tile.content.case === 'markdown') return TILE_MIN_H
-  return tile.content.case === 'insight' && tile.viewMode === DashboardTileViewMode.KPI ? KPI_MIN_H : 15
+  if (tile.content.case === 'markdown' || isUnreadableTile(tile)) return TILE_MIN_H
+  return isKpiTile(tile) ? KPI_MIN_H : 15
 }
 
 // The grid's items from each tile's stored position. Min width/height come from the tile kind, not storage, so a

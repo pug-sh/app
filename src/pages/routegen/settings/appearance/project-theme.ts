@@ -1,6 +1,7 @@
+import { t } from '@lingui/core/macro'
 import type { Project } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import type { FetchStatus } from '@/data/theme.atoms'
-import { describeReference, MODE, statusOf } from '@/pages/routegen/settings/theme-status'
+import { describeReference, statusOf, withMode } from '@/pages/routegen/settings/theme-status'
 import type { ThemeChoice } from '@/theme/choice'
 import type { LibraryEntry } from '@/theme/library'
 import { isUrlTarget, parseReference } from '@/theme/reference'
@@ -27,27 +28,25 @@ export const projectTheme = ({
 
   if (choice.source === 'override') {
     const using = override === undefined ? null : describeReference(override, library)
-    const name = using?.name ?? library.find(entry => entry.id === choice.selection.light)?.name
-    return { holds, chip: `${name}`, sentence: `Using ${name} in this project.` }
+    const name = `${using?.name ?? library.find(entry => entry.id === choice.selection.light)?.name}`
+    return { holds, chip: name, sentence: t`Using ${name} in this project.` }
   }
   if (choice.source === 'project' && projectDefault) {
-    return {
-      holds,
-      chip: `Default: ${projectDefault.name}`,
-      sentence: `Project default: ${projectDefault.name}, ${MODE[choice.pin ?? 'follow']}`,
-    }
+    const { name } = projectDefault
+    const inItsMode = withMode(name, choice.pin ?? 'follow')
+    return { holds, chip: t`Default: ${name}`, sentence: t`Project default: ${inItsMode}` }
   }
   if (projectDefault?.host && defaultStatus?.state !== 'failed') {
-    return { holds, chip: 'Loading…', sentence: 'Loading this project’s theme…' }
+    return { holds, chip: t`Loading…`, sentence: t`Loading this project’s theme…` }
   }
   if (project.defaultTheme !== '') {
     return {
       holds,
-      chip: 'Couldn’t load',
-      sentence: 'Couldn’t load this project’s theme. Showing your theme instead.',
+      chip: t`Couldn’t load`,
+      sentence: t`Couldn’t load this project’s theme. Showing your theme instead.`,
     }
   }
-  return { holds, chip: 'Same as your theme', sentence: 'No project default, using your theme' }
+  return { holds, chip: t`Same as your theme`, sentence: t`No project default, using your theme` }
 }
 
 /**
@@ -69,10 +68,16 @@ export const skippedOverride = ({
   const target = parseReference(override)?.target ?? override
   const copy = library.find(entry => entry.id === target)
   const name = describeReference(override, library)?.name ?? target
-  const who = choice.source === 'project' ? 'the project default' : 'your theme'
-  if (copy ? !copy.family : !isUrlTarget(target)) return `${name} can’t be used, so ${who} is showing instead.`
+  const byDefault = choice.source === 'project'
+  if (copy ? !copy.family : !isUrlTarget(target)) {
+    return byDefault
+      ? t`${name} can’t be used, so the project default is showing instead.`
+      : t`${name} can’t be used, so your theme is showing instead.`
+  }
   if (!copy && statusOf(override, statuses)?.state === 'failed') {
-    return `${name} hasn’t loaded, so ${who} is showing instead.`
+    return byDefault
+      ? t`${name} hasn’t loaded, so the project default is showing instead.`
+      : t`${name} hasn’t loaded, so your theme is showing instead.`
   }
   return null
 }

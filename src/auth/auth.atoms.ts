@@ -1,4 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { atom, type Getter, type Setter } from 'jotai'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
@@ -9,7 +10,7 @@ import { authRPCAtom, customersRPCAtom } from '@/api/rpc'
 import { resetBillingAtom } from '@/data/billing.atoms'
 import { openJoinedOrgsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
 import { affiliateReferral } from '@/lib/affiliate'
-import { errorReason } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
@@ -24,7 +25,9 @@ export type AuthResult =
 
 const ssoRefusal = (error: unknown): AuthResult | undefined => {
   const ssoRequired = ssoRequiredOf(error)
-  return ssoRequired && { ok: false, error: `${ssoRequired.domain} accounts sign in through SSO.`, ssoRequired }
+  if (!ssoRequired) return
+  const { domain } = ssoRequired
+  return { ok: false, error: t`${domain} accounts sign in through SSO.`, ssoRequired }
 }
 
 // On the two email sign-ins only the Turnstile check answers either code, but a proxy's bare 403/5xx
@@ -32,12 +35,12 @@ const ssoRefusal = (error: unknown): AuthResult | undefined => {
 const turnstileRefusal = (error: unknown): AuthResult | undefined => {
   if (!(error instanceof ConnectError) || error.details.length === 0) return
   if (error.code === Code.PermissionDenied) {
-    return { ok: false, error: 'Verification failed. Try again.', turnstile: 'failed' }
+    return { ok: false, error: t`Verification failed. Try again.`, turnstile: 'failed' }
   }
   if (error.code === Code.Unavailable) {
     return {
       ok: false,
-      error: 'Verification is unavailable right now. Try again in a few minutes.',
+      error: t`Verification is unavailable right now. Try again in a few minutes.`,
       turnstile: 'unavailable',
     }
   }
@@ -88,15 +91,12 @@ export const signInAtom = atom(
       if (errorReason(error) === 'INVALID_CREDENTIALS') {
         return {
           ok: false,
-          error: "That email and password don't match. New to Pug, or never set a password? Use an email link instead.",
+          error: t`That email and password don't match. New to Pug, or never set a password? Use an email link instead.`,
         }
       }
-      if (!(error instanceof ConnectError)) {
-        console.error('signIn unexpected error', error)
-        reportError(error)
-      }
-      const msg = error instanceof ConnectError ? error.message : 'Sign in failed'
-      return { ok: false, error: msg }
+      console.error('signIn failed', connectDetail(error))
+      reportError(error)
+      return { ok: false, error: rpcErrorMessage(error, t`Sign in failed`) }
     }
   },
 )
@@ -234,12 +234,9 @@ export const requestMagicLinkAtom = atom(
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
       if (refused) return refused
-      if (!(error instanceof ConnectError)) {
-        console.error('requestMagicLink unexpected error', error)
-        reportError(error)
-      }
-      const msg = error instanceof ConnectError ? error.message : 'Could not send the sign-in link'
-      return { ok: false, error: msg }
+      console.error('requestMagicLink failed', connectDetail(error))
+      reportError(error)
+      return { ok: false, error: rpcErrorMessage(error, t`Could not send the sign-in link`) }
     }
   },
 )
@@ -273,13 +270,11 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
     const refused = ssoRefusal(error)
     if (refused) return refused
     if (error instanceof ConnectError && error.code === Code.InvalidArgument) {
-      return { ok: false, error: 'This link is invalid or has expired. Request a new one.' }
+      return { ok: false, error: t`This link is invalid or has expired. Request a new one.` }
     }
-    if (!(error instanceof ConnectError)) {
-      console.error('completeMagicLink unexpected error', error)
-      reportError(error)
-    }
-    return { ok: false, error: error instanceof ConnectError ? error.message : 'Could not sign you in.' }
+    console.error('completeMagicLink failed', connectDetail(error))
+    reportError(error)
+    return { ok: false, error: rpcErrorMessage(error, t`Could not sign you in.`) }
   }
 })
 
@@ -305,6 +300,7 @@ export const completeOIDCAtom = atom(
     },
   ): Promise<AuthResult> => {
     const authRPC = get(authRPCAtom)
+    const { displayName } = provider
     try {
       // timezone seeds the auto-created project's reporting zone (parity with completeMagicLink).
       const resp = await authRPC.completeOIDCSignIn({
@@ -333,13 +329,13 @@ export const completeOIDCAtom = atom(
         if (inviteToken) {
           return {
             ok: false,
-            error: 'This invite was sent to another email address. Open it again and sign in with that account.',
+            error: t`This invite was sent to another email address. Open it again and sign in with that account.`,
           }
         }
         if (provider.connectionId) {
           return {
             ok: false,
-            error: `${provider.displayName} can't sign in that account to Pug. Use an account on your organization's domain.`,
+            error: t`${displayName} can't sign in that account to Pug. Use an account on your organization's domain.`,
           }
         }
       }
@@ -350,10 +346,10 @@ export const completeOIDCAtom = atom(
         console.error('SSO connection sign-in failed', connectDetail(error))
         return {
           ok: false,
-          error: `${provider.displayName} couldn't sign you in. If it keeps happening, ask your administrator to check the connection.`,
+          error: t`${displayName} couldn't sign you in. If it keeps happening, ask your administrator to check the connection.`,
         }
       }
-      return { ok: false, error: mapOAuthConnectError(error, provider.displayName) }
+      return { ok: false, error: mapOAuthConnectError(error, displayName) }
     }
   },
 )
@@ -379,9 +375,9 @@ export const demoSignInAtom = atom(null, async (get, set): Promise<AuthResult> =
     console.error('demoSignIn failed', connectDetail(error))
     reportError(error)
     if (error instanceof ConnectError && error.code === Code.Unavailable) {
-      return { ok: false, error: "The live demo isn't available right now." }
+      return { ok: false, error: t`The live demo isn't available right now.` }
     }
-    return { ok: false, error: 'Could not start the demo. Please try again.' }
+    return { ok: false, error: t`Could not start the demo. Please try again.` }
   }
 })
 
@@ -409,7 +405,7 @@ export const signOutAtom = atom(null, async (get, set) => {
       // silently dropping it (matters most on a shared machine).
       console.error('signOut server revocation failed', err)
       if (err instanceof ConnectError && err.code !== Code.Unauthenticated) {
-        toast.warning('Signed out on this device, but remote sessions may still be active.')
+        toast.warning(t`Signed out on this device, but remote sessions may still be active.`)
       }
     }
   }

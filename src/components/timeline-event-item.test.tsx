@@ -40,7 +40,7 @@ const hover = (element: HTMLElement) => {
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 const renderItem = (event = PAGE_VIEW) =>
-  render(<TimelineEventItem event={event} timeLabel={null} />, { wrapper: TooltipProvider })
+  render(<TimelineEventItem event={event} timeLabel={null} place="profile" />, { wrapper: TooltipProvider })
 
 const icon = () => screen.getByRole('button', { name: 'Event details' })
 

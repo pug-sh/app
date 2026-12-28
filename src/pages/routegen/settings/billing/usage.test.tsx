@@ -13,6 +13,7 @@ import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema, type UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import type { useBilling } from '@/hooks/use-billing'
+import { translatePage } from '@/test/page-translator'
 import { DAILY_ROW_CAP, formatPeriod, lastNUtcDays } from './usage-helpers'
 
 // Hand-held, so a test can settle requests out of order.
@@ -94,8 +95,8 @@ const pickRange = (label: string) => {
 const rangeChip = () => screen.getByText('range').closest('button')?.textContent
 
 // The window's total; the project table repeats the same figures, so it is found by its size.
-const HEADLINE = { selector: 'span.text-2xl' }
-const headline = () => screen.getByText(/./, HEADLINE).textContent
+const HEADLINE = { selector: 'span.text-2xl, span.text-2xl > :first-child' }
+const headline = () => screen.getByText(/./, HEADLINE).closest('.text-2xl')?.textContent
 
 const lastDays = (days: 30 | 90 | 180 | 365) => {
   const { from, to } = lastNUtcDays(days)
@@ -597,6 +598,23 @@ describe('usage: the free allowance', () => {
     expect(headline()).toBe('120,000 / 500,000free events')
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('24')
     expect(screen.queryByText(/every event is still collected/)).toBeNull()
+  })
+
+  it('follows a refresh on a page the browser has translated', async () => {
+    const period = onPlan(BillingStatus.FREE)
+    const yesterday = { ...period, usageComputedAt: timestampFromDate(daysAgo(1)) }
+    getUsage
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 120_000)], yesterday))
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 150_000)], period))
+    const { container } = mount()
+    await screen.findByText('120,000', HEADLINE)
+    const note = screen.getByText(/^Last metered/)
+    const metered = note.textContent
+    translatePage(container)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh usage' }))
+    await waitFor(() => expect(headline()).toBe('150,000 / 500,000free events'))
+    expect(note.textContent).not.toBe(metered)
   })
 
   // Nothing is enforced, and unsaid that reads as an outage.

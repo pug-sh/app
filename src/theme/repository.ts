@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { RemoteId } from './library'
 import { compareReleases, formatRelease, parseRelease, type Release } from './release'
 
@@ -145,14 +146,15 @@ export const unreachedRelease = (releases: string[], track: Track) => {
 export const updateNotice = (releases: string[], track: Track) => {
   const unreached = unreachedRelease(releases, track)
   if (!unreached) return null
-  if (track.kind === 'major') return `${unreached} is out. You stay on ${track.major}.x until you switch.`
-  return `${unreached} is out.`
+  if (track.kind !== 'major') return t`${unreached} is out.`
+  const { major } = track
+  return t`${unreached} is out. You stay on ${major}.x until you switch.`
 }
 
 /** An official reference in words: "Clay, following 1.x (now 1.1.0)", "Clay, latest (now 2.0.0)", "Clay 1.1.0". */
 export const readOfficial = (name: string, track: Track, release?: string) => {
   if (track.kind === 'exact') return `${name} ${track.release}`
-  const now = release ? ` (now ${release})` : ''
-  if (track.kind === 'major') return `${name}, following ${track.major}.x${now}`
-  return `${name}, latest${now}`
+  if (track.kind === 'latest') return release ? t`${name}, latest (now ${release})` : t`${name}, latest`
+  const { major } = track
+  return release ? t`${name}, following ${major}.x (now ${release})` : t`${name}, following ${major}.x`
 }

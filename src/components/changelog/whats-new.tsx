@@ -1,8 +1,11 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ArrowUpRight, Megaphone, Pin } from 'lucide-react'
 import { useState } from 'react'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { dateFormat } from '@/lib/intl'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { cn } from '@/lib/utils'
 import { changelogEntriesAtom, changelogUnreadAtom, markChangelogReadAtom } from './changelog.atoms'
@@ -12,7 +15,7 @@ import { type ChangelogEntry, changelogUrl } from './feed'
 const dayLabel = (day: string) => {
   const date = new Date(day)
   const year = date.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric'
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year, timeZone: 'UTC' })
+  return dateFormat({ month: 'short', day: 'numeric', year, timeZone: 'UTC' }).format(date)
 }
 
 // The ring is the ground's colour, cutting the mark out of the icon it sits on.
@@ -41,7 +44,9 @@ const EntryRow = ({ entry, unread }: { entry: ChangelogEntry; unread: boolean })
       {unread ? (
         <>
           <span className="size-1.5 shrink-0 rounded-full bg-link" />
-          <span className="sr-only">New:</span>
+          <span className="sr-only">
+            <Trans>New:</Trans>
+          </span>
         </>
       ) : null}
       <time dateTime={entry.date} className="shrink-0 tabular-nums">
@@ -53,7 +58,7 @@ const EntryRow = ({ entry, unread }: { entry: ChangelogEntry; unread: boolean })
           <span className="truncate">{entry.tags.join(', ')}</span>
         </>
       ) : null}
-      {entry.pinned ? <Pin aria-label="Pinned" className="ml-auto size-3 shrink-0" /> : null}
+      {entry.pinned ? <Pin aria-label={t`Pinned`} className="ml-auto size-3 shrink-0" /> : null}
     </div>
     <a
       href={entry.url}
@@ -91,7 +96,8 @@ export const WhatsNew = ({ className }: { className?: string }) => {
   }
 
   const listed = [...entries.filter(entry => entry.pinned), ...entries.filter(entry => !entry.pinned)]
-  const label = unread.length > 0 ? `What's new, ${unread.length} unread` : "What's new"
+  const unreadCount = unread.length
+  const label = unreadCount > 0 ? t`What's new, ${plural(unreadCount, { other: '# unread' })}` : t`What's new`
 
   return (
     <Popover onOpenChange={onOpenChange}>
@@ -105,20 +111,24 @@ export const WhatsNew = ({ className }: { className?: string }) => {
       >
         <span className="relative flex">
           <Megaphone className="size-4" />
-          {unread.length > 0 ? <UnreadMark className="absolute -top-1 -right-1" /> : null}
+          {unreadCount > 0 ? <UnreadMark className="absolute -top-1 -right-1" /> : null}
         </span>
-        <span className="group-data-[collapsible=icon]:hidden">What's new</span>
+        <span className="group-data-[collapsible=icon]:hidden">
+          <Trans>What's new</Trans>
+        </span>
       </PopoverTrigger>
       <PopoverContent side="top" align="start" sideOffset={6} className="w-80 gap-0 overflow-hidden p-0">
         <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What's new</span>
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <Trans>What's new</Trans>
+          </span>
           <a
             href={changelog}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-0.5 text-xs text-link underline-offset-4 hover:underline"
           >
-            Full changelog
+            <Trans>Full changelog</Trans>
             <ArrowUpRight className="size-3" />
           </a>
         </div>

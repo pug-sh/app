@@ -5,9 +5,10 @@ const SectionHeader = ({
   count,
   description,
 }: {
-  title: string
-  count?: string | number
-  // ReactNode, not string: a description may carry an inline docs link.
+  // ReactNode, not string: a title may hold a name of the project's own, which isn't translated.
+  title: ReactNode
+  count?: ReactNode
+  // It may carry an inline docs link.
   description?: ReactNode
 }) => (
   <div className={description ? 'mb-4' : 'mb-2'}>

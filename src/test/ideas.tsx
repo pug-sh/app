@@ -1,0 +1,98 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { act, render } from '@testing-library/react'
+import { Provider } from 'jotai'
+import type { EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import {
+  ComparisonSchema,
+  type Idea,
+  IdeaSchema,
+  IdeaTestSchema,
+  ListResponseSchema,
+  OutcomeSchema,
+  Verdict,
+} from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import IdeasPage from '@/pages/routegen/ideas/index.page'
+import { inAcme } from './goals'
+import { ideasRPC } from './ideas-rpc'
+
+// Ideas for the tests of their page. Each test file mocks '@/api/rpc' and '@/analytics/pug' with ideas-rpc.ts and
+// goals-rpc.ts, since vi.mock only works from a test file.
+
+export const at = (day: string) => timestampFromDate(new Date(`${day}T12:00:00Z`))
+
+export const BACK = create(OutcomeSchema, { kind: { case: 'secondWeekReturn', value: {} } })
+export const reaching = (event: EventFilter | MessageInitShape<typeof EventFilterSchema>) =>
+  create(OutcomeSchema, { kind: { case: 'sameDayEvent', value: { event } } })
+
+// Without the type's name that a spread idea brings along, by which plain parts of it would stay as they are.
+type IdeaInit = Omit<Exclude<MessageInitShape<typeof IdeaSchema>, Idea>, '$typeName'> & { $typeName?: string }
+export const idea = ({ $typeName: _, ...init }: IdeaInit) =>
+  create(IdeaSchema, { createTime: at('2026-08-01'), outcome: BACK, ...init })
+
+export const comparison = (init: MessageInitShape<typeof ComparisonSchema>) => create(ComparisonSchema, init)
+
+// Among 1,000 people of whom 220 reached the outcome, unless it says otherwise.
+export const test = (verdict: Verdict, init: MessageInitShape<typeof IdeaTestSchema> = {}) =>
+  create(IdeaTestSchema, {
+    verdict,
+    testTime: at('2026-09-20'),
+    comparisonTime: at('2026-09-20'),
+    arrivalCount: 1000n,
+    reachedCount: 220n,
+    firstArrivalTime: at('2026-06-22'),
+    heldUp: verdict === Verdict.HOLDS_UP || verdict === Verdict.STOPPED_HOLDING_UP,
+    ...init,
+  })
+
+export const SHARES = {
+  didCount: 450n,
+  reachedShare: 0.34,
+  othersReachedShare: 0.27,
+  didReachedShare: 0.36,
+  restReachedShare: 0.19,
+}
+
+export const INVITED = idea({
+  id: 'i1',
+  event: { kind: 'friend_invited' },
+  test: test(Verdict.HOLDS_UP, { comparison: SHARES }),
+})
+export const EXPORTED = idea({
+  id: 'i2',
+  event: { kind: 'report_exported' },
+  test: test(Verdict.ONLY_KEEN, {
+    comparison: {
+      didCount: 600n,
+      reachedShare: 0.4,
+      othersReachedShare: 0.38,
+      didReachedShare: 0.42,
+      restReachedShare: 0.21,
+    },
+  }),
+})
+export const WAITING = idea({
+  id: 'i3',
+  event: { kind: 'theme_changed' },
+  test: test(Verdict.NEEDS_MORE_PEOPLE, { comparison: { didCount: 120n, neededCount: 400n } }),
+})
+export const UNTESTED = idea({ id: 'i4', event: { kind: 'tour_finished' } })
+
+export const ideasAnswer = (ideas: Idea[], init: MessageInitShape<typeof ListResponseSchema> = {}) =>
+  create(ListResponseSchema, { nightlyTestTime: at('2026-09-20'), ...init, ideas })
+
+export const haveIdeas = (...ideas: Idea[]) => ideasRPC.list.mockImplementation(async () => ideasAnswer(ideas))
+
+export const mount = async (store = inAcme()) => {
+  await act(async () =>
+    render(
+      <Provider store={store}>
+        <TooltipProvider>
+          <IdeasPage />
+        </TooltipProvider>
+      </Provider>,
+    ),
+  )
+  return store
+}

@@ -125,6 +125,16 @@ it('puts a label in the space beside a wide bar, not on it', () => {
   expect(labels[0].left).toBeCloseTo(width / 6 + 28 + 8)
 })
 
+it('puts a label right beside the bars of a day side by side', () => {
+  // Only the first day's reach the goal, and before them there is no room.
+  const days = daily([40, 40, 40, 40], [5, 5, 5, 5], [5, 5, 5, 5], [5, 5, 5, 5])
+  const { container, labels } = draw(BarChart, days, [{ value: 30, label: 'Plan' }])
+  const last = container.querySelectorAll('.series-bar')[3].querySelector('rect')
+  const apart = labels[0].left - Number(last?.getAttribute('x')) - Number(last?.getAttribute('width'))
+  expect(apart).toBeGreaterThanOrEqual(8)
+  expect(apart).toBeLessThan(9)
+})
+
 it('draws each goal on the row its value has on the axis', () => {
   const { container, lines } = draw(LineChart, daily([10], [10], [10]), [
     { value: 40, label: 'Plan' },

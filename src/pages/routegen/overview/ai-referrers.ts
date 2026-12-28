@@ -1,3 +1,5 @@
+// oxlint-disable lingui/no-unlocalized-strings -- values a visit is matched by
+
 // Ingest books AI products' visits to this channel (internal/attribution/channel.go). Its aiDomains and aiSources
 // are copied here, matched exactly, to catch visits from before the channel. Change both together.
 export const AI_CHANNEL = 'AI Assistants'

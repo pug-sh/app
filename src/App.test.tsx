@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { DescribeAuthorizationResponseSchema } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
@@ -12,6 +12,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetAuthConfigResponseSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { routes } from '@/pages/routes'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
   batchGet,
@@ -23,6 +24,7 @@ const {
   signOut,
   getAuthConfig,
   describeAuthorization,
+  getEventExplorer,
 } = vi.hoisted(() => ({
   batchGet: vi.fn(),
   orgsList: vi.fn(),
@@ -33,6 +35,7 @@ const {
   signOut: vi.fn(),
   getAuthConfig: vi.fn(() => new Promise(() => {})),
   describeAuthorization: vi.fn(),
+  getEventExplorer: vi.fn(() => new Promise(() => {})),
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -49,6 +52,8 @@ vi.mock('@/api/rpc', async () => {
     customersRPCAtom: atom({ getMe: vi.fn(() => new Promise(() => {})) }),
     // A signed-in App prefetches the overview schema at boot.
     insightsRPCAtom: atom({ getFilterSchema: vi.fn(() => new Promise(() => {})) }),
+    // And Live's events, when that is the page it opens on.
+    activityRPCAtom: atom({ getEventExplorer }),
     mcpGrantsRPCAtom: atom({ describeAuthorization }),
   }
 })
@@ -79,6 +84,7 @@ const {
   joinedOrgIdsAtom,
   lastOrgIdAtom,
   openJoinedOrgsAtom,
+  orgsAtom,
   lastProjectByOrgAtom,
   PREFETCH_DEADLINE_MS,
   projectsAtom,
@@ -645,6 +651,25 @@ describe('signing in to an org the sign-in joined', () => {
     await waitFor(() => expect(success).toHaveBeenCalledWith('You joined Acme.'))
   })
 
+  it.each([
+    [['org-acme', 'org-b'], 'You joined Acme and 1 more organization.'],
+    [['org-acme', 'org-b', 'org-c'], 'You joined Acme and 2 more organizations.'],
+    [['org-gone'], 'You joined a new organization.'],
+    [['org-gone', 'org-b'], 'You joined a new organization and 1 more organization.'],
+    [['org-gone', 'org-b', 'org-c'], 'You joined a new organization and 2 more organizations.'],
+  ])('says it joined %j', async (joined, message) => {
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => '')
+    const store = mount({ path: '/' })
+    await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
+
+    await act(async () => {
+      store.set(orgsAtom, [create(OrgSchema, { id: 'org-acme', displayName: 'Acme' })])
+      store.set(joinedOrgIdsAtom, joined)
+    })
+
+    expect(success).toHaveBeenCalledExactlyOnceWith(message)
+  })
+
   it("returns to the joined org's last project, not the one it left", async () => {
     const acme = create(OrgSchema, { id: 'org-acme', displayName: 'Acme' })
     const projectsOfAcme = [
@@ -1193,12 +1218,13 @@ describe('a restored session on the bare app URL', () => {
   })
 })
 
-const mountApp = (path: string, { signedIn = true } = {}) => {
+const mountApp = (path: string, { signedIn = true, lastProjectId = '' } = {}) => {
   const store = createStore()
   if (signedIn) {
     store.set(refreshTokenAtom, 'refresh-token')
     store.set(jwtAtom, jwtFor('cust-1'))
     store.set(lastOrgIdAtom, 'org-a')
+    if (lastProjectId) store.set(rememberLastProjectAtom, { orgId: 'org-a', projectId: lastProjectId })
   }
   const { hook, history, navigate } = memoryLocation({ path, record: true })
   render(
@@ -1210,6 +1236,14 @@ const mountApp = (path: string, { signedIn = true } = {}) => {
   )
   return { store, history, navigate }
 }
+
+// What lib/print-width.ts looks for: a page with a chart is scaled to the paper.
+it('marks its page as the part that prints', async () => {
+  orgsGet.mockResolvedValue({ org: orgA })
+  batchGet.mockResolvedValue({ projects })
+  mountApp('/p/p1/live')
+  expect((await screen.findByText('live page')).closest('main[data-fits-paper]')).not.toBeNull()
+})
 
 describe('a restored session while its workspace boots', () => {
   it("draws the menu and the page's heading", async () => {
@@ -1231,6 +1265,17 @@ describe('a restored session while its workspace boots', () => {
     expect(await screen.findByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
     fireEvent.pointerDown(screen.getByRole('link', { name: 'Members' }))
     await waitFor(() => expect(prefetch).toHaveBeenCalled())
+  })
+
+  it("asks for Live's events when it opens there, and doesn't wait for the workspace", async () => {
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    window.history.replaceState(null, '', '/p/p1/live')
+    onTestFinished(() => window.history.replaceState(null, '', '/'))
+    mountApp('/p/p1/live', { lastProjectId: 'p1' })
+
+    await waitFor(() => expect(getEventExplorer).toHaveBeenCalledTimes(1))
+    expect(getEventExplorer.mock.calls[0]).toEqual([expect.anything(), { headers: { 'x-project-id': 'p1' } }])
   })
 
   it('opens the page picked from the menu before there was a project', async () => {
@@ -1631,7 +1676,7 @@ describe('the demo', () => {
 
 describe("an MCP client's consent page", () => {
   const consentPage = '/oauth/authorize?client_id=https%3A%2F%2Fclient.example%2Fmeta&state=s'
-  const heading = 'client.example wants to read your data and edit dashboards in Pug'
+  const heading = 'client.example wants to use Pug as you'
 
   beforeEach(() => {
     orgsGet.mockResolvedValue({ org: orgA })
@@ -1672,4 +1717,15 @@ describe("an MCP client's consent page", () => {
     expect(await screen.findByRole('heading', { name: heading }, { timeout: 5000 })).toBeTruthy()
     expect(history).toEqual([consentPage])
   })
+})
+
+it('marks its own text when the workspace could not be loaded', async () => {
+  speakTestLanguage()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  orgsGet.mockRejectedValue(new Error('down'))
+  orgsList.mockRejectedValue(new Error('down'))
+  mountApp('/')
+  expect(await screen.findByText(wide('Unable to load workspace'))).toBeTruthy()
+  // The key opens the notifications.
+  await waitFor(() => expect(unmarkedTexts()).toEqual(['Pug', 'alt+T']))
 })

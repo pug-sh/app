@@ -12,6 +12,7 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { themeModeAtom } from '@/data/theme.atoms'
 import { formatClock, formatDateTime } from '@/lib/timestamp'
+import { speak } from '@/test/speak'
 
 const { getActivityFeed, getFilterSchema } = vi.hoisted(() => ({
   getActivityFeed: vi.fn(),
@@ -103,6 +104,13 @@ describe('profile feed days', () => {
     expect(draws(laterYesterdayAt)).toBeGreaterThan(0)
     expect(draws(olderAt)).toBeGreaterThan(0)
     expect(draws(todayAt)).toBe(today)
+  })
+
+  it('start with a capital in a language that writes weekdays without one', async () => {
+    speak('ru')
+    getActivityFeed.mockResolvedValueOnce(respond([event('o1', new Date(2026, 7, 15, 12, 0))]))
+    render(<UserActivity />)
+    expect(await screen.findByText('Суббота, 15 августа')).toBeTruthy()
   })
 
   it('keep their relative times on the clock', async () => {

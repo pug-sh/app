@@ -1,4 +1,6 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMemo } from 'react'
 import type { GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import HoverSwap from '@/components/hover-swap'
@@ -19,14 +21,15 @@ const Reported = ({ at }: { at: Timestamp | undefined }) => {
   const asOf = useMemo(() => validDate(tsToDate(at)), [at])
   const relative = useRelativeTime(asOf)
   if (!asOf) return null
+  const when = <HoverSwap primary={relative} secondary={formatDateTime(asOf)} />
   return (
     <p className="mt-2 text-xs text-muted-foreground">
-      Reported <HoverSwap primary={relative} secondary={formatDateTime(asOf)} />
+      <Trans>Reported {when}</Trans>
     </p>
   )
 }
 
-const LABEL = 'text-xs font-medium text-muted-foreground uppercase tracking-wider'
+const LABEL = cn('text-xs font-medium text-muted-foreground uppercase tracking-wider')
 
 const TierTable = ({ status }: { status: GetBillingStatusResponse }) => {
   const tiers = status.tierUsage
@@ -34,7 +37,9 @@ const TierTable = ({ status }: { status: GetBillingStatusResponse }) => {
   // a row can be dropped from what is drawn without anything having gone unreported.
   if (tiers.length === 0) {
     return (
-      <p className="text-xs text-muted-foreground">Nothing reported to the payment provider yet this billing period.</p>
+      <p className="text-xs text-muted-foreground">
+        <Trans>Nothing reported to the payment provider yet this billing period.</Trans>
+      </p>
     )
   }
 
@@ -49,10 +54,20 @@ const TierTable = ({ status }: { status: GetBillingStatusResponse }) => {
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="pb-2 text-left font-medium">Tier</th>
-            <th className="pb-2 text-left font-medium">Range</th>
-            <th className="pb-2 text-right font-medium">Events</th>
-            {amount !== undefined && <th className="pb-2 text-right font-medium">Amount</th>}
+            <th className="pb-2 text-left font-medium">
+              <Trans>Tier</Trans>
+            </th>
+            <th className="pb-2 text-left font-medium">
+              <Trans>Range</Trans>
+            </th>
+            <th className="pb-2 text-right font-medium">
+              <Trans>Events</Trans>
+            </th>
+            {amount !== undefined && (
+              <th className="pb-2 text-right font-medium">
+                <Trans>Amount</Trans>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -79,14 +94,18 @@ const TierTable = ({ status }: { status: GetBillingStatusResponse }) => {
           {amount !== undefined && fee !== undefined && (
             <tr>
               <td className="pt-2" />
-              <td className={cn('pt-2', LABEL)}>Fixed fee</td>
+              <td className={cn('pt-2', LABEL)}>
+                <Trans>Fixed fee</Trans>
+              </td>
               <td className="pt-2" />
               <td className="pt-2 text-right tabular-nums">{formatCents(fee)}</td>
             </tr>
           )}
           <tr>
             <td className="pt-2" />
-            <td className={cn('pt-2', LABEL)}>Total</td>
+            <td className={cn('pt-2', LABEL)}>
+              <Trans>Total</Trans>
+            </td>
             <td className="pt-2 text-right tabular-nums">{formatEvents(total)}</td>
             {amount !== undefined && <td className="pt-2 text-right tabular-nums">{formatCents(amount)}</td>}
           </tr>
@@ -98,14 +117,15 @@ const TierTable = ({ status }: { status: GetBillingStatusResponse }) => {
 }
 
 // Each tier's count carries the previous period's late days, so the total can exceed this period's own.
-const CARRY_NOTE = 'Includes any events from the previous period that were counted late.'
-
 const billedUsageNote = (end: Date | null, ended: boolean) => {
-  if (end && ended) {
-    return `Events past your free allowance in the billing period that ended ${formatLocalDate(end)}, as last reported to the payment provider, which has not started the next one yet. ${CARRY_NOTE}`
+  if (!end) {
+    return t`Events past your free allowance in this billing period, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late.`
   }
-  const period = end ? `the billing period ending ${formatLocalDate(end)}` : 'this billing period'
-  return `Events past your free allowance in ${period}, as last reported to the payment provider: a running count, not an invoice. ${CARRY_NOTE}`
+  const date = formatLocalDate(end)
+  if (ended) {
+    return t`Events past your free allowance in the billing period that ended ${date}, as last reported to the payment provider, which has not started the next one yet. Includes any events from the previous period that were counted late.`
+  }
+  return t`Events past your free allowance in the billing period ending ${date}, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late.`
 }
 
 // What the billing pass last stated to the provider's per-tier meters, priced by the server where it holds the
@@ -118,11 +138,11 @@ const BilledUsage = ({ status }: { status: GetBillingStatusResponse }) => {
   const amount = status.currentPeriodAmountCents
   return (
     <section>
-      <SectionHeader title="Billed usage" description={billedUsageNote(end, ended)} />
+      <SectionHeader title={t`Billed usage`} description={billedUsageNote(end, ended)} />
       {amount !== undefined && (
         <div className="mb-4 text-2xl tabular-nums">
-          {formatCents(amount)}
-          <span className="ml-2 text-sm text-muted-foreground">{ended ? 'before tax' : 'so far, before tax'}</span>
+          <span>{formatCents(amount)}</span>
+          <span className="ml-2 text-sm text-muted-foreground">{ended ? t`before tax` : t`so far, before tax`}</span>
         </div>
       )}
       <TierTable status={status} />

@@ -2,16 +2,18 @@ import { useAtomValue } from 'jotai'
 import { useEffect } from 'react'
 import { useLocation } from 'wouter'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 import { projectIdOf } from '@/lib/project-path'
 import { SECTION_LABELS, sectionOf } from './sections'
 
 // What index.html ships, and what a tab says outside a workspace.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
 const APP_TITLE = 'Pug'
 
 // Never the page itself: a profile's ID is often an end-user's email.
 const sectionLabel = (path: string) => {
   const page = sectionOf(path)
-  return page ? SECTION_LABELS[page.section] : undefined
+  return page ? i18n._(SECTION_LABELS[page.section]) : undefined
 }
 
 // `default` is what signup names both a new org and its first project, and every title already ends in Pug.

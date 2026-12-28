@@ -1,6 +1,7 @@
-export const splitValues = (input: string) =>
+// Chinese commas part only values with names, such as countries. Text of any kind, such as a page title, can hold them.
+export const splitValues = (input: string, named: boolean) =>
   input
-    .split(',')
+    .split(named ? /[,，、]/ : ',')
     .map(v => v.trim())
     .filter(Boolean)
 

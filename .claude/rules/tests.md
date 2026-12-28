@@ -18,6 +18,6 @@ Vitest, happy-dom and Testing Library, beside the code they cover. The suite cov
 - Mount a page that suspends on data inside `await act(async () => ...)`. RTL's `render` is a synchronous act, so the page's retry lands in a queue React drops and the page never renders. A plain `render` passes only until an earlier test in the file has loaded the page's code.
 - A second mount is not a reload. The theme atoms read storage when their module is imported, so a second `mount()` first renders the import's values. `reload` in `theme-applier.test.tsx` hands the first render what a real load would have read.
 - A chart needs a size. happy-dom reports its container as 0 by 0, so the chart draws nothing and every assertion passes. Stub `ParentSize` from the vendored `chart-parent-size.tsx`.
-- Nothing is ever on screen, since happy-dom's `IntersectionObserver` never reports. A test of the Overview's lower tiles calls `showEverything` (`src/test/on-screen.ts`). Without it, a check that something is absent passes because the whole tile is.
+- Nothing is ever on screen, since happy-dom's `IntersectionObserver` never reports. A test of a dashboard's tiles, or of the Overview's lower ones, calls `showEverything` (`src/test/on-screen.ts`). Without it, a check that something is absent passes because the whole tile is.
 - happy-dom applies `@media print` rules but has no print and no layout, so a print change is also checked in a browser (`shell.md`).
 - Tests without a `Provider` share the default store.

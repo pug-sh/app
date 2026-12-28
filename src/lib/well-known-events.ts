@@ -1,4 +1,6 @@
 import type { DescMessage, JsonObject } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { AdImpressionPropertiesSchema, AdSpendPropertiesSchema } from '@/api/genproto/common/events/v1/ad_events_pb'
 import {
   ApiKeyCreatedPropertiesSchema,
   ApiKeyRevokedPropertiesSchema,
@@ -148,6 +150,7 @@ import {
 } from '@/api/genproto/common/events/v1/workspace_events_pb'
 import { resolveKind } from '@/lib/event-aliases'
 import { formatSentMoney } from '@/lib/format'
+import { formatPercent } from '@/lib/intl'
 import { structGet, structToEntries } from '@/lib/struct'
 
 type Formatter = (props: JsonObject | undefined) => string | null
@@ -262,8 +265,8 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: ScrollPropertiesSchema,
     headlines: ['percent'],
     format: p => {
-      const v = structGet(p, 'percent')
-      return v ? `${v}%` : null
+      const percent = Number.parseFloat(structGet(p, 'percent') ?? '')
+      return Number.isNaN(percent) ? null : formatPercent(percent)
     },
   },
 
@@ -392,8 +395,10 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: SharePropertiesSchema,
     headlines: ['content_type', 'method'],
     format: p => {
+      const type = structGet(p, 'content_type')
       const method = structGet(p, 'method')
-      return [structGet(p, 'content_type'), method && `via ${method}`].filter(Boolean).join(' ') || null
+      if (!method) return type || null
+      return type ? t`${type} via ${method}` : t`via ${method}`
     },
   },
 
@@ -759,6 +764,18 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: WorkspaceSettingsUpdatedPropertiesSchema,
     headlines: ['setting'],
     format: fmtField('setting'),
+  },
+
+  // ads
+  ad_spend: {
+    schema: AdSpendPropertiesSchema,
+    headlines: ['campaign', 'amount', 'currency'],
+    format: fmtJoin(['campaign', fmtAmount]),
+  },
+  ad_impression: {
+    schema: AdImpressionPropertiesSchema,
+    headlines: ['format', 'amount', 'currency'],
+    format: fmtJoin(['format', fmtAmount]),
   },
 }
 

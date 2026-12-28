@@ -12,10 +12,13 @@ import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { AnnotationsService } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { BillingService } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { DashboardsService } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { IdeasService } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { MCPGrantsService } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { OrgsService } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { FindingsService } from '@/api/genproto/shared/findings/v1/findings_pb'
+import { GoalsService } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 
@@ -411,14 +414,20 @@ describe('the request check', () => {
       OrgsService.method.verifyDomain,
       OrgsService.method.inviteMember,
       OrgsService.method.resendInvite,
+      IdeasService.method.create,
     ]
     const others = [
       auth.refreshSession,
       auth.signOut,
       auth.demoSignIn,
       auth.discoverSignIn,
+      FindingsService.method.explain,
       MCPGrantsService.method.describeAuthorization,
+      AnnotationsService.method.compare,
       ProjectsService.method.batchGet,
+      GoalsService.method.preview,
+      GoalsService.method.suggest,
+      IdeasService.method.test,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
 

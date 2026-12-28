@@ -78,6 +78,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('leads to every note, for a reader too', async () => {
+  await renderPage(OrgRole.VIEWER, NOTES, PAGE)
+  const menu = await open()
+  expect(menu.getByRole('link', { name: 'See all notes' }).getAttribute('href')).toBe('/p/p1/notes')
+})
+
 describe('notes turned off', () => {
   it('off drops the rail', async () => {
     const { container } = await renderPage(OrgRole.MEMBER, NOTES, PAGE)
@@ -285,7 +291,8 @@ describe('notes that fail to load', () => {
     fireEvent.click(again)
 
     await waitFor(() => expect(again.isConnected).toBe(false))
-    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notes' }))
+    // An effect moves it, which can be a moment after the button has gone.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notes' })))
   })
 
   it('are nothing to tell of while they are off', async () => {

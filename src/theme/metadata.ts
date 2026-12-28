@@ -1,5 +1,7 @@
-// What a theme file says about itself beyond its colours. A created date is a plain calendar day, with
-// no time zone, so it's read from its numbers and never through Date, which would add one.
+import { dateFormat } from '../lib/intl'
+
+// What a theme file says about itself beyond its colours. A created date is a plain calendar day, with no time zone, so
+// it's read and shown as UTC's: in the browser's zone it could be the day before.
 
 /** YYYY-MM-DD as a regex source, for the JSON Schema. Whether the day exists is isCalendarDay's job. */
 export const CALENDAR_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
@@ -17,10 +19,6 @@ export const isCalendarDay = (text: string) => {
   return day <= days
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** A created day as month and year, "Oct 2026", from its own numbers. */
-export const formatCreated = (day: string) => {
-  const [year, month] = day.split('-').map(Number)
-  return `${MONTHS[month - 1]} ${year}`
-}
+/** A created day as month and year, "Oct 2026". */
+export const formatCreated = (day: string) =>
+  dateFormat({ month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(day))

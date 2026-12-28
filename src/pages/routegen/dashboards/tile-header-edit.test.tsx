@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { type DashboardTile, DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { COMPOSING } from '@/test/composing'
 import { InlineEditableText } from './editor-shared'
 import { TileHeaderEdit } from './tile-header-edit'
 
@@ -40,6 +41,19 @@ describe('the edit-mode tile header', () => {
     expect(titleField()).toBeNull()
     expect(screen.getByText('Updated 3h ago')).toBeTruthy()
   })
+})
+
+// An input method takes the Enter that picks a word.
+it.each(COMPOSING)('goes on with the title after the Enter pressed while %s', (_, composing) => {
+  render(<InlineEditableText value="予約" onChange={() => {}} placeholder="Name" />)
+  const field = titleField() as HTMLElement
+  act(() => field.focus())
+
+  fireEvent.keyDown(field, { key: 'Enter', ...composing })
+  expect(document.activeElement).toBe(field)
+
+  fireEvent.keyDown(field, { key: 'Enter' })
+  expect(document.activeElement).not.toBe(field)
 })
 
 it('shows what another tab puts back after replacing what was typed here', () => {

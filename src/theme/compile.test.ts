@@ -53,6 +53,8 @@ it('gives a theme another revision when only its fonts change', () => {
     text: 'figtree',
     title: 'figtree',
     titleWeight: 400,
+    nav: 'figtree',
+    navWeight: 400,
     code: 'geist-mono',
   })
   expect(inFonts({ text: 'figtree' }).revision).not.toBe(inFonts().revision)
@@ -60,11 +62,11 @@ it('gives a theme another revision when only its fonts change', () => {
 })
 
 // As with a thin line: light lettering is a matter of looks, and whoever picks high contrast needs to read it.
-it('sets no title lighter than Pug’s in high contrast', () => {
-  const weightAt = (titleWeight: number, access: AccessMode) => {
-    const file = parseThemeObject({ ...clay, fonts: { titleWeight } })
+it.each(['titleWeight', 'navWeight'] as const)('sets no %s lighter than Pug’s in high contrast', key => {
+  const weightAt = (weight: number, access: AccessMode) => {
+    const file = parseThemeObject({ ...clay, fonts: { [key]: weight } })
     if (!file.ok) throw new Error(JSON.stringify(file.issues))
-    return compileVariant({ ...input, family: file.family, access }).fonts.titleWeight
+    return compileVariant({ ...input, family: file.family, access }).fonts[key]
   }
   for (const vision of ['standard', 'colourblind'] as const) {
     expect(weightAt(300, { contrast: 'high', vision })).toBe(400)

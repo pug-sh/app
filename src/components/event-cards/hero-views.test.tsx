@@ -84,9 +84,9 @@ describe('Hero: app lifecycle', () => {
 
 describe('Hero: the app an event came from', () => {
   it("sets the package where a page's address goes, breaking after its dots", () => {
-    const drawn = draw({ type: 'app', name: 'Debrify', id: 'com.debrify.android.tv', device: 'tv' })
+    const drawn = draw({ type: 'app', name: 'Acme', id: 'com.example.android.tv', device: 'tv' })
     expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
-    expect(drawn.textContent).toBe('Debrifycom.debrify.android.tvTV')
+    expect(drawn.textContent).toBe('Acmecom.example.android.tvTV')
   })
 })
 
@@ -137,6 +137,24 @@ describe('Hero: blocks and recordings', () => {
     const drawn = draw({ type: 'recording' })
     expect(drawn.textContent).toBe('RecordingStarted')
     expect(drawn.querySelector('.bg-negative')).not.toBeNull()
+  })
+})
+
+describe('Hero: ads', () => {
+  it('says what a campaign cost, then how often its ads were shown and clicked', () => {
+    const drawn = draw({ type: 'ad-spend', cost: '$20.00', campaign: 'spring', shown: 12400, clicks: 310 })
+    expect(drawn.querySelector('.lucide-megaphone')).not.toBeNull()
+    expect(drawn.textContent).toBe('$20.00spring12,400 shown · 310 clicks')
+  })
+
+  it('leaves out how often where the event has neither', () => {
+    expect(draw({ type: 'ad-spend', cost: '$20.00' }).textContent).toBe('$20.00')
+  })
+
+  it('draws an ad on its device, beside what it earned', () => {
+    const drawn = draw({ type: 'ad', device: 'phone', earned: '$0.0042', format: 'rewarded', placement: 'level_end' })
+    expect(drawn.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 26 44')
+    expect(drawn.textContent).toBe('$0.0042rewardedlevel_end')
   })
 })
 

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { BUILTIN_IDS, BUILTINS, type BuiltinId } from './builtin'
 import { compileOnce, hashString } from './compile'
 import { error, type Issue, parseThemeText, readableName, type ThemeFamily } from './format'
@@ -81,7 +82,7 @@ export const checkThemeText = (text: string, modes = ACCESS_MODES): TextCheck =>
   } catch (err) {
     // An engine bug, as in textEntry: the file reads as unusable instead of throwing.
     console.error('theme library: could not compile', err)
-    return { ok: false, issues: [error('V13', '', 'This theme couldn’t be compiled')] }
+    return { ok: false, issues: [error('V13', '', t`This theme couldn’t be compiled`)] }
   }
 }
 
@@ -89,7 +90,7 @@ export const checkThemeText = (text: string, modes = ACCESS_MODES): TextCheck =>
 const unusable = (id: InstalledId | RemoteId, text: string, issues: Issue[]): LibraryEntry => ({
   id,
   builtin: false,
-  name: readableName(text) ?? 'Unreadable theme',
+  name: readableName(text) ?? t`Unreadable theme`,
   family: null,
   issues,
 })
@@ -120,7 +121,7 @@ const readEntry = (id: InstalledId | RemoteId, text: string): LibraryEntry => {
     // take the app down with it, since App reads the library while rendering. It stays listed,
     // unselectable, and its mode falls back to Pug.
     console.error('theme library: could not compile', id, err)
-    return unusable(id, text, [error('V13', '', 'This theme couldn’t be compiled')])
+    return unusable(id, text, [error('V13', '', t`This theme couldn’t be compiled`)])
   }
 }
 
@@ -168,6 +169,7 @@ export const chooseActive = (input: {
   const { polarity, library } = input
   const usable = (id: string) => library.find((e): e is UsableEntry => e.id === id && e.family !== null)
   const pug = usable('pug')
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!pug) throw new Error('theme library: Pug is missing')
   const active = ({ id, builtin, family }: UsableEntry, access: AccessMode) => ({
     id,

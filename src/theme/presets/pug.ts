@@ -43,6 +43,7 @@ const OUTCOMES = { failure: '#d55e00', success: '#0072b2' }
 
 export const pug = {
   version: 1,
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
   name: 'Pug',
   contrast: 'standard',
   variants: {

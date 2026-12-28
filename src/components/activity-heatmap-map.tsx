@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import type { FeatureCollection, Geometry } from 'geojson'
 import type { ExpressionSpecification, MapLayerMouseEvent, StyleSpecification } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -10,14 +11,14 @@ import type { CountryActivity } from './activity-map-view'
 
 type Props = {
   countries: readonly CountryActivity[]
-  // When set, clicking a country that has data invokes this with its alpha-2 ISO (e.g. "IN").
-  onCountrySelect?: (alpha2: string) => void
+  // When set, clicking a country that has data invokes this with its alpha-2 ISO (e.g. "IN") and where in the window.
+  onCountrySelect?: (alpha2: string, at: { x: number; y: number }) => void
   // Alpha-2 ISO codes to highlight as selected (a bold accent outline). Empty/undefined = none.
   selected?: readonly string[]
   formatCount?: (count: number) => string
 }
 
-const eventCount = (count: number) => `${count.toLocaleString('en-US')} events`
+const eventCount = (count: number) => plural(count, { one: '# event', other: '# events' })
 
 const FILL_LAYER = 'countries-fill'
 const LINE_LAYER = 'countries-line'
@@ -52,7 +53,7 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
   const [tooltip, setTooltip] = useState<{ name: string; count: number; x: number; y: number } | null>(null)
 
   // Keep interaction enabled (so layer hover events fire for the tooltip) but disable every
-  // navigation handler — the choropleth is a static, non-pannable map like the old SVG.
+  // navigation handler: the choropleth is a static, non-pannable map like the old SVG.
   const { containerRef, mapRef, ready, unavailable } = useMaplibreMap({
     style: EMPTY_STYLE,
     bounds: COUNTRIES_VIEW_BOUNDS,
@@ -144,10 +145,11 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
       setTooltip(null)
       map.getCanvas().style.cursor = ''
     }
-    // Cross-filter on click — data countries only, so clicking blank ocean/no-data land is a no-op.
+    // Data countries only, so clicking blank ocean/no-data land is a no-op.
     const onClick = (e: MapLayerMouseEvent) => {
       const alpha2 = e.features?.[0]?.properties?.alpha2 as string | undefined
-      if (alpha2 && countsRef.current.has(alpha2)) onSelectRef.current?.(alpha2)
+      const { clientX: x, clientY: y } = e.originalEvent
+      if (alpha2 && countsRef.current.has(alpha2)) onSelectRef.current?.(alpha2, { x, y })
     }
     map.on('mousemove', FILL_LAYER, onMove)
     map.on('mouseleave', FILL_LAYER, onLeave)
@@ -160,7 +162,7 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
     }
   }, [ready, mapRef, worldCountries])
 
-  // Data + selection feature state — repaint on any counts/selection change. removeFeatureState clears
+  // Data + selection feature state: repaint on any counts/selection change. removeFeatureState clears
   // everything (including `selected`), so both are re-applied together in one pass.
   useEffect(() => {
     const map = mapRef.current
@@ -187,7 +189,7 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
     }
   }, [counts, selectedSet, ready, mapRef, worldCountries])
 
-  // Theme swap — re-resolve token colors into the paint properties (opacities are data-driven).
+  // Theme swap: re-resolve token colors into the paint properties (opacities are data-driven).
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready || !map.getLayer(FILL_LAYER)) return

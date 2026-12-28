@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useMemo } from 'react'
@@ -9,6 +10,7 @@ import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import PendingFigure from '@/components/pending-figure'
 import { themeStyleAtom } from '@/data/theme.atoms'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
@@ -65,7 +67,7 @@ const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResol
 }
 
 // A figure's width in em, at most. The glyph table is in 12px, and tabular-nums sets every digit as wide as the widest.
-const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
+export const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
 
 // Exported so the traffic stat tiles show the identical increasing/decreasing badge: one
 // source of truth for the delta visual across both overview modes.
@@ -73,7 +75,7 @@ export const formatDelta = (current: number, prior: number): { pct: number; labe
   if (!Number.isFinite(prior) || prior === 0) return null
   if (!Number.isFinite(current)) return null
   const pct = ((current - prior) / Math.abs(prior)) * 100
-  return { pct, label: `${Math.abs(pct).toFixed(1)}%` }
+  return { pct, label: formatPercent(Math.abs(pct), 1) }
 }
 
 export const DeltaBadge = ({
@@ -112,7 +114,9 @@ export const DeltaBadge = ({
 
 export const KpiAwaitingEvent = () => (
   <div className="flex h-full min-h-0 flex-col">
-    <p className="text-muted-foreground text-sm">Pick an event to start</p>
+    <p className="text-muted-foreground text-sm">
+      <Trans>Pick an event to start</Trans>
+    </p>
     <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-3 min-h-0 w-full flex-1 text-faint">
       <path
         d="M0 18 C 12 17, 18 9, 30 11 S 48 19, 60 13 S 82 5, 100 7"

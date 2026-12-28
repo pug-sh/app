@@ -14,6 +14,7 @@ export const BUILTIN_IDS = Object.keys(FILES) as BuiltinId[]
 export const BUILTINS = Object.fromEntries(
   Object.entries(FILES).map(([id, file]) => {
     const parsed = parseThemeObject(file)
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     if (!parsed.ok) throw new Error(`built-in theme ${id} does not parse: ${JSON.stringify(parsed.issues)}`)
     return [id, parsed.family]
   }),

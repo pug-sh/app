@@ -1,13 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import { ListResponseSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, ListResponseSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { categoryColor } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
   burstNote,
@@ -26,6 +27,7 @@ import {
   may,
   NAMES,
   openNotes,
+  pageNote,
   personNote,
   plotBox,
   plotOf,
@@ -42,10 +44,14 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { siteReleaseNote } from '@/test/pug-notes'
+import { sentence } from '@/test/sentence'
+import { speak } from '@/test/speak'
 import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { axisLabelWidth } from './helpers'
 import { LineChart } from './line-chart'
 import { MARKER_SIZE, markerEnd } from './rail-layout'
 import type { ChartPoint } from './types'
@@ -274,6 +280,9 @@ describe('the rail', () => {
     pointAt(stack)
 
     expect(fanned()).toHaveLength(3)
+    // They are drawn outside the page, out of reach of its marker.
+    expect(fanned()[0].closest('main')).toBeNull()
+    expect(fanned()[0].closest('[data-pug-no-capture]')).not.toBeNull()
   })
 
   describe('on a chart too dense for them', () => {
@@ -465,6 +474,17 @@ describe('a range in the rail', () => {
       expect(continues).toBeUndefined()
     })
 
+    // They went out, and didn't start.
+    it("says from when a site's new versions are", async () => {
+      const endTime = timestampFromDate(new Date('2026-05-02T00:00:00Z'))
+      const note = siteReleaseNote('app.example.com', 7, { start: '2026-04-20T09:00:00Z', endTime })
+      await renderChart(OrgRole.VIEWER, [note])
+      await marker(/^7 new versions/)
+
+      expect(screen.getByText(/^from Apr 20(, 2026)?$/)).toBeTruthy()
+      expect(tabs()).toEqual([undefined, undefined])
+    })
+
     it("says that it continues, at the plot's right edge", async () => {
       const { container } = await renderChart(OrgRole.VIEWER, [
         rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
@@ -504,6 +524,41 @@ describe('a range in the rail', () => {
 
       expect(barsDrawn()).toHaveLength(2)
       expect(tabs()).toEqual([undefined, undefined])
+    })
+
+    it('says both over the line of its frame, which runs along the middle of the markers', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+        rangeNote('Trial', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
+      ])
+      const middle = centerOf(await marker(/^Sale/)).y
+
+      for (const word of [screen.getByText(/^started/), screen.getByText('continues')]) {
+        expect(cornerOf(word).y + px(word.style.height)).toBeLessThan(middle)
+      }
+    })
+
+    it.each([
+      ['before it on a line chart', lineChart(RISING), may(1, 4), true],
+      ['before it among many bars', barChart(daily(...Array.from({ length: 31 }, () => [1])), false), may(1, 32), true],
+      ['after it on a wide last bar', barChart(RISING, false), may(1, 4), false],
+    ])('says that it continues clear of the "+" that rests there: %s', async (_name, chart, range, before) => {
+      const { container } = await renderChart(
+        OrgRole.MEMBER,
+        [rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-06-09T00:00:00Z')],
+        chart,
+        range,
+      )
+      const plus = cornerOf(await marker(/^Add a note/)).x
+
+      const { left, width } = plotBox(container)
+      const word = screen.getByText('continues')
+      const end = left + width - (px(word.style.right) || 0)
+      if (before) expect(end).toBeCloseTo(plus)
+      else {
+        expect(end).toBeCloseTo(left + width)
+        expect(end - axisLabelWidth('continues')).toBeGreaterThan(plus + MARKER_SIZE)
+      }
     })
 
     // The word would run into the next chip, whose card says the same.
@@ -712,6 +767,15 @@ describe('a range in the rail', () => {
       expect((await marker(/: all of this window$/)).classList.contains('border-dashed')).toBe(dashed)
     })
 
+    it('keeps a page translator off the name of a site that has a new version', async () => {
+      const endTime = timestampFromDate(new Date('2026-05-20T00:00:00Z'))
+      const note = siteReleaseNote('app.example.com', 7, { start: '2026-04-20T09:00:00Z', endTime })
+      await renderChart(OrgRole.VIEWER, [note])
+
+      const pill = await marker(/^7 new versions of app\.example\.com: all of this window$/)
+      expect(pill.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
+    })
+
     // Beside the words, nothing of it would be left to read there.
     it('has only its title on a narrow plot', async () => {
       size.width = 240
@@ -800,6 +864,90 @@ describe('a range in the rail', () => {
       expect.stringMatching(/^Add a note, May\s2/),
       expect.stringMatching(/^Add a note, May\s1/),
       expect.stringMatching(/^Sale, Apr 20/),
+    ])
+  })
+})
+
+describe("a marker's rim, and its line down the plot", () => {
+  const CAMPAIGN = categoryColor(Category.CAMPAIGN)
+  const campaign = (text: string, start: string, end?: string) => {
+    const fields = { category: Category.CAMPAIGN }
+    return end ? rangeNote(text, start, end, fields) : personNote(text, start, fields)
+  }
+  const SALE = campaign('Sale', '2026-05-01T12:00:00Z', '2026-05-02T18:00:00Z')
+  const CUT = campaign('Sale', '2026-04-20T00:00:00Z', '2026-05-02T18:00:00Z')
+  const LAUNCH = campaign('Launch', '2026-05-01T12:00:00Z')
+  const outage = (start: string) => rangeNote('Outage', start, '2026-05-03T00:00:00Z', { category: Category.INCIDENT })
+
+  const drawn = async () =>
+    (await findChips()).map(chip => {
+      const drawing = markerOf(chip)
+      const solid = drawing.getAttribute('class')?.includes('stroke-dasharray:none') ? 'solid' : 'dashed'
+      return [
+        drawing.style.getPropertyValue('--chart-marker-border'),
+        drawing.querySelector('line') ? solid : 'no line',
+      ]
+    })
+
+  it.each<[string, Annotation[], string[][], ReactElement?]>([
+    ['a moment', [LAUNCH], [['', 'dashed']]],
+    [
+      'a range shorter than a bucket',
+      [campaign('Sale', '2026-05-01T12:00:00Z', '2026-05-01T18:00:00Z')],
+      [['', 'dashed']],
+    ],
+    ['a range, whose frame has its side there', [SALE], [[CAMPAIGN, 'no line']]],
+    ['a range cut by the window', [CUT], [[CAMPAIGN, 'no line']]],
+    ['a range on a bar chart', [SALE], [[CAMPAIGN, 'no line']], barChart(RISING, false)],
+    // On a line chart the last day starts at the plot's right edge.
+    [
+      'a range with no room for a frame',
+      [campaign('Sale', '2026-05-03T06:00:00Z', '2026-05-09T00:00:00Z')],
+      [[CAMPAIGN, 'solid']],
+    ],
+    [
+      'ranges that overlap, which have no frames',
+      [SALE, outage('2026-05-02T00:00:00Z')],
+      [
+        [CAMPAIGN, 'solid'],
+        [categoryColor(Category.INCIDENT), 'solid'],
+      ],
+    ],
+    [
+      'two ranges of a category',
+      [SALE, campaign('Trial', '2026-05-01T12:10:00Z', '2026-05-03T00:00:00Z')],
+      [[CAMPAIGN, 'solid']],
+    ],
+    ['two ranges of two', [SALE, outage('2026-05-01T12:10:00Z')], [['', 'solid']]],
+    ['a moment where a frame has its side', [LAUNCH, SALE], [['', 'no line']]],
+    ['a moment before a frame', [campaign('Launch', '2026-05-01T11:00:00Z'), SALE], [['', 'dashed']]],
+    ['a moment where the window cuts a frame', [campaign('Launch', '2026-05-01T00:00:00Z'), CUT], [['', 'dashed']]],
+    // Its marker is over the middle of a bar, and the frame's side at the bar's edge.
+    ['a moment and a range on a bar chart', [LAUNCH, SALE], [['', 'dashed']], barChart(RISING, false)],
+  ])('are right for %s', async (_name, notes, expected, chart) => {
+    await renderChart(OrgRole.VIEWER, notes, chart)
+
+    expect(await drawn()).toEqual(expected)
+  })
+
+  // The one frame there starts at the second range, a day after the marker's place.
+  it('keep the line of a first range that has no frame when the next one has', async () => {
+    await renderChart(
+      OrgRole.VIEWER,
+      [
+        campaign('Sale', '2026-05-02T00:00:00Z', '2026-05-06T00:00:00Z'),
+        campaign('Flash sale', '2026-05-05T00:00:00Z', '2026-05-06T00:00:00Z'),
+        campaign('Trial', '2026-05-06T00:00:00Z', '2026-05-20T00:00:00Z'),
+      ],
+      lineChart(daily(...Array.from({ length: 31 }, () => [1]))),
+      may(1, 32),
+    )
+    await marker(/^2 notes/)
+
+    expect(document.querySelectorAll('[data-note-band]')).toHaveLength(1)
+    expect(await drawn()).toEqual([
+      [CAMPAIGN, 'solid'],
+      [CAMPAIGN, 'solid'],
     ])
   })
 })
@@ -1077,16 +1225,46 @@ describe("a bucket's notes", () => {
     const { container } = await renderChart(OrgRole.VIEWER, [
       ...TWO,
       personNote('Old', '2026-05-02T12:00:00Z', { authorDisplayName: '' }),
+      personNote('Asked for', '2026-05-02T11:30:00Z', { clientHost: 'assistant.example' }),
     ])
-    await marker(/^3 notes/)
+    await marker(/^4 notes/)
 
     hover(container, 2)
 
-    // The sentence comes last: the box cuts what doesn't fit.
-    const box = (await screen.findByText(/^10:00 . 30 minutes . pug$/)).closest('.z-50')
-    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugAll from one setup .* at most 3 in/)
-    expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
-    expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
+    // The rows come last: the box cuts what doesn't fit.
+    const box = (await screen.findByText(sentence(/^10:00 . 30 minutes . pug$/))).closest('.z-50')
+    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugUsual: at most 3 in half an hour/)
+    expect(screen.getByText(sentence(/^11:00 . Ada$/))).toBeTruthy()
+    expect(screen.getByText(sentence(/^12:00 . Former member$/))).toBeTruthy()
+    expect(screen.getByText(sentence(/^11:30 . Ada via assistant\.example$/))).toBeTruthy()
+  })
+
+  // The box cuts by counting lines, and the browser counts none in a grid.
+  it("have pug's rows there as lines of text, and nothing in them as Markdown", async () => {
+    const page = pageNote('New page drew 24 visitors.', '2026-05-02T00:00:00Z', '/**a**/[b](https://x.dev)')
+    const { container } = await renderChart(OrgRole.VIEWER, [page])
+    await marker(/^New page/)
+
+    hover(container, 2)
+
+    const row = (await screen.findByText(/^Visitors:/)).closest('p')
+    expect(row?.textContent).toBe('Visitors: 24')
+    const box = row?.closest('[style*="--lines"]')
+    expect(box?.textContent).toMatch(/^New page \/\*\*a\*\*\/\[b\]\(https:\/\/x\.dev\)/)
+    expect(box?.querySelector('dl, strong, a')).toBeNull()
+  })
+
+  it('keep a page translator off the name of a site that has a new version', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      siteReleaseNote('app.example.com', 1, { start: '2026-05-02T10:00:00Z' }),
+    ])
+    await marker(/^New version of app\.example\.com/)
+
+    hover(container, 2)
+
+    const box = (await screen.findByText(sentence(/^10:00 . pug$/))).closest('[style*="--lines"]')
+    expect(box?.textContent).toMatch(/^New version of app\.example\.com/)
+    expect(box?.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
   })
 
   it('have their emoji there too', async () => {
@@ -1129,7 +1307,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText(line)).toBeTruthy()
+    expect(await screen.findByText(sentence(line))).toBeTruthy()
   })
 
   // CI runs in UTC, so a chart in UTC can't tell the project's zone from the browser's.
@@ -1150,7 +1328,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText(/^23:30 . Ada$/)).toBeTruthy()
+    expect(await screen.findByText(sentence(/^23:30 . Ada$/))).toBeTruthy()
   })
 
   describe('name the ranges that are on', () => {
@@ -1175,6 +1353,28 @@ describe("a bucket's notes", () => {
       hover(container, 3)
       await screen.findByText('Sun, May 3')
       expect(during()?.textContent).toBe('During: Winter sale')
+    })
+
+    it('with the punctuation of Chinese, which brings its own space', async () => {
+      speak('zh')
+      const ranges = ['冬季促销', '新结账'].map(text => rangeNote(text, ...DAY_LONG))
+      const { container } = await renderChart(OrgRole.VIEWER, ranges)
+      await findChips()
+
+      hover(container, 2)
+      expect((await screen.findByText(/^期间：/)).closest('p')?.textContent).toBe('期间：冬季促销、新结账')
+    })
+
+    it('with a page translator kept off the name of a site that has a new version', async () => {
+      const [start, end] = DAY_LONG
+      const note = siteReleaseNote('app.example.com', 7, { start, endTime: timestampFromDate(new Date(end)) })
+      const { container } = await renderChart(OrgRole.VIEWER, [note])
+      await findChips()
+
+      hover(container, 2)
+      await screen.findByText('Sat, May 2')
+      expect(during()?.textContent).toBe('During: 7 new versions of app.example.com')
+      expect(during()?.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
     })
 
     it.each([

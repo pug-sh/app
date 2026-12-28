@@ -1,42 +1,40 @@
+import { formatCount, formatShort, numberFormat } from './intl'
+
 export const isMobileOS = (os: string | undefined) => {
   if (!os) return false
   const lower = os.toLowerCase()
   return lower.includes('android') || lower.includes('ios')
 }
 
-const plainNumber = new Intl.NumberFormat()
-
-// Rounding can fill the unit it was picked for (999.96K is 1M), so the unit is picked again after it. Null below the
-// smallest unit.
-export const shortenBy = (v: number, units: readonly (readonly [size: number, suffix: string])[]) => {
-  const abs = Math.abs(v)
-  const first = units.find(([size]) => abs >= size)
-  if (!first) return null
-  const step = first[0] / 10
-  const rounded = Math.round(abs / step) * step
-  const [size, suffix] = units.find(([size]) => rounded >= size) ?? first
-  return `${v < 0 ? '-' : ''}${(rounded / size).toFixed(1).replace(/\.0$/, '')}${suffix}`
-}
-
-const COMPACT_UNITS = [
-  [1e9, 'B'],
-  [1e6, 'M'],
-  [1e3, 'K'],
-] as const
-
 export const compactNumber = (n: number | bigint) => {
   const v = Number(n)
-  return shortenBy(v, COMPACT_UNITS) ?? plainNumber.format(v)
+  return Math.abs(v) < 1000 ? formatCount(v) : formatShort(v)
 }
 
-// Money in its currency's own sign (`$49.99`, `€74.00`), read in en-US as the dashboard's other figures are. A
-// currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
+/** The number that chooses the plural beside a printed count: one shortened to `1.2K` is read as 1,200. */
+export const countRead = (count: number, printed: string) => {
+  if (printed === formatCount(count)) return count
+  // Portuguese and Spanish have a form for whole millions, and `1,2 mi` takes it too.
+  const unit = count < 1_000_000 ? 100 : 1_000_000
+  return Math.round(count / unit) * unit
+}
+
+/** Whether an amount keeps less than two figures at this many decimals: 0.0042 would read 0.00. */
+export const losesFigures = (amount: number, digits: number) => {
+  const figures = Math.abs(Number(amount.toPrecision(2)))
+  return figures > 0 && figures < 10 ** (1 - digits)
+}
+
+// Money in its currency's own sign (`$49.99`, `€74.00`), or two figures of it where that says less: showing an ad earns
+// `$0.0042`. A currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
 export const formatMoney = (amount: number, currency: string | undefined) => {
-  if (!currency) return amount.toLocaleString('en-US')
+  if (!currency) return formatCount(amount)
+  const unit = { style: 'currency', currency } as const
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
+    const digits = numberFormat(unit).resolvedOptions().maximumFractionDigits ?? 2
+    return numberFormat(losesFigures(amount, digits) ? { ...unit, maximumSignificantDigits: 2 } : unit).format(amount)
   } catch {
-    return `${amount.toLocaleString('en-US')} ${currency}`
+    return `${formatCount(amount)} ${currency}`
   }
 }
 

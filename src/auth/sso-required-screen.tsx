@@ -1,17 +1,19 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ShieldCheck } from 'lucide-react'
-import { type Ref, useEffect, useState } from 'react'
+import { type ReactNode, type Ref, useEffect, useState } from 'react'
 import { AuthProviderType, type SSORequired } from '@/api/genproto/public/auth/v1/auth_pb'
+import { formatChoice } from '@/lib/intl'
 import { AuthStatus } from './auth-status'
 import { isGoogleProvider, providerKey } from './oidc'
 import { OIDCSignInButton } from './oidc-sign-in-button'
 
-const orList = new Intl.ListFormat('en', { type: 'disjunction' })
-
 // For a sign-in that went through a provider but didn't prove the domain, e.g. a personal Google
 // account using a work address.
 export const wrongAccountHint = (detail: SSORequired) => {
-  if (detail.providers.some(isGoogleProvider)) return `Use your ${detail.domain} Google Workspace account.`
-  return `Use your ${detail.domain} account.`
+  const domain = <span translate="no">{detail.domain}</span>
+  if (detail.providers.some(isGoogleProvider)) return <Trans>Use your {domain} Google Workspace account.</Trans>
+  return <Trans>Use your {domain} account.</Trans>
 }
 
 export const SSORequiredScreen = ({
@@ -23,7 +25,7 @@ export const SSORequiredScreen = ({
   onUseDifferentEmail,
 }: {
   detail: SSORequired
-  description?: string
+  description?: ReactNode
   email?: string
   inviteToken?: string
   titleRef?: Ref<HTMLHeadingElement>
@@ -42,15 +44,24 @@ export const SSORequiredScreen = ({
   }, [])
 
   const providers = detail.providers.filter(provider => provider.type === AuthProviderType.OIDC)
-  const names = providers.map(provider => provider.displayName)
+  const domain = <span translate="no">{detail.domain}</span>
+  let title = <Trans>{domain} accounts sign in with SSO</Trans>
+  if (providers.length > 0) {
+    const names = <span translate="no">{formatChoice(providers.map(provider => provider.displayName))}</span>
+    title = (
+      <Trans>
+        {domain} accounts sign in with {names}
+      </Trans>
+    )
+  }
   // Names the customer's domain and connection, and this screen is outside <main>'s capture marker.
   return (
     <div data-pug-no-capture>
       <AuthStatus
         icon={ShieldCheck}
-        title={`${detail.domain} accounts sign in with ${names.length > 0 ? orList.format(names) : 'SSO'}`}
+        title={title}
         titleRef={titleRef}
-        description={names.length > 0 ? description : 'Ask your administrator how to sign in.'}
+        description={providers.length > 0 ? description : t`Ask your administrator how to sign in.`}
       >
         <div className="mt-6 space-y-2">
           {providers.map(provider => (
@@ -77,7 +88,7 @@ export const SSORequiredScreen = ({
           className="mt-6 text-sm font-medium text-link underline-offset-4 hover:underline"
           onClick={onUseDifferentEmail}
         >
-          Use a different email
+          <Trans>Use a different email</Trans>
         </button>
       </AuthStatus>
     </div>

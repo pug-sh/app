@@ -1,10 +1,11 @@
+/* oxlint-disable lingui/no-unlocalized-strings, pug/format-in-one-place -- an AI chat reads it, in English */
 import type { JsonObject, JsonValue } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { type CardHero, isAddress } from '@/components/event-cards/heroes'
 import type { Step } from './fold'
 import { SESSION_EVENT_CAP } from './load'
 import type { Chapter, Row, WayIn } from './story'
-import { formatDuration, msOf, replayClock } from './time'
+import { msOf, replayClock } from './time'
 
 // What the AI reads first: what the document is, and how to read it.
 const ABOUT = [
@@ -14,6 +15,16 @@ const ABOUT = [
   'A chapter marked back is a page they returned to without loading it again; an away entry is a stretch with the app in the background, holding what arrived meanwhile.',
   'Properties are listed once, at the widest level where they hold: session.context for those the same on every event in the session, and the context of a chapter or an away entry for those the same on every event it lists.',
 ].join(' ')
+
+// formatDuration follows the app's language.
+const englishDuration = (ms: number) => {
+  if (ms < 1000) return '< 1s'
+  const s = Math.floor(ms / 1000)
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ${s % 60}s`
+  return `${Math.floor(m / 60)}h ${m % 60}m`
+}
 
 const TRUNCATED = `Only its last ${SESSION_EVENT_CAP.toLocaleString('en-US')} events are included; its start is missing.`
 
@@ -182,7 +193,7 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
       type: 'chapter',
       number,
       at: replayClock(chapter.start),
-      time_here: chapter.duration === undefined ? undefined : formatDuration(chapter.duration),
+      time_here: chapter.duration === undefined ? undefined : englishDuration(chapter.duration),
       place: placeOf(chapter.hero, identifying),
       views: chapter.views > 1 ? chapter.views : undefined,
       back: chapter.back || undefined,
@@ -204,7 +215,7 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
         return {
           type: 'away',
           at: replayClock(row.at),
-          duration: row.duration === undefined ? undefined : formatDuration(row.duration),
+          duration: row.duration === undefined ? undefined : englishDuration(row.duration),
           context: group,
           steps: stepsOf(row.steps, row.firstStep, group),
         }
@@ -225,7 +236,7 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
       profile: identifying ? profileId : undefined,
       start: new Date(msOf(oldest)).toISOString(),
       end: new Date(msOf(newest)).toISOString(),
-      duration: formatDuration(msOf(newest) - msOf(oldest)),
+      duration: englishDuration(msOf(newest) - msOf(oldest)),
       events: events.length,
       first_event: oldest.kind,
       last_event: newest.kind,

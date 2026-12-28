@@ -110,6 +110,20 @@ describe('resolvePugEmojiData', () => {
     expect((await resolvePugEmojiData('en', {})).emojis.some(({ emoji }) => emoji === ROCKET)).toBe(true)
   })
 
+  it('names them in the language of the app, and still knows GitHub’s shortcodes', async () => {
+    vi.resetModules()
+    localStorage.setItem('pug:language', '"ru"')
+    await (await import('@/lib/languages')).loadLanguage()
+    const { resolvePugEmojiData, searchEmoji } = await import('./emoji-data')
+    const { emojis, categories } = await resolvePugEmojiData('en', {})
+    localStorage.clear()
+
+    expect(categories.filter(({ label }) => !/[а-я]/i.test(label))).toEqual([])
+    expect(['ракета', 'rocket', ':rocket:'].map(typed => searchEmoji(emojis, typed)[0].emoji)).toEqual(
+      Array(3).fill(ROCKET),
+    )
+  })
+
   it('never fetches', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch')
 

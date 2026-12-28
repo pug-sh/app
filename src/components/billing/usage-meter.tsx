@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Link } from 'wouter'
 import { trackFeature } from '@/analytics/pug'
@@ -6,7 +8,7 @@ import { isDemoSessionAtom } from '@/auth/demo'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
-import { allowanceUsage, formatEvents, TONE_FILL, TONE_TEXT } from '@/lib/billing'
+import { allowanceUsage, TONE_FILL, TONE_TEXT } from '@/lib/billing'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -21,9 +23,11 @@ const UsageMeter = ({ href }: { href: string }) => {
   // Gated on the same permission as the page it links to, or it links into a redirect.
   if (isDemo || !org || !status?.billingEnabled || !usage || !can('read', 'billing')) return null
 
+  const { used, included } = usage
+  const orgName = org.displayName
   // The count is the whole org's, but the meter sits under the open project's nav, where a bare
   // "Events" reads as that project's.
-  const label = `${formatEvents(usage.used)} of ${formatEvents(usage.included)} free events this period, across every project in ${org.displayName}`
+  const label = t`${plural(used, { other: '#' })} of ${plural(included, { one: '# free event', other: '# free events' })} this period, across every project in ${orgName}`
 
   return (
     <SidebarMenu>
@@ -49,15 +53,17 @@ const UsageMeter = ({ href }: { href: string }) => {
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1.5 group-data-[collapsible=icon]:hidden">
             <span className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Org events</span>
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <Trans>Org events</Trans>
+              </span>
               <span className={cn('text-xs tabular-nums', TONE_TEXT[usage.tone])}>
-                {compactNumber(usage.used)} / {compactNumber(usage.included)}
+                {compactNumber(used)} / {compactNumber(included)}
               </span>
             </span>
             <span
               className="h-1 w-full overflow-hidden rounded-full bg-sidebar-accent"
               role="progressbar"
-              aria-label="Free events used this period"
+              aria-label={t`Free events used this period`}
               aria-valuenow={usage.percent}
               aria-valuemin={0}
               aria-valuemax={100}

@@ -23,6 +23,7 @@ export const NameChip = ({
   const seed = name?.trim() || fallback
   return (
     <span
+      translate="no"
       className={cn(
         'flex shrink-0 items-center justify-center rounded-md font-medium',
         // Lightness and chroma from the theme's identity tokens, hue from the name.

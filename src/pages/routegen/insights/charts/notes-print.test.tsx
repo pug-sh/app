@@ -10,13 +10,13 @@ import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { size } from '@/test/annotations-rpc'
 import {
-  burstNote,
   chipsDrawn,
   findChips,
   lineChart,
   marker,
   may,
   openComposer,
+  pageNote,
   personNote,
   RISING,
   rangeNote,
@@ -25,6 +25,7 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { sentence } from '@/test/sentence'
 import { NotesPrint } from './notes-print'
 
 vi.mock('@/api/rpc', async importOriginal => {
@@ -106,15 +107,15 @@ describe('the list a page prints of its notes', () => {
 
     const [row] = rows()
     expect(listed()).toEqual(['1. Launch of v2'])
-    expect(within(row).getByText(/^May 1(, 2026)?, 09:00 UTC . Ada . Release$/)).toBeTruthy()
+    expect(within(row).getByText(sentence(/^May 1(, 2026)?, 09:00 UTC . Ada . Release$/))).toBeTruthy()
     expect(within(row).getByText('every').tagName).toBe('EM')
     expect(within(row).getByRole('link', { name: 'x.dev/releases/2' }).getAttribute('href')).toBe(uri)
   })
 
-  it("has what pug's burst counted under its title", async () => {
-    await draw([burstNote('Bots', '2026-05-01T09:00:00Z', { newVisitorCount: 40n, pageViewCount: 40n })])
+  it("has what pug counted under its note's title, and not the sentence it wrote", async () => {
+    await draw([pageNote('New page /pricing drew 24 visitors.', '2026-05-01T00:00:00Z', '/pricing')])
     await findChips()
-    expect(rows()[0].textContent).toMatch(/40 new visitors, likely automated.*. pug . Traffic.*about 1 page each\.$/)
+    expect(rows()[0].textContent).toMatch(/^1\.New page \/pricingMay 1.* pug . TrafficVisitors24$/)
   })
 
   // It is in the page all along, and would ask for each on every visit.

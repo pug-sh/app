@@ -1,46 +1,39 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
+import { useAtomValue } from 'jotai'
+import type { CSSProperties } from 'react'
 import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { SeriesColor } from '@/lib/event-colors'
-import { tsToDate } from '@/lib/timestamp'
-import { fmtInZone, formatTooltipDate } from './helpers'
+import { NotLoadedPrint } from '@/components/not-loaded-print'
+import { Skeleton } from '@/components/ui/skeleton'
+import { heatShadesAtom } from '@/data/theme.atoms'
+import { useNearScreen } from '@/hooks/use-near-screen'
+import { getSeriesColor } from '@/lib/event-colors'
+import { formatCount, formatShare } from '@/lib/intl'
+import { cn } from '@/lib/utils'
+import { cohortName } from '../helpers'
+import { rowHead, shadeOf } from '../retention-totals'
+import { shareInCell } from '../value-format'
+import { fmtInZone, yearIn } from './helpers'
+import { cohortShares, countColumns, type RetentionBucket, topShare } from './retention-buckets'
+import { ShadeKey } from './shade-key'
 
-type CohortRow = {
-  label: string
-  size: number
-  values: number[]
-}
-
-const toPercent = (value: number, ratioInput: boolean) => {
-  const percent = ratioInput ? value * 100 : value
-  return Math.max(0, Math.min(100, percent))
-}
-
-// Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
-// and heat-1-ink to heat-7-ink), with each stop's ink already picked for contrast by the registry.
-const HEAT_THRESHOLDS = [10, 20, 35, 50, 65, 80]
-
-export const heatStop = (value: number) => 1 + HEAT_THRESHOLDS.filter(min => value >= min).length
-
-// A cohort cell with no value yet: a faint well, not a heat step.
+// A cohort cell with no value yet: a faint well, not a shade.
 const EMPTY_CELL_STYLE = {
   backgroundColor: 'color-mix(in oklab, var(--muted) 35%, transparent)',
   color: 'var(--muted-foreground)',
 }
 
-export const heatStyle = (value: number) => {
-  const stop = heatStop(value)
-  return { backgroundColor: `var(--heat-${stop})`, color: `var(--heat-${stop}-ink)` }
-}
-
-const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string) => {
+const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string, narrow = false) => {
   const trimmed = value.trim()
   if (!trimmed) return '–'
   const parsed = new Date(trimmed)
   if (!Number.isNaN(parsed.getTime())) {
+    const withYear = !narrow || yearIn(parsed, timeZone) !== yearIn(new Date(), timeZone)
     return fmtInZone(parsed, timeZone, {
-      year: 'numeric',
+      ...(withYear && { year: 'numeric' }),
       month: 'short',
       day: 'numeric',
       ...(granularity === Granularity.HOUR && { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -49,92 +42,138 @@ const formatCohortLabel = (value: string, granularity: Granularity, timeZone: st
   return trimmed
 }
 
+// Two columns that stand still would cover the values in a narrow box (`@max-2xl`), so there the first one holds both.
+// The box's `@container` is the tile's or the page's: one in here would cut off the exported picture in Safari before
+// 18.4.
 export const RetentionCohort = ({
   cohorts,
+  buckets,
   granularity,
   timeZone,
-  seriesColors,
+  compact = false,
+  held = false,
+  top = topShare(cohorts),
 }: {
   cohorts: RetentionCohortProto[]
+  buckets: RetentionBucket[]
   granularity: Granularity
   timeZone: string
-  seriesColors: SeriesColor[]
+  // In a tile, which has no CSV to download.
+  compact?: boolean
+  // Leaves the rows out until the page has scrolled near the table.
+  held?: boolean
+  // The share for the darkest shade, where other tables go by it too.
+  top?: number
 }) => {
+  const { near, watch } = useNearScreen(() => !held, false)
+  const shades = useAtomValue(heatShadesAtom)
   if (cohorts.length === 0) return null
 
-  const rawMax = Math.max(...cohorts.flatMap(c => c.points.map(p => Number(p.value) || 0)), 0)
-  const ratioInput = rawMax <= 1
-  const columnCount = Math.max(...cohorts.map(c => c.points.length), 0)
-  const rows: CohortRow[] = cohorts.map((c, i) => ({
-    label: c.cohort || `Cohort ${i + 1}`,
-    size: Math.max(0, Math.round(c.cohortSize)),
-    values: c.points.map(p => toPercent(Number(p.value) || 0, ratioInput)),
-  }))
+  const columnCount = countColumns(cohorts, buckets)
+  const drawnRows = (near ? cohorts : []).map((c, i) => {
+    const name = c.cohort || cohortName(i + 1)
+    return {
+      dot: getSeriesColor(name, i).dot,
+      label: formatCohortLabel(name, granularity, timeZone),
+      narrowLabel: formatCohortLabel(name, granularity, timeZone, true),
+      size: Math.max(0, Math.round(c.cohortSize)),
+      cells: cohortShares(c, buckets),
+    }
+  })
 
   return (
-    <div className="mt-4 flex flex-col max-h-full">
+    // On paper nobody can scroll to the columns that a narrower page has no room for.
+    <div ref={watch} className="mt-4 flex flex-col max-h-full" data-keeps-width>
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
-      <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
-        <p className="text-xs text-muted-foreground">Retention by cohort</p>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span>Low</span>
-          {[1, 2, 3, 4, 6].map(stop => (
-            <span key={stop} className="w-4 h-2 rounded-xs" style={{ backgroundColor: `var(--heat-${stop})` }} />
-          ))}
-          <span>High</span>
+      <div className="px-3 py-2 border-b border-border bg-muted/15 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            <Trans>Came back</Trans>
+          </p>
+          {top > 0 && <ShadeKey />}
         </div>
+        <p data-columns-cut className="hidden text-xs text-muted-foreground print:block">
+          {compact ? (
+            <Trans>Not every column fits on the paper.</Trans>
+          ) : (
+            <Trans>Not every column fits on the paper. Download the CSV to see them all.</Trans>
+          )}
+        </p>
       </div>
       <div className="overflow-auto min-h-0">
-        <table className="w-full min-w-170">
+        <table
+          className={cn(
+            'w-full min-w-170 @max-2xl:min-w-0',
+            '@max-2xl:[&_th+th]:min-w-15 @max-2xl:[&_th+th]:px-2',
+            '@max-2xl:[&_td+td]:p-px @max-2xl:[&_td+td>div]:h-10 @max-2xl:[&_td+td>div]:rounded-[4px]',
+          )}
+        >
           <thead>
             <tr className="border-b border-border bg-muted/20">
-              <th className="sticky left-0 z-20 bg-background py-2 px-3 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-55">
-                Cohort
+              <th className="sticky left-0 z-20 bg-background py-2 px-3 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-55 @max-2xl:w-26 @max-2xl:min-w-26">
+                {rowHead(granularity)}
               </th>
-              <th className="sticky left-55 z-20 bg-background py-2 px-2 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-27.5 border-r border-border/60">
-                Total profiles
+              <th className="sticky left-55 z-20 bg-background py-2 px-2 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-27.5 border-r border-border/60 @max-2xl:hidden">
+                <Trans context="how many">People</Trans>
               </th>
               {Array.from({ length: columnCount }).map((_, col) => (
                 <th
                   key={col}
                   className="py-2 px-3 text-right text-xs uppercase tracking-wider text-muted-foreground font-medium"
                 >
-                  {col === 0 ? 'Start' : `+${col}`}
+                  {col === 0 ? t`Start` : `+${col}`}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, ri) => (
-              <tr key={ri} className="border-b last:border-b-0 border-border/50">
-                <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55">
-                  <div className="inline-flex items-center gap-1.5">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: seriesColors[ri]?.dot }}
-                    />
-                    <span>{formatCohortLabel(row.label, granularity, timeZone)}</span>
+            {!near && (
+              <tr>
+                <td colSpan={columnCount + 2} data-not-drawn className="p-0 print:p-3">
+                  {/* A row is 2.75rem and a line, which the last one lacks. In a narrow box it is 2.5rem and 2px. */}
+                  <Skeleton
+                    className="h-(--wide) animate-none rounded-none bg-muted-foreground/8 @max-2xl:h-(--narrow) print:hidden"
+                    style={
+                      {
+                        '--wide': `calc(${cohorts.length * 2.75}rem + ${cohorts.length - 1}px)`,
+                        '--narrow': `calc(${cohorts.length * 2.5}rem + ${cohorts.length * 2}px)`,
+                      } as CSSProperties
+                    }
+                  />
+                  <NotLoadedPrint />
+                </td>
+              </tr>
+            )}
+            {drawnRows.map((row, ri) => (
+              <tr key={ri} className="border-b last:border-b-0 border-border/50 @max-2xl:border-b-0">
+                <td className="sticky left-0 z-10 bg-background py-2 px-3 text-xs text-foreground whitespace-nowrap min-w-55 @max-2xl:w-26 @max-2xl:min-w-26 @max-2xl:py-1">
+                  <div className="inline-flex items-center gap-1.5 @max-2xl:hidden">
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.dot }} />
+                    <span>{row.label}</span>
+                  </div>
+                  <div className="hidden @max-2xl:block">
+                    <p>{row.narrowLabel}</p>
+                    <p className="text-muted-foreground tabular-nums">
+                      {plural(row.size, { one: '# person', other: '# people' })}
+                    </p>
                   </div>
                 </td>
-                <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60">
-                  {row.size.toLocaleString()}
+                <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60 @max-2xl:hidden">
+                  {formatCount(row.size)}
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
-                  const value = row.values[ci]
-                  const hasValue = value !== undefined
-                  const cellDate = cohorts[ri]?.points[ci]?.time
-                  const cellDateParsed = cellDate ? tsToDate(cellDate) : null
-                  const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
-                  const title = hasValue ? `${row.label} · ${dateLabel} · ${value.toFixed(1)}%` : `${row.label} · N/A`
+                  const cell = row.cells[ci]
+                  const { label } = row
+                  const title = cell ? `${label} · ${cell.name} · ${formatShare(cell.share)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
                         className="h-8 rounded-[6px] text-xs tabular-nums flex items-center justify-end px-2"
-                        style={hasValue ? heatStyle(value) : EMPTY_CELL_STYLE}
+                        style={cell ? shades[shadeOf(cell.share, top)] : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {hasValue ? `${Math.round(value)}%` : '–'}
+                        {cell ? shareInCell(cell.share) : '–'}
                       </div>
                     </td>
                   )

@@ -1,4 +1,7 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { type PropertySource, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import { i18n } from '@/lib/language'
 
 // What + Filter needs to offer sorting. The page that passes it decides what can be sorted; the builder only
 // words the choice and reports it back.
@@ -43,12 +46,27 @@ const DIRECTIONS: Record<SortValueKind, readonly [SortDirection, SortDirection]>
   date: ['desc', 'asc'],
 }
 
-const LABELS: Record<SortValueKind, Record<SortDirection, string>> = {
-  text: { asc: 'A to Z', desc: 'Z to A' },
-  number: { desc: 'Highest first', asc: 'Lowest first' },
-  date: { desc: 'Newest first', asc: 'Oldest first' },
+type Wording = Record<SortValueKind, Record<SortDirection, MessageDescriptor>>
+
+const OFFERS: Wording = {
+  text: { asc: msg`Sort A to Z`, desc: msg`Sort Z to A` },
+  number: { desc: msg`Sort Highest first`, asc: msg`Sort Lowest first` },
+  date: { desc: msg`Sort Newest first`, asc: msg`Sort Oldest first` },
+}
+
+const FLIPS: Wording = {
+  text: { asc: msg`A to Z, sort Z to A instead`, desc: msg`Z to A, sort A to Z instead` },
+  number: {
+    desc: msg`Highest first, sort Lowest first instead`,
+    asc: msg`Lowest first, sort Highest first instead`,
+  },
+  date: { desc: msg`Newest first, sort Oldest first instead`, asc: msg`Oldest first, sort Newest first instead` },
 }
 
 export const sortDirections = (kind: SortValueKind) => DIRECTIONS[kind]
 
-export const sortDirectionLabel = (kind: SortValueKind, direction: SortDirection) => LABELS[kind][direction]
+// An offer to sort this way, in + Filter.
+export const sortOffer = (kind: SortValueKind, direction: SortDirection) => i18n._(OFFERS[kind][direction])
+
+// The way a list is sorted, and the other way it can be, on the sort's chip.
+export const sortFlip = (kind: SortValueKind, direction: SortDirection) => i18n._(FLIPS[kind][direction])

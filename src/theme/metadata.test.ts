@@ -4,7 +4,7 @@ import { formatCreated, isCalendarDay } from './metadata'
 
 describe('formatCreated', () => {
   // Through Date a bare day is midnight UTC, which is still the month before anywhere west of it.
-  it('shows month and year, read from the numbers', () => {
+  it('shows month and year, whatever the browser’s zone', () => {
     inZone('America/Los_Angeles', () => {
       expect(formatCreated('2026-10-13')).toBe('Oct 2026')
       expect(formatCreated('2026-01-01')).toBe('Jan 2026')

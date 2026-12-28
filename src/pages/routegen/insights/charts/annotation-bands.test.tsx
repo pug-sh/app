@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { resolvedThemeAtom, themeModeAtom } from '@/data/theme.atoms'
+import { resolvedThemeAtom, themeContrastAtom, themeModeAtom } from '@/data/theme.atoms'
 import { categoryColor } from '@/lib/note-categories'
 import { size } from '@/test/annotations-rpc'
 import {
@@ -24,6 +24,7 @@ import {
 } from '@/test/note-charts'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { MARKER_Y } from './rail-layout'
 import type { ChartPoint } from './types'
 
 vi.mock('@/api/rpc', async importOriginal => {
@@ -58,12 +59,30 @@ const series = (data: ChartPoint[]) => ({
 
 const bands = (container: HTMLElement) => [...container.querySelectorAll<SVGGElement>('[data-note-band]')]
 const bandsOf = (container: HTMLElement) => bands(container).map(band => band.dataset.noteBand)
-// Where a band starts and ends, as parts of the plot's width.
-const extent = (container: HTMLElement) => {
-  const [fill] = bands(container).map(band => band.querySelector('rect'))
-  const { width } = plotBox(container)
-  const [x, w] = ['x', 'width'].map(name => Number(fill?.getAttribute(name)) / width)
-  return [x, x + w]
+const tintOf = (band: Element) => band.querySelector('path[fill-opacity]') as SVGPathElement
+const outlineOf = (band: Element) => band.querySelector('path[fill="none"]') as SVGPathElement
+// The points one of them goes through, in px from the plot's corner.
+const pointsOf = (path: SVGPathElement) =>
+  [...(path.getAttribute('d') ?? '').matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(([, x, y]) => ({
+    x: Number(x),
+    y: Number(y),
+  }))
+const endsOf = (values: number[]) => [Math.min(...values), Math.max(...values)]
+const plotFoot = (container: HTMLElement) => Number(plotOf(container).querySelector('rect')?.getAttribute('height'))
+// Where the first band starts and ends, as parts of the plot's width.
+const extent = (container: HTMLElement) =>
+  endsOf(pointsOf(tintOf(bands(container)[0])).map(({ x }) => x / plotBox(container).width))
+// Where its outline comes down to the foot of the plot, the same way.
+const sides = (container: HTMLElement) =>
+  pointsOf(outlineOf(bands(container)[0]))
+    .filter(({ y }) => y === plotFoot(container))
+    .map(({ x }) => x / plotBox(container).width)
+// What paints a band's outline: its color at the top, and how strong it is down the sides.
+const strokeOf = (band: Element) => {
+  const [top, side] = [...band.querySelectorAll('linearGradient')]
+    .filter(({ id }) => outlineOf(band).getAttribute('stroke') === `url(#${id})`)
+    .flatMap(gradient => [...gradient.querySelectorAll('stop')])
+  return { color: top?.getAttribute('stop-color'), side: Number(side?.getAttribute('stop-opacity')) }
 }
 const isDim = (band: Element) => Number(band.getAttribute('opacity') ?? 1) < 1
 
@@ -78,11 +97,20 @@ describe('a band', () => {
     expect(from).toBeCloseTo(0.25)
     expect(to).toBeCloseTo(0.875)
     const [band] = bands(container)
-    expect(band.querySelector('rect')?.getAttribute('height')).toBe(
-      plotOf(container).querySelector('rect')?.getAttribute('height'),
-    )
     const line = container.querySelector('path[stroke="#4c8dff"]') as Element
     expect(band.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('goes from the foot of the plot up to the middle of its marker, tint and outline alike', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      rangeNote('Sale', '2026-05-01T12:00:00Z', '2026-05-02T18:00:00Z'),
+    ])
+    await findChips()
+
+    const [band] = bands(container)
+    for (const path of [tintOf(band), outlineOf(band)]) {
+      expect(endsOf(pointsOf(path).map(({ y }) => y))).toEqual([MARKER_Y, plotFoot(container)])
+    }
   })
 
   // The end of a person's range is when it is over, so one to midnight leaves the next day's bar alone.
@@ -109,32 +137,66 @@ describe('a band', () => {
       <AreaChart {...series(RISING)} />,
     )
     await findChips()
-    const fill = () => {
-      const rect = bands(container)[0].querySelector('rect')
-      return [rect?.getAttribute('fill'), rect?.getAttribute('fill-opacity')]
+    const colors = () => {
+      const [band] = bands(container)
+      return [tintOf(band).getAttribute('fill'), tintOf(band).getAttribute('fill-opacity'), strokeOf(band).color]
     }
 
     act(() => store.set(themeModeAtom, 'light'))
     expect(store.get(resolvedThemeAtom)).toBe('light')
-    expect(fill()).toEqual([categoryColor(Category.CAMPAIGN), '0.08'])
+    const light = categoryColor(Category.CAMPAIGN)
+    expect(colors()).toEqual([light, '0.08', light])
 
     act(() => store.set(themeModeAtom, 'dark'))
-    expect(fill()).toEqual([categoryColor(Category.CAMPAIGN), '0.12'])
+    const dark = categoryColor(Category.CAMPAIGN)
+    expect(colors()).toEqual([dark, '0.12', dark])
   })
 
-  // An edge drawn where the window cuts a range would say that it starts or ends there.
+  // A side drawn where the window cuts a range would say that it starts or ends there.
   it.each([
-    ['both ends', '2026-05-01T06:00:00Z', '2026-05-02T18:00:00Z', 2],
-    ['its end alone, when it started before the window', '2026-04-20T00:00:00Z', '2026-05-02T18:00:00Z', 1],
-    ['its start alone, when it goes on after it', '2026-05-02T06:00:00Z', '2026-05-20T00:00:00Z', 1],
-  ])('has an edge at %s', async (_name, start, end, edges) => {
+    ['both ends', '2026-05-01T06:00:00Z', '2026-05-02T18:00:00Z', [0.125, 0.875]],
+    ['its end alone, when it started before the window', '2026-04-20T00:00:00Z', '2026-05-02T18:00:00Z', [0.875]],
+    ['its start alone, when it goes on after it', '2026-05-02T06:00:00Z', '2026-05-20T00:00:00Z', [0.625]],
+  ])('has a side at %s, and its line over all of it', async (_name, start, end, at) => {
     const { container } = await renderChart(OrgRole.VIEWER, [rangeNote('Sale', start, end)])
     await findChips()
 
-    expect(bands(container)[0].querySelectorAll('line')).toHaveLength(edges)
+    expect(sides(container)).toEqual(at.map(x => expect.closeTo(x)))
+    const [band] = bands(container)
+    const [tint, outline] = [tintOf(band), outlineOf(band)].map(path => endsOf(pointsOf(path).map(({ x }) => x)))
+    expect(outline).toEqual(tint)
   })
 
-  it('runs to now while its note is ongoing, and fades out there in place of an edge', async () => {
+  // On a line chart the last day starts at the plot's right edge, so this one is under 3 px wide.
+  it('keeps its corners inside a range narrower than they are', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      rangeNote('Sale', '2026-05-02T23:50:00Z', '2026-05-04T00:00:00Z'),
+    ])
+    await findChips()
+
+    expect(sides(container)).toHaveLength(2)
+    const across = pointsOf(outlineOf(bands(container)[0])).map(({ x }) => x)
+    expect(across).toEqual(across.toSorted((a, b) => a - b))
+  })
+
+  it('has fainter sides, but not while it is pointed at, nor in high contrast', async () => {
+    const { container, store } = await renderChart(OrgRole.VIEWER, [
+      rangeNote('Sale', '2026-05-01T00:00:00Z', '2026-05-02T18:00:00Z'),
+    ])
+    await findChips()
+    const side = () => strokeOf(bands(container)[0]).side
+    expect(side()).toBe(0.5)
+
+    hover(container, 1)
+    await waitFor(() => expect(side()).toBe(1))
+    hover(container, 3)
+    await waitFor(() => expect(side()).toBe(0.5))
+
+    act(() => void store.set(themeContrastAtom, 'high'))
+    expect(side()).toBe(1)
+  })
+
+  it('runs to now while its note is ongoing, and fades out there in place of a side', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-05-02T12:00:00Z'))
     const { container } = await renderChart(OrgRole.VIEWER, [
@@ -145,12 +207,15 @@ describe('a band', () => {
     const [from, to] = extent(container)
     expect(from).toBeCloseTo(0.125)
     expect(to).toBeCloseTo(0.75)
+    expect(sides(container)).toEqual([expect.closeTo(0.125)])
     const [band] = bands(container)
-    expect(band.querySelectorAll('line')).toHaveLength(1)
-    const stops = [...band.querySelectorAll('stop')]
-    const fade = stops[0].parentElement
-    expect(band.querySelector('rect')?.getAttribute('fill')).toBe(`url(#${fade?.id})`)
+    const mask = band.querySelector('mask')
+    const faded = band.querySelector(`[mask="url(#${mask?.id})"]`)
+    expect([tintOf(band), outlineOf(band)].map(path => faded?.contains(path))).toEqual([true, true])
+    const fade = mask?.querySelector('linearGradient')
+    expect(mask?.querySelector('rect')?.getAttribute('fill')).toBe(`url(#${fade?.id})`)
     expect(Number(fade?.getAttribute('x2')) / plotBox(container).width).toBeCloseTo(0.75)
+    const stops = [...(fade?.querySelectorAll('stop') ?? [])]
     expect(stops.map(stop => stop.getAttribute('stop-opacity') ?? '1')).toEqual(['1', '0'])
   })
 
@@ -164,7 +229,8 @@ describe('a band', () => {
     await findChips()
 
     const [band] = bands(container)
-    expect(band.querySelector('linearGradient')?.getAttribute('x1')).toBe(band.querySelector('rect')?.getAttribute('x'))
+    const [start] = endsOf(pointsOf(tintOf(band)).map(({ x }) => x))
+    expect(Number(band.querySelector('mask linearGradient')?.getAttribute('x1'))).toBe(start)
   })
 
   it('is not drawn for a point, for a range shorter than a bucket, or without a provider', async () => {

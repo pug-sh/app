@@ -1,4 +1,5 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { dateFormat } from './intl'
 
 // The proto rule on every zone field: a zone outside it fails the request.
 export const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
@@ -7,6 +8,7 @@ export const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
 // an offset instead, as V8 does under TZ=GMT.
 export const browserTimezone = () => {
   try {
+    // oxlint-disable-next-line pug/format-in-one-place -- asks for the browser's zone
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
     return SENDABLE_ZONE.test(zone) ? zone : ''
   } catch (err) {
@@ -22,7 +24,7 @@ export const isUtcZone = (zone: string | undefined) => !zone || zone === 'UTC' |
 // The zone, or UTC in place of one this browser doesn't know, such as one newer than it. Intl throws on those.
 export const knownZone = (timeZone: string) => {
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone })
+    dateFormat({ timeZone })
     return timeZone
   } catch {
     return 'UTC'
@@ -55,6 +57,7 @@ const partsFormatters = new Map<string, Intl.DateTimeFormat>()
 const zonedParts = (timeZone: string, instant: Date) => {
   let dtf = partsFormatters.get(timeZone)
   if (!dtf) {
+    // oxlint-disable-next-line pug/format-in-one-place -- read for its numbers, never shown
     dtf = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hourCycle: 'h23',
@@ -79,7 +82,9 @@ const zonedParts = (timeZone: string, instant: Date) => {
 // `timeZone`'s offset from UTC (ms) at `instant`. Positive = ahead of UTC.
 export const zoneOffsetMs = (timeZone: string, instant: Date) => {
   const p = zonedParts(timeZone, instant)
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - instant.getTime()
+  // The parts stop at the second. Without the milliseconds, civilToInstant puts the last moment of a day in the next.
+  const ms = instant.getMilliseconds()
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second, ms) - instant.getTime()
 }
 
 // A wall-clock time in some zone. Month is 1-12, matching zonedParts.
@@ -110,8 +115,8 @@ export const civilToInstant = (c: ZonedCivil, timeZone: string) => {
   return new Date(guess - Math.min(refined, landed))
 }
 
-const wallToInstant = (timeZone: string, y: number, mo: number, d: number, h: number) =>
-  civilToInstant({ year: y, month: mo, day: d, hour: h, minute: 0, second: 0, ms: 0 }, timeZone)
+const midnightOf = (timeZone: string, year: number, month: number, day: number) =>
+  civilToInstant({ year, month, day, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 
 // Floor `instant` to the start of its bucket at `granularity`, computed in `timeZone`,
 // matching the server's ClickHouse bucket functions (week = Sunday start, per
@@ -121,15 +126,18 @@ const wallToInstant = (timeZone: string, y: number, mo: number, d: number, h: nu
 export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZone: string): Date => {
   try {
     const p = zonedParts(timeZone, instant)
-    if (granularity === Granularity.HOUR) return wallToInstant(timeZone, p.year, p.month, p.day, p.hour)
-    if (granularity === Granularity.MONTH) return wallToInstant(timeZone, p.year, p.month, 1, 0)
+    // By how much of it has passed, not by its name: two hours share one when the clocks go back.
+    if (granularity === Granularity.HOUR) {
+      return new Date(instant.getTime() - (p.minute * 60 + p.second) * 1000 - instant.getMilliseconds())
+    }
+    if (granularity === Granularity.MONTH) return midnightOf(timeZone, p.year, p.month, 1)
     if (granularity === Granularity.WEEK) {
       // Day-of-week is calendar-based; derive it from the civil date, then step back to Sunday.
       const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()
       const sun = new Date(Date.UTC(p.year, p.month - 1, p.day - dow))
-      return wallToInstant(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate(), 0)
+      return midnightOf(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate())
     }
-    if (granularity === Granularity.DAY) return wallToInstant(timeZone, p.year, p.month, p.day, 0)
+    if (granularity === Granularity.DAY) return midnightOf(timeZone, p.year, p.month, p.day)
     // MINUTE / UNSPECIFIED / anything else: don't second-guess the boundary.
     return instant
   } catch {

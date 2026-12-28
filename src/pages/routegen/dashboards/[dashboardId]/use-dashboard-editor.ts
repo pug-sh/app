@@ -1,4 +1,6 @@
 import { create, equals } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -12,9 +14,10 @@ import {
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
-import { UNTITLED_DASHBOARD_NAME } from '../constants'
+import { untitledDashboard, untitledTile } from '../constants'
 import {
   createDashboardAtom,
   fetchDashboardAtom,
@@ -28,16 +31,20 @@ import {
   type DashboardMetaPatch,
   dashboardVersion,
   insertDraftTile,
+  losesChange,
   patchDashboardMetadata,
   patchTile,
   removeDraftTile,
+  replacesCopy,
+  syncUnreadable,
 } from '../draft-state'
-import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storage'
+import { clearDraftKey, draftAtomFamily, readStoredDraft, type StoredDraft } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
+import { isUnreadableTile } from '../tile-settings'
 import { unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
@@ -47,23 +54,38 @@ import { useEditorShortcuts } from '../use-editor-shortcuts'
 const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
-const CHANGED = 'This dashboard changed since you started editing.'
 
 type Step = { draft: Dashboard; label: string }
 
-const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || 'Untitled tile'
+// The draft as a step has it, but under the id a first save created, or the next Save creates another. The tiles the
+// server can't read are as the latest answer has them, which another tab may have got.
+const restored = (current: StoredDraft, step: Step): StoredDraft => ({
+  ...current,
+  draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
+})
+
+const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || untitledTile()
 
 const describeTilePatch = (tile: DashboardTile | undefined, patch: Partial<DashboardTile>) => {
-  if (patch.displayName !== undefined) return `Renamed ${patch.displayName.trim() || 'Untitled tile'}`
-  if (patch.description !== undefined) return `Edited the description of ${tileName(tile)}`
-  return `Edited ${tileName(tile)}`
+  if (patch.displayName !== undefined) {
+    const newName = patch.displayName.trim() || untitledTile()
+    return t`Renamed ${newName}`
+  }
+  const name = tileName(tile)
+  if (patch.description !== undefined) return t`Edited the description of ${name}`
+  return t`Edited ${name}`
 }
 
-const META_LABELS: Record<keyof DashboardMetaPatch, string> = {
-  displayName: 'Renamed the dashboard',
-  description: 'Edited the dashboard description',
-  defaultTimeRange: 'Changed the default range',
-  defaultGranularity: 'Changed the default granularity',
+const describeArrange = (kind: LayoutChange['kind'], tile: DashboardTile | undefined) => {
+  const name = tileName(tile)
+  return kind === 'move' ? t`Moved ${name}` : t`Resized ${name}`
+}
+
+const META_LABELS: Record<keyof DashboardMetaPatch, MessageDescriptor> = {
+  displayName: msg`Renamed the dashboard`,
+  description: msg`Edited the dashboard description`,
+  defaultTimeRange: msg`Changed the default range`,
+  defaultGranularity: msg`Changed the default granularity`,
 }
 
 // The dashboard edit state machine: holds the working draft (persisted to
@@ -95,6 +117,7 @@ export const useDashboardEditor = ({
   const [mode, setMode] = useState<'view' | 'edit'>('view')
   const [saving, setSaving] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
+  const [pickerPresses, setPickerPresses] = useState(0)
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
@@ -180,8 +203,7 @@ export const useDashboardEditor = ({
     if (!step) return
     futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    // The id a first save created outlives the edits made before it, or the next Save creates another.
-    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setStoredDraft(restored(storedDraft, step))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
@@ -194,7 +216,7 @@ export const useDashboardEditor = ({
     if (!step) return
     pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setStoredDraft(restored(storedDraft, step))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
@@ -215,7 +237,7 @@ export const useDashboardEditor = ({
   const patchDraftMeta = useCallback(
     (patch: DashboardMetaPatch) => {
       const keys = Object.keys(patch) as (keyof DashboardMetaPatch)[]
-      const label = keys.length === 1 ? META_LABELS[keys[0]] : 'Edited the dashboard'
+      const label = keys.length === 1 ? i18n._(META_LABELS[keys[0]]) : t`Edited the dashboard`
       commitDraft(draft => patchDashboardMetadata(draft, patch), label, `meta:${keys.join(',')}`)
     },
     [commitDraft],
@@ -274,7 +296,7 @@ export const useDashboardEditor = ({
     if (mode !== 'edit' || storedDraft) return
     setMode('view')
     setSelectedTileId(null)
-    toast.info('This draft was saved or discarded in another tab')
+    toast.info(t`This draft was saved or discarded in another tab`)
     if (fresh) onDiscardFresh?.()
   }, [mode, storedDraft, fresh, onDiscardFresh])
 
@@ -285,14 +307,16 @@ export const useDashboardEditor = ({
     return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
   }, [storedDraft])
 
-  // The draft stays, and the newer dashboard shows under the conflict banner, whose Resume anyway lets the next Save go
-  // over it.
-  const showConflict = useCallback(() => {
-    setMode('view')
-    setSelectedTileId(null)
-    setInsert(null)
-    toast.error(`${CHANGED} Your edits are kept.`)
-  }, [])
+  // The draft stays, and the dashboard shows as it is saved, under a banner that says what Resume anyway goes over.
+  const showConflict = useCallback(
+    (message = t`This dashboard changed since you started editing. Your edits are kept.`) => {
+      setMode('view')
+      setSelectedTileId(null)
+      setInsert(null)
+      toast.error(message)
+    },
+    [],
+  )
 
   // The edit can begin on the list's copy, before the read behind it finds a newer version. A save's own version can be
   // read before its answer lands, so this waits for the save.
@@ -308,14 +332,32 @@ export const useDashboardEditor = ({
     setRewinds(count => count + 1)
   }, [mode, saving, dashboard, storedDraft, dirtyCount, showConflict, setStoredDraft, resetHistory])
 
+  // The same version, from a server that reads other tiles than the one the draft began on. Not on a change of the draft:
+  // another tab can show what another server read, and the two would rewrite their one draft in turn without end.
+  useEffect(() => {
+    const current = store.get(draftAtom)
+    if (mode !== 'edit' || saving || !dashboard || !current) return
+    if (dashboardVersion(dashboard) !== dashboardVersion(current.viewSnapshot)) return
+    if (!replacesCopy(dashboard, current.viewSnapshot)) return
+    if (losesChange(current, dashboard)) {
+      showConflict(t`A chart you edited can't be shown right now. Your edits are kept.`)
+      return
+    }
+    setStoredDraft({
+      ...current,
+      draft: syncUnreadable(current.draft, dashboard),
+      viewSnapshot: cloneForDraft(dashboard),
+    })
+  }, [mode, saving, dashboard, store, draftAtom, showConflict, setStoredDraft])
+
   const handleSave = useCallback(async () => {
     if (!canSave) {
-      toast.info("The demo doesn't keep changes")
+      toast.info(t`The demo doesn't keep changes`)
       return
     }
     if (!storedDraft || !dashboardId || savingRef.current) return
     if (!storedDraft.draft.displayName.trim()) {
-      toast.error('Dashboard name is required')
+      toast.error(t`Dashboard name is required`)
       return
     }
     const unsavable = unsavableTile(storedDraft.draft)
@@ -336,6 +378,7 @@ export const useDashboardEditor = ({
       if (fresh && !draft.id) {
         const projectId = store.get(activeProjectAtom)?.id
         const created = await createDashboard({ displayName: draft.displayName, description: draft.description })
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
         if (!created) throw new Error('Create returned no dashboard')
         draft = { ...draft, id: created.id }
         // A retry after a failed upsert writes to this dashboard instead of creating another.
@@ -355,18 +398,19 @@ export const useDashboardEditor = ({
       setSavedAt(Date.now())
     } catch (err) {
       if (errorReason(err) !== 'DASHBOARD_CHANGED') {
-        toastRPCError(err, 'Failed to save dashboard')
+        toastRPCError(err, t`Failed to save dashboard`)
         return
       }
       try {
         const latest = await fetchDashboard(dashboardId)
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
         if (!latest) throw new Error('Get returned no dashboard')
         setDashboard(latest)
         showConflict()
       } catch (fetchErr) {
         console.error('Failed to read the changed dashboard:', fetchErr)
         reportError(fetchErr)
-        toast.error(`${CHANGED} Reload it to see the change.`)
+        toast.error(t`This dashboard changed since you started editing. Reload it to see the change.`)
       }
     } finally {
       savingRef.current = false
@@ -391,28 +435,30 @@ export const useDashboardEditor = ({
     if (fresh) onDiscardFresh?.()
   }, [exitEditMode, fresh, onDiscardFresh])
 
-  // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is the list's
-  // copy, about to be read again.
+  // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is a copy, about
+  // to be read again.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
     if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
     return dashboardVersion(dashboard) > dashboardVersion(storedDraft.viewSnapshot) ? 'conflict' : 'resume'
   }, [fresh, dashboard, canEdit, mode, storedDraft])
+  // Whether resuming drops an edit to a chart, which can't be saved where it can't be read.
+  const resumeDrops = resumeBanner !== 'none' && !!dashboard && !!storedDraft && losesChange(storedDraft, dashboard)
 
   const resumeEditing = useCallback(() => {
     if (!storedDraft || !canEdit) return
     // Resuming past a conflict overwrites it: the draft is counted, and saved, against the dashboard as it is now. A
-    // tile deleted since is added again, under a new id.
-    if (resumeBanner === 'conflict' && dashboard) {
+    // tile deleted since is added again, under a new id, but not an unreadable one, whose chart isn't here.
+    if ((resumeBanner === 'conflict' || resumeDrops) && dashboard) {
       const live = new Set(dashboard.tiles.map(tile => tile.id))
-      const tiles = storedDraft.draft.tiles.map(tile =>
-        tile.id.startsWith('draft-') || live.has(tile.id) ? tile : { ...tile, id: `draft-${tile.id}` },
-      )
+      const tiles = syncUnreadable(storedDraft.draft, dashboard)
+        .tiles.filter(tile => live.has(tile.id) || !isUnreadableTile(tile))
+        .map(tile => (tile.id.startsWith('draft-') || live.has(tile.id) ? tile : { ...tile, id: `draft-${tile.id}` }))
       setStoredDraft({ ...storedDraft, draft: { ...storedDraft.draft, tiles }, viewSnapshot: cloneForDraft(dashboard) })
     }
     resetHistory()
     setMode('edit')
     setSelectedTileId(null)
-  }, [storedDraft, canEdit, resumeBanner, dashboard, setStoredDraft, resetHistory])
+  }, [storedDraft, canEdit, resumeBanner, resumeDrops, dashboard, setStoredDraft, resetHistory])
 
   const handleLayoutsChange = useCallback(
     (layouts: DashboardLayouts, change?: LayoutChange, coalesceKey?: string) => {
@@ -420,8 +466,7 @@ export const useDashboardEditor = ({
       const items = layouts.lg
       if (!items) return
       const tile = change && store.get(draftAtom)?.draft.tiles.find(t => t.id === change.tileId)
-      let label = 'Arranged tiles'
-      if (change) label = `${change.kind === 'move' ? 'Moved' : 'Resized'} ${tileName(tile)}`
+      const label = change ? describeArrange(change.kind, tile) : t`Arranged tiles`
       // Single uniform layout: write each item's geometry back as the tile's
       // canonical grid position. A drag's stop is one step; the arrows pass a key, so a burst of presses is one too.
       commitDraft(
@@ -505,7 +550,8 @@ export const useDashboardEditor = ({
     (tileId: string) => {
       const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === tileId)
       if (!tile) return
-      const label = `Deleted ${tileName(tile)}`
+      const name = tileName(tile)
+      const label = t`Deleted ${name}`
       commitDraft(draft => removeDraftTile(draft, tileId), label)
       const deleted = store.get(draftAtom)?.draft
       if (!deleted || deleted.tiles.some(t => t.id === tileId)) return
@@ -513,7 +559,7 @@ export const useDashboardEditor = ({
       toast.message(label, {
         id: DELETED_TOAST,
         action: {
-          label: 'Undo',
+          label: t`Undo`,
           // Only while the draft is still the one the delete left: Undo restores the whole draft, so it would also take
           // back a later edit, this tab's or another's.
           onClick: () => {
@@ -586,10 +632,11 @@ export const useDashboardEditor = ({
   const duplicateTile = useCallback(
     (tile: DashboardTile) => {
       const current = store.get(draftAtom)
-      if (!current) return
+      if (!current || isUnreadableTile(tile)) return
       const nextDraft = addPlacedTile(current.draft, buildDuplicateTileInput(tile), tile.id)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
-      commitDraft(() => nextDraft, `Duplicated ${tileName(tile)}`)
+      const name = tileName(tile)
+      commitDraft(() => nextDraft, t`Duplicated ${name}`)
       if (newId) focusNewTile(newId)
     },
     [commitDraft, focusNewTile, store, draftAtom],
@@ -637,7 +684,8 @@ export const useDashboardEditor = ({
         ? insertDraftTile(storedDraft.draft, tileInput, openInsert.at, openInsert.drawnRows)
         : addPlacedTile(storedDraft.draft, tileInput, selectedTileId ?? addBesideRef.current)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
-      commitDraft(() => nextDraft, `Added ${tileName(nextDraft.tiles.at(-1))}`)
+      const name = tileName(nextDraft.tiles.at(-1))
+      commitDraft(() => nextDraft, t`Added ${name}`)
       setShowPicker(false)
       setInsert(null)
       if (newId) focusNewTile(newId)
@@ -647,11 +695,12 @@ export const useDashboardEditor = ({
 
   const handleSelectDashboardTemplate = useCallback(
     (template: DashboardTemplate) => {
+      const name = i18n._(template.displayName)
       commitDraft(draft => {
-        const named = draft.displayName.trim() && draft.displayName !== UNTITLED_DASHBOARD_NAME
+        const named = draft.displayName.trim() && draft.displayName !== untitledDashboard()
         const filled = template.tiles(templateContext).reduce((board, tile) => addPlacedTile(board, tile), draft)
-        return named ? filled : { ...filled, displayName: template.displayName }
-      }, `Started from ${template.displayName}`)
+        return named ? filled : { ...filled, displayName: name }
+      }, t`Started from ${name}`)
       setShowPicker(false)
     },
     [commitDraft, templateContext],
@@ -672,6 +721,7 @@ export const useDashboardEditor = ({
     addBesideRef.current = selectedTileId
     setSelectedTileId(null)
     setShowPicker(true)
+    setPickerPresses(presses => presses + 1)
     setInsert(null)
   }, [selectedTileId])
 
@@ -701,6 +751,7 @@ export const useDashboardEditor = ({
     saving,
     showPicker,
     setShowPicker,
+    pickerPresses,
     autoFocusName,
     selectedTileId,
     selectedTile,
@@ -709,6 +760,7 @@ export const useDashboardEditor = ({
     effectiveDashboard,
     dirtyCount,
     resumeBanner,
+    resumeDrops,
     patchDraftMeta,
     enterEditMode,
     handleSave,

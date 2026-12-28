@@ -3,7 +3,14 @@ import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it, vi } from 'vitest'
 import { CreateRequestSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { browserTimezone, civilToInstant, floorToZoneBucket, nextZoneBucket } from './timezone'
+import {
+  browserTimezone,
+  civilToInstant,
+  floorToZoneBucket,
+  nextZoneBucket,
+  zonedCivil,
+  zoneOffsetMs,
+} from './timezone'
 
 describe('browserTimezone', () => {
   // V8 reports '+00:00' under TZ=GMT, and no zone at all under TZ=UTC0.
@@ -22,6 +29,23 @@ describe('browserTimezone', () => {
     expect(zone).toBe(expected)
     const request = create(CreateRequestSchema, { displayName: 'acme', reportingTimezone: zone })
     expect(createValidator().validate(CreateRequestSchema, request).kind).toBe('valid')
+  })
+})
+
+// A picked day ends at 23:59:59.999.
+describe('a time with milliseconds', () => {
+  it.each([
+    ['UTC', '2026-06-30T23:59:59.999Z'],
+    ['Asia/Kolkata', '2026-06-30T18:29:59.999Z'],
+    // The day the clocks go back.
+    ['America/New_York', '2026-11-02T04:59:59.999Z'],
+  ])('comes back from the calendar in %s as it was', (zone, instant) => {
+    const time = new Date(instant)
+    expect(civilToInstant(zonedCivil(time, zone), zone)).toEqual(time)
+  })
+
+  it.each([0, 1, 999])('has the same offset from UTC at %i ms', ms => {
+    expect(zoneOffsetMs('Asia/Kolkata', new Date(Date.UTC(2026, 5, 30) + ms))).toBe(5.5 * 60 * 60_000)
   })
 })
 
@@ -45,6 +69,17 @@ describe('a time the clocks skip', () => {
     expect(civilToInstant(skipped, 'America/New_York')).toEqual(new Date('2026-03-08T07:30:00Z'))
     expect(civilToInstant(skipped, 'America/Los_Angeles')).toEqual(new Date('2026-03-08T10:30:00Z'))
   })
+})
+
+// ClickHouse has a bucket for each of the two.
+it.each([
+  ['America/New_York', '2026-11-01T05:30:45.678Z', '2026-11-01T05:00:00Z'],
+  ['America/New_York', '2026-11-01T06:30:45.678Z', '2026-11-01T06:00:00Z'],
+  // Its hours start at half past by UTC.
+  ['Australia/Adelaide', '2026-04-04T15:45:00Z', '2026-04-04T15:30:00Z'],
+  ['Australia/Adelaide', '2026-04-04T16:45:00Z', '2026-04-04T16:30:00Z'],
+])('floors to the right one of two hours by one name in %s, at %s', (zone, instant, start) => {
+  expect(floorToZoneBucket(new Date(instant), Granularity.HOUR, zone)).toEqual(new Date(start))
 })
 
 describe('nextZoneBucket', () => {

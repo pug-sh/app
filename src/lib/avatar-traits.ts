@@ -3,7 +3,7 @@ import { structFirst } from '@/lib/struct'
 
 // No backend contract defines these: a customer picks whichever key they send on identify() or on
 // an event. A camelCase key comes before its snake_case spelling, so it wins where both arrive.
-const AVATAR_KEYS = [
+export const AVATAR_KEYS = [
   'avatar',
   'avatarUrl',
   'avatar_url',

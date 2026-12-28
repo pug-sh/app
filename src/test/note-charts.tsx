@@ -10,6 +10,7 @@ import {
   type Annotation,
   AnnotationSchema,
   BurstDetailsSchema,
+  CompareResponseSchema,
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
@@ -41,6 +42,7 @@ import { refusedBecause } from './rpc-errors'
 // and without a border width to take off that, every pointer would resolve to the last bucket.
 Object.defineProperty(window.SVGSVGElement.prototype, 'getScreenCTM', { value: () => null, configurable: true })
 Object.defineProperty(window.SVGElement.prototype, 'clientLeft', { value: 0, configurable: true })
+Object.defineProperty(window.SVGElement.prototype, 'clientTop', { value: 0, configurable: true })
 
 export const COLORS: SeriesColor[] = Array.from({ length: 6 }, () => ({
   line: '#4c8dff',
@@ -119,6 +121,10 @@ export const pugNote = (
     ...fields,
   })
 
+// One that says how many visitors a new page had.
+export const pageNote = (text: string, start: string, path: string, visitorCount = 24n) =>
+  pugNote(text, start, Origin.PAGE_LAUNCH, { details: { case: 'pageLaunch', value: { path, visitorCount } } })
+
 const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
 // Whether a note was on at some time in a window. A person's range is over at its end, and a burst still on.
 const isDuring = (note: Annotation, { startTime, endTime }: ListRequest) => {
@@ -141,6 +147,7 @@ export const serveNotes = (notes: Annotation[]) => {
   rpc.list.mockImplementation(async (window: ListRequest) =>
     create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
   )
+  rpc.compare.mockResolvedValue(create(CompareResponseSchema))
   rpc.create.mockImplementation(async (request: CreateRequest) => {
     const { text, startTime, endTime, ongoing, emoji, category, uri, chartQuery } = request
     const annotation = create(AnnotationSchema, {
@@ -173,6 +180,18 @@ export const serveNotes = (notes: Annotation[]) => {
     stored = stored.filter(each => each !== note)
   })
 }
+
+// What the server says of a chart in the week after a note: its figure, and the other notes in those days.
+export const weekAfter = ({ startTime }: Annotation, annotations: Annotation[]) =>
+  create(CompareResponseSchema, {
+    comparison: {
+      after: {
+        timeRange: { from: startTime, to: timestampFromDate(new Date(at(startTime) + 7 * 24 * 60 * 60_000)) },
+        value: 51,
+      },
+      annotations,
+    },
+  })
 
 // The query of a trends chart of these events.
 export const trendsOf = (...kinds: string[]) =>
@@ -252,10 +271,22 @@ export const pointerAt = (day: number) => ({ clientX: 60 + (day - 1) * 360 })
 export const plotOf = (container: HTMLElement) =>
   container.querySelector('svg > g[transform^="translate("]') as SVGGElement
 // Where the plot starts in the chart, and how wide it is.
-export const plotBox = (container: HTMLElement) => ({
-  left: Number.parseFloat(plotOf(container).getAttribute('transform')?.slice('translate('.length) ?? ''),
-  width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
-})
+export const plotBox = (container: HTMLElement) => {
+  const [left, top] =
+    plotOf(container)
+      .getAttribute('transform')
+      ?.match(/[\d.]+/g)
+      ?.map(Number) ?? []
+  return { left, top, width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')) }
+}
+// The middle of a bar of the chart, for a pointer.
+export const middleOf = (container: HTMLElement, bar: Element) => {
+  const { left, top } = plotBox(container)
+  const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name =>
+    Number.parseFloat(bar.getAttribute(name) ?? ''),
+  )
+  return { clientX: left + x + width / 2, clientY: top + y + height / 2 }
+}
 export const hover = (container: HTMLElement, day: number) => fireEvent.mouseMove(plotOf(container), pointerAt(day))
 
 // The marker a chip's button stands for, which has the pointer, and where the pointer lands on it.

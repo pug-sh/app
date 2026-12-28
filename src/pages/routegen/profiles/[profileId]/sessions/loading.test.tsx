@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetProfileSessionsResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { getProfileSessions, params } = vi.hoisted(() => ({
   getProfileSessions: vi.fn(),
@@ -92,6 +93,16 @@ describe("a person's sessions", () => {
     await act(async () => fail(new Error('down')))
     const retry = screen.getByRole('button', { name: 'Retry' })
     expect(retry.compareDocumentPosition(screen.getByText('263')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('starts over when the server refuses the next page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await visit()
+    await act(async () => land({ ...answer(263), nextPageToken: 'more' }))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Load more sessions' })))
+    await act(async () => fail(refusedBecause('INVALID_PAGE_TOKEN')))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+    expect(getProfileSessions.mock.lastCall![0].pageToken).toBe('')
   })
 
   it("never starts from another project's rows", async () => {

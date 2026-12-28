@@ -1,10 +1,14 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
@@ -43,9 +47,13 @@ const sliceInk = (fill: string) => {
   return contrast(WHITE, ground) >= contrast(NEAR_BLACK, ground) ? 'fill-white' : 'fill-[#171717]'
 }
 
-const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`
-const labelName = (name: string, maxLength = 16) =>
-  name.length > maxLength ? `${name.slice(0, maxLength - 1)}…` : name
+const percent = (value: number, total: number) => formatPercent((value / total) * 100, 1)
+const labelName = (name: string, room = 16) => {
+  if (roomInCh(name) <= room) return name
+  let cut = name
+  while (roomInCh(cut) > room - 1) cut = cut.slice(0, -1)
+  return `${cut}…`
+}
 
 // Labels on very small arcs collide more than they help. Those slices remain
 // named in the legend, through keyboard focus, and in the donut centre.
@@ -92,7 +100,7 @@ export const PieChart = ({
   if (hasNegativeValue) {
     return (
       <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
-        Pie charts require non-negative values
+        <Trans>Pie charts require non-negative values</Trans>
       </div>
     )
   }
@@ -115,7 +123,7 @@ export const PieChart = ({
         preserveAspectRatio="xMidYMid meet"
         className={cn('block aspect-square w-full max-w-72', compact && 'h-full min-h-0 max-h-full max-w-full')}
         role="group"
-        aria-label="Pie chart"
+        aria-label={t`Pie chart`}
       >
         {pie(slices).map((arc, index) => {
           const [labelX, labelY] = path.centroid(arc)
@@ -166,7 +174,7 @@ export const PieChart = ({
           {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}
         </text>
         <text textAnchor="middle" y="18" className="fill-muted-foreground text-xs">
-          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : 'total'}
+          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : t`total`}
         </text>
       </svg>
     </div>

@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ComposedChart } from '@/components/charts/composed-chart'
-import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { bucketShares, type Goal, SHARE_FORMAT } from '../analysis'
 import type { ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
@@ -12,6 +12,7 @@ import { shareDomain, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
+import { SeriesBar } from './series-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -27,6 +28,7 @@ export const BarChart = memo(function BarChart({
   data: points,
   seriesNames,
   seriesColors,
+  seriesParts,
   granularity,
   timeZone,
   stacked = false,
@@ -38,6 +40,8 @@ export const BarChart = memo(function BarChart({
   data: ChartPoint[]
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   granularity: Granularity
   timeZone: string
   stacked?: boolean
@@ -76,7 +80,6 @@ export const BarChart = memo(function BarChart({
       <ChartNotesProvider value={notes}>
         <ComposedChart
           aspectRatio="auto"
-          barGap={stacked ? 0 : 6}
           className={className}
           data={chartData}
           margin={margin}
@@ -94,7 +97,7 @@ export const BarChart = memo(function BarChart({
           ))}
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
-          <DragRangeBar />
+          <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} showCrosshair={false} />
         </ComposedChart>
       </ChartNotesProvider>

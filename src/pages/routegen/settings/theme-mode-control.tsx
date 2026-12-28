@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { cn } from '@/lib/utils'
 import type { ModeChoice } from '@/pages/routegen/settings/theme-target'
 import type { ThemeFamily } from '@/theme/format'
@@ -7,7 +8,7 @@ const ThemeModeControl = ({
   value,
   family,
   followLabel,
-  label = 'Mode for this theme',
+  label = t`Mode for this theme`,
   disabled = false,
   onChange,
 }: {
@@ -20,8 +21,8 @@ const ThemeModeControl = ({
 }) => {
   const choices: [ModeChoice, string][] = [
     ['follow', followLabel],
-    ['light', 'Always light'],
-    ['dark', 'Always dark'],
+    ['light', t`Always light`],
+    ['dark', t`Always dark`],
   ]
 
   return (

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtom } from 'jotai'
 import { ExternalLink, X } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -20,11 +22,13 @@ export const AiSetupLink = () => {
   if (hidden) return null
   return (
     <span className="inline-flex items-center gap-0.5">
-      <McpGuideLink>AI setup</McpGuideLink>
+      <McpGuideLink>
+        <Trans>AI setup</Trans>
+      </McpGuideLink>
       <button
         type="button"
         onClick={() => setHidden(true)}
-        aria-label="Hide AI setup"
+        aria-label={t`Hide AI setup`}
         className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
       >
         <X className="size-3.5" />

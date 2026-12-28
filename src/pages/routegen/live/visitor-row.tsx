@@ -1,13 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import { useAtomValue } from 'jotai'
 import { Laptop, Monitor, Smartphone, Tv } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { CountryFlag } from '@/components/country-flag'
 import { EventPeek } from '@/components/event-cards/peek'
 import IdentityAvatar from '@/components/identity-avatar'
 import {
-  activeSpan,
   describeEvent,
   deviceTypeLabel,
   eventAvatarUrl,
@@ -15,10 +15,10 @@ import {
   formatCountryName,
   localClock,
   resolveDeviceType,
-  type SessionStat,
   type VisitorDeviceType,
 } from '@/components/live-map/live-visitors'
 import { Skeleton } from '@/components/ui/skeleton'
+import { themeRevisionAtom } from '@/data/theme.atoms'
 import { deviceModelOf } from '@/lib/auto-properties'
 import { getSeriesColor } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
@@ -77,15 +77,18 @@ const Journey = ({ events }: { events: ActivityEvent[] }) => (
 type Props = {
   visitor: ActivityEvent
   journey: ActivityEvent[]
-  stat?: SessionStat
+  // Time active, not last-seen: a live list's "last seen" reads "just now" all the way down.
+  span?: string | null
   selected: boolean
   highlighted: boolean
-  onClick: () => void
+  onSelect: (distinctId: string) => void
   onHover: (distinctId: string | null) => void
 }
 
-const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, onHover }: Props) => {
+const VisitorRow = ({ visitor, journey, span, selected, highlighted, onSelect, onHover }: Props) => {
   const ref = useRef<HTMLLIElement>(null)
+  // getSeriesColor reads the palette App swaps on a theme change, which no prop carries.
+  useAtomValue(themeRevisionAtom)
   const lastSeen = tsToDate(visitor.occurTime)
   const auto = visitor.autoProperties
   const { kind, detail } = describeEvent(visitor)
@@ -97,8 +100,6 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
   const countryName = country ? formatCountryName(country) : null
   const localTime = localClock(structGet(auto, '$timezone'), lastSeen)
   const identity = eventIdentity(visitor)
-  // Time active, not last-seen: a live list's "last seen" reads "just now" all the way down.
-  const span = activeSpan(stat)
 
   // Bring the hovered marker's row into view; `nearest` keeps a visible row exactly where it is.
   useEffect(() => {
@@ -114,7 +115,11 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
       onMouseLeave={() => onHover(null)}
       className={`rounded-lg transition-colors ${rowTone(selected, highlighted)}`}
     >
-      <button type="button" onClick={onClick} className="flex w-full gap-2.5 rounded-lg px-2 py-1.5 text-left">
+      <button
+        type="button"
+        onClick={() => onSelect(visitor.distinctId)}
+        className="flex w-full gap-2.5 rounded-lg px-2 py-1.5 text-left"
+      >
         <IdentityAvatar
           id={visitor.distinctId}
           src={eventAvatarUrl(visitor)}
@@ -187,4 +192,5 @@ export const VisitorRowSkeletons = ({ rows }: { rows: number }) => (
   </div>
 )
 
-export default VisitorRow
+// Memoized, so a refresh, a keystroke or a pointer crossing the list redraws only the rows it changes.
+export default memo(VisitorRow)

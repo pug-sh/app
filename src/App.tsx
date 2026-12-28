@@ -1,4 +1,6 @@
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -15,6 +17,7 @@ import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
 import { DemoBanner } from '@/components/demo-banner'
 import { DocumentTitle } from '@/components/layout/document-title'
 import { SidebarSkeleton } from '@/components/layout/sidebar-nav'
+import { ThemedIcons } from '@/components/themed-icons'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
@@ -63,7 +66,7 @@ import { cn } from '@/lib/utils'
 import { LinkPrefetch } from '@/pages/link-prefetch'
 import { PageFallback } from '@/pages/page-fallback'
 import { prefetchOverviewSchemaAtom } from '@/pages/routegen/overview/overview.atoms'
-import { landingRoute, OVERVIEW_ROUTE, routes } from '@/pages/routes'
+import { LIVE_ROUTE, landingRoute, OVERVIEW_ROUTE, routes } from '@/pages/routes'
 import { SharedDashboardSkeleton } from '@/pages/shared-dashboard-skeleton'
 import { applyCompiledTheme } from '@/theme/apply'
 import { buildPaintCache, readPaintCache, writePaintCache } from '@/theme/paint-cache'
@@ -143,13 +146,21 @@ const LandingPreload = () => {
   const authenticated = useAtomValue(isAuthenticatedAtom)
   const { parser } = useRouter()
   const prefetchOverviewSchema = useSetAtom(prefetchOverviewSchemaAtom)
+  const store = useStore()
   useEffect(() => {
     if (!authenticated) return
     const { pathname } = window.location
     const landing = landingRoute(parser, pathname)
     void preloadLanding(landing)
     if (landing === OVERVIEW_ROUTE) prefetchOverviewSchema(projectIdOf(pathname))
-  }, [authenticated, parser, prefetchOverviewSchema])
+    // Imported here, or every page's first download would carry Live's helpers. If it can't load, the page asks.
+    if (landing === LIVE_ROUTE) {
+      import('@/pages/routegen/live/live.atoms').then(
+        ({ prefetchLiveEventsAtom }) => store.set(prefetchLiveEventsAtom, projectIdOf(pathname)),
+        () => {},
+      )
+    }
+  }, [authenticated, parser, prefetchOverviewSchema, store])
   return null
 }
 
@@ -181,7 +192,21 @@ export const SessionUrlGuard = () => {
   return null
 }
 
-const sayOrgGone = () => toast.message('Your previous organization is no longer available')
+const joinedMessage = (name: string | undefined, others: number) => {
+  if (others === 0) return name === undefined ? t`You joined a new organization.` : t`You joined ${name}.`
+  if (name === undefined) {
+    return plural(others, {
+      one: 'You joined a new organization and # more organization.',
+      other: 'You joined a new organization and # more organizations.',
+    })
+  }
+  return plural(others, {
+    one: `You joined ${name} and # more organization.`,
+    other: `You joined ${name} and # more organizations.`,
+  })
+}
+
+const sayOrgGone = () => toast.message(t`Your previous organization is no longer available`)
 
 // Exported for its tests: this owns the only default project pick in the app, and the rules it
 // follows (defer to the route, restore the last visit, then fall back to the first) are each a
@@ -350,11 +375,8 @@ export const WorkspaceBootstrap = () => {
 
   useEffect(() => {
     if (status !== 'ready' || joinedOrgIds.length === 0 || !activeOrg) return
-    const name = [activeOrg, ...orgs].find(org => org.id === joinedOrgIds[0])?.displayName ?? 'a new organization'
-    const others = joinedOrgIds.length - 1
-    let message = `You joined ${name}.`
-    if (others > 0) message = `You joined ${name} and ${others} more organization${others > 1 ? 's' : ''}.`
-    toast.success(message)
+    const name = [activeOrg, ...orgs].find(org => org.id === joinedOrgIds[0])?.displayName
+    toast.success(joinedMessage(name, joinedOrgIds.length - 1))
     setJoinedOrgIds([])
   }, [status, joinedOrgIds, activeOrg, orgs, setJoinedOrgIds])
 
@@ -435,7 +457,7 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
         </div>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden print:hidden">
           <span className="relative -ml-1">
-            <SidebarTrigger />
+            <SidebarTrigger aria-label={t`Toggle Sidebar`} />
             {ready && <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />}
           </span>
         </header>
@@ -459,8 +481,10 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
           including ones not written yet. Per-region markers would have to be remembered forever,
           and forgetting one puts a third party's PII in our project permanently. The cost is that
           button labels in here are blanked too; trackFeature() names those explicitly instead.
+
+          A popup is drawn outside <main>, so each shared one (components/ui) has a marker of its own.
         */}
-        <main className="relative flex flex-1 flex-col overflow-x-clip" data-pug-no-capture>
+        <main className="relative flex flex-1 flex-col overflow-x-clip" data-fits-paper data-pug-no-capture>
           <Suspense fallback={<PageFallback />}>{ready ? <Router /> : <PageFallback />}</Suspense>
         </main>
         {!fullBleed && (
@@ -475,9 +499,9 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
 }
 
 const WorkspaceError = ({ message }: { message: string }) => (
-  <AuthStatus icon={AlertCircle} tone="negative" title="Unable to load workspace" description={message}>
+  <AuthStatus icon={AlertCircle} tone="negative" title={t`Unable to load workspace`} description={message}>
     <Button variant="outline" className="mt-6 h-10" onClick={() => window.location.reload()}>
-      Retry
+      <Trans>Retry</Trans>
     </Button>
   </AuthStatus>
 )
@@ -544,9 +568,9 @@ const App = () => {
     // The demo's own origin has no sign-in: everyone there is the demo viewer.
     if (!authenticated) return isDemoHost() ? <Demo /> : <SignIn />
     if (isOAuthAuthorize) return <OAuthAuthorize />
-    if (failed) return <WorkspaceError message={workspaceError ?? 'Please try again.'} />
+    if (failed) return <WorkspaceError message={workspaceError ?? t`Please try again.`} />
     if (status === 'needs-selection') return <SelectOrg />
-    return <AuthPending label="Loading your workspace…" />
+    return <AuthPending label={t`Loading your workspace…`} />
   }
 
   const content = () => {
@@ -561,9 +585,10 @@ const App = () => {
     // swaps only its children. The pages used to bring their own, which meant React tore the
     // canvas down between them: the ground changed twice and the wall's drift restarted.
     // The Suspense sits inside it for the same reason: a page's chunk loads on the canvas.
+    // A magic link and a provider's answer work once, so a reload there would lose the sign-in.
     if (onAuthCanvas) {
       return (
-        <AuthSplit>
+        <AuthSplit canReload={!isMagicLink && !isOAuthCallback}>
           <Suspense fallback={<AuthPending />}>{authScreen()}</Suspense>
         </AuthSplit>
       )
@@ -572,7 +597,7 @@ const App = () => {
   }
 
   return (
-    <>
+    <ThemedIcons>
       <ThemeApplier awaitWorkspace={mountsWorkspace} />
       <FetchedThemeSync />
       <SessionUrlGuard />
@@ -590,9 +615,9 @@ const App = () => {
       {mountsWorkspace ? <LandingPreload /> : null}
       {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
       <div data-pug-no-capture>
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" containerAriaLabel={t`Notifications`} />
       </div>
-    </>
+    </ThemedIcons>
   )
 }
 

@@ -2,6 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { speakTestLanguage } from '@/test/test-language'
 import {
   assignLanes,
   endPreset,
@@ -68,6 +69,12 @@ describe('formatSpan', () => {
     [7 * 864e5, '7 days'],
     [RANGE_MAX_MS, '400 days'],
   ])('tells %d ms as %j', (ms, text) => expect(formatSpan(ms)).toBe(text))
+
+  it('can be translated whole', () => {
+    speakTestLanguage()
+    const spans = [0, 80 * 60_000, 864e5 + 13 * 36e5].map(formatSpan)
+    expect(spans.join('\n')).not.toMatch(/[a-z]/i)
+  })
 })
 
 describe('endPreset', () => {

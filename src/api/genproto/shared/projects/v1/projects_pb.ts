@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shared/projects/v1/projects.proto.
  */
 export const file_shared_projects_v1_projects: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvcHJvamVjdHMvdjEvcHJvamVjdHMucHJvdG8SEnNoYXJlZC5wcm9qZWN0cy52MSIPCgtMaXN0UmVxdWVzdFgCIj8KDExpc3RSZXNwb25zZRItCghwcm9qZWN0cxgBIAMoCzIbLnNoYXJlZC5wcm9qZWN0cy52MS5Qcm9qZWN0WAIiVwoHUHJvamVjdBIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDgoGb3JnX2lkGAMgASgJEhgKEG9yZ19kaXNwbGF5X25hbWUYBCABKAlYAjJcCg9Qcm9qZWN0c1NlcnZpY2USSQoETGlzdBIfLnNoYXJlZC5wcm9qZWN0cy52MS5MaXN0UmVxdWVzdBogLnNoYXJlZC5wcm9qZWN0cy52MS5MaXN0UmVzcG9uc2VCXFpMZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9zaGFyZWQvcHJvamVjdHMvdjE7c2hhcmVkcHJvamVjdHN2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw");
+  fileDesc("CiFzaGFyZWQvcHJvamVjdHMvdjEvcHJvamVjdHMucHJvdG8SEnNoYXJlZC5wcm9qZWN0cy52MSIPCgtMaXN0UmVxdWVzdFgCIj8KDExpc3RSZXNwb25zZRItCghwcm9qZWN0cxgBIAMoCzIbLnNoYXJlZC5wcm9qZWN0cy52MS5Qcm9qZWN0WAIiagoHUHJvamVjdBIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDgoGb3JnX2lkGAMgASgJEhgKEG9yZ19kaXNwbGF5X25hbWUYBCABKAkSEQoJdGltZV96b25lGAUgASgJWAIyXAoPUHJvamVjdHNTZXJ2aWNlEkkKBExpc3QSHy5zaGFyZWQucHJvamVjdHMudjEuTGlzdFJlcXVlc3QaIC5zaGFyZWQucHJvamVjdHMudjEuTGlzdFJlc3BvbnNlQlxaTGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vc2hhcmVkL3Byb2plY3RzL3YxO3NoYXJlZHByb2plY3RzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8");
 
 /**
  * @generated from message shared.projects.v1.ListRequest
@@ -71,6 +71,14 @@ export type Project = Message<"shared.projects.v1.Project"> & {
    * @generated from field: string org_display_name = 4;
    */
   orgDisplayName: string;
+
+  /**
+   * The IANA time zone the project's charts use, such as "Asia/Kolkata". Its days start at midnight there, so use it to
+   * work out what "today" is.
+   *
+   * @generated from field: string time_zone = 5;
+   */
+  timeZone: string;
 };
 
 /**

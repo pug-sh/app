@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AggregationType,
@@ -9,6 +9,7 @@ import {
   type QueryRequest,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import type { CompareTo } from '../dashboards/compare-query'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
@@ -60,8 +61,8 @@ const kpi = (compareTo: CompareTo, range = { from: day(8), to: day(11) }) => (
     title="Event volume"
     via="page_view"
     query={buildTrendsQuery('page_view', AggregationType.TOTAL)}
-    globalTimeRange={range}
-    globalGranularity={Granularity.DAY}
+    range={range}
+    granularity={Granularity.DAY}
     queryKeyPrefix="test-kpi"
     compareTo={compareTo}
   />
@@ -160,5 +161,19 @@ describe('the Overview KPI tile', () => {
 
     await act(async () => release(totalOf(20)))
     expect(await screen.findByText('400.0%')).toBeTruthy()
+  })
+
+  it('links to the dates its number covers', async () => {
+    query.mockResolvedValue(trends)
+    // The page sends no granularity until it has dates or a pick of one, and the tile asks by its own.
+    render(<KpiTile {...kpi('off').props} granularity={undefined} />)
+    await screen.findByText('page_view')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu: Event volume' }))
+    const items = (await screen.findAllByRole('menuitem')) as HTMLAnchorElement[]
+    const opens = items.map(({ href }) => readFilterQueryParams(new URL(href).search))
+    expect(opens.map(({ timeRange }) => timeRange)).toEqual(Array(3).fill({ from: day(8), to: day(11) }))
+    const [asked] = query.mock.calls[0] as [QueryRequest]
+    expect(opens[0].granularity).toBe(asked.granularity)
   })
 })

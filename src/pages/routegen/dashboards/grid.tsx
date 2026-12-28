@@ -1,6 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { Plus } from 'lucide-react'
 import {
   type ComponentProps,
+  type CSSProperties,
   type FocusEvent,
   Fragment,
   memo,
@@ -13,14 +16,17 @@ import {
   useState,
 } from 'react'
 import { type LayoutItem, ResponsiveGridLayout, type ResponsiveLayouts, useContainerWidth } from 'react-grid-layout'
+import { type PositionStrategy, transformStrategy } from 'react-grid-layout/core'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { i18n } from '@/lib/language'
+import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
-import { DISPLAY_GRID_COLUMNS, displayPositionToStored, getTileMinHeight, layoutForTiles } from './grid-layout'
+import { DISPLAY_GRID_COLUMNS, displayPositionToStored, drawnLayout, getTileMinHeight } from './grid-layout'
 import type { StoredAnswers } from './stored-answers'
 import { DashboardTileBody } from './tiles'
 
@@ -31,6 +37,17 @@ import './grid.css'
 const ResponsiveGridLayoutWithWidth = (props: Omit<ComponentProps<typeof ResponsiveGridLayout>, 'width'>) => {
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
   return <div ref={containerRef}>{mounted ? <ResponsiveGridLayout {...props} width={width} /> : null}</div>
+}
+
+// A tile is moved to its place, and also says where that is: on paper Firefox needs it to stand there (index.css).
+const PLACES: PositionStrategy = {
+  ...transformStrategy,
+  calcStyle: at =>
+    ({
+      ...transformStrategy.calcStyle(at),
+      '--tile-top': `${at.top}px`,
+      '--tile-left': `${at.left}px`,
+    }) as CSSProperties,
 }
 
 // The editor renders a familiar 12-column grid with fixed gutters while the API
@@ -44,6 +61,14 @@ export type DashboardLayouts = ResponsiveLayouts<keyof typeof BREAKPOINTS>
 export type DashboardMode = 'view' | 'edit'
 
 export type LayoutChange = { kind: 'move' | 'resize'; tileId: string }
+
+const stackedHeight = (tile: DashboardTile) => Math.max(tilePosition(tile).h, getTileMinHeight(tile)) * GRID_PITCH
+
+// What the floating edit bar takes off the top of the window, and a gap below it: it wraps where there's less width.
+const editBarRoom = (isMobile: boolean) => {
+  if (isMobile) return 160
+  return window.innerWidth < 1024 ? 98 : 70
+}
 
 const SETTINGS_ID = '__settings__'
 const rowsFor = (px: number) => Math.ceil((px + GRID_VERTICAL_GAP) / GRID_PITCH)
@@ -89,13 +114,13 @@ export const rowCuts = (items: readonly LayoutItem[]) => {
   return [...cuts].sort((a, b) => a - b)
 }
 
-const WIDTH_NAMES: Record<number, string> = {
-  3: '¼ width',
-  4: '⅓ width',
-  6: '½ width',
-  8: '⅔ width',
-  9: '¾ width',
-  12: 'Full width',
+const WIDTH_NAMES: Record<number, MessageDescriptor> = {
+  3: msg`¼ width`,
+  4: msg`⅓ width`,
+  6: msg`½ width`,
+  8: msg`⅔ width`,
+  9: msg`¾ width`,
+  12: msg`Full width`,
 }
 
 const ResizeLabel = ({ w }: { w: number }) => {
@@ -107,7 +132,7 @@ const ResizeLabel = ({ w }: { w: number }) => {
         name ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background',
       ].join(' ')}
     >
-      {name ?? `${w} of ${DISPLAY_GRID_COLUMNS} columns`}
+      {name ? i18n._(name) : t`${w} of ${DISPLAY_GRID_COLUMNS} columns`}
     </span>
   )
 }
@@ -120,8 +145,8 @@ const GapInsert = ({ at, onInsert }: { at: number; onInsert: () => void }) => (
     <div className="h-px flex-1 bg-primary/40 opacity-0 transition-opacity group-focus-within/gap:opacity-100 group-hover/gap:opacity-100" />
     <button
       type="button"
-      aria-label="Add a tile here"
-      title="Add a tile here"
+      aria-label={t`Add a tile here`}
+      title={t`Add a tile here`}
       onClick={onInsert}
       className="mx-2 flex size-6 items-center justify-center rounded-full border border-primary/40 bg-background text-link opacity-0 shadow-xs transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover/gap:opacity-100"
     >
@@ -245,7 +270,8 @@ export const DashboardGrid = ({
   renderInsert?: () => ReactNode
 }) => {
   const editable = mode === 'edit'
-  const settingsOpen = Boolean(settingsTileId && renderSettings && tiles.some(tile => tile.id === settingsTileId))
+  const settingsTile = renderSettings && tiles.find(tile => tile.id === settingsTileId)
+  const settingsOpen = Boolean(settingsTile)
   const insertOpen = !settingsOpen && insertAt != null && !!renderInsert
   const stripOpen = settingsOpen || insertOpen
   // The grid mounts a new item a render after its layout, so the strip is measured when its node arrives.
@@ -258,41 +284,47 @@ export const DashboardGrid = ({
     setSettingsHeight(settingsNode.offsetHeight || 360)
     return () => observer.disconnect()
   }, [settingsNode])
+  const isMobile = useIsMobile()
+
+  // Worked out here, not taken from the grid: it reports its layout only once that changes, so a board just opened would
+  // offer no places between its rows.
+  const drawn = useMemo(() => drawnLayout(tiles), [tiles])
+  const layouts = useMemo(() => {
+    const rows = rowsFor(settingsHeight)
+    if (insertOpen && insertAt != null) return { lg: withRowAt(drawn, insertAt, rows) }
+    if (settingsOpen && settingsTileId) return { lg: withSettingsRow(drawn, settingsTileId, rows) }
+    return { lg: drawn }
+  }, [drawn, settingsOpen, settingsTileId, insertOpen, insertAt, settingsHeight])
+  const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
+
+  // The settings start below their tile's row, and the tile stays in view above them, clear of the floating edit bar.
+  // Their first lines are on the screen whatever the tile's height: 7rem on a phone, held either way, 15rem elsewhere.
+  const rowOf = (id: string) => layouts.lg.find(item => item.i === id)?.y ?? 0
+  let roomAbove = editBarRoom(isMobile)
+  if (settingsTile && isMobile) roomAbove += stackedHeight(settingsTile) + GRID_VERTICAL_GAP
+  else if (settingsTile) roomAbove += (rowOf(SETTINGS_ID) - rowOf(settingsTile.id)) * GRID_PITCH
+  const scrollMarginTop = `min(${roomAbove}px, 100svh - ${isMobile || window.innerHeight < 500 ? 7 : 15}rem)`
   useEffect(() => {
     if (!settingsNode) return
     // After react-grid-layout's 200ms move, so it scrolls to where the strip lands.
-    const timer = window.setTimeout(() => settingsNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 220)
+    const timer = window.setTimeout(() => {
+      const bothFit = roomAbove + settingsNode.offsetHeight <= window.innerHeight
+      bringIntoView(settingsNode, bothFit ? 'nearest' : 'start')
+    }, 220)
     return () => window.clearTimeout(timer)
   }, [settingsNode, settingsTileId, insertAt])
 
-  const [insertRows, setInsertRows] = useState<ReadonlyMap<string, number>>(new Map())
-  const layouts = useMemo(() => {
-    const base = layoutForTiles(tiles)
-    if (insertOpen && insertAt != null) {
-      // The line was read off the drawn board, which a stored gap (a deleted tile's) can sit above.
-      const drawnBase = base.map(item => ({ ...item, y: insertRows.get(item.i) ?? item.y }))
-      return { lg: withRowAt(drawnBase, insertAt, rowsFor(settingsHeight)) }
-    }
-    if (!settingsOpen || !settingsTileId) return { lg: base }
-    return { lg: withSettingsRow(base, settingsTileId, rowsFor(settingsHeight)) }
-  }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
-  const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
-  const isMobile = useIsMobile()
   const [arranging, setArranging] = useState(false)
   const [resizing, setResizing] = useState<{ id: string; w: number } | null>(null)
-  // What the grid drew, after compacting: a gap's line is read off it, not off the stored positions.
-  const [drawn, setDrawn] = useState<readonly LayoutItem[]>([])
   const cuts = useMemo(
-    () => (editable && onInsertAt && !stripOpen ? rowCuts(drawn.filter(item => item.i !== SETTINGS_ID)) : []),
+    () => (editable && onInsertAt && !stripOpen ? rowCuts(drawn) : []),
     [editable, onInsertAt, stripOpen, drawn],
   )
   const highlightRef = useRef<HTMLDivElement>(null)
 
   // Bring a just-added/duplicated tile into view so it never lands off-screen.
   useEffect(() => {
-    if (highlightTileId && highlightRef.current) {
-      highlightRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-    }
+    if (highlightTileId && highlightRef.current) bringIntoView(highlightRef.current, 'nearest')
   }, [highlightTileId])
 
   // Persist only on an explicit drag/resize stop, never on mount/reflow, so loading
@@ -316,6 +348,7 @@ export const DashboardGrid = ({
     // Don't steal presses on the grip, the resize handle or controls. A press on the title selects the tile and still
     // edits the title.
     if (
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
       target?.closest('.tile-drag-handle, .react-resizable-handle, button, a, input, textarea, [data-no-drag="true"]')
     )
       return
@@ -375,20 +408,18 @@ export const DashboardGrid = ({
     })
     return (
       <div className="flex flex-col gap-4">
-        {ordered.map(tile => {
-          const pos = tilePosition(tile)
-          const height = Math.max(pos.h, getTileMinHeight(tile)) * GRID_PITCH
-          return (
-            <Fragment key={tile.id}>
-              <div data-tile-stack-item className="group flex flex-col" style={{ height }}>
-                {renderTileContent(tile)}
+        {ordered.map(tile => (
+          <Fragment key={tile.id}>
+            <div data-tile-stack-item className="group flex flex-col" style={{ height: stackedHeight(tile) }}>
+              {renderTileContent(tile)}
+            </div>
+            {settingsOpen && tile.id === settingsTileId ? (
+              <div ref={setSettingsNode} style={{ scrollMarginTop }}>
+                {renderSettings?.(50)}
               </div>
-              {settingsOpen && tile.id === settingsTileId ? (
-                <div ref={setSettingsNode}>{renderSettings?.(50)}</div>
-              ) : null}
-            </Fragment>
-          )
-        })}
+            ) : null}
+          </Fragment>
+        ))}
       </div>
     )
   }
@@ -399,15 +430,7 @@ export const DashboardGrid = ({
       {arranging || !onInsertAt
         ? null
         : cuts.map(at => (
-            <GapInsert
-              key={at}
-              at={at}
-              onInsert={() => {
-                const rows = new Map(drawn.map(item => [item.i, item.y]))
-                setInsertRows(rows)
-                onInsertAt(at, rows)
-              }}
-            />
+            <GapInsert key={at} at={at} onInsert={() => onInsertAt(at, new Map(drawn.map(item => [item.i, item.y])))} />
           ))}
       <ResponsiveGridLayoutWithWidth
         className="layout dashboard-grid"
@@ -417,14 +440,15 @@ export const DashboardGrid = ({
         rowHeight={GRID_PITCH - GRID_VERTICAL_GAP}
         margin={[GRID_HORIZONTAL_GAP, GRID_VERTICAL_GAP]}
         containerPadding={[0, 0]}
+        positionStrategy={PLACES}
         dragConfig={{
           enabled: editable,
           handle: '.tile-drag-handle',
           cancel:
+            // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
             "button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle",
         }}
         resizeConfig={{ enabled: editable }}
-        onLayoutChange={setDrawn}
         onDrag={() => setArranging(true)}
         onResizeStart={() => setArranging(true)}
         onResize={(_layout, _old, item) => {
@@ -446,6 +470,7 @@ export const DashboardGrid = ({
             {/* It opens as the tiles below it move aside, over the same 200ms. */}
             <div
               ref={setSettingsNode}
+              style={{ scrollMarginTop }}
               className="duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
             >
               {settingsOpen ? renderSettings?.(anchor) : renderInsert?.()}

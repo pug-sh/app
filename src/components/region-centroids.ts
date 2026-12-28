@@ -1,3 +1,4 @@
+// oxlint-disable lingui/no-unlocalized-strings -- keys a region is looked up by
 /** Approximate subdivision centroids [longitude, latitude], keyed by COUNTRY:CODE or COUNTRY:NAME. */
 export const REGION_CENTROIDS: Record<string, [number, number]> = {
   'AU:ACT': [149, -35],

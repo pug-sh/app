@@ -4,7 +4,11 @@ import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { REFRESH_KEY } from '@/auth/jwt.atoms'
 import { badRequest, refusedBecause } from '@/test/rpc-errors'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { errorReason, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
+
+const SLOW = 'The server took too long to answer. Try again in a moment.'
+const DOWN = "The server isn't available right now. Try again in a few minutes."
 
 describe('rpcErrorMessage', () => {
   it("shows the server's reason", () => {
@@ -25,12 +29,46 @@ describe('rpcErrorMessage', () => {
   })
 
   it.each([
+    ['a timeout, which Connect words itself', new ConnectError('the operation timed out', Code.DeadlineExceeded), SLOW],
+    ["the server's own timeout", refusedBecause('DEADLINE_EXCEEDED', Code.DeadlineExceeded), SLOW],
+    ["a proxy's 503", new ConnectError('HTTP 503', Code.Unavailable), DOWN],
+    ['a server that is down', refusedBecause('UNAVAILABLE', Code.Unavailable), DOWN],
+    ["a proxy's 403", new ConnectError('HTTP 403', Code.PermissionDenied), 'Failed to add domain'],
+    ['a refusal that says nothing', new ConnectError('', Code.FailedPrecondition), 'Failed to add domain'],
+  ])('has words for %s', (_, err, message) => {
+    expect(rpcErrorMessage(err, 'Failed to add domain')).toBe(message)
+  })
+
+  it.each([
     ['ANNOTATION_CHANGED', 'This note changed since you opened it.'],
-    ['ANNOTATION_EMOJI_UNSUPPORTED', "pug can't draw that emoji yet. Pick another one."],
+    ['ANNOTATION_EMOJI_UNSUPPORTED', "Pug can't draw that emoji yet. Pick another one."],
     ['ANNOTATION_NOT_FOUND', 'This note was deleted.'],
     ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
+    ['CANNOT_DEMOTE_LAST_ADMIN', "You can't demote the last admin."],
+    // The server's own words for these speak to an assistant: "Call list_goals for the current ones."
+    ['GOAL_CHANGED', 'This goal changed since you opened it.'],
+    ['GOAL_LIMIT_REACHED', 'A project can have at most 3 goals.'],
+    ['GOAL_NAME_TAKEN', 'A goal with this name already exists.'],
+    ['GOAL_NOT_FOUND', 'This goal was removed.'],
   ])('has words of its own for %s', (reason, message) => {
     expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)
+  })
+
+  it("says a reason in the app's language", () => {
+    speakTestLanguage()
+
+    expect(rpcErrorMessage(refusedBecause('ANNOTATION_NOT_FOUND'), "Couldn't save the note.")).toBe(
+      wide('This note was deleted.'),
+    )
+  })
+
+  it.each([
+    ['names something only the server knows', 'SSO_CONNECTION_IN_USE'],
+    ['names the domain that failed', 'DOMAIN_VERIFICATION_FAILED'],
+    ["says what is wrong with a goal's event", 'GOAL_EVENT_INVALID'],
+    ["this build doesn't know", 'ADDED_TOMORROW'],
+  ])("shows the server's words for a reason that %s", (_, reason) => {
+    expect(rpcErrorMessage(refusedBecause(reason), 'Failed to remove domain')).toBe('refused')
   })
 })
 

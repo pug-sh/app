@@ -6,7 +6,7 @@ import { formatColor } from '../../lib/color/parse'
 import frozen from '../__fixtures__/pug-modes.json'
 import { BUILTINS, builtinRoots } from '../builtin'
 import { compileVariant, hashString } from '../compile'
-import { CHART_DEFAULTS, groupOf } from '../data-palette'
+import { CHART_DEFAULTS, type CompiledDataPalette, groupOf } from '../data-palette'
 import { fitFor } from '../fit'
 import { parseThemeObject } from '../format'
 import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from '../tokens'
@@ -16,6 +16,14 @@ const [, HIGH, BLIND, BOTH] = ACCESS_MODES
 
 const compileIn = (polarity: Polarity, access: AccessMode) =>
   compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access })
+
+// Events that Pug has named since the file was frozen. Their colours are new, and move none of the others.
+const NAMED_SINCE = ['ad_spend', 'ad_impression']
+
+const frozenData = (data: CompiledDataPalette) => {
+  const events = Object.entries(data.events).filter(([event]) => !NAMED_SINCE.includes(event))
+  return hashString(JSON.stringify({ ...data, events: Object.fromEntries(events) }))
+}
 
 // pug-modes.json is what Pug High Contrast and Pug Colourblind-safe compiled to while they were themes of their own.
 // Frozen once, never regenerated: a deliberate retune changes the preset and this expectation in the same commit.
@@ -30,13 +38,13 @@ describe.each(['light', 'dark'] as const)('Pug’s modes, %s', polarity => {
   it('high contrast is today’s Pug High Contrast', () => {
     const { vars, data } = compileIn(polarity, ACCESS_MODES[1])
     expect(vars).toEqual(frozen['high-contrast'][polarity].vars)
-    expect(hashString(JSON.stringify(data))).toBe(frozen['high-contrast'][polarity].data)
+    expect(frozenData(data)).toBe(frozen['high-contrast'][polarity].data)
   })
 
   // Spec correction 6: its data colours stay exact, and exactly these five change.
   it('colourblind keeps today’s data colours, and moves only the status colours', () => {
     const { vars, data } = compileIn(polarity, ACCESS_MODES[2])
-    expect(hashString(JSON.stringify(data))).toBe(frozen.colourblind[polarity].data)
+    expect(frozenData(data)).toBe(frozen.colourblind[polarity].data)
     const before = frozen.colourblind[polarity].vars
     const moved = Object.entries(vars).filter(([name, value]) => value !== before[name as keyof typeof before])
     expect(moved.map(([name]) => name).sort()).toEqual([

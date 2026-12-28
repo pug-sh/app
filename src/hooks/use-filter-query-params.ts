@@ -1,11 +1,21 @@
+import { plural, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  RetentionJoin,
+  type RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
+import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
+import { ADDED_UP } from '@/pages/routegen/insights/constants'
+import { isChosen } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
   createFormula,
@@ -14,6 +24,12 @@ import {
   writtenFormulas,
 } from '@/pages/routegen/insights/formula-state'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
+import { parseDayRanges } from '@/pages/routegen/insights/retention-days'
+import {
+  parseSpecRetention,
+  type RetentionOptions,
+  serializeRetentionOptions,
+} from '@/pages/routegen/insights/retention-options'
 import { normalizeTopKState, type TopKState } from '@/pages/routegen/insights/top-k'
 import {
   DEFAULT_USER_FLOW_CONFIG,
@@ -41,6 +57,7 @@ const VALID_AGGREGATIONS = [
   AggregationType.MIN,
   AggregationType.MAX,
 ]
+const VALID_JOINS = [RetentionJoin.FIRST_IN_RANGE, RetentionJoin.FIRST_EVER]
 const VALID_OPERATORS = new Set([
   FilterOperator.EQUALS,
   FilterOperator.NOT_EQUALS,
@@ -62,6 +79,7 @@ const EVENT_FILTERS_PARAM = 'ef'
 const FORMULAS_PARAM = 'fm'
 const PROP_FILTERS_PARAM = 'pf'
 const INSIGHT_TYPE_PARAM = 'it'
+const COMPARE_PARAM = 'compare'
 export const GRANULARITY_PARAM = 'gr'
 export const TIME_FROM_PARAM = 'tf'
 export const TIME_TO_PARAM = 'tt'
@@ -69,6 +87,7 @@ const BREAKDOWNS_PARAM = 'bd'
 const USER_FLOW_PARAM = 'uf'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
+const RETENTION_PARAM = 'rt'
 export const INCLUDE_BOTS_PARAM = 'bots'
 const INCLUDE_COOKIELESS_PARAM = 'cookieless'
 const PROFILE_SORT_PARAM = 'sort'
@@ -144,12 +163,19 @@ const namesKind = (value: unknown) => {
   return typeof kind === 'string' && kind.trim() !== ''
 }
 
-const parseEventFilterEntry = (value: unknown): EventFilterEntry | null => {
+// Of an event that Retention adds up. One without it asks who came back.
+const parseRetentionMeasure = (value: unknown) => {
+  const measure = value && typeof value === 'object' ? (value as Record<string, unknown>).retentionMeasure : undefined
+  return ADDED_UP.has(measure) ? (measure as RetentionMeasure) : undefined
+}
+
+// Profiles can ask about any event, and so can a retention.
+const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
   if (typeof v.kind !== 'string' || !Array.isArray(v.filters)) return null
   const kind = v.kind.trim()
-  if (!kind) return null
+  if (!kind && !allowEmptyKind) return null
   const filters = v.filters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[]
   const aggregation =
     typeof v.aggregation === 'number' && VALID_AGGREGATIONS.includes(v.aggregation as AggregationType)
@@ -161,7 +187,27 @@ const parseEventFilterEntry = (value: unknown): EventFilterEntry | null => {
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
     hidden: v.hidden === true,
+    retentionMeasure: parseRetentionMeasure(value),
   })
+}
+
+const isStringRecord = (value: unknown): value is Record<string, string> =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && isStringArray(Object.values(value))
+
+// Those of them that can be read.
+const parseRetentionOptions = (value: object): Partial<RetentionOptions> => {
+  const { spend, spendProperties, join, onOrAfter, rollingDays, dayRanges } = value as Record<string, unknown>
+  const spendEntry = parseEventFilterEntry(spend, true)
+  const knownJoin = VALID_JOINS.find(valid => valid === join)
+  const knownRanges = parseDayRanges(dayRanges)
+  return {
+    ...(spendEntry && { spend: spendEntry }),
+    ...(isStringRecord(spendProperties) && { spendProperties }),
+    ...(knownJoin && { join: knownJoin }),
+    ...(onOrAfter === true && { onOrAfter }),
+    ...(rollingDays === true && { rollingDays }),
+    ...(knownRanges && { dayRanges: knownRanges }),
+  }
 }
 
 // The proto's limits, which the editor's inputs keep to too.
@@ -208,10 +254,10 @@ const readTimeGranularityFromParams = (params: URLSearchParams) => {
   const rawTimeTo = rawTimeToParam === null ? NaN : Number(rawTimeToParam)
 
   const granularity = VALID_GRANULARITIES.includes(rawGranularity) ? (rawGranularity as Granularity) : undefined
-  const timeRange: TimeRange | undefined =
-    Number.isFinite(rawTimeFrom) && Number.isFinite(rawTimeTo) && rawTimeFrom <= rawTimeTo
-      ? { from: new Date(rawTimeFrom), to: new Date(rawTimeTo) }
-      : undefined
+  const from = new Date(rawTimeFrom)
+  const to = new Date(rawTimeTo)
+  // Never true of a date that doesn't exist: one left out, or a number past the last day a date can hold.
+  const timeRange: TimeRange | undefined = from <= to ? { from, to } : undefined
 
   return { granularity, timeRange }
 }
@@ -244,12 +290,13 @@ export const writeTimeGranularityQueryParams = (opts?: { granularity?: Granulari
   replaceUrlIfChanged(url)
 }
 
-export const readFilterQueryParams = (search = window.location.search) => {
+export const readFilterQueryParams = (search = window.location.search, { anyEvent = false } = {}) => {
   const params = new URLSearchParams(search)
   const rawEventFilters = parseJSONParam(params.get(EVENT_FILTERS_PARAM))
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
   const rawInsightTypeParam = params.get(INSIGHT_TYPE_PARAM)
   const rawInsightType = rawInsightTypeParam === null ? NaN : Number(rawInsightTypeParam)
+  const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
   const { granularity, timeRange } = readTimeGranularityFromParams(params)
 
   const hasEf = params.has(EVENT_FILTERS_PARAM)
@@ -260,7 +307,13 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
-  const parsedEvents = rawEvents.map(parseEventFilterEntry)
+  const isRetention = insightType === InsightType.RETENTION
+  // A retention that adds up can keep a place for an event that has yet to be picked.
+  const keepsPlaces = anyEvent || (isRetention && rawEvents.some(parseRetentionMeasure))
+  const parsedEvents = rawEvents.map(event => {
+    const entry = parseEventFilterEntry(event, anyEvent || isRetention)
+    return keepsPlaces || isChosen(entry) ? entry : null
+  })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
   // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
   const droppedRows = parsedEvents
@@ -288,24 +341,30 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
   const warnings: string[] = []
   if (hasEf && params.get(EVENT_FILTERS_PARAM) && eventFilters.length === 0) {
-    warnings.push('event filters')
+    warnings.push(t`event filters`)
   } else if (droppedEvents > 0) {
-    warnings.push(`${droppedEvents} event filter${droppedEvents === 1 ? '' : 's'}`)
+    warnings.push(plural(droppedEvents, { one: '# event filter', other: '# event filters' }))
   }
   if (hasPf && params.get(PROP_FILTERS_PARAM) && propFilters.length === 0) {
-    warnings.push('property filters')
+    warnings.push(t`property filters`)
   } else if (droppedProps > 0) {
-    warnings.push(`${droppedProps} property filter${droppedProps === 1 ? '' : 's'}`)
+    warnings.push(plural(droppedProps, { one: '# property filter', other: '# property filters' }))
   }
   if (hasBd && params.get(BREAKDOWNS_PARAM) && breakdowns.length === 0 && validBreakdowns.length === 0) {
-    warnings.push('breakdowns')
+    warnings.push(t`breakdowns`)
   } else if (droppedBreakdowns > 0) {
     const capHit = new Set(validBreakdowns).size > BREAKDOWN_MAX
-    const suffix = capHit ? ` (max ${BREAKDOWN_MAX})` : ''
-    warnings.push(`${droppedBreakdowns} breakdown${droppedBreakdowns === 1 ? '' : 's'}${suffix}`)
+    warnings.push(
+      capHit
+        ? plural(droppedBreakdowns, {
+            one: `# breakdown (max ${BREAKDOWN_MAX})`,
+            other: `# breakdowns (max ${BREAKDOWN_MAX})`,
+          })
+        : plural(droppedBreakdowns, { one: '# breakdown', other: '# breakdowns' }),
+    )
   }
   if (params.get(FORMULAS_PARAM) && (!Array.isArray(rawFormulas) || formulas.length < rawFormulas.length)) {
-    warnings.push('formulas')
+    warnings.push(t`formulas`)
   }
   const rawTopK = parseJSONParam(params.get(TOP_K_PARAM))
   const topK =
@@ -314,33 +373,45 @@ export const readFilterQueryParams = (search = window.location.search) => {
       : undefined
   // Surface a malformed/unusable `tk` like every other restorable param instead
   // of silently falling back to the default ranking.
-  if (hasTk && params.get(TOP_K_PARAM) && !topK) warnings.push('ranking')
+  if (hasTk && params.get(TOP_K_PARAM) && !topK) warnings.push(t`ranking`)
 
   const rawMap = parseJSONParam(params.get(MAP_PARAM))
   const map =
     rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)
       ? normalizeMapState(rawMap as Record<string, unknown>)
       : undefined
-  if (hasMp && params.get(MAP_PARAM) && !map) warnings.push('map')
+  if (hasMp && params.get(MAP_PARAM) && !map) warnings.push(t`map`)
 
-  const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
+  const rawRetention = parseJSONParam(params.get(RETENTION_PARAM))
+  const readRetention =
+    rawRetention && typeof rawRetention === 'object' && !Array.isArray(rawRetention)
+      ? parseRetentionOptions(rawRetention)
+      : undefined
+  if (
+    params.get(RETENTION_PARAM) &&
+    (!readRetention || Object.keys(readRetention).length < Object.keys(rawRetention ?? {}).length)
+  ) {
+    warnings.push(t`retention options`)
+  }
+
   const rawUserFlow = parseJSONParam(params.get(USER_FLOW_PARAM))
   const restoredUserFlow = parseSerializedUserFlowConfig(rawUserFlow)
   const userFlowConfig = restoredUserFlow ?? DEFAULT_USER_FLOW_CONFIG
   // Same rule as `tk` above. This has to be collected before `parseWarning` is assembled: it
   // used to sit below it, so a warning pushed here could never reach the toast.
-  if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push('user flow')
+  if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push(t`user flow`)
 
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
-  const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort) : undefined
-  if (rawProfileSort && profileSort === undefined) warnings.push('sort')
+  const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort, eventFilters.length > 0) : undefined
+  if (rawProfileSort && profileSort === undefined) warnings.push(t`sort`)
   const rawEventSort = params.get(EVENT_SORT_PARAM)
   const eventSort = rawEventSort ? parseEventSortParam(rawEventSort) : undefined
-  if (rawEventSort && eventSort === undefined && !warnings.includes('sort')) warnings.push('sort')
+  if (rawEventSort && eventSort === undefined && !warnings.includes(t`sort`)) warnings.push(t`sort`)
 
-  const parseWarning = warnings.length > 0 ? `Could not restore ${warnings.join(' and ')} from URL` : null
+  const lost = formatList(warnings)
+  const parseWarning = lost ? t`Could not restore ${lost} from URL` : null
 
   return {
     eventFilters,
@@ -349,10 +420,12 @@ export const readFilterQueryParams = (search = window.location.search) => {
     insightType,
     granularity,
     timeRange,
+    comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
     userFlowConfig,
     topK,
     map,
+    retention: { ...parseSpecRetention(), ...readRetention },
     includeCookieless: params.get(INCLUDE_COOKIELESS_PARAM) === '1',
     profileSort,
     eventSort,
@@ -365,10 +438,12 @@ type FilterQueryOptions = {
   formulas?: readonly WrittenFormula[]
   granularity?: Granularity
   timeRange?: TimeRange
+  comparePrior?: boolean
   breakdowns?: string[]
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
   map?: MapState
+  retention?: RetentionOptions
   includeCookieless?: boolean
   profileSort?: ProfileSort
   eventSort?: EventSort
@@ -390,16 +465,23 @@ export const filterQuerySearch = (
   }
 
   const formulas = writtenFormulas(opts.formulas ?? [])
-  // Without a formula, no event is hidden.
+  // Without a formula no event is hidden, and only Retention adds one up its own way.
   setJSONParam(
     EVENT_FILTERS_PARAM,
-    eventFilters.map(entry => serializeEntry(formulas.length > 0 ? entry : { ...entry, hidden: false })),
+    eventFilters.map(entry =>
+      serializeEntry({
+        ...entry,
+        hidden: formulas.length > 0 && entry.hidden,
+        retentionMeasure: opts.insightType === InsightType.RETENTION ? entry.retentionMeasure : undefined,
+      }),
+    ),
   )
   setJSONParam(FORMULAS_PARAM, formulas)
   setJSONParam(PROP_FILTERS_PARAM, propFilters)
   setJSONParam(BREAKDOWNS_PARAM, opts.breakdowns ?? [])
 
   setOrDelete(next, INSIGHT_TYPE_PARAM, opts.insightType !== undefined ? String(opts.insightType) : undefined)
+  setOrDelete(next, COMPARE_PARAM, opts.comparePrior ? 'prior' : undefined)
   setOrDelete(
     next,
     USER_FLOW_PARAM,
@@ -409,14 +491,30 @@ export const filterQuerySearch = (
   )
   setOrDelete(next, TOP_K_PARAM, opts.topK ? JSON.stringify(opts.topK) : undefined)
   setOrDelete(next, MAP_PARAM, opts.map ? JSON.stringify(opts.map) : undefined)
+  const { insightType = InsightType.UNSPECIFIED, retention, breakdowns = [] } = opts
+  setOrDelete(
+    next,
+    RETENTION_PARAM,
+    retention && serializeRetentionOptions(insightType, eventFilters, retention, breakdowns),
+  )
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
   setOrDelete(next, INCLUDE_COOKIELESS_PARAM, opts.includeCookieless ? '1' : undefined)
   const { profileSort, eventSort } = opts
-  setOrDelete(next, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
+  setOrDelete(next, PROFILE_SORT_PARAM, profileSort && profileSortParamValue(profileSort, eventFilters.length > 0))
   setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(next, opts)
 
   return next.search
+}
+
+// The params of a page's own state, without those of others: a campaign's, or the note a link opens. An empty state clears
+// every param of a page but the bots switch's, and what is left then belongs to others.
+export const pageSearch = (href = window.location.href) => {
+  const url = new URL(href)
+  const others = new URLSearchParams(filterQuerySearch(url, { eventFilters: [], propFilters: [] }))
+  others.delete(INCLUDE_BOTS_PARAM)
+  for (const key of others.keys()) url.searchParams.delete(key)
+  return url.search
 }
 
 export const writeFilterQueryParams = (
@@ -460,12 +558,4 @@ export const writeIncludeBotsParam = (includeBots: boolean) => {
   const url = new URL(window.location.href)
   setOrDelete(url, INCLUDE_BOTS_PARAM, includeBots ? '1' : undefined)
   replaceUrlIfChanged(url)
-}
-
-// Build the Insights query string (`?<this>`) that preloads `kinds` as bare event rows: the inverse
-// of readFilterQueryParams' `ef` parse. Used by the Overview events drill-through so it lands on
-// exactly those events; co-located with the parser so the two shapes can't drift.
-export const insightsEventFiltersSearch = (kinds: readonly string[]): string => {
-  const ef = JSON.stringify(kinds.map(kind => serializeEntry(createEntry(kind))))
-  return new URLSearchParams({ ef }).toString()
 }

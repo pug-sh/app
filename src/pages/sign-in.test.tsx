@@ -18,6 +18,8 @@ import type { AuthResult } from '@/auth/auth.atoms'
 import type { OIDCSignInOptions } from '@/auth/oidc'
 import { ssoBlockAtom } from '@/auth/sso-required'
 import type { Turnstile } from '@/auth/turnstile'
+import { sentence } from '@/test/sentence'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const state = vi.hoisted(() => ({
   providers: null as AuthProviderConfig[] | null,
@@ -228,8 +230,8 @@ describe('a domain that requires SSO', () => {
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'bob@acme.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(await screen.findByText('acme.com accounts sign in with Google')).toBeTruthy()
-    expect(screen.getByText('Passwords and email links are turned off for acme.com.')).toBeTruthy()
+    expect(await screen.findByText(sentence('acme.com accounts sign in with Google'))).toBeTruthy()
+    expect(screen.getByText(sentence('Passwords and email links are turned off for acme.com.'))).toBeTruthy()
     expect(screen.getAllByTestId('oidc-provider').map(button => button.textContent)).toEqual(['Google'])
     expect(screen.queryByText('Check your inbox')).toBeNull()
 
@@ -243,7 +245,9 @@ describe('a domain that requires SSO', () => {
     store.set(ssoBlockAtom, { detail: acmeRequiresSSO, sessionEnded: true })
     renderSignIn(store)
 
-    expect(await screen.findByText('SSO is now required for acme.com. Sign in again to continue.')).toBeTruthy()
+    expect(
+      await screen.findByText(sentence('SSO is now required for acme.com. Sign in again to continue.')),
+    ).toBeTruthy()
   })
 
   // What had focus went with the app.
@@ -299,7 +303,7 @@ describe('email-first sign-in', () => {
     expect(renderedButton).toHaveBeenLastCalledWith(
       expect.objectContaining({ options: { loginHint: 'bob@acme.com', domain: 'acme.com' } }),
     )
-    expect(screen.getByText('acme.com accounts sign in through SSO.')).toBeTruthy()
+    expect(screen.getByText(sentence('acme.com accounts sign in through SSO.'))).toBeTruthy()
     expect(requestMagicLink).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Email me a link instead' }))
@@ -730,15 +734,15 @@ describe('saved accounts', () => {
     save(bo)
     renderSignIn()
     fireEvent.click(await row('bo@acme.com'))
-    await screen.findByText('acme.com accounts sign in through SSO.')
+    await screen.findByText(sentence('acme.com accounts sign in through SSO.'))
     fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
     await row('bo@acme.com')
-    expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
+    expect(screen.queryByText(sentence('acme.com accounts sign in through SSO.'))).toBeNull()
     // The step shows for the address it was found for, so typing that address back in would bring it back
     // unless going back cleared it.
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
     fireEvent.change(emailField(), { target: { value: 'bo@acme.com' } })
-    expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
+    expect(screen.queryByText(sentence('acme.com accounts sign in through SSO.'))).toBeNull()
   })
 
   // The backend refuses these too: its rule takes ASCII only.
@@ -965,5 +969,65 @@ describe('saved accounts', () => {
     await waitFor(() => expect(document.activeElement).toBe(heading))
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
     await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+})
+
+describe('in another language', () => {
+  const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: wide(name) }))
+  const signInAs = async (email: string) => {
+    fireEvent.change(await screen.findByLabelText(wide('Email')), { target: { value: email } })
+    await press('Continue')
+  }
+
+  beforeEach(() => {
+    state.providers = null
+    state.discovery = null
+    state.linkResult = { ok: true }
+    speakTestLanguage()
+  })
+
+  it('marks its own text on the form', async () => {
+    state.providers = [google]
+    renderSignIn()
+    await press('Continue')
+    expect(await screen.findByText(wide('Email is required'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Google'])
+
+    await press('Sign in with password')
+    await press('Sign in')
+    expect(await screen.findByText(wide('Password is required'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Google'])
+  })
+
+  it('marks its own text once a link is on its way', async () => {
+    renderSignIn()
+    await signInAs('bo@acme.com')
+    expect(await screen.findByText(wide('Check your inbox'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text for an address with SSO', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    renderSignIn()
+    await signInAs('bo@acme.com')
+    expect(await screen.findByRole('button', { name: wide('Email me a link instead') })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Acme SSO'])
+  })
+
+  it.each([true, false])('marks its own text where a domain requires SSO, session ended: %s', sessionEnded => {
+    const store = createStore()
+    store.set(ssoBlockAtom, { detail: acmeRequiresSSO, sessionEnded })
+    renderSignIn(store)
+    expect(screen.getByRole('button', { name: wide('Use a different email') })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Google'])
+  })
+
+  it('names the other ways in when verification is unavailable', async () => {
+    state.providers = [google, acmeSSO]
+    state.linkResult = { ok: false, error: 'down.', turnstile: 'unavailable' }
+    renderSignIn()
+    await signInAs('bo@acme.com')
+    expect(await screen.findByText(/Google.*Acme SSO/)).toBeTruthy()
+    expect(screen.queryByText(/ or /)).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { SeriesColor } from '@/lib/event-colors'
 import ProjectBreakdown from './project-breakdown'
-import { OTHERS_LABEL, type ProjectTotal } from './usage-helpers'
+import type { ProjectTotal } from './usage-helpers'
 
 // Only `line` is read by this table; the rest of SeriesColor is irrelevant here, and stub values
 // make a wrong lookup obvious in the assertion.
@@ -76,7 +76,7 @@ describe('ProjectBreakdown', () => {
     const { unmount } = render(
       <ProjectBreakdown projectTotals={[row('a', 10, 0), row('z', 1, null)]} windowTotal={11} colors={colors} />,
     )
-    expect(screen.getByText(new RegExp(`The smallest is charted inside “${OTHERS_LABEL}”`))).not.toBeNull()
+    expect(screen.getByText(/The smallest is charted inside “Other projects”/)).not.toBeNull()
     unmount()
 
     render(
@@ -86,7 +86,7 @@ describe('ProjectBreakdown', () => {
         colors={colors}
       />,
     )
-    expect(screen.getByText(new RegExp(`The smallest 2 are charted together as “${OTHERS_LABEL}”`))).not.toBeNull()
+    expect(screen.getByText(/The smallest 2 are charted together as “Other projects”/)).not.toBeNull()
   })
 
   it('counts every project, charted or folded', () => {

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { speak } from '@/test/speak'
 
 // Nothing here reads an RPC atom, but the modules below import them, and the real ones throw at
 // module scope when VITE_API_BASE_URL is unset.
@@ -81,6 +82,15 @@ describe('the compare chip', () => {
     renderPage()
     expect(screen.getByText('4 weeks ago')).toBeTruthy()
     expect(screen.getByTestId('traffic-body').dataset.compare).toBe('4w')
+  })
+
+  // Those with a number come from the browser, in the small letters of a sentence.
+  it('starts every option with a capital in Spanish', () => {
+    speak('es')
+    renderPage()
+    fireEvent.click(screen.getByText('comparar'))
+    const options = screen.getAllByRole('button').map(button => button.textContent)
+    expect(options).toEqual(expect.arrayContaining(['Período anterior', 'Hace 1 semana', 'Hace 1 año', 'No']))
   })
 
   // An old or hand-edited link.

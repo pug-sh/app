@@ -25,5 +25,7 @@ export const YAxis = (props: YAxisProps) => (
 )
 
 // The shell files both with its own by name, and minification mangles the functions'.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 Grid.displayName = 'Grid'
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 YAxis.displayName = 'YAxis'

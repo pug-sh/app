@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { useEffect, useState } from 'react'
 import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -69,11 +70,7 @@ export const useScopedSchema = (kindFilter?: string) => {
       .catch(err => {
         if (cancelled) return
         console.error(`getFilterSchema("${kind}") failed:`, err)
-        setResult({
-          key: kind,
-          schema: null,
-          error: err instanceof Error ? err.message : 'Failed to load filter schema',
-        })
+        setResult({ key: kind, schema: null, error: t`Failed to load filter schema` })
       })
     return () => {
       cancelled = true

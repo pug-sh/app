@@ -66,7 +66,7 @@ export const profileStatsFamilyAtom = atomFamily((profileId: string) =>
       // Auth failures are session-wide, not a heatmap problem; let the boundary handle them.
       if (isAuthError(err)) throw err
       console.error('GetProfileStats failed; rendering the heatmap as unavailable:', err)
-      return { resp: null, failed: true as const, error: err instanceof Error ? err.message : null }
+      return { resp: null, failed: true as const, error: err }
     }
   }),
 )

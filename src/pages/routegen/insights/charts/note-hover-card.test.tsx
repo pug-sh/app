@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { siteReleaseNote } from '@/test/pug-notes'
 import { NoteHoverCard } from './note-hover-card'
 
 const YEAR = new Date().getUTCFullYear()
@@ -51,6 +52,12 @@ describe('NoteHoverCard', () => {
     expect(card.textContent).not.toContain(party)
   })
 
+  it('names the app that added a note', async () => {
+    const card = await openCard([note('Launch', 1, { clientHost: 'assistant.example' })])
+
+    expect(card.textContent).toMatch(/UTC . Ada via assistant\.example$/)
+  })
+
   it('names pug for its own', async () => {
     const card = await openCard([note('Likely automated traffic', 1, { origin: Origin.BURST, authorDisplayName: '' })])
 
@@ -58,14 +65,31 @@ describe('NoteHoverCard', () => {
   })
 
   it.each([
-    ['says what a burst says under its title', [], true],
-    ['leaves that out of a stack', [note('Launch', 2)], false],
-  ])('%s', async (_, others, says) => {
-    const details = { case: 'burst', value: { newVisitorCount: 222n, pageViewCount: 230n } }
-    const card = await openCard([note('Bots', 1, { origin: Origin.BURST, details }), ...others])
+    ['says what pug counted under its title', [], ['24']],
+    ['leaves that out of a stack', [note('Launch', 2)], []],
+  ])('%s', async (_, others, counted) => {
+    const details = { case: 'pageLaunch', value: { path: '/pricing', visitorCount: 24n } }
+    const text = 'New page /pricing drew 24 visitors.'
+    const card = await openCard([note(text, 1, { origin: Origin.PAGE_LAUNCH, details }), ...others])
 
-    expect(within(card).getByText('222 new visitors, likely automated')).toBeTruthy()
-    expect(within(card).queryByText(/^All from one setup/) !== null).toBe(says)
+    expect(within(card).getByText('New page /pricing')).toBeTruthy()
+    const labels = within(card).queryAllByText('Visitors')
+    expect(labels.map(label => label.nextElementSibling?.textContent)).toEqual(counted)
+  })
+
+  it('keeps a page translator off the name of a site that has a new version', async () => {
+    const card = await openCard([siteReleaseNote('app.example.com')])
+
+    expect(card.textContent).toMatch(/^New version of app\.example\.com/)
+    expect(card.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
+  })
+
+  it('has no link for a note that has some once opened', async () => {
+    const details = { case: 'trafficSource', value: { referrerDomain: 'x.dev', visitorCount: 20n } }
+    const card = await openCard([note('Source', 1, { origin: Origin.TRAFFIC_SOURCE, details })])
+
+    expect(within(card).getByText('20 visitors from x.dev')).toBeTruthy()
+    expect(card.querySelector('a, button')).toBeNull()
   })
 
   it('names its category, when it has one', async () => {
@@ -76,10 +100,12 @@ describe('NoteHoverCard', () => {
       note('Audit', 3, { category: 99 }),
     ])
 
-    const [launch, sale, audit] = within(card).getAllByText(/UTC/)
-    expect(launch.textContent).toMatch(/UTC . Ada . Release$/)
-    expect(sale.textContent).toMatch(/UTC . Ada$/)
-    expect(audit.textContent).toMatch(/UTC . Ada$/)
+    const [launch, sale, audit] = within(card)
+      .getAllByText(/UTC/)
+      .map(when => when.parentElement)
+    expect(launch?.textContent).toMatch(/UTC . Ada . Release$/)
+    expect(sale?.textContent).toMatch(/UTC . Ada$/)
+    expect(audit?.textContent).toMatch(/UTC . Ada$/)
   })
 
   it('shows the top three of a stack, and counts the rest', async () => {

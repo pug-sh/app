@@ -1,6 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { atom } from 'jotai'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 
 // Client-side mirror of the backend Casbin policy (pug: internal/core/authz/policy.go +
 // resources.go). The server is the real enforcer: every guarded RPC re-checks the caller's
@@ -27,6 +30,8 @@ export type Resource =
   | 'domain'
   | 'api_key'
   | 'annotation'
+  | 'goal'
+  | 'idea'
   | 'dashboard'
   | 'insight'
   | 'activity'
@@ -64,6 +69,8 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     // is only ever returned masked.
     api_key: ['read'],
     annotation: ['read'],
+    goal: ['read'],
+    idea: ['read'],
     dashboard: ['read'],
     insight: ['read'],
     activity: ['read'],
@@ -83,6 +90,9 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
   // the analytics objects.
   [OrgRole.MEMBER]: {
     annotation: 'all',
+    goal: 'all',
+    // Testing an idea is an update.
+    idea: 'all',
     dashboard: 'all',
     insight: 'all',
     activity: 'all',
@@ -160,11 +170,14 @@ export const canAtom = atom(get => {
 // must declare a label (same compile-safety as ROLE_GRANTS). UNSPECIFIED (and any
 // unrecognized role off the wire) has no label; call sites treat the empty string as
 // "show no badge".
-export const ROLE_LABEL: Record<OrgRole, string> = {
-  [OrgRole.UNSPECIFIED]: '',
-  [OrgRole.VIEWER]: 'Viewer',
-  [OrgRole.MEMBER]: 'Member',
-  [OrgRole.ADMIN]: 'Admin',
+const ROLE_LABEL: Record<OrgRole, MessageDescriptor | null> = {
+  [OrgRole.UNSPECIFIED]: null,
+  [OrgRole.VIEWER]: msg`Viewer`,
+  [OrgRole.MEMBER]: msg`Member`,
+  [OrgRole.ADMIN]: msg`Admin`,
 }
 
-export const roleLabel = (role: OrgRole) => ROLE_LABEL[role] ?? ''
+export const roleLabel = (role: OrgRole) => {
+  const label = ROLE_LABEL[role]
+  return label ? i18n._(label) : ''
+}

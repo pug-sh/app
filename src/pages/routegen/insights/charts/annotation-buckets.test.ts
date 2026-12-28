@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { bucketNotes, placeNotes } from './annotation-buckets'
+import { bucketNotes, cutToChart, placeNotes } from './annotation-buckets'
 
 // Daily buckets in Asia/Kolkata, whose days start at 18:30 UTC.
 const STARTS = [new Date('2026-05-11T18:30:00Z'), new Date('2026-05-12T18:30:00Z'), new Date('2026-05-13T18:30:00Z')]
@@ -47,6 +47,22 @@ describe('bucketNotes', () => {
         .get(STARTS[1].getTime())
         ?.map(n => n.id),
     ).toEqual(['earlier', 'later'])
+  })
+})
+
+describe('a bucket, as much of it as its chart counts', () => {
+  const at = (time: string) => new Date(`2026-05-02T${time}:00Z`)
+  const bucket = { start: at('10:00'), end: at('11:00') }
+
+  it.each([
+    ['is whole inside the window', at('08:00'), at('12:00'), at('10:00'), at('11:00')],
+    ['starts where the window does', at('10:20'), at('12:00'), at('10:20'), at('11:00')],
+    ['ends where the window does, as the last one', at('08:00'), at('10:25'), at('10:00'), at('10:25')],
+    ['is whole where the window ends with it', at('08:00'), at('11:00'), at('10:00'), at('11:00')],
+    // The chart keeps its last answer up while the next window's loads.
+    ["is whole under another window's", at('14:00'), at('18:00'), at('10:00'), at('11:00')],
+  ])('%s', (_name, from, to, start, end) => {
+    expect(cutToChart(bucket, { from, to })).toEqual({ from: start, to: end })
   })
 })
 

@@ -1,23 +1,28 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   type Dashboard,
   DashboardSchema,
   DashboardsServiceUpsertRequestSchema,
+  DashboardTileInputSchema,
+  DashboardTileViewMode,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   AggregationTypeSchema,
   type InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
+import { RETURN_ON_SPEND } from '@/test/retention-answers'
 import {
   buildUpsertRequest,
   tileMissingAggregationProperty,
   tileOverQueryLimit,
   tileWithInvalidFormula,
+  unsavableTile,
 } from './upsert-dashboard'
 
 // The transport refuses an upsert that breaks this rule before sending it, so the save check has to flag exactly
@@ -51,14 +56,15 @@ const draftWith = (insightType: InsightType, aggregation: AggregationType, aggre
     ],
   })
 
-const refusedByTheRule = (draft: Dashboard) => {
+const refusedByTheRule = (draft: Dashboard, rule = RULE) => {
   const result = validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(draft))
-  return result.kind === 'invalid' && result.violations.some(violation => violation.ruleId === RULE)
+  return result.kind === 'invalid' && result.violations.some(violation => violation.ruleId === rule)
 }
 
 // Every aggregation the enum defines, so one added to the rule fails here until the check learns it. The rule
 // holds every event, whatever the insight type, so the check can't stop at trends.
-const cases = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION].flatMap(insightType =>
+const TYPES = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION]
+const cases = TYPES.flatMap(insightType =>
   AggregationTypeSchema.values.flatMap(({ number: aggregation, localName }) =>
     ['', 'amount'].map(property => ({
       name: `${InsightType[insightType]} ${localName} with property '${property}'`,
@@ -70,6 +76,99 @@ const cases = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION].fl
 describe('the save check', () => {
   it.each(cases)('agrees with the request validator on $name', ({ draft }) => {
     expect(tileMissingAggregationProperty(draft) !== undefined).toBe(refusedByTheRule(draft))
+  })
+})
+
+// The server keeps the rest of it as it is stored. A tile of a kind this app doesn't know reaches it without content.
+it.each([
+  ["the server can't read", { case: 'unreadable' as const, value: {} }],
+  ["this app can't read", { case: undefined }],
+])('sends a tile %s back as unreadable, with its name and place', (_, content) => {
+  const tile = { id: 't1', displayName: 'Orders', description: 'By month', position: { x: 0, y: 4, w: 36, h: 9 } }
+  const request = buildUpsertRequest(
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Growth',
+      tiles: [{ ...tile, content, viewMode: DashboardTileViewMode.LINE }],
+    }),
+  )
+  expect(toJson(DashboardTileInputSchema, request.tiles[0])).toEqual({ ...tile, unreadable: {} })
+  expect(validator.validate(DashboardsServiceUpsertRequestSchema, request).kind).toBe('valid')
+})
+
+describe('the check of a retention that adds up', () => {
+  const { TOTAL, UNIQUE_USERS, SUM } = AggregationType
+  const signUp = { event: { kind: 'signup' }, aggregation: TOTAL }
+  const amount = { event: { kind: 'purchase' }, aggregation: SUM, aggregationProperty: 'amount' }
+  const anyAmount = { ...amount, event: { filters: [{ property: 'paid', value: 'yes' }] } }
+  const times = { event: { kind: 'purchase' }, aggregation: TOTAL }
+  const people = { event: { kind: 'purchase' }, aggregation: UNIQUE_USERS }
+  const draft = (...events: (typeof signUp | typeof amount | typeof anyAmount)[]) =>
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [
+        {
+          id: 't1',
+          displayName: 'Spend',
+          content: {
+            case: 'insight',
+            value: {
+              spec: { insightType: InsightType.RETENTION, retentionMeasure: RetentionMeasure.PER_PERSON, events },
+            },
+          },
+        },
+      ],
+    })
+
+  // What the editor writes while an event isn't picked: only the rows that have one.
+  it.each([
+    { name: 'no event', events: [], misses: true },
+    { name: 'the first event alone', events: [signUp], misses: true },
+    { name: 'the second one alone', events: [amount], misses: true },
+    { name: 'a sum', events: [signUp, amount], misses: false },
+    { name: 'a sum of what only a filter tells', events: [signUp, anyAmount], misses: false },
+    { name: 'times', events: [signUp, times], misses: false },
+    { name: 'a share', events: [signUp, people], misses: false },
+  ])('agrees with the request validator on $name', ({ events, misses }) => {
+    expect(refusedByTheRule(draft(...events), 'insight_query_spec.retention_adds_up_two_events')).toBe(misses)
+    expect(unsavableTile(draft(...events))?.error).toBe(misses ? 'Pick both events in Spend' : undefined)
+  })
+
+  it('asks for the property of a sum once both are picked', () => {
+    const unfinished = draft(signUp, { ...amount, aggregationProperty: '' })
+    expect(unsavableTile(unfinished)?.error).toBe('Select a numeric property for the aggregation in Spend')
+  })
+})
+
+describe('the check of a sum divided by another event', () => {
+  const draft = (retentionSpend?: Partial<typeof RETURN_ON_SPEND.spec.retentionSpend>) =>
+    create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Ads',
+      tiles: [
+        {
+          id: 't1',
+          displayName: 'ROAS',
+          content: { case: 'insight', value: { spec: { ...RETURN_ON_SPEND.spec, retentionSpend } } },
+        },
+      ],
+    })
+  const valid = (board: Dashboard) =>
+    validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(board)).kind === 'valid'
+
+  it.each([
+    ['nothing to divide by', undefined, 'Pick the event to divide by in ROAS'],
+    ['no event to divide by', { amountProperty: 'amount' }, 'Pick the event to divide by in ROAS'],
+    [
+      'no property to add up in it',
+      { event: { kind: 'ad_spend' } },
+      'Select a numeric property for the aggregation in ROAS',
+    ],
+    ['both', RETURN_ON_SPEND.spec.retentionSpend, undefined],
+  ])('says what is missing with %s, as the request validator refuses it', (_, spend, error) => {
+    expect(unsavableTile(draft(spend))?.error).toBe(error)
+    expect(valid(draft(spend))).toBe(!error)
   })
 })
 

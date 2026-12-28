@@ -4,7 +4,9 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EmojiButton } from './emoji-button'
 import { resolvePugEmojiData } from './emoji-data'
 
@@ -94,6 +96,20 @@ it.each([
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(emoji)
   await closed()
   expect(document.activeElement).toBe(button())
+})
+
+// The Enter that ends a word typed as pinyin.
+it.each(COMPOSING)('picks nothing with the Enter pressed while %s', async (_, composing) => {
+  const { onSelect } = renderButton()
+  const search = await open()
+  type('rocket')
+  await waitFor(async () => expect((await inGrid('Rocket')).dataset.active).toBe(''))
+
+  fireEvent.keyDown(search, { key: 'Enter', ...composing })
+  expect(onSelect).not.toHaveBeenCalled()
+
+  fireEvent.keyDown(search, { key: 'Enter' })
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(ROCKET)
 })
 
 // As notes are written in one, and it stops the arrow keys pressed in it.
@@ -212,4 +228,21 @@ it("keeps each person's skin tone", async () => {
   await open()
   expect(screen.getByRole('button', { name: 'Skin tone: medium-light' })).toBeTruthy()
   expect(await thumb()).toBe('/twemoji/1f44d-1f3fc.svg')
+})
+
+it('marks its text', async () => {
+  speakTestLanguage()
+  renderButton()
+  fireEvent.click(screen.getByRole('button', { name: `${wide('Emoji')}: ${ROCKET}` }))
+  await inGrid('Grinning face')
+  expect(screen.getByRole('button', { name: wide('Skin tone: default') })).toBeTruthy()
+
+  // The test language has no names for emoji or their groups, so these are English. Frimousse measures a hidden
+  // heading.
+  const { categories, emojis } = await resolvePugEmojiData('en', {})
+  const names = new Set(['Category', ...[...categories, ...emojis].map(({ label }) => label)])
+  expect(unmarkedTexts().filter(text => !names.has(text))).toEqual([])
+
+  fireEvent.change(screen.getByRole('textbox', { name: wide('Search emoji') }), { target: { value: 'zzzz' } })
+  expect(await screen.findByText(wide('No emoji found'))).toBeTruthy()
 })

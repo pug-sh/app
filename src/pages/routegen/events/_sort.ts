@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { z } from 'zod'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventExplorerSort, EventExplorerSortDirection } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -11,6 +13,7 @@ import {
   sortValueKind,
 } from '@/components/event-filters/sort-options'
 import { rangeDurationMs } from '@/lib/granularity'
+import { i18n } from '@/lib/language'
 
 // The page's one sort. The headers, the chip, + Filter and the URL all read and change this value, so they
 // can't disagree. The server does the sorting. A time sort pages on the server's tokens; any other sort
@@ -79,9 +82,12 @@ export const EVENT_PAGE_SIZE = 100
 // cursor on any other order would scan the whole range again for every page, so the list stops here.
 export const SORTED_EVENTS_LIMIT = 200
 
-const COLUMNS: Record<EventSortColumn, { label: string; valueKind: SortValueKind; sort: EventExplorerSort }> = {
-  time: { label: 'Time', valueKind: 'date', sort: EventExplorerSort.TIME },
-  event: { label: 'Event', valueKind: 'text', sort: EventExplorerSort.KIND },
+const COLUMNS: Record<
+  EventSortColumn,
+  { label: MessageDescriptor; valueKind: SortValueKind; sort: EventExplorerSort }
+> = {
+  time: { label: msg`Time`, valueKind: 'date', sort: EventExplorerSort.TIME },
+  event: { label: msg`Event`, valueKind: 'text', sort: EventExplorerSort.KIND },
 }
 
 // Newest first, the only order the list had before it could sort.
@@ -132,7 +138,8 @@ export const sortedTableColumn = ({ key }: EventSort) => {
 }
 
 // What the sort chip names: a column by its header, a property by its own name.
-export const eventSortLabel = ({ key }: EventSort) => (key.kind === 'column' ? COLUMNS[key.column].label : key.property)
+export const eventSortLabel = ({ key }: EventSort) =>
+  key.kind === 'column' ? i18n._(COLUMNS[key.column].label) : key.property
 
 // Decides the sort's wording. A property's type comes from the schema, so until that loads it reads as text.
 export const eventSortValueKind = ({ key }: EventSort, schema: GetFilterSchemaResponse | null) => {
@@ -145,7 +152,7 @@ export const eventSortValueKind = ({ key }: EventSort, schema: GetFilterSchemaRe
 export const sortRangeReason = (property: string, range: TimeRange | undefined) => {
   if (!RANGE_CAPPED_PROPERTIES.has(property)) return null
   if (range && rangeDurationMs(range) <= CAPPED_SORT_MAX_RANGE_MS) return null
-  return 'Needs a time range of at most 14 days'
+  return t`Needs a time range of at most 14 days`
 }
 
 // The sort a new range leaves: one the range is too wide for drops back to newest first, which any range holds.

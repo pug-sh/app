@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Bot } from 'lucide-react'
 import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
@@ -8,10 +11,12 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { CRAWLER_CATEGORY_PROPERTY, CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { compactNumber } from '@/lib/format'
 import { autoGranularity } from '@/lib/granularity'
+import { sentenceGap } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import type { CompareTo } from '../dashboards/compare-query'
-import { isOthersBreakdown, OTHERS_LABEL } from '../insights/helpers'
+import { isOthersBreakdown, othersLabel } from '../insights/helpers'
 import {
   buildAiVisitsBreakdownQuery,
   buildAiVisitsQuery,
@@ -27,6 +32,7 @@ import type { GlobalOverrides } from './global-overrides'
 import OverviewSectionHeader from './overview-section-header'
 import { OverviewTileShell } from './overview-tile-shell'
 import { StatTile } from './stat-tile'
+import { OverviewTileMenu } from './tile-menu'
 import { type RankedRow, rankSessionBreakdown, topKToRankedRows } from './traffic-breakdown'
 import { PanelBody, TabStrip } from './traffic-breakdown-panel'
 import { TrafficChartTile } from './traffic-chart-tile'
@@ -38,18 +44,17 @@ import { useTrafficQuery } from './use-traffic-query'
 
 const SETUP_DOCS_URL = 'https://docs.pug.sh/crawlers/'
 
-const SECTION_DESCRIPTION =
-  'What AI products, search engines and SEO tools do with your site, as your server reports them, and the visits AI sends you.'
+const CRAWLERS_SDK = '@pug-sh/crawlers'
 
-const PURPOSE_DESCRIPTIONS: Record<CrawlerPurpose, string> = {
-  answers: 'Fetched live because someone asked an AI product',
-  search: 'Builds a search index that results and AI answers draw on',
-  training: 'Collects pages to train models',
-  seo: 'Crawls for an SEO tool',
+const PURPOSE_DESCRIPTIONS: Record<CrawlerPurpose, MessageDescriptor> = {
+  answers: msg`Fetched live because someone asked an AI product`,
+  search: msg`Builds a search index that results and AI answers draw on`,
+  training: msg`Collects pages to train models`,
+  seo: msg`Crawls for an SEO tool`,
 }
 
 const AI_VISITS = 'aiVisits'
-const AI_VISITS_LABEL = 'Visits from AI'
+const AI_VISITS_LABEL = msg`Visits from AI`
 
 type TileId = CrawlerPurpose | typeof AI_VISITS
 
@@ -84,7 +89,7 @@ const PurposeTile = ({
     <StatTile
       index={tileIndex(purpose)}
       label={purposeLabel(purpose)}
-      description={PURPOSE_DESCRIPTIONS[purpose]}
+      description={i18n._(PURPOSE_DESCRIPTIONS[purpose])}
       scalarQuery={scalarQuery}
       trendQuery={trendQuery}
       formatValue={compactNumber}
@@ -112,8 +117,8 @@ const AiVisitsTile = ({
   return (
     <StatTile
       index={tileIndex(AI_VISITS)}
-      label={AI_VISITS_LABEL}
-      description="Visits sent by ChatGPT, Perplexity, Claude, Gemini and other AI products"
+      label={i18n._(AI_VISITS_LABEL)}
+      description={t`Visits sent by ChatGPT, Perplexity, Claude, Gemini and other AI products`}
       scalarQuery={scalarQuery}
       trendQuery={trendQuery}
       formatValue={compactNumber}
@@ -128,11 +133,17 @@ const AiVisitsTile = ({
 }
 
 const PAGE_TABS = [
-  { id: 'all', label: 'All', footer: 'requests by page' },
-  { id: 'answers', label: 'Answered from', footer: 'pages AI answers fetched', purpose: 'answers' },
-  { id: 'training', label: 'Trained on', footer: 'pages training crawlers took', purpose: 'training' },
-  { id: 'problems', label: 'Problems', footer: 'error responses by page and status' },
+  { id: 'all', label: msg`All`, footer: msg`requests by page` },
+  { id: 'answers', label: msg`Answered from`, footer: msg`pages AI answers fetched`, purpose: 'answers' },
+  { id: 'training', label: msg`Trained on`, footer: msg`pages training crawlers took`, purpose: 'training' },
+  { id: 'problems', label: msg`Problems`, footer: msg`error responses by page and status` },
 ] as const
+
+// What a tab lists: the error responses, or the pages one kind of crawler came for.
+const buildPageTabQuery = (tab: (typeof PAGE_TABS)[number], filters: readonly ActiveFilter[]) => {
+  if (tab.id === 'problems') return buildCrawlerProblemsQuery(filters)
+  return buildCrawlerPagesQuery('purpose' in tab ? tab.purpose : undefined, filters)
+}
 
 type PageRow = RankedRow & { status?: string }
 
@@ -159,10 +170,8 @@ const CrawlerPagesPanel = ({
   const problems = tab.id === 'problems'
 
   const queryFilters = useMemo(() => filtersExcept(filters, '$pathname'), [filters])
-  const baseQuery = useMemo(() => {
-    if (problems) return buildCrawlerProblemsQuery(queryFilters)
-    return buildCrawlerPagesQuery('purpose' in tab ? tab.purpose : undefined, queryFilters)
-  }, [problems, tab, queryFilters])
+  const baseQuery = useMemo(() => buildPageTabQuery(tab, queryFilters), [tab, queryFilters])
+  const pageQuery = useMemo(() => buildPageTabQuery(tab, filters), [tab, filters])
   const { result, fresh, error, retry } = useTrafficQuery(
     baseQuery,
     range,
@@ -182,7 +191,7 @@ const CrawlerPagesPanel = ({
         const status = series.breakdown[STATUS_CODE_PROPERTY] ?? ''
         const value = series.points.reduce((sum, point) => sum + point.value, 0)
         const others = isOthersBreakdown(series.breakdown)
-        const label = others ? OTHERS_LABEL : path || emptyLabel
+        const label = others ? othersLabel() : path || emptyLabel
         return { key: `${path}\u0000${status}`, label, value, muted: others || !path, status }
       })
       .sort((a, b) => b.value - a.value)
@@ -192,7 +201,9 @@ const CrawlerPagesPanel = ({
   if (problems && !reportsStatusCodes) {
     body = (
       <p className="flex h-full items-center justify-center px-6 text-center text-xs text-muted-foreground">
-        No status codes reported, so errors can't be counted. A Next.js proxy runs before the page and never sees one.
+        <Trans>
+          No status codes reported, so errors can't be counted. A Next.js proxy runs before the page and never sees one.
+        </Trans>
       </p>
     )
   } else {
@@ -204,19 +215,29 @@ const CrawlerPagesPanel = ({
           onRowClick={row => onAddFilter('$pathname', row.label)}
           isActive={row => hasFilter(filters, '$pathname', row.label)}
           renderLeading={problems ? statusLeading : undefined}
-          dimensionLabel="Page"
-          metricControl="Requests"
+          dimensionLabel={t`Page`}
+          metricControl={t`Requests`}
         />
       </PanelBody>
     )
   }
 
+  const title = t`Pages`
   return (
     <OverviewTileShell
-      title="Pages"
-      footer={tab.footer}
+      title={title}
+      footer={i18n._(tab.footer)}
       className="min-h-[420px]"
       meta={<TabStrip tabs={PAGE_TABS} activeId={tab.id} onSelect={setActiveId} />}
+      menu={
+        <OverviewTileMenu
+          title={title}
+          query={baseQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
     >
       <div className="absolute inset-0">{body}</div>
     </OverviewTileShell>
@@ -224,8 +245,8 @@ const CrawlerPagesPanel = ({
 }
 
 const AI_VISIT_TABS = [
-  { id: 'sources', label: 'Sources', property: '$referrerDomain', dimension: 'Source' },
-  { id: 'landing', label: 'Landing pages', property: '$pathname', dimension: 'Page' },
+  { id: 'sources', label: msg`Sources`, property: '$referrerDomain', dimension: msg`Source` },
+  { id: 'landing', label: msg`Landing pages`, property: '$pathname', dimension: msg`Page` },
 ] as const
 
 const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: string }) => {
@@ -240,8 +261,8 @@ const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: stri
 
   return (
     <OverviewTileShell
-      title={AI_VISITS_LABEL}
-      footer="visits by where they started"
+      title={i18n._(AI_VISITS_LABEL)}
+      footer={t`visits by where they started`}
       className="min-h-[420px]"
       meta={<TabStrip tabs={AI_VISIT_TABS} activeId={tab.id} onSelect={setActiveId} />}
     >
@@ -250,8 +271,8 @@ const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: stri
           <TrafficRankedList
             rows={fresh || rows?.length ? rows : null}
             renderLeading={tab.id === 'sources' ? sourceLeading : undefined}
-            dimensionLabel={tab.dimension}
-            metricControl="Visits"
+            dimensionLabel={i18n._(tab.dimension)}
+            metricControl={t`Visits`}
           />
         </PanelBody>
       </div>
@@ -259,25 +280,36 @@ const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: stri
   )
 }
 
-const CrawlerSetupHint = () => (
-  <div className="flex flex-col items-center justify-center py-10 text-center">
-    <Bot className="mb-3 size-8 opacity-15" />
-    <p className="mb-1 text-sm font-medium">No crawler requests yet</p>
-    <p className="max-w-md text-[13px] text-muted-foreground">
-      Crawlers don't run JavaScript, so the web SDK never sees them. Add{' '}
-      <span className="font-mono">@pug-sh/crawlers</span> to your server to see which AI products and search engines
-      read your site.{' '}
-      <a
-        href={SETUP_DOCS_URL}
-        target="_blank"
-        rel="noreferrer"
-        className="text-link hover:underline underline-offset-4"
-      >
-        Set it up
-      </a>
-    </p>
-  </div>
-)
+const CrawlerSetupHint = () => {
+  const sdk = (
+    <span translate="no" className="font-mono">
+      {CRAWLERS_SDK}
+    </span>
+  )
+  return (
+    <div className="flex flex-col items-center justify-center py-10 text-center">
+      <Bot className="mb-3 size-8 opacity-15" />
+      <p className="mb-1 text-sm font-medium">
+        <Trans>No crawler requests yet</Trans>
+      </p>
+      <p className="max-w-md text-[13px] text-muted-foreground">
+        <Trans>
+          Crawlers don't run JavaScript, so the web SDK never sees them. Add {sdk} to your server to see which AI
+          products and search engines read your site.
+        </Trans>
+        {sentenceGap()}
+        <a
+          href={SETUP_DOCS_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-link hover:underline underline-offset-4"
+        >
+          <Trans>Set it up</Trans>
+        </a>
+      </p>
+    </div>
+  )
+}
 
 // Not cross-filtered with the traffic view: crawler requests have a page but no geo, device, referrer
 // or UTM, so most of its filters would empty this section.
@@ -306,21 +338,24 @@ export const CrawlerSection = ({
   const [selected, setSelected] = useState<TileId>('answers')
   const visitsNav = selected === AI_VISITS ? navName : undefined
   const chartPurpose = selected === AI_VISITS ? 'answers' : selected
-  const chartLabel = visitsNav ? AI_VISITS_LABEL : purposeLabel(chartPurpose)
+  const visitsLabel = i18n._(AI_VISITS_LABEL)
+  const chartLabel = visitsNav ? visitsLabel : purposeLabel(chartPurpose)
   const chartQuery = useMemo(() => {
     if (visitsNav) return buildAiVisitsQuery(visitsNav, InsightType.TRENDS)
     return buildCrawlerPurposeQuery(chartPurpose, InsightType.TRENDS, filters)
   }, [visitsNav, chartPurpose, filters])
 
   const period = { range, granularity }
+  const description = [
+    t`What AI products, search engines and SEO tools do with your site, as your server reports them, and the visits AI sends you.`,
+    hasRequests && t`Click a crawler or a page to filter this section.`,
+  ]
 
   return (
     <section className="flex flex-col gap-4">
       <OverviewSectionHeader
-        title="AI and search crawlers"
-        description={
-          hasRequests ? `${SECTION_DESCRIPTION} Click a crawler or a page to filter this section.` : SECTION_DESCRIPTION
-        }
+        title={t`AI and search crawlers`}
+        description={description.filter(Boolean).join(sentenceGap())}
       />
       {hasRequests ? (
         <>
@@ -339,7 +374,7 @@ export const CrawlerSection = ({
               </DeferredTile>
             ))}
             {navName && (
-              <DeferredTile title={AI_VISITS_LABEL} className="h-[9.25rem]">
+              <DeferredTile title={visitsLabel} className="h-[9.25rem]">
                 <AiVisitsTile
                   navName={navName}
                   selected={!!visitsNav}
@@ -362,7 +397,7 @@ export const CrawlerSection = ({
             />
           </DeferredTile>
           {/* As tall as the table's tile before its rows arrive. */}
-          <DeferredTile title="Who reads your site" className="h-[254px]">
+          <DeferredTile title={t`Who reads your site`} className="h-[254px]">
             <CrawlerTable
               filters={filters}
               reportsStatusCodes={reportsStatusCodes}
@@ -371,7 +406,7 @@ export const CrawlerSection = ({
             />
           </DeferredTile>
           <div className={cn('grid grid-cols-1 gap-3.5', navName && 'lg:grid-cols-2')}>
-            <DeferredTile title="Pages" className="min-h-[420px]">
+            <DeferredTile title={t`Pages`} className="min-h-[420px]">
               <CrawlerPagesPanel
                 filters={filters}
                 reportsStatusCodes={reportsStatusCodes}
@@ -380,7 +415,7 @@ export const CrawlerSection = ({
               />
             </DeferredTile>
             {navName && (
-              <DeferredTile title={AI_VISITS_LABEL} className="min-h-[420px]">
+              <DeferredTile title={visitsLabel} className="min-h-[420px]">
                 <AiVisitsPanel navName={navName} {...period} />
               </DeferredTile>
             )}

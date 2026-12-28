@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -9,6 +10,7 @@ import {
   Granularity,
   RetentionCohortSchema,
   RetentionSeriesSchema,
+  TopKQuery_Dimension,
   type UserFlowResult,
   UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -311,7 +313,7 @@ describe('InsightsContent user flow', () => {
   // Matching events with no transitions between them are still events: "no events match" would be false.
   it('keeps its own wording under dashboard filters', () => {
     const { container } = render(
-      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="under the dashboard filters" />,
+      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="dashboard" />,
     )
     expect(shows(container, 'No transitions recorded in this period under the dashboard filters')).toBe(true)
   })
@@ -445,7 +447,7 @@ describe('InsightsContent empty trends', () => {
     ['no series', { resultSeriesCount: 0, chartData: [] }],
     ['all zeros', { chartData: ZERO }],
   ])('adds the condition the caller queried under (%s)', (_, result) => {
-    const { container } = render(<InsightsContent {...base} {...result} emptyQualifier="under the dashboard filters" />)
+    const { container } = render(<InsightsContent {...base} {...result} emptyQualifier="dashboard" />)
     expect(shows(container, `${EMPTY} under the dashboard filters`)).toBe(true)
   })
 })
@@ -491,11 +493,70 @@ describe('InsightsContent completed but empty', () => {
     expect(container.querySelector('button')).toBeNull()
   })
 
+  // Only visitors who accepted tracking can be named, so the others may be all there were.
+  it.each([
+    ['a ranking of people on the page', { topKDimension: TopKQuery_Dimension.USER }, true],
+    ['one in a tile', { topKDimension: TopKQuery_Dimension.USER, compact: true }, false],
+    ['a ranking of events', { topKDimension: TopKQuery_Dimension.EVENT_KIND }, false],
+  ])('explains an empty list for %s: %s', (_, props, explained) => {
+    const ranking = {
+      ...base,
+      isTrends: false,
+      isTopK: true,
+      resultCase: 'topK',
+      topKRows: [],
+      chartData: [],
+      ...props,
+    }
+    const { container, rerender } = render(<InsightsContent {...ranking} />)
+    expect(shows(container, 'No people recorded in this period')).toBe(explained)
+    expect(shows(container, "Visitors who haven't accepted tracking don't get a profile.")).toBe(explained)
+    expect(shows(container, EMPTY)).toBe(!explained)
+
+    // Another answer is on its way, and may hold some.
+    rerender(<InsightsContent {...ranking} stale />)
+    expect(container.textContent).toBe('Loading')
+  })
+
   it('says the map has no data in this period, and under what condition when the caller has one', () => {
     const map = { ...base, isTrends: false, isMap: true, resultCase: 'topK', chartData: [] }
     expect(shows(render(<InsightsContent {...map} />).container, 'No location data in this period')).toBe(true)
-    const { container } = render(<InsightsContent {...map} emptyQualifier="under the dashboard filters" />)
+    const { container } = render(<InsightsContent {...map} emptyQualifier="dashboard" />)
     expect(shows(container, 'No location data in this period under the dashboard filters')).toBe(true)
+  })
+})
+
+// What paper leaves out of the table is all in the CSV, which only the page has a button for.
+describe('InsightsContent line for a retention that is cut on paper', () => {
+  const ON_PAGE = 'Not every column fits on the paper. Download the CSV to see them all.'
+  const IN_TILE = 'Not every column fits on the paper.'
+  const cohort = create(RetentionCohortSchema, {
+    cohort: '2026-11-11T00:00:00Z',
+    cohortSize: 10,
+    points: [{ value: 1 }],
+  })
+
+  it.each([
+    ['names the CSV on the page', false, [], ON_PAGE],
+    ['names it for a split too', false, ['$browser'], ON_PAGE],
+    ['names none in a tile', true, [], IN_TILE],
+    ['names none for a split in a tile', true, ['$browser'], IN_TILE],
+  ])('%s', (_, compact, breakdowns, line) => {
+    render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        compact={compact}
+        breakdowns={breakdowns}
+        retentionLabels={['Chrome']}
+        retentionSeriesList={[create(RetentionSeriesSchema, { cohorts: [cohort] })]}
+        retentionCohorts={[cohort]}
+        chartData={[]}
+      />,
+    )
+    expect(screen.getByText(/^Not every column fits/).textContent).toBe(line)
   })
 })
 
@@ -515,6 +576,33 @@ describe('InsightsContent reporting zone', () => {
       )
       expect(container.textContent).toContain('Nov 12')
     })
+  })
+
+  it('draws a table for each value of a retention split, under its name and on the days of them all', () => {
+    const day = (d: number) => new Date(Date.UTC(2026, 10, d))
+    const cohort = (d: number, ...back: [number, number][]) => ({
+      cohort: day(d).toISOString(),
+      cohortSize: 10,
+      points: back.map(([on, value]) => ({ time: timestampFromDate(day(on)), value })),
+    })
+    const series = [[cohort(13, [13, 100])], [cohort(11, [11, 100], [13, 40])]]
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        isTrends={false}
+        isRetention
+        resultCase="retention"
+        granularity={Granularity.DAY}
+        timeZone="UTC"
+        breakdowns={['$browser']}
+        retentionLabels={['Chrome', 'Safari']}
+        retentionSeriesList={series.map(cohorts => create(RetentionSeriesSchema, { cohorts }))}
+        coveredRange={{ from: day(11), to: day(15) }}
+        chartData={[]}
+      />,
+    )
+    const read = [...container.querySelectorAll('[translate=no], tbody [title]')].map(element => element.textContent)
+    expect(read).toEqual(['Chrome', '100%', '0%', 'Safari', '100%', '0%', '40%', '0%'])
   })
 
   // A cohort is the instant its first day starts, so read in a western viewer's zone it names the day before.

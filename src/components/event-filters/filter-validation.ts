@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { limitViolation } from '@/lib/query-limits'
@@ -21,16 +22,13 @@ export const filterViolation = (filter: ActiveFilter) => {
   return result.error?.message
 }
 
-const NOT_NUMBER = 'Enter a valid number'
-const NOT_NUMBERS = 'Enter valid numbers'
-
 // Plain wording for the rules a value can break; the rule messages name proto fields (`values[0]`).
 const hintFor = (filter: ActiveFilter, notNumber: string) => {
   const result = validate(filter)
   if (result.kind === 'invalid') {
     const violation = result.violations[0]
     if (violation.ruleId === 'property_filter.numeric_value_required') return notNumber
-    if (violation.ruleId === 'property_filter.between_ordered_values') return "Min can't be above max"
+    if (violation.ruleId === 'property_filter.between_ordered_values') return t`Min can't be above max`
     return limitViolation(PropertyFilterSchema, protoFilter(filter)) ?? violation.message
   }
   // `between_ordered_values` compares with double(), which throws on a non-numeric string instead of
@@ -46,7 +44,7 @@ export const rangeHint = (operator: FilterOperator, min: string, max: string) =>
   const low = min.trim()
   const high = max.trim()
   if (!low || !high) return undefined
-  return hintFor(createFilter('range', PropertySource.CUSTOM, operator, [low, high]), NOT_NUMBERS)
+  return hintFor(createFilter('range', PropertySource.CUSTOM, operator, [low, high]), t`Enter valid numbers`)
 }
 
 // The same for a single value. Which operators need a number is the validator's call, not a list kept
@@ -54,7 +52,7 @@ export const rangeHint = (operator: FilterOperator, min: string, max: string) =>
 export const numberHint = (operator: FilterOperator, value: string) => {
   const trimmed = value.trim()
   if (!trimmed) return undefined
-  return hintFor(createFilter('value', PropertySource.CUSTOM, operator, trimmed), NOT_NUMBER)
+  return hintFor(createFilter('value', PropertySource.CUSTOM, operator, trimmed), t`Enter a valid number`)
 }
 
 // Which bound to mark when `rangeHint` has something to say: the one that is not a number, or both when

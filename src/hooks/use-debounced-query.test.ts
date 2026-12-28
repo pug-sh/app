@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { refusedBecause, refusedOn } from '@/test/rpc-errors'
 import { useDebouncedQuery } from './use-debounced-query'
 
 const pendingQuery = (signals: AbortSignal[]) => (signal: AbortSignal) => {
@@ -34,29 +35,70 @@ it('keeps retry stable across renders, so memoized consumers can skip', () => {
   expect(result.current.retry).toBe(first)
 })
 
-const TOO_LARGE = 'the query is larger than 256 KiB; use fewer events, filters or values'
-
 it("shows a refused query in the server's own words, without its code", async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const refusal = new ConnectError(TOO_LARGE, Code.InvalidArgument)
+  const refusal = refusedBecause('INVALID_INSIGHT_QUERY')
   const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
 
-  await waitFor(() => expect(result.current.error).toBe(TOO_LARGE))
+  await waitFor(() => expect(result.current.error).toBe('refused'))
 })
 
-// Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.
-it('keeps the code on a refusal that says nothing', async () => {
+const measureRefused = (where: string) =>
+  new ConnectError(
+    `validation error: spec: SUM/AVG/MIN/MAX aggregation types are only supported for ${where}`,
+    Code.InvalidArgument,
+  )
+
+it.each([
+  [
+    'a sum in Retention that it is too old for',
+    measureRefused('trends and segmentation'),
+    "This server doesn't support this kind of chart yet",
+  ],
+  [
+    'an average there, which no server takes',
+    measureRefused('trends and segmentation, and SUM for the second event of retention'),
+    'validation error: spec: SUM/AVG/MIN/MAX aggregation types are only supported for trends and segmentation, and SUM for the second event of retention',
+  ],
+  ['anything else in a chart', refusedOn(Code.InvalidArgument, 'spec.events'), 'validation errors'],
+])('says why a server refuses %s', async (_, refusal, message) => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const refusal = new ConnectError('', Code.InvalidArgument)
   const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
 
-  await waitFor(() => expect(result.current.error).toBe('[invalid_argument]'))
+  await waitFor(() => expect(result.current.error).toBe(message))
 })
 
-it('keeps the code on any other failure', async () => {
+it("says a reason in the app's words, without its code", async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const outage = new ConnectError('upstream connect error', Code.Unavailable)
-  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(outage), { debounceMs: 0 }))
+  const busy = refusedBecause('TOO_MANY_QUERIES', Code.ResourceExhausted)
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(busy), { debounceMs: 0 }))
 
-  await waitFor(() => expect(result.current.error).toBe('[unavailable] upstream connect error'))
+  await waitFor(() =>
+    expect(result.current.error).toBe('This project has too many queries running. Try again in a moment.'),
+  )
+})
+
+it.each([
+  [
+    'a request that got no answer',
+    ConnectError.from(new TypeError('Failed to fetch')),
+    "Couldn't reach the server. Check your connection and try again.",
+  ],
+  [
+    'an outage',
+    new ConnectError('upstream connect error', Code.Unavailable),
+    "The server isn't available right now. Try again in a few minutes.",
+  ],
+  ['a server fault', new ConnectError('internal error', Code.Internal), 'Something went wrong. Please try again.'],
+  // Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.
+  [
+    'a refusal that says nothing',
+    new ConnectError('', Code.InvalidArgument),
+    'Something went wrong. Please try again.',
+  ],
+])('says what happened, without the code, for %s', async (_, failure, message) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(failure), { debounceMs: 0 }))
+
+  await waitFor(() => expect(result.current.error).toBe(message))
 })

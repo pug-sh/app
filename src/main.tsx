@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Component, type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
@@ -6,6 +8,9 @@ import { initAnalytics } from './analytics/pug'
 import { initSentry } from './analytics/sentry'
 import { demoHandoffUrl } from './auth/demo'
 import { TooltipProvider } from './components/ui/tooltip'
+import { i18n } from './lib/language'
+import { loadLanguage } from './lib/languages'
+import { noteNeededWidths } from './lib/print-width'
 import { tolerateTranslatedText } from './lib/translated-text'
 import './index.css'
 
@@ -22,7 +27,7 @@ const checkBrowserStorage = () => {
   }
 }
 
-if (!checkBrowserStorage()) {
+const explainNoStorage = () => {
   const root = document.getElementById('root')!
   const container = document.createElement('div')
   container.style.cssText =
@@ -31,14 +36,18 @@ if (!checkBrowserStorage()) {
   inner.style.cssText = 'text-align:center;max-width:24rem'
   const title = document.createElement('p')
   title.style.cssText = 'font-size:14px;font-weight:500;margin-bottom:4px'
-  title.textContent = 'Unsupported browser environment'
+  title.textContent = t`Unsupported browser environment`
   const desc = document.createElement('p')
   desc.style.cssText = 'font-size:12px;color:#888'
-  desc.textContent =
-    'This app requires localStorage and sessionStorage. Please disable private browsing restrictions or try a different browser.'
+  desc.textContent = t`This app requires localStorage and sessionStorage. Please disable private browsing restrictions or try a different browser.`
   inner.append(title, desc)
   container.append(inner)
   root.append(container)
+}
+
+if (!checkBrowserStorage()) {
+  explainNoStorage()
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error('Browser storage unavailable')
 }
 
@@ -58,12 +67,14 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
       return (
         <div className="flex min-h-screen items-center justify-center">
           <div className="text-center">
-            <p className="text-sm text-muted-foreground mb-4">Something went wrong.</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              <Trans>Something went wrong.</Trans>
+            </p>
             <button
               className="text-sm text-link hover:underline underline-offset-4"
               onClick={() => window.location.reload()}
             >
-              Reload
+              <Trans>Reload</Trans>
             </button>
           </div>
         </div>
@@ -79,6 +90,7 @@ const rootOptions = initSentry()
 const demoHandoff = window.location.pathname === '/demo' ? demoHandoffUrl() : null
 
 const start = () => {
+  document.documentElement.lang = i18n.locale
   // Outside React on purpose. init() fires the first page_view, so it wants one run in a fixed order:
   // after the storage guard above (the SDK persists identity in localStorage), and before render so
   // that page_view carries the entry URL. init() is idempotent (it no-ops on a second call), so this
@@ -94,6 +106,7 @@ const start = () => {
     return
   }
   tolerateTranslatedText()
+  window.addEventListener('beforeprint', noteNeededWidths)
   createRoot(document.getElementById('root')!, rootOptions).render(
     <StrictMode>
       <ErrorBoundary>
@@ -105,7 +118,7 @@ const start = () => {
   )
 }
 
-// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. The way to the
-// demo needs no styles.
+// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. Nor is
+// anything drawn before its language is here. The way to the demo needs neither.
 if (demoHandoff) start()
-else void Promise.resolve(window.stylesheetReady).then(start)
+else void Promise.all([window.stylesheetReady, loadLanguage()]).then(start)

@@ -1,21 +1,31 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { reasonMessage } from '@/lib/error-reasons'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 
 // Build a stable string key from an arbitrary query-input object. Proto fields are
 // often bigint, which JSON.stringify rejects, so coerce those to strings.
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
-// A refusal is the server's answer to this query and says what to change, so it shows as the server wrote it. Any
-// other failure keeps its code, which tells an outage from a bug, and so does a refusal that says nothing: every
-// consumer reads an empty error as none.
+// How a server too old to add a retention up refuses a sum in one. A newer server's words go on after these.
+const TOO_OLD = /only supported for trends and segmentation$/m
+
 const failureMessage = (err: unknown) => {
   if (err instanceof ConnectError) {
-    if (err.code === Code.InvalidArgument && err.rawMessage) return err.rawMessage
-    return err.message
+    // Fetch's own error, for a request that got no answer.
+    if (err.cause instanceof TypeError) return t`Couldn't reach the server. Check your connection and try again.`
+    if (TOO_OLD.test(err.rawMessage)) return t`This server doesn't support this kind of chart yet`
+    // A refusal says what to change, so where we have no words for it, it shows as the server wrote it.
+    if (err.code === Code.InvalidArgument && err.rawMessage) return reasonMessage(errorReason(err)) ?? err.rawMessage
+    return rpcErrorMessage(err, t`Something went wrong. Please try again.`)
   }
-  if (err instanceof Error) return `Unexpected error: ${err.message}`
-  return 'Query failed'
+  if (err instanceof Error) {
+    const { message } = err
+    return t`Unexpected error: ${message}`
+  }
+  return t`Query failed`
 }
 
 export const useDebouncedQuery = <T>(

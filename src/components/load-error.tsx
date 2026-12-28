@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,7 @@ const LoadError = ({ message, retry, disabled, className }: Props) => (
       className="h-6 text-xs aria-disabled:opacity-50"
       onClick={retry}
     >
-      Retry
+      <Trans>Retry</Trans>
     </Button>
   </div>
 )

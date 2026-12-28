@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity, InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { showEverything } from '@/test/on-screen'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
 
@@ -48,6 +49,7 @@ const view = (range: typeof october) => (
 const listedFrom = () => list.mock.calls.map(([req]) => timestampDate(req.startTime).toISOString())
 
 beforeEach(() => {
+  showEverything()
   vi.resetAllMocks()
   list.mockResolvedValue(create(ListResponseSchema))
 })

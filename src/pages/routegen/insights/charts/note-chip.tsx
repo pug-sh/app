@@ -18,12 +18,12 @@ export const useCategoryColor = (category: Category, muted = false) => {
   return muted ? fadedColor(color) : color
 }
 
-type Marked = Pick<Annotation, 'emoji' | 'category' | 'origin'> & { uri?: string }
+type Marked = Pick<Annotation, 'emoji' | 'category' | 'origin'> & Partial<Pick<Annotation, 'uri' | 'uriSetByClient'>>
 
 // A note's icon wherever it shows: the emoji someone picked, or else the icon of the site it links to, or else its
 // category's emoji.
 export function NoteIcon({ note, size, className }: { note: Marked; size: number; className?: string }) {
-  const favicon = useFavicon(note.emoji ? undefined : iconSite(note.uri ?? ''))
+  const favicon = useFavicon(note.emoji ? undefined : iconSite(note))
   if (favicon) return <FaviconImg src={favicon} size={size} className={className} />
   return <TwemojiImg emoji={noteEmoji(note)} size={size} className={className} />
 }

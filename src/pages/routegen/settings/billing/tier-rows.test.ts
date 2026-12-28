@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { TierUsageSchema } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import { speak } from '@/test/speak'
 import { tierRows } from './tier-rows'
 
 describe('tierRows', () => {
@@ -64,5 +65,13 @@ describe('tierRows', () => {
     expect(tierRows([tier(1n, 2_000_000n)])[0].range).toBe('1 – 2M')
     expect(tierRows([tier(1_500_000_000n, 2_000_000_000n)])[0].range).toBe('1.5B – 2B')
     expect(tierRows([tier(1_234_500_000n, 2_000_000_000n)])[0].range).toBe('1,234,500,000 – 2B')
+  })
+
+  // It counts in 万, ten thousand, and in 亿, a hundred million.
+  it('compacts a bound only where that is exact in Chinese too', () => {
+    speak('zh')
+    expect(tierRows([tier(100_000n, 2_000_000n)])[0].range).toBe('10万 – 200万')
+    expect(tierRows([tier(12_300n, 150_000_000n)])[0].range).toBe('12,300 – 1.5亿')
+    expect(tierRows([tier(15_500_000n, 1_250_000_000n)])[0].range).toBe('1550万 – 12.5亿')
   })
 })

@@ -1,8 +1,11 @@
+import { t } from '@lingui/core/macro'
 import { FilterOperator, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
+import { nameComma } from '@/lib/intl'
+import { i18n } from './language'
 
 // What a chart reads, by event and filters. The insights without events of their own have one scope for them instead.
 const scopesOf = ({ events, session, topK, map, userFlow }: InsightQuerySpec) => {
@@ -29,18 +32,22 @@ export const sharesEventKind = ({ chartQuery }: Annotation, chart: InsightQueryS
 const FILTERS_SHOWN = 2
 
 // An operator says itself but for equals: "country India", "country in India, Nepal".
-const filterLabel = (filter: PropertyFilter) => {
+export const filterLabel = (filter: PropertyFilter) => {
   const operator = FILTER_OPERATORS.find(({ value }) => value === filter.operator)
-  const says = filter.operator === FilterOperator.EQUALS ? undefined : operator?.label
+  const says = operator && filter.operator !== FilterOperator.EQUALS ? i18n._(operator.label) : undefined
   const value = filterValueLabel(fromProtoFilter(filter))
   return [filter.property.replace(/^\$/, ''), says, value].filter(Boolean).join(' ')
 }
 
-// Names a chart by what it reads: "checkout_completed, country India".
-export const chartQueryLabel = (spec: InsightQuerySpec) => {
+// What narrows a chart, each filter in the words that say has for it: "country India, plan pro". '' for nothing.
+export const chartFiltersLabel = (spec: InsightQuerySpec, say: (filter: PropertyFilter) => string = filterLabel) => {
   const filters = [...scopesOf(spec), ...spec.filterGroups].flatMap(each => each.filters)
-  const labels = [...new Set(filters.map(filterLabel))]
-  const named = [eventKinds(spec).join(', ') || 'all events', ...labels.slice(0, FILTERS_SHOWN)].join(', ')
+  const labels = [...new Set(filters.map(say))]
+  const named = labels.slice(0, FILTERS_SHOWN).join(nameComma())
   const more = labels.length - FILTERS_SHOWN
-  return more > 0 ? `${named} and ${more} more` : named
+  return more > 0 ? t`${named} and ${more} more` : named
 }
+
+// Names a chart by what it reads: "checkout_completed, country India".
+export const chartQueryLabel = (spec: InsightQuerySpec) =>
+  [eventKinds(spec).join(nameComma()) || t`all events`, chartFiltersLabel(spec)].filter(Boolean).join(nameComma())

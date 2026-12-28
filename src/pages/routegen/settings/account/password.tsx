@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
@@ -15,20 +17,21 @@ import SettingRow from '../setting-row'
 
 // max 72 mirrors the proto string.max_bytes (bcrypt's limit). The protovalidate
 // interceptor is the byte-accurate safety net for multi-byte input.
-const passwordSchema = z
-  .object({
-    password: z
-      .string()
-      .min(6, 'Password must be at least 6 characters')
-      .max(72, 'Password must be at most 72 characters'),
-    confirm: z.string().min(1, 'Please confirm your password'),
-  })
-  .refine(data => data.password === data.confirm, {
-    message: 'Passwords do not match',
-    path: ['confirm'],
-  })
+const passwordSchema = () =>
+  z
+    .object({
+      password: z
+        .string()
+        .min(6, t`Password must be at least 6 characters`)
+        .max(72, t`Password must be at most 72 characters`),
+      confirm: z.string().min(1, t`Please confirm your password`),
+    })
+    .refine(data => data.password === data.confirm, {
+      message: t`Passwords do not match`,
+      path: ['confirm'],
+    })
 
-type PasswordFormData = z.infer<typeof passwordSchema>
+type PasswordFormData = z.infer<ReturnType<typeof passwordSchema>>
 
 const Password = () => {
   const customersRPC = useAtomValue(customersRPCAtom)
@@ -36,7 +39,7 @@ const Password = () => {
   const [open, setOpen] = useState(false)
   const [visible, setVisible] = useState(false)
   const form = useForm<PasswordFormData>({
-    resolver: zodResolver(passwordSchema),
+    resolver: zodResolver(passwordSchema()),
     defaultValues: { password: '', confirm: '' },
   })
   const { errors, isSubmitting } = form.formState
@@ -52,7 +55,7 @@ const Password = () => {
     try {
       await customersRPC.setPassword({ password })
     } catch (err) {
-      toastRPCError(err, 'Failed to set password')
+      toastRPCError(err, t`Failed to set password`)
       return
     }
     close()
@@ -61,8 +64,8 @@ const Password = () => {
 
   return (
     <SettingRow
-      label="Password"
-      description="Lets you sign in without a link by email."
+      label={t`Password`}
+      description={t`Lets you sign in without a link by email.`}
       field
       control={
         open ? (
@@ -74,7 +77,9 @@ const Password = () => {
             className="space-y-3"
           >
             <Field data-invalid={!!errors.password}>
-              <FieldLabel htmlFor="new-password">New password</FieldLabel>
+              <FieldLabel htmlFor="new-password">
+                <Trans>New password</Trans>
+              </FieldLabel>
               <div className="relative">
                 <Input
                   {...form.register('password')}
@@ -89,7 +94,7 @@ const Password = () => {
                 <button
                   type="button"
                   onClick={() => setVisible(!visible)}
-                  aria-label={visible ? 'Hide password' : 'Show password'}
+                  aria-label={visible ? t`Hide password` : t`Show password`}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                   tabIndex={-1}
                 >
@@ -99,7 +104,9 @@ const Password = () => {
               {errors.password && <FieldError errors={[errors.password]} />}
             </Field>
             <Field data-invalid={!!errors.confirm}>
-              <FieldLabel htmlFor="confirm-password">Confirm password</FieldLabel>
+              <FieldLabel htmlFor="confirm-password">
+                <Trans>Confirm password</Trans>
+              </FieldLabel>
               <Input
                 {...form.register('confirm')}
                 id="confirm-password"
@@ -112,19 +119,21 @@ const Password = () => {
             </Field>
             <div className="flex items-center gap-2">
               <Button type="submit" variant="outline" size="sm" disabled={isSubmitting}>
-                <BusyLabel busy={isSubmitting}>Set password</BusyLabel>
+                <BusyLabel busy={isSubmitting}>
+                  <Trans>Set password</Trans>
+                </BusyLabel>
               </Button>
               <Button variant="ghost" size="sm" onClick={close} disabled={isSubmitting}>
-                Cancel
+                <Trans>Cancel</Trans>
               </Button>
             </div>
           </form>
         ) : (
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-              Set password
+              <Trans>Set password</Trans>
             </Button>
-            {saved && <Saved>Password updated</Saved>}
+            {saved && <Saved>{t`Password updated`}</Saved>}
           </div>
         )
       }

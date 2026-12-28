@@ -246,6 +246,7 @@ it('finds a name in capitals, as a phone starts a sentence', async () => {
 it.each([
   // It would commit the word being composed.
   ['an input method that is composing', 'Enter', { isComposing: true }],
+  ['an input method in Safari, which has ended the composing by then', 'Enter', { keyCode: 229 }],
   ['a new line', 'Enter', { shiftKey: true }],
   ['a save', 'Enter', { ctrlKey: true }],
   ['a save on a Mac', 'Enter', { metaKey: true }],

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ComponentType, type ReactElement, type ReactNode, useEffect, useState } from 'react'
 import { reportError } from '@/analytics/sentry'
 import type { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
@@ -33,7 +35,9 @@ export function EmojiButton({ value, category, icon, onSelect }: EmojiButtonProp
       suggested={suggestedEmoji(category)}
       icon={icon}
       onSelect={onSelect}
-      trigger={<Button variant="outline" size="icon" aria-label={`Emoji: ${value || "the link's icon"}`} />}
+      trigger={
+        <Button variant="outline" size="icon" aria-label={value ? t`Emoji: ${value}` : t`Emoji: the link's icon`} />
+      }
     >
       {icon && !value ? <FaviconImg src={icon} size={20} /> : <TwemojiImg emoji={value} size={20} />}
     </EmojiPopover>
@@ -52,7 +56,7 @@ export function EmojiPopover({ trigger, children, onSelect, ...props }: EmojiPop
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        aria-label="Pick an emoji"
+        aria-label={t`Pick an emoji`}
         // In dark, --input is the popover's own color, and the search field would have no edge.
         className="h-104 max-h-(--available-height) [--input:var(--border)]"
         data-pug-no-capture
@@ -89,10 +93,15 @@ function Contents(props: EmojiPickerProps) {
     <div className="flex flex-1 items-center justify-center text-center text-xs text-muted-foreground">
       {failed ? (
         <p role="alert" className="text-balance">
-          Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page.
+          <Trans>
+            Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the
+            page.
+          </Trans>
         </p>
       ) : (
-        <p className="animate-in delay-300 fade-in fill-mode-backwards">Loading emoji</p>
+        <p className="animate-in delay-300 fade-in fill-mode-backwards">
+          <Trans>Loading emoji</Trans>
+        </p>
       )}
     </div>
   )

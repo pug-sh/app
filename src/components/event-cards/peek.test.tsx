@@ -121,15 +121,15 @@ describe('RowCard', () => {
       'Payment failed: Card declined',
     ],
     [
-      { type: 'message', action: 'failed', noun: 'a text', place: 'a group', thread: 'reply', reason: 'Rate limited' },
+      { type: 'message', action: 'failed', shape: 'text', place: 'group', thread: 'reply', reason: 'Rate limited' },
       "Couldn't send a text",
     ],
-    [{ type: 'message', action: 'sent', place: 'a group', thread: 'reply' }, 'In a group, replying in a thread'],
+    [{ type: 'message', action: 'sent', place: 'group', thread: 'reply' }, 'In a group, replying in a thread'],
     [{ type: 'reaction', removed: false, reaction: ':tada:' }, ':tada:'],
-    [{ type: 'typing', stopped: true, place: 'a DM' }, 'Stopped typing'],
-    [{ type: 'conversation', action: 'created', place: 'a group', people: 5 }, '5 people'],
-    [{ type: 'conversation', action: 'archived', place: 'a channel' }, 'Archived a channel'],
-    [{ type: 'member', change: 'muted', scope: 'chat', until: '8 hours' }, 'Muted for 8 hours'],
+    [{ type: 'typing', stopped: true, place: 'dm' }, 'Stopped typing'],
+    [{ type: 'conversation', action: 'created', place: 'group', people: 5 }, '5 people'],
+    [{ type: 'conversation', action: 'archived', place: 'channel' }, 'Archived a channel'],
+    [{ type: 'member', change: 'muted', until: '8 hours' }, 'Muted for 8 hours'],
     [{ type: 'member', change: 'role', scope: 'workspace', previous: 'Viewer', role: 'Editor' }, 'In the workspace'],
     [{ type: 'call', action: 'left', medium: 'video', duration: '12:34' }, 'Left after 12:34'],
     [
@@ -166,7 +166,9 @@ describe('RowCard', () => {
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {
     renderInRow(heroCard(hero))
 
-    expect(screen.getByText(words)).toBeTruthy()
+    // A value the event sent has an element of its own inside our sentence, so whole elements are read.
+    const read = [...document.querySelectorAll('span')].map(span => span.textContent)
+    expect(read).toContain(words)
   })
 
   it('leaves a click with no known screen undrawn, with what it landed on', () => {

@@ -1,4 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { atom, type Getter, type Setter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import type { GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
@@ -96,7 +97,7 @@ const startLoad = (get: Getter, set: Setter, orgId: string) => {
           status: kept?.status ?? null,
           usedEvents: kept?.usedEvents ?? null,
           meterError: kept?.meterError ?? false,
-          error: rpcErrorMessage(err, 'Failed to load billing'),
+          error: rpcErrorMessage(err, t`Failed to load billing`),
           unsupported,
           // Cached only when the answer cannot change, or every return to the tab re-asks.
           at: unsupported ? Date.now() : 0,

@@ -37,8 +37,10 @@ export const loadTurnstile = () => {
     script.src = API_URL
     script.onload = () => {
       if (window.turnstile) resolve(window.turnstile)
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       else fail(new Error('Turnstile loaded without its API'))
     }
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     script.onerror = () => fail(new Error('Turnstile could not be loaded'))
     document.head.append(script)
   })

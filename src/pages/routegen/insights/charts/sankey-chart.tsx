@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -15,10 +17,12 @@ import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { themeFontsAtom, themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, countRead } from '@/lib/format'
+import { formatPercent } from '@/lib/intl'
 import type { TextFont } from '@/theme/fonts'
+import { stepName } from '../helpers'
 import type { SankeyChartData } from '../user-flow'
-import { AXIS_LABEL_PX_PER_CHAR, yAxisLabelWidth } from './helpers'
+import { axisLabelWidth, yAxisLabelWidth } from './helpers'
 import {
   type LaidOutLink,
   type LaidOutNode,
@@ -35,24 +39,24 @@ const PADDING_Y = 16
 // Gap between a node and its label.
 const LABEL_OFFSET = 6
 
-// An UPPER bound on per-character width at text-xs, not an average, shared with the axis fitter
-// so the two cannot be re-measured apart. It has to be an upper bound because the gutter and the
+// Names are counted with the axis fitter's axisLabelWidth, so the two cannot be re-measured apart.
+// It has to be an UPPER bound, not an average, because the gutter and the
 // truncation threshold are both derived from it, so on the **end columns** they cancel exactly:
-// widestAt() sizes a gutter of chars * PX_PER_CHAR (+ the offsets labelWidth then subtracts back),
+// widestAt() sizes a gutter of nameWidth() (+ the offsets labelWidth then subtracts back),
 // so the longest name in those columns is never ellipsized. Under an average, a wider-than-average
 // name silently overflowed past the SVG edge with no ellipsis to show for it.
 //
 // The cancellation does NOT extend to middle columns: those read into the gap before the next
 // column (labelWidth's third branch), which is set by column spacing and knows nothing about label
-// length. At the MIN_COLUMN_WIDTH floor that is 146px, so a middle name past ~20 characters is
-// ellipsized: expected, and the second reason truncation fires alongside the MAX_GUTTER_RATIO cap.
+// length. At the MIN_COLUMN_WIDTH floor that is 146px, so a middle name past ~20 letters, or
+// ~12 Chinese ones, is ellipsized: expected, and the second reason truncation fires alongside the MAX_GUTTER_RATIO cap.
 //
-// **Re-measure on a font change**, against the widest realistic label rather than a typical one:
-// the 7.0 is Inter's all-digit clock, and uppercase-heavy property values run wider still.
-const LABEL_PX_PER_CHAR = AXIS_LABEL_PX_PER_CHAR
+// **Re-measure on a font change** (AXIS_LABEL_PX_PER_CHAR in helpers.ts), against the widest realistic
+// label rather than a typical one: its 7.0 is Inter's all-digit clock, and uppercase-heavy property values run wider still.
+//
 // Other fonts a theme can name draw some letters far wider than that, so in those each letter counts for itself.
 const nameWidth = (name: string, font: TextFont) =>
-  font === 'inter' ? name.length * LABEL_PX_PER_CHAR : yAxisLabelWidth(name, font)
+  font === 'inter' ? axisLabelWidth(name) : yAxisLabelWidth(name, font)
 const MIN_GUTTER = 72
 // Past this the labels start costing the flow more room than they are worth.
 const MAX_GUTTER_RATIO = 0.24
@@ -67,8 +71,6 @@ const MIN_COLUMN_WIDTH = 170
 // How far the cut-off edge fades. Long enough to read as "this continues", short enough not
 // to dim a row that is fully in view.
 const FADE_PX = 28
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 const truncateLabel = (text: string, maxPx: number, font: TextFont) => {
   // The epsilon is insurance, not a fix for an observed failure: a gutter is a name's width plus the
@@ -216,9 +218,11 @@ export const SankeyChart = ({
   // canvas. Only the edges that actually have content past them fade.
   const maskImage = useMemo(() => {
     if (!edges.above && !edges.below) return undefined
+    /* oxlint-disable lingui/no-unlocalized-strings -- CSS */
     const from = edges.above ? `transparent 0, #000 ${FADE_PX}px` : '#000 0'
     const to = edges.below ? `#000 calc(100% - ${FADE_PX}px), transparent 100%` : '#000 100%'
     return `linear-gradient(to bottom, ${from}, ${to})`
+    /* oxlint-enable lingui/no-unlocalized-strings */
   }, [edges])
 
   const layout = useMemo(
@@ -249,7 +253,8 @@ export const SankeyChart = ({
   }, [syncEdges, drawnHeight, size.height])
 
   const nodeColors = useMemo(
-    () => layout.nodes.map(node => getSeriesColor(node.name).line),
+    // By its English name, the overflow keeps its colour in every language.
+    () => layout.nodes.map(node => getSeriesColor(node.isOthers ? '(others)' : node.name).line),
     [layout.nodes, themeRevision],
   )
   const steps = useMemo(() => stepRange(layout.nodes), [layout.nodes])
@@ -284,16 +289,19 @@ export const SankeyChart = ({
     <div ref={viewportRef} className={`relative min-h-0 ${className}`}>
       <div
         ref={scrollRef}
-        className="h-full w-full overflow-auto"
+        className="h-full w-full overflow-auto print:mask-none!"
         onScroll={syncEdges}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
         {canvas.width > 0 && drawnHeight > 0 ? (
+          // Nobody can scroll on paper, so there a drawing larger than its box is shrunk to it, and no edge fades.
           <svg
             width={canvas.width}
             height={drawnHeight}
+            style={{ '--fit': Math.min(size.width / canvas.width, size.height / drawnHeight) } as CSSProperties}
+            className="print:[zoom:var(--fit)]"
             role="img"
-            aria-label={`User flow: ${plural(layout.links.length, 'transition')} across ${plural(steps.count, 'step')}`}
+            aria-label={t`User flow: ${plural(layout.links.length, { one: '# transition', other: '# transitions' })} across ${plural(steps.count, { one: '# step', other: '# steps' })}`}
             onMouseMove={track}
             onMouseLeave={() => setHover(null)}
           >
@@ -330,7 +338,7 @@ export const SankeyChart = ({
           .sort((a, b) => b.value - a.value)
           .map((link, index) => (
             <li key={`flow-${link.source}-${link.target}-${index}`}>
-              {link.sourceName} to {link.targetName}: {compactNumber(link.value)} sessions
+              <LinkSummary {...link} />
             </li>
           ))}
       </ul>
@@ -350,7 +358,7 @@ export const SankeyChart = ({
           <TooltipContent
             title={`${hoveredLink.sourceName} → ${hoveredLink.targetName}`}
             rows={[
-              { color: nodeColors[hoveredLink.source], label: 'Sessions', value: compactNumber(hoveredLink.value) },
+              { color: nodeColors[hoveredLink.source], label: t`Sessions`, value: compactNumber(hoveredLink.value) },
             ]}
           />
         ) : null}
@@ -479,6 +487,17 @@ const Flow = memo(
   },
 )
 
+const LinkSummary = ({ sourceName, targetName, value }: LaidOutLink) => {
+  const count = compactNumber(value)
+  const sessions = countRead(value, count)
+  return (
+    <Trans>
+      <span translate="no">{sourceName}</span> to <span translate="no">{targetName}</span>:{' '}
+      <Plural value={sessions} other={`${count} sessions`} />
+    </Trans>
+  )
+}
+
 // Entry and terminal nodes have only one side, so each gets the sentence that is true for it
 // rather than a "0 continued" that reads like a bug.
 //
@@ -501,27 +520,41 @@ const NodeSummary = ({
 }) => {
   const bothSides = node.inflow > 0 && node.outflow > 0
   const ended = node.inflow - node.outflow
-  const share = node.inflow > 0 ? Math.round((node.outflow / node.inflow) * 100) : 0
+  const share = formatPercent(node.inflow > 0 ? (node.outflow / node.inflow) * 100 : 0)
+  const wentOn = compactNumber(node.outflow)
+  const left = compactNumber(ended)
+  const onward = countRead(node.outflow, wentOn)
+  const gone = countRead(ended, left)
 
   return (
     <>
       <TooltipHeader>
-        {node.name}
-        <p className="mt-0.5 font-normal text-chart-tooltip-muted text-xs">Step {node.stepDepth + 1}</p>
+        <span translate="no">{node.name}</span>
+        <p className="mt-0.5 font-normal text-chart-tooltip-muted text-xs">{stepName(node.stepDepth + 1)}</p>
       </TooltipHeader>
-      <TooltipContent rows={[{ color, label: 'Sessions', value: compactNumber(node.value) }]}>
+      <TooltipContent rows={[{ color, label: t`Sessions`, value: compactNumber(node.value) }]}>
         <div className="text-chart-tooltip-muted text-xs tabular-nums">
-          {isEntryColumn && node.inflow === 0 ? <p>Entry point</p> : null}
-          {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? <p>Flow ends here</p> : null}
+          {isEntryColumn && node.inflow === 0 ? (
+            <p>
+              <Trans>Entry point</Trans>
+            </p>
+          ) : null}
+          {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? (
+            <p>
+              <Trans>Flow ends here</Trans>
+            </p>
+          ) : null}
           {bothSides && ended > 0 ? (
             <>
-              <p>
-                {compactNumber(node.outflow)} continued ({share}%)
-              </p>
-              <p>{compactNumber(ended)} ended</p>
+              <p>{plural(onward, { other: `${wentOn} continued (${share})` })}</p>
+              <p>{plural(gone, { other: `${left} ended` })}</p>
             </>
           ) : null}
-          {bothSides && ended === 0 ? <p>All continued</p> : null}
+          {bothSides && ended === 0 ? (
+            <p>
+              <Trans>All continued</Trans>
+            </p>
+          ) : null}
         </div>
       </TooltipContent>
     </>

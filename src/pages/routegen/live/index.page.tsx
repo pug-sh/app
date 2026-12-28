@@ -7,6 +7,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import {
+  activeSpan,
   countKinds,
   countryBreakdown,
   dedupeVisitors,
@@ -28,6 +29,7 @@ import { deviceModelOf } from '@/lib/auto-properties'
 import { getSeriesColor } from '@/lib/event-colors'
 import { structGet } from '@/lib/struct'
 import { formatDateTime } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
 import LiveFilterBar, { type DeviceFilter, WindowToggle } from './live-filter-bar'
 import { useLiveEvents } from './use-live-events'
 import VisitorRow, { VisitorRowSkeletons } from './visitor-row'
@@ -41,9 +43,17 @@ const LIVE_MAP_VIEWPORT_PADDING = {
 
 const MINIMIZED_ROWS = 3
 
-const LiveDot = () => (
+// A row and the gap under it.
+const ROW_REM = 4.375
+const ROW_STEP = 20
+
+// Pings as a refresh lands and then rests: one that never stops keeps the GPU at work for as long as the page is open.
+const LiveDot = ({ refreshed }: { refreshed?: number }) => (
   <span className="relative flex size-2">
-    <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+    <span
+      key={refreshed}
+      className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 [animation-iteration-count:3]"
+    />
     <span className="relative inline-flex size-2 rounded-full bg-success" />
   </span>
 )
@@ -83,6 +93,8 @@ const LiveVisitorsPage = () => {
   const [mapHovered, setMapHovered] = useState<string | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const [moreBelow, setMoreBelow] = useState(false)
+  // How many rows are drawn. A busy site has hundreds, so the rest wait until the list is scrolled near them.
+  const [drawn, setDrawn] = useState(ROW_STEP)
 
   // Filters
   const [selectedKinds, setSelectedKinds] = useState<ReadonlySet<string>>(() => new Set())
@@ -98,7 +110,10 @@ const LiveVisitorsPage = () => {
     () => (selectedDistinctId ? journeyFor(selectedDistinctId) : EMPTY_JOURNEY),
     [journeyFor, selectedDistinctId],
   )
-  const stats = useMemo(() => sessionStats(events), [events])
+  const spans = useMemo(
+    () => new Map(Array.from(sessionStats(events), ([distinctId, stat]) => [distinctId, activeSpan(stat)])),
+    [events],
+  )
   const kindCounts = useMemo(() => countKinds(allVisitors), [allVisitors])
   const countries = useMemo(() => countryBreakdown(allVisitors), [allVisitors])
   const devices = useMemo(() => deviceBreakdown(allVisitors), [allVisitors])
@@ -119,30 +134,34 @@ const LiveVisitorsPage = () => {
 
   const hasActiveFilters = selectedKinds.size > 0 || device !== 'all' || country !== null || query !== ''
 
-  const syncScrollCue = useCallback(() => {
+  const syncScroll = useCallback(() => {
     const list = listRef.current
     setMoreBelow(!!list && list.scrollHeight - list.scrollTop - list.clientHeight > 8)
-  }, [])
+    if (!list) return setDrawn(ROW_STEP)
+    const seen = ((list.scrollTop + list.clientHeight) / (list.scrollHeight || 1)) * filtered.length
+    // Never fewer than before: the map's pointer sends the list up and down, and each trip would draw them again.
+    setDrawn(prev => Math.max(prev, (Math.ceil(seen / ROW_STEP) + 1) * ROW_STEP))
+  }, [filtered.length])
   // Coalesced to a frame: the raw handler fires far faster than paint, and it reads layout.
   const scrollFrame = useRef(0)
   const onListScroll = useCallback(() => {
     if (scrollFrame.current) return
     scrollFrame.current = requestAnimationFrame(() => {
       scrollFrame.current = 0
-      syncScrollCue()
+      syncScroll()
     })
-  }, [syncScrollCue])
+  }, [syncScroll])
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), [])
   // The deps catch content changes; the observer catches the box itself: the cap swapping at md,
   // and on a short viewport the browser's chrome moving 100dvh.
   useEffect(() => {
-    syncScrollCue()
+    syncScroll()
     const list = listRef.current
     if (!list) return
-    const observer = new ResizeObserver(syncScrollCue)
+    const observer = new ResizeObserver(syncScroll)
     observer.observe(list)
     return () => observer.disconnect()
-  }, [syncScrollCue, filtered.length, collapsed, selectedDistinctId])
+  }, [syncScroll, collapsed, selectedDistinctId])
 
   const clearAll = () => {
     setSelectedKinds(new Set())
@@ -180,7 +199,11 @@ const LiveVisitorsPage = () => {
     return rest.slice(0, MINIMIZED_ROWS)
   }, [filtered, selectedVisitor])
 
-  const select = (id: string) => setSelectedDistinctId(prev => (prev === id ? null : id))
+  // The hovered marker's row scrolls into view, so it has to be there. The picked one keeps its open details.
+  const neededAt = filtered.findLastIndex(v => v.distinctId === mapHovered || v.distinctId === selectedDistinctId)
+  const rows = filtered.slice(0, Math.max(drawn, neededAt + 1))
+
+  const select = useCallback((id: string) => setSelectedDistinctId(prev => (prev === id ? null : id)), [])
 
   if (!project) return <NoProject title={t`Live`} icon={Radio} />
 
@@ -268,8 +291,8 @@ const LiveVisitorsPage = () => {
           >
             {/* Live count + freshness: the single source of "is this still ticking" */}
             <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <LiveDot />
+              <div className="flex shrink-0 items-center gap-2">
+                <LiveDot refreshed={lastUpdated?.getTime()} />
                 <span className="flex items-baseline gap-1.5">
                   {lastUpdated ? (
                     <span className="text-base tabular-nums text-foreground">{filtered.length}</span>
@@ -297,20 +320,23 @@ const LiveVisitorsPage = () => {
                   </span>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                {loading && lastUpdated && <Loader2 className="size-3 animate-spin" />}
+              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                {loading && lastUpdated && <Loader2 className="size-3 shrink-0 animate-spin" />}
                 {/* First thing to go: collapsed below md the window toggle needs the room, and the
                     pinging dot still says the feed is ticking. */}
                 {lastUpdated && (
-                  <span className={collapsed ? 'hidden md:inline' : undefined}>
-                    <HoverSwap primary={t`Updated ${updatedAgo}`} secondary={formatDateTime(lastUpdated)} />
+                  <span className={cn('truncate', collapsed && 'hidden md:inline')}>
+                    <HoverSwap
+                      primary={t({ message: `Updated ${updatedAgo}`, context: 'where there is little room' })}
+                      secondary={formatDateTime(lastUpdated)}
+                    />
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setCollapsed(c => !c)}
                   aria-label={collapsed ? t`Expand panel` : t`Collapse panel`}
-                  className="text-faint hover:text-foreground"
+                  className="shrink-0 text-faint hover:text-foreground"
                 >
                   {collapsed ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </button>
@@ -327,10 +353,10 @@ const LiveVisitorsPage = () => {
                     key={visitor.distinctId}
                     visitor={visitor}
                     journey={EMPTY_JOURNEY}
-                    stat={stats.get(visitor.distinctId)}
+                    span={spans.get(visitor.distinctId)}
                     selected={visitor.distinctId === selectedDistinctId}
                     highlighted={visitor.distinctId === mapHovered}
-                    onClick={() => select(visitor.distinctId)}
+                    onSelect={select}
                     onHover={setRowHovered}
                   />
                 ))}
@@ -396,18 +422,21 @@ const LiveVisitorsPage = () => {
                       onScroll={onListScroll}
                       className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2"
                     >
-                      {filtered.map(visitor => (
+                      {rows.map(visitor => (
                         <VisitorRow
                           key={visitor.distinctId}
                           visitor={visitor}
                           journey={visitor.distinctId === selectedDistinctId ? selectedJourney : EMPTY_JOURNEY}
-                          stat={stats.get(visitor.distinctId)}
+                          span={spans.get(visitor.distinctId)}
                           selected={visitor.distinctId === selectedDistinctId}
                           highlighted={visitor.distinctId === mapHovered}
-                          onClick={() => select(visitor.distinctId)}
+                          onSelect={select}
                           onHover={setRowHovered}
                         />
                       ))}
+                      {rows.length < filtered.length && (
+                        <li aria-hidden style={{ height: `${(filtered.length - rows.length) * ROW_REM}rem` }} />
+                      )}
                     </ul>
                     {/* Zero-height anchor so the fade lands over the last rows without taking part
                         in the flex sizing above it. */}

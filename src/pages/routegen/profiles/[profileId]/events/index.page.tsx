@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Activity, Loader2, RefreshCw } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,9 +30,10 @@ import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
+import { capitalized, formatLocal } from '@/lib/intl'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { useRouteParams } from '@/lib/route-params'
-import { rpcErrorMessage } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -38,16 +41,14 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 
 // Helpers
 
-const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-
 const formatDateHeader = (d: Date) => {
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const yesterday = new Date(today.getTime() - 86_400_000)
   const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  if (target.getTime() === today.getTime()) return 'Today'
-  if (target.getTime() === yesterday.getTime()) return 'Yesterday'
-  return dayFormat.format(d)
+  if (target.getTime() === today.getTime()) return t`Today`
+  if (target.getTime() === yesterday.getTime()) return t`Yesterday`
+  return capitalized(formatLocal(d, { weekday: 'long', month: 'long', day: 'numeric' }))
 }
 
 // Session Lanes
@@ -132,30 +133,39 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
   return lanes
 }
 
-type DayGroupProps = { label: string; events: ActivityEvent[]; profileId: string; now: number }
+type DayGroupProps = {
+  label: string
+  events: ActivityEvent[]
+  profileId: string
+  range: TimeRange | undefined
+  now: number
+}
 
 // Load more regroups the whole feed into new arrays, so a day compares its events one by one and redraws only when it
-// gained some, or when `now` moves on the page's clock.
+// gained some, when `now` moves on the page's clock, or for other dates, which an open event's links are over.
 const sameDay = (prev: DayGroupProps, next: DayGroupProps) =>
   prev.label === next.label &&
   prev.profileId === next.profileId &&
+  prev.range === next.range &&
   prev.now === next.now &&
   prev.events.length === next.events.length &&
   prev.events.every((event, i) => event === next.events[i])
 
-const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGroupProps) {
+const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }: DayGroupProps) {
   // Its events' badges read the palette App swaps on a theme change, which no prop carries.
   useAtomValue(themeRevisionAtom)
   const lanes = computeSessionLanes(events)
   const maxCol = lanes.length > 0 ? Math.max(...lanes.map(l => l.column)) + 1 : 0
-  const isToday = label === 'Today'
+  const isToday = label === t`Today`
 
   return (
     <div className="@container mb-4">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</span>
         <div className="flex-1 h-px bg-border" />
-        <span className="text-xs text-muted-foreground">{events.length} events</span>
+        <span className="text-xs text-muted-foreground">
+          {plural(events.length, { one: '# event', other: '# events' })}
+        </span>
       </div>
       {events.map((event, i) => {
         const activeLanes = lanes.filter(l => i >= l.firstIdx && i <= l.lastIdx)
@@ -172,6 +182,8 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGr
                       : { primary: formatDateTime(d), secondary: formatRelative(d, now) }
                     : null
                 }
+                place="profile"
+                range={range}
               />
             </div>
             {maxCol > 0 && (
@@ -184,6 +196,7 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGr
                   const belongs = event.sessionId === lane.sessionId
                   const isLabelRow = i === lane.labelIdx
                   const x = lane.column * LANE_W
+                  const { referrer } = lane
                   return (
                     <div key={lane.sessionId}>
                       {belongs ? (
@@ -210,6 +223,7 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGr
                         >
                           <ProjectLink
                             href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(lane.sessionId)}/journey`}
+                            translate="no"
                             className="text-xs font-mono text-link hover:underline underline-offset-4 whitespace-nowrap"
                           >
                             {lane.sessionId.slice(0, 8)}
@@ -225,13 +239,15 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGr
                               className="text-xs text-faint"
                             />
                           )}
-                          {lane.referrer && (
+                          {referrer && (
                             <span
                               className="flex items-center gap-1.5 text-xs text-faint whitespace-nowrap"
-                              title={`Entered from ${lane.referrer}`}
+                              title={t`Entered from ${referrer}`}
                             >
-                              <DomainFavicon domain={lane.referrer} size={12} />
-                              <span className="truncate">{lane.referrer}</span>
+                              <DomainFavicon domain={referrer} size={12} />
+                              <span translate="no" className="truncate">
+                                {referrer}
+                              </span>
                             </span>
                           )}
                         </div>
@@ -284,11 +300,17 @@ const UserActivity = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('person events', query)
+  const {
+    rows: events,
+    dates,
+    nextToken,
+    lastUpdated,
+    setAnswer,
+  } = useLastAnswer<ActivityEvent>('person-events', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own token: retrying off nextToken appended a page instead of
   // re-running the refresh that failed.
-  const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
+  const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -326,12 +348,20 @@ const UserActivity = () => {
           setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...resp.events], nextToken })
         } else {
           // Only a fresh load restamps `updated`; "Load more" appends rows fetched at the original time.
-          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
+          setAnswer({
+            query,
+            dates: range && { from: range.from, to: range.to },
+            rows: resp.events,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Activity feed failed:', err)
-        setError({ message: rpcErrorMessage(err, 'Failed to load activity feed'), pageToken })
+        // A refused page token is refused again, so Retry starts from the top.
+        const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
+        setError({ message: rpcErrorMessage(err, t`Failed to load activity feed`), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -353,7 +383,7 @@ const UserActivity = () => {
     let currentLabel = ''
     for (const event of events ?? []) {
       const d = tsToDate(event.occurTime)
-      const label = d ? formatDateHeader(d) : 'Unknown'
+      const label = d ? formatDateHeader(d) : t`Unknown`
       if (label !== currentLabel) {
         currentLabel = label
         groups.push({ label, events: [] })
@@ -363,7 +393,7 @@ const UserActivity = () => {
     return groups
   }, [events])
 
-  if (!project) return <NoProject title="User Activity" icon={Activity} />
+  if (!project) return <NoProject title={t`User Activity`} icon={Activity} />
 
   return (
     <>
@@ -377,13 +407,13 @@ const UserActivity = () => {
               size="icon-sm"
               onClick={handleRefresh}
               disabled={loading}
-              aria-label="Refresh activity"
+              aria-label={t`Refresh activity`}
               className="text-muted-foreground"
             >
               {loading && events ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
-              <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+              <HoverSwap primary={t`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
             )}
             {error && !error.pageToken && !!events?.length && (
               <LoadError message={error.message} retry={() => fetchEvents()} />
@@ -416,7 +446,7 @@ const UserActivity = () => {
           <Activity className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchEvents()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !events ? (
@@ -430,14 +460,21 @@ const UserActivity = () => {
       ) : events.length > 0 ? (
         <>
           {groupedEvents.map(group => (
-            <DayGroup key={group.label} label={group.label} events={group.events} profileId={profileId!} now={now} />
+            <DayGroup
+              key={group.label}
+              label={group.label}
+              events={group.events}
+              profileId={profileId!}
+              range={dates ?? timeRange}
+              now={now}
+            />
           ))}
 
           {error?.pageToken && (
             <LoadError
               className="mt-4 mb-2 justify-center"
               message={error.message}
-              retry={() => fetchEvents(error.pageToken)}
+              retry={() => fetchEvents(error.retryToken)}
             />
           )}
 
@@ -450,7 +487,7 @@ const UserActivity = () => {
                 onClick={() => fetchEvents(nextToken)}
                 disabled={loading}
               >
-                {loading ? <Loader2 className="animate-spin" /> : 'Load more events'}
+                {loading ? <Loader2 className="animate-spin" /> : t`Load more events`}
               </Button>
             </div>
           )}
@@ -458,8 +495,12 @@ const UserActivity = () => {
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <Activity className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">No events found</p>
-          <p className="text-xs">No activity for this user</p>
+          <p className="text-sm font-medium mb-1">
+            <Trans>No events found</Trans>
+          </p>
+          <p className="text-xs">
+            <Trans>No activity for this user</Trans>
+          </p>
         </div>
       )}
     </>

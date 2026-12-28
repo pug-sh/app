@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { EmojiData } from 'frimousse'
 import { useAtomValue } from 'jotai'
 import { type ComponentProps, type KeyboardEvent, type RefObject, useEffect, useId, useState } from 'react'
@@ -7,6 +8,7 @@ import { type PickerEmoji, resolvePugEmojiData } from '@/components/emoji-picker
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Textarea } from '@/components/ui/textarea'
 import { emojiPrefsAtom } from '@/data/emoji-prefs.atoms'
+import { isComposing } from '@/lib/composing'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { twemojiStem } from '@/lib/twemoji'
 
@@ -40,7 +42,10 @@ export function ShortcodeTextarea({
   readOnly,
   onChange,
   ...props
-}: Pick<ComponentProps<typeof Textarea>, 'aria-label' | 'placeholder' | 'rows' | 'maxLength' | 'readOnly'> & {
+}: Pick<
+  ComponentProps<typeof Textarea>,
+  'aria-label' | 'aria-describedby' | 'placeholder' | 'rows' | 'maxLength' | 'readOnly'
+> & {
   ref: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (text: string) => void
@@ -78,7 +83,7 @@ export function ShortcodeTextarea({
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!isOpen || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!isOpen || isComposing(e) || e.metaKey || e.ctrlKey || e.altKey) return
     // A colon can take Shift.
     const key = e.shiftKey && e.key !== ':' ? '' : e.key
     const whole = matches.find(({ tags }) => tags.includes(`:${query}:`))
@@ -119,7 +124,7 @@ export function ShortcodeTextarea({
         <div
           role="listbox"
           id={listId}
-          aria-label="Emoji"
+          aria-label={t`Emoji`}
           className="absolute inset-x-0 top-full z-10 mt-1 rounded-lg bg-popover p-1 shadow-md ring-1 ring-foreground/10"
         >
           {matches.map((match, i) => (

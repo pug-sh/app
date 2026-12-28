@@ -4,7 +4,8 @@ import {
   VisualizationOptions_YAxisFormat as Format,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { formatValue, formatValues, tileValueFormat } from './value-format'
+import { speak } from '@/test/speak'
+import { formatAmount, formatTimes, formatValue, formatValues, shareInCell, tileValueFormat } from './value-format'
 
 describe('formatValue', () => {
   it.each([
@@ -185,6 +186,18 @@ describe('a size', () => {
   })
 })
 
+it.each([
+  [Format.UNSPECIFIED, 27_412, '27,4\u00a0тыс.'],
+  [Format.NUMBER, 27_412.5, '27\u00a0412,5'],
+  [Format.PERCENT_OF_HUNDRED, 12.5, '12,5\u00a0%'],
+  [Format.CURRENCY_USD, 1234, '1,2\u00a0тыс.\u00a0$'],
+  [Format.SIZE_BYTES, 1500, '1,5\u00a0КБ'],
+  [Format.DURATION_MS, 5_400_000, '1\u00a0ч 30\u00a0мин'],
+])('prints format %i in Russian as Russian writes it', (kind, value, text) => {
+  speak('ru')
+  expect(formatValue(value, { kind }, 'short')).toBe(text)
+})
+
 describe('formatValues', () => {
   it('prints Plain values side by side at one precision', () => {
     expect(formatValues([36.5, 31.98, 26.23], { kind: Format.UNSPECIFIED }, 'short')).toEqual([
@@ -254,5 +267,80 @@ describe('decimals and affixes', () => {
     expect(tileValueFormat(auto)?.decimals).toBeUndefined()
     const zero = create(VisualizationOptionsSchema, { yAxisFormat: Format.NUMBER, decimals: 0 })
     expect(formatValue(2.5, tileValueFormat(zero), 'full')).toBe('3')
+  })
+})
+
+describe('formatAmount', () => {
+  it.each([
+    [2, 'USD', '$2.00', '$2.00'],
+    [0.8, 'USD', '$0.80', '$0.80'],
+    [0.0996, 'USD', '$0.10', '$0.10'],
+    [0, 'USD', '$0.00', '$0.00'],
+    [1234.5, 'USD', '$1.2K', '$1,234.50'],
+    [999.999, 'USD', '$1K', '$1,000.00'],
+    [-1234.5, 'USD', '-$1.2K', '-$1,234.50'],
+    [156.4, 'JPY', '¥156', '¥156'],
+    [2, undefined, '2.00', '2.00'],
+    [1234.5, undefined, '1.2K', '1,234.50'],
+  ])('prints %s in %s short and full', (value, currency, short, full) => {
+    expect(formatAmount(value, currency, 'short')).toBe(short)
+    expect(formatAmount(value, currency, 'full')).toBe(full)
+  })
+
+  // Twelve payments of $1 among 3,000 people, or an average of less than a yen.
+  it.each([
+    [0.05, 'USD', '$0.05'],
+    [0.0123, 'USD', '$0.012'],
+    [0.004, 'USD', '$0.004'],
+    // One cent among 30,000 people.
+    [0.01 / 30_000, 'USD', '$0.00000033'],
+    [0.4, 'JPY', '¥0.4'],
+    [0.004, undefined, '0.004'],
+  ])('keeps two figures of %s in %s', (value, currency, text) => {
+    expect(formatAmount(value, currency, 'short')).toBe(text)
+    expect(formatAmount(value, currency, 'full')).toBe(text)
+  })
+
+  it('says 0 for what adding up leaves of it', () => {
+    expect(formatAmount(0.1 + 0.2 - 0.3, 'USD', 'short')).toBe('$0.00')
+    expect(formatAmount(0.3 - 0.2 - 0.1, 'USD', 'full')).toBe('$0.00')
+  })
+})
+
+describe('formatTimes', () => {
+  it.each([
+    [2.4, '2.4', '2.4'],
+    [2.438, '2.4', '2.44'],
+    [1, '1.0', '1'],
+    [0, '0', '0'],
+    [0.996, '1.0', '1'],
+    [1234.56, '1.2K', '1,234.56'],
+  ])('prints %s with one decimal short, and up to two in full', (value, short, full) => {
+    expect(formatTimes(value, 'short')).toBe(short)
+    expect(formatTimes(value, 'full')).toBe(full)
+  })
+
+  // 12 purchases among 3,000 people.
+  it.each([
+    [0.42, '0.42'],
+    [0.0432, '0.043'],
+    [0.004, '0.004'],
+  ])('keeps two figures of %s', (value, text) => {
+    expect(formatTimes(value, 'short')).toBe(text)
+    expect(formatTimes(value, 'full')).toBe(text)
+  })
+})
+
+describe('shareInCell', () => {
+  it.each([
+    [100, '100%'],
+    [7.26, '7%'],
+    [0.96, '1%'],
+    [0.94, '0.9%'],
+    [0.05, '0.1%'],
+    [0.03, '<0.1%'],
+    [0, '0%'],
+  ])('prints %s so that a few never read as nobody', (share, text) => {
+    expect(shareInCell(share)).toBe(text)
   })
 })

@@ -17,8 +17,8 @@ import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-a
 import { cn } from '@/lib/utils'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
-import { useDraggedRange, useEdgeX, useHoveredNote, usePickedRange, usePlacedNotes } from './chart-notes'
-import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
+import { useDraggedRange, useHoveredNote, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
+import { axisLabelWidth, pickAxisTicks } from './helpers'
 import { formatWhen } from './note-text'
 
 // Re-provides the context's dateLabels so buckets read in the reporting zone and by granularity. Not upstream's
@@ -56,8 +56,6 @@ const useDateLabelledContext = (surface: 'axis' | 'tooltip') => {
   }, [stable, formatters, surface])
 }
 
-const labelWidth = (label: string) => label.length * AXIS_LABEL_PX_PER_CHAR
-
 // Where in the plot the middle of something goes to be inside the chart, in px, with half its width.
 const keepInside = (x: number, half: number, { innerWidth, margin }: ChartStableContextValue) =>
   Math.min(Math.max(x, half - margin.left), innerWidth + margin.right - half)
@@ -66,7 +64,7 @@ const keepInside = (x: number, half: number, { innerWidth, margin }: ChartStable
 // wide right margin kept it unclipped. Clamping where labels land keeps them inside the chart instead.
 const keepLabelsInside = (chart: ChartStableContextValue) => {
   const { xScale, dateLabels } = chart
-  const half = Math.max(0, ...dateLabels.map(labelWidth)) / 2
+  const half = Math.max(0, ...dateLabels.map(axisLabelWidth)) / 2
   return Object.assign((date: Date) => keepInside(xScale(date), half, chart), xScale)
 }
 
@@ -76,30 +74,31 @@ interface RangeLabel {
   x: number
 }
 
-// The range a person is dragging across, or has dragged across and can act on.
+// The range a person is dragging across, or has dragged across or clicked and can act on.
 const useRangeLabel = () => {
   const timeZone = use(ChartAnnotationsContext)?.timeZone
+  const formatters = useDateLabels()
   const dragged = useDraggedRange()
   const [picked] = usePickedRange()
-  const edgeX = useEdgeX()
+  const placeOf = usePlaceOf()
   const range = dragged ?? picked
   const start = range?.start
   const end = range?.end
   return useMemo((): RangeLabel | undefined => {
     if (!start || !end || !timeZone) return undefined
-    return {
-      text: formatWhen({ start, end, ongoing: false }, timeZone),
-      x: (edgeX(start) + edgeX(end)) / 2,
-    }
-  }, [start, end, timeZone, edgeX])
+    const { isOne, left, right } = placeOf({ start, end })
+    // One bucket keeps the name the hover had for it.
+    const name = isOne && formatters?.tooltip(start)
+    return { text: name || formatWhen({ start, end, ongoing: false }, timeZone), x: (left + right) / 2 }
+  }, [start, end, timeZone, formatters, placeOf])
 }
 
 // Whether a range's pill covers some of an axis label, or comes as near as 8px. It has up to 16px on either side of
 // its text.
 const coversLabel = (range: RangeLabel, chart: ChartStableContextValue) => {
-  const half = labelWidth(range.text) / 2 + 16
+  const half = axisLabelWidth(range.text) / 2 + 16
   const middle = keepInside(range.x, half, chart)
-  return (x: number, label: string) => Math.abs(x - middle) < half + labelWidth(label) / 2 + 8
+  return (x: number, label: string) => Math.abs(x - middle) < half + axisLabelWidth(label) / 2 + 8
 }
 
 // The axis is handed only the rows that get a tick, and asked for all of them, so its own layout
@@ -131,6 +130,7 @@ export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'n
 }
 
 // The shell files "XAxis" with its own axes by name, and minification mangles the function's.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 XAxis.displayName = 'XAxis'
 
 // Upstream's date pill is sized for a roomy chart. Its 24px rows drive the scroll offsets (TICKER_ITEM_HEIGHT), so on a
@@ -159,9 +159,9 @@ const PILL_SCALING =
   'px-[calc(var(--pill-scale,1)*1rem)] py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
 // Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both
-// it and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as
-// a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged across as
-// well, and so does the date pill, since the range's goes in its place.
+// it and the crosshair give way to a note's card, whose chip has a line of its own or a frame: the crosshair beside that
+// reads as a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged
+// across as well, and so does the date pill, since the range's goes in its place.
 export function ChartTooltip({
   rows,
   showCrosshair,
@@ -171,6 +171,7 @@ export function ChartTooltip({
   const range = useRangeLabel()
   const givesWay = hoveredNote !== undefined || range !== undefined
   const formatters = useDateLabels()
+  const timeZone = use(ChartAnnotationsContext)?.timeZone
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   const { containerRef, width, height } = value
@@ -195,12 +196,13 @@ export function ChartTooltip({
           const lines = hoverNoteLines(height, values.length)
           return (
             <TooltipContent rows={values} title={formatters?.title(start)}>
-              {formatters && lines > 0 && notes.length + ranges.length > 0 ? (
+              {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
                 <HoverNotes
                   during={ranges}
                   notes={notes}
                   muted={muted}
                   formatTime={date => formatters.within(date, start)}
+                  timeZone={timeZone}
                   lines={lines}
                   chartWidth={width}
                 />

@@ -14,14 +14,16 @@ bun run test:watch      # Vitest, watching
 bun run lint            # Biome (format, import order), then oxlint for unmarked text. Fixes what is safe to fix
 bun run lint:ci         # The same, changing nothing
 bun run knip            # Unused files, exports and dependencies
+bun run text:extract    # Every language's file in src/locales, from the text in the code
+bun run text:check      # Fails when src/locales is behind the code, or a language lacks a text
 bun run generate        # TypeScript clients in src/api/genproto, from the backend's protos
 bun run generate:themes # Pug's CSS, the theme fonts and the theme JSON Schema, from src/theme
 bun run check:air-gap   # Fails a dist that reaches a host Pug runs (a build with VITE_AIR_GAP=true)
 ```
 
-CI runs `lint:ci`, `build`, `check:air-gap`, `knip` and `test`. `.env.example` explains the build settings.
+CI runs `lint:ci`, `text:check`, `build`, `check:air-gap`, `knip` and `test`. `.env.example` explains the build settings.
 
-`bun run generate` reads `proto/`, a gitignored symlink to the backend checkout: `ln -sfn "$(go env GOPATH)/src/github.com/pug-sh/pug/proto" proto`. Commit what it writes. A new event kind then fails `every-kind-draws.test.ts` until `event-cards/heroes.ts` draws it, and a new file of events until `event-cards/families.ts` lists it.
+`bun run generate` reads `proto/`, a gitignored symlink to the backend checkout: `ln -sfn "$(go env GOPATH)/src/github.com/pug-sh/pug/proto" proto`. Commit what it writes. A new event kind then fails `every-kind-draws.test.ts` until `event-cards/heroes.ts` draws it, and a new file of events until `event-cards/families.ts` lists it. A new error reason fails the typecheck until `lib/error-reasons.ts` has it (`network.md`).
 
 ## Area rules
 
@@ -37,16 +39,18 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `colour.md` | Event and breakdown colours, the contrast model, dark mode |
 | `dashboards.md` | Opening, stored answers, comparing, adding and copying tiles |
 | `deploy.md` | Files missing during a deploy, source maps, the air gap, knip, Renovate |
+| `goals.md` | What a goal counts, where it leads, saving only what changed |
 | `icons.md` | Browser, OS and device marks, Twemoji |
-| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options |
+| `ideas.md` | Ideas: what the page says, and what it never does |
+| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options, links out of a tile |
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
-| `network.md` | Transports, token refresh, validation, error reporting |
+| `network.md` | Transports, token refresh, validation, wording and reporting errors |
 | `overview.md` | The usual band, tiles built on scroll, setup snippets |
 | `settings.md` | Tabs, rows that save on their own, Tracking health |
 | `shell.md` | Tab title, printing, What's new |
 | `tests.md` | What a test here has to do, and what happy-dom can't |
 | `themes.md` | The theme engine: format, modes, validation, fonts, first paint |
-| `translation.md` | Marking text, page translators |
+| `translation.md` | Marking text, the languages, page translators |
 | `typography.md` | Fonts, weights, changing the face |
 
 When you add to these files:
@@ -91,7 +95,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 - **No modals for simple actions.** Create and edit inline, and confirm through the button's own state.
 - **12px is the smallest type** (`text-xs`). A micro-label gets its emphasis from `uppercase tracking-wider text-muted-foreground`.
 - **Corners are soft.** The `--radius-sm` to `--radius-xl` ramp is hardcoded, so changing `--radius` alone does almost nothing.
-- **Tables are plain `<table>` elements.** Heads: `text-xs font-medium text-muted-foreground uppercase tracking-wider`. Rows: `border-b border-border/50 transition-colors hover:bg-muted/40`. Edit and delete appear on hover (`opacity-0 group-hover:opacity-100`).
+- **Tables are plain `<table>` elements.** Heads: `text-xs font-medium text-muted-foreground uppercase tracking-wider`. Rows: `border-b border-border/50 transition-colors hover:bg-muted/40`. Edit and delete appear on hover, and always on a touch screen (`opacity-0 focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100`).
 - **An empty state is a faded icon and one or two lines.** No illustration, no big call to action, no wizard.
 - Icons are `lucide-react`'s. IDs and codes are `font-mono`. Times use the 24-hour clock, with `HoverSwap` between relative and absolute. Links are `text-link hover:underline underline-offset-4`.
 - **Bundle or self-host every UI asset**, never a CDN. `scripts/outside-hosts.test.ts` lists each outside host the app names with why it's safe, and fails on a new one.
@@ -111,7 +115,8 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 
 ## Text
 
-- **Mark every string a person reads** outside the folders `.oxlintrc.jsonc` still lists, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). A new folder is never added to that list.
+- **Mark every string a person reads**, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). No file is exempt but vendored code.
+- **Then translate it**, or CI fails: `bun run text:extract`, and the `translate` skill. Moving or removing a text needs the first one too.
 - Never build a sentence from pieces: languages order words differently.
 - Customer data (event names, people, property values) gets `translate="no"`.
 - Emoji are drawn with `TwemojiImg`, `TwemojiText` or `TwemojiIcon`, never as native characters. Operator symbols such as `=` and the check mark are type, and stay text.

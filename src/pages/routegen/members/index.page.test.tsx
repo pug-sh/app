@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { renderToString } from 'react-dom/server'
 import { toast } from 'sonner'
@@ -11,6 +11,9 @@ import {
   OrgRole,
   OrgSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
+import { tap } from '@/test/tap'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { inviteMember, listInvitations, listMembers, removeMember, resendInvite, updateMemberRole } = vi.hoisted(() => ({
   inviteMember: vi.fn(),
@@ -162,6 +165,22 @@ describe('the list', () => {
     expect(screen.getByText('ana@acme.com')).toBeTruthy()
     expect(listMembers).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['removes a member', 'ana@acme.com', 'Remove?'],
+    ['revokes an invitation', 'new@acme.com', 'Revoke?'],
+  ])('asks before it %s, until something else is tapped', async (_, email, question) => {
+    listMembers.mockResolvedValue({ members: [member('ana')] })
+    listInvitations.mockResolvedValue({ invitations: [invitation('new', LIVE)] })
+    renderMembers()
+
+    const row = (await screen.findByText(email)).closest('.group') as HTMLElement
+    fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+    expect(within(row).getByText(question)).toBeTruthy()
+
+    tap(screen.getByText(email))
+    expect(within(row).queryByText(question)).toBeNull()
+  })
 })
 
 describe('inviting a member', () => {
@@ -208,6 +227,36 @@ describe('inviting a member', () => {
     )
     expect(inviteMember).not.toHaveBeenCalled()
   })
+
+  // An input method takes the Enter that picks a word, and the Escape that drops one.
+  describe.each(COMPOSING)('with an address typed while %s', (_, composing) => {
+    const typeAddress = async () => {
+      renderMembers()
+      fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+      const input = screen.getByPlaceholderText<HTMLInputElement>('colleague@company.com')
+      fireEvent.change(input, { target: { value: 'bo@acme.com' } })
+      return input
+    }
+
+    it('sends it on the next Enter, not on this one', async () => {
+      const input = await typeAddress()
+
+      fireEvent.keyDown(input, { key: 'Enter', ...composing })
+      expect(inviteMember).not.toHaveBeenCalled()
+
+      await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+      expect(inviteMember).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the address on Escape', async () => {
+      const input = await typeAddress()
+
+      fireEvent.keyDown(input, { key: 'Escape', ...composing })
+
+      expect(input.isConnected).toBe(true)
+      expect(input.value).toBe('bo@acme.com')
+    })
+  })
 })
 
 // The server keeps listing an invitation after its link lapses, still PENDING, and refuses it on accept.
@@ -233,4 +282,47 @@ describe('an invitation', () => {
     expect(await screen.findByText('Pending')).toBeTruthy()
     expect(screen.queryByText('Expired')).toBeNull()
   })
+})
+
+// They take the place of buttons that never print.
+it('keeps what it asks before removing somebody off paper', async () => {
+  listMembers.mockResolvedValue({ members: [{ ...member('ana'), joinedViaDomain: 'acme.com' }] })
+  listInvitations.mockResolvedValue({ invitations: [invitation('new', LIVE)] })
+  renderMembers()
+
+  const row = (await screen.findByText('ana@acme.com')).closest('.group') as HTMLElement
+  fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+  for (const asked of ['Remove?', /^While auto-join is on/]) {
+    expect(screen.getByText(asked).closest('.print\\:hidden')).toBeTruthy()
+  }
+
+  fireEvent.click(screen.getByTitle('Revoke invitation'))
+  expect(screen.getByText('Revoke?').closest('.print\\:hidden')).toBeTruthy()
+})
+
+it('marks its own text', async () => {
+  speakTestLanguage()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const joined = { ...member('ana'), joinedViaDomain: 'acme.com' }
+  listMembers.mockResolvedValue({ members: [joined] })
+  listInvitations.mockResolvedValue({ invitations: [invitation('old', LAPSED), invitation('new', LIVE)] })
+  const { unmount } = renderMembers()
+  expect(unmarkedTexts()).toEqual(['Acme'])
+
+  const row = (await screen.findByText('ana@acme.com')).closest('.group') as HTMLElement
+  fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+  expect(within(row).getByText(wide('Remove?'))).toBeTruthy()
+  fireEvent.click(screen.getAllByTitle(wide('Revoke invitation'))[0])
+  expect(screen.getByText(wide('Revoke?'))).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: wide('Invite member') }))
+  fireEvent.click(within(row).getByRole('combobox'))
+  expect(await screen.findByRole('option', { name: wide('Admin') })).toBeTruthy()
+  // The organization, in the page's description.
+  expect(unmarkedTexts()).toEqual(['Acme'])
+  unmount()
+
+  listMembers.mockRejectedValue(new Error('down'))
+  renderMembers()
+  expect(await screen.findByText(wide('Failed to load members list'))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual(['Acme'])
 })

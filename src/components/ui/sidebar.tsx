@@ -167,6 +167,8 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
+          // Its words are the app's own, as in the column beside the page. A name in it has a marker of its own.
+          data-pug-no-capture={undefined}
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
           style={
             {

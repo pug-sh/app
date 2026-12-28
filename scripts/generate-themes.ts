@@ -2,8 +2,12 @@
 // are tracked; builtin-themes.test.ts fails while one is stale. Run: `bun run generate:themes`.
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { builtinThemesCss, themeFontsCss } from '../src/theme/css'
-import { themeJsonSchema } from '../src/theme/schema'
+import { linguiMacros } from './lingui-macros'
+
+// Imported once the plugin is in: a static import would run before it.
+Bun.plugin(linguiMacros)
+const { builtinThemesCss, themeFontsCss } = await import('../src/theme/css')
+const { themeJsonSchema } = await import('../src/theme/schema')
 
 const root = path.resolve(import.meta.dirname, '..')
 writeFileSync(path.join(root, 'src/theme/generated/builtin-themes.css'), builtinThemesCss())

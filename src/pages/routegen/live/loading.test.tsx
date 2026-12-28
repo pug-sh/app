@@ -17,7 +17,6 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
-    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
   }
 })
 

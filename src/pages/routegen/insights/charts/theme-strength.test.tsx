@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AggregationType,
   Granularity,
@@ -61,6 +61,8 @@ const fills = () =>
   )
 
 describe('a chart’s strength', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('is what it was in a theme that leaves it alone', () => {
     const { unmount } = render(chart(AreaChart, 1), { wrapper: wearing({ page: 'full' }) })
     expect(lineWidths('#ff7a1f')).toEqual(new Set(['2']))
@@ -89,6 +91,24 @@ describe('a chart’s strength', () => {
     render(chart(Chart, 1, { comparison: COMPARISON }), { wrapper: wearing({ line: 1.5 }) })
     expect(lineWidths('#ff7a1f')).toEqual(new Set(['1.5']))
     expect(lineWidths('#ff7a1f99')).toEqual(new Set(['1.125']))
+  })
+
+  // A coarser screen can't draw a line thinner than one of its own pixels, only fainter. happy-dom's screen has a ratio
+  // of 1.
+  it.each([
+    ['an area chart', AreaChart],
+    ['a line chart', LineChart],
+  ])('draws a line under 1px of %s one of the screen’s pixels wide', (_, Chart) => {
+    render(chart(Chart, 1, { comparison: COMPARISON }), { wrapper: wearing({ line: 0.6 }) })
+    expect(lineWidths('#ff7a1f')).toEqual(new Set(['1']))
+    expect(lineWidths('#ff7a1f99')).toEqual(new Set(['0.75']))
+  })
+
+  it('draws it as thin as the theme says where the screen’s pixels are fine enough', () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    render(chart(AreaChart, 1, { comparison: COMPARISON }), { wrapper: wearing({ line: 0.6 }) })
+    expect(lineWidths('#ff7a1f')).toEqual(new Set(['0.6']))
+    expect([...lineWidths('#ff7a1f99')].map(Number)).toEqual([expect.closeTo(0.45, 10)])
   })
 
   // Strong fills over each other mix into grey.

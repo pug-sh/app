@@ -38,6 +38,17 @@ const App = (await import('@/App')).default
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { connectionRedirectURI } = await import('@/auth/oidc')
 
+const open = (path: string, store = createStore()) =>
+  act(async () =>
+    render(
+      <Provider store={store}>
+        <Router hook={memoryLocation({ path }).hook}>
+          <App />
+        </Router>
+      </Provider>,
+    ),
+  )
+
 describe('the auth canvas across a change of screen', () => {
   // restoreMocks clears the factory's implementations before each test, and an undefined batchGet
   // fails the project fetch, which sets workspaceError, which is itself an auth screen.
@@ -54,13 +65,7 @@ describe('the auth canvas across a change of screen', () => {
     })
 
     const store = createStore()
-    const { container } = render(
-      <Provider store={store}>
-        <Router hook={memoryLocation({ path: '/' }).hook}>
-          <App />
-        </Router>
-      </Provider>,
-    )
+    const { container } = await open('/', store)
 
     // Generous for the same reason as the picker below: the sign-in form is behind App's lazy
     // boundary and vitest transforms it on first import. The default 1s clears easily on an idle
@@ -132,16 +137,29 @@ describe('the auth canvas across a change of screen', () => {
   })
 })
 
+describe('the language menu', () => {
+  const menu = () => screen.queryByRole('combobox', { name: 'Language' })
+
+  it('is on the sign-in page', async () => {
+    await open('/')
+    await screen.findByText('Sign in to Pug', {}, { timeout: 5000 })
+    expect(menu()).toBeTruthy()
+  })
+
+  // Choosing a language reloads the page, and what either address holds works once.
+  it.each([
+    ['/magic-link', 'Invalid link'],
+    ['/oauth/callback', 'Sign-in failed'],
+  ])('is left out at %s', async (path, title) => {
+    await open(path)
+    await screen.findByText(title, {}, { timeout: 5000 })
+    expect(menu()).toBeNull()
+  })
+})
+
 describe('the OAuth callback route', () => {
   it("opens the callback, not sign-in, on a connection's own path", async () => {
-    const path = new URL(connectionRedirectURI('d3uqa6s1m7j9b2c4e5f0')).pathname
-    render(
-      <Provider store={createStore()}>
-        <Router hook={memoryLocation({ path }).hook}>
-          <App />
-        </Router>
-      </Provider>,
-    )
+    await open(new URL(connectionRedirectURI('d3uqa6s1m7j9b2c4e5f0')).pathname)
 
     // No sign-in was pending, so the callback fails, and only the callback can say so.
     expect(await screen.findByText('Sign-in failed', {}, { timeout: 5000 })).toBeTruthy()

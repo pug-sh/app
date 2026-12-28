@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { type ComponentType, lazy, useState } from 'react'
 import { chatOpen } from '@/analytics/chatwoot'
 import { reportError } from '@/analytics/sentry'
@@ -25,12 +26,14 @@ const isChunkLoadError = (error: unknown): boolean => {
 const Missing = ({ className }: { className?: string }) => (
   <div className={cn('min-h-screen flex items-center justify-center px-4', className)}>
     <div className="text-center">
-      <p className="text-sm font-medium mb-1">Failed to load page. Please refresh.</p>
+      <p className="text-sm font-medium mb-1">
+        <Trans>Failed to load page. Please refresh.</Trans>
+      </p>
       <button
         onClick={() => window.location.reload()}
         className="mt-3 px-3 py-1.5 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted transition-colors"
       >
-        Refresh
+        <Trans>Refresh</Trans>
       </button>
     </div>
   </div>

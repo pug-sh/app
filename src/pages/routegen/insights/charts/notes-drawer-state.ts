@@ -1,9 +1,17 @@
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { dropNoteParam, readNoteParam } from '@/lib/note-link'
+import type { Span } from '../explain/explain-request'
 import { STILL_RUNNING_AFTER_MS } from './note-ranges'
+
+// What a note's numbers are about: a chart, and the days after the note.
+export interface Compared {
+  chart: InsightQuerySpec
+  span: Span
+}
 
 // What the notes drawer shows.
 export interface OpenNotes {
@@ -14,6 +22,9 @@ export interface OpenNotes {
   mode: 'read' | 'compose' | 'edit'
   // The one of ids opened in place, or the one being edited, as it was then.
   note?: Annotation
+  // What its numbers were about when "Why did this move?" was pressed under them, and the note they were of. The answer
+  // shows in place of that note for as long as nobody changes it.
+  explained?: Compared & Pick<Annotation, 'id' | 'etag'>
   // What is written so far, in a form, and what the form started out with.
   draft?: NoteDraft
   initial?: NoteDraft
@@ -31,10 +42,30 @@ export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, d
 // One for the page, so opening notes on one chart closes another's.
 export const openNotesAtom = atom<OpenNotes | null>(null)
 
-// The button among a chart's notes that is nearest a place along its rail, in px.
-export const nearestNoteButton = (notes: Element | null, left: number) => {
+// The buttons that open notes, of a chart's rail or a page's list.
+export const noteButtons = (notes: Element | null) =>
+  [...(notes?.querySelectorAll('button') ?? [])].filter(button => button.isConnected)
+
+// Not a row that is still being saved, which is disabled, nor one that isn't shown: What worked has its rows as a table
+// and as blocks, and hides one of the two.
+const takesFocus = (button: HTMLButtonElement) => !button.disabled && button.checkVisibility?.() !== false
+
+// The button among a chart's notes that is nearest a place along its rail, in px. The rows of a list are all as far
+// along, so there it is the one now at index, or else the last before it.
+export const nearestNoteButton = (notes: Element | null, left: number, index = 0) => {
   const distance = (button: HTMLElement) => Math.abs(button.offsetLeft - left)
-  return [...(notes?.querySelectorAll('button') ?? [])].sort((a, b) => distance(a) - distance(b)).at(0)
+  const buttons = noteButtons(notes)
+  const inTurn = [...buttons.slice(index), ...buttons.slice(0, index).reverse()]
+  return inTurn.sort((a, b) => distance(a) - distance(b)).find(takesFocus)
+}
+
+// For one of a page's lists with no other note: the first button of the lists after it, or else the last of those
+// before it.
+export const nextListButton = (lists: Element[], list: Element | null) => {
+  const at = lists.findIndex(each => each === list)
+  if (at === -1) return undefined
+  const buttonsOf = (some: Element[]) => some.flatMap(each => noteButtons(each))
+  return buttonsOf(lists.slice(at + 1)).find(takesFocus) ?? buttonsOf(lists.slice(0, at)).findLast(takesFocus)
 }
 
 // For when the reader is done with it: the note the page's URL links to goes from there too, or a reload would open it

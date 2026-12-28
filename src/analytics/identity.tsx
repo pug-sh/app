@@ -1,11 +1,21 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useRef } from 'react'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { fetchMeAtom, meAtom, meStatusAtom } from '@/auth/auth.atoms'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { customerIdAtom } from '@/auth/jwt.atoms'
-import { roleLabel } from '@/auth/permissions'
 import { activeOrgAtom, activeProjectAtom, workspaceSettledAtom } from '@/data/workspace.atoms'
 import { analyticsEnabled, type CustomerTraits, identifyCustomer, resetIdentity } from './pug'
+
+// Not roleLabel, which follows the app's language: our own reports would split by it.
+/* oxlint-disable lingui/no-unlocalized-strings -- our analytics stay English */
+const ROLE_TRAIT: Record<OrgRole, string> = {
+  [OrgRole.UNSPECIFIED]: '',
+  [OrgRole.VIEWER]: 'Viewer',
+  [OrgRole.MEMBER]: 'Member',
+  [OrgRole.ADMIN]: 'Admin',
+}
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // Keeps the SDK's identity in step with the session. Mounted from App.tsx alongside ThemeApplier,
 // which is the pattern for a null-rendering effect that syncs a module to atom state.
@@ -101,7 +111,7 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
 
     const traits: CustomerTraits = {
       ...(me?.email && { email: me.email }),
-      ...(org && { orgId: org.id, orgName: org.displayName, role: roleLabel(org.role) }),
+      ...(org && { orgId: org.id, orgName: org.displayName, role: ROLE_TRAIT[org.role] ?? '' }),
       ...(project && { projectId: project.id, projectName: project.displayName }),
     }
 

@@ -8,6 +8,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { ActivityEventSchema, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { getActivityFeed, params } = vi.hoisted(() => ({
   getActivityFeed: vi.fn(),
@@ -112,6 +113,16 @@ describe("a person's events", () => {
     await act(async () => land(answer('purchase')))
     expect(screen.getByText('signup')).toBeTruthy()
     expect(screen.getByText('purchase')).toBeTruthy()
+  })
+
+  it('starts over when the server refuses the next page', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await visit()
+    await act(async () => land({ ...answer('signup'), nextPageToken: 'more' }))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Load more events' })))
+    await act(async () => fail(refusedBecause('INVALID_PAGE_TOKEN')))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+    expect(getActivityFeed.mock.lastCall![0].pageToken).toBe('')
   })
 
   it("never starts from another project's rows", async () => {

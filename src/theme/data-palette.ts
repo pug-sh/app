@@ -192,8 +192,10 @@ export const EVENT_COLORS: Record<string, string> = {
   // errors: dark red
   error_occurred: '#b91c1c',
 
-  // sharing: orange
+  // sharing and ads: orange
   share: '#ea580c',
+  ad_spend: '#c2410c',
+  ad_impression: '#f97316',
 }
 
 // Unmapped events hash into this list, fitted to the canvas: their colour is also badge text, so it has
@@ -357,7 +359,8 @@ export const groupOf = (event: string): GroupName => {
   if (/^(file|export)_/.test(event)) return 'files'
   if (event.startsWith('integration_')) return 'integrations'
   if (event.startsWith('api_key_')) return 'api'
-  if (event === 'share') return 'sharing'
+  if (event === 'share' || event.startsWith('ad_')) return 'sharing'
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error(`data-palette: "${event}" has no colour group; add it to groupOf`)
 }
 
@@ -485,5 +488,6 @@ export const compileDataPalette = (
 
 // Every group must have its anchor in the map, or a renamed event would silently stop moving.
 for (const group of GROUPS) {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!EVENT_COLORS[ANCHORS[group]]) throw new Error(`data-palette: anchor for ${group} is missing`)
 }

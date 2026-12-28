@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, X } from 'lucide-react'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CountryFlag } from '@/components/country-flag'
@@ -11,6 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import { isComposing } from '@/lib/composing'
 import {
   COUNTRY_PROPERTY,
   knownPropertyValues,
@@ -24,12 +27,13 @@ import { listHint } from './filter-validation'
 import { mergeUniqueValues, splitValues } from './utils'
 
 const filterInputCls =
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   'h-7 px-2 text-xs rounded-md border border-input bg-background outline-none focus:ring-1 focus:ring-ring aria-invalid:border-destructive aria-invalid:focus:ring-destructive/40 font-mono'
 
 const getValuesEmptyMessage = (loaded: boolean, error: boolean): string => {
-  if (!loaded) return 'Loading...'
-  if (error) return 'Failed to load values'
-  return 'No values'
+  if (!loaded) return t`Loading...`
+  if (error) return t`Failed to load values`
+  return t`No values`
 }
 
 type ValueOption = { value: string; label: string; keywords: string[] }
@@ -58,7 +62,7 @@ const valueOptions = (property: string, suggestions: string[]) => {
 }
 
 const OptionLabel = ({ property, option }: { property: string; option: ValueOption }) => {
-  if (option.label === option.value) return option.value
+  if (option.label === option.value) return <span translate="no">{option.value}</span>
   return (
     <>
       {property === COUNTRY_PROPERTY && <CountryFlag code={option.value} />}
@@ -111,16 +115,18 @@ const ValueOptionList = ({
 
   return (
     <Command>
-      <CommandInput placeholder="Search values..." className="text-xs" />
-      <CommandList className={className}>
+      <CommandInput placeholder={t`Search values...`} className="text-xs" />
+      <CommandList label={t`Suggestions`} className={className}>
         <CommandEmpty className="py-3 text-xs">
           {getValuesEmptyMessage(loaded, error && other.length === 0)}
         </CommandEmpty>
         {error && other.length > 0 && (
-          <p className="px-3 py-2 text-xs text-muted-foreground">Failed to load recent values</p>
+          <p className="px-3 py-2 text-xs text-muted-foreground">
+            <Trans>Failed to load recent values</Trans>
+          </p>
         )}
         {seen.length > 0 && (
-          <CommandGroup heading={split ? 'Seen recently' : undefined}>{seen.map(renderItem)}</CommandGroup>
+          <CommandGroup heading={split ? t`Seen recently` : undefined}>{seen.map(renderItem)}</CommandGroup>
         )}
         {split && <CommandSeparator />}
         {other.length > 0 && <CommandGroup>{other.map(renderItem)}</CommandGroup>}
@@ -132,7 +138,7 @@ const ValueOptionList = ({
 export const ApplyFooter = ({ onClick, disabled }: { onClick: () => void; disabled: boolean }) => (
   <div className="border-t border-border px-3 py-2 flex justify-end">
     <Button size="sm" className="h-6 text-xs px-3" onClick={onClick} disabled={disabled}>
-      Apply
+      <Trans>Apply</Trans>
     </Button>
   </div>
 )
@@ -180,7 +186,9 @@ export const MultiValueEditor = ({
   }
 
   const addInput = () => {
-    const added = splitValues(multiInput).map(value => resolvePropertyValue(property, value))
+    const added = splitValues(multiInput, labelsPropertyValues(property)).map(value =>
+      resolvePropertyValue(property, value),
+    )
     if (refused(added)) return
     onAdd(added)
     setMultiInput('')
@@ -198,7 +206,7 @@ export const MultiValueEditor = ({
                 propertyValueLabel(property, v) === v && 'font-mono',
               )}
             >
-              <span className="truncate" title={v}>
+              <span translate="no" className="truncate" title={v}>
                 {propertyValueLabel(property, v)}
               </span>
               <button
@@ -218,14 +226,14 @@ export const MultiValueEditor = ({
       <div className="p-2 border-b border-border/60">
         <div className="flex items-center gap-1.5 min-w-0">
           <input
-            placeholder="Type value, Enter/comma to add"
+            placeholder={t`Type value, Enter/comma to add`}
             value={multiInput}
             onChange={e => {
               setHint(undefined)
               setMultiInput(e.target.value)
             }}
             onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ',') {
+              if ((e.key === 'Enter' || e.key === ',') && !isComposing(e)) {
                 e.preventDefault()
                 addInput()
               }
@@ -236,7 +244,7 @@ export const MultiValueEditor = ({
             autoFocus
           />
           <Button size="sm" variant="outline" className="h-7 text-xs px-2 shrink-0" onClick={addInput}>
-            Add
+            <Trans>Add</Trans>
           </Button>
         </div>
         {hint && <FieldHint id={hintId}>{hint}</FieldHint>}
@@ -277,6 +285,7 @@ export const SingleValueEditor = ({
   property,
   value,
   onChange,
+  onPick,
   onCommit,
   suggestions,
   loaded,
@@ -287,6 +296,8 @@ export const SingleValueEditor = ({
   property: string
   value: string
   onChange: (v: string) => void
+  // After onChange, for a value taken from the list: one that needs no Apply.
+  onPick?: (v: string) => void
   onCommit: () => void
   suggestions: string[]
   loaded: boolean
@@ -306,14 +317,14 @@ export const SingleValueEditor = ({
     <div>
       <div className="p-2 border-b border-border/60">
         <input
-          placeholder="Type a value..."
+          placeholder={t`Type a value...`}
           value={text}
           onChange={e => {
             setTyped(e.target.value)
             onChange(resolvePropertyValue(property, e.target.value))
           }}
           onKeyDown={e => {
-            if (e.key === 'Enter') onCommit()
+            if (e.key === 'Enter' && !isComposing(e)) onCommit()
           }}
           aria-invalid={hint !== undefined}
           aria-describedby={hint ? hintId : undefined}
@@ -331,6 +342,7 @@ export const SingleValueEditor = ({
         onSelect={option => {
           setTyped('')
           onChange(option.value)
+          onPick?.(option.value)
         }}
       />
       {footer}
@@ -364,11 +376,11 @@ export const BetweenValueEditor = ({
       <div className="p-2 border-b border-border/60">
         <div className="flex items-center gap-2">
           <input
-            placeholder="Min"
+            placeholder={t`Min`}
             value={min}
             onChange={e => onMinChange(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter') maxRef.current?.focus()
+              if (e.key === 'Enter' && !isComposing(e)) maxRef.current?.focus()
             }}
             aria-invalid={invalid?.min}
             aria-describedby={hint ? hintId : undefined}
@@ -378,11 +390,11 @@ export const BetweenValueEditor = ({
           <span className="text-xs text-muted-foreground shrink-0">–</span>
           <input
             ref={maxRef}
-            placeholder="Max"
+            placeholder={t`Max`}
             value={max}
             onChange={e => onMaxChange(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter') onCommit()
+              if (e.key === 'Enter' && !isComposing(e)) onCommit()
             }}
             aria-invalid={invalid?.max}
             aria-describedby={hint ? hintId : undefined}

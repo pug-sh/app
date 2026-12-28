@@ -186,6 +186,7 @@ export const syntaxGround = (get: Get) => composite(get('muted'), get('backgroun
 const groundOf = (rule: Rule, get: Get) => {
   if (rule.f === 'hueText') return syntaxGround(get)
   if (rule.f === 'ink' || rule.f === 'textFrom') return get(rule.ground)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error(`no ground for ${rule.f}`)
 }
 
@@ -249,8 +250,9 @@ export const highInkTarget = (token: TokenName, polarity: Polarity) => {
   return highTarget(rule.tier, PARAMS[polarity][token])
 }
 
-// Whichever of two inks reads better on a ground, the first on a tie.
-const higherContrast = (a: Oklch, b: Oklch, ground: Oklch) => (contrast(a, ground) >= contrast(b, ground) ? a : b)
+/** Whichever of two inks reads better on a ground, the first on a tie. */
+export const higherContrast = (a: Oklch, b: Oklch, ground: Oklch) =>
+  contrast(a, ground) >= contrast(b, ground) ? a : b
 
 // A grey ground has no hue to lend, so its inks keep Pug's (hue 0 would be a red cast). A tinted one
 // lends its own, turned by Pug's offset.
@@ -263,6 +265,7 @@ export const evaluate = (token: TokenName, polarity: Polarity, level: Contrast, 
   const target = (tier: Tier) => (level === 'high' ? highTarget(tier, p) : p.target)
   switch (rule.f) {
     case 'root':
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       throw new Error(`registry: ${token} is a root and has no formula`)
     case 'ref':
       return get(rule.of)

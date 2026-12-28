@@ -1,10 +1,17 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { DashboardSchema, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  DashboardSchema,
+  DashboardTileInputSchema,
+  DashboardTileSchema,
+  DashboardTileViewMode,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import {
   addPlacedTile,
   DISPLAY_GRID_COLUMNS,
   displayPositionToStored,
+  layoutForTiles,
   nudgeTile,
   placeNewTile,
   resizeTile,
@@ -26,6 +33,34 @@ describe('dashboard grid coordinates', () => {
   it('writes edited positions back in the existing 72-unit storage format', () => {
     expect(displayPositionToStored({ x: 3, y: 7, w: 4, h: 15 })).toEqual({ x: 18, y: 7, w: 24, h: 15 })
   })
+})
+
+it('gives a chart the height it needs, one that was a number before too', () => {
+  const low = (insightType: InsightType, viewMode: DashboardTileViewMode) =>
+    create(DashboardTileSchema, {
+      viewMode,
+      position: { x: 0, y: 0, w: 18, h: 9 },
+      content: { case: 'insight', value: { spec: { insightType } } },
+    })
+  const tiles = [
+    low(InsightType.TRENDS, DashboardTileViewMode.KPI),
+    low(InsightType.TRENDS, DashboardTileViewMode.LINE),
+    low(InsightType.FUNNEL, DashboardTileViewMode.KPI),
+  ]
+  expect(layoutForTiles(tiles).map(({ h, minH }) => [h, minH])).toEqual([
+    [9, 9],
+    [15, 15],
+    [15, 15],
+  ])
+})
+
+// It may be a number, and a drag stores every tile at the height the grid gives it.
+it("leaves a tile the server can't read as low as a number", () => {
+  const unreadable = create(DashboardTileSchema, {
+    position: { x: 0, y: 0, w: 18, h: 9 },
+    content: { case: 'unreadable', value: {} },
+  })
+  expect(layoutForTiles([unreadable])).toMatchObject([{ h: 9, minH: 9 }])
 })
 
 const at = (i: string, x: number, y: number, w: number, h: number) => ({ i, x, y, w, h })

@@ -9,13 +9,12 @@
   // only entry it needs: they reach main.ts and test-support.ts, and naming main.ts as well earns
   // a "redundant entry pattern" hint. Cloudflare Pages routes functions/ by file path, so nothing imports them.
   // The theme kit is bundled by scripts/build-theme-kit.ts through Bun.build, which knip can't follow, and
-  // nothing in the app imports it. Lingui's build step reads lingui.config.ts and writes the imports of trans.tsx.
+  // nothing in the app imports it. Lingui's build step writes the imports of trans.tsx.
   "entry": [
     "scripts/gen-favicons.mjs",
     "tools/cla/gate/*.test.ts",
     "functions/**/*.ts",
     "src/theme/kit.ts",
-    "lingui.config.ts",
     "src/lib/trans.tsx"
   ],
   // Flip to false for a second tier of `export` keywords on symbols only used in their own file.

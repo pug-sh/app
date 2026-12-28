@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, ChevronDown, ChevronRight, List, Loader2, RefreshCw, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -7,6 +9,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
+import { EventActions } from '@/components/event-actions'
 import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
@@ -16,9 +19,10 @@ import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
+import { OnwardLink } from '@/components/onward-link'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { SkeletonRows } from '@/components/skeleton-rows'
@@ -34,15 +38,19 @@ import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filte
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
+import { isComposing } from '@/lib/composing'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { formatCount } from '@/lib/intl'
+import { eventListChartHref } from '@/lib/open-in-insights'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
-import { rpcErrorMessage } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
 import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -66,7 +74,12 @@ import {
   toEventSort,
 } from './_sort'
 import { CrawlerLabel } from './crawler-label'
-import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
+import {
+  fetchFilterSchemaAtom,
+  filterSchemaAtom,
+  filterSchemaErrorAtom,
+  projectEventsAtom,
+} from './filter-schema.atoms'
 
 // Event Row
 
@@ -88,21 +101,27 @@ const IdCell = ({
     // on a text-xs line box an offset-4 underline lands past the bottom edge and never renders.
     className={cn('text-xs font-mono text-link hover:underline underline-offset-2', className)}
     title={title}
+    translate="no"
   >
     {label}
   </ProjectLink>
 )
 
-// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it. Memoized, so
-// Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it. The page's
+// dates and bots are for what an open row leads to. Memoized, so Load more's spinner doesn't redraw every row already
+// listed; `now` redraws it on the page's clock.
 export const EventRow = memo(function EventRow({
   event,
   sortedField,
   now,
+  range,
+  includeBots = false,
 }: {
   event: ActivityEvent
   sortedField?: { property: string; numeric: boolean }
   now?: number
+  range?: TimeRange
+  includeBots?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   // getSeriesColor reads the palette App swaps on a theme change, which no prop carries.
@@ -123,7 +142,8 @@ export const EventRow = memo(function EventRow({
   const city = structGet(event.autoProperties, '$city')
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
-  const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
+  const { distinctId } = event
+  const profileBase = `/profiles/${encodeURIComponent(distinctId)}`
   const sortedValue = sortedField && structGet(event.autoProperties, sortedField.property)
   // A card's "+N more" opens the row, which lists everything.
   const expand = () => setExpanded(true)
@@ -142,6 +162,7 @@ export const EventRow = memo(function EventRow({
         </td>
         <td className="py-2.5 pr-2 align-middle">
           <Badge
+            translate="no"
             variant="secondary"
             className="text-xs font-medium px-2 py-0.5"
             style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
@@ -179,7 +200,7 @@ export const EventRow = memo(function EventRow({
               sortedField.numeric ? 'text-right tabular-nums' : 'text-muted-foreground',
             )}
           >
-            <div title={sortedValue || undefined} className="truncate">
+            <div translate="no" title={sortedValue || undefined} className="truncate">
               {sortedValue || '–'}
             </div>
           </td>
@@ -191,8 +212,8 @@ export const EventRow = memo(function EventRow({
           <div className="flex items-center justify-end">
             <IdCell
               href={`${profileBase}/events`}
-              label={event.distinctId}
-              title={isCookielessId(event.distinctId) ? `${event.distinctId} · Cookieless visitor` : event.distinctId}
+              label={distinctId}
+              title={isCookielessId(distinctId) ? t`${distinctId} · Cookieless visitor` : distinctId}
               className="truncate min-w-0"
             />
             {event.sessionId && (
@@ -223,7 +244,13 @@ export const EventRow = memo(function EventRow({
       {expanded && (
         <tr>
           <td colSpan={sortedField ? 8 : 7} className="pb-3 pt-1">
-            <EventDetails event={event} />
+            {/* As wide as what is in view of the table, and there while the table scrolls sideways. */}
+            <div className="sticky left-0 w-[100cqw]">
+              <EventDetails
+                event={event}
+                actions={<EventActions event={event} range={range} includeBots={includeBots} place="events" />}
+              />
+            </div>
           </td>
         </tr>
       )}
@@ -248,8 +275,10 @@ const EventExplorer = () => {
   const activityRPC = useAtomValue(activityRPCAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
+  const projectEvents = useAtomValue(projectEventsAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const [kept, keep] = useKeptPage<{ userFilter: string; timeRange: TimeRange | undefined }>()
   useEffect(() => {
     if (initialFilterState.parseWarning) {
       toast.warning(initialFilterState.parseWarning, { id: 'filter-parse-warning' })
@@ -258,8 +287,10 @@ const EventExplorer = () => {
 
   // Applied filter state (drives API calls)
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
-  const [userFilter, setUserFilter] = useState('')
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(defaultRange)
+  const [userFilter, setUserFilter] = useState(kept?.userFilter ?? '')
+  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
+    kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? defaultRange()),
+  )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   // The list's one sort (see _sort.ts), restored from the link. Time pages on the server's tokens; any other
@@ -294,13 +325,20 @@ const EventExplorer = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
+  const {
+    rows: events,
+    isCurrent,
+    dates,
+    nextToken,
+    lastUpdated,
+    setAnswer,
+  } = useLastAnswer<ActivityEvent>('events', query)
   // How many of a sorted list's events show; Load more adds a page of them without asking again.
   const [shown, setShown] = useState(EVENT_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
   // The failed request's page token rides along: Retry must repeat the one that failed, not whichever nextToken
   // survived it.
-  const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
+  const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -324,9 +362,12 @@ const EventExplorer = () => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
 
+  // A preset stays out of the address: its window moves with the clock, and written as times it would stop.
+  const fixedRange = timeRange?.label ? undefined : timeRange
   useEffect(() => {
-    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort })
-  }, [eventFilters.entries, propFilters, sort])
+    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort, timeRange: fixedRange })
+  }, [eventFilters.entries, propFilters, sort, fixedRange])
+  useEffect(() => keep({ userFilter, timeRange }))
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
@@ -365,13 +406,21 @@ const EventExplorer = () => {
           setShown(EVENT_PAGE_SIZE)
           // Only a fresh load restamps `updated`. "Load more" appends older rows below rows still fetched
           // at the original time, so bumping it there would overstate how current the list is.
-          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
+          setAnswer({
+            query,
+            dates: range && { from: range.from, to: range.to },
+            rows: resp.events,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Event explorer failed:', err)
-        const fallback = pageToken ? 'Failed to load more events' : 'Failed to load events'
-        setError({ message: rpcErrorMessage(err, fallback), pageToken })
+        const fallback = pageToken ? t`Failed to load more events` : t`Failed to load events`
+        // A refused page token is refused again, so Retry starts from the top.
+        const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
+        setError({ message: rpcErrorMessage(err, fallback), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -451,10 +500,23 @@ const EventExplorer = () => {
     [sortedColumn, sort.key, sortKind],
   )
 
-  if (!project) return <NoProject title="Events" icon={List} />
+  // Insights can't ask for one person's events.
+  const chartLink = userFilter
+    ? undefined
+    : eventListChartHref({
+        entries: eventFilters.entries,
+        propFilters,
+        range: dates ?? timeRange,
+        includeBots,
+        projectEvents,
+        listed: isCurrent ? events : null,
+      })
+
+  const cap = formatCount(SORTED_EVENTS_LIMIT)
+  if (!project) return <NoProject title={t`Events`} icon={List} />
 
   return (
-    <Page title="Events" description={SECTION_DESCRIPTIONS.events}>
+    <Page title={t`Events`} description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
         ref={filterRef}
@@ -473,13 +535,13 @@ const EventExplorer = () => {
               size="icon-sm"
               onClick={handleRefresh}
               disabled={loading}
-              aria-label="Refresh events"
+              aria-label={t`Refresh events`}
               className="text-muted-foreground"
             >
               {loading && events ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
-              <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+              <HoverSwap primary={t`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
             )}
             {error && !error.pageToken && listed.length > 0 && (
               <LoadError message={error.message} retry={() => fetchEvents()} />
@@ -497,17 +559,22 @@ const EventExplorer = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {userFilter && (
             <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">user</span>
+              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+                <Trans>user</Trans>
+              </span>
               <Popover>
-                <PopoverTrigger className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors">
+                <PopoverTrigger
+                  translate="no"
+                  className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors"
+                >
                   {userFilter}
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-52 p-2">
                   <input
                     defaultValue={userFilter}
-                    placeholder="User ID"
+                    placeholder={t`User ID`}
                     onKeyDown={e => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !isComposing(e)) {
                         const v = (e.target as HTMLInputElement).value.trim()
                         if (v) setUserFilter(v)
                       }
@@ -548,9 +615,20 @@ const EventExplorer = () => {
             disabled={limitReached(propFilters.length, QUERY_LIMITS.explorerFilters, 'filters')}
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {visible.length > 0 && (
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{visible.length} events</span>
-          )}
+          <div className="ml-auto flex items-center gap-4">
+            {/* Holds its room before there are any, or on a phone the link would drop a line once they come. */}
+            <span className={cn('text-xs text-muted-foreground tabular-nums', visible.length === 0 && 'invisible')}>
+              {plural(visible.length || EVENT_PAGE_SIZE, { one: '# event', other: '# events' })}
+            </span>
+            <OnwardLink
+              href={chartLink}
+              onClick={() =>
+                trackFeature({ featureId: 'events.open_insights', featureName: 'Open events in Insights' })
+              }
+            >
+              <Trans>Open in Insights</Trans>
+            </OnwardLink>
+          </div>
         </div>
       </div>
 
@@ -560,24 +638,25 @@ const EventExplorer = () => {
           <AlertCircle className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchEvents()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !events || events.length > 0 ? (
         <>
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
-          <div className="overflow-x-auto xl:overflow-x-clip">
+          <div className="@container overflow-x-auto xl:overflow-x-clip" data-fits-paper>
             <table className="w-full min-w-[960px] table-fixed">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <SortHeader label="Time" {...columnHeader('time')} className="pr-2 w-24" />
-                  <SortHeader label="Event" {...columnHeader('event')} className="pr-2 w-44" />
-                  <SortHeader label="Location" {...fieldsHeader('location')} className="pr-2 w-32" />
-                  <SortHeader label="Platform" {...fieldsHeader('platform')} className="pr-2 w-44" />
+                  <SortHeader label={t`Time`} {...columnHeader('time')} className="pr-2 w-24" />
+                  <SortHeader label={t`Event`} {...columnHeader('event')} className="pr-2 w-44" />
+                  <SortHeader label={t`Location`} {...fieldsHeader('location')} className="pr-2 w-32" />
+                  <SortHeader label={t`Platform`} {...fieldsHeader('platform')} className="pr-2 w-44" />
                   {sortedField && (
                     <SortHeader
                       label={
                         <span
+                          translate="no"
                           title={sortedField.property}
                           className="inline-block max-w-32 truncate align-bottom font-mono normal-case tracking-normal"
                         >
@@ -590,8 +669,12 @@ const EventExplorer = () => {
                       className="pr-2 w-40"
                     />
                   )}
-                  <th className="py-2 pr-2 text-left font-medium">Properties</th>
-                  <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
+                  <th className="py-2 pr-2 text-left font-medium">
+                    <Trans>Properties</Trans>
+                  </th>
+                  <th className="py-2 pr-2 text-right font-medium w-36">
+                    <Trans>User / Session</Trans>
+                  </th>
                   <th className="w-11" />
                 </tr>
               </thead>
@@ -603,7 +686,14 @@ const EventExplorer = () => {
               )}
               <tbody>
                 {visible.map(event => (
-                  <EventRow key={event.eventId} event={event} sortedField={sortedField} now={now} />
+                  <EventRow
+                    key={event.eventId}
+                    event={event}
+                    sortedField={sortedField}
+                    now={now}
+                    range={dates ?? timeRange}
+                    includeBots={includeBots}
+                  />
                 ))}
               </tbody>
             </table>
@@ -613,30 +703,33 @@ const EventExplorer = () => {
             <LoadError
               className="mt-4 mb-2 justify-center"
               message={error.message}
-              retry={() => fetchEvents(error.pageToken)}
+              retry={() => fetchEvents(error.retryToken)}
             />
           )}
 
           {!error && canLoadMore && (
             <div className="mt-4 mb-8">
               <Button variant="outline" size="sm" className="w-full" onClick={loadMore} disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" /> : 'Load more events'}
+                {loading ? <Loader2 className="animate-spin" /> : t`Load more events`}
               </Button>
             </div>
           )}
 
           {!error && sortedListCut && (
             <p className="mt-4 mb-8 text-center text-xs text-muted-foreground">
-              Sorted lists stop at {SORTED_EVENTS_LIMIT.toLocaleString('en-US')} events. Narrow the filters or the time
-              range to see the rest.
+              {t`Sorted lists stop at ${cap} events. Narrow the filters or the time range to see the rest.`}
             </p>
           )}
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-16">
           <List className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">No events found</p>
-          <p className="text-xs text-muted-foreground">Try adjusting filters or check a different time range</p>
+          <p className="text-sm font-medium mb-1">
+            <Trans>No events found</Trans>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            <Trans>Try adjusting filters or check a different time range</Trans>
+          </p>
         </div>
       )}
     </Page>

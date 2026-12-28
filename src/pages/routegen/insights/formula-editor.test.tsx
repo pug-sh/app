@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { getIndexedColor } from '@/lib/event-colors'
 import { MAX_FORMULAS } from './formula'
@@ -22,6 +23,29 @@ it('types any space a formula is given as a plain one', () => {
   render(<FormulaRows formulas={formulas} rows={2} />)
   fireEvent.change(screen.getByLabelText('Formula'), { target: { value: 'B\u00a0/\tA' } })
   expect(formulas.update).toHaveBeenCalledWith(formulas.formulas[0].id, { expression: 'B / A' })
+})
+
+it('takes the Cyrillic letters that look like a row’s for that row', () => {
+  const formulas = controller('')
+  render(<FormulaRows formulas={formulas} rows={2} />)
+  fireEvent.change(screen.getByLabelText('Formula'), { target: { value: '\u0412 / \u0430' } })
+  expect(formulas.update).toHaveBeenCalledWith(formulas.formulas[0].id, { expression: 'B / a' })
+})
+
+it('leaves the caret after a Cyrillic letter typed in the middle', () => {
+  const Row = () => {
+    const [formula, setFormula] = useState(() => createFormula('(B + ) / A'))
+    const formulas = {
+      ...controller(),
+      formulas: [formula],
+      update: (_: string, to: object) => setFormula({ ...formula, ...to }),
+    }
+    return <FormulaRows formulas={formulas} rows={3} />
+  }
+  render(<Row />)
+  const field = screen.getByLabelText<HTMLInputElement>('Formula')
+  fireEvent.change(field, { target: { value: '(B + \u0421) / A', selectionStart: 6, selectionEnd: 6 } })
+  expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(['(B + C) / A', 6, 6])
 })
 
 it('offers no formula past the cap', () => {

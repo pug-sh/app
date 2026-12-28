@@ -4,7 +4,8 @@ paths:
   - "src/pages/routegen/dashboards/insight-tile-*"
   - "src/pages/routegen/dashboards/panels/**"
   - "src/components/event-filters/**"
-  - "src/lib/{granularity,query-limits,crawlers,property-values,format}*"
+  - "src/lib/{granularity,query-limits,crawlers,property-values,format,insights-link}*"
+  - "src/{components/list-link,data/bots}*"
   - "src/hooks/use-{event-filters,filter-state,filter-query-params,global-filter-schema,include-bots}*"
 ---
 
@@ -13,15 +14,15 @@ paths:
 ## Aggregation
 
 - It is per event row, never global. `Sum`, `Average`, `Min` and `Max` need an `aggregationProperty`, whose picker offers only numeric properties (`INTEGER` and `FLOAT` in the schema's `valueType`). Any other aggregation clears it.
-- Funnel and retention ignore it and count totals. Summary stats follow it rather than always showing totals.
+- A funnel ignores it and counts totals, and so does a retention that says who came back. Summary stats follow it rather than always showing totals.
 
 ## Filters
 
 - Send `filter_groups` and `filter_groups_operator` in `QueryRequest` and `SegmentUsersRequest`, never the legacy top-level `filters`.
-- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only.
+- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only. Of a retention whose answer has values only the first event counts as selected, and the filters of the event it divides by offer nothing of a profile.
 - A value can always be typed. Suggestions are optional.
 - `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
-- **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
+- **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
 - **A query that reads bot-only data is sent with `include_bots`** (`readsBotOnlyData`, `specReadsBotOnlyData`), since only bot-tagged rows carry `crawler_request`, `$bot`, `$bot_reason` and `$crawler_*`. Negations don't force it: they also match every row without the property, which is mostly people. Only the user's own choice is saved, never the forced one.
 
 ## Limits and granularity
@@ -42,16 +43,59 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 - A small value never reads 0, and ticks close together never print alike.
 - Decimals, prefix and suffix are read together (`tileValueFormat`). Unset decimals mean Auto, which isn't 0, so read them by presence (`tileDecimals`).
 - Values side by side (a legend row, a table's column, a list) go through `formatValues`, which gives them one precision.
-- Formats print in `en-US`, whatever the browser's locale.
+- Formats print in the app's language, never the browser's locale.
 - The KPI's delta stays a percent change. Funnel, retention and user flow keep formats of their own.
 - A duration axis steps in round numbers of its values' unit, so milliseconds read `2h 47m`, `5h 33m`. The vendored scale takes no tick values, so rounder steps need a transform in the wrapper.
 
 ## Analysis options
 
-Rolling average, running total, percent stack and goal lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
 - `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie add up `points`, or a total would add averages together.
 - A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
 - **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
-- A goal is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a goal as a share.
+- A target is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a target as a share.
+- **A target line is a `GoalLine` in the code and the proto, and never a goal on screen.** A goal is something visitors do, such as signing up.
+
+## Retention
+
+- **An answer comes in one of two shapes.** Who came back in each bucket has points, within the dates of the chart. Everything else has `values`, one for each column, and counts until now: every other measure, and who came back too once a day is 24 hours or the columns are ranges. Ask `hasValues` of a query and `asksForValues` of a form.
+- **Whether it adds its second event up is another question**: `totalsMeasure` of a query, `rowsMeasure` of a form. Who came back on or after a day has values, and adds nothing up.
+- **An event can be filters alone**, as an assistant can save one. A retention asks for it and shows its row as Any event (`isChosen`, `askedRows`). Every other chart leaves such a row out until it has a name.
+- A share is a percentage, also in a table where none is over 1%.
+- **Both tables and the CSV have the same names**: Came back, People, and Day, Week and so on over the rows (`rowHead`). Cohort is a word for the code.
+
+Points:
+
+- **The server sends no point for a bucket nobody came back in**, so a cohort's points have gaps. Place each by its `time`, never by its position. Start is the cohort's own bucket, which can come before its first point. The one 0 it sends is there, for a cohort nobody has come back from: it keeps the cohort listed, and says nothing about a bucket still running.
+- `retentionBuckets` lays every such table out on one grid, up to the end of `coveredRange`, or now where that is earlier. A bucket nobody came back in reads 0% once it is over. One still running, or cut short by the range, stays blank until somebody does.
+- **Splits with too many cells to draw at once wait for the page to scroll near them**, all but the first (`MAX_CELLS`, `retention-splits.tsx`). The limit is where a picture is refused too, so nothing that could be exported is held back.
+
+Values:
+
+- **They go by position.** One that is missing isn't over yet, or has nothing to be divided by (`hasSpend`), and is never a 0. The one 0 that is no number is for each person who did the second event, where nobody has yet (`convertedPersonCounts`): it draws as a dash. A total leaves out the cohorts too young for a column, so a sum can fall and who came back on or after a day can rise.
+- **The first event chooses the people.** The filters and the breakdown of the whole chart look at that one, and the second is narrowed in its own row. They don't reach the event a sum is divided by, so a filtered one can read too low, and the table says so.
+- The server follows somebody for 48 hours, 90 days, 52 weeks or 24 months, which no proto rule says. `COLUMNS` and `HINTS` (`retention-totals.ts`) copy these: change them together.
+- **A range counts its own days alone**, so lifetime value by day 7 is days 0 to 6. The form keeps its ranges while it asks who came back on or after a day, and doesn't send them (`formDays`).
+- **24-hour days without ranges need a row for each day, and ranges one for each day, week or month**, or the server refuses. The page then draws days and keeps the granularity somebody picked (`rowsGranularity`), or asks for nothing where the dates are too long for days (`datesBlockedReason`). A board has one for all its tiles, so a tile that doesn't go with it isn't asked for, and says what to change (`boardBlockedReason`).
+- **The suggested ROAS tile starts from the first visit ever.** A sign-up mostly has no `$utmCampaign`, and a later visit can have one that didn't bring the person. `ad_spend` names its campaign in a property of its own, and any other event is taken to have the breakdown's (`spendProperty`).
+- **A measure is named for what it does, never for its use**: lifetime value is Sum per person, and ROAS is Sum divided by another event. The proto and the code call that event spend (`retention_spend`), and on screen it is only what a sum is divided by. It can hold anything, so a warning about currencies first asks whether both sums are money (`currenciesOf`). It belongs to nobody: all of it on the dates of a row counts, whoever did it.
+- **Lifetime value and ROAS are no entries in the list of charts, not as shortcuts either.** Projects name their sign-ups and payments differently, and many have none, so people pick the events and the measure themselves. Only the two suggested tiles fill them in, where a project sends events by names pug knows. They are saved as plain retentions, so nothing can ask later whether a chart is one.
+
+## Links out of a tile
+
+A tile's `…` menu opens its chart in Insights, its events on Events, and its people on Profiles. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Tiles that count sessions are the exception: a session belongs to the moment it started, so their links can differ by a few page views at either end of the dates. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.
+
+- **An Events or Profiles link carries the window the tile sent**, whose start is aligned to its bucket. Insights aligns the start itself.
+- **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
+- **See events and See people set `includeBotsAtom` as they are clicked.** The atom reads the address once per store, so `bots=1` alone works only in a new tab.
+- **On Profiles, a tile's filters go on the event, traits too.** The page's own filters read a person's latest values, so `$country` there asks where they are now.
+- **Everybody listed by event carries how often they did it.** Without that the server ignored the condition, so the page says so instead of listing everybody.
+- **pug's notes are drawn from `details`**, as a title and rows. A kind this build doesn't know shows its `text`.
+- **A link to Insights carries `state={chartEntry()}`, and a link to Events or Profiles is a `ListLink`.** Without that key, a link to the address where a page was left opens it as it was left.
+- **A part of a chart leads to its events and people too**: what a click or a drag marks, a ranking's row, a country, and on the Insights page the whole chart. `partLinks` adds the part's value as a filter, which the server counts as the chart did, with the empty value as "is not set".
+- **A click on none of several series, or a drag across them, leads to their events only.** Somebody can be in more than one, so the chart has no number for their people.
+- **A list of people can be shorter than the chart's number.** A trend counts IDs, so somebody who looks around and then signs in is two there, and one in the list.
+- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
+- **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.

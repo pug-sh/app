@@ -1,9 +1,12 @@
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { installedThemesAtom, installThemeAtom, STORAGE_REFUSED } from '@/data/theme.atoms'
+import { installedThemesAtom, installThemeAtom, storageRefused } from '@/data/theme.atoms'
+import { i18n } from '@/lib/language'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
 import ThemeUrlField, { type CheckedFile, type SharedUse } from '@/pages/routegen/settings/theme-url-field'
 import { MAX_THEME_BYTES, tooLargeIssue } from '@/theme/format'
@@ -11,9 +14,9 @@ import { checkInstall, type InstallCheck } from '@/theme/library'
 import type { Polarity } from '@/theme/tokens'
 
 const REFUSAL = {
-  invalid: 'This file can’t be installed.',
-  duplicate: 'Already installed.',
-  full: 'Remove a theme to install another.',
+  invalid: msg`This file can’t be installed.`,
+  duplicate: msg`Already installed.`,
+  full: msg`Remove a theme to install another.`,
 } as const
 
 type Pending = { text: string; check: InstallCheck }
@@ -30,16 +33,16 @@ const InstallReport = ({
   const { check } = pending
   return (
     <div className="mt-4 space-y-2" role="status">
-      <p className="text-sm">{check.ok ? warningSummary(check.issues) : REFUSAL[check.reason]}</p>
+      <p className="text-sm">{check.ok ? warningSummary(check.issues) : i18n._(REFUSAL[check.reason])}</p>
       {check.issues.length > 0 && <IssueList issues={check.issues} />}
       <div className="flex gap-2">
         {check.ok && (
           <Button size="sm" onClick={onInstall}>
-            Install anyway
+            <Trans>Install anyway</Trans>
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={onDismiss}>
-          {check.ok ? 'Cancel' : 'Dismiss'}
+          {check.ok ? t`Cancel` : t`Dismiss`}
         </Button>
       </div>
     </div>
@@ -67,10 +70,11 @@ const AddTheme = ({
   const commit = (text: string) => {
     const result = install(text)
     if (result.ok) {
-      toast.success(`Installed ${result.name}`)
+      const { name } = result
+      toast.success(t`Installed ${name}`)
       setPending(null)
     } else if (result.reason === 'storage') {
-      toast.error(STORAGE_REFUSED)
+      toast.error(storageRefused())
     } else {
       setPending({ text, check: result })
     }
@@ -102,13 +106,13 @@ const AddTheme = ({
           ref={fileRef}
           type="file"
           accept=".json,application/json"
-          aria-label="Theme file"
+          aria-label={t`Theme file`}
           className="hidden"
           onChange={event => onFile(event.target.files?.[0])}
         />
         <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
           <Upload />
-          Install from file…
+          <Trans>Install from file…</Trans>
         </Button>
         {pending && (
           <InstallReport pending={pending} onInstall={() => commit(pending.text)} onDismiss={() => setPending(null)} />

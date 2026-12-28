@@ -1,4 +1,5 @@
 import type { EmojiData, EmojiDataResolver } from 'frimousse'
+import { languagePack } from '@/lib/languages'
 import { twemojiStem } from '@/lib/twemoji'
 import { TWEMOJI_STEMS } from '@/lib/twemoji-manifest'
 
@@ -17,11 +18,14 @@ const skinsOf = (variants: EmojibaseEmoji['skins'] = []): PickerEmoji['skins'] =
   return { light, 'medium-light': mediumLight, medium, 'medium-dark': mediumDark, dark }
 }
 
+const englishNames = () =>
+  Promise.all([import('emojibase-data/en/data.json'), import('emojibase-data/en/messages.json')])
+
 const load = async (): Promise<EmojiData> => {
-  const [emojis, messages, shortcodes] = await Promise.all([
-    import('emojibase-data/en/data.json').then(module => module.default),
-    import('emojibase-data/en/messages.json').then(module => module.default),
-    import('emojibase-data/en/shortcodes/github.json').then(module => module.default),
+  const [[{ default: emojis }, { default: messages }], { default: shortcodes }] = await Promise.all([
+    (languagePack()?.emoji ?? englishNames)(),
+    // GitHub's, which are the same in every language.
+    import('emojibase-data/en/shortcodes/github.json'),
   ])
   // Components are the bare skin tones and hair styles.
   const groups = messages.groups.filter(({ key }) => key !== 'component')

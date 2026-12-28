@@ -109,3 +109,9 @@ describe('profiles while they load', () => {
     expect(screen.getAllByText('bo').length).toBeGreaterThan(0)
   })
 })
+
+// The paper cut off its last columns, a sorted trait among them (lib/print-width.ts).
+it('marks the box of its table as what fits the paper', async () => {
+  await visit()
+  expect(screen.getByRole('table').parentElement?.hasAttribute('data-fits-paper')).toBe(true)
+})

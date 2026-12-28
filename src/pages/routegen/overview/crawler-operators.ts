@@ -1,3 +1,5 @@
+// oxlint-disable lingui/no-unlocalized-strings -- names their makers gave them
+
 // Logos come from each operator's own site through DomainFavicon, so no trademarked file is bundled.
 export const COMPANY_DOMAINS: Record<string, string> = {
   OpenAI: 'openai.com',

@@ -1,11 +1,10 @@
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
-import { TwemojiText } from '@/components/twemoji-img'
 import { categoryLabel } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
-import { LINK } from './annotation-note'
+import { LINK, TitleText } from './annotation-note'
 import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteTitle, publicSite, siteOf } from './note-text'
+import { formatNoteWhen, iconSite, noteByline, siteOf, translateOf } from './note-text'
 
 // A note in a list: its mark, title, time, author and category. In spans, since a list's button can hold nothing
 // bigger.
@@ -23,12 +22,17 @@ export function NoteSummary({
     <span className="flex gap-2">
       <NoteChip note={note} />
       <span className="min-w-0">
-        <span className={cn('block break-words', titleClassName)}>
-          <TwemojiText>{noteTitle(note)}</TwemojiText>
+        <span translate={translateOf(note)} className={cn('block break-words', titleClassName)}>
+          <TitleText note={note} />
         </span>
-        <span className="block text-muted-foreground">
-          {formatNoteWhen(note, timeZone)} &middot; {noteAuthor(note)}
-          {category ? <> &middot; {category}</> : null}
+        <span className="block break-words text-muted-foreground">
+          <span>{formatNoteWhen(note, timeZone)}</span> · <span translate="no">{noteByline(note)}</span>
+          {category ? (
+            <>
+              {' '}
+              · <span>{category}</span>
+            </>
+          ) : null}
         </span>
       </span>
     </span>
@@ -36,8 +40,9 @@ export function NoteSummary({
 }
 
 // The site a note links to. Nothing for a note without a link.
-export const NoteSite = ({ uri }: { uri: string }) => {
+export const NoteSite = ({ uri, uriSetByClient }: Pick<Annotation, 'uri' | 'uriSetByClient'>) => {
   const site = siteOf(uri)
+  const icon = iconSite({ uri, uriSetByClient })
   return site ? (
     <a
       href={uri}
@@ -46,8 +51,10 @@ export const NoteSite = ({ uri }: { uri: string }) => {
       rel="noreferrer"
       className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5 self-start')}
     >
-      {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
-      <span className="truncate">{site}</span>
+      {icon ? <DomainFavicon domain={icon} size={14} /> : <NoFavicon size={14} />}
+      <span translate="no" className="truncate">
+        {site}
+      </span>
     </a>
   ) : null
 }

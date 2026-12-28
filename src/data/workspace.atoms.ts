@@ -1,6 +1,7 @@
 import { clone, create, equals, isFieldSet } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { atom } from 'jotai'
+import { t } from '@lingui/core/macro'
+import { atom, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { type ListResponse, ListResponseSchema, type Org, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -74,7 +75,7 @@ export const fetchOrgsAtom = atom(null, async (get, set) => {
     set(projectsAtom, [])
     set(activeProjectAtom, null)
     set(projectsOrgIdAtom, null)
-    set(workspaceErrorAtom, 'Failed to load your workspace. Please check your connection and try again.')
+    set(workspaceErrorAtom, t`Failed to load your workspace. Please check your connection and try again.`)
     return null
   }
 })
@@ -174,7 +175,7 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
     set(activeProjectAtom, null)
     // The list is as resolved as it will get: a failure is a settled answer, not a pending one.
     set(projectsOrgIdAtom, org.id)
-    set(workspaceErrorAtom, 'Failed to load projects. Please check your connection and try again.')
+    set(workspaceErrorAtom, t`Failed to load projects. Please check your connection and try again.`)
     return []
   }
 })
@@ -347,6 +348,13 @@ export const lastProjectByOrgAtom = atom<Record<string, string>>(get => {
   return stored.customerId === customerId ? stored.byOrg : {}
 })
 
+// The project to ask about at boot: the last one opened in the stored org, unless the address names another. One this
+// account can't open is refused as Unauthenticated, which makes the transport refresh the session.
+export const bootProjectId = (get: Getter, routeProjectId: string | null) => {
+  const projectId = get(lastProjectByOrgAtom)[get(lastOrgIdAtom)]
+  return routeProjectId && routeProjectId !== projectId ? undefined : projectId
+}
+
 // Record a visit against the signed-in customer: the stamp comes from the session, not the caller.
 export const rememberLastProjectAtom = atom(
   null,
@@ -382,6 +390,7 @@ export const createProjectAtom = atom(null, async (get, set, displayName: string
 // True when it deleted the active project; the caller then goes to '/'.
 export const deleteProjectAtom = atom(null, async (get, set, projectId: string) => {
   const org = get(activeOrgAtom)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!org) throw new Error('No organization selected')
   const projectsRPC = get(projectsRPCAtom)
   try {
@@ -499,7 +508,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
   const resp = await get(projectsRPCAtom).updateMeta({ defaultTheme: reference }, { headers })
   // A server that predates default_theme drops the field and answers with the project unchanged.
   if (resp.project && resp.project.defaultTheme !== reference) {
-    throw new ConnectError('This server can’t store a default theme yet.', Code.FailedPrecondition)
+    throw new ConnectError(t`This server can’t store a default theme yet.`, Code.FailedPrecondition)
   }
   set(keepProjectAtom, project.id, { defaultTheme: reference })
   const pinned = reference.includes('#')

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { speak } from '@/test/speak'
 import { partitionEventProps, resolveInlineProps } from './well-known-events'
 
 // The SDKs send a well-known field under its camelCase JSON name (`screenName`) and ingest stores keys as sent, while
@@ -91,6 +92,12 @@ describe('partitionEventProps', () => {
 })
 
 describe('resolveInlineProps', () => {
+  it("writes a scroll's depth as its card does", () => {
+    expect(resolveInlineProps('scroll', { percent: 75 }).headline).toBe('75%')
+    speak('ru')
+    expect(resolveInlineProps('scroll', { percent: 75 }).headline).toBe('75\u00a0%')
+  })
+
   it("leads a screen share's or a recording's cell with its call", () => {
     const ids = { conversationId: 'conv-1', callId: 'call-1' }
     expect(resolveInlineProps('chat_call_screen_shared', ids).headline).toBe('call-1')
@@ -246,6 +253,19 @@ describe('resolveInlineProps', () => {
     expect(resolveInlineProps(kind, { productId: 'prod-1', price: 24, currency: 'USD' }).headline).toBe(
       'prod-1 · $24.00',
     )
+  })
+
+  it('headlines what a campaign cost by the campaign, and an ad by its format beside what it earned', () => {
+    const spent = { campaign: 'spring', amount: 20, currency: 'USD', source: 'google', medium: 'cpc' }
+    expect(resolveInlineProps('ad_spend', spent)).toMatchObject({
+      headline: 'spring · $20.00',
+      props: [
+        ['source', 'google'],
+        ['medium', 'cpc'],
+      ],
+    })
+    const shown = { format: 'rewarded', amount: 0.0042, currency: 'USD' }
+    expect(resolveInlineProps('ad_impression', shown).headline).toBe('rewarded · $0.0042')
   })
 
   it('reads a number sent under the camelCase name', () => {

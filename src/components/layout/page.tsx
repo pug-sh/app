@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 const Page = ({
   title,
   description,
   actions,
+  actionsWrap = false,
   header,
   children,
 }: {
   title: string
   description?: string
   actions?: ReactNode
+  /** Puts the actions below the title where there is no room for both. */
+  actionsWrap?: boolean
   header?: ReactNode
   children: ReactNode
 }) => {
@@ -18,13 +22,18 @@ const Page = ({
       {header ? (
         <div className="mb-8">{header}</div>
       ) : (
-        <div className="mb-8 flex items-start justify-between">
+        <div className={cn('mb-8 flex items-start justify-between', actionsWrap && 'flex-wrap gap-x-4 gap-y-3')}>
           {/* Whole on a wide screen, or the actions landing would wrap the description. */}
-          <div className="xl:max-w-full xl:shrink-0">
+          <div className={cn('xl:max-w-full xl:shrink-0', actionsWrap && 'max-xl:grow max-xl:basis-[min-content]')}>
             <h1 className="text-2xl tracking-tight">{title}</h1>
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {/* On a phone they wrap, at the right of the title, or from the left below it. */}
+          {actions && (
+            <div className={cn('flex items-center gap-2 max-sm:flex-wrap', !actionsWrap && 'max-sm:justify-end')}>
+              {actions}
+            </div>
+          )}
         </div>
       )}
       {children}

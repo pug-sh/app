@@ -1,3 +1,5 @@
+import { i18n } from '@/lib/language'
+
 type ChatwootUser = { email?: string; name?: string; company_name?: string }
 
 declare global {
@@ -32,9 +34,21 @@ export const subscribeChatUnread = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
+// Chatwoot's own codes, where they aren't ours. English sends none, so the chat stays in our account's language.
+const CHAT_LOCALES = new Map([
+  ['pt', 'pt_BR'],
+  ['zh', 'zh_CN'],
+])
+
 export const initChat = () => {
   if (!chatEnabled || window.chatwootSDK) return
-  window.chatwootSettings = { hideMessageBubble: true, position: 'right', type: 'standard', darkMode: 'auto' }
+  window.chatwootSettings = {
+    hideMessageBubble: true,
+    position: 'right',
+    type: 'standard',
+    darkMode: 'auto',
+    ...(i18n.locale !== 'en' && { locale: CHAT_LOCALES.get(i18n.locale) ?? i18n.locale }),
+  }
   window.addEventListener('chatwoot:on-message', () => setUnread(true))
   const script = document.createElement('script')
   script.src = `${BASE_URL}/packs/js/sdk.js`

@@ -35,6 +35,17 @@ const BOOLEAN_OPERATORS = new Set([
   FilterOperator.IS_NOT_SET,
 ])
 
+// On what a project knows about people, these also match everybody without a profile.
+const MATCHES_WITHOUT_PROFILE = new Set([
+  FilterOperator.NOT_EQUALS,
+  FilterOperator.NOT_CONTAINS,
+  FilterOperator.NOT_IN,
+  FilterOperator.IS_NOT_SET,
+])
+
+export const matchesWithoutProfile = (source: PropertySource, operator: FilterOperator) =>
+  source === PropertySource.PROFILE && MATCHES_WITHOUT_PROFILE.has(operator)
+
 export const getPropertyMeta = (
   schema: GetFilterSchemaResponse | null,
   property: string,

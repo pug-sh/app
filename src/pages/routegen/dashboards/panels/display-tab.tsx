@@ -1,4 +1,7 @@
 import { create } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { SmilePlusIcon } from 'lucide-react'
 import {
   type DashboardTile,
@@ -14,40 +17,75 @@ import { EmojiPopover } from '@/components/emoji-picker/emoji-button'
 import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Checkbox } from '@/components/ui/checkbox'
+import { i18n } from '@/lib/language'
 import { AnalysisControls } from '../../insights/analysis-controls'
-import { ACCENT_TOKENS, accentStripClass } from '../accent-palette'
+import { ACCENT_TOKENS, type AccentToken, accentStripClass } from '../accent-palette'
 import { tilePosition } from '../draft-state'
 import { storedPositionToDisplay } from '../grid-layout'
 import { TILE_ICON_PALETTE, tileIcon } from '../tile-icons'
 import {
-  DASHBOARD_TILE_VIEW_MODES,
   DEFAULT_DASHBOARD_TILE_VIEW_MODE,
+  dashboardTileViewModes,
   dashboardTileViewModeToViewMode,
-  MAP_TILE_VIEW_MODES,
+  mapTileViewModes,
   resolveDashboardLegendPosition,
-  USER_FLOW_TILE_VIEW_MODES,
+  userFlowTileViewModes,
 } from '../tile-settings'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const ICON_CELL_CLASS = 'flex h-7 w-7 items-center justify-center rounded-md border transition-colors'
 const iconCellState = (selected: boolean) =>
   selected ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/60'
 
-const LEGEND_POSITION_OPTIONS = [
-  { label: 'Top', value: VisualizationOptions_LegendPosition.TOP },
-  { label: 'Bottom', value: VisualizationOptions_LegendPosition.BOTTOM },
-  { label: 'Right', value: VisualizationOptions_LegendPosition.RIGHT },
+const legendPositions = () => [
+  { label: t`Top`, value: VisualizationOptions_LegendPosition.TOP },
+  { label: t`Bottom`, value: VisualizationOptions_LegendPosition.BOTTOM },
+  { label: t`Right`, value: VisualizationOptions_LegendPosition.RIGHT },
 ]
 
 // Of the board's 12 columns.
-const WIDTHS = [
-  { w: 3, label: '¼', name: 'Quarter width' },
-  { w: 4, label: '⅓', name: 'Third width' },
-  { w: 6, label: '½', name: 'Half width' },
-  { w: 8, label: '⅔', name: 'Two thirds width' },
-  { w: 12, label: 'Full', name: 'Full width' },
+const widths = () => [
+  { w: 3, label: '¼', name: t`Quarter width` },
+  { w: 4, label: '⅓', name: t`Third width` },
+  { w: 6, label: '½', name: t`Half width` },
+  { w: 8, label: '⅔', name: t`Two thirds width` },
+  { w: 12, label: t`Full`, name: t`Full width` },
 ]
+
+const ACCENT_LABELS: Record<AccentToken, MessageDescriptor> = {
+  '': msg`Clear accent`,
+  blue: msg`Set accent blue`,
+  green: msg`Set accent green`,
+  red: msg`Set accent red`,
+  amber: msg`Set accent amber`,
+  purple: msg`Set accent purple`,
+  gray: msg`Set accent gray`,
+}
+
+export const WidthSection = ({ tile, onWidth }: { tile: DashboardTile; onWidth: (w: number) => void }) => {
+  const width = storedPositionToDisplay(tilePosition(tile)).w
+  return (
+    <Section label={t`Width`}>
+      <div className="flex flex-wrap gap-1.5">
+        {widths().map(({ w, label, name }) => (
+          <button
+            key={w}
+            type="button"
+            aria-label={name}
+            aria-pressed={width === w}
+            title={name}
+            className={`${ICON_CELL_CLASS} ${iconCellState(width === w)} ${w === 12 ? 'w-auto px-2 text-xs' : 'text-sm'}`}
+            onClick={() => onWidth(w)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
+}
 
 type DisplayTabProps = {
   tile: DashboardTile
@@ -69,9 +107,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
 
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const insightType = spec?.insightType
-  let viewModeOptions: readonly { label: string; value: DashboardTileViewMode }[] = DASHBOARD_TILE_VIEW_MODES
-  if (insightType === InsightType.USER_FLOW) viewModeOptions = USER_FLOW_TILE_VIEW_MODES
-  if (insightType === InsightType.MAP) viewModeOptions = MAP_TILE_VIEW_MODES
+  let viewModeOptions: readonly { label: string; value: DashboardTileViewMode }[] = dashboardTileViewModes()
+  if (insightType === InsightType.USER_FLOW) viewModeOptions = userFlowTileViewModes()
+  if (insightType === InsightType.MAP) viewModeOptions = mapTileViewModes()
   // viewMode and insightType are independent fields on one persisted message, so a tile saved by
   // an older build (or written straight to the API) can hold a combination this list has no entry
   // for. OptionChip falls back to String(value) on a miss, which puts a bare enum number ("view
@@ -85,7 +123,6 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
   const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
   const icon = tile.header?.icon ?? ''
   const iconFromPicker = !TILE_ICON_PALETTE.some(each => each === icon)
-  const width = storedPositionToDisplay(tilePosition(tile)).w
 
   return (
     <div className="space-y-4">
@@ -93,7 +130,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
         <div className="flex flex-wrap items-center gap-2">
           {showViewMode ? (
             <OptionChip
-              label="view"
+              label={t`view`}
               options={viewModeOptions}
               value={viewModeValue}
               onChange={next => onPatch({ viewMode: next })}
@@ -101,8 +138,8 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
           ) : null}
           {legendShown ? (
             <OptionChip
-              label="legend"
-              options={LEGEND_POSITION_OPTIONS}
+              label={t`legend`}
+              options={legendPositions()}
               value={resolveDashboardLegendPosition(tile.visualization?.legendPosition)}
               onChange={legendPosition => setViz({ legendPosition })}
             />
@@ -111,7 +148,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
       ) : null}
 
       {showAnalysis ? (
-        <Section label="Analysis">
+        <Section label={t`Analysis`}>
           <AnalysisControls
             viz={tile.visualization}
             view={dashboardTileViewModeToViewMode(tile.viewMode)}
@@ -122,27 +159,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
         </Section>
       ) : null}
 
-      {onWidth ? (
-        <Section label="Width">
-          <div className="flex flex-wrap gap-1.5">
-            {WIDTHS.map(({ w, label, name }) => (
-              <button
-                key={w}
-                type="button"
-                aria-label={name}
-                aria-pressed={width === w}
-                title={name}
-                className={`${ICON_CELL_CLASS} ${iconCellState(width === w)} ${w === 12 ? 'w-auto px-2 text-xs' : 'text-sm'}`}
-                onClick={() => onWidth(w)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </Section>
-      ) : null}
+      {onWidth ? <WidthSection tile={tile} onWidth={onWidth} /> : null}
 
-      <Section label="Icon">
+      <Section label={t`Icon`}>
         <div className="flex flex-wrap gap-1.5">
           {TILE_ICON_PALETTE.map(each => (
             <button
@@ -150,7 +169,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               type="button"
               className={`${ICON_CELL_CLASS} ${iconCellState(icon === each)}`}
               onClick={() => setHeader({ icon: each })}
-              aria-label={each ? `Set icon ${each}` : 'Clear icon'}
+              aria-label={each ? t`Set icon ${each}` : t`Clear icon`}
             >
               {each ? <TwemojiIcon emoji={each} size={14} /> : '∅'}
             </button>
@@ -162,7 +181,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               <button
                 type="button"
                 className={`${ICON_CELL_CLASS} ${iconCellState(iconFromPicker)}`}
-                aria-label="More emoji"
+                aria-label={t`More emoji`}
               />
             }
           >
@@ -175,10 +194,11 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
         </div>
       </Section>
 
-      <Section label="Accent color">
+      <Section label={t`Accent color`}>
         <div className="flex flex-wrap gap-1.5">
           {ACCENT_TOKENS.map(token => {
             const selected = (tile.header?.accentColor ?? '') === token
+            // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
             const strip = accentStripClass(token) || 'border border-dashed border-muted'
             return (
               <button
@@ -189,7 +209,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
                   selected ? 'border-primary' : 'border-border hover:opacity-80',
                 ].join(' ')}
                 onClick={() => setHeader({ accentColor: token })}
-                aria-label={token ? `Set accent ${token}` : 'Clear accent'}
+                aria-label={i18n._(ACCENT_LABELS[token])}
               >
                 <span className={`inline-block h-3 w-3 rounded-sm ${strip}`} />
               </button>
@@ -206,7 +226,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               checked={tile.visualization?.hideLegend !== true}
               onCheckedChange={checked => setViz({ hideLegend: checked !== true })}
             />
-            <label htmlFor="tile-show-legend">Show legend</label>
+            <label htmlFor="tile-show-legend">
+              <Trans>Show legend</Trans>
+            </label>
           </div>
         ) : null}
         {showPieLabelOption ? (
@@ -216,7 +238,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               checked={tile.visualization?.hidePieLabels !== true}
               onCheckedChange={checked => setViz({ hidePieLabels: checked !== true })}
             />
-            <label htmlFor="tile-show-pie-labels">Show labels</label>
+            <label htmlFor="tile-show-pie-labels">
+              <Trans>Show labels</Trans>
+            </label>
           </div>
         ) : null}
         {showKpiOptions ? (
@@ -226,7 +250,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               checked={tile.visualization?.hideSparkline === true}
               onCheckedChange={checked => setViz({ hideSparkline: checked === true })}
             />
-            <label htmlFor="tile-hide-sparkline">Hide sparkline</label>
+            <label htmlFor="tile-hide-sparkline">
+              <Trans>Hide sparkline</Trans>
+            </label>
           </div>
         ) : null}
         <div className="flex items-center gap-2">
@@ -235,7 +261,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
             checked={tile.header?.hideTitle === true}
             onCheckedChange={checked => setHeader({ hideTitle: checked === true })}
           />
-          <label htmlFor="tile-hide-title">Hide title</label>
+          <label htmlFor="tile-hide-title">
+            <Trans>Hide title</Trans>
+          </label>
         </div>
         <div className="flex items-center gap-2">
           <Checkbox
@@ -243,7 +271,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
             checked={tile.header?.borderless === true}
             onCheckedChange={checked => setHeader({ borderless: checked === true })}
           />
-          <label htmlFor="tile-borderless">Borderless</label>
+          <label htmlFor="tile-borderless">
+            <Trans>Borderless</Trans>
+          </label>
         </div>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { ActivityEventSchema, GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { getEventExplorer } = vi.hoisted(() => ({ getEventExplorer: vi.fn() }))
 
@@ -127,6 +128,16 @@ it('says under its rows that the next page failed', async () => {
   expect(retry.compareDocumentPosition(screen.getByText('signup')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
 })
 
+it('starts over when the server refuses the next page', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await visit()
+  await act(async () => land({ ...answer('signup'), nextPageToken: 'more' }))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Load more events' })))
+  await act(async () => fail(refusedBecause('INVALID_PAGE_TOKEN')))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+  expect(getEventExplorer.mock.lastCall![0].pageToken).toBe('')
+})
+
 describe('coming back to events', () => {
   afterEach(() => vi.useRealTimers())
 
@@ -178,4 +189,10 @@ describe('coming back to events', () => {
     await visit(store)
     expect(screen.queryByText('signup')).toBeNull()
   })
+})
+
+// The paper cut off its last column, which says who did an event (lib/print-width.ts).
+it('marks the box of its table as what fits the paper', async () => {
+  await visit()
+  expect(screen.getByRole('table').parentElement?.hasAttribute('data-fits-paper')).toBe(true)
 })

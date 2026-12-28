@@ -6,7 +6,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  QueryResponseSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { PerEntry } from '@/lib/page-entry'
+import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
@@ -23,7 +30,11 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list, create: createNote }) }
+  return {
+    insightsRPCAtom: atom({ query, getFilterSchema }),
+    annotationsRPCAtom: atom({ list, create: createNote, compare: async () => ({}) }),
+    goalsRPCAtom: atom({ list: async () => ({ goals: [] }) }),
+  }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -66,14 +77,14 @@ const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
 
 const axisDays = () => screen.queryAllByText(/^[A-Z][a-z]{2} \d{1,2}$/).map(el => el.textContent ?? '')
 
-const open = (entry: object) => {
+const open = (entry: object, more = '') => {
   const ef = encodeURIComponent(JSON.stringify([{ filters: [], ...entry }]))
   window.history.replaceState(
     null,
     '',
-    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}`,
+    `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}${more}`,
   )
-  return render(<Insights />)
+  return render(<Insights />, { wrapper: PerEntry })
 }
 
 beforeEach(() => {
@@ -133,6 +144,37 @@ it('keeps an average to the days that hold data', async () => {
 
   await waitFor(() => expect(axisDays()).toContain('Jan 4'))
   expect(axisDays()).toEqual(['Jan 4', 'Jan 5'])
+})
+
+// The server sends nothing for a day nobody came back on, so the last days have no point to go by.
+it('has a retention column for each day of its range', async () => {
+  const points = [
+    { time: timestampFromDate(jan(1)), value: 100 },
+    { time: timestampFromDate(jan(3)), value: 40 },
+  ]
+  const series = [{ cohorts: [{ cohort: jan(1).toISOString(), cohortSize: 10, points }] }]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value: { series } } }))
+  const { container } = open({ kind: 'page_view' })
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: 'Retention' }))
+
+  const shares = () => [...container.querySelectorAll('tbody [title]')].map(cell => cell.textContent)
+  await waitFor(() => expect(shares()).toEqual(['100%', '0%', '40%', '0%', '0%', '0%', '0%']))
+})
+
+// Without its name, the table of one browser reads as everybody's.
+it('names the splits of its result until one without them is in', async () => {
+  const cohorts = [{ cohort: jan(1).toISOString(), cohortSize: 10 }]
+  const series = ['Chrome', 'Safari'].map($browser => ({ breakdown: { $browser }, cohorts }))
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value: { series } } }))
+  open({ kind: 'page_view' }, `&it=${InsightType.RETENTION}&bd=${encodeURIComponent('["$browser"]')}`)
+  await screen.findByText('Safari')
+
+  query.mockReturnValue(new Promise(() => {}))
+  fireEvent.click(screen.getByText('$browser').nextElementSibling as Element)
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  expect(screen.queryByText('$browser')).toBeNull()
+  expect(screen.getAllByText(/^(Chrome|Safari)$/)).toHaveLength(2)
 })
 
 it('reads the notes of the window it charts', async () => {
@@ -225,6 +267,51 @@ it('zooms in to the days dragged across its chart', async () => {
   expect(granularity).toBe(Granularity.DAY)
   const params = new URLSearchParams(window.location.search)
   expect([params.get('tf'), params.get('tt')]).toEqual([`${jan(1).getTime()}`, `${to.getTime()}`])
+})
+
+it('leads from a day of its chart to the events of that day', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  await waitFor(() => expect(axisDays()).toContain('Jan 3'))
+  const { left, width } = plotBox(container)
+  fireEvent.click(plotOf(container), { clientX: left + width / 2 })
+  expect(eventsAsked(screen.getByRole('link', { name: 'See events' }))).toEqual({
+    events: ['page_view'],
+    filters: [],
+    range: { from: jan(4), to: new Date(jan(5).getTime() - 1) },
+  })
+})
+
+// It stays up while the page's next query runs, and leads to what it shows.
+it('leads from all of its chart to its events and people, over the dates it was counted for', async () => {
+  query.mockReset().mockReturnValue(new Promise(() => {}))
+  query.mockResolvedValueOnce(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const menu = () => screen.queryByRole('button', { name: 'More actions' })
+  expect(menu()).toBeNull()
+  await waitFor(() => expect(menu()).not.toBeNull())
+  expect(menu()?.closest('.print\\:hidden')).not.toBeNull()
+  fireEvent.click(screen.getByText('time'))
+  fireEvent.click(screen.getByText('Last 30 days'))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  const events = await screen.findByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+  const people = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See people' })
+  const range = { from: jan(1), to: jan(8) }
+  expect(eventsAsked(events)).toEqual({ events: ['page_view'], filters: [], range })
+  expect(peopleAsked(people)).toEqual({ did: [['page_view']], range })
+})
+
+// "Everyone who did step 2" is not what a funnel counts.
+it('leads nowhere from a chart that follows people from event to event', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const menu = () => screen.queryByRole('button', { name: 'More actions' })
+  await waitFor(() => expect(menu()).not.toBeNull())
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: 'Funnel' }))
+  expect(menu()).toBeNull()
 })
 
 // The chart stays up while the page's next query runs, and a note is about what its writer sees.

@@ -2,39 +2,31 @@ import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  Granularity,
   InsightType,
+  RetentionJoin,
+  RetentionMeasure,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
 import type { SortDirection } from '@/components/event-filters/sort-options'
+import { createFormula } from '@/pages/routegen/insights/formula-state'
+import { DEFAULT_MAP } from '@/pages/routegen/insights/map'
+import { parseSpecRetention, spendProperty } from '@/pages/routegen/insights/retention-options'
+import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
+import { DEFAULT_USER_FLOW_CONFIG } from '@/pages/routegen/insights/user-flow'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
-  insightsEventFiltersSearch,
+  pageSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
+  readTimeGranularityQueryParams,
   writeFilterQueryParams,
 } from './use-filter-query-params'
-
-// The Overview events drill-through builds an Insights `?ef=...` with insightsEventFiltersSearch and
-// relies on the Insights page reading it straight back via readFilterQueryParams. Guard that contract.
-describe('insightsEventFiltersSearch round-trips through readFilterQueryParams', () => {
-  it('preloads the given event kinds as bare event rows, in order', () => {
-    const { eventFilters, parseWarning } = readFilterQueryParams(
-      `?${insightsEventFiltersSearch(['signup', 'purchase'])}`,
-    )
-    expect(eventFilters.map(entry => entry.kind)).toEqual(['signup', 'purchase'])
-    expect(eventFilters.every(entry => entry.filters.length === 0)).toBe(true)
-    expect(parseWarning).toBeNull()
-  })
-
-  it('round-trips a single event (the drill-through call shape)', () => {
-    expect(
-      readFilterQueryParams(`?${insightsEventFiltersSearch(['page_view'])}`).eventFilters.map(e => e.kind),
-    ).toEqual(['page_view'])
-  })
-})
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*
@@ -140,6 +132,184 @@ describe('formulas in a link', () => {
   })
 })
 
+describe('an event that retention adds up', () => {
+  const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL } = RetentionMeasure
+  const searchOf = (insightType: InsightType, retentionMeasure = TOTAL) =>
+    filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('signup'), createEntry('purchase', { retentionMeasure })],
+      propFilters: [],
+      insightType,
+    })
+
+  it.each([PER_PERSON, PER_CONVERTED_PERSON, TOTAL])('comes back from its address, for measure %i', measure => {
+    const restored = readFilterQueryParams(searchOf(InsightType.RETENTION, measure)).eventFilters
+    expect(restored.map(({ kind, retentionMeasure }) => [kind, retentionMeasure])).toEqual([
+      ['signup', undefined],
+      ['purchase', measure],
+    ])
+  })
+
+  it('is any other event in that of another chart', () => {
+    expect(searchOf(InsightType.TRENDS)).not.toContain('retentionMeasure')
+  })
+
+  // Every other chart loses such a row, and says so.
+  it('keeps the place of the one before it, which has yet to be picked', () => {
+    const read = (retentionMeasure?: unknown) => {
+      const rows = [
+        { kind: '', filters: [] },
+        { kind: 'purchase', filters: [], retentionMeasure },
+      ]
+      const params = new URLSearchParams({ it: String(InsightType.RETENTION), ef: JSON.stringify(rows) })
+      const { eventFilters: restored, parseWarning } = readFilterQueryParams(`?${params}`)
+      return { kinds: restored.map(({ kind }) => kind), warns: parseWarning !== null }
+    }
+    expect(read(PER_PERSON)).toEqual({ kinds: ['', 'purchase'], warns: false })
+    // Of these the second is an option of the chart, and no row's.
+    for (const none of [undefined, RetentionMeasure.CAME_BACK_ON_OR_AFTER, RetentionMeasure.CAME_BACK, 99, '2']) {
+      expect(read(none)).toEqual({ kinds: ['purchase'], warns: true })
+    }
+  })
+
+  // An assistant can save an event that is only a filter.
+  it('can be only a filter, whatever a retention measures, and in no other chart', () => {
+    const onlyPro = createEntry('', {
+      filters: [
+        {
+          kind: 'single',
+          property: 'plan',
+          source: PropertySource.CUSTOM,
+          operator: FilterOperator.EQUALS,
+          value: 'pro',
+        },
+      ],
+    })
+    const read = (insightType: InsightType, retentionMeasure?: RetentionMeasure) => {
+      const eventFilters = [onlyPro, createEntry('purchase', { retentionMeasure })]
+      const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters: [], insightType })
+      const { eventFilters: restored, parseWarning } = readFilterQueryParams(search)
+      return { rows: restored.map(({ kind, filters }) => [kind, filters.length]), warns: parseWarning !== null }
+    }
+    const both = [
+      ['', 1],
+      ['purchase', 0],
+    ]
+    expect(read(InsightType.RETENTION)).toEqual({ rows: both, warns: false })
+    expect(read(InsightType.RETENTION, PER_PERSON)).toEqual({ rows: both, warns: false })
+    expect(read(InsightType.TRENDS)).toEqual({ rows: [both[1]], warns: true })
+  })
+})
+
+describe('the options of a retention', () => {
+  const { RETURN_ON_SPEND, PER_PERSON } = RetentionMeasure
+  const { FIRST_EVER } = RetentionJoin
+  const inGoogle = createFilter('source', PropertySource.CUSTOM, FilterOperator.EQUALS, 'google')
+  const spend = createEntry('ad_spend', { filters: [inGoogle], aggregationProperty: 'amount' })
+  // In the order somebody typed them, and not the server's.
+  const days = {
+    rollingDays: true,
+    dayRanges: [
+      { firstDay: 4, lastDay: 7 },
+      { firstDay: 1, lastDay: 3 },
+    ],
+  }
+  const options = { ...parseSpecRetention(), ...days, spend, spendProperties: { $utmTerm: 'word' }, join: FIRST_EVER }
+  const searchOf = (retentionMeasure = RETURN_ON_SPEND, insightType = InsightType.RETENTION) =>
+    filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('page_view'), createEntry('purchase', { retentionMeasure })],
+      propFilters: [],
+      insightType,
+      breakdowns: ['$utmCampaign', '$utmTerm'],
+      retention: options,
+    })
+  const told = (search: string) => {
+    const { retention, eventFilters, parseWarning } = readFilterQueryParams(search)
+    const { kind, filters, aggregationProperty } = retention.spend
+    return {
+      measure: eventFilters.at(-1)?.retentionMeasure,
+      spend: [kind, filters.length, aggregationProperty],
+      pairs: ['$utmCampaign', '$utmTerm'].map(breakdown => spendProperty(retention, breakdown)),
+      join: retention.join,
+      onOrAfter: retention.onOrAfter,
+      days: { rollingDays: retention.rollingDays, dayRanges: retention.dayRanges },
+      parseWarning,
+    }
+  }
+  const nothing = {
+    spend: ['', 0, undefined],
+    pairs: ['$utmCampaign', '$utmTerm'],
+    join: RetentionJoin.UNSPECIFIED,
+    onOrAfter: false,
+    days: { rollingDays: false, dayRanges: [] },
+  }
+
+  it('come back from its address', () => {
+    expect(told(searchOf())).toEqual({
+      measure: RETURN_ON_SPEND,
+      spend: ['ad_spend', 1, 'amount'],
+      pairs: ['campaign', 'word'],
+      join: FIRST_EVER,
+      onOrAfter: false,
+      days,
+      parseWarning: null,
+    })
+  })
+
+  it('say that who came back later counts too, which a row that adds up knows nothing of', () => {
+    const later = (...rows: ReturnType<typeof createEntry>[]) =>
+      told(
+        filterQuerySearch(new URL(window.location.origin), {
+          eventFilters: rows,
+          propFilters: [],
+          insightType: InsightType.RETENTION,
+          retention: { ...parseSpecRetention(), ...days, onOrAfter: true },
+        }),
+      )
+    // A range has an end, so none goes with that.
+    const chosen = { onOrAfter: true, days: { rollingDays: true, dayRanges: [] } }
+    expect(later(createEntry('signup'))).toEqual({ ...nothing, ...chosen, parseWarning: null })
+    expect(later(createEntry('signup'), createEntry('app_open'))).toMatchObject(chosen)
+    const summed = createEntry('purchase', { retentionMeasure: PER_PERSON })
+    expect(later(createEntry('signup'), summed)).toMatchObject({ onOrAfter: false, days })
+  })
+
+  it('leave the spend out where nothing is divided by it', () => {
+    expect(told(searchOf(PER_PERSON))).toEqual({
+      ...nothing,
+      measure: PER_PERSON,
+      join: FIRST_EVER,
+      days,
+      parseWarning: null,
+    })
+  })
+
+  it('are in the address of no other chart, nor while none is chosen', () => {
+    expect(searchOf(RETURN_ON_SPEND, InsightType.TRENDS)).not.toContain('rt=')
+    const plain = filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [createEntry('signup')],
+      propFilters: [],
+      insightType: InsightType.RETENTION,
+      retention: parseSpecRetention(),
+    })
+    expect(plain).not.toContain('rt=')
+  })
+
+  it.each([
+    'nonsense',
+    '[]',
+    '{"join":9}',
+    '{"onOrAfter":1}',
+    '{"rollingDays":1}',
+    '{"dayRanges":[[3,1]]}',
+    '{"spend":{"kind":"ad_spend"}}',
+    '{"spendProperties":{"$utmCampaign":3}}',
+    '{"spendProperties":["campaign"]}',
+  ])('are said to be lost where the address has %s', rt => {
+    const search = `?${new URLSearchParams({ it: String(InsightType.RETENTION), rt })}`
+    expect(told(search)).toEqual({ ...nothing, parseWarning: 'Could not restore retention options from URL' })
+  })
+})
+
 describe('filterQuerySearch', () => {
   it("has a page's state beside the params of others, and leaves the url as it was", () => {
     const url = new URL('/insights?bots=1&it=2&bd=%5B%22plan%22%5D', window.location.origin)
@@ -149,6 +319,69 @@ describe('filterQuerySearch', () => {
     expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ bots: '1', it: String(InsightType.TRENDS) })
     expect(url.search).toBe('?bots=1&it=2&bd=%5B%22plan%22%5D')
   })
+})
+
+// Profiles alone can ask who did anything at all, and its box is the one that shows such an entry.
+describe('an event without a name in an address', () => {
+  const search = `?${new URLSearchParams({ ef: '[{"kind":"","filters":[],"aggregation":4,"aggregationProperty":"amount"}]' })}`
+
+  it('is read as any event where the page asks for it', () => {
+    const { eventFilters, parseWarning } = readFilterQueryParams(search, { anyEvent: true })
+    expect(eventFilters).toMatchObject([{ kind: '', filters: [], aggregation: 4, aggregationProperty: 'amount' }])
+    expect(parseWarning).toBeNull()
+  })
+
+  it('is lost, and said to be, everywhere else', () => {
+    const { eventFilters, parseWarning } = readFilterQueryParams(search)
+    expect(eventFilters).toEqual([])
+    expect(parseWarning).toBe('Could not restore event filters from URL')
+  })
+})
+
+describe('pageSearch', () => {
+  it("has every param of a page's own, and none of others", () => {
+    const own = new URL('/insights?bots=1', window.location.origin)
+    own.search = filterQuerySearch(own, {
+      eventFilters: [createEntry('page_view')],
+      propFilters: [
+        { property: '$os', source: PropertySource.AUTO, operator: FilterOperator.EQUALS, kind: 'single', value: 'mac' },
+      ],
+      formulas: [createFormula('A * 2')],
+      insightType: InsightType.USER_FLOW,
+      granularity: Granularity.DAY,
+      timeRange: { from: new Date(0), to: new Date(1) },
+      breakdowns: ['plan'],
+      userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      topK: DEFAULT_TOP_K,
+      map: DEFAULT_MAP,
+      includeCookieless: true,
+      profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
+      eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
+    })
+    const every = ['bd', 'bots', 'cookieless', 'ef', 'es', 'fm', 'gr', 'it', 'mp', 'pf', 'sort', 'tf', 'tk', 'tt', 'uf']
+    expect([...own.searchParams.keys()].sort()).toEqual(every)
+
+    const shared = new URL(own)
+    shared.searchParams.set('utm_source', 'mail')
+    shared.searchParams.set('note', 'n1')
+    expect(pageSearch(shared.href)).toBe(own.search)
+  })
+})
+
+describe('the dates in an address', () => {
+  const rangeOf = (search: string) => readTimeGranularityQueryParams(search).timeRange
+
+  it('are read up to the last one there is', () => {
+    expect(rangeOf('?tf=0&tt=8640000000000000')).toEqual({ from: new Date(0), to: new Date(8_640_000_000_000_000) })
+  })
+
+  // 1e20 is a number like any other, but no date.
+  it.each(['?tf=1e20&tt=1e20', '?tf=0&tt=1e20', '?tf=-1e20&tt=0', '?tf=2&tt=1', '?tf=1', ''])(
+    'are no range: %j',
+    search => {
+      expect(rangeOf(search)).toBeUndefined()
+    },
+  )
 })
 
 // Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,
@@ -217,6 +450,13 @@ describe('profile sort param', () => {
     )
   })
 
+  it('lists what it lost as the language does', () => {
+    speakTestLanguage()
+    expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
+      wide('Could not restore property filters、sort from URL'),
+    )
+  })
+
   it('writes a non-default sort as JSON and leaves the default out', () => {
     window.history.replaceState(null, '', '/profiles')
     writeFilterQueryParams([], [], { profileSort: column('views', 'asc') })
@@ -225,6 +465,25 @@ describe('profile sort param', () => {
     expect(sortInUrl()).toBe('{"property":"plan","source":3,"dir":"desc"}')
     writeFilterQueryParams([], [], { profileSort: column('lastSeen', 'desc') })
     expect(sortInUrl()).toBeNull()
+  })
+
+  // The server refuses that sort without an event, and a list by event leads with it.
+  it('reads a sort by the event only beside an event, and leaves the default of each list out', () => {
+    const purchase = [createEntry('purchase')]
+    const lowestFirst = '{"column":"event","dir":"asc"}'
+    expect(read(lowestFirst)).toMatchObject({
+      profileSort: undefined,
+      parseWarning: 'Could not restore sort from URL',
+    })
+
+    window.history.replaceState(null, '', '/profiles')
+    writeFilterQueryParams(purchase, [], { profileSort: column('event', 'desc') })
+    expect(sortInUrl()).toBeNull()
+    writeFilterQueryParams(purchase, [], { profileSort: column('lastSeen', 'desc') })
+    expect(sortInUrl()).toBe('{"column":"lastSeen","dir":"desc"}')
+    writeFilterQueryParams(purchase, [], { profileSort: column('event', 'asc') })
+    expect(sortInUrl()).toBe(lowestFirst)
+    expect(readFilterQueryParams()).toMatchObject({ profileSort: column('event', 'asc'), parseWarning: null })
   })
 
   it.each([

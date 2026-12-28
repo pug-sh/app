@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { i18n } from '@/lib/language'
 import type { BreakdownPanelConfig } from './traffic-breakdown-panel'
 import { SCREEN_NAME_PROPERTY } from './traffic-filters'
 import { trafficPanels } from './traffic-panels'
+import { trafficStatLabel } from './traffic-queries'
 
 const propertiesOf = (config: BreakdownPanelConfig) =>
   config.tabs.flatMap(tab => (tab.source === 'eventKind' ? [] : [tab.property]))
@@ -35,8 +37,16 @@ describe('trafficPanels', () => {
     expect(propertiesOf(web.devices)).toContain('$browser')
   })
 
-  it('counts the map in each vocabulary', () => {
-    expect(web.mapFooter).toContain('pageviews')
-    expect(app.mapFooter).toContain('screen views')
+  it.each([
+    ['page_view', web],
+    ['screen_view', app],
+  ] as const)('names its counts as the stat row does on %s', (kind, panels) => {
+    const people = trafficStatLabel('users', kind).toLowerCase()
+    const views = trafficStatLabel('pageviews', kind).toLowerCase()
+    expect(i18n._(panels.destinations.footer)).toContain(views)
+    expect(i18n._(panels.mapFooter)).toContain(views)
+    for (const panel of [panels.sources, panels.locations, panels.devices]) {
+      expect(i18n._(panel.footer)).toContain(`unique ${people}`)
+    }
   })
 })
