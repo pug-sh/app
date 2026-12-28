@@ -11,7 +11,6 @@ import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import type { PeriodChange } from '../period-change'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
-import type { ChartComparison } from './common'
 import type { ChartPoint } from './types'
 
 type DetailStat = { label: string; value: string }
@@ -35,6 +34,13 @@ const changeText = ({ percent, word }: PeriodChange) => {
   return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
 }
 
+const longestChange = (withWord: boolean) => {
+  const [real, chance] = (['real', 'chance'] as const).map(word =>
+    changeText({ percent: -100, word: withWord ? word : undefined }),
+  )
+  return real.length > chance.length ? real : chance
+}
+
 export const SummaryStats = ({
   series,
   data,
@@ -47,7 +53,8 @@ export const SummaryStats = ({
   granularity,
   totals,
   ofSessions = false,
-  comparison,
+  comparedTo,
+  change,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -63,10 +70,11 @@ export const SummaryStats = ({
   lightNumbers?: boolean
   valueFormat?: ValueFormat
   granularity?: Granularity
-  // The earlier period of a chart with one line, whose figures end with the change since.
-  comparison?: ChartComparison
+  // The earlier period of a chart with one line, whose figures end with the change since. The change comes later or
+  // not at all, and has its room either way, so the chart below never moves.
+  comparedTo?: string
+  change?: PeriodChange
 }) => {
-  const change = comparison?.change
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
@@ -194,8 +202,8 @@ export const SummaryStats = ({
                 </span>
               ) : null}
             </div>
-            {/* As high as without a change while it's one line, so nothing moves when the earlier period lands. */}
-            <p className={cn('text-xs', change ? '-my-0.5 leading-4' : 'truncate leading-none')}>
+            {/* As high as the other while it's one line. */}
+            <p className={cn('text-xs', comparedTo ? '-my-0.5 leading-4' : 'truncate leading-none')}>
               {stats.map((stat, i) => (
                 <Fragment key={stat.label}>
                   {i > 0 && <span className="text-muted-foreground/30"> · </span>}
@@ -203,19 +211,21 @@ export const SummaryStats = ({
                   <span className="ml-0.5 text-muted-foreground tabular-nums">{stat.value}</span>
                 </Fragment>
               ))}
-              {change && (
-                <>
+              {comparedTo && (
+                <span className={change ? undefined : 'invisible'}>
                   <span className="text-muted-foreground/30"> · </span>
                   <span className="inline-block">
-                    <span className="text-faint">{comparison.label}</span>{' '}
+                    <span className="text-faint">{comparedTo}</span>{' '}
                     <span
-                      title={change.word && t`Judged by how much the weeks in each period differ anyway`}
+                      title={change?.word && t`Judged by how much the weeks in each period differ anyway`}
                       className="text-muted-foreground tabular-nums"
                     >
-                      {changeText(change)}
+                      {change
+                        ? changeText(change)
+                        : longestChange(granularity === Granularity.DAY && data.length >= 14)}
                     </span>
                   </span>
-                </>
+                </span>
               )}
             </p>
           </div>
