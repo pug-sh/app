@@ -11,7 +11,9 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ActiveFilter, activeFilterSchema } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { formatCount } from '@/lib/intl'
 import { propertyValueLabel } from '@/lib/property-values'
+import { FLOW_MAX_HOPS } from '@/lib/query-limits'
 import { othersLabel } from './helpers'
 
 export type UserFlowScope = {
@@ -24,6 +26,8 @@ export type UserFlowConfig = {
   nodeProperty: string
   groupBy: UserFlowQuery_GroupBy
   scope: UserFlowScope
+  // How many there are to see. The server counts the moves between them, one fewer.
+  steps: number
 }
 
 export const DEFAULT_USER_FLOW_SCOPE: UserFlowScope = { kind: '', filters: [] }
@@ -33,12 +37,30 @@ export const DEFAULT_USER_FLOW_CONFIG: UserFlowConfig = {
   nodeProperty: '',
   groupBy: UserFlowQuery_GroupBy.SESSION,
   scope: DEFAULT_USER_FLOW_SCOPE,
+  // As many as the server draws where a query names no number.
+  steps: 6,
 }
 
 export const userFlowNodeKinds = () => [
   { label: t`Event kind`, value: UserFlowQuery_NodeKind.EVENT_KIND },
   { label: t`Property`, value: UserFlowQuery_NodeKind.PROPERTY },
 ]
+
+const FEWEST_STEPS = 2
+
+export const userFlowSteps = () =>
+  Array.from({ length: FLOW_MAX_HOPS }, (_, i) => {
+    const steps = FEWEST_STEPS + i
+    return { label: formatCount(steps), value: steps }
+  })
+
+// Any other number means the usual one, so that the rest of a flow is still read.
+const stepsShape = z
+  .number()
+  .int()
+  .min(FEWEST_STEPS)
+  .max(FLOW_MAX_HOPS + 1)
+  .catch(DEFAULT_USER_FLOW_CONFIG.steps)
 
 const userFlowScopeSchema = z.object({
   kind: z.string(),
@@ -54,6 +76,7 @@ const userFlowConfigShape = z.object({
   nodeProperty: z.string(),
   groupBy: z.nativeEnum(UserFlowQuery_GroupBy),
   scope: userFlowScopeSchema,
+  steps: stepsShape,
 })
 
 // Mirrors the spec-level CEL rule `insight_query_spec.user_flow_property_required`, which pairs
@@ -90,6 +113,7 @@ type UserFlowQueryInit = {
   nodeProperty?: string
   groupBy?: UserFlowQuery_GroupBy
   scope?: { kind?: string; filters?: PropertyFilter[] }
+  maxHops?: number
 }
 
 // groupBy is pinned to SESSION at both parse boundaries rather than read from the input: GroupBy
@@ -106,13 +130,17 @@ export const parseUserFlowConfig = (query?: UserFlowQueryInit): UserFlowConfig =
     kind: query?.scope?.kind?.trim() ?? '',
     filters: (query?.scope?.filters ?? []).map(fromProtoFilter),
   },
+  steps: stepsShape.parse((query?.maxHops ?? 0) + 1),
 })
+
+const hasUsualSteps = ({ steps }: UserFlowConfig) => steps === DEFAULT_USER_FLOW_CONFIG.steps
 
 export const serializeUserFlowConfig = (config: UserFlowConfig) => ({
   nodeKind: config.nodeKind,
   nodeProperty: config.nodeProperty,
   groupBy: config.groupBy,
   scope: config.scope,
+  steps: hasUsualSteps(config) ? undefined : config.steps,
 })
 
 // Restores as much as the value legitimately carries; null means genuinely unreadable, which is
@@ -156,7 +184,8 @@ export const buildUserFlowQuery = (config: UserFlowConfig) => {
           filters: toProtoFilters(config.scope.filters),
         })
       : undefined,
-    maxHops: 0,
+    // Written out, the usual number would be another query, which no stored answer is for.
+    maxHops: hasUsualSteps(config) ? 0 : config.steps - 1,
     maxNodes: 0,
     maxLinks: 0,
   })

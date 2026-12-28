@@ -82,9 +82,11 @@ export const QUERY_LIMITS = {
   lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
 }
 
-// The one limit no field option holds: it sits in the CEL rule `insight_query_spec.funnel_max_steps` on
-// InsightQuerySpec. query-limits.test.ts runs the validator at 20 and 21, so the two can't drift apart.
+// The limits no field option holds: they sit in two CEL rules on InsightQuerySpec, `insight_query_spec.funnel_max_steps`
+// and `insight_query_spec.user_flow_max_hops_range`. query-limits.test.ts runs the validator at each of them and one past
+// it, so they can't drift apart.
 export const FUNNEL_MAX_STEPS = 20
+export const FLOW_MAX_HOPS = 10
 
 export const formatLimit = formatCount
 

@@ -200,7 +200,7 @@ it('marks the text of a user flow', async () => {
     nodeProperty: '',
     groupBy: UserFlowQuery_GroupBy.SESSION,
     scope: { kind: 'visit', filters: [] },
-    maxHops: 3,
+    steps: 4,
   }
   await open(`it=${InsightType.USER_FLOW}`, param('uf', flow))
   await answered()

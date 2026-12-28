@@ -9697,6 +9697,10 @@ msgstr "第{number}步"
 msgid "Step {step} done"
 msgstr "第{step}步已完成"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "步骤"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "仍在确认你的付款。此页面稍后会更新。"

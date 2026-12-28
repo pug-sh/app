@@ -9697,6 +9697,10 @@ msgstr "Paso {number}"
 msgid "Step {step} done"
 msgstr "Paso {step} completado"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "pasos"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "Seguimos confirmando tu pago. Esta página se actualizará en breve."

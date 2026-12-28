@@ -9697,6 +9697,10 @@ msgstr "Шаг {number}"
 msgid "Step {step} done"
 msgstr "Шаг {step} пройден"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "steps"
+msgstr "шаги"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "Платёж ещё подтверждается. Эта страница скоро обновится."

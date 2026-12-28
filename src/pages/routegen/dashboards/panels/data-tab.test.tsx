@@ -19,6 +19,8 @@ import {
   InsightType,
   RetentionJoin,
   RetentionMeasure,
+  UserFlowQuery_GroupBy,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
 import { tileOverQueryLimit } from '../upsert-dashboard'
@@ -117,6 +119,39 @@ describe('dashboard tile editor on open', () => {
     )
     fireEvent.click(screen.getByText('Bots hidden'))
     expect(spec()?.conversionWindow?.seconds).toBe(3600n)
+  })
+
+  it("shows a user flow's own number of steps, and keeps it until another is picked", () => {
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: create(InsightTileContentSchema, {
+            spec: create(InsightQuerySpecSchema, {
+              insightType: InsightType.USER_FLOW,
+              userFlow: {
+                nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+                groupBy: UserFlowQuery_GroupBy.SESSION,
+                maxHops: 4,
+              },
+            }),
+          }),
+        },
+      }),
+    )
+    const chip = () => screen.getByRole('button', { name: /^steps/ })
+    expect(chip().textContent).toBe('steps5')
+    expect(spec.patches).toEqual([])
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.userFlow?.maxHops).toBe(4)
+
+    fireEvent.click(chip())
+    const offered = screen.getAllByRole('button', { name: /^\d+$/ })
+    expect(offered.map(({ textContent }) => Number(textContent))).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    fireEvent.click(offered[9])
+    expect(chip().textContent).toBe('steps11')
+    expect(spec()?.userFlow?.maxHops).toBe(10)
   })
 
   it('writes nothing when a tile holding more rows than its type takes is only opened', () => {
