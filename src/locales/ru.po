@@ -1770,6 +1770,10 @@ msgstr "Групп фильтров на графике может быть не
 msgid "A chart can have at most {max} filters"
 msgstr "Фильтров на графике может быть не больше {max}"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "A chart you edited can't be shown right now. Your edits are kept."
+msgstr "График, который вы редактировали, сейчас нельзя показать. Ваши правки не потеряны."
+
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "Тёмному варианту нужен тёмный фон"
@@ -8521,6 +8525,10 @@ msgstr "Всё равно продолжить"
 msgid "Resumed"
 msgstr "Подписка возобновлена"
 
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "Resuming drops your edits to charts that can't be shown right now."
+msgstr "Если продолжить, пропадут ваши правки в графиках, которые сейчас нельзя показать."
+
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
@@ -9590,6 +9598,10 @@ msgid "started {ago}"
 msgstr "начаты {ago}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
+msgid "started {ago}."
+msgstr "начаты {ago}."
+
+#: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "started {ago}. Saving your edits replaces that change."
 msgstr "Вы начали вносить правки {ago}. Если их сохранить, они заменят это изменение."
 
@@ -10267,6 +10279,10 @@ msgstr "По этим числам нельзя сказать, это ли пр
 msgid "This cannot be undone."
 msgstr "Это действие нельзя отменить."
 
+#: src/pages/routegen/dashboards/tiles.tsx
+msgid "This chart can't be shown right now. It's still saved."
+msgstr "Сейчас этот график нельзя показать. Он по-прежнему сохранён."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Эта оплата относится к другой организации."
@@ -10274,6 +10290,10 @@ msgstr "Эта оплата относится к другой организа�
 #: src/pages/routegen/settings/billing/checkout.ts
 msgid "This checkout link expired"
 msgstr "Срок действия ссылки на оплату истёк"
+
+#: src/pages/routegen/dashboards/dashboard.atoms.ts
+msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
+msgstr "Сейчас нельзя создать копию этого дашборда, потому что виджет «{name}» нельзя показать."
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."

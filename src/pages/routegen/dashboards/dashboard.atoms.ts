@@ -14,8 +14,9 @@ import {
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { forgetDashboard } from '@/data/remembered'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { untitledDashboard } from './constants'
-import { dashboardVersion } from './draft-state'
+import { untitledDashboard, untitledTile } from './constants'
+import { dashboardVersion, replacesCopy } from './draft-state'
+import { isUnreadableTile } from './tile-settings'
 import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
 
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
@@ -79,7 +80,9 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
 const keepListedAtom = atom(null, (get, set, answered: Dashboard) => {
   const listed = get(dashboardListStateAtom)
   if (!listed?.dashboards || listed.projectId !== answered.projectId) return
-  const dashboards = listed.dashboards.map(copy => (copy.id === answered.id ? newerOf(answered, copy) : copy))
+  const dashboards = listed.dashboards.map(copy =>
+    copy.id === answered.id && replacesCopy(answered, copy) ? answered : copy,
+  )
   set(dashboardListStateAtom, { ...listed, dashboards })
 })
 
@@ -250,6 +253,11 @@ export const duplicateDashboardAtom = atom(null, async (get, set, id: string) =>
     // What is saved can be older than a limit.
     const unsavable = unsavableTile(source)
     if (unsavable) throw new DuplicateRefused(unsavable.error)
+    const unreadable = source.tiles.find(isUnreadableTile)
+    if (unreadable) {
+      const name = unreadable.displayName.trim() || untitledTile()
+      throw new DuplicateRefused(t`This dashboard can't be duplicated right now, because ${name} can't be shown.`)
+    }
     const name = source.displayName || untitledDashboard()
     const displayName = dashboardName(t`Copy of ${name}`)
     const tiles = source.tiles.map(tile => ({ ...tile, id: '' }))

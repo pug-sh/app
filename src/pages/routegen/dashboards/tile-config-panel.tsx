@@ -10,9 +10,10 @@ import { cn } from '@/lib/utils'
 import { untitledTile } from './constants'
 import { InlineEditableText } from './editor-shared'
 import { DataTab } from './panels/data-tab'
-import { DisplayTab } from './panels/display-tab'
+import { DisplayTab, WidthSection } from './panels/display-tab'
 import { FormatTab } from './panels/format-tab'
 import { tileOptionApplicability } from './panels/option-applicability'
+import { isUnreadableTile } from './tile-settings'
 
 export type TileConfigPanelProps = {
   tile: DashboardTile
@@ -48,6 +49,7 @@ export const TileConfigPanel = ({
 }: TileConfigPanelProps) => {
   const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
   const hasFormat = showKpiOptions || showValueFormat
+  const unreadable = isUnreadableTile(tile)
 
   // Any press in the app outside the strip and the tiles closes it. Tiles select themselves, and popups portal
   // outside #root. It waits for the press's click, as closing moves Add tile from under a finger (see useTakeBack).
@@ -106,10 +108,12 @@ export const TileConfigPanel = ({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
-            <Copy className="size-4" />
-            <Trans>Duplicate</Trans>
-          </Button>
+          {unreadable ? null : (
+            <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
+              <Copy className="size-4" />
+              <Trans>Duplicate</Trans>
+            </Button>
+          )}
           <Button size="sm" variant="ghost" className="font-normal text-negative text-sm" onClick={onDelete}>
             <Trash2 className="size-4" />
             <Trans>Delete</Trans>
@@ -119,21 +123,29 @@ export const TileConfigPanel = ({
           </Button>
         </div>
       </div>
-      <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Column label={tile.content.case === 'markdown' ? t`Text` : t`Data`}>
-          <DataTab tile={tile} onPatch={onPatch} granularity={granularity} />
-        </Column>
-        <div className="min-w-0 space-y-6">
+      {unreadable ? (
+        <div className="p-4">
           <Column label={t`Display`}>
-            <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} granularity={granularity} />
+            <WidthSection tile={tile} onWidth={onWidth} />
           </Column>
-          {hasFormat ? (
-            <Column label={t`Format`}>
-              <FormatTab tile={tile} onPatch={onPatch} />
-            </Column>
-          ) : null}
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Column label={tile.content.case === 'markdown' ? t`Text` : t`Data`}>
+            <DataTab tile={tile} onPatch={onPatch} granularity={granularity} />
+          </Column>
+          <div className="min-w-0 space-y-6">
+            <Column label={t`Display`}>
+              <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} granularity={granularity} />
+            </Column>
+            {hasFormat ? (
+              <Column label={t`Format`}>
+                <FormatTab tile={tile} onPatch={onPatch} />
+              </Column>
+            ) : null}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

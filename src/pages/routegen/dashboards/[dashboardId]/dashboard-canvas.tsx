@@ -54,6 +54,7 @@ export const DashboardCanvas = ({
     mode,
     handleDiscard,
     resumeBanner,
+    resumeDrops,
     storedDraft,
     resumeEditing,
     effectiveDashboard,
@@ -104,6 +105,7 @@ export const DashboardCanvas = ({
       {resumeBanner !== 'none' && storedDraft ? (
         <ResumeBanner
           kind={resumeBanner}
+          drops={resumeDrops}
           startedAt={storedDraft.startedAt}
           onDiscard={handleDiscard}
           onResume={resumeEditing}
