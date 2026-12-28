@@ -208,9 +208,14 @@ export const seriesName = (number: number) => t`Series ${number}`
 export const cohortName = (number: number) => t`Cohort ${number}`
 export const stepName = (number: number) => t`Step ${number}`
 
+// An event can be several steps, as with two pages of a site, and each has a number of its own.
 export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[]) => {
-  const byKind = new Map(steps.map(s => [s.eventKind, Number(s.total) || 0]))
-  return kindOrder.map((kind, i) => ({ name: kind || stepName(i + 1), count: byKind.get(kind) ?? 0 }))
+  const left = [...steps]
+  return kindOrder.map((kind, i) => {
+    const at = left.findIndex(({ eventKind }) => eventKind === kind)
+    const [step] = at < 0 ? [] : left.splice(at, 1)
+    return { name: kind || stepName(i + 1), count: Number(step?.total) || 0 }
+  })
 }
 
 export const othersLabel = () => t`(others)`
