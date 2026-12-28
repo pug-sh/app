@@ -55,7 +55,13 @@ import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
-import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
+import {
+  alignRangeStart,
+  clampGranularity,
+  clampRange,
+  granularityDisabledReason,
+  isGranularityAllowed,
+} from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
@@ -253,6 +259,8 @@ const Insights = () => {
     return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
   }
   const granularity = ownGranularity()
+  // They start on a whole hour, as a tile does on a board by hour, and on a day over a range too long for such a board.
+  const startsOn = isGranularityAllowed(Granularity.HOUR, timeRange) ? Granularity.HOUR : Granularity.DAY
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -488,14 +496,14 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? Granularity.DAY : granularity, reportingTimeZone),
+                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, timeRange, reportingTimeZone],
+    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
   )
 
   // Remote query execution.

@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { alignRangeStart, granularityDisabledReason } from '@/lib/granularity'
-import { DAY_MS } from './charts/note-ranges'
+import { shiftCalendar } from '../dashboards/compare-query'
 
 // In the menus, the hours of a week are a view of Trends. To the server they are a question of their own, WEEKDAY_HOUR,
 // which is what an address, a tile and a link keep.
@@ -50,7 +50,7 @@ export const boardRangeStart = (
   timeZone: string,
 ) => {
   const { from, to } = range
-  const dayLater = { from: new Date(from.getTime() + DAY_MS), to }
+  const dayLater = { from: shiftCalendar(from, 'day', 1, timeZone), to }
   const starts = [
     alignRangeStart(range, granularity, timeZone),
     alignRangeStart(range, Granularity.DAY, timeZone),

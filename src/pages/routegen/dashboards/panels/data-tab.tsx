@@ -30,13 +30,18 @@ import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/coo
 import { askedRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
-import { useFormulas, writtenFormulas } from '../../insights/formula-state'
+import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
 import { UserFlowControls } from '../../insights/user-flow-controls'
 import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
 import { compareBlockedReason } from '../compare-query'
-import { buildInsightSpec, getInsightEditorDefaults, specHasIncompleteNumericAggregation } from '../query'
+import {
+  askedFormulas,
+  buildInsightSpec,
+  getInsightEditorDefaults,
+  specHasIncompleteNumericAggregation,
+} from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE, isPinnedViewMode, PINNED_VIEW_MODE } from '../tile-settings'
 import { InsightFields } from './insight-fields'
 import { tileOptionApplicability } from './option-applicability'
@@ -112,7 +117,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     !weekdayHourBlockedReason({
       events: askedRows(insightType, eventFilters.entries),
       breakdowns,
-      formulas: writtenFormulas(formulas.formulas),
+      formulas: askedFormulas(insightType, eventFilters.entries, formulas.formulas),
     })
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
 

@@ -147,6 +147,25 @@ describe('the hours of a week, in the tile editor', () => {
     expect([tile.type(), tile.view(), tile.spec()?.events.length]).toEqual([TRENDS, View.LINE, 2])
   })
 
+  // The query has no formula without an event for it to read, though its row stays in the form.
+  it('stay beside a formula with no event left, and are a line with it again once there is one', async () => {
+    const tile = edit(tileOf({ ...trend(counted(TOTAL)), formulas: [{ expression: 'A * 2' }] }, View.LINE))
+    const schema = create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup' }] })
+    await act(async () => getDefaultStore().set(filterSchemaAtom, schema))
+    // A button that clears something holds an icon alone.
+    fireEvent.click(screen.getAllByRole('button', { name: '' })[0])
+    pick('view Line', 'Weekday and hour')
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect([tile.type(), tile.view()]).toEqual([WEEKDAY_HOUR, View.WEEKDAY_HOUR])
+    expect(tile.spec()).toMatchObject({ events: [], formulas: [], includeBots: true })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Event' }))
+    fireEvent.click(screen.getByRole('option', { name: /signup/ }))
+    expect([tile.type(), tile.view()]).toEqual([TRENDS, View.LINE])
+    // Which event it reads is for whoever took the first one away to say.
+    expect(tile.spec()).toMatchObject({ events: [{ event: { kind: 'signup' } }], formulas: [{ expression: '? * 2' }] })
+  })
+
   it.each([
     ['two events', trend(counted(TOTAL), counted(TOTAL, 'signup')), 'Needs one event and no breakdown'],
     ['a formula', { ...trend(counted(TOTAL)), formulas: [{ expression: 'A * 2' }] }, "Doesn't go with a formula"],

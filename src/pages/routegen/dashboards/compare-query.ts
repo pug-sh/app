@@ -65,8 +65,8 @@ const UNIT_STEPS: Record<CalendarUnit, { days: number; months: number }> = {
   year: { days: 0, months: 12 },
 }
 
-// Civil arithmetic in the reporting zone: a DST day is 23 or 25 hours, February is short.
-const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: string) => {
+/** Civil arithmetic in the reporting zone: a DST day is 23 or 25 hours, February is short. */
+export const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: string) => {
   const c = zonedCivil(d, timeZone)
   const { days, months } = UNIT_STEPS[unit]
   const cal = new Date(Date.UTC(c.year, c.month - 1, c.day))

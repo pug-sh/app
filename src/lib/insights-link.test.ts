@@ -885,13 +885,17 @@ describe('tileLinks', () => {
       })
     })
 
-    it("starts the hours of a board's own year a day later, as their tile does", () => {
-      const range = { from: new Date('2025-03-02T00:00:00Z'), to: new Date('2026-03-02T12:00:00Z') }
-      const { insights, events, people } = tileLinks(HOURS_OF_WEEK, { ...WINDOW, range, granularity: Granularity.WEEK })
+    // The clocks go back in New York on the first day of the second year, which has 25 hours.
+    it.each([
+      ['UTC', '2025-03-02T00:00:00Z', '2026-03-02T12:00:00Z', '2025-03-03T00:00:00Z'],
+      ['America/New_York', '2025-11-02T04:00:00Z', '2026-11-02T15:00:00Z', '2025-11-03T05:00:00Z'],
+    ])("starts the hours of a board's own year a day later, as their tile does, in %s", (timeZone, from, to, start) => {
+      const board = { range: { from: new Date(from), to: new Date(to) }, granularity: Granularity.WEEK, timeZone }
+      const { insights, events, people } = tileLinks(HOURS_OF_WEEK, board)
       const starts = [insights, events?.href, people?.href].map(
         href => readFilterQueryParams(searchOf(href)).timeRange?.from,
       )
-      expect(starts).toEqual(Array.from({ length: 3 }, () => new Date('2025-03-03T00:00:00Z')))
+      expect(starts).toEqual(Array.from({ length: 3 }, () => new Date(start)))
     })
 
     it('keeps the filters of a chart that names no event', () => {

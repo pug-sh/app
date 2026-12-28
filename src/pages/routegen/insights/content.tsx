@@ -710,7 +710,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderWeekdayHour = () => {
     if (!weekdayHour || !resultSpec) return renderLoadingEmptyState()
     const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
-    if (over.length === 0) return renderReason(t`No full hour in this time range yet`)
+    if (over.length === 0) return stale ? renderPending() : renderReason(t`No full hour in this time range yet`)
     if (over.every(({ value }) => value === 0)) return renderNoEvents()
     return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }

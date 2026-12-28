@@ -10,11 +10,14 @@ import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { tileLinks } from '@/lib/insights-link'
+import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
 import { EIGHT_WEEKS, type WeekdayHourAnswer, weekOf } from '@/test/weekday-hour-answers'
 
@@ -218,6 +221,21 @@ describe('Weekday and hour', () => {
     await show()
     await select('insight Funnel', 'Trends')
     await waitFor(() => expect(lastSpec()?.insightType).toBe(WEEKDAY_HOUR))
+  })
+
+  // Half a day more at the start would change the numbers.
+  it('starts where its tile does on a board by hour, whose link it opens from', async () => {
+    const at = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2026, 0, day, hour, minute))
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: WEEKDAY_HOUR,
+      events: [{ event: { kind: 'page_view' } }],
+    })
+    const board = { range: { from: at(6, 12, 30), to: at(7, 12, 30) }, granularity: Granularity.HOUR, timeZone: 'UTC' }
+    window.history.replaceState(null, '', tileLinks(spec, board).insights)
+    await show()
+    await waitFor(() => expect(requests()).toHaveLength(1))
+    const [{ timeRange, granularity }] = requests()
+    expect([tsToDate(timeRange?.from), granularity]).toEqual([at(6, 12), Granularity.DAY])
   })
 
   it('says how long a range it takes, and asks nothing past it', async () => {

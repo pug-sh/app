@@ -16,10 +16,12 @@ import {
   TopKQuery_Dimension,
   type UserFlowResult,
   UserFlowResultSchema,
+  WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { inZone } from '@/test/timezone'
+import { weekOf } from '@/test/weekday-hour-answers'
 import type { ChartPoint } from './charts/types'
 import type { ViewMode } from './constants'
 import { InsightsContent } from './content'
@@ -586,6 +588,25 @@ describe('InsightsContent completed but empty', () => {
 
     // Another answer is on its way, and may hold some.
     rerender(<InsightsContent {...ranking} stale />)
+    expect(container.textContent).toBe('Loading')
+  })
+
+  it('says that no hour is over about the range that was asked, and not about the next one', () => {
+    const hours = {
+      ...base,
+      isTrends: false,
+      isWeekdayHour: true,
+      resultCase: 'weekdayHour',
+      chartData: [],
+      weekdayHour: create(
+        WeekdayHourResultSchema,
+        weekOf(() => undefined),
+      ),
+      resultSpec: create(InsightQuerySpecSchema, { insightType: InsightType.WEEKDAY_HOUR }),
+    }
+    const { container, rerender } = render(<InsightsContent {...hours} />)
+    expect(container.textContent).toBe('No full hour in this time range yet')
+    rerender(<InsightsContent {...hours} stale />)
     expect(container.textContent).toBe('Loading')
   })
 

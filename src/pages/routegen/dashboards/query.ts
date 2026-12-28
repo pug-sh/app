@@ -183,6 +183,13 @@ type InsightSpecInput = {
   savedGroups: FilterGroups | undefined
 }
 
+/** The formulas a query has: those written for a trend, and none while it has no event for them to read. */
+export const askedFormulas = (
+  insightType: InsightType,
+  entries: EventFilterEntry[],
+  formulas: readonly WrittenFormula[],
+) => (insightType === InsightType.TRENDS && askedRows(insightType, entries).length > 0 ? writtenFormulas(formulas) : [])
+
 export const buildInsightSpec = (input: InsightSpecInput) => {
   const spec = buildSpecBody(input)
   spec.includeBots = input.includeBots || specReadsBotOnlyData(spec)
@@ -271,7 +278,7 @@ const buildSpecBody = ({
     return create(InsightQuerySpecSchema, { ...sessionQuery(rows[0]), ...splits, ...filters })
   }
 
-  const written = insightType === InsightType.TRENDS && rows.length > 0 ? writtenFormulas(formulas) : []
+  const written = askedFormulas(insightType, entries, formulas)
   return create(InsightQuerySpecSchema, {
     insightType,
     formulas: written,

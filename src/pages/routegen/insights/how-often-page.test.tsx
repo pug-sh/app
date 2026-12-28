@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -183,20 +183,18 @@ describe('How often', () => {
     for (const name of ['Download CSV', 'Share']) expect(button(name), name).toBeNull()
   })
 
-  // The number of buckets is no concern of a chart without any, but each size of them has a longest range.
-  it('counts whole days from the first one picked, over as long as a chart can be', async () => {
-    await open({}, new Date(jan(6).getTime() + 5 * 3_600_000))
+  // The number of buckets is no concern of a chart without any, but each size of them has a longest range. January 9,
+  // 2024, was no Sunday, when a week of ours starts.
+  it.each([
+    ['an hour', '2026-01-06T05:30Z', '2026-01-06T05:00Z', Granularity.DAY],
+    ['a day in more than two weeks', '2025-12-20T05:30Z', '2025-12-20T00:00Z', Granularity.DAY],
+    ['the day that was picked in more than a year', '2024-01-09T00:00Z', '2024-01-09T00:00Z', Granularity.WEEK],
+  ])('starts on %s', async (_, from, start, granularity) => {
+    await open({}, new Date(from))
     await waitFor(() => expect(requests()).toHaveLength(1))
-    expect(requests()[0].granularity).toBe(Granularity.DAY)
-    expect(tsToDate(requests()[0].timeRange?.from)).toEqual(jan(6))
-    cleanup()
-
-    // January 7, 2024, was a Sunday, when a week of ours starts. The 9th was not.
-    const from = new Date(Date.UTC(2024, 0, 9))
-    await open({}, from)
-    await waitFor(() => expect(requests()).toHaveLength(2))
-    expect(validator.validate(QueryRequestSchema, requests()[1]).kind).toBe('valid')
-    expect(tsToDate(requests()[1].timeRange?.from)).toEqual(from)
+    const [request] = requests()
+    expect([tsToDate(request.timeRange?.from), request.granularity]).toEqual([new Date(start), granularity])
+    expect(validator.validate(QueryRequestSchema, request).kind).toBe('valid')
   })
 
   it('has its bars in a file, whose ranges are numbers', async () => {
