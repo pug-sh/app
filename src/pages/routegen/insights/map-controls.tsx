@@ -9,8 +9,8 @@ import type { MapState } from './map'
 import { InsightPropertyChip } from './property-chip'
 
 // The chip row configuring a map insight: just the measure, plus its property for numeric measures.
-// There is no dimension chip — a map is always by country, which is what separates it from a top-k
-// over $country — and no limit chip, since every country is returned.
+// There is no dimension chip, since a map is always by country, which is what separates it from a top-k over $country.
+// There is no limit chip either, since every country is returned.
 export const MapControls = ({
   map,
   onChange,

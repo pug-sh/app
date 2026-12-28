@@ -24,8 +24,8 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
 
-// The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms → api/rpc → transport, and
-// that throws at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
+// The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms, then api/rpc, then transport, and that throws
+// at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}) }
