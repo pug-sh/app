@@ -212,20 +212,26 @@ export const SummaryStats = ({
                 </Fragment>
               ))}
               {comparedTo && (
-                <span className={change ? undefined : 'invisible'}>
-                  <span className="text-muted-foreground/30"> · </span>
-                  <span className="inline-block">
-                    <span className="text-faint">{comparedTo}</span>{' '}
-                    <span
-                      title={change?.word && t`Judged by how much the weeks in each period differ anyway`}
-                      className="text-muted-foreground tabular-nums"
-                    >
-                      {change
-                        ? changeText(change)
-                        : longestChange(granularity === Granularity.DAY && data.length >= 14)}
+                <>
+                  <span className={cn('text-muted-foreground/30', !change && 'invisible')}> · </span>
+                  {/* The change on top of the longest it can be, so the line breaks at the same place with and without it. */}
+                  <span className="inline-grid tabular-nums *:[grid-area:1/1]">
+                    <span className="invisible">
+                      {comparedTo} {longestChange(granularity === Granularity.DAY && data.length >= 14)}
                     </span>
+                    {change && (
+                      <span>
+                        <span className="text-faint">{comparedTo}</span>{' '}
+                        <span
+                          title={change.word && t`Judged by how much the weeks in each period differ anyway`}
+                          className="text-muted-foreground"
+                        >
+                          {changeText(change)}
+                        </span>
+                      </span>
+                    )}
                   </span>
-                </span>
+                </>
               )}
             </p>
           </div>

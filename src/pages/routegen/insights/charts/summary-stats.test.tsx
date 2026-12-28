@@ -207,8 +207,10 @@ describe('beside an earlier period', () => {
       />,
     )
     const line = [...container.querySelectorAll('p')].at(-1)
-    const room = line?.querySelector('.invisible')?.textContent
-    return { text: line?.textContent, room, height: line?.className }
+    const room = line?.querySelector('.inline-grid > .invisible')?.textContent
+    const seen = line?.cloneNode(true) as HTMLElement
+    for (const hidden of seen.querySelectorAll('.invisible')) hidden.remove()
+    return { text: seen.textContent, room, height: line?.className }
   }
 
   it('ends with the change, and with what it is worth where that can be said', () => {
@@ -228,15 +230,17 @@ describe('beside an earlier period', () => {
     expect(screen.getByText('avg').closest('.truncate')).toBeNull()
   })
 
-  it('has room for it before it is known, so nothing moves', () => {
+  // The line has to break at the same place with and without it, whatever the width.
+  it('has the same room before and after it is known, so nothing moves', () => {
     const [before, after] = [undefined, { percent: -30.4, word: 'real' as const }].map(change => compared(change, 15))
-    expect([before.room, after.room]).toEqual([' · vs prior 4w −100%, could be chance', undefined])
+    expect([before.text, after.text]).toEqual(['avg2 · peak3', 'avg2 · peak3 · vs prior 4w −30%, likely real'])
+    expect([before.room, after.room]).toEqual(Array(2).fill('vs prior 4w −100%, could be chance'))
     expect(before.height).toBe(after.height)
   })
 
   it('has room for a word only where one can come', () => {
-    expect(compared(undefined, 13).room).toBe(' · vs prior 4w −100%')
-    expect(compared(undefined, 15, Granularity.WEEK).room).toBe(' · vs prior 4w −100%')
+    expect(compared(undefined, 13).room).toBe('vs prior 4w −100%')
+    expect(compared(undefined, 15, Granularity.WEEK).room).toBe('vs prior 4w −100%')
   })
 
   it('has room for the longer word, which is the other one in Chinese', () => {
