@@ -101,7 +101,8 @@ it('restores the comparison from a link and displays an empty current window aga
   open(true)
   expect(await screen.findByText(caption)).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
-  expect(document.body.textContent).toContain('vs prior day −100%')
+  // The page also holds the longest change, out of sight, which reads the same here.
+  expect(screen.getByText('vs prior day').parentElement?.textContent).toBe('vs prior day −100%')
 })
 
 it('has room for the change since the previous period, then says it and whether it could be chance', async () => {

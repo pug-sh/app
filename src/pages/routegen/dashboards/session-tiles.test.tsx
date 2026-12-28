@@ -152,7 +152,9 @@ describe('a tile of sessions', () => {
 
   it('draws the period before under the same days, whichever of them nobody came', async () => {
     const { container } = show(ofSessions(BOUNCE_RATE), LINE, { compare: ComparePeriod.PRIOR })
-    await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).toBeTruthy())
+    const dashed = () => container.querySelector('path[stroke-dasharray]')?.getAttribute('d')
+    // The first of those days had nobody, so the line starts to the right of the edge.
+    await waitFor(() => expect(Number(dashed()?.match(/^M([\d.]+),/)?.[1])).toBeGreaterThan(0))
     expect(screen.getByText('Dashed line is the previous period')).toBeTruthy()
   })
 
