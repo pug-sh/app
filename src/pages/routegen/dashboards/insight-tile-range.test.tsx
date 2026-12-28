@@ -15,7 +15,12 @@ import {
 import type { ChartComparison } from '../insights/charts'
 import type { ChartPoint } from '../insights/charts/types'
 
-type Handed = { chartData: ChartPoint[]; comparison?: ChartComparison; comparisonEmpty?: boolean }
+type Handed = {
+  chartData: ChartPoint[]
+  comparison?: ChartComparison
+  comparisonLabel?: string
+  comparisonEmpty?: boolean
+}
 
 const { handed } = vi.hoisted(() => ({ handed: [] as Handed[] }))
 
@@ -164,6 +169,12 @@ it('draws no prior line across two granularities', () => {
   })
   expect(props?.chartData).toHaveLength(4)
   expect(props?.comparison).toBeUndefined()
+})
+
+it('names the prior window before it lands, where a comparison is drawn', () => {
+  const compare = { pending: true, label: 'vs prior 4h' } as const
+  expect(draw({ comparePrior: true, compare })?.comparisonLabel).toBe('vs prior 4h')
+  expect(draw({ compare })?.comparisonLabel).toBeUndefined()
 })
 
 // A chart that can't draw the comparison (an offset shorter than its bucket) must not call it empty.

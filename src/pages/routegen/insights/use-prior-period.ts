@@ -46,11 +46,11 @@ export const usePriorPeriod = (
   return useMemo(() => {
     if (!request || !compareWindow) return {}
     const label = formatComparePeriodLabel(compareWindow)
-    if (error) return { failed: { label, retry } }
-    if (dataKey !== key || data?.result.case !== 'trends') return { loading }
+    if (error) return { label, failed: { label, retry } }
+    if (dataKey !== key || data?.result.case !== 'trends') return { label, loading }
     const { series } = data.result.value
-    if (series.every(entry => entry.points.length === 0)) return { empty: true }
+    if (series.every(entry => entry.points.length === 0)) return { label, empty: true }
     const { granularity, fillRange, coveredRange } = data
-    return { trends: { series, label, granularity, fillRange, coveredRange } }
+    return { label, trends: { series, label, granularity, fillRange, coveredRange } }
   }, [request, compareWindow, error, data, dataKey, key, loading, retry])
 }

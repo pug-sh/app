@@ -150,6 +150,7 @@ export const InsightsContent = memo(function InsightsContent({
   showPieLabels = true,
   valueFormat,
   comparison,
+  comparisonLabel,
   comparisonEmpty = false,
   comparisonFailed,
   onComparisonCaption,
@@ -234,6 +235,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
+  // What the earlier window is called. Known before it answers, so the change has its room from the start.
+  comparisonLabel?: string
   // The earlier window answered and held no data. There is no line to draw, and the caption says why.
   comparisonEmpty?: boolean
   // The earlier window failed to load: there is no line, and Retry asks for it again.
@@ -734,7 +737,8 @@ export const InsightsContent = memo(function InsightsContent({
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
         granularity={granularity}
-        comparison={drawableComparison}
+        comparedTo={drawsLines ? comparisonLabel : undefined}
+        change={drawableComparison?.change}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

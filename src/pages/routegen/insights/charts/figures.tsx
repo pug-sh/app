@@ -5,8 +5,8 @@ export type ChartFigures = {
   headline: string
   unit?: string
   stats: { label: string; value: string }[]
-  // Since the earlier period, and what it is worth.
-  change?: { label: string; value: string; hint?: string }
+  // Since the earlier period, and what it is worth. A pending one only takes its room, so the chart below never moves.
+  change?: { label: string; value: string; hint?: string; pending: boolean }
 }
 
 // The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already.
@@ -47,7 +47,7 @@ export const Figures = ({
         <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>{unit}</span>
       ) : null}
     </div>
-    {/* As high as without a change while it's one line, so nothing moves when the earlier period lands. */}
+    {/* As high as the other while it's one line. */}
     <p className={cn('text-xs', change ? '-my-0.5 leading-4' : 'truncate leading-none')}>
       {stats.map((stat, i) => (
         <Fragment key={stat.label}>
@@ -57,7 +57,7 @@ export const Figures = ({
         </Fragment>
       ))}
       {change ? (
-        <>
+        <span className={change.pending ? 'invisible' : undefined}>
           <span className="text-muted-foreground/30"> · </span>
           <span className="inline-block">
             <span className="text-faint">{change.label}</span>{' '}
@@ -65,7 +65,7 @@ export const Figures = ({
               {change.value}
             </span>
           </span>
-        </>
+        </span>
       ) : null}
     </p>
   </div>
