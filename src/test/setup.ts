@@ -51,6 +51,14 @@ if (typeof Animation !== 'undefined') {
           starting = false
         },
       })
+      // happy-dom calls a handler without its `this`, which Motion's onfinish reads.
+      let onfinish = this.onfinish
+      Object.defineProperty(this, 'onfinish', {
+        get: () => onfinish,
+        set: (handler: Animation['onfinish']) => {
+          onfinish = handler && handler.bind(this)
+        },
+      })
     }
   }
   globalThis.Animation = StartableAnimation
