@@ -54,9 +54,9 @@ export const SERIES_COLLAPSE = {
 // Session specs carry no event rows, so their series collapse by metric instead, named as the
 // AggregationType that behaves alike, which is what SERIES_COLLAPSE and the summary ladder read.
 // Session counts add across buckets (a session lands in exactly one, keyed on its start: the same
-// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. Bucket-weighted
-// averaging is the only reading a series affords; the exact window figure is the separate scalar
-// query the traffic stat tiles show. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
+// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. The average of its
+// buckets is the only reading a series' points afford, and isn't the range's own, which rangeTotal
+// has where the server sent one. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
   // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
@@ -76,6 +76,13 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
+
+/**
+ * A series' number for the whole range, where the server sends one: an average, for one, can't be made from its
+ * buckets'. The generated client is older than the field, and a server without it leaves it out.
+ */
+export const rangeTotal = (series: TrendSeries & { total?: number }) =>
+  Object.hasOwn(series, 'total') ? series.total : undefined
 
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 

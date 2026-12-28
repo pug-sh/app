@@ -1,6 +1,10 @@
 import { atom, type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
-import { AggregationType, type RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  type RetentionMeasure,
+  type SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 
 declare const entryIdBrand: unique symbol
@@ -16,6 +20,8 @@ export type EventFilterEntry = {
   readonly hidden?: boolean
   // How Retention adds this event up. Without it, Retention says who came back to it.
   readonly retentionMeasure?: RetentionMeasure
+  // What a chart of sessions says of those with this event. Without it, how many there were.
+  readonly sessionMetric?: SessionMetric
 }
 
 const requiresAggregationProperty = (aggregation: AggregationType) =>
@@ -35,6 +41,7 @@ export const createEntry = (
     aggregationProperty?: string
     hidden?: boolean
     retentionMeasure?: RetentionMeasure
+    sessionMetric?: SessionMetric
   },
 ): EventFilterEntry => ({
   id: newEntryId(),
@@ -44,6 +51,7 @@ export const createEntry = (
   ...(opts?.aggregationProperty !== undefined && { aggregationProperty: opts.aggregationProperty }),
   ...(opts?.hidden && { hidden: true }),
   ...(opts?.retentionMeasure && { retentionMeasure: opts.retentionMeasure }),
+  ...(opts?.sessionMetric && { sessionMetric: opts.sessionMetric }),
 })
 
 export const serializeEntry = (e: EventFilterEntry) => ({
@@ -53,6 +61,7 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   ...(e.aggregationProperty !== undefined && { aggregationProperty: e.aggregationProperty }),
   ...(e.hidden && { hidden: true }),
   ...(e.retentionMeasure && { retentionMeasure: e.retentionMeasure }),
+  ...(e.sessionMetric && { sessionMetric: e.sessionMetric }),
 })
 
 export type EventFiltersController = {

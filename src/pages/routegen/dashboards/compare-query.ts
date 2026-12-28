@@ -176,8 +176,8 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 }
 
 // A chart lays one dashed series over its one live series, bucket for bucket, so both windows must be gridded whole: a
-// count or sum is, an average starts at its first bucket with data. A KPI compares one figure, whatever makes it up.
-// With formulas, the one series is a formula over hidden events.
+// count or sum is, and so is anything said of sessions. An average of events starts at its first bucket with data. A KPI
+// compares one figure, whatever makes it up. With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
   const drawn = drawnViewMode(spec?.insightType, viewMode)
   if (drawn === DashboardTileViewMode.KPI) return null
@@ -189,7 +189,7 @@ export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: Insi
   } else if (!spec || spec.events.length > 1 || spec.breakdowns.length > 0) {
     return t`Needs one event and no breakdown`
   }
-  if (!emptyReadsAsZero(spec)) return t`Needs a count or a sum`
+  if (!spec.session && !emptyReadsAsZero(spec)) return t`Needs a count or a sum`
   return null
 }
 

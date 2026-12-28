@@ -146,6 +146,13 @@ export type ValueFormat = {
   wholeSeconds?: boolean
 }
 
+// As a clock shows it, and the Overview: with only whole minutes from an hour on, and whole hours from a day on.
+const clockSeconds = (value: number) => {
+  const seconds = Math.round(value)
+  if (seconds >= 86_400) return seconds - (seconds % 3600)
+  return seconds >= 3600 ? seconds - (seconds % 60) : seconds
+}
+
 // An unset decimals reads 0 off the message, so presence decides Auto.
 export const tileDecimals = (viz: VisualizationOptions | undefined) =>
   viz && isFieldSet(viz, VisualizationOptionsSchema.field.decimals) ? viz.decimals : undefined
@@ -182,8 +189,10 @@ const printFixed = (value: number, room: Room, kind: VisualizationOptions_YAxisF
     return numberFormat({ notation: 'compact', ...digits }).format(value)
   }
   if (kind === VisualizationOptions_YAxisFormat.NUMBER) return numberFormat(digits).format(value)
-  const scale = kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ? 100 : 1
-  return numberFormat({ style: 'percent', ...digits }).format(value / scale)
+  // Rounded before it is divided, as formatPercent does it, or 12.35 would print 12.4% here and 12.3% there.
+  const share =
+    kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ? Number(value.toFixed(decimals)) / 100 : value
+  return numberFormat({ style: 'percent', ...digits }).format(share)
 }
 
 const affix = (format: ValueFormat | undefined, text: string) => `${format?.prefix ?? ''}${text}${format?.suffix ?? ''}`
@@ -192,7 +201,7 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   if (!Number.isFinite(value)) return '–'
   const kind = format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
   const decimals = format?.decimals
-  const shown = format?.wholeSeconds ? Math.round(value) : value
+  const shown = format?.wholeSeconds ? clockSeconds(value) : value
   let text =
     decimals !== undefined && takesDecimals(kind)
       ? printFixed(shown, room, kind, decimals)

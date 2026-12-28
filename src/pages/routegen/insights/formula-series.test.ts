@@ -7,13 +7,24 @@ import {
   DataPointSchema,
   Granularity,
   InsightQuerySpecSchema,
+  InsightType,
+  SessionMetric,
   type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { parseFormula } from './formula'
-import { drawnSpec, drawTrends, formulaFigure, type TrendsDraw, useTrendsDraw, withoutFormulas } from './formula-series'
+import {
+  drawnSpec,
+  drawTrendComparison,
+  drawTrends,
+  formulaFigure,
+  type TrendsDraw,
+  useTrendsDraw,
+  withoutFormulas,
+} from './formula-series'
 import type { WrittenFormula } from './formula-state'
+import { emptyReadsAsZero } from './helpers'
 
 const KINDS = ['visit', 'signup']
 const day = (n: number) => new Date(Date.UTC(2026, 11, 1 + n))
@@ -394,4 +405,73 @@ it('ends a day at midnight in the reporting zone', () => {
   )
   vi.useRealTimers()
   expect(values(drawing, 0)).toEqual([10, 10, Number.NaN])
+})
+
+describe('a chart of sessions', () => {
+  const { SESSIONS, AVG_DURATION, BOUNCE_RATE } = SessionMetric
+  const covered = { from: day(0), to: new Date(day(5).getTime() - 1) }
+  const some = [undefined, 40, undefined, 0, undefined]
+  const { NaN: none } = Number
+
+  // Drawn as a page or a tile does it.
+  const drawing = (metric: SessionMetric, lines: TrendSeries[], rolling?: number) => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      session: { metric, scope: { kind: 'visit' } },
+    })
+    const by = renderHook(() => useTrendsDraw(spec, spec)).result.current
+    const filled = emptyReadsAsZero(spec) ? covered : undefined
+    const analysis = { rolling, runningTotal: false }
+    return { by, ...drawTrends(lines, by, Granularity.DAY, 'UTC', filled, analysis, covered) }
+  }
+  const inAll = (points: { values: number[] }[]) => points.map(point => point.values[0])
+
+  it('has no rate for a day that nobody came, over the whole range', () => {
+    const { points, chartData, tableData } = drawing(BOUNCE_RATE, [series(0, some)])
+    for (const drawn of [points, chartData, tableData]) expect(inAll(drawn)).toEqual([none, 40, none, 0, none])
+    expect(chartData.map(point => point.date)).toEqual([0, 1, 2, 3, 4].map(day))
+  })
+
+  it('counts none on such a day', () => {
+    expect(inAll(drawing(SESSIONS, [series(0, some)]).chartData)).toEqual([0, 40, 0, 0, 0])
+  })
+
+  it('leaves such a day out of the average of several', () => {
+    expect(inAll(drawing(BOUNCE_RATE, [series(0, some)], 2).chartData)).toEqual([none, 40, 40, 0, 0])
+  })
+
+  it('is named by what it measures, and a split by its value', () => {
+    const anyEvent = create(TrendSeriesSchema, { eventKind: '$session', points: series(0, [1]).points })
+    expect(drawing(BOUNCE_RATE, [series(0, [1])]).names).toEqual(['Bounce rate'])
+    expect(drawing(SESSIONS, [anyEvent]).names).toEqual(['Sessions'])
+    const split = ['iOS', '$others'].map($os => series(0, [1], { $os }))
+    expect(drawing(AVG_DURATION, split).names).toEqual(['iOS', '(others)'])
+  })
+
+  it("has the server's own number for the whole range, a 0 included, or none", () => {
+    const sent = (total: number) => Object.assign(series(0, [40, 10]), { total })
+    expect(drawing(BOUNCE_RATE, [sent(13), sent(0), series(0, [40, 10])]).totals).toEqual([13, 0, undefined])
+  })
+
+  it('has something to draw once anybody came, at a rate of 0 too', () => {
+    expect(drawing(BOUNCE_RATE, [series(0, [0, undefined, 0])]).recorded).toBe(true)
+    expect(drawing(BOUNCE_RATE, []).recorded).toBe(false)
+    expect(drawing(SESSIONS, [series(0, [0, 0])]).recorded).toBe(false)
+  })
+
+  // The period before starts and ends with days that nobody came. Drawn from its first session on, it would be
+  // stretched, and each day of it stand under another.
+  it('is compared day by day, whichever of them nobody came', () => {
+    const { by, chartData } = drawing(BOUNCE_RATE, [series(0, [50, 40, 30, 20, 10])])
+    const prior = { series: [series(0, some)], label: 'before', granularity: Granularity.DAY, coveredRange: covered }
+    const comparison = drawTrendComparison(prior, {
+      draw: by,
+      granularity: Granularity.DAY,
+      timeZone: 'UTC',
+      bucketCount: chartData.length,
+      colors: [getIndexedColor(0)],
+      analysis: { runningTotal: false },
+    })
+    expect(comparison?.values).toEqual([none, 40, none, 0, none])
+  })
 })

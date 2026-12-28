@@ -9,6 +9,7 @@ import {
   InsightType,
   RetentionJoin,
   RetentionMeasure,
+  SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PropertyPickerList } from '@/components/event-filters'
 import { OptionChip } from '@/components/option-chip'
@@ -18,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { ADDED_UP, aggregations, NUMERIC_AGGREGATIONS, retentionMeasures } from './constants'
 import { measuredAs, rowMeasure } from './event-rows'
 import { formMeasure, type RetentionOptions } from './retention-options'
+import { sessionMeasures } from './sessions'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
@@ -44,6 +46,27 @@ const RowAggregationPicker = memo(
         options={aggregations()}
         value={value}
         onChange={v => setAggregation(entryId, v)}
+      />
+    )
+  },
+)
+
+const SessionMeasurePicker = memo(
+  ({ entryId, filtersAtom }: { entryId: EntryId; filtersAtom: PrimitiveAtom<EventFilterEntry[]> }) => {
+    const setEntries = useSetAtom(filtersAtom)
+    const measureAtom = useMemo(
+      () => selectAtom(filtersAtom, entries => entries.find(e => e.id === entryId)?.sessionMetric),
+      [filtersAtom, entryId],
+    )
+    return (
+      <OptionChip
+        label={t`measure`}
+        icon={Ruler}
+        options={sessionMeasures()}
+        value={useAtomValue(measureAtom) ?? SessionMetric.SESSIONS}
+        onChange={sessionMetric =>
+          setEntries(entries => entries.map(e => (e.id === entryId ? { ...e, sessionMetric } : e)))
+        }
       />
     )
   },
@@ -205,6 +228,7 @@ export const InsightsRowAggregationControls = ({
   // The first event of a retention says when somebody starts, and the last what they did after. One alone says both.
   const isFirst = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows[0]?.id === id), [filtersAtom, id]))
   const isLast = useAtomValue(useMemo(() => selectAtom(filtersAtom, rows => rows.at(-1)?.id === id), [filtersAtom, id]))
+  if (insightType === InsightType.SESSION_STATS) return <SessionMeasurePicker entryId={id} filtersAtom={filtersAtom} />
   if (isRetention && !isLast) return <RetentionStartPicker optionsAtom={optionsAtom} />
   return (
     <>

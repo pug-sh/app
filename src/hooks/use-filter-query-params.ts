@@ -30,6 +30,7 @@ import {
   type RetentionOptions,
   serializeRetentionOptions,
 } from '@/pages/routegen/insights/retention-options'
+import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { normalizeTopKState, type TopKState } from '@/pages/routegen/insights/top-k'
 import {
   DEFAULT_USER_FLOW_CONFIG,
@@ -41,6 +42,7 @@ import { type ProfileSort, parseProfileSortParam, profileSortParamValue } from '
 
 const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
+  InsightType.SESSION_STATS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
   InsightType.USER_FLOW,
@@ -169,7 +171,12 @@ const parseRetentionMeasure = (value: unknown) => {
   return ADDED_UP.has(measure) ? (measure as RetentionMeasure) : undefined
 }
 
-// Profiles can ask about any event, and so can a retention.
+const parseSessionMetric = (value: object) => {
+  const { sessionMetric } = value as Record<string, unknown>
+  return isSessionMeasure(sessionMetric) ? sessionMetric : undefined
+}
+
+// Profiles can ask about any event, and so can a retention and a chart of sessions.
 const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -188,6 +195,7 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
     ...(aggregationProperty ? { aggregationProperty } : {}),
     hidden: v.hidden === true,
     retentionMeasure: parseRetentionMeasure(value),
+    sessionMetric: parseSessionMetric(value),
   })
 }
 
@@ -308,10 +316,12 @@ export const readFilterQueryParams = (search = window.location.search, { anyEven
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
   const isRetention = insightType === InsightType.RETENTION
-  // A retention that adds up can keep a place for an event that has yet to be picked.
-  const keepsPlaces = anyEvent || (isRetention && rawEvents.some(parseRetentionMeasure))
+  const isSessions = insightType === InsightType.SESSION_STATS
+  // A retention that adds up can keep a place for an event that has yet to be picked. A chart of sessions keeps its
+  // measure in the row.
+  const keepsPlaces = anyEvent || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
   const parsedEvents = rawEvents.map(event => {
-    const entry = parseEventFilterEntry(event, anyEvent || isRetention)
+    const entry = parseEventFilterEntry(event, anyEvent || isRetention || isSessions)
     return keepsPlaces || isChosen(entry) ? entry : null
   })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
@@ -465,7 +475,7 @@ export const filterQuerySearch = (
   }
 
   const formulas = writtenFormulas(opts.formulas ?? [])
-  // Without a formula no event is hidden, and only Retention adds one up its own way.
+  // Without a formula no event is hidden, and each of the two measures is one kind of chart's own.
   setJSONParam(
     EVENT_FILTERS_PARAM,
     eventFilters.map(entry =>
@@ -473,6 +483,7 @@ export const filterQuerySearch = (
         ...entry,
         hidden: formulas.length > 0 && entry.hidden,
         retentionMeasure: opts.insightType === InsightType.RETENTION ? entry.retentionMeasure : undefined,
+        sessionMetric: opts.insightType === InsightType.SESSION_STATS ? entry.sessionMetric : undefined,
       }),
     ),
   )

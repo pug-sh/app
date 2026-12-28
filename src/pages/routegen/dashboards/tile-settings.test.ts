@@ -181,9 +181,10 @@ describe('tileDrawsNotes', () => {
 
 describe('the view a tile is drawn in', () => {
   // A new type fails this until it has a view of its own, or draws a number.
-  it('is a number for a trend alone', () => {
+  it('is a number for a trend alone, of events or of sessions', () => {
     const { KPI } = DashboardTileViewMode
-    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([InsightType.TRENDS])
+    const { TRENDS, SESSION_STATS } = InsightType
+    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([TRENDS, SESSION_STATS])
     expect(drawnViewMode(undefined, KPI)).toBe(KPI)
   })
 })

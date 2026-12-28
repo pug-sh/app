@@ -38,6 +38,14 @@ describe('PieChart', () => {
     expect(slices.map(slice => slice.value)).toEqual([30, 0.25])
   })
 
+  it('leaves a day without a value out of an average', () => {
+    const days = [40, Number.NaN, 10].map((value, day) => ({
+      date: new Date(Date.UTC(2026, 6, day + 1)),
+      values: [value],
+    }))
+    expect(buildPieSlices(days, ['iOS'], COLORS, [AggregationType.AVG]).map(slice => slice.value)).toEqual([25])
+  })
+
   it('renders positive series as accessible slices and omits empty ones', () => {
     render(
       <PieChart

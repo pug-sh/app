@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { speak } from '@/test/speak'
@@ -117,4 +117,62 @@ it('gives a name beside a longer value a wider track', () => {
   expect(named(49_712)).toEqual(['49,7\u00a0тыс.\u00a0$', '9.5rem'])
   speak('zh')
   expect(named(123_456)).toEqual(['US$12.3万', '8.5rem'])
+})
+
+describe('of sessions', () => {
+  const RATE = { kind: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED, decimals: 1 }
+  const DAYS = [[40], [Number.NaN], [10]]
+  const averages = (totals?: (number | undefined)[], names = ['Bounce rate'], days = DAYS) => {
+    render(
+      <SummaryStats
+        ofSessions
+        series={names}
+        data={days.map((values, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values }))}
+        seriesColors={[]}
+        aggregations={names.map(() => AggregationType.AVG)}
+        totals={totals}
+        valueFormat={RATE}
+        showSeriesNames={names.length > 1}
+      />,
+    )
+  }
+  const beside = (text: string) => screen.getByText(text).nextElementSibling?.textContent
+
+  it("heads an average with the range's own number, between its lowest and highest day", () => {
+    averages([13])
+    expect(screen.getByText('13.0%')).toBeTruthy()
+    expect([beside('lowest'), beside('highest')]).toEqual(['10.0%', '40.0%'])
+    expect(screen.queryByText('avg')).toBeNull()
+  })
+
+  it('says so where it can only average the days', () => {
+    averages()
+    expect(beside('25.0%')).toBe('avg')
+  })
+
+  it('says it of each split that has no number of its own', () => {
+    averages(
+      [13, undefined],
+      ['iOS', 'Android'],
+      [
+        [40, 20],
+        [10, 30],
+      ],
+    )
+    expect([beside('13.0%'), beside('25.0%')]).toEqual(['iOS', 'avg'])
+  })
+
+  it('leaves a count of them with the figures of any count', () => {
+    render(
+      <SummaryStats
+        ofSessions
+        series={['Sessions']}
+        data={[3, 5].map((value, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values: [value] }))}
+        seriesColors={[]}
+        aggregations={[AggregationType.TOTAL]}
+      />,
+    )
+    expect([beside('avg'), beside('peak')]).toEqual(['4', '5'])
+    expect(screen.getByText('8').nextElementSibling).toBeNull()
+  })
 })
