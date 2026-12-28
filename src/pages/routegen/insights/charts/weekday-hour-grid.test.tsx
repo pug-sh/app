@@ -164,3 +164,14 @@ describe('from the keyboard', () => {
     expect(screen.queryByText('Monday, 05:00 to 06:00')).toBeNull()
   })
 })
+
+it('has its figures whole, however narrow it is', () => {
+  draw(EIGHT_WEEKS)
+  expect(screen.getByText('busiest').closest('.truncate')).toBeNull()
+})
+
+it('keeps the dot between two figures beside the first', () => {
+  draw(EIGHT_WEEKS)
+  const figures = ['busiest', 'quietest'].map(label => screen.getByText(label).closest('.inline-block')?.textContent)
+  expect(figures).toEqual(['busiestSunday, 01:00 (199)\u00a0·', 'quietestTuesday, 11:00 (59)'])
+})

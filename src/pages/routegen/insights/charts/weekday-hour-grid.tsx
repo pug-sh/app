@@ -66,10 +66,11 @@ const Square = memo(
         data-at={at}
         tabIndex={stop ? 0 : -1}
         className={cn(
-          'relative rounded-[6.5px] bg-clip-content p-[1.5px] outline-none @max-lg:rounded-[4px] @max-lg:p-px',
+          'relative rounded-[6.5px] bg-clip-content p-[1.5px] @max-lg:rounded-[4px] @max-lg:p-px',
+          // Hollow without a number, since any grey would read as a quiet hour.
           shade === undefined
-            ? 'bg-[color-mix(in_oklab,var(--muted)_35%,transparent)]'
-            : 'bg-[color-mix(in_oklab,var(--event)_var(--shade),transparent)]',
+            ? 'outline -outline-offset-[2.5px] outline-border @max-lg:-outline-offset-2'
+            : 'bg-[color-mix(in_oklab,var(--event)_var(--shade),transparent)] outline-none',
           active && 'ring-[1.5px] ring-(--event)',
         )}
         style={shade === undefined ? undefined : ({ '--shade': `${shade}%` } as CSSProperties)}
@@ -130,7 +131,7 @@ export const WeekdayHourGrid = ({
 
   return (
     <div className={cn('flex flex-col', compact ? 'h-full min-h-0 gap-3' : 'gap-4')}>
-      <Figures figures={figures} name={name} dot={dot} compact={compact} />
+      <Figures figures={figures} name={name} dot={dot} compact={compact} wraps />
       <div
         ref={grid}
         role="grid"

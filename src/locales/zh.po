@@ -468,7 +468,7 @@ msgstr "{day} {clock}"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "{day}, {start} to {end}"
-msgstr ""
+msgstr "{day} {start} – {end}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day}, {start} to {endDay}, {end}"
@@ -681,11 +681,11 @@ msgstr "{format} 导出"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{from, plural, one {# time} other {# times}}"
-msgstr ""
+msgstr "{from, plural, other {#次}}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{from, plural, other {# or more times}}"
-msgstr ""
+msgstr "{from, plural, other {#次以上}}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{from} to {to} a day"
@@ -725,7 +725,7 @@ msgstr "{hidden, plural, other {再显示#条}}"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "{hours, plural, one {# such hour} other {# such hours}}"
-msgstr ""
+msgstr "{hours, plural, other {#个相同时段}}"
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "{hours, plural, one {It shows the last hour there, as the rest of the dashboard does.} other {It shows the last # hours there, as the rest of the dashboard does.}}"
@@ -825,7 +825,7 @@ msgstr "{lost, plural, other {无法从 URL 恢复#个筛选条件}}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{low} or more"
-msgstr ""
+msgstr "{low}以上"
 
 #: src/pages/routegen/insights/charts/common.ts
 #: src/pages/routegen/insights/how-often.ts
@@ -834,7 +834,7 @@ msgstr "{low} – {high}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{low} to under {high}"
-msgstr ""
+msgstr "{low}以上，低于{high}"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "{major}.x, now {release}"
@@ -1289,7 +1289,7 @@ msgstr "{title}：{amount}"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "{to, plural, other {{range} times}}"
-msgstr ""
+msgstr "{to, plural, other {{range}次}}"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1550,7 +1550,7 @@ msgstr "{what}：覆盖整个时间范围"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "{when} ({count})"
-msgstr ""
+msgstr "{when}（{count}）"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "{when} and before: not tracked yet."
@@ -2616,7 +2616,7 @@ msgstr "平均值"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "Average of"
-msgstr ""
+msgstr "平均基于"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property} without extremes: {label}"
@@ -2903,7 +2903,7 @@ msgstr "内置"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "busiest"
-msgstr ""
+msgstr "高峰"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/notes/what-worked.tsx
@@ -6451,7 +6451,7 @@ msgstr "指标"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "median"
-msgstr ""
+msgstr "中位数"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
@@ -6986,7 +6986,7 @@ msgstr "此用户档案暂无事件。"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "No full hour in this time range"
-msgstr ""
+msgstr "此时间范围内没有完整的小时"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7525,7 +7525,7 @@ msgstr "仅在此项目中使用"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "only once"
-msgstr ""
+msgstr "仅一次"
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only one release"
@@ -7840,7 +7840,7 @@ msgstr "待验证"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "people"
-msgstr ""
+msgstr "人数"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
@@ -7933,7 +7933,7 @@ msgstr "/月"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "per person"
-msgstr ""
+msgstr "/人"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per week"
@@ -8417,7 +8417,7 @@ msgstr "查询失败"
 
 #: src/pages/routegen/insights/weekday-hour.ts
 msgid "quietest"
-msgstr ""
+msgstr "低谷"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "range"
@@ -10001,7 +10001,7 @@ msgstr "<0>{property}</0> 的总和除以 {event}"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "sum of <0>{property}</0> in this period"
-msgstr ""
+msgstr "此时间范围内 <0>{property}</0> 的总和"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
@@ -10909,15 +10909,15 @@ msgstr "时间线"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "Times"
-msgstr ""
+msgstr "次数"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 msgid "times in this period"
-msgstr ""
+msgstr "此时间范围内的次数"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "times per person"
-msgstr ""
+msgstr "次/人"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Times per person"
@@ -11292,7 +11292,7 @@ msgstr "未更改"
 
 #: src/pages/routegen/insights/how-often.ts
 msgid "Under {high}"
-msgstr ""
+msgstr "低于{high}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "under 1 a day"
@@ -11932,11 +11932,11 @@ msgstr "周"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "Weekday"
-msgstr ""
+msgstr "星期"
 
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 msgid "Weekday and hour"
-msgstr ""
+msgstr "星期和小时"
 
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"

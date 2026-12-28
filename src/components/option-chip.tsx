@@ -91,7 +91,9 @@ export const OptionChip = <T extends string | number>({
       >
         {opt.label}
         {/* Set in, or it reads as the next option: both are the same grey. */}
-        {opt.hint ? <span className="block pl-2 font-normal text-muted-foreground">{opt.hint}</span> : null}
+        {opt.hint ? (
+          <span className={cn('block pl-2 font-normal', !disabled && 'text-muted-foreground')}>{opt.hint}</span>
+        ) : null}
       </button>
     )
     if (!disabled) return button

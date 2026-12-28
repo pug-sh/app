@@ -68,7 +68,8 @@ export const lowerIsBetter = (spec: InsightQuerySpec | undefined) => spec?.sessi
 
 /** What a single number asks where its chart splits sessions: about them all, as the splits' rates make no number. */
 export const ofAllSessions = (spec: InsightQuerySpec) => {
-  if (!spec.session || spec.breakdowns.length === 0) return spec
+  // Entries and exits keep theirs: the server refuses to count them without one.
+  if (!isSessionMeasure(spec.session?.metric) || spec.breakdowns.length === 0) return spec
   const asked = clone(InsightQuerySpecSchema, spec)
   asked.breakdowns = []
   asked.breakdownLimit = 0

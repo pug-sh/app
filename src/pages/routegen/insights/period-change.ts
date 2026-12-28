@@ -1,11 +1,12 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { Granularity, type TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { create } from '@bufbuild/protobuf'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { DataPointSchema, Granularity, type TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { endsPartway } from './analysis'
 import type { ChartComparison } from './charts/common'
 import { drawTrendComparison, drawTrends } from './formula-series'
-import { collapseValues, fillBucketGrid, SERIES_COLLAPSE } from './helpers'
+import { aggregationReadsAsZero, collapseValues, fillBucketGrid, SERIES_COLLAPSE } from './helpers'
 import { periodsDiffer, type RealOrChance } from './real-or-chance'
 
 // A chart's one figure against the earlier period's: by how many percent, and what that is worth where it can be said.
@@ -34,6 +35,8 @@ const valuesOf = ({ tableData }: Drawing) => tableData.map(({ values }) => value
 
 const figureOf = (drawing: Drawing) => {
   const [total] = drawing.totals
+  // The server's own total is over the whole range, today included. That is fine for a rate, which doesn't grow with
+  // the day, and both ranges are equally long.
   if (total !== undefined) return total
   const collapse = SERIES_COLLAPSE[drawing.aggregations[0]]
   const values = valuesOf(drawing).filter(value => !Number.isNaN(value))
@@ -59,10 +62,14 @@ const changeSince = (prior: Prior, current: Current): PeriodChange | undefined =
     const from = starts[starts.length - count]
     const last = starts[starts.length - 1]
     const to = nextZoneBucket(last, granularity, timeZone) ?? last
-    const within = series.map(entry => ({
-      ...entry,
-      points: entry.points.filter(({ time }) => time && timestampDate(time) >= from && timestampDate(time) < to),
-    }))
+    const within = series.map(entry => {
+      const points = entry.points.filter(({ time }) => time && timestampDate(time) >= from && timestampDate(time) < to)
+      // A count without any is 0 in every bucket, and it takes one point to have buckets at all.
+      if (points.length === 0 && aggregationReadsAsZero(draw.aggregationFor(entry))) {
+        points.push(create(DataPointSchema, { time: timestampFromDate(from), value: 0 }))
+      }
+      return { ...entry, points }
+    })
     return drawTrends(within, draw, granularity, timeZone, { from, to })
   })
 

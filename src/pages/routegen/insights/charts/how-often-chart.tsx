@@ -14,7 +14,7 @@ import { ParentSize } from '@/components/charts/chart-parent-size'
 import { ChartTooltip } from '@/components/charts/tooltip'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
-import { formatCount, formatPercent } from '@/lib/intl'
+import { formatCount, formatShare } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { type HowOftenBar, howOften } from '../how-often'
 import { formatValue, type ValueFormat } from '../value-format'
@@ -33,11 +33,14 @@ const PEOPLE = 'series0'
 const formatPeople = (people: number) => formatValue(people, undefined, 'short')
 
 // Upstream leaves out labels at a constant stride, which it works out from how many there may be. This is the most that
-// leave room between them.
+// leave room between those it draws.
 const countLabels = (bars: HowOftenBar[], step: number) => {
-  const widest = Math.max(...bars.map(({ label }) => axisLabelWidth(label)))
+  const widths = bars.map(({ label }) => axisLabelWidth(label))
   for (let count = bars.length; count > 1; count--) {
-    if (Math.ceil(bars.length / count) * step >= widest + AXIS_LABEL_MIN_GAP_PX) return count
+    const stride = Math.ceil(bars.length / count)
+    const drawn = widths.filter((_, i) => i % stride === 0)
+    const room = stride * step - AXIS_LABEL_MIN_GAP_PX
+    if (drawn.slice(1).every((width, i) => (drawn[i] + width) / 2 <= room)) return count
   }
   return 1
 }
@@ -51,13 +54,13 @@ const Bars = ({ bars, width, color }: { bars: HowOftenBar[]; width: number; colo
 
   return (
     <BarChart aspectRatio="auto" barGap={gap} className="h-full" data={data} margin={margin}>
-      <Grid />
+      <Grid whole />
       <BarXAxis
         maxLabels={countLabels(bars, plot / (bars.length + gap))}
         // Keeps every label where it is under a hover: upstream fades them out for a pill, and there is none.
         tickerHalfWidth={-20}
       />
-      <YAxis formatValue={formatPeople} />
+      <YAxis whole formatValue={formatPeople} />
       <Bar dataKey={PEOPLE} fill={color} lineCap={3} />
       <ChartTooltip
         content={({ index }) => {
@@ -73,7 +76,7 @@ const Bars = ({ bars, width, color }: { bars: HowOftenBar[]; width: number; colo
 
 const numbersOf = ({ people, share }: HowOftenBar) => [
   { label: t({ context: 'how many', message: 'People' }), value: formatCount(people) },
-  { label: t({ context: 'a part of the whole', message: 'Share' }), value: formatPercent(share, 1) },
+  { label: t({ context: 'a part of the whole', message: 'Share' }), value: formatShare(share) },
 ]
 
 // `spec` is the one the answer was asked with.
@@ -102,7 +105,7 @@ export const HowOftenChart = ({
 
   return (
     <div className={cn('flex flex-col', compact ? 'h-full min-h-0 gap-3' : 'gap-4')}>
-      <Figures figures={figures} name={name} dot={color.dot} compact={compact} />
+      <Figures figures={figures} name={name} dot={color.dot} compact={compact} wraps />
       <div className={compact ? 'min-h-0 flex-1' : 'h-72'}>
         <ParentSize>
           {({ width }) => (width > 0 ? <Bars bars={bars} width={width} color={color.line} /> : null)}

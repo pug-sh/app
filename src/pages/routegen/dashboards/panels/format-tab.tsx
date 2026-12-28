@@ -15,6 +15,7 @@ import {
 import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { sessionFormat } from '../../insights/sessions'
 import { takesDecimals, tileDecimals } from '../../insights/value-format'
 import { ThresholdRuleEditor } from '../threshold-rule-editor'
 import { tileOptionApplicability } from './option-applicability'
@@ -33,8 +34,8 @@ const CURRENCIES = [
 /* oxlint-enable lingui/no-unlocalized-strings */
 
 // A kind's chip value is its default format, so the chip can stay a plain enum picker.
-const formatKinds = () => [
-  { label: t`Plain`, value: F.UNSPECIFIED, units: [] },
+const formatKinds = (hasOwnUnit: boolean) => [
+  { label: hasOwnUnit ? t`Auto` : t`Plain`, value: F.UNSPECIFIED, units: [] },
   { label: t`Number`, value: F.NUMBER, units: [] },
   { label: t`Compact (27K)`, value: F.COMPACT, units: [] },
   {
@@ -113,7 +114,9 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
 
   const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
   const format = viz?.yAxisFormat ?? F.UNSPECIFIED
-  const kinds = formatKinds()
+  const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  // Until a format is picked, a session rate or duration prints in its own unit. Number is for one without it.
+  const kinds = formatKinds(!!sessionFormat(spec))
   const kind = kindOf(kinds, format)
 
   return (

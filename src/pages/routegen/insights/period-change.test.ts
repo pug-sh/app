@@ -9,7 +9,7 @@ import {
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor } from '@/lib/event-colors'
-import { nextZoneBucket } from '@/lib/timezone'
+import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { parseFormula } from './formula'
 import type { TrendsDraw } from './formula-series'
 import { compareWithPrior } from './period-change'
@@ -45,10 +45,10 @@ const ratio = (): TrendsDraw => {
 // `total` is the server's own number for the whole of it.
 type Window = { from: string; to: string; rows: number[][]; total?: number }
 
-// Each row's values from the window's first bucket on. The answer has no point for one without a value.
+// Each row's values from the bucket on that the window starts in. The answer has no point for one without a value.
 const seriesOf = ({ from, rows, total }: Window, granularity: Granularity, timeZone: string): TrendSeries[] =>
   rows.map((values, eventIndex) => {
-    let time = new Date(from)
+    let time = floorToZoneBucket(new Date(from), granularity, timeZone)
     const points = values.flatMap(value => {
       const point = create(DataPointSchema, { time: timestampFromDate(time), value })
       time = nextZoneBucket(time, granularity, timeZone) ?? time
@@ -92,6 +92,12 @@ it("compares whole days alone: not today's, nor the one more that the earlier pe
   expect(changeOf(now, { ...before, rows: [[900, ...days(7, 80)]] })).toEqual({ percent: 25 })
 })
 
+it('leaves out a first day that had begun before the range', () => {
+  const now = { from: '2026-12-20T18:00:00Z', to: '2026-12-28T00:00:00Z', rows: [[25, ...days(7, 100)]] }
+  const before = { from: '2026-12-13T12:00:00Z', to: now.from, rows: [[50, ...days(6, 100), 75]] }
+  expect(changeOf(now, before)).toEqual({ percent: 0 })
+})
+
 it('says what a change is worth from two weeks on', () => {
   const from = { now: '2026-12-14T00:00:00Z', before: '2026-11-30T00:00:00Z' }
   const now = { from: from.now, to: NOW, rows: [[...wavy(14, 70), 3]] }
@@ -105,6 +111,12 @@ it('says what a change is worth from two weeks on', () => {
   expect(changeOf(shorter, { ...before, from: '2026-12-01T00:00:00Z', rows: [wavy(13, 100)] })).toEqual({
     percent: expect.closeTo(-30, 0),
   })
+})
+
+it('has no word for a change that prints as 0.0%', () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: '2026-12-28T00:00:00Z', rows: [wavy(14, 10_003)] }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 10_000)] }
+  expect(changeOf(now, before)).toEqual({ percent: 0 })
 })
 
 it('has no word for hours, weeks and months', () => {
@@ -197,6 +209,25 @@ it('has no change since nothing, and all of it down to nothing', () => {
     percent: -100,
     word: 'real',
   })
+})
+
+it('counts whole days without events as 0, where events came only today', () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...days(14, Number.NaN), 5]] }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 70)] }
+  for (const aggregation of [TOTAL, SUM, UNIQUE_USERS]) {
+    expect(changeOf(now, before, { draw: drawOf(aggregation) })).toEqual({ percent: -100, word: 'real' })
+  }
+  // The lowest of nothing is unknown.
+  expect(changeOf(now, before, { draw: drawOf(MIN) })).toBeUndefined()
+})
+
+it("has no word for the server's own number of today alone, but for different values, of which a day can have 0", () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...days(14, Number.NaN), 5]], total: 5 }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 70)], total: 50 }
+  for (const aggregation of [PERCENTILE, TRIMMED_AVG, MODE, STDDEV]) {
+    expect(changeOf(now, before, { draw: drawOf(aggregation) })).toEqual({ percent: -90 })
+  }
+  expect(changeOf(now, before, { draw: drawOf(DISTINCT) })).toEqual({ percent: -90, word: 'real' })
 })
 
 it('has none before a whole bucket has passed', () => {
