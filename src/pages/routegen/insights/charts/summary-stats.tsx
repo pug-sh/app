@@ -76,9 +76,9 @@ export const SummaryStats = ({
 }) => {
   const compared = comparedTo && {
     label: comparedTo,
-    value: change ? changeText(change) : longestChange(granularity === Granularity.DAY && data.length >= 14),
+    longest: longestChange(granularity === Granularity.DAY && data.length >= 14),
+    value: change && changeText(change),
     hint: change?.word && t`Judged by how much the weeks in each period differ anyway`,
-    pending: !change,
   }
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')

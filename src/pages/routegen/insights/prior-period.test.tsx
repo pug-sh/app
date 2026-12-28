@@ -140,13 +140,14 @@ it('has room for the change since the previous period, then says it and whether 
     )
   const [start, end] = [new Date('2025-12-05T05:00:00Z'), new Date('2025-12-19T04:59:59.999Z')]
   open(true, Granularity.DAY, start, end)
-  const label = await screen.findByText('vs prior 2w')
-  expect(label.closest('.invisible')).toBeTruthy()
+  const room = await screen.findByText('vs prior 2w −100%, could be chance')
+  expect(room.classList).toContain('invisible')
+  expect(screen.queryByText('vs prior 2w')).toBeNull()
 
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   await act(async () => settlePrior())
-  expect(label.closest('.invisible')).toBeNull()
-  expect(label.parentElement?.textContent).toBe('vs prior 2w −30%, likely real')
+  expect(screen.getByText('vs prior 2w').parentElement?.textContent).toBe('vs prior 2w −30%, likely real')
+  expect(room.isConnected).toBe(true)
 })
 
 it('clears the prior line when filters change and retries a failed comparison by itself', async () => {

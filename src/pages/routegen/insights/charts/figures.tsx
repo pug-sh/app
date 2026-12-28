@@ -5,8 +5,8 @@ export type ChartFigures = {
   headline: string
   unit?: string
   stats: { label: string; value: string }[]
-  // Since the earlier period, and what it is worth. A pending one only takes its room, so the chart below never moves.
-  change?: { label: string; value: string; hint?: string; pending: boolean }
+  // Since the earlier period, and what it is worth. It has the room of the longest one before its value is known.
+  change?: { label: string; longest: string; value?: string; hint?: string }
 }
 
 // The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already.
@@ -57,15 +57,23 @@ export const Figures = ({
         </Fragment>
       ))}
       {change ? (
-        <span className={change.pending ? 'invisible' : undefined}>
-          <span className="text-muted-foreground/30"> · </span>
-          <span className="inline-block">
-            <span className="text-faint">{change.label}</span>{' '}
-            <span title={change.hint} className="text-muted-foreground tabular-nums">
-              {change.value}
+        <>
+          <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
+          {/* The change on top of the longest it can be, so the line breaks at the same place with and without it. */}
+          <span className="inline-grid tabular-nums *:[grid-area:1/1]">
+            <span className="invisible">
+              {change.label} {change.longest}
             </span>
+            {change.value ? (
+              <span>
+                <span className="text-faint">{change.label}</span>{' '}
+                <span title={change.hint} className="text-muted-foreground">
+                  {change.value}
+                </span>
+              </span>
+            ) : null}
           </span>
-        </span>
+        </>
       ) : null}
     </p>
   </div>
