@@ -221,6 +221,15 @@ it('counts whole days without events as 0, where events came only today', () => 
   expect(changeOf(now, before, { draw: drawOf(MIN) })).toBeUndefined()
 })
 
+it("has no word for the server's own number of today alone, but for different values, of which a day can have 0", () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...days(14, Number.NaN), 5]], total: 5 }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 70)], total: 50 }
+  for (const aggregation of [PERCENTILE, TRIMMED_AVG, MODE, STDDEV]) {
+    expect(changeOf(now, before, { draw: drawOf(aggregation) })).toEqual({ percent: -90 })
+  }
+  expect(changeOf(now, before, { draw: drawOf(DISTINCT) })).toEqual({ percent: -90, word: 'real' })
+})
+
 it('has none before a whole bucket has passed', () => {
   const today = { from: '2026-12-28T00:00:00Z', to: NOW, rows: [[10]] }
   expect(changeOf(today, { from: '2026-12-27T00:00:00Z', to: '2026-12-27T10:00:00Z', rows: [[20]] })).toBeUndefined()
