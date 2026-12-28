@@ -193,10 +193,9 @@ export const UploadRecordingChunkResponseSchema: GenMessage<UploadRecordingChunk
   messageDesc(file_sdk_recordings_v1_recordings, 3);
 
 /**
- * Session replay for the SDKs. Built but not served yet: the server mounts it once
- * the SDKs record, and then only with file storage configured. A project records
- * only once an admin turns recording on (and, on Pug Cloud, an operator enables
- * the org).
+ * Session replay for the SDKs. A server without file storage doesn't serve it. A
+ * project records only once an admin turns recording on (and, on Pug Cloud, an
+ * operator enables the org).
  *
  * @generated from service sdk.recordings.v1.RecordingsService
  */

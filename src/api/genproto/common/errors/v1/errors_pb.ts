@@ -1109,8 +1109,9 @@ export enum ErrorReason {
   RECORDING_REFUSED = 137,
 
   /**
-   * The project's recording uploads for the day passed its byte budget. Connect
-   * code is RESOURCE_EXHAUSTED.
+   * The day's recording uploads passed their byte budget: the org's, shared by its
+   * projects, or the project's own if the org has no limit. Connect code is
+   * RESOURCE_EXHAUSTED.
    *
    * @generated from enum value: ERROR_REASON_RECORDING_BUDGET_EXHAUSTED = 138;
    */
