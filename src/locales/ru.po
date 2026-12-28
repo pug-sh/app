@@ -293,6 +293,14 @@ msgstr "{author} через {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, one {Не больше # разбивки} few {Не больше # разбивок} many {Не больше # разбивок} other {Не больше # разбивки}}"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, could be chance"
+msgstr "{change}, возможно, случайность"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, likely real"
+msgstr "{change}, вряд ли случайность"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, one {# клик} few {# клика} many {# кликов} other {# клика}}"
@@ -3276,9 +3284,21 @@ msgstr "Сравнивать с предыдущим периодом"
 msgid "Compare unavailable · {label}"
 msgstr "Сравнение недоступно · {label}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Compared with all the others together"
+msgstr "По сравнению со всеми остальными вместе"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Compared with others like them, it was {alike} against {others}."
 msgstr "Если сравнить с похожими на них, получается {alike} против {others}."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: could be chance"
+msgstr "Отличие от остальных: возможно, случайность"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: likely real"
+msgstr "Отличие от остальных: вряд ли случайность"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Completed"
@@ -3479,6 +3499,10 @@ msgstr "Скопируйте этот ключ сейчас. Больше он �
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "Копировать на дашборд"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "could be chance"
+msgstr "возможно, случайность"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Could not apply the {property} filter"
@@ -5742,6 +5766,10 @@ msgstr "Вступление в рабочее пространство"
 msgid "Journey"
 msgstr "Путь"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "Judged by how much the weeks in each period differ anyway"
+msgstr "С учётом того, насколько недели каждого периода и так различаются"
+
 #: src/hooks/use-relative-time.ts
 msgid "just now"
 msgstr "только что"
@@ -6021,6 +6049,10 @@ msgstr "Светлая"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "Посетители, похожие на ботов, не учитываются."
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "likely real"
+msgstr "вряд ли случайность"
 
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "limit"

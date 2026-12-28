@@ -293,6 +293,14 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, could be chance"
+msgstr "{change}，可能只是偶然"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, likely real"
+msgstr "{change}，很可能是真实变化"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, other {#次点击}}"
@@ -3276,9 +3284,21 @@ msgstr "与上一周期比较"
 msgid "Compare unavailable · {label}"
 msgstr "无法比较 · {label}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Compared with all the others together"
+msgstr "与其他各组合计相比"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Compared with others like them, it was {alike} against {others}."
 msgstr "与类似的人相比，则是{alike}对{others}。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: could be chance"
+msgstr "与其他各组相比：可能只是偶然"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: likely real"
+msgstr "与其他各组相比：很可能是真实差异"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Completed"
@@ -3479,6 +3499,10 @@ msgstr "请立即复制此密钥。之后不会再显示。"
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "复制到看板"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "could be chance"
+msgstr "可能只是偶然"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Could not apply the {property} filter"
@@ -5742,6 +5766,10 @@ msgstr "加入了工作区"
 msgid "Journey"
 msgstr "旅程"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "Judged by how much the weeks in each period differ anyway"
+msgstr "根据各周期内每周本来就有的波动判断"
+
 #: src/hooks/use-relative-time.ts
 msgid "just now"
 msgstr "刚刚"
@@ -6021,6 +6049,10 @@ msgstr "仅浅色"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "可能为自动化流量的访客未计入。"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "likely real"
+msgstr "很可能是真实差异"
 
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "limit"

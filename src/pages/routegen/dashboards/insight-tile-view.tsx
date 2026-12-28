@@ -24,7 +24,7 @@ import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrendComparison, drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
   bandOver,
   breakdownLabel,
@@ -36,6 +36,7 @@ import {
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
 import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -175,6 +176,7 @@ export const InsightTileView = ({
     )
     return funnelSeriesList.map((series, index) => ({
       label: labels[index],
+      breakdown: series.breakdown,
       steps: sortFunnelSteps(series.steps, kindOrder),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(index).dot,
@@ -207,7 +209,9 @@ export const InsightTileView = ({
   }, [drawing, seriesColor])
   const chartComparison = useMemo(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
-    return drawTrendComparison(compare, {
+    return compareWithPrior(compare, {
+      series: trendSeries,
+      coveredRange,
       draw,
       granularity,
       timeZone,
@@ -215,7 +219,19 @@ export const InsightTileView = ({
       colors: seriesColors,
       analysis: { rolling, runningTotal },
     })
-  }, [comparePrior, compare, draw, chartData.length, seriesColors, granularity, timeZone, rolling, runningTotal])
+  }, [
+    comparePrior,
+    compare,
+    trendSeries,
+    coveredRange,
+    draw,
+    chartData.length,
+    seriesColors,
+    granularity,
+    timeZone,
+    rolling,
+    runningTotal,
+  ])
   // A day starts with an hour that has a range, but its count is not that hour's.
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined

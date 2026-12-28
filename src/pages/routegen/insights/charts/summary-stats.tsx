@@ -4,11 +4,14 @@ import { type CSSProperties, Fragment } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatPercent } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import type { PeriodChange } from '../period-change'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
+import type { ChartComparison } from './common'
 import type { ChartPoint } from './types'
 
 type DetailStat = { label: string; value: string }
@@ -23,6 +26,15 @@ const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
   [Granularity.MONTH]: msg`per month`,
 }
 
+const changeText = ({ percent, word }: PeriodChange) => {
+  const size = Math.abs(percent)
+  const sign = percent < 0 ? '−' : '+'
+  // 9.96 would print as 10.0%.
+  const change = `${size === 0 ? '' : sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`
+  if (!word) return change
+  return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
+}
+
 export const SummaryStats = ({
   series,
   data,
@@ -35,6 +47,7 @@ export const SummaryStats = ({
   granularity,
   totals,
   ofSessions = false,
+  comparison,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -50,7 +63,10 @@ export const SummaryStats = ({
   lightNumbers?: boolean
   valueFormat?: ValueFormat
   granularity?: Granularity
+  // The earlier period of a chart with one line, whose figures end with the change since.
+  comparison?: ChartComparison
 }) => {
+  const change = comparison?.change
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
@@ -150,7 +166,7 @@ export const SummaryStats = ({
         }
 
         return (
-          <div key={si} className="min-w-0 space-y-1">
+          <div key={si} className={cn('min-w-0 space-y-1', series.length === 1 && 'col-span-full')}>
             {!compact && (
               <div className="flex items-center gap-1.5">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
@@ -178,7 +194,8 @@ export const SummaryStats = ({
                 </span>
               ) : null}
             </div>
-            <p className="truncate text-xs leading-none">
+            {/* As high as without a change while it's one line, so nothing moves when the earlier period lands. */}
+            <p className={cn('text-xs', change ? '-my-0.5 leading-4' : 'truncate leading-none')}>
               {stats.map((stat, i) => (
                 <Fragment key={stat.label}>
                   {i > 0 && <span className="text-muted-foreground/30"> · </span>}
@@ -186,6 +203,20 @@ export const SummaryStats = ({
                   <span className="ml-0.5 text-muted-foreground tabular-nums">{stat.value}</span>
                 </Fragment>
               ))}
+              {change && (
+                <>
+                  <span className="text-muted-foreground/30"> · </span>
+                  <span className="inline-block">
+                    <span className="text-faint">{comparison.label}</span>{' '}
+                    <span
+                      title={change.word && t`Judged by how much the weeks in each period differ anyway`}
+                      className="text-muted-foreground tabular-nums"
+                    >
+                      {changeText(change)}
+                    </span>
+                  </span>
+                </>
+              )}
             </p>
           </div>
         )

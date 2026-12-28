@@ -736,6 +736,7 @@ export const InsightsContent = memo(function InsightsContent({
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
         granularity={granularity}
+        comparison={drawableComparison}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

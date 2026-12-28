@@ -20,7 +20,8 @@ import { formatCount, formatShare, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { retentionMeasures } from '../constants'
-import { breakdownLabel } from '../helpers'
+import { breakdownLabel, isOthersBreakdown } from '../helpers'
+import { groupsDiffer } from '../real-or-chance'
 import { rangeName } from '../retention-days'
 import {
   columnOrder,
@@ -90,6 +91,8 @@ type Row = {
   spends?: number[]
   // How many had done the second event, for a value over those alone.
   did: number[]
+  // The values of the split beyond those the server lists, in one.
+  isRest?: boolean
   // Of a value of the split, whose days open below it.
   open?: boolean
   // Of a day under one.
@@ -431,7 +434,8 @@ export const RetentionTotals = ({
     const key = JSON.stringify(values)
     const open = opened.includes(key)
     const theirs = Object.values(breakdown).some(value => value && value !== '$others')
-    const row = { ...totalRow(key, breakdownLabel(Object.fromEntries(values), ''), total), theirs, open }
+    const isRest = isOthersBreakdown(breakdown)
+    const row = { ...totalRow(key, breakdownLabel(Object.fromEntries(values), ''), total), theirs, isRest, open }
     rows.push(row)
     if (open) rows.push(...dayRows(cohorts, granularity, timeZone, row))
   }
@@ -539,6 +543,19 @@ export const RetentionTotals = ({
     return [t`Sum divided by another event: ${share}`, t`${amount} divided by ${divisor}`]
   }
 
+  // Whether a split's share of people is its own. A sum has no such answer: a few people can have most of it.
+  const comparedText = (row: Row, n: number) => {
+    if (!split || measure !== UNIQUE_USERS) return undefined
+    const groups = compared.map(({ values, counted, people, isRest }) => {
+      if (n >= values.length) return { people: 0, did: 0 }
+      const over = counted?.[n] ?? people
+      return { people: over, did: Math.round(inTotal ? values[n] : otherWay(values[n], over)), isRest }
+    })
+    const word = groupsDiffer(groups, columns.length)[compared.indexOf(row)]
+    if (!word) return undefined
+    return word === 'real' ? t`Compared with the others: likely real` : t`Compared with the others: could be chance`
+  }
+
   const describe = (at: number, n: number) => {
     const row = rows[at]
     const value = row?.values[n]
@@ -548,6 +565,7 @@ export const RetentionTotals = ({
     let lines = [valueText(value, inTotal), valueText(otherWay(value, did ?? counted), !inTotal)]
     if (ofSpend) lines = dividedLines(value, row.spends?.[n] ?? row.spend)
     if (did === 0) lines = []
+    const againstOthers = comparedText(row, n)
     return (
       <div className="space-y-0.5">
         <p translate={row.theirs ? 'no' : undefined} className="text-muted-foreground wrap-anywhere">
@@ -558,6 +576,7 @@ export const RetentionTotals = ({
             {line}
           </p>
         ))}
+        {againstOthers && <p>{againstOthers}</p>}
         <p className="text-muted-foreground">
           {did === undefined ? countedText(counted, row.people, ofSpend) : didText(did, counted, row.people, byRange)}
         </p>

@@ -293,6 +293,14 @@ msgstr "{author} via {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {Até # detalhamentos}}"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, could be chance"
+msgstr "{change}, pode ser obra do acaso"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, likely real"
+msgstr "{change}, provavelmente real"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, one {# clique} many {# de cliques} other {# cliques}}"
@@ -3276,9 +3284,21 @@ msgstr "Comparar com o período anterior"
 msgid "Compare unavailable · {label}"
 msgstr "Comparação indisponível · {label}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Compared with all the others together"
+msgstr "Em comparação com todos os demais juntos"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Compared with others like them, it was {alike} against {others}."
 msgstr "Na comparação com casos semelhantes, ficou {alike} contra {others}."
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: could be chance"
+msgstr "Em comparação com os demais: pode ser obra do acaso"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: likely real"
+msgstr "Em comparação com os demais: provavelmente real"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Completed"
@@ -3479,6 +3499,10 @@ msgstr "Copie esta chave agora. Ela nunca mais será mostrada."
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "Copiar para um painel"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "could be chance"
+msgstr "pode ser obra do acaso"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Could not apply the {property} filter"
@@ -5742,6 +5766,10 @@ msgstr "Entrou no espaço de trabalho"
 msgid "Journey"
 msgstr "Jornada"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "Judged by how much the weeks in each period differ anyway"
+msgstr "Com base em quanto as semanas de cada período já variam naturalmente"
+
 #: src/hooks/use-relative-time.ts
 msgid "just now"
 msgstr "agora mesmo"
@@ -6021,6 +6049,10 @@ msgstr "Só claro"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Likely automated visitors aren't counted."
 msgstr "Visitantes provavelmente automatizados não são contados."
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "likely real"
+msgstr "provavelmente real"
 
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "limit"
