@@ -87,6 +87,7 @@ const { recallWorkspace } = await import('./remembered')
 const { trackEvent } = await import('@/analytics/pug')
 const { loadValidator } = await import('@/network/load-validator')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
+const { isDemoSessionAtom } = await import('@/auth/demo')
 
 const org = (id: string) => create(OrgSchema, { id, displayName: id })
 const project = (id: string) => create(ProjectSchema, { id, displayName: id })
@@ -128,6 +129,17 @@ describe('fetchProjectsAtom', () => {
     expect(batchGet).toHaveBeenCalledWith({ orgId: 'org-a' })
     expect(store.get(projectsAtom)).toEqual(projectsOfA)
     expect(store.get(workspaceErrorAtom)).toBeNull()
+  })
+
+  it('keeps only the first in the demo, whose others are over or still being built', async () => {
+    const store = createStore()
+    store.set(isDemoSessionAtom, true)
+    store.set(activeOrgAtom, orgA)
+    batchGet.mockResolvedValueOnce({ projects: projectsOfA })
+
+    await store.set(fetchProjectsAtom)
+
+    expect(store.get(projectsAtom)).toEqual([projectsOfA[0]])
   })
 
   it('drops a response that lands after the org changed', async () => {
