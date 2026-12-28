@@ -1,8 +1,10 @@
+import { clone } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { VisualizationOptions_YAxisFormat as Format } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type InsightQuerySpec,
+  InsightQuerySpecSchema,
   InsightType,
   SessionMetric,
   type SessionQuery,
@@ -56,8 +58,21 @@ export const sessionMeasureName = (metric: SessionMetric) => {
 /** How a chart prints its numbers: by its tile's own unit, or else by what its sessions are measured in. */
 export const sessionFormat = (spec: InsightQuerySpec | undefined, own?: ValueFormat) => {
   const format = measureOf(spec?.session?.metric)?.format
-  if (!format || (own && own.kind !== Format.UNSPECIFIED)) return own
+  // An edited tile's settings are a copy, which leaves out what nobody set.
+  if (!format || own?.kind) return own
   return own ? { ...format, prefix: own.prefix, suffix: own.suffix } : format
+}
+
+/** Whether a fall of a chart's number is good news. */
+export const lowerIsBetter = (spec: InsightQuerySpec | undefined) => spec?.session?.metric === SessionMetric.BOUNCE_RATE
+
+/** What a single number asks where its chart splits sessions: about them all, as the splits' rates make no number. */
+export const ofAllSessions = (spec: InsightQuerySpec) => {
+  if (!spec.session || spec.breakdowns.length === 0) return spec
+  const asked = clone(InsightQuerySpecSchema, spec)
+  asked.breakdowns = []
+  asked.breakdownLimit = 0
+  return asked
 }
 
 /** The query that a row of the form asks. Without an event, a session counts whatever happened in it. */

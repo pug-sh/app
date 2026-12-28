@@ -1,10 +1,10 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type Granularity,
   type InsightQuerySpec,
@@ -34,6 +34,8 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
 import { totalsMissing } from '../insights/retention-totals'
+import { askWithTotalAtom } from '../insights/session-total'
+import { ofAllSessions } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { tileValueFormat } from '../insights/value-format'
@@ -53,6 +55,7 @@ import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
+import { drawnViewMode } from './tile-settings'
 
 type TileAnswer = ReturnType<typeof resultFor> & {
   age?: AnswerAge
@@ -168,6 +171,7 @@ export const DashboardInsightContent = ({
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
+  const askWithTotal = useSetAtom(askWithTotalAtom)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const zoomPage = use(PageZoomContext)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
@@ -214,15 +218,17 @@ export const DashboardInsightContent = ({
     [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone, pairsBuckets],
   )
 
+  const isNumber = drawnViewMode(query?.spec?.insightType, tile?.viewMode ?? viewMode) === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
+    const spec = query.spec && withoutFormulas(query.spec)
     return create(QueryRequestSchema, {
       ...query,
-      spec: query.spec && withoutFormulas(query.spec),
+      spec: spec && isNumber ? ofAllSessions(spec) : spec,
       granularity: effectiveGranularity,
       timeRange: create(TimeRangeSchema, toProtoTimeRange(alignedTimeRange)),
     })
-  }, [effectiveGranularity, alignedTimeRange, query])
+  }, [effectiveGranularity, alignedTimeRange, query, isNumber])
 
   // The Refresh each query last landed, so a Refresh runs the tile again until it lands, and only then.
   const mainRefreshes = useRef(refreshes)
@@ -238,7 +244,9 @@ export const DashboardInsightContent = ({
     const ask = async (maxAgeMs?: number) => {
       const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
       const askedAt = new Date()
-      const resp = await queryInsights(insightsRPC, sent, headers, signal)
+      const send = (asked: QueryRequest) => queryInsights(insightsRPC, asked, headers, signal)
+      // The Overview's chart has its numbers in the tiles above it.
+      const resp = await (tile ? askWithTotal(sent, send) : send(sent))
       const age = answerAge(resp.computedAt, request.granularity, live, timeZone)
       // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
       // ready and knows it by its length, so a shorter one would miss it.

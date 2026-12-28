@@ -22,6 +22,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightTypes } from './constants'
+import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
 // How a series' per-bucket values collapse into the one number a KPI or a summary headline shows.
@@ -324,18 +325,19 @@ export const trendSeriesColor = (series: TrendSeries, index: number, kinds: read
 }
 
 // Event row markers in their series' colours. `sent` are the rows the query sends; only a trends chart draws two
-// events of one kind apart.
+// events of one kind apart, and only one of sessions has a line for a row without an event.
 export const eventRowColors = (
   entries: readonly { kind: string }[],
   sent: readonly { kind: string }[],
-  trends: boolean,
+  insightType: InsightType,
 ) => {
   const kinds = sent.map(entry => entry.kind)
   return entries.map((entry, index) => {
     const at = sent.indexOf(entry)
-    if (trends && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    if (insightType === InsightType.TRENDS && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
     // oxlint-disable-next-line pug/no-bare-text -- picks its colour, the same in every language
-    return getSeriesColor(entry.kind || `step ${index + 1}`, index)
+    const unnamed = insightType === InsightType.SESSION_STATS ? ANY_SESSION_KIND : `step ${index + 1}`
+    return getSeriesColor(entry.kind || unnamed, index)
   })
 }
 
@@ -344,12 +346,16 @@ export const shareCardTitle = ({
   insightType,
   eventKinds,
   topK,
+  sessionMetric,
 }: {
   insightType: InsightType
   eventKinds: string[]
   topK: Pick<TopKState, 'dimension' | 'property'>
+  // What a chart of sessions says of them.
+  sessionMetric?: SessionMetric
 }) => {
-  const typeLabel = insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
+  const measure = sessionMetric ? sessionMeasureName(sessionMetric) : undefined
+  const typeLabel = measure ?? insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
   // Top-k's subject is its dimension, not the optional scope event.
   if (insightType === InsightType.TOP_K) {
     if (topK.dimension === TopKQuery_Dimension.USER) return t`Top users`
@@ -364,6 +370,7 @@ export const shareCardTitle = ({
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.TRENDS]: 'trends',
+  [InsightType.SESSION_STATS]: 'trends',
   [InsightType.FUNNEL]: 'funnel',
   [InsightType.RETENTION]: 'retention',
   [InsightType.USER_FLOW]: 'userFlow',

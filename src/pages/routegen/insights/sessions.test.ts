@@ -217,6 +217,12 @@ describe('how a chart of sessions prints', () => {
     expect(formatValue(18.94, tile({ prefix: '~', suffix: ' out' }), 'full')).toBe('~18.9% out')
   })
 
+  // A copy of a message leaves out what nobody set, and every edit of a tile's settings makes one.
+  it('keeps its unit when the settings are edited', () => {
+    const edited = { ...create(VisualizationOptionsSchema), goalLines: [] }
+    expect(formatValue(18.94, sessionFormat(inSession(BOUNCE_RATE), tileValueFormat(edited)), 'full')).toBe('18.9%')
+  })
+
   it('leaves every other chart as it was', () => {
     const trend = create(InsightQuerySpecSchema, { insightType: TRENDS, events: [{ event: { kind: 'page_view' } }] })
     expect(sessionFormat(trend, undefined)).toBeUndefined()

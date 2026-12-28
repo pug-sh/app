@@ -47,6 +47,8 @@ type KpiTileProps = {
   formatValue: (value: number) => string
   formatDate: (date: Date) => string
   metadata?: string
+  // Whether a fall is good news, which it is green for.
+  lowerIsBetter?: boolean
   lightMetric?: boolean
   // Only for a settled count: a pending query, or an average of nothing, has no value, not zero.
   zeroWhenEmpty?: boolean
@@ -157,6 +159,7 @@ export const KpiTile = ({
   formatValue,
   formatDate,
   metadata,
+  lowerIsBetter,
   lightMetric,
   zeroWhenEmpty = false,
   pending = false,
@@ -185,8 +188,10 @@ export const KpiTile = ({
 
   // Sparkline hue tracks the trend vs the comparison period; neutral when there
   // is nothing to compare against.
-  const sparkColor =
-    prior === undefined || !Number.isFinite(prior) ? 'text-faint' : current >= prior ? 'text-positive' : 'text-negative'
+  let sparkColor = 'text-faint'
+  if (prior !== undefined && Number.isFinite(prior)) {
+    sparkColor = (lowerIsBetter ? current <= prior : current >= prior) ? 'text-positive' : 'text-negative'
+  }
 
   const contextParts = [compare && !('error' in compare) ? compare.label : null, metadata].filter(Boolean)
 
@@ -208,7 +213,7 @@ export const KpiTile = ({
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')
     ) : compare ? (
-      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} />)
+      deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />)
     ) : contextParts.length > 0 ? (
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null

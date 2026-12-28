@@ -26,6 +26,10 @@ const START = new Date('2026-11-18T00:00:00Z')
 const HOUR_MS = 3_600_000
 const lasting = (hours: number) => ({ from: START, to: new Date(START.getTime() + hours * HOUR_MS) })
 const WRONG_KIND = 'Works on event counts and unique users'
+const SESSIONS = create(InsightQuerySpecSchema, {
+  insightType: InsightType.TRENDS,
+  session: { metric: SessionMetric.SESSIONS },
+})
 
 describe('whether part of a chart can be explained', () => {
   it.each([
@@ -44,13 +48,13 @@ describe('whether part of a chart can be explained', () => {
     ['an average per user', spec(counting(PER_USER_AVG)), WRONG_KIND],
     ['a funnel', spec({ ...counting(TOTAL, TOTAL), insightType: InsightType.FUNNEL }), WRONG_KIND],
     ['a chart that has yet to load', undefined, WRONG_KIND],
-    [
-      'sessions',
-      spec({ insightType: InsightType.TRENDS, session: { metric: SessionMetric.SESSIONS } }),
-      'Works on Visitors and Pageviews',
-    ],
+    ['sessions', SESSIONS, WRONG_KIND],
   ])('says why not: %s', (_name, chart, reason) => {
     expect(explainBlocked(chart, DAY, lasting(24))).toBe(reason)
+  })
+
+  it('names the charts of the Overview that can, on another there', () => {
+    expect(explainBlocked(SESSIONS, DAY, lasting(24), { name: 'Bounce rate' })).toBe('Works on Visitors and Pageviews')
   })
 
   const chart = spec(counting(TOTAL))

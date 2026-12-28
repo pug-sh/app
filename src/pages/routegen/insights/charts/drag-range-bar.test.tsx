@@ -12,6 +12,7 @@ import {
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
+  SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createAnnotationAtom, emptyNote } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
@@ -1031,6 +1032,19 @@ describe('asking why it moved', () => {
     await settle()
     expect([offers(), panel()]).toEqual([[WHY], null])
     expect([findings.explain, trackFeature].map(each => vi.mocked(each).mock.calls)).toEqual([[], []])
+  })
+
+  it.each([
+    ['in Insights', undefined, 'Works on event counts and unique users'],
+    ['on the Overview', { name: 'Bounce rate' }, 'Works on Visitors and Pageviews'],
+  ])('says %s which charts it works on, under one of sessions', async (_, figure, description) => {
+    const chartQuery = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      session: { metric: SessionMetric.BOUNCE_RATE },
+    })
+    const { container } = await renderChart(OrgRole.VIEWER, [], LINES, may(1, 6), { chartQuery, figure })
+    click(container, 3)
+    expect(screen.getByRole('button', { name: WHY, description })).toBeTruthy()
   })
 
   // On a page opened seconds after midnight.

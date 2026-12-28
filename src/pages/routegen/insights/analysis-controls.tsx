@@ -28,6 +28,7 @@ import {
 } from './analysis'
 import { Choice } from './choice'
 import type { ViewMode } from './constants'
+import { sessionFormat } from './sessions'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
@@ -96,7 +97,7 @@ export function AnalysisControls({ viz, view, granularity, spec, onChange }: Ana
             <GoalRow
               key={index}
               goal={goal}
-              format={shares ? SHARE_FORMAT : tileValueFormat(viz)}
+              format={shares ? SHARE_FORMAT : sessionFormat(spec, tileValueFormat(viz))}
               onChange={next => onChange({ goalLines: goals.map((each, i) => (i === index ? next : each)) })}
               onRemove={() => remove(index)}
             />

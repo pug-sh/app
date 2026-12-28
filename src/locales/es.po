@@ -458,6 +458,10 @@ msgstr "{day} – {lastDay}"
 msgid "{day}, {clock}"
 msgstr "{day}, {clock}"
 
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "{day}, {start} to {end}"
+msgstr ""
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day}, {start} to {endDay}, {end}"
 msgstr "{day}, {start} – {endDay}, {end}"
@@ -667,6 +671,14 @@ msgstr "{folded, plural, =0 {En el período seleccionado.} =1 {En el período se
 msgid "{format} export"
 msgstr "Exportación en {format}"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "{from, plural, one {# time} other {# times}}"
+msgstr ""
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "{from, plural, other {# or more times}}"
+msgstr ""
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{from} to {to} a day"
 msgstr "de {from} a {to} al día"
@@ -702,6 +714,10 @@ msgstr "{hidden, plural, other {+# más}}"
 #: src/pages/routegen/notes/show-more.tsx
 msgid "{hidden, plural, other {Show # more}}"
 msgstr "{hidden, plural, other {Mostrar # más}}"
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "{hours, plural, one {# such hour} other {# such hours}}"
+msgstr ""
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "{hours, plural, one {It shows the last hour there, as the rest of the dashboard does.} other {It shows the last # hours there, as the rest of the dashboard does.}}"
@@ -799,9 +815,18 @@ msgstr "{looks, plural, one {# cosa por revisar} many {# de cosas por revisar} o
 msgid "{lost, plural, one {Could not restore # filter from URL} other {Could not restore # filters from URL}}"
 msgstr "{lost, plural, one {No se pudo restaurar # filtro desde la URL} many {No se pudieron restaurar # de filtros desde la URL} other {No se pudieron restaurar # filtros desde la URL}}"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "{low} or more"
+msgstr ""
+
 #: src/pages/routegen/insights/charts/common.ts
+#: src/pages/routegen/insights/how-often.ts
 msgid "{low} to {high}"
 msgstr "{low} – {high}"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "{low} to under {high}"
+msgstr ""
 
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "{major}.x, now {release}"
@@ -1254,6 +1279,10 @@ msgstr "{title} ({filters})"
 msgid "{title}: {amount}"
 msgstr "{title}: {amount}"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "{to, plural, other {{range} times}}"
+msgstr ""
+
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
 msgstr "{token} debe ser opaco, ya que hay texto encima"
@@ -1510,6 +1539,10 @@ msgstr "{what}: {why}"
 #: src/pages/routegen/insights/charts/rail-ranges.tsx
 msgid "{what}: all of this window"
 msgstr "{what}: todo este período"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "{when} ({count})"
+msgstr ""
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "{when} and before: not tracked yet."
@@ -2346,7 +2379,7 @@ msgstr "Analiza la retención a lo largo del tiempo"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Analyze sessions over time"
-msgstr ""
+msgstr "Analiza las sesiones a lo largo del tiempo"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
@@ -2573,6 +2606,10 @@ msgstr "el avatar {hex} tiene un contraste de {has} bajo trazos negros"
 msgid "Average"
 msgstr "Promedio"
 
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "Average of"
+msgstr ""
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property} without extremes: {label}"
 msgstr "Promedio de {property} sin extremos: {label}"
@@ -2589,6 +2626,7 @@ msgstr "Promedio de <0>{property}</0>"
 msgid "Average without extremes"
 msgstr "Promedio sin extremos"
 
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
 msgstr "prom."
@@ -2854,6 +2892,10 @@ msgstr "Integrado"
 msgctxt "several themes"
 msgid "Built in"
 msgstr "Integrados"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "busiest"
+msgstr ""
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/notes/what-worked.tsx
@@ -5458,7 +5500,7 @@ msgstr "Alto contraste"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "highest"
-msgstr ""
+msgstr "máximo"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Highest conversion rate"
@@ -6253,7 +6295,7 @@ msgstr "Bajo"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "lowest"
-msgstr ""
+msgstr "mínimo"
 
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
@@ -6374,6 +6416,10 @@ msgstr "Puede explicar el aumento: la primera salió aproximadamente {ago} antes
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "measure"
 msgstr "métrica"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "median"
+msgstr ""
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
@@ -6905,6 +6951,10 @@ msgstr "Ningún evento llegó con la hora adelantada 5 minutos o más."
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "No events yet for this profile."
 msgstr "Aún no hay eventos de este perfil."
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "No full hour in this time range"
+msgstr ""
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
@@ -7441,6 +7491,10 @@ msgstr "Solo se aceptan URL https."
 msgid "Only in this project"
 msgstr "Solo en este proyecto"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "only once"
+msgstr ""
+
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only one release"
 msgstr "Solo una versión"
@@ -7752,10 +7806,15 @@ msgctxt "a domain"
 msgid "Pending"
 msgstr "Pendiente"
 
+#: src/pages/routegen/insights/how-often.ts
+msgid "people"
+msgstr ""
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
 msgstr "Personas"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -7828,6 +7887,7 @@ msgid "per day"
 msgstr "por día"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/weekday-hour.ts
 msgid "per hour"
 msgstr "por hora"
 
@@ -7838,6 +7898,10 @@ msgstr "por minuto"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per month"
 msgstr "por mes"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "per person"
+msgstr ""
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "per week"
@@ -8318,6 +8382,10 @@ msgstr "Un cuarto del ancho"
 #: src/hooks/use-debounced-query.ts
 msgid "Query failed"
 msgstr "No se pudo ejecutar la consulta"
+
+#: src/pages/routegen/insights/weekday-hour.ts
+msgid "quietest"
+msgstr ""
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "range"
@@ -9084,7 +9152,7 @@ msgstr "Sesión"
 
 #: src/pages/routegen/insights/sessions.ts
 msgid "Session duration"
-msgstr ""
+msgstr "Duración de la sesión"
 
 #: src/network/transport.ts
 msgid "Session expired. Please sign in again."
@@ -9200,6 +9268,7 @@ msgstr "la banda sombreada es un día habitual"
 msgid "Share"
 msgstr "Compartir"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
@@ -9897,6 +9966,10 @@ msgstr "Suma de <0>{property}</0>"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> divided by {event}"
 msgstr "Suma de <0>{property}</0> dividida entre {event}"
+
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "sum of <0>{property}</0> in this period"
+msgstr ""
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum of <0>{property}</0> per person"
@@ -10802,6 +10875,18 @@ msgstr "Zona horaria"
 msgid "Timeline"
 msgstr "Cronología"
 
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "Times"
+msgstr ""
+
+#: src/pages/routegen/insights/charts/how-often-chart.tsx
+msgid "times in this period"
+msgstr ""
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "times per person"
+msgstr ""
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Times per person"
 msgstr "Veces por persona"
@@ -11172,6 +11257,10 @@ msgstr "No controlado"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Unchanged"
 msgstr "Sin cambios"
+
+#: src/pages/routegen/insights/how-often.ts
+msgid "Under {high}"
+msgstr ""
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "under 1 a day"
@@ -11808,6 +11897,14 @@ msgstr "Semana"
 msgctxt "over dates"
 msgid "Week"
 msgstr "Semana"
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "Weekday"
+msgstr ""
+
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+msgid "Weekday and hour"
+msgstr ""
 
 #: src/auth/auth-wall.tsx
 msgid "Weekly cohorts"
