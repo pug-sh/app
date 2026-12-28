@@ -200,6 +200,16 @@ it('has no change since nothing, and all of it down to nothing', () => {
   })
 })
 
+it('counts whole days without events as 0, where events came only today', () => {
+  const now = { from: '2026-12-14T00:00:00Z', to: NOW, rows: [[...days(14, Number.NaN), 5]] }
+  const before = { from: '2026-11-30T00:00:00Z', to: now.from, rows: [wavy(14, 70)] }
+  for (const aggregation of [TOTAL, SUM, UNIQUE_USERS]) {
+    expect(changeOf(now, before, { draw: drawOf(aggregation) })).toEqual({ percent: -100, word: 'real' })
+  }
+  // The lowest of nothing is unknown.
+  expect(changeOf(now, before, { draw: drawOf(MIN) })).toBeUndefined()
+})
+
 it('has none before a whole bucket has passed', () => {
   const today = { from: '2026-12-28T00:00:00Z', to: NOW, rows: [[10]] }
   expect(changeOf(today, { from: '2026-12-27T00:00:00Z', to: '2026-12-27T10:00:00Z', rows: [[20]] })).toBeUndefined()

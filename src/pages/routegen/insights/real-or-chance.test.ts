@@ -72,6 +72,13 @@ describe('periodsDiffer', () => {
     expect(periodsDiffer(days(101.5, 103.5, 101.5, 103.5), days(99, 101, 99, 101), true)).toBe('chance')
   })
 
+  // For 1.47 degrees of freedom the line is at 11.65, a difference of 13.03 here.
+  it("is stricter where one period's weeks vary more than the other's", () => {
+    expect(periodsDiffer(days(108, 110), days(100, 100), true)).toBe('chance')
+    expect(periodsDiffer(days(112.6, 113.6), days(99, 101), true)).toBe('real')
+    expect(periodsDiffer(days(112.4, 113.4), days(99, 101), true)).toBe('chance')
+  })
+
   it('needs two whole weeks of each', () => {
     expect(periodsDiffer(days(70, 70), days(100, 100), false)).toBe('real')
     expect(periodsDiffer(days(70, 70).slice(1), days(100, 100), false)).toBeUndefined()

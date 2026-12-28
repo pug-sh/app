@@ -68,16 +68,16 @@ export const groupsDiffer = (groups: readonly Group[], looks = 1) => {
   })
 }
 
-// How likely Student's t is to get this far from 0, either way. In this form for an even `freedom` only.
+const STEPS = 300
+
+// How likely Student's t is to get this far from 0, either way. With t as the tangent of an angle, that is how much of
+// the area under a power of the cosine lies past it, so `freedom` can be a fraction.
 const chanceOfT = (t: number, freedom: number) => {
-  const rest = freedom / (freedom + t * t)
-  let term = 1
-  let total = 1
-  for (let i = 2; i < freedom; i += 2) {
-    term *= ((i - 1) / i) * rest
-    total += term
+  const areaPast = (angle: number) => {
+    const step = (Math.PI / 2 - angle) / STEPS
+    return step * sum(Array.from({ length: STEPS }, (_, i) => Math.cos(angle + (i + 0.5) * step) ** (freedom - 1)))
   }
-  return 1 - Math.sqrt(1 - rest) * total
+  return areaPast(Math.atan(Math.abs(t) / Math.sqrt(freedom))) / areaPast(0)
 }
 
 // Without the days that have no value: d3 leaves NaN out.
@@ -105,6 +105,10 @@ export const periodsDiffer = (
   if (periods.flat().filter(Boolean).length < FEWEST_DAYS) return 'chance'
   const change = (sum(later) - sum(earlier)) / count
   if (change === 0 || change > 0 !== rose) return 'chance'
-  const spread = ((variance(later) ?? 0) + (variance(earlier) ?? 0)) / count
-  return chanceOfT(change / Math.sqrt(spread), 2 * count - 2) < WRONG_PERIODS ? 'real' : 'chance'
+  const [ofLater, ofEarlier] = [later, earlier].map(weeks => (variance(weeks) ?? 0) / count)
+  const spread = ofLater + ofEarlier
+  if (spread === 0) return 'real'
+  // Welch's: when one period's weeks vary more than the other's, they say less than as many that vary alike.
+  const freedom = ((count - 1) * spread ** 2) / (ofLater ** 2 + ofEarlier ** 2)
+  return chanceOfT(change / Math.sqrt(spread), freedom) < WRONG_PERIODS ? 'real' : 'chance'
 }
