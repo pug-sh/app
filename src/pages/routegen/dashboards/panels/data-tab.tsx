@@ -104,6 +104,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
 
   // The hours of a week are a view of a trend, which the Display column picks, and a type of their own in the query.
+  // A row that still waited for its event can bring a second one beside them, which makes the tile a line again.
   const savedType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
   const isWeekdayHour =
     isTrends &&

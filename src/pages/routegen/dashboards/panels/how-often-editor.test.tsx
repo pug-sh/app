@@ -1,7 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   type DashboardTile,
   DashboardTileSchema,
@@ -13,10 +16,11 @@ import {
   InsightType,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { DataTab } from './data-tab'
 import { DisplayTab } from './display-tab'
 
-const { TRENDS, FUNNEL, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
 const { UNSPECIFIED, TOTAL, UNIQUE_USERS, SUM, AVG } = AggregationType
 const View = DashboardTileViewMode
 
@@ -126,6 +130,21 @@ describe('the hours of a week, in the tile editor', () => {
     expect([tile.type(), tile.view()]).toEqual([FUNNEL, View.LINE])
     pick('insight Funnel', 'Trends')
     expect([tile.type(), tile.view()]).toEqual([TRENDS, View.LINE])
+  })
+
+  // Retention can ask about any event with a filter. In a trend that row waits for its event, and isn't in the query.
+  it('are a line again once a row that waited for its event has one', async () => {
+    const filters = [{ property: 'plan', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value: 'pro' }]
+    const tile = edit(tileOf({ insightType: RETENTION, events: [{ event: { filters } }, counted(TOTAL)] }, View.LINE))
+    const schema = create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup' }] })
+    await act(async () => getDefaultStore().set(filterSchemaAtom, schema))
+    pick('insight Retention', 'Trends')
+    pick('view Line', 'Weekday and hour')
+    expect([tile.type(), tile.spec()?.events.length]).toEqual([WEEKDAY_HOUR, 1])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Event' }))
+    fireEvent.click(screen.getByRole('option', { name: /signup/ }))
+    expect([tile.type(), tile.view(), tile.spec()?.events.length]).toEqual([TRENDS, View.LINE, 2])
   })
 
   it.each([
