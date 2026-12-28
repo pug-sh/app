@@ -6,6 +6,7 @@ import {
   AggregationType,
   DataPointSchema,
   EventQuerySchema,
+  FunnelStepSchema,
   Granularity,
   InsightQuerySpecSchema,
   InsightType,
@@ -28,6 +29,7 @@ import {
   eventRowColors,
   resultFor,
   SERIES_COLLAPSE,
+  sortFunnelSteps,
   sortTrendSeries,
   specAggregationResolver,
   trendSeriesColor,
@@ -562,5 +564,26 @@ describe('trendSeriesNames', () => {
 
   it("names an all-events row's series by their kinds", () => {
     expect(trendSeriesNames([eventSeries(0, 'click'), eventSeries(0, 'signup')])).toEqual(['click', 'signup'])
+  })
+})
+
+describe("a funnel's steps", () => {
+  const answered = (...steps: [string, number][]) =>
+    steps.map(([eventKind, total]) => create(FunnelStepSchema, { eventKind, total }))
+
+  // As with two page views, each of a page of its own.
+  it('have a number each where some share an event', () => {
+    const steps = answered(['page_view', 100], ['signup', 40], ['page_view', 25], ['page_view', 10])
+    const kinds = ['page_view', 'signup', 'page_view', 'page_view']
+    expect(sortFunnelSteps(steps, kinds).map(({ count }) => count)).toEqual([100, 40, 25, 10])
+  })
+
+  it('go in the order of the events, with 0 for one that has no answer yet', () => {
+    const steps = answered(['signup', 40], ['page_view', 100])
+    expect(sortFunnelSteps(steps, ['page_view', 'signup', 'purchase'])).toEqual([
+      { name: 'page_view', count: 100 },
+      { name: 'signup', count: 40 },
+      { name: 'purchase', count: 0 },
+    ])
   })
 })

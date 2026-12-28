@@ -21,6 +21,7 @@ import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { retentionMeasures } from '../constants'
 import { breakdownLabel, isOthersBreakdown } from '../helpers'
+import { likelyShare } from '../likely-range'
 import { groupsDiffer } from '../real-or-chance'
 import { rangeName } from '../retention-days'
 import {
@@ -32,6 +33,7 @@ import {
   shadeOf,
   shadeTop,
   shareTop,
+  startIsReturn,
   totalsColumns,
   totalsFall,
   totalsMeasure,
@@ -457,6 +459,7 @@ export const RetentionTotals = ({
     if (byRange) return rangeName(ranges[n])
     return n === 0 ? t`Start` : `+${n}`
   }
+  const atStart = (n: number) => (byRange ? ranges[n].firstDay : n) === 0
   const heads = new Map(columns.map(n => [n, nameOf(n)]))
   const cells = rows.map(({ values, did }) =>
     columns.map(n => {
@@ -475,7 +478,7 @@ export const RetentionTotals = ({
       .map(n => ({
         share: values[n],
         people: counted?.[n] ?? people,
-        atStart: (byRange ? ranges[n].firstDay : n) === 0,
+        atStart: atStart(n),
       })),
   )
   const top = cameBack ? shareTop(shares) : shadeTop(compared.map(drawn))
@@ -562,19 +565,25 @@ export const RetentionTotals = ({
     if (value === undefined) return null
     const counted = row.counted?.[n] ?? row.people
     const did = row.did[n]
-    let lines = [valueText(value, inTotal), valueText(otherWay(value, did ?? counted), !inTotal)]
+    const other = otherWay(value, did ?? counted)
+    let lines = [valueText(value, inTotal), valueText(other, !inTotal)]
     if (ofSpend) lines = dividedLines(value, row.spends?.[n] ?? row.spend)
     if (did === 0) lines = []
     const againstOthers = comparedText(row, n)
+    const certain = atStart(n) && startIsReturn(spec)
+    // Of a share of people alone, and under it: in total that is the second line.
+    const likely = measure === UNIQUE_USERS ? likelyShare(inTotal ? other : value, counted, certain) : undefined
+    const shareAt = inTotal ? 1 : 0
     return (
       <div className="space-y-0.5">
         <p translate={row.theirs ? 'no' : undefined} className="text-muted-foreground wrap-anywhere">
           {`${row.fullName} · ${heads.get(n)}`}
         </p>
-        {lines.map(line => (
-          <p key={line} className="tabular-nums">
-            {line}
-          </p>
+        {lines.map((line, i) => (
+          <Fragment key={line}>
+            <p className="tabular-nums">{line}</p>
+            {likely && i === shareAt ? <p className="text-muted-foreground tabular-nums">{likely}</p> : null}
+          </Fragment>
         ))}
         {againstOthers && <p>{againstOthers}</p>}
         <p className="text-muted-foreground">

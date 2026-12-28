@@ -10,6 +10,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
+import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { AGGREGATION_VALUES, NUMERIC_AGGREGATIONS } from './constants'
 
 // Metrics the UI actually offers (everything except UNSPECIFIED). Mirrors the
@@ -140,6 +141,9 @@ export const parseTopKFromSpec = (spec?: InsightQuerySpec): TopKState => {
   return normalizeTopKState(spec.topK)
 }
 
+export const topKValueLabel = (property: string, value: string) =>
+  value ? propertyValueLabel(property, value) : emptyValueLabel(property)
+
 // Share-of-total is only valid for additive metrics. UNIQUE_USERS is excluded:
 // the same user can fall into multiple dimension groups, so per-group counts
 // don't sum to a meaningful total (TopKResult carries no server-side total).
@@ -154,7 +158,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
 // than aggregated, so the grand total, and thus any share-of-total, is unknown
 // (a bare row count can't tell "all values fit" apart from "the rest were dropped").
 export const topKShareInfo = (
-  rows: Pick<TopKRow, 'value' | 'isOthers'>[],
+  rows: readonly Pick<TopKRow, 'value' | 'isOthers'>[],
   metric: AggregationType,
   omitOthers = false,
 ) => {

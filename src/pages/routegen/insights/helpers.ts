@@ -216,9 +216,25 @@ export const seriesName = (number: number) => t`Series ${number}`
 export const cohortName = (number: number) => t`Cohort ${number}`
 export const stepName = (number: number) => t`Step ${number}`
 
+// An event can be several steps, as with two pages of a site, and each has a number of its own.
 export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[]) => {
-  const byKind = new Map(steps.map(s => [s.eventKind, Number(s.total) || 0]))
-  return kindOrder.map((kind, i) => ({ name: kind || stepName(i + 1), count: byKind.get(kind) ?? 0 }))
+  const left = [...steps]
+  return kindOrder.map((kind, i) => {
+    const at = left.findIndex(({ eventKind }) => eventKind === kind)
+    const [step] = at < 0 ? [] : left.splice(at, 1)
+    return { name: kind || stepName(i + 1), count: Number(step?.total) || 0 }
+  })
+}
+
+type StepCount = { readonly count: number }
+
+export const hasFunnelData = (series: readonly { readonly steps: readonly StepCount[] }[]) =>
+  series.some(({ steps }) => steps.some(({ count }) => count > 0))
+
+// The percentage of a funnel's people who got to a step: of all who started, and of those at the step before it.
+export const stepRates = (steps: readonly StepCount[], at: number) => {
+  const rate = (whole: number) => (whole > 0 ? (steps[at].count / whole) * 100 : 0)
+  return { fromStart: rate(steps[0].count), fromPrevious: at > 0 ? rate(steps[at - 1].count) : undefined }
 }
 
 export const othersLabel = () => t`(others)`

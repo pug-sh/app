@@ -202,6 +202,15 @@ const PATHS = spec({
   },
 })
 
+const FOUR_STEPS = spec({
+  insightType: USER_FLOW,
+  userFlow: {
+    nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+    groupBy: UserFlowQuery_GroupBy.SESSION,
+    maxHops: 3,
+  },
+})
+
 describe('insightsSearchFromSpec', () => {
   it.each([
     ['trends', TRENDS_OF_TWO],
@@ -226,6 +235,7 @@ describe('insightsSearchFromSpec', () => {
     ['top K', TOP_PAGES],
     ['a map', BY_COUNTRY],
     ['a user flow', PATHS],
+    ['a user flow of four steps', FOUR_STEPS],
   ])('has the insights page send the query again, for %s', (_name, of) => {
     const { spec: sent } = opened(insightsSearchFromSpec(of, WEEK, Granularity.DAY))
     expect(asks(sent)).toEqual(asks(of))
@@ -417,7 +427,6 @@ describe('noteChartHref', () => {
       "the server's own count of split values",
       { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
     ],
-    ['a flow of fewer steps than it draws', { insightType: USER_FLOW, userFlow: { maxHops: 4 } }],
     ['a flow of fewer events at each step', { insightType: USER_FLOW, userFlow: { maxNodes: 10 } }],
     ['a flow of fewer links', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
     // It keeps the first ones and drops the rest.
@@ -445,6 +454,7 @@ describe('noteChartHref', () => {
     ['as many steps as a funnel takes', { insightType: FUNNEL, events: rowsOf(20) }],
     ['as many filters as one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 20) }],
     ['as many filters as an event takes', signupsWith(50)],
+    ['as many steps as a user flow takes', { insightType: USER_FLOW, userFlow: { maxHops: 10 } }],
   ])('takes a chart at its limit: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })

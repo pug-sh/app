@@ -19,6 +19,7 @@ import {
   SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
 
@@ -175,6 +176,24 @@ const flow = {
   ],
   links: [{ source: '0:visit', target: '1:signup', value: 9n }],
 }
+
+it("names the values of a flow's property", () => {
+  const nodes = flow.nodes.map((node, i) => ({ ...node, label: ['IN', 'NP'][i] }))
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.USER_FLOW,
+          userFlow: { nodeKind: UserFlowQuery_NodeKind.PROPERTY, nodeProperty: '$country' },
+        })}
+        result={create(QueryResponseSchema, { result: { case: 'userFlow', value: { ...flow, nodes } } }).result}
+        granularity={Granularity.DAY}
+      />
+    </Provider>,
+  )
+  expect(container.textContent).toMatch(/India.*Nepal/)
+})
 
 // A tile keeps a number's view when its type changes, and can be saved so.
 it.each([

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { speak } from '@/test/speak'
 import { compactNumber, countRead, formatMoney } from './format'
-import { formatPercent } from './intl'
+import { formatPercent, formatPercentRange } from './intl'
 
 describe('compactNumber', () => {
   it.each([
@@ -110,5 +110,25 @@ describe('formatPercent', () => {
   it('prints it as Russian writes it', () => {
     speak('ru')
     expect(formatPercent(12.345, 1)).toBe('12,3\u00a0%')
+  })
+})
+
+describe('formatPercentRange', () => {
+  // `Intl` has a format for ranges too, which writes the sign twice in English, and a hyphen in Spanish and Chinese.
+  it.each([
+    ['en', '40.4–59.6%'],
+    ['es', '40,4–59,6\u00a0%'],
+    ['pt', '40,4–59,6%'],
+    ['ru', '40,4–59,6\u00a0%'],
+    ['zh', '40.4–59.6%'],
+  ] as const)('has one sign for both ends, as %s writes it', (language, text) => {
+    speak(language)
+    expect(formatPercentRange(40.383, 59.617, 1)).toBe(text)
+  })
+
+  it('has as many decimals at both ends', () => {
+    expect(formatPercentRange(0, 9.64, 1)).toBe('0.0–9.6%')
+    expect(formatPercentRange(1.15, 100, 1)).toBe('1.1–100.0%')
+    expect(formatPercentRange(12.345, 40, 0)).toBe('12–40%')
   })
 })

@@ -11,7 +11,6 @@ import {
   type RetentionSeries,
   TopKQuery_Dimension,
   type TopKRow,
-  type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
@@ -46,10 +45,11 @@ import {
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
+import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { hasValues, isOlderAnswer, type totalsMissing } from './retention-totals'
-import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
+import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
+import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
 export type CompareCaption = 'line' | 'empty'
@@ -143,8 +143,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionResult,
   resultSpec,
   onCurrency,
-  userFlowResult,
-  userFlowProperty,
+  userFlow,
   hideLegend,
   legendPosition,
   showPieLabels = true,
@@ -217,8 +216,8 @@ export const InsightsContent = memo(function InsightsContent({
   resultSpec?: InsightQuerySpec
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
-  userFlowResult?: UserFlowResult
-  userFlowProperty?: string
+  // Built where the answer is, so that all who ask what of it is drawn get the same.
+  userFlow?: SankeyGraph
   // Hides the shared series-summary legend. The traffic-analytics
   // main chart opts in via InsightTileView's hideSummary (summing per-bucket session averages is
   // meaningless there, and the stat cards already carry the accurate scalar).
@@ -281,7 +280,6 @@ export const InsightsContent = memo(function InsightsContent({
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero =
     !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
-  const hasFunnelData = funnelSeriesData.some(s => s.steps.some(step => step.count > 0))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
   else if (drawsLines && comparisonEmpty) compareCaption = 'empty'
@@ -312,12 +310,6 @@ export const InsightsContent = memo(function InsightsContent({
   const resolvedLegendPosition = legendPosition ?? (viewMode === 'pie' ? 'bottom' : 'top')
 
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
-  // Built once here so the empty-state decision below and the chart itself agree on which links
-  // are drawable.
-  const userFlowData = useMemo(
-    () => (userFlowResult ? buildSankeyData(userFlowResult, userFlowProperty) : undefined),
-    [userFlowResult, userFlowProperty],
-  )
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
   const buckets = useMemo(() => {
@@ -522,7 +514,7 @@ export const InsightsContent = memo(function InsightsContent({
 
   const renderFunnelContent = () => {
     if (funnelSeriesData.length === 0) return renderLoadingEmptyState()
-    if (!hasFunnelData) return renderNoEvents()
+    if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
 
     if (breakdowns.length > 0) {
       const breakdownBody = (
@@ -552,14 +544,14 @@ export const InsightsContent = memo(function InsightsContent({
         </div>
       )
     }
-    if (!userFlowResult || !userFlowData) return renderLoadingEmptyState()
+    if (!userFlow) return renderLoadingEmptyState()
 
     // Ask the built graph, not the response: buildSankeyData drops links whose endpoints don't
     // resolve, whose count isn't positive, or that don't advance exactly one step, so a non-empty
     // response can still have nothing to draw. Guarding on the raw count let that case fall
     // through to a chart with no chart in it.
-    const degraded = sankeyIncompleteReason(userFlowData)
-    if (userFlowData.links.length === 0) {
+    const degraded = sankeyIncompleteReason(userFlow)
+    if (userFlow.links.length === 0) {
       // "No transitions recorded in this period" is only true when the server sent none. Saying it
       // over transitions we merely failed to read tells the reader their sessions are single-event
       // bounces: a wrong, actionable conclusion, and the worst thing this chart can claim.
@@ -579,7 +571,7 @@ export const InsightsContent = memo(function InsightsContent({
 
     return (
       <>
-        <SankeyChart data={userFlowData} className={compact ? 'h-full min-h-[120px] w-full' : undefined} />
+        <SankeyChart data={userFlow} className={compact ? 'h-full min-h-[120px] w-full' : undefined} />
         {/* The chart is internally consistent about numbers that understate, so there is nothing in
             it to be suspicious of. Same slot and treatment as the breakdown truncation notice. */}
         {degraded ? <p className="mt-2 text-xs text-muted-foreground">{degraded}</p> : null}
@@ -658,6 +650,7 @@ export const InsightsContent = memo(function InsightsContent({
             buckets={buckets}
             granularity={granularity}
             timeZone={timeZone}
+            startIsReturn={startIsReturn(resultSpec)}
             compact={compact}
           />
           {renderTruncationNotice(retentionSeriesList.length)}
@@ -673,6 +666,7 @@ export const InsightsContent = memo(function InsightsContent({
         buckets={buckets}
         granularity={granularity}
         timeZone={timeZone}
+        startIsReturn={startIsReturn(resultSpec)}
         compact={compact}
       />
     )
