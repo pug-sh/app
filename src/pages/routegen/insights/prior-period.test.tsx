@@ -101,7 +101,8 @@ it('restores the comparison from a link and displays an empty current window aga
   open(true)
   expect(await screen.findByText(caption)).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
-  expect(document.body.textContent).toContain('vs prior day −100%')
+  // The page also holds the longest change, out of sight.
+  expect(screen.getByText('vs prior day').parentElement?.textContent).toBe('vs prior day −100%')
 })
 
 it('has room for the change since the previous period, then says it and whether it could be chance', async () => {
@@ -140,7 +141,7 @@ it('has room for the change since the previous period, then says it and whether 
     )
   const [start, end] = [new Date('2025-12-05T05:00:00Z'), new Date('2025-12-19T04:59:59.999Z')]
   open(true, Granularity.DAY, start, end)
-  const room = await screen.findByText('vs prior 2w −100%, could be chance')
+  const room = await screen.findByText('vs prior 2w <−999%, could be chance')
   expect(room.classList).toContain('invisible')
   expect(screen.queryByText('vs prior 2w')).toBeNull()
 

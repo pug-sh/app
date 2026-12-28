@@ -38,9 +38,10 @@ describe('groupsDiffer', () => {
     expect(groupsDiffer([group(4, 4), group(50, 1000)])).toEqual(['chance', 'chance'])
   })
 
+  // A chance of 0.024, against a line of 0.025 for two groups. It would be 0.017 with the rest as a third.
   it('counts the rest among the others, without a word for it', () => {
-    expect(groupsDiffer([group(17, 100), group(30, 100)])).toEqual(['chance', 'chance'])
-    expect(groupsDiffer([group(17, 100), group(30, 100), group(270, 900, true)])).toEqual(['real', 'chance', undefined])
+    expect(groupsDiffer([group(19, 100), group(30, 100)])).toEqual(['chance', 'chance'])
+    expect(groupsDiffer([group(19, 100), group(30, 100), group(270, 900, true)])).toEqual(['real', 'chance', undefined])
   })
 
   it('says nothing where there is nothing to compare', () => {
@@ -69,6 +70,13 @@ describe('periodsDiffer', () => {
     expect(periodsDiffer(days(108.8, 110.8), days(99, 101), true)).toBe('chance')
     expect(periodsDiffer(days(101.6, 103.6, 101.6, 103.6), days(99, 101, 99, 101), true)).toBe('real')
     expect(periodsDiffer(days(101.5, 103.5, 101.5, 103.5), days(99, 101, 99, 101), true)).toBe('chance')
+  })
+
+  // For 1.47 degrees of freedom the line is at 11.65, a difference of 13.03 here.
+  it("is stricter where one period's weeks vary more than the other's", () => {
+    expect(periodsDiffer(days(108, 110), days(100, 100), true)).toBe('chance')
+    expect(periodsDiffer(days(112.6, 113.6), days(99, 101), true)).toBe('real')
+    expect(periodsDiffer(days(112.4, 113.4), days(99, 101), true)).toBe('chance')
   })
 
   it('needs two whole weeks of each', () => {

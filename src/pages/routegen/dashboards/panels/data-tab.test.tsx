@@ -217,6 +217,12 @@ describe('dashboard tile editor on sessions', () => {
     expect(spec()).toMatchObject({ ...kept, session: { metric: AVG_DURATION, scope: { kind: 'page_view' } } })
   })
 
+  it('asks about any event once its own is cleared, and still measures the same', () => {
+    const spec = renderTile(bounces())
+    fireEvent.click(screen.getByText('page_view').closest('button')?.nextElementSibling as Element)
+    expect(spec()?.session).toMatchObject({ metric: BOUNCE_RATE, scope: { kind: '' } })
+  })
+
   it('makes a chart of sessions of a trend, and a trend of it again', () => {
     const spec = renderTab(AggregationType.UNIQUE_USERS)
     fireEvent.click(screen.getByRole('button', { name: 'insight Trends' }))

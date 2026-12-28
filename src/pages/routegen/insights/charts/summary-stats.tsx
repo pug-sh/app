@@ -25,18 +25,25 @@ const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
   [Granularity.MONTH]: msg`per month`,
 }
 
+// Above this, a change only says that there was next to nothing before. It is also what bounds the text's length.
+const MOST_PERCENT = 999
+
 const changeText = ({ percent, word }: PeriodChange) => {
-  const size = Math.abs(percent)
-  const sign = percent < 0 ? '−' : '+'
+  const size = Math.min(Math.abs(percent), MOST_PERCENT)
+  let sign = percent < 0 ? '−' : '+'
+  if (percent === 0) sign = ''
+  if (percent > MOST_PERCENT) sign = '>'
+  // What can go below 0, as a profit does, can fall by more than all of it.
+  if (percent < -MOST_PERCENT) sign = '<−'
   // 9.96 would print as 10.0%.
-  const change = `${size === 0 ? '' : sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`
+  const change = `${sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`
   if (!word) return change
   return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
 }
 
 const longestChange = (withWord: boolean) => {
   const [real, chance] = (['real', 'chance'] as const).map(word =>
-    changeText({ percent: -100, word: withWord ? word : undefined }),
+    changeText({ percent: Number.NEGATIVE_INFINITY, word: withWord ? word : undefined }),
   )
   return real.length > chance.length ? real : chance
 }

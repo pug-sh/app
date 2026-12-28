@@ -8,18 +8,24 @@ import {
   InsightTileContentSchema,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tileDecimals } from '../../insights/value-format'
 import { FormatTab } from './format-tab'
 
-const lineTile = (yAxisFormat: F, options: { decimals?: number; prefix?: string; suffix?: string } = {}) =>
+const lineTile = (
+  yAxisFormat: F,
+  { metric, ...options }: { decimals?: number; prefix?: string; suffix?: string; metric?: SessionMetric } = {},
+) =>
   create(DashboardTileSchema, {
     viewMode: DashboardTileViewMode.LINE,
     visualization: create(VisualizationOptionsSchema, { yAxisFormat, ...options }),
     content: {
       case: 'insight',
       value: create(InsightTileContentSchema, {
-        spec: create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS }),
+        spec: create(InsightQuerySpecSchema, {
+          insightType: InsightType.TRENDS,
+          session: metric === undefined ? undefined : { metric },
+        }),
       }),
     },
   })
@@ -36,6 +42,14 @@ describe('FormatTab value format', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Duration' }))
 
     expect(patchedFormat(onPatch)).toBe(F.DURATION_SECONDS)
+  })
+
+  it.each([
+    ['a rate', SessionMetric.BOUNCE_RATE, 'format Auto'],
+    ['a count', SessionMetric.SESSIONS, 'format Plain'],
+  ])('says what %s of sessions prints in while nobody has picked a format', (_, metric, name) => {
+    render(<FormatTab tile={lineTile(F.UNSPECIFIED, { metric })} onPatch={vi.fn()} />)
+    expect(screen.getByRole('button', { name })).toBeTruthy()
   })
 
   it('changes the unit within a kind', () => {

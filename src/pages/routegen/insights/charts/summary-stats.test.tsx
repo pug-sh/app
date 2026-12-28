@@ -246,6 +246,12 @@ describe('beside an earlier period', () => {
     expect([9.96, 9.94, -0.05, 0].map(change)).toEqual(['+10%', '+9.9%', '−0.1%', '0.0%'])
   })
 
+  it('never says more than it has room for', () => {
+    const change = (percent: number) => compared({ percent }).text?.split('4w ')[1]
+    const changes = [999, 1000, 1e6, -100, -999, -1e6].map(change)
+    expect(changes).toEqual(['+999%', '>999%', '>999%', '−100%', '−999%', '<−999%'])
+  })
+
   it('wraps where its line is too long for the box', () => {
     compared({ percent: -30.4, word: 'chance' })
     expect(screen.getByText('avg').closest('.truncate')).toBeNull()
@@ -255,13 +261,13 @@ describe('beside an earlier period', () => {
   it('has the same room before and after it is known, so nothing moves', () => {
     const [before, after] = [undefined, { percent: -30.4, word: 'real' as const }].map(change => compared(change, 15))
     expect([before.text, after.text]).toEqual(['avg2 · peak3', 'avg2 · peak3 · vs prior 4w −30%, likely real'])
-    expect([before.room, after.room]).toEqual(Array(2).fill('vs prior 4w −100%, could be chance'))
+    expect([before.room, after.room]).toEqual(Array(2).fill('vs prior 4w <−999%, could be chance'))
     expect(before.height).toBe(after.height)
   })
 
   it('has room for a word only where one can come', () => {
-    expect(compared(undefined, 13).room).toBe('vs prior 4w −100%')
-    expect(compared(undefined, 15, Granularity.WEEK).room).toBe('vs prior 4w −100%')
+    expect(compared(undefined, 13).room).toBe('vs prior 4w <−999%')
+    expect(compared(undefined, 15, Granularity.WEEK).room).toBe('vs prior 4w <−999%')
   })
 
   it('has room for the longer word, which is the other one in Chinese', () => {
