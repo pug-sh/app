@@ -91,8 +91,9 @@ export const PieChart = ({
   const hasNegativeValue = collapsed.some(slice => slice.value < 0)
   const slices = collapsed.filter(slice => slice.value > 0)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
-  // Medians of several splits come to nothing together, so a slice says its median and no share.
-  const addsUp = slices.length < 2 || !aggregations.some(needsTotal)
+  // Medians of several splits come to nothing together, so a slice says its median and no share. A split with a median
+  // of 0 is one of them, though it has no slice.
+  const addsUp = collapsed.length < 2 || !aggregations.some(needsTotal)
   const active = slices.find(slice => slice.name === activeName) ?? null
 
   useEffect(() => {

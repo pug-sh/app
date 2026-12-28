@@ -72,10 +72,14 @@ const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResol
 
 // Why a query has no one number: several series whose totals only the server knows have none together.
 export const kpiBlockedReason = ({ kinds, rows, formulas: [formula] }: TrendsDraw, isSplit: boolean) => {
-  const hasServerTotal = (row: number) => needsTotal(rows[row]?.aggregation)
-  if (formula) return isSplit && rowsRead(formula.node).some(hasServerTotal) ? t`Needs no breakdown` : undefined
-  const isOneSeries = kinds.length === 1 && kinds[0] !== '' && !isSplit
-  return !isOneSeries && kinds.some((_, row) => hasServerTotal(row)) ? t`Needs one event and no breakdown` : undefined
+  const read = formula ? rowsRead(formula.node) : kinds.map((_, row) => row)
+  const serverTotals = read.filter(row => needsTotal(rows[row]?.aggregation))
+  if (serverTotals.length === 0) return undefined
+  // A row of any event has a series for each kind.
+  const isOfAny = serverTotals.some(row => kinds[row] === '')
+  if (formula && !isOfAny) return isSplit ? t`Needs no breakdown` : undefined
+  const isOneSeries = kinds.length === 1 && !isOfAny && !isSplit
+  return isOneSeries ? undefined : t`Needs one event and no breakdown`
 }
 
 export const KpiReason = ({ reason }: { reason: string }) => (

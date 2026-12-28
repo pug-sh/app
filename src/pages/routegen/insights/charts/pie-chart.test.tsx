@@ -61,6 +61,13 @@ describe('PieChart', () => {
       expect(screen.getAllByText('12')).toHaveLength(2)
     })
 
+    it('has none where a split of 0 leaves only one slice', () => {
+      drawn(STDDEV, [30, 0])
+      expect(screen.queryByText('total')).toBeNull()
+      expect(screen.queryByText(/%/)).toBeNull()
+      expect(screen.getAllByRole('img').map(slice => slice.getAttribute('aria-label'))).toEqual(['split 0: 30'])
+    })
+
     it('has a total where it is of one series', () => {
       drawn(PERCENTILE, [30])
       expect(screen.getByText('total')).toBeTruthy()

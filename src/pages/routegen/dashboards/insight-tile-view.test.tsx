@@ -490,6 +490,7 @@ describe('a tile of a measure that only the server can total', () => {
     ['beside a second event', { events: [count, median('purchase')] }, undefined, 'Needs one event and no breakdown'],
     ['of any event', { events: [median('')] }, undefined, 'Needs one event and no breakdown'],
     ['in a formula that is split', { events: [median('purchase'), count], ...country }, 'A / B', 'Needs no breakdown'],
+    ['in a formula of any event', { events: [median(''), count] }, 'A / B', 'Needs one event and no breakdown'],
   ])('says why it has no number %s', (_, asked, formula, reason) => {
     expect(drawn(KPI, asked, [12, 7], formula).textContent).toBe(reason)
     expect(drawn(LINE, asked, [12, 7], formula).textContent).not.toContain(reason)
@@ -499,9 +500,47 @@ describe('a tile of a measure that only the server can total', () => {
     ['one event', { events: [median('purchase')] }, undefined, '12'],
     ['a formula', { events: [median('purchase'), count] }, 'A * 2', '24'],
     ['a split formula that leaves it out', { events: [median('purchase'), count], ...country }, 'B', '45'],
+    ['a formula that leaves any event out', { events: [median(''), count] }, 'B', '45'],
   ])('is a number for %s', (_, asked, formula, figure) => {
     const totals = asked.events?.length === 1 ? [12] : [12, 7]
     expect(drawn(KPI, asked, totals, formula).querySelector('.tabular-nums')?.textContent).toBe(figure)
+  })
+
+  it.each([
+    ['itself', undefined],
+    ['a formula of it', 'A'],
+  ])('has slices without a total or a share in a pie of %s', (_, expression) => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      events: [median('purchase')],
+      ...country,
+    })
+    const tileSpec = clone(InsightQuerySpecSchema, spec)
+    if (expression) {
+      tileSpec.formulas = [create(FormulaSchema, { expression })]
+      tileSpec.events[0].hidden = true
+    }
+    const split = ($country: string, total: number) => ({
+      eventKind: 'purchase',
+      breakdown: { $country },
+      total,
+      points: [{ time: timestampFromDate(at(0)), value: 5 }],
+    })
+    const series = [split('DE', 30), split('FR', 12)]
+    const { container } = render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={tileOf(DashboardTileViewMode.PIE)}
+          spec={spec}
+          tileSpec={tileSpec}
+          result={{ case: 'trends', value: create(TrendsResultSchema, { series }) }}
+          granularity={Granularity.HOUR}
+        />
+      </Provider>,
+    )
+    expect(container.querySelectorAll('[data-pie-slice]')).toHaveLength(2)
+    expect(container.textContent).toContain('30')
+    expect(container.textContent).not.toMatch(/42|total|%/)
   })
 
   it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>]>([
