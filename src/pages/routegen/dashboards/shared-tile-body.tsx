@@ -45,8 +45,7 @@ export const SharedTileBody = ({
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
   const failure = outcome.case === 'errorMessage' ? outcome.value : null
-  const covered = timeRange ?? savedRange
-  // One start for every tile, which a picked range has on a whole bucket.
+  // The range that was asked for, the same for every tile. A picked one starts on a whole bucket.
   const asked = timeRange ? { from: alignRangeStart(timeRange, granularity, timeZone), to: timeRange.to } : savedRange
 
   return (
@@ -65,7 +64,7 @@ export const SharedTileBody = ({
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}
-        coveredRange={covered && answeredRange(covered, computedAt)}
+        coveredRange={asked && answeredRange(asked, computedAt)}
         compact
       />
     </TileShell>

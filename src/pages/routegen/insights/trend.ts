@@ -3,7 +3,7 @@ import { cumsum, max, mean, sum } from 'd3-array'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { formatGrowth } from '@/lib/intl'
-import { endsPartway } from './analysis'
+import { isWholeBucket } from './analysis'
 import type { ChartPoint } from './charts/types'
 
 export type Trend = {
@@ -62,16 +62,16 @@ export const growthText = (growth: number, granularity: Granularity) => {
   return granularity === Granularity.MONTH ? t`${change} a month` : t`${change} a week`
 }
 
-// Only the last bucket of a chart can still be running.
+// Only the two ends of a chart can be cut short.
 export const wholeBuckets = (
   points: readonly ChartPoint[],
   granularity: Granularity,
   timeZone: string,
   range: TimeRange | undefined,
-) => {
-  const last = points.at(-1)
-  return last && endsPartway(last.date, asDrawn(granularity), timeZone, range) ? points.length - 1 : points.length
-}
+) =>
+  points.filter(
+    ({ date }, i) => (i > 0 && i < points.length - 1) || isWholeBucket(date, asDrawn(granularity), timeZone, range),
+  )
 
 const squares = (values: readonly number[]) => sum(values, value => value * value)
 
@@ -136,7 +136,7 @@ export const seriesTrends = (
   timeZone: string,
   range: TimeRange | undefined,
 ): Trends => {
-  const whole = points.slice(0, wholeBuckets(points, granularity, timeZone, range))
+  const whole = wholeBuckets(points, granularity, timeZone, range)
   const least = LEAST[asDrawn(granularity)] ?? Number.POSITIVE_INFINITY
   const season = asDrawn(granularity) === Granularity.DAY ? 7 : 1
   return (points[0]?.values ?? []).map((_, si) => {

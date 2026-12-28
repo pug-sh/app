@@ -104,6 +104,21 @@ describe('seriesTrends', () => {
     expect(trendOf(values, DAY, { from: at(0), to: new Date(at(14).getTime() + 3_600_000) })?.to).toEqual(at(13))
   })
 
+  // As in a year by days whose start can't be put on a whole one, or in weeks from the first of a month.
+  it.each([
+    [DAY, 15],
+    [WEEK, 5],
+  ])('leaves out a first bucket of %s that began before the range', (granularity, count) => {
+    const values = [3, ...Array.from({ length: count - 1 }, (_, i) => 101 + i)]
+    const range = { from: new Date(at(0).getTime() + 3_600_000), to: at(count, granularity) }
+    const trend = trendOf(values, granularity, range)
+    expect(trend).toMatchObject({ from: at(1, granularity), clear: true })
+    expect(trend?.start).toBeCloseTo(101)
+    expect(trendOf(values, granularity, { ...range, from: at(0) })?.from).toEqual(at(0))
+    // Nor does it count among those that a line needs.
+    expect(trendOf(values.slice(1), granularity, range)).toBeUndefined()
+  })
+
   it.each([
     [DAY, 14],
     [WEEK, 4],
@@ -149,14 +164,18 @@ it('reads an unset granularity as days', () => {
   const byDay = seriesTrends(points, DAY, 'UTC', undefined)
   expect(byDay[0]).toMatchObject({ to: at(28), clear: true })
   expect(seriesTrends(points, UNSPECIFIED, 'UTC', undefined)).toEqual(byDay)
-  expect(wholeBuckets(points, UNSPECIFIED, 'UTC', undefined)).toBe(29)
+  expect(wholeBuckets(points, UNSPECIFIED, 'UTC', undefined)).toHaveLength(29)
 })
 
-it('counts the whole buckets of a chart', () => {
+it('takes the whole buckets of a chart', () => {
   const points = rows([[1, 2, 3]])
-  expect(wholeBuckets(points, DAY, 'UTC', undefined)).toBe(3)
-  expect(wholeBuckets(points, DAY, 'UTC', { from: at(0), to: new Date(at(2).getTime() + 1) })).toBe(2)
-  expect(wholeBuckets([], DAY, 'UTC', undefined)).toBe(0)
+  const [first, second, third] = points
+  const after = (day: number) => new Date(at(day).getTime() + 1)
+  expect(wholeBuckets(points, DAY, 'UTC', undefined)).toEqual(points)
+  expect(wholeBuckets(points, DAY, 'UTC', { from: at(0), to: after(2) })).toEqual([first, second])
+  expect(wholeBuckets(points, DAY, 'UTC', { from: after(0), to: at(3) })).toEqual([second, third])
+  expect(wholeBuckets([first], DAY, 'UTC', { from: after(0), to: at(3) })).toEqual([])
+  expect(wholeBuckets([], DAY, 'UTC', undefined)).toEqual([])
 })
 
 describe('trendBlockedReason', () => {

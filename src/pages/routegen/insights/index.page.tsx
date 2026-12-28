@@ -935,6 +935,7 @@ const Insights = () => {
                   buckets={
                     resultKey === queryKey && drawing.tablePoints.length > 0
                       ? wholeBuckets(drawing.tablePoints, resultGranularity, reportingTimeZone, queried?.coveredRange)
+                          .length
                       : undefined
                   }
                   spec={askedSpec}

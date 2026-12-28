@@ -7,6 +7,7 @@ import { expect, it, vi } from 'vitest'
 import {
   DashboardTileSchema,
   DashboardTileViewMode,
+  RenderedTileSchema,
   VisualizationOptions_YAxisFormat,
   type VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -43,6 +44,7 @@ vi.mock('@/components/charts/tooltip', async () => {
 })
 
 const { InsightTileView } = await import('./insight-tile-view')
+const { SharedTileBody } = await import('./shared-tile-body')
 
 const series = (values: number[], breakdown: Record<string, string> = {}) =>
   create(TrendSeriesSchema, {
@@ -257,6 +259,30 @@ it('takes a trend line past a day without a value, not down to 0', () => {
   expect(drawn).toEqual({ lines: 1, figure: '+27% a week' })
   const atZero = trendOf(renderTile(LINE, { trendLine: true }, { rows: [series(CLIMB.with(3, 0))] }))
   expect(atZero.figure).not.toBe(drawn.figure)
+})
+
+// Four weeks from a Wednesday on. A picked range is asked for from the Monday before, and the saved one as it is.
+const FROM_WEDNESDAY = { from: new Date(Date.UTC(2026, 5, 3)), to: new Date(Date.UTC(2026, 5, 29)) }
+it.each([
+  ['keeps the first week of a picked range', { timeRange: FROM_WEDNESDAY }, { lines: 1, figure: '+10% a week' }],
+  ['leaves out the cut first week of the saved one', { savedRange: FROM_WEDNESDAY }, { lines: 0, figure: undefined }],
+])('%s in a trend line on a public link', (_, range, drawn) => {
+  const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
+  const points = [100, 110, 121, 133].map((value, week) => ({
+    time: timestampFromDate(new Date(Date.UTC(2026, 5, 1 + 7 * week))),
+    value,
+  }))
+  const value = create(TrendsResultSchema, { series: [{ eventKind: 'signup', points }] })
+  const renderedTile = create(RenderedTileSchema, {
+    tile: { content: { case: 'insight', value: { spec } }, viewMode: LINE, visualization: { trendLine: true } },
+    outcome: { case: 'result', value: { result: { case: 'trends', value } } },
+  })
+  const { container } = render(
+    <Provider store={createStore()}>
+      <SharedTileBody renderedTile={renderedTile} granularity={Granularity.WEEK} timeZone="UTC" {...range} />
+    </Provider>,
+  )
+  expect(trendOf(container)).toEqual(drawn)
 })
 
 it('takes the trend of this period alone beside the previous one', () => {

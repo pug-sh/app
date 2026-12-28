@@ -103,6 +103,10 @@ export const endsPartway = (start: Date, granularity: Granularity, timeZone: str
   return end.getTime() - Math.min(range?.to.getTime() ?? Number.POSITIVE_INFINITY, Date.now()) > BUCKET_ENDED_MS
 }
 
+// Whether a bucket is over and all of it is in the range, which can also begin partway through its first.
+export const isWholeBucket = (start: Date, granularity: Granularity, timeZone: string, range: TimeRange | undefined) =>
+  !(range && start < range.from) && !endsPartway(start, granularity, timeZone, range)
+
 // What a chart does to each row before its formulas run, or undefined when it draws them as they are.
 export const rowTransform = (
   analysis: Pick<Analysis, 'rolling' | 'runningTotal'> | undefined,

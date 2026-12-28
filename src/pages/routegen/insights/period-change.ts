@@ -3,7 +3,7 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { DataPointSchema, Granularity, type TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
-import { endsPartway } from './analysis'
+import { isWholeBucket } from './analysis'
 import type { ChartComparison } from './charts/common'
 import { drawTrendComparison, drawTrends } from './formula-series'
 import { aggregationReadsAsZero, collapseValues, fillBucketGrid, SERIES_COLLAPSE } from './helpers'
@@ -23,9 +23,7 @@ type Current = Parameters<typeof drawTrendComparison>[1] & {
 const wholeBuckets = (range: TimeRange, granularity: Granularity, timeZone: string) => {
   const first = floorToZoneBucket(range.from, granularity, timeZone).getTime()
   const starts = fillBucketGrid([first], granularity, timeZone, Math.min(range.to.getTime(), Date.now()))
-  return starts
-    .map(ms => new Date(ms))
-    .filter(start => start >= range.from && !endsPartway(start, granularity, timeZone, range))
+  return starts.map(ms => new Date(ms)).filter(start => isWholeBucket(start, granularity, timeZone, range))
 }
 
 type Drawing = ReturnType<typeof drawTrends>
