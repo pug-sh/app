@@ -293,6 +293,14 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, could be chance"
+msgstr "{change}，可能只是偶然"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "{change}, likely real"
+msgstr "{change}，很可能是真实变化"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{clicks, plural, one {# click} other {# clicks}}"
 msgstr "{clicks, plural, other {#次点击}}"
@@ -2337,6 +2345,10 @@ msgid "Analyze retention over time"
 msgstr "分析留存随时间的变化"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "Analyze sessions over time"
+msgstr "分析会话随时间的变化"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "Analyze step-by-step conversion"
 msgstr "分析每一步的转化"
 
@@ -2569,6 +2581,7 @@ msgstr "{property} 的平均值：{label}"
 msgid "Average of <0>{property}</0>"
 msgstr "<0>{property}</0> 的平均值"
 
+#: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
 msgstr "平均"
@@ -2760,7 +2773,7 @@ msgstr "已显示机器人"
 msgid "Bottom"
 msgstr "底部"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Bounce rate"
 msgstr "跳出率"
@@ -3271,9 +3284,21 @@ msgstr "与上一周期比较"
 msgid "Compare unavailable · {label}"
 msgstr "无法比较 · {label}"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Compared with all the others together"
+msgstr "与其他各组合计相比"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Compared with others like them, it was {alike} against {others}."
 msgstr "与类似的人相比，则是{alike}对{others}。"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: could be chance"
+msgstr "与其他各组相比：可能只是偶然"
+
+#: src/pages/routegen/insights/charts/retention-totals.tsx
+msgid "Compared with the others: likely real"
+msgstr "与其他各组相比：很可能是真实差异"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Completed"
@@ -3474,6 +3499,10 @@ msgstr "请立即复制此密钥。之后不会再显示。"
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "复制到看板"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "could be chance"
+msgstr "可能只是偶然"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Could not apply the {property} filter"
@@ -4650,7 +4679,7 @@ msgstr "已于{date}结束的计费周期内超出免费额度的事件数，以
 msgid "Events past your free allowance in this billing period, as last reported to the payment provider: a running count, not an invoice. Includes any events from the previous period that were counted late."
 msgstr "本计费周期内超出免费额度的事件数，以最近一次上报给支付服务商的数据为准：这是累计中的数字，不是账单。包含上一周期延迟计入的事件。"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
+#: src/pages/routegen/insights/sessions.ts
 msgid "Events per session"
 msgstr "每次会话事件数"
 
@@ -5424,6 +5453,10 @@ msgstr "高"
 msgid "High contrast"
 msgstr "高对比度"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "highest"
+msgstr "最高"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Highest conversion rate"
 msgstr "转化率最高"
@@ -5756,6 +5789,10 @@ msgstr "加入了工作区"
 msgid "Journey"
 msgstr "旅程"
 
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "Judged by how much the weeks in each period differ anyway"
+msgstr "根据各周期内每周本来就有的波动判断"
+
 #: src/hooks/use-relative-time.ts
 msgid "just now"
 msgstr "刚刚"
@@ -6040,6 +6077,10 @@ msgstr "可能在{percentages}之间"
 msgid "Likely automated visitors aren't counted."
 msgstr "可能为自动化流量的访客未计入。"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "likely real"
+msgstr "很可能是真实差异"
+
 #: src/pages/routegen/insights/top-k-controls.tsx
 msgid "limit"
 msgstr "数量"
@@ -6206,6 +6247,10 @@ msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果�
 msgctxt "amount"
 msgid "Low"
 msgstr "低"
+
+#: src/pages/routegen/insights/charts/summary-stats.tsx
+msgid "lowest"
+msgstr "最低"
 
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
@@ -8996,6 +9041,10 @@ msgstr "仅限服务端使用。仅在创建时显示一次。"
 msgid "Session"
 msgstr "会话"
 
+#: src/pages/routegen/insights/sessions.ts
+msgid "Session duration"
+msgstr "会话时长"
+
 #: src/network/transport.ts
 msgid "Session expired. Please sign in again."
 msgstr "登录已过期。请重新登录。"
@@ -9008,9 +9057,10 @@ msgstr "会话视图"
 msgid "sessions"
 msgstr "会话数"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
+#: src/pages/routegen/insights/constants.ts
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/insights/sessions.ts
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 #: src/pages/routegen/overview/traffic-queries.ts
 #: src/pages/routegen/profiles/_sort.ts
@@ -11561,7 +11611,6 @@ msgstr "查看者"
 msgid "Views"
 msgstr "浏览量"
 
-#: src/pages/routegen/insights/charts/chart-figure.ts
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "访问时长"

@@ -326,7 +326,7 @@ describe('eventRowColors', () => {
   const sent = rows.filter(row => row.kind)
 
   it('marks two trends rows of one kind by their index among the rows sent', () => {
-    expect(eventRowColors(rows, sent, true)).toEqual([
+    expect(eventRowColors(rows, sent, InsightType.TRENDS)).toEqual([
       getIndexedColor(0),
       getSeriesColor('step 2', 1),
       getSeriesColor('signup', 2),
@@ -336,7 +336,12 @@ describe('eventRowColors', () => {
 
   // A funnel draws each step in its event's colour, however many share it.
   it('marks every other chart by kind', () => {
-    expect(eventRowColors(rows, sent, false)[3]).toEqual(getSeriesColor('click', 3))
+    expect(eventRowColors(rows, sent, InsightType.FUNNEL)[3]).toEqual(getSeriesColor('click', 3))
+  })
+
+  it('marks a row of any session as its line is drawn', () => {
+    const line = create(TrendSeriesSchema, { eventKind: '$session' })
+    expect(eventRowColors([{ kind: '' }], [], InsightType.SESSION_STATS)).toEqual([trendSeriesColor(line, 0)])
   })
 })
 

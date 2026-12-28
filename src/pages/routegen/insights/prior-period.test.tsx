@@ -48,12 +48,12 @@ const answer = (at: Date, value: number, computed?: Date) =>
     },
   })
 
-const open = (compare = false) => {
+const open = (compare = false, granularity = Granularity.HOUR, start = from, end = to) => {
   const params = new URLSearchParams({
     ef: JSON.stringify([{ kind: 'page_view', filters: [] }]),
-    gr: String(Granularity.HOUR),
-    tf: String(from.getTime()),
-    tt: String(to.getTime()),
+    gr: String(granularity),
+    tf: String(start.getTime()),
+    tt: String(end.getTime()),
   })
   if (compare) params.set('compare', 'prior')
   window.history.replaceState(null, '', `/insights?${params}`)
@@ -101,6 +101,54 @@ it('restores the comparison from a link and displays an empty current window aga
   open(true)
   expect(await screen.findByText(caption)).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
+  // The page also holds the longest change, out of sight.
+  expect(screen.getByText('vs prior day').parentElement?.textContent).toBe('vs prior day −100%')
+})
+
+it('has room for the change since the previous period, then says it and whether it could be chance', async () => {
+  // Whole days in New York, from December 5 on and in the two weeks before.
+  const days = (first: number, values: number[]) =>
+    create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: {
+          series: [
+            {
+              eventKind: 'page_view',
+              points: values.map((value, i) => ({
+                time: timestampFromDate(new Date(Date.UTC(2025, 10, first + i, 5))),
+                value,
+              })),
+            },
+          ],
+        },
+      },
+    })
+  const steady = Array.from({ length: 14 }, (_, i) => 100 + (i % 5))
+  let settlePrior = () => {}
+  query
+    .mockResolvedValueOnce(
+      days(
+        35,
+        steady.map(value => value * 0.7),
+      ),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          settlePrior = () => resolve(days(21, steady))
+        }),
+    )
+  const [start, end] = [new Date('2025-12-05T05:00:00Z'), new Date('2025-12-19T04:59:59.999Z')]
+  open(true, Granularity.DAY, start, end)
+  const room = await screen.findByText('vs prior 2w <−999%, could be chance')
+  expect(room.classList).toContain('invisible')
+  expect(screen.queryByText('vs prior 2w')).toBeNull()
+
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  await act(async () => settlePrior())
+  expect(screen.getByText('vs prior 2w').parentElement?.textContent).toBe('vs prior 2w −30%, likely real')
+  expect(room.isConnected).toBe(true)
 })
 
 it('clears the prior line when filters change and retries a failed comparison by itself', async () => {

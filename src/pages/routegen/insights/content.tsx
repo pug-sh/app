@@ -149,6 +149,7 @@ export const InsightsContent = memo(function InsightsContent({
   showPieLabels = true,
   valueFormat,
   comparison,
+  comparisonLabel,
   comparisonEmpty = false,
   comparisonFailed,
   onComparisonCaption,
@@ -231,6 +232,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
+  // What the earlier window is called. Known before it answers, so the change has its room from the start.
+  comparisonLabel?: string
   // The earlier window answered and held no data. There is no line to draw, and the caption says why.
   comparisonEmpty?: boolean
   // The earlier window failed to load: there is no line, and Retry asks for it again.
@@ -301,7 +304,12 @@ export const InsightsContent = memo(function InsightsContent({
     fill: slice.color,
     dot: slice.color,
   }))
-  const pieLegendAggregations = pieSlices.map(() => AggregationType.TOTAL)
+  // A slice is a whole range's number, so its legend adds nothing up. One of sessions is the average of its buckets
+  // where the server sent no number, and says so there.
+  const ofSessions = !!resultSpec?.session
+  const averagesBuckets = ofSessions && seriesTotals?.some(total => total === undefined)
+  const pieLegendAggregation = averagesBuckets ? seriesAggregations[0] : AggregationType.TOTAL
+  const pieLegendAggregations = pieSlices.map(() => pieLegendAggregation)
   const resolvedLegendPosition = legendPosition ?? (viewMode === 'pie' ? 'bottom' : 'top')
 
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
@@ -719,11 +727,14 @@ export const InsightsContent = memo(function InsightsContent({
         seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
         aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
         totals={viewMode === 'pie' ? undefined : seriesTotals}
+        ofSessions={ofSessions}
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
         granularity={granularity}
+        comparedTo={drawsLines ? comparisonLabel : undefined}
+        change={drawableComparison?.change}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

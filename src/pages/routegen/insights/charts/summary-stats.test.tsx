@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { speak } from '@/test/speak'
+import type { PeriodChange } from '../period-change'
 import type { ValueFormat } from '../value-format'
 import { SummaryStats } from './summary-stats'
 
@@ -117,4 +118,144 @@ it('gives a name beside a longer value a wider track', () => {
   expect(named(49_712)).toEqual(['49,7\u00a0тыс.\u00a0$', '9.5rem'])
   speak('zh')
   expect(named(123_456)).toEqual(['US$12.3万', '8.5rem'])
+})
+
+describe('of sessions', () => {
+  const RATE = { kind: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED, decimals: 1 }
+  const DAYS = [[40], [Number.NaN], [10]]
+  const averages = (totals?: (number | undefined)[], names = ['Bounce rate'], days = DAYS) => {
+    render(
+      <SummaryStats
+        ofSessions
+        series={names}
+        data={days.map((values, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values }))}
+        seriesColors={[]}
+        aggregations={names.map(() => AggregationType.AVG)}
+        totals={totals}
+        valueFormat={RATE}
+        showSeriesNames={names.length > 1}
+      />,
+    )
+  }
+  const beside = (text: string) => screen.getByText(text).nextElementSibling?.textContent
+
+  it("heads an average with the range's own number, between its lowest and highest day", () => {
+    averages([13])
+    expect(screen.getByText('13.0%')).toBeTruthy()
+    expect([beside('lowest'), beside('highest')]).toEqual(['10.0%', '40.0%'])
+    expect(screen.queryByText('avg')).toBeNull()
+  })
+
+  it('says so where it can only average the days', () => {
+    averages()
+    expect(beside('25.0%')).toBe('avg')
+  })
+
+  it('says it of each split that has no number of its own', () => {
+    averages(
+      [13, undefined],
+      ['iOS', 'Android'],
+      [
+        [40, 20],
+        [10, 30],
+      ],
+    )
+    expect([beside('13.0%'), beside('25.0%')]).toEqual(['iOS', 'avg'])
+  })
+
+  it('leaves a count of them with the figures of any count', () => {
+    render(
+      <SummaryStats
+        ofSessions
+        series={['Sessions']}
+        data={[3, 5].map((value, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values: [value] }))}
+        seriesColors={[]}
+        aggregations={[AggregationType.TOTAL]}
+      />,
+    )
+    expect([beside('avg'), beside('peak')]).toEqual(['4', '5'])
+    expect(screen.getByText('8').nextElementSibling).toBeNull()
+  })
+})
+
+it('gives one series the whole row, and several a column each', () => {
+  const draw = (series: string[]) =>
+    render(
+      <SummaryStats series={series} data={[]} seriesColors={[]} aggregations={series.map(() => AggregationType.SUM)} />,
+    )
+  const { unmount } = draw(['signup'])
+  expect(screen.getByText('signup').closest('.col-span-full')).toBeTruthy()
+  unmount()
+  draw(['signup', 'purchase'])
+  expect(screen.getByText('signup').closest('.col-span-full')).toBeNull()
+})
+
+describe('beside an earlier period', () => {
+  const compared = (change: PeriodChange | undefined, days = 2, granularity = Granularity.DAY) => {
+    const { container } = render(
+      <SummaryStats
+        series={['page_view']}
+        data={Array.from({ length: days }, (_, day) => ({
+          date: new Date(Date.UTC(2026, 0, day + 1)),
+          values: [1 + 2 * (day % 2)],
+        }))}
+        seriesColors={[]}
+        aggregations={[AggregationType.TOTAL]}
+        granularity={granularity}
+        comparedTo="vs prior 4w"
+        change={change}
+      />,
+    )
+    const line = [...container.querySelectorAll('p')].at(-1)
+    const room = line?.querySelector('.inline-grid > .invisible')?.textContent
+    const seen = line?.cloneNode(true) as HTMLElement
+    for (const hidden of seen.querySelectorAll('.invisible')) hidden.remove()
+    return { text: seen.textContent, room, height: line?.className }
+  }
+
+  it('ends with the change, and with what it is worth where that can be said', () => {
+    const text = (change: PeriodChange) => compared(change).text
+    expect(text({ percent: -30.4, word: 'chance' })).toBe('avg2 · peak3 · vs prior 4w −30%, could be chance')
+    expect(text({ percent: 151, word: 'real' })).toBe('avg2 · peak3 · vs prior 4w +151%, likely real')
+    expect(text({ percent: -30.4 })).toBe('avg2 · peak3 · vs prior 4w −30%')
+  })
+
+  it('has a decimal only below 10%', () => {
+    const change = (percent: number) => compared({ percent }).text?.split('4w ')[1]
+    expect([9.96, 9.94, -0.05, 0].map(change)).toEqual(['+10%', '+9.9%', '−0.1%', '0.0%'])
+  })
+
+  it('never says more than it has room for', () => {
+    const change = (percent: number) => compared({ percent }).text?.split('4w ')[1]
+    const changes = [999, 1000, 1e6, -100, -999, -1e6].map(change)
+    expect(changes).toEqual(['+999%', '>999%', '>999%', '−100%', '−999%', '<−999%'])
+  })
+
+  it('wraps where its line is too long for the box', () => {
+    compared({ percent: -30.4, word: 'chance' })
+    expect(screen.getByText('avg').closest('.truncate')).toBeNull()
+  })
+
+  // The line has to break at the same place with and without it, whatever the width.
+  it('has the same room before and after it is known, so nothing moves', () => {
+    const [before, after] = [undefined, { percent: -30.4, word: 'real' as const }].map(change => compared(change, 15))
+    expect([before.text, after.text]).toEqual(['avg2 · peak3', 'avg2 · peak3 · vs prior 4w −30%, likely real'])
+    expect([before.room, after.room]).toEqual(Array(2).fill('vs prior 4w <−999%, could be chance'))
+    expect(before.height).toBe(after.height)
+  })
+
+  it('has room for a word only where one can come', () => {
+    expect(compared(undefined, 13).room).toBe('vs prior 4w <−999%')
+    expect(compared(undefined, 15, Granularity.WEEK).room).toBe('vs prior 4w <−999%')
+  })
+
+  it('has room for the longer word, which is the other one in Chinese', () => {
+    speak('zh')
+    expect(compared(undefined, 15).room).toContain('真实变化')
+  })
+
+  it('says it in the language on screen', () => {
+    speak('ru')
+    expect(compared({ percent: -30.4 }).text).toContain('−30\u00a0%')
+  })
 })

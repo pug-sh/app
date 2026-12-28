@@ -19,6 +19,7 @@ import {
   InsightType,
   RetentionJoin,
   RetentionMeasure,
+  SessionMetric,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -178,6 +179,66 @@ describe('dashboard tile editor on open', () => {
     const spec = renderTile(tileOn('crawler_request', false, AggregationType.UNIQUE_USERS))
     expect(spec.patches).toHaveLength(1)
     expect(spec()?.includeBots).toBe(true)
+  })
+})
+
+describe('dashboard tile editor on sessions', () => {
+  const { AVG_DURATION, BOUNCE_RATE, SESSIONS } = SessionMetric
+  const bounces = () =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            session: { metric: BOUNCE_RATE, scope: { kind: 'page_view' } },
+          }),
+        }),
+      },
+    })
+
+  it('writes nothing when a tile is only opened, and shows what it measures', () => {
+    const spec = renderTile(bounces())
+    expect(spec.patches).toEqual([])
+    expect(screen.getByRole('button', { name: 'insight Sessions' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'measure Bounce rate' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Formula' })).toBeNull()
+  })
+
+  it('keeps the sessions through an edit, and takes another measure', () => {
+    const spec = renderTile(bounces())
+    const kept = { insightType: InsightType.TRENDS, events: [], includeBots: true }
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()).toMatchObject({ ...kept, session: { metric: BOUNCE_RATE, scope: { kind: 'page_view' } } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'measure Bounce rate' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Session duration' }))
+    expect(spec()).toMatchObject({ ...kept, session: { metric: AVG_DURATION, scope: { kind: 'page_view' } } })
+  })
+
+  it('asks about any event once its own is cleared, and still measures the same', () => {
+    const spec = renderTile(bounces())
+    fireEvent.click(screen.getByText('page_view').closest('button')?.nextElementSibling as Element)
+    expect(spec()?.session).toMatchObject({ metric: BOUNCE_RATE, scope: { kind: '' } })
+  })
+
+  it('makes a chart of sessions of a trend, and a trend of it again', () => {
+    const spec = renderTab(AggregationType.UNIQUE_USERS)
+    fireEvent.click(screen.getByRole('button', { name: 'insight Trends' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sessions' }))
+    expect(spec()).toMatchObject({ events: [], session: { metric: SESSIONS, scope: { kind: 'page_view' } } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'insight Sessions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Trends' }))
+    expect(spec()?.session).toBeUndefined()
+    expect(spec()?.events).toMatchObject([{ event: { kind: 'page_view' }, aggregation: AggregationType.UNIQUE_USERS }])
+  })
+
+  it('compares its averages as a line, whose days without a session are gaps in both periods', () => {
+    render(<DataTab tile={{ ...bounces(), viewMode: DashboardTileViewMode.LINE }} onPatch={() => {}} />)
+    const offered = screen.getByRole('checkbox', { name: 'Compare to prior period' })
+    expect(offered.getAttribute('aria-disabled')).not.toBe('true')
   })
 })
 

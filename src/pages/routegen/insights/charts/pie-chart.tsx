@@ -27,7 +27,7 @@ export const buildPieSlices = (
   totals?: (number | undefined)[],
 ) =>
   seriesNames.map((name, index) => {
-    const values = data.map(point => point.values[index] ?? 0)
+    const values = data.map(point => point.values[index] ?? 0).filter(value => !Number.isNaN(value))
     const aggregation = aggregations[index] ?? AggregationType.TOTAL
     return {
       name,

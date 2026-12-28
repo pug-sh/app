@@ -848,6 +848,95 @@ describe('who came back by 24-hour days', () => {
   })
 })
 
+describe("a split's word", () => {
+  const ofPlan = (plan: string, share: number, people = 400n, name = plan) => ({
+    breakdown: { plan: name },
+    overall: { personCount: people, values: [100, share], maturePersonCounts: [people, people] },
+    cohorts: [{ cohort: '2026-01-01T00:00:00Z', cohortSize: Number(people), values: [100, share] }],
+  })
+  const PLANS = [ofPlan('free', 15), ofPlan('pro', 30), ofPlan('team', 31), ofPlan('(others)', 30, 400n, '$others')]
+  const drawPlans = (series = PLANS, asks: Spec = {}) =>
+    drawExample(ROLLING_DAYS, { series }, {}, { breakdowns: [{ property: 'plan' }], ...asks })
+  const wordAt = async (row: number, column: number, heading: string) => {
+    const lines = await linesAt(row, column, heading)
+    return lines.find(line => line?.startsWith('Compared with the others'))
+  }
+
+  it('is said where its share is, held against all the others together', async () => {
+    drawPlans()
+    expect(await linesAt(1, 1, 'free · +1')).toEqual([
+      'Came back: 15.0%',
+      'likely 11.8–18.8%',
+      'Number of people: 60',
+      'Compared with the others: likely real',
+      'From 400 people',
+    ])
+    expect(await wordAt(2, 1, 'pro · +1')).toBe('Compared with the others: could be chance')
+  })
+
+  it('is left out for everybody, for the others, and where all did it', async () => {
+    drawPlans()
+    expect(await wordAt(0, 1, 'All · +1')).toBeUndefined()
+    expect(await wordAt(4, 1, '(others) · +1')).toBeUndefined()
+    expect(await wordAt(1, 0, 'free · Start')).toBeUndefined()
+    // The days of a value are a part of its people.
+    fireEvent.click(screen.getByRole('button', { name: 'free' }))
+    expect(await wordAt(2, 1, 'free · Thu, Jan 1 · +1')).toBeUndefined()
+  })
+
+  // One of two columns is enough for a split to look special.
+  it('gets stricter with every further column', async () => {
+    // Its chance is 0.017, against a line of 0.025 for two splits.
+    const two = [ofPlan('free', 15, 100n), ofPlan('pro', 30, 100n)]
+    const ranges = (count: number) => ({
+      retentionDayRanges: Array.from({ length: count }, (_, i) => ({ firstDay: i + 1, lastDay: i + 1 })),
+    })
+    const inColumns = (count: number) =>
+      two.map(plan => {
+        const values = Array<number>(count).fill(plan.overall.values[1])
+        return { ...plan, overall: { ...plan.overall, values, maturePersonCounts: values.map(() => 100n) } }
+      })
+    const { unmount } = drawPlans(inColumns(1), ranges(1))
+    expect(await wordAt(1, 0, 'free · Day 1')).toBe('Compared with the others: likely real')
+    unmount()
+    drawPlans(inColumns(2), ranges(2))
+    expect(await wordAt(1, 0, 'free · Day 1')).toBe('Compared with the others: could be chance')
+  })
+
+  it('is said of who did the second event so far too, also in a table of how many', async () => {
+    const counted = { aggregation: UNIQUE_USERS }
+    const { unmount } = draw({ overall: total(1600, [100, 26.5]), series: PLANS }, { spec: asked(['plan'], counted) })
+    expect(await linesAt(1, 1, 'free · +1')).toEqual([
+      'Share of people: 15.0%',
+      'likely 11.8–18.8%',
+      'Number of people: 60',
+      'Compared with the others: likely real',
+      'From 400 people',
+    ])
+    unmount()
+
+    const series = PLANS.map(plan => ({ ...plan, overall: total(400, [400, 4 * plan.overall.values[1]]) }))
+    const spec = asked(['plan'], counted, RetentionMeasure.TOTAL)
+    draw({ overall: total(1600, [1600, 424]), series }, { spec })
+    expect(await linesAt(1, 1, 'free · +1')).toEqual([
+      'Number of people: 60',
+      'Share of people: 15.0%',
+      'likely 11.8–18.8%',
+      'Compared with the others: likely real',
+      'From 400 people',
+    ])
+    expect(await wordAt(2, 1, 'pro · +1')).toBe('Compared with the others: could be chance')
+  })
+
+  it('is left out for what is no share of the people', async () => {
+    const { unmount } = draw(BY_PLAN, { spec: asked(['plan']) })
+    expect(await wordAt(1, 1, 'free · +1')).toBeUndefined()
+    unmount()
+    draw(BY_PLAN, { spec: asked(['plan'], { aggregation: TOTAL }) })
+    expect(await wordAt(1, 1, 'free · +1')).toBeUndefined()
+  })
+})
+
 describe('ranges of days', () => {
   const RANGES = { retentionDayRanges: DAY_RANGES.spec.retentionDayRanges }
   const { series, overall } = DAY_RANGES.answer

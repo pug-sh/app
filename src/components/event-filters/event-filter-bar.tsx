@@ -19,6 +19,7 @@ export const EventFilterBar = ({
   showLetters,
   rowNames,
   anyEvent = false,
+  onlyRow = false,
   seriesColors,
   renderRowExtra,
   maxEvents,
@@ -36,6 +37,8 @@ export const EventFilterBar = ({
   rowNames?: string[]
   // Whether filters alone ask about any event. Without it, a row with only those still waits for its event.
   anyEvent?: boolean
+  // Whether the chart has one row and no other: it stays when its event goes, and asks about any then.
+  onlyRow?: boolean
   seriesColors?: { dot: string }[]
   renderRowExtra?: (
     entry: EventFilterEntry,
@@ -95,7 +98,8 @@ export const EventFilterBar = ({
           schemaError={schemaError}
           letter={showLetters ? SERIES_LETTERS[i] : undefined}
           rowName={rowNames?.[i]}
-          anyEvent={anyEvent && entry.filters.length > 0}
+          anyEvent={onlyRow || (anyEvent && entry.filters.length > 0)}
+          onlyRow={onlyRow}
           color={showLetters && seriesColors ? seriesColors[i % seriesColors.length]?.dot : undefined}
           renderExtra={renderRowExtra}
           getEventColor={getEventColor}

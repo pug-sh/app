@@ -38,6 +38,8 @@ export const cookielessAffectsQuery = ({
   map: MapState
 }) => {
   if (isPersonBasedInsight(insightType, topK)) return true
+  // The server counts everybody's sessions, whatever the flag says.
+  if (insightType === InsightType.SESSION_STATS) return false
   if (insightType === InsightType.TOP_K) return COUNTS_PEOPLE[topK.metric]
   if (insightType === InsightType.MAP) return COUNTS_PEOPLE[map.metric]
   return entries.some(entry => COUNTS_PEOPLE[entry.aggregation ?? AggregationType.TOTAL])

@@ -18,7 +18,8 @@ import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
 import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
-import { formatValue, type Room, type ValueFormat } from '../value-format'
+import type { PeriodChange } from '../period-change'
+import { formatAxisValue, formatValue, type Room, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -123,7 +124,7 @@ const PENDING_KEY = '__pending'
 
 // The compare-vs-prior window. `values` is already laid over this window's buckets by the caller
 // (alignComparisonValues), one per row of `data`.
-export type ChartComparison = { label: string; values: number[]; color: SeriesColor }
+export type ChartComparison = { label: string; values: number[]; color: SeriesColor; change?: PeriodChange }
 
 export type BandRange = { low: number; high: number }
 
@@ -229,7 +230,7 @@ export const useVendoredChartPrep = (
     },
     [seriesNames, seriesColors, comparison, band, valueFormat],
   )
-  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
+  const formatTick = useCallback((value: number) => formatAxisValue(value, valueFormat), [valueFormat])
 
   // Bucket labels must render in the project's reporting zone to match the
   // server-computed bucket boundaries, and vary by granularity. The axis and the

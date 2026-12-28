@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
@@ -112,4 +112,48 @@ it('prints the conversion of a split to a tenth', () => {
   render(<FunnelBreakdownView series={[split('x', 100), split('y', 50)]} />)
   // The highest first, then each row's own.
   expect(screen.getAllByText(/^[\d.]+%$/).map(share => share.textContent)).toEqual(['33.3%', '33.3%', '16.7%'])
+})
+
+describe("a split's word", () => {
+  const split = (label: string, first: number, last: number, value = label) => ({
+    label,
+    color: '#888888',
+    steps: stepsOf(first, first - 1, last),
+    breakdown: { $os: value },
+  })
+  const wordOf = (label: string) => {
+    const row = screen.getAllByText(label).at(-1)?.closest('.group')
+    return row?.textContent?.match(/likely real|could be chance/)?.[0]
+  }
+
+  it('says whether its rate is its own, held against all the others together', () => {
+    render(
+      <FunnelBreakdownView
+        series={[
+          split('Android', 420, 63),
+          split('iOS', 380, 99),
+          split('Windows', 300, 69),
+          split('(others)', 460, 108, '$others'),
+        ]}
+      />,
+    )
+    expect(['Android', 'iOS', 'Windows', '(others)'].map(wordOf)).toEqual([
+      'likely real',
+      'could be chance',
+      'could be chance',
+      undefined,
+    ])
+    // The highest rate is one of them too, and here it's no better than the rest.
+    const highest = screen.getByText('Highest conversion rate').parentElement
+    expect(highest?.textContent).toBe('Highest conversion rateiOS26.1%could be chance')
+    expect(screen.getByText('Most conversions').parentElement?.textContent).not.toContain('chance')
+  })
+
+  it('is left out where nobody got through, and for one split alone', () => {
+    const { unmount } = render(<FunnelBreakdownView series={[split('Android', 420, 0), split('iOS', 380, 0)]} />)
+    expect(['Android', 'iOS'].map(wordOf)).toEqual([undefined, undefined])
+    unmount()
+    const { container } = render(<FunnelBreakdownView series={[split('Android', 420, 63)]} />)
+    expect(container.textContent).not.toMatch(/real|chance/)
+  })
 })

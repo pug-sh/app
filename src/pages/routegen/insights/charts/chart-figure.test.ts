@@ -60,7 +60,7 @@ it.each<[string, Spec, GivenFigure | undefined, string, string]>([
     'Bounce rate',
     '45.23 of 100',
   ],
-  ['how long a visit is', session(SessionMetric.AVG_DURATION), undefined, 'Visit duration', '45s'],
+  ['how long a session is', session(SessionMetric.AVG_DURATION), undefined, 'Session duration', '45s'],
   ['events a session', session(SessionMetric.AVG_EVENTS_PER_SESSION), undefined, 'Events per session', '45.2'],
 ])('%s', (_name, spec, given, name, printed) => {
   const figure = chartFigure(create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, ...spec }), given)

@@ -80,6 +80,7 @@ export const isIncompleteNumericAggregation = (aggregation?: AggregationType, ag
 
 const INSIGHT_TYPES = [
   { label: msg`Trends`, value: InsightType.TRENDS },
+  { label: msg`Sessions`, value: InsightType.SESSION_STATS },
   { label: msg`Funnel`, value: InsightType.FUNNEL },
   { label: msg`Retention`, value: InsightType.RETENTION },
   { label: msg`User flow`, value: InsightType.USER_FLOW },
@@ -91,12 +92,13 @@ export const insightTypes = () => translated(INSIGHT_TYPES)
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-// Retention takes 2 events (cohort + return), top-k and map 1 (the optional scope event): their shape, not a
+const TAKES_ONE_EVENT = new Set([InsightType.SESSION_STATS, InsightType.TOP_K, InsightType.MAP])
+
+// Retention takes 2 events (cohort + return), sessions, top-k and map 1 (the optional scope event): their shape, not a
 // limit, so their "+ Event" just goes once full. Every other chart is held to the server's limit, and says so.
 export const eventShapeCap = (insightType: InsightType) => {
   if (insightType === InsightType.RETENTION) return 2
-  if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return 1
-  return undefined
+  return TAKES_ONE_EVENT.has(insightType) ? 1 : undefined
 }
 
 const eventLimit = (insightType: InsightType) => {
@@ -148,6 +150,7 @@ export const EMPTY_ARRAY: never[] = []
 
 export const getPageDescription = (insightType: InsightType) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
+  if (insightType === InsightType.SESSION_STATS) return t`Analyze sessions over time`
   if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
   if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`

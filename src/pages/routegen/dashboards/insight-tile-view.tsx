@@ -24,18 +24,21 @@ import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrendComparison, drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
   bandOver,
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
+  rangeTotal,
   seriesName,
   sortFunnelSteps,
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
+import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
@@ -135,7 +138,7 @@ export const InsightTileView = ({
   const timeZone = timeZoneProp ?? projectTimeZone
 
   const visualization = tile?.visualization
-  const valueFormat = useMemo(() => tileValueFormat(visualization), [visualization])
+  const valueFormat = useMemo(() => sessionFormat(spec, tileValueFormat(visualization)), [spec, visualization])
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)
@@ -177,6 +180,7 @@ export const InsightTileView = ({
     )
     return funnelSeriesList.map((series, index) => ({
       label: labels[index],
+      breakdown: series.breakdown,
       steps: sortFunnelSteps(series.steps, kindOrder),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(index).dot,
@@ -209,7 +213,9 @@ export const InsightTileView = ({
   }, [drawing, seriesColor])
   const chartComparison = useMemo(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
-    return drawTrendComparison(compare, {
+    return compareWithPrior(compare, {
+      series: trendSeries,
+      coveredRange,
       draw,
       granularity,
       timeZone,
@@ -217,7 +223,19 @@ export const InsightTileView = ({
       colors: seriesColors,
       analysis: { rolling, runningTotal },
     })
-  }, [comparePrior, compare, draw, chartData.length, seriesColors, granularity, timeZone, rolling, runningTotal])
+  }, [
+    comparePrior,
+    compare,
+    trendSeries,
+    coveredRange,
+    draw,
+    chartData.length,
+    seriesColors,
+    granularity,
+    timeZone,
+    rolling,
+    runningTotal,
+  ])
   // A day starts with an hour that has a range, but its count is not that hour's.
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined
@@ -238,6 +256,10 @@ export const InsightTileView = ({
       (spec?.events ?? []).some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty)),
     [spec?.events],
   )
+
+  // What a number of sessions is where the server is too old to send the whole range's own.
+  const averagesBuckets =
+    !!spec?.session && !emptyReadsAsZero(spec) && trendSeries.some(series => rangeTotal(series) === undefined)
 
   // KPI tiles short-circuit the chart pipeline. The compare delta (when present) is
   // assembled by the caller; the public render has no comparison, so `compare` is
@@ -271,7 +293,8 @@ export const InsightTileView = ({
             compare={compare}
             formatValue={value => formatValue(value, valueFormat, 'full')}
             formatDate={date => formatTooltipDate(date, granularity, timeZone)}
-            metadata={kpiMetadata}
+            metadata={averagesBuckets ? t`avg` : kpiMetadata}
+            lowerIsBetter={lowerIsBetter(spec)}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
             pending={pending}
@@ -338,6 +361,7 @@ export const InsightTileView = ({
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
         valueFormat={valueFormat}
         comparison={chartComparison}
+        comparisonLabel={comparePrior ? compare?.label : undefined}
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         comparisonFailed={comparePrior && compare && 'error' in compare ? compare : undefined}
         onComparisonCaption={onComparisonCaption}

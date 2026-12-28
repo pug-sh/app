@@ -22,6 +22,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightTypes } from './constants'
+import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
 // How a series' per-bucket values collapse into the one number a KPI or a summary headline shows.
@@ -54,9 +55,9 @@ export const SERIES_COLLAPSE = {
 // Session specs carry no event rows, so their series collapse by metric instead, named as the
 // AggregationType that behaves alike, which is what SERIES_COLLAPSE and the summary ladder read.
 // Session counts add across buckets (a session lands in exactly one, keyed on its start: the same
-// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. Bucket-weighted
-// averaging is the only reading a series affords; the exact window figure is the separate scalar
-// query the traffic stat tiles show. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
+// reasoning rankSessionBreakdown sums on); an average and a rate don't add at all. The average of its
+// buckets is the only reading a series' points afford, and isn't the range's own, which rangeTotal
+// has where the server sent one. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
   // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
@@ -76,6 +77,13 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
+
+/**
+ * A series' number for the whole range, where the server sends one: an average, for one, can't be made from its
+ * buckets'. The generated client is older than the field, and a server without it leaves it out.
+ */
+export const rangeTotal = (series: TrendSeries & { total?: number }) =>
+  Object.hasOwn(series, 'total') ? series.total : undefined
 
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 
@@ -296,18 +304,19 @@ export const trendSeriesColor = (series: TrendSeries, index: number, kinds: read
 }
 
 // Event row markers in their series' colours. `sent` are the rows the query sends; only a trends chart draws two
-// events of one kind apart.
+// events of one kind apart, and only one of sessions has a line for a row without an event.
 export const eventRowColors = (
   entries: readonly { kind: string }[],
   sent: readonly { kind: string }[],
-  trends: boolean,
+  insightType: InsightType,
 ) => {
   const kinds = sent.map(entry => entry.kind)
   return entries.map((entry, index) => {
     const at = sent.indexOf(entry)
-    if (trends && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    if (insightType === InsightType.TRENDS && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
     // oxlint-disable-next-line pug/no-bare-text -- picks its colour, the same in every language
-    return getSeriesColor(entry.kind || `step ${index + 1}`, index)
+    const unnamed = insightType === InsightType.SESSION_STATS ? ANY_SESSION_KIND : `step ${index + 1}`
+    return getSeriesColor(entry.kind || unnamed, index)
   })
 }
 
@@ -316,12 +325,16 @@ export const shareCardTitle = ({
   insightType,
   eventKinds,
   topK,
+  sessionMetric,
 }: {
   insightType: InsightType
   eventKinds: string[]
   topK: Pick<TopKState, 'dimension' | 'property'>
+  // What a chart of sessions says of them.
+  sessionMetric?: SessionMetric
 }) => {
-  const typeLabel = insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
+  const measure = sessionMetric ? sessionMeasureName(sessionMetric) : undefined
+  const typeLabel = measure ?? insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
   // Top-k's subject is its dimension, not the optional scope event.
   if (insightType === InsightType.TOP_K) {
     if (topK.dimension === TopKQuery_Dimension.USER) return t`Top users`
@@ -336,6 +349,7 @@ export const shareCardTitle = ({
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.TRENDS]: 'trends',
+  [InsightType.SESSION_STATS]: 'trends',
   [InsightType.FUNNEL]: 'funnel',
   [InsightType.RETENTION]: 'retention',
   [InsightType.USER_FLOW]: 'userFlow',

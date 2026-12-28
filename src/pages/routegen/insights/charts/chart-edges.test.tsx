@@ -1,14 +1,16 @@
+import { create } from '@bufbuild/protobuf'
 import { render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightQuerySpecSchema, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import type { SeriesColor } from '@/lib/event-colors'
 import { speak } from '@/test/speak'
 import { VIVID, wearTheme } from '@/test/wear-theme'
+import { sessionFormat } from '../sessions'
 import type { ValueFormat } from '../value-format'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
@@ -201,6 +203,21 @@ describe('chart edges', () => {
       const { container } = renderChart(Chart, data, { kind: VisualizationOptions_YAxisFormat.DURATION_MS })
       fitsYLabels(container)
       expect(yLabelColumn(container).labels).toContain('1h 23m')
+    })
+
+    it(`${name}: leaves the decimals of a bounce rate off, but not those that a tile asks for`, () => {
+      const data = HOURLY.map((p, i) => ({ ...p, values: [i * 5.4] }))
+      const drawn = (format: ValueFormat | undefined) => {
+        const { container, unmount } = renderChart(Chart, data, format)
+        fitsYLabels(container)
+        const { labels } = yLabelColumn(container)
+        unmount()
+        return labels
+      }
+      const bounced = create(InsightQuerySpecSchema, { session: { metric: SessionMetric.BOUNCE_RATE } })
+      const own = { kind: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED, decimals: 1 }
+      expect(drawn(sessionFormat(bounced))).toEqual(['0%', '5%', '10%', '15%', '20%', '25%'])
+      expect(drawn(own)).toEqual(['0.0%', '5.0%', '10.0%', '15.0%', '20.0%', '25.0%'])
     })
   }
 

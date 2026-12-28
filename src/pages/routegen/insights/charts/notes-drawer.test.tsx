@@ -31,7 +31,7 @@ import { annotationsRevisionAtom, rereadNotesAtom } from '@/data/annotations.ato
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { BREAKDOWN_RESPONSE_LIMIT, readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import { fakeResponse } from '@/test/fake-response'
@@ -2522,9 +2522,13 @@ describe('the chart a note is written on', () => {
   })
 
   it('does not open where the insights page could not draw it', async () => {
-    const session = { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } }
-    const bounces = create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session })
-    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: bounces })])
+    const entryPages = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      session: { metric: SessionMetric.ENTRY, scope: { kind: 'page_view' } },
+      breakdowns: [{ property: '$pathname' }],
+      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+    })
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: entryPages })])
 
     await openNotes(/^Launch/)
 

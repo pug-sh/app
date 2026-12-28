@@ -45,24 +45,31 @@ export const rowMeasure = (
   return { aggregation, aggregationProperty: NUMERIC_AGGREGATIONS.has(aggregation) ? aggregationProperty : '' }
 }
 
+const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
+  const added = addedRow(insightType, entries)
+  if (added) return [entries.find(entry => entry !== added) ?? createEntry(''), added]
+  const chosen = entries.filter(isChosen).slice(0, eventEntryCap(insightType))
+  if (insightType !== InsightType.SESSION_STATS || chosen.length > 0) return chosen
+  return [entries[0] ?? createEntry('')]
+}
+
 /**
  * The form's rows for a kind of chart. A retention that adds up has its two, the one it adds up last, even without an
- * event. The same array comes back when nothing changes, so writing it back ends.
+ * event. A chart of sessions has its one, which holds its measure. The same array comes back when nothing changes, so
+ * writing it back ends.
  */
 export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[]) => {
-  const added = addedRow(insightType, entries)
-  const rows = added
-    ? [entries.find(entry => entry !== added) ?? createEntry(''), added]
-    : entries.filter(isChosen).slice(0, eventEntryCap(insightType))
+  const rows = fittedRows(insightType, entries)
   return rows.length === entries.length && rows.every((row, i) => row === entries[i]) ? entries : rows
 }
 
 /**
  * The rows that a chart asks about. A retention that adds up has both: read back alone, one couldn't say whether it
- * comes first or second. Charts other than a retention take no event without a name.
+ * comes first or second. A chart of sessions asks about any event too, and others take none without a name.
  */
 export const askedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
   if (rowsMeasure(insightType, entries)) return entries
+  if (insightType === InsightType.SESSION_STATS) return entries.slice(0, 1)
   return entries.filter(insightType === InsightType.RETENTION ? isChosen : ({ kind }) => kind)
 }
 
