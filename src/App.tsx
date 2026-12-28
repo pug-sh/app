@@ -10,7 +10,7 @@ import AnalyticsIdentity from '@/analytics/identity'
 import { isAuthenticatedAtom } from '@/auth/auth.atoms'
 import { AuthSplit } from '@/auth/auth-split'
 import { AuthPending, AuthStatus } from '@/auth/auth-status'
-import { demoHandoffUrl, isDemoHost } from '@/auth/demo'
+import { demoHandoffUrl, isDemoHost, isDemoSessionAtom } from '@/auth/demo'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import UsageBanner from '@/components/billing/usage-banner'
 import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
@@ -240,6 +240,7 @@ export const WorkspaceBootstrap = () => {
   const resetWorkspace = useSetAtom(resetWorkspaceAtom)
   const lastProjectByOrg = useAtomValue(lastProjectByOrgAtom)
   const rememberLastProject = useSetAtom(rememberLastProjectAtom)
+  const isDemo = useAtomValue(isDemoSessionAtom)
 
   useEffect(() => {
     if (!authenticated) {
@@ -295,8 +296,8 @@ export const WorkspaceBootstrap = () => {
           const projects = await prefetched
           if (cancelled) return
           // A link to a project in another of the account's orgs opens that org before 'ready', or this one
-          // would settle first and paint its project's theme.
-          if (routeProjectId && !projects?.some(project => project.id === routeProjectId)) {
+          // would settle first and paint its project's theme. The demo has no other org.
+          if (!isDemo && routeProjectId && !projects?.some(project => project.id === routeProjectId)) {
             const others = (await refreshOrgs())?.filter(other => other.id !== org.id)
             const found = others ? await findProjectOrg({ projectId: routeProjectId, orgs: others }) : undefined
             if (cancelled) return
@@ -355,6 +356,7 @@ export const WorkspaceBootstrap = () => {
     status,
     joinedOrgIds,
     lastOrgId,
+    isDemo,
     setLastOrgId,
     setActiveOrg,
     recallWorkspace,

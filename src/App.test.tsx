@@ -1645,19 +1645,43 @@ describe('the demo', () => {
     expect(history.at(-1)).toBe('/p/p-demo/live')
   })
 
-  for (const path of ['/', '/p/p-before/overview']) {
-    it(`takes a visitor who knew the last demo to the one after it, from ${path}`, async () => {
+  describe('for a visitor who knew the one before', () => {
+    const before = create(ProjectSchema, { id: 'p-before', displayName: 'The demo before' })
+    const comeBack = (path: string) => {
       onDemoHost()
-      const before = create(ProjectSchema, { id: 'p-before', displayName: 'The demo before' })
       rememberWorkspace('cust-1', { org: orgA, projects: [before] })
-      batchGet.mockResolvedValue({ projects: [demoProject, before] })
-      const { store, history } = mountApp(path, { demo: true, lastProjectId: 'p-before' })
+      const app = mountApp(path, { demo: true, lastProjectId: 'p-before' })
+      const opened: (string | undefined)[] = []
+      app.store.sub(activeProjectAtom, () => opened.push(app.store.get(activeProjectAtom)?.id))
+      return { ...app, opened }
+    }
 
-      await waitFor(() => expect(history.at(-1)).toBe('/p/p-demo/overview'), { timeout: 3000 })
-      expect(await screen.findByText('Demo project')).toBeTruthy()
-      expect(store.get(lastProjectByOrgAtom)).toEqual({ 'org-a': 'p-demo' })
+    for (const path of ['/', '/p/p-before/overview']) {
+      it(`opens from ${path} without showing that one or waiting for the list of orgs`, async () => {
+        orgsList.mockReturnValue(new Promise(() => {}))
+        // Late enough for a page opened from memory to show.
+        batchGet.mockImplementation(async () => {
+          await new Promise(resolve => setTimeout(resolve, 50))
+          return { projects: [demoProject, before] }
+        })
+        const { store, history, opened } = comeBack(path)
+
+        await waitFor(() => expect(history.at(-1)).toBe('/p/p-demo/overview'), { timeout: 3000 })
+        expect(await screen.findByText('Demo project')).toBeTruthy()
+        expect(opened).toEqual(['p-demo'])
+        expect(store.get(lastProjectByOrgAtom)).toEqual({ 'org-a': 'p-demo' })
+      })
+    }
+
+    it('offers a retry when the list of projects fails, and not that one', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      batchGet.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+      const { opened } = comeBack('/')
+
+      expect(await screen.findByRole('button', { name: 'Retry' }, { timeout: 3000 })).toBeTruthy()
+      expect(opened).toEqual([])
     })
-  }
+  })
 
   it('hides Sign out from the demo viewer on its own origin', async () => {
     onDemoHost()

@@ -107,7 +107,7 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
   // an id names is only in the old one, so an address with one goes to the list it was opened from.
   useEffect(() => {
     if (!demoId) return
-    const path = location.replace(/^\/p\/[^/]+/, '')
+    const path = location.replace(/^\/p\/[^/]+/, '').replace(/\/$/, '')
     const page = PROJECT_LESS_PATHS.has(path) ? `${path}${search ? `?${search}` : ''}` : `/${path.split('/')[1]}`
     navigate(`/p/${demoId}${page}`, { replace: true })
   }, [demoId, location, search, navigate])

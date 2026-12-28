@@ -212,8 +212,10 @@ export const commitProjectsAtom = atom(
   },
 )
 
-// The workspace the last visit ended in, unless the address names a project it doesn't hold.
+// The workspace the last visit ended in, unless the address names a project it doesn't hold. None in the demo: it may
+// be the demo before this one, which would show until the server answers.
 export const recallWorkspaceAtom = atom(null, (get, _set, routeProjectId: string | null) => {
+  if (get(isDemoSessionAtom)) return null
   const remembered = recallWorkspace(get(customerIdAtom), get(lastOrgIdAtom))
   if (!routeProjectId) return remembered
   return remembered?.projects.some(project => project.id === routeProjectId) ? remembered : null
@@ -234,10 +236,12 @@ export const openRememberedAtom = atom(null, async (get, set, { org, projects }:
   set(bootstrapStatusAtom, 'ready')
 
   const list = () =>
-    listProjects(get, org.id).catch(err => {
-      console.error('openRemembered failed:', err)
-      return null
-    })
+    get(projectsRPCAtom)
+      .batchGet({ orgId: org.id })
+      .catch(err => {
+        console.error('openRemembered failed:', err)
+        return null
+      })
   const listing = list()
   // Nothing else asks before a reload, so a call that fails is made once more.
   let currentOrg = await set(loadOrgAtom, org.id)
@@ -252,10 +256,10 @@ export const openRememberedAtom = atom(null, async (get, set, { org, projects }:
 
   const listed = (await listing) ?? (await list())
   if (!listed || get(projectsAtom) !== projects) return null
-  set(projectsAtom, listed)
+  set(projectsAtom, listed.projects)
   const open = get(activeProjectAtom)
   if (!open) return null
-  const current = listed.find(project => project.id === open.id)
+  const current = listed.projects.find(project => project.id === open.id)
   // Null when it's gone, or '/' would lead back to it before another is picked.
   if (!current || !equals(ProjectSchema, current, open)) set(activeProjectAtom, current ?? null)
   return current ? null : 'project'

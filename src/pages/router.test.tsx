@@ -84,6 +84,7 @@ describe('an address of an earlier demo', () => {
   for (const [address, page, text] of [
     ['/p/before/events', '/p/p1/events', 'events page'],
     ['/p/before/insights?type=funnel', '/p/p1/insights?type=funnel', 'insights page'],
+    ['/p/before/insights/?type=funnel', '/p/p1/insights?type=funnel', 'insights page'],
     ['/p/before/dashboards/board-1', '/p/p1/dashboards', 'dashboards page'],
     ['/p/before/profiles/person-1', '/p/p1/profiles', 'profiles page'],
     ['/p/before/profiles/person-1/sessions/session-1', '/p/p1/profiles', 'profiles page'],
