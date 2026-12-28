@@ -43,7 +43,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | Overview | Resumen | |
 | Live | Tiempo real | the page |
 | Insights, insight | Análisis, análisis | the page, and one chart with its query |
-| Research | Explorar | the sidebar's group of Insights, Events, Profiles and Goals. “Investigación” sounds like the police or a laboratory |
+| Research | Explorar | the sidebar's group that starts with Insights. “Investigación” sounds like the police or a laboratory |
 | traffic analytics, product analytics | Analítica de tráfico, Analítica de producto | |
 | chart | gráfico | |
 | dashboard | panel | |
@@ -91,6 +91,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | churn | bajas | |
 | step | paso | of a funnel or a flow. A next step is “siguiente paso” |
 | session | sesión | a visit |
+| replay | grabación | a recorded visit that can be played, which is “reproducir” |
+| page load | carga de página | in a replay. The pages that somebody viewed are “páginas vistas” |
+| rage click, dead click | clic de rabia, clic sin efecto | many fast clicks in one spot, and one that changed nothing |
 | visitor | visitante | |
 | user | usuario | |
 | active users | usuarios activos | “activos por hora” on a tile |
@@ -226,7 +229,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Overview | Visão geral | |
 | Live | Tempo real | the page |
 | Insights, insight | Análises, análise | the page, and one chart with its query |
-| Research | Explorar | the sidebar's group of Insights, Events, Profiles and Goals. “Pesquisa” would be read as Search |
+| Research | Explorar | the sidebar's group that starts with Insights. “Pesquisa” would be read as Search |
 | chart | gráfico | |
 | dashboard | painel | |
 | tile | bloco | |
@@ -271,6 +274,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | completed, drop-off | concluíram, abandono | in a funnel |
 | step | etapa | of a funnel or a flow. A next step is “próximo passo” |
 | session | sessão | a visit |
+| replay | gravação | a recorded visit that can be played, which is “reproduzir” |
+| page load | carregamento de página | in a replay. The pages that somebody viewed are “visualizações de página” |
+| rage click, dead click | clique de raiva, clique sem efeito | many fast clicks in one spot, and one that changed nothing |
 | visitor | visitante | |
 | user | usuário | |
 | people | pessoas | |
@@ -397,7 +403,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Live | Сейчас | the page |
 | Insights | Аналитика | the page: «Открыть в Аналитике» |
 | insight | отчёт | one chart with its query |
-| Research | Исследования | the sidebar's group of Insights, Events, Profiles and Goals |
+| Research | Исследования | the sidebar's group that starts with Insights |
 | dashboard | дашборд | |
 | tile | виджет | |
 | Profiles, profile | Профили, профиль | |
@@ -435,6 +441,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | average without extremes, most common value, different values | среднее без крайних значений, самое частое значение, число разных значений | |
 | conversion | конверсия | |
 | session | сессия | a visit. A signed-in session is «сеанс» |
+| replay | запись сессии | a recorded visit that can be played. «Записи сессий» is the page, and «запись» is enough inside it. What is on or off is «запись сессий», in the singular |
+| page load | загрузка страницы | in a replay. The pages that somebody viewed are «просмотры» |
+| rage click, dead click | яростный клик, клик впустую | many fast clicks in one spot, and one that changed nothing |
 | visitor | посетитель | |
 | user | пользователь | |
 | people | люди | after a number: 5 человек |
@@ -523,7 +532,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Overview | 概览 | |
 | Live | 实时 | the page |
 | Insights, insight | 分析 | the page, and one chart with its query |
-| Research | 研究 | the sidebar's group of Insights, Events, Profiles and Goals |
+| Research | 研究 | the sidebar's group that starts with Insights |
 | chart | 图表 | |
 | dashboard | 看板 | |
 | tile | 卡片 | |
@@ -566,6 +575,9 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | conversion | 转化 | 转化率 beside a percentage |
 | completed, drop-off | 完成, 流失 | in a funnel |
 | session | 会话 | a visit. A signed-in session is 登录 |
+| replay | 回放 | a recorded visit that can be played. 会话回放 is the page and the feature |
+| page load | 页面加载 | in a replay. The pages that somebody viewed are 浏览量 |
+| rage click, dead click | 愤怒点击, 无响应点击 | many fast clicks in one spot, and one that changed nothing. 无效点击 is an ad's invalid click |
 | visitor | 访客 | |
 | user | 用户 | |
 | people | 人 | |

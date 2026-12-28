@@ -71,6 +71,17 @@ describe('scrubEvent', () => {
     expect(frames?.[2].filename).toBe('<anonymous>')
   })
 
+  it('drops the words of an error on a replay, which can quote what was recorded', async () => {
+    const { scrubEvent } = await load('')
+    const sentFrom = (url: string) => {
+      const exception = { values: [{ type: 'InvalidCharacterError', value: "'jane@example.com' is not a valid name" }] }
+      return scrubEvent({ type: undefined, request: { url }, exception } as ErrorEvent).exception?.values?.[0]
+    }
+
+    expect(sentFrom('https://app.pug.sh/p/1/replays/2')).toEqual({ type: 'InvalidCharacterError' })
+    expect(sentFrom('https://app.pug.sh/p/1/insights')?.value).toContain('is not a valid name')
+  })
+
   it('passes an event without a request', async () => {
     const { scrubEvent } = await load('')
 

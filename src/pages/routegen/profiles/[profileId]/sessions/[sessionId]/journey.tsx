@@ -10,13 +10,13 @@ import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatDuration, replayClock } from '@/lib/duration'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
 import type { Chapter, Row, WayIn } from './story'
-import { formatDuration, replayClock } from './time'
 
 // A long chapter shows this many steps before "Show N more".
 const STEPS_SHOWN = 24
