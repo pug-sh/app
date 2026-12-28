@@ -47,9 +47,11 @@ export type InsightQuerySpec = Message<"shared.insights.v1.InsightQuerySpec"> & 
   breakdowns: Breakdown[];
 
   /**
-   * How many breakdown values to keep, 10 when 0; the rest add up under
+   * How many breakdown values to keep, 10 when 0; the rest are together under
    * "$others". Trends keeps them per event and kind; with two or more events,
-   * every event keeps only the values the first event counts most.
+   * every event keeps only the values the first event counts most. For PERCENTILE
+   * and the types after it, that is where the most events have a value, and for an
+   * average or a rate of sessions, where the most sessions are.
    *
    * @generated from field: int32 breakdown_limit = 4;
    */
@@ -1170,8 +1172,9 @@ export type TrendSeries = Message<"shared.insights.v1.TrendSeries"> & {
 
   /**
    * The number over all of time_range, such as the median of all its values, which can't be made
-   * from points. Only with PERCENTILE, TRIMMED_AVG, MODE, DISTINCT and STDDEV, and then always.
-   * Like a point, it is 0 when no event has a value.
+   * from points. Always there for an event with PERCENTILE, TRIMMED_AVG, MODE, DISTINCT or
+   * STDDEV and for the session metrics AVG_DURATION, BOUNCE_RATE and AVG_EVENTS_PER_SESSION, and
+   * never for another. Like a point, it is 0 when no event has a value.
    *
    * @generated from field: double total = 5;
    */
@@ -1965,7 +1968,8 @@ export enum AggregationType {
   PERCENTILE = 8,
 
   /**
-   * The average without the lowest 5% and the highest 5% of the values.
+   * The average without the lowest 5% and the highest 5% of the values. With fewer than 20 values
+   * none is left out.
    *
    * @generated from enum value: AGGREGATION_TYPE_TRIMMED_AVG = 9;
    */
@@ -2294,8 +2298,9 @@ export const InsightsService: GenService<{
    * AGGREGATION_TYPE_PERCENTILE (with percentile 50, the median), TRIMMED_AVG (the average
    * without the lowest and the highest 5%), MODE (the most common value) and STDDEV, all of
    * numbers. DISTINCT is how many different values there are, texts included. With these five,
-   * each series of a trend has total, the number over all of time_range. Take it from there: it
-   * can't be made from the points, since a median of medians is no median.
+   * and with an average or a rate of sessions, each series of a trend has total, the number over
+   * all of time_range. Take it from there: it can't be made from the points, since a median of
+   * medians is no median.
    *
    * The filter-schema concept is service-agnostic; both shared.insights and
    * shared.activity expose the same shape via common.v1.
