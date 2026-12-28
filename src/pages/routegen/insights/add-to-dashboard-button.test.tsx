@@ -341,6 +341,10 @@ it('the page keeps every option picked', async () => {
 const lastDays = (count: number) => Array.from({ length: count }, (_, i) => count - i)
 const trendBox = () => screen.getByRole('checkbox', { name: 'Trend line' })
 const analysisChip = () => screen.getByRole('button', { name: /^analysis/ }).textContent
+const pickGranularity = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /^granularity/ }))
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
 
 it('the page draws a trend line, and sends it with the tile', async () => {
   answerDays(70, lastDays(20))
@@ -366,8 +370,7 @@ it('the page takes the trend of the days themselves, and none of too few months'
   fireEvent.click(screen.getByRole('button', { name: 'None' }))
 
   answerDays(70, [3, 2])
-  fireEvent.click(screen.getByRole('button', { name: /^granularity/ }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Month' }))
+  await pickGranularity('Month')
   await waitFor(() => expect(analysisChip()).toBe('analysisNone'))
   expect(screen.queryByText(/ a (week|month)$|^no clear trend$/)).toBeNull()
   await openMenu()
@@ -383,12 +386,20 @@ it('the page says how many whole days a trend line needs', async () => {
   expect(screen.getByText('Needs 14 whole days')).toBeTruthy()
   fireEvent.click(trendBox())
   expect(analysisChip()).toBe('analysisNone')
+})
 
-  // How many weeks there are isn't known before the answer.
-  rpc.query.mockReturnValue(new Promise(() => {}))
-  fireEvent.click(screen.getByRole('button', { name: /^granularity/ }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Week' }))
+it("the page doesn't take the weeks still up for days", async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickGranularity('Week')
   await openMenu()
+  await screen.findByText('Needs 4 whole weeks')
+
+  // How many days there are isn't known before their answer, so nothing speaks against a line.
+  rpc.query.mockReturnValue(new Promise(() => {}))
+  await pickGranularity('Day')
+  await openMenu()
+  await waitFor(() => expect(trendBox().hasAttribute('data-disabled')).toBe(false))
   expect(screen.queryByText(/^Needs /)).toBeNull()
 })
 
