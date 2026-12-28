@@ -22,7 +22,6 @@ import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.a
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
-import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
@@ -39,6 +38,7 @@ import { ofAllSessions } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { tileValueFormat } from '../insights/value-format'
+import { boardRangeStart, weekdayHourRangeReason } from '../insights/weekday-hour-view'
 import {
   buildComparisonQuery,
   type CompareTo,
@@ -200,13 +200,18 @@ export const DashboardInsightContent = ({
 
   // The window actually sent. Compare-vs-prior derives from this and not the raw range, so the two
   // periods stay equal-length and adjacent rather than overlapping by the flooring slice.
+  const insightType = query?.spec?.insightType
   const alignedTimeRange = useMemo(
-    () => ({ from: alignRangeStart(effectiveTimeRange, effectiveGranularity, timeZone), to: effectiveTimeRange.to }),
-    [effectiveTimeRange, effectiveGranularity, timeZone],
+    () => ({
+      from: boardRangeStart(insightType, effectiveTimeRange, effectiveGranularity, timeZone),
+      to: effectiveTimeRange.to,
+    }),
+    [insightType, effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
+  const drawnView = drawnViewMode(insightType, tile?.viewMode ?? viewMode)
   // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
-  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
+  const pairsBuckets = drawsComparisonLine(drawnView)
   const compareWindow = useMemo(
     () => ({
       queried: alignedTimeRange,
@@ -218,7 +223,7 @@ export const DashboardInsightContent = ({
     [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone, pairsBuckets],
   )
 
-  const isNumber = drawnViewMode(query?.spec?.insightType, tile?.viewMode ?? viewMode) === DashboardTileViewMode.KPI
+  const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
     const spec = query.spec && withoutFormulas(query.spec)
@@ -262,12 +267,15 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  // A tile over a limit, or one that doesn't go with its board's granularity, sends nothing, its comparison included:
-  // the server would refuse it.
+  // A tile over a limit, or one that doesn't go with its board's granularity or range, sends nothing, its comparison
+  // included: the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
   const limitReason = useMemo(
-    () => tileLimitReason(savedSpec, query?.spec) ?? boardBlockedReason(query?.spec, effectiveGranularity),
-    [savedSpec, query?.spec, effectiveGranularity],
+    () =>
+      tileLimitReason(savedSpec, query?.spec) ??
+      boardBlockedReason(query?.spec, effectiveGranularity) ??
+      weekdayHourRangeReason(insightType, effectiveTimeRange),
+    [savedSpec, query?.spec, insightType, effectiveGranularity, effectiveTimeRange],
   )
   const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const runs = canRun && !held

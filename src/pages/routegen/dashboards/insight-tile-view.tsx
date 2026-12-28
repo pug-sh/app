@@ -30,6 +30,7 @@ import {
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
+  isUnknownCase,
   rangeTotal,
   seriesName,
   sortFunnelSteps,
@@ -97,7 +98,7 @@ export const InsightTileView = ({
   granularity: Granularity
   error?: string | null
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn in place of any answer.
-  limitReason?: string
+  limitReason?: string | null
   // No answer yet to a query that has been sent.
   pending?: boolean
   onRetry?: () => void
@@ -311,9 +312,7 @@ export const InsightTileView = ({
         limitReason={limitReason}
         error={error ?? null}
         retry={onRetry ?? noop}
-        unknownResultCase={
-          !!result.case && !['trends', 'funnel', 'retention', 'topK', 'userFlow'].includes(result.case)
-        }
+        unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
           result.case === 'trends' || result.case === 'funnel' || result.case === 'retention'
@@ -347,6 +346,10 @@ export const InsightTileView = ({
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlow={userFlow}
+        isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
+        howOften={result.case === 'howOften' ? result.value : undefined}
+        isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
+        weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}
         mapIncompleteReason={mapIncompleteReason}
         isTopK={isTopK}

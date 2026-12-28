@@ -28,6 +28,13 @@ describe('how often, in times', () => {
     expect(bars.map(({ title }) => title)).toEqual(['1 time', '4–5 times', '51–100 times', '101 or more times'])
   })
 
+  it('names as many ranges past 100 as there are, and a last one that has an end', () => {
+    const { bars } = times({ personCount: 3n, ranges: [range(101, 200), range(2001, 5000), range(10001, undefined)] })
+    expect(bars.map(({ label }) => label)).toEqual(['101–200', '2,001–5,000', '10,001+'])
+    expect(bars.map(({ title }) => title)).toEqual(['101–200 times', '2,001–5,000 times', '10,001 or more times'])
+    expect(times({ personCount: 1n, ranges: [range(101, 200)] }).bars[0].title).toBe('101–200 times')
+  })
+
   it('gives each range its people and their share, an empty one included', () => {
     const { bars } = times({ personCount: 8n, ranges: [range(1, 1, 5), range(2, 2, 0), range(3, 3, 3)] })
     expect(bars.map(({ people, share }) => [people, share])).toEqual([

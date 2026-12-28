@@ -95,7 +95,16 @@ import {
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
-import { funnelCsv, mapCsv, retentionCsv, topKCsv, trendsCsv, userFlowCsv } from './csv-export'
+import {
+  funnelCsv,
+  howOftenCsv,
+  mapCsv,
+  retentionCsv,
+  topKCsv,
+  trendsCsv,
+  userFlowCsv,
+  weekdayHourCsv,
+} from './csv-export'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
@@ -106,6 +115,7 @@ import {
   disambiguateLabels,
   eventRowColors,
   hasFunnelData,
+  isUnknownCase,
   resultFor,
   seriesName,
   shareCardTitle,
@@ -133,7 +143,9 @@ import {
   userFlowIncompleteReason,
 } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
+import { notWithWeekdayHour, weekdayHourBlockedReason, weekdayHourRangeReason } from './weekday-hour-view'
 
+// The hours of a week are a view of Trends here, so an address that asks for them opens as one.
 const getInitialInsightType = (initialInsightType: InsightType | undefined) => {
   if (initialInsightType !== undefined && INSIGHT_TYPE_VALUES.includes(initialInsightType)) {
     return initialInsightType
@@ -186,7 +198,9 @@ const Insights = () => {
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
-  const [viewMode, setViewMode] = useState<ViewMode>(kept?.viewMode ?? 'line')
+  const [pickedView, setPickedView] = useState<ViewMode>(
+    kept?.viewMode ?? (initialFilterState.insightType === InsightType.WEEKDAY_HOUR ? 'weekday-hour' : 'line'),
+  )
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
@@ -217,8 +231,27 @@ const Insights = () => {
   const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
   const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retentionOptions)
   const retentionDays = formDays(eventFilters.entries, retentionOptions)
-  // 24-hour days and day ranges don't go with every size of the rows.
-  const granularity = isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
+  const isTrends = insightType === InsightType.TRENDS
+  const sentEntries = useMemo(() => askedRows(insightType, eventFilters.entries), [insightType, eventFilters.entries])
+  const weekdayHourBlocked = weekdayHourBlockedReason({
+    events: sentEntries,
+    breakdowns,
+    formulas: formulas.formulas,
+  })
+  // Drawn as a line for as long as something that it doesn't go with is there.
+  const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
+  const viewMode = pickedView === 'weekday-hour' && !isWeekdayHour ? 'line' : pickedView
+  // What the server is asked for, and what the address and a tile keep.
+  const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
+  const isHowOften = insightType === InsightType.HOW_OFTEN
+  // Neither has buckets, but a request names a size for them, and each size has a longest range.
+  const hasNoBuckets = isWeekdayHour || isHowOften
+  const ownGranularity = () => {
+    if (hasNoBuckets) return clampGranularity(Granularity.DAY, timeRange)
+    // 24-hour days and day ranges don't go with every size of the rows.
+    return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
+  }
+  const granularity = ownGranularity()
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -263,24 +296,24 @@ const Insights = () => {
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
-  const isTrends = insightType === InsightType.TRENDS
   const isSessions = insightType === InsightType.SESSION_STATS
   // A trend of events or of sessions, which are the same chart.
-  const drawsTrends = isTrends || isSessions
+  const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
   const isTimeSeriesInsight = drawsTrends || isRetention
+  // The others have a dimension or a step of their own, or none to be split by.
+  const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
-  const maxEvents = eventEntryCap(insightType)
+  const maxEvents = eventEntryCap(askedType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
-  const sentEntries = useMemo(() => askedRows(insightType, eventFilters.entries), [insightType, eventFilters.entries])
 
   useEffect(() => {
     writeFilterQueryParams(sentEntries, propFilters, {
-      insightType,
+      insightType: askedType,
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
@@ -299,7 +332,7 @@ const Insights = () => {
     isTrends,
     drawsTrends,
     propFilters,
-    insightType,
+    askedType,
     granularity,
     timeRange,
     comparePrior,
@@ -315,12 +348,14 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode, visualization }))
+  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
-      insightType === InsightType.TRENDS &&
-      validEntries.some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty)),
+      validEntries.some(entry => {
+        const { aggregation, aggregationProperty } = rowMeasure(insightType, entry)
+        return isIncompleteNumericAggregation(aggregation, aggregationProperty)
+      }),
     [insightType, validEntries],
   )
 
@@ -371,7 +406,7 @@ const Insights = () => {
       }
     } else {
       base = {
-        insightType,
+        insightType: askedType,
         events: isUserFlow
           ? []
           : sentEntries.map(entry => ({
@@ -379,13 +414,13 @@ const Insights = () => {
                 kind: entry.kind,
                 filters: toProtoFilters(entry.filters),
               },
-              ...rowMeasure(insightType, entry),
+              ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
-        breakdowns: isUserFlow ? [] : breakdowns.map(property => ({ property })),
-        breakdownLimit: isUserFlow || breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
+        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? BREAKDOWN_RESPONSE_LIMIT : 0,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
@@ -398,7 +433,9 @@ const Insights = () => {
     isMap,
     isSessions,
     isUserFlow,
+    takesBreakdowns,
     insightType,
+    askedType,
     topK,
     map,
     validEntries,
@@ -418,14 +455,17 @@ const Insights = () => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
-  const limitReason = overLimit ?? (isRetention ? datesBlockedReason(retentionDays, granularity) : null)
+  const limitReason =
+    overLimit ??
+    (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
+    weekdayHourRangeReason(askedType, timeRange)
 
   const queryKey = JSON.stringify({
     project: project?.id,
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
     timeRange,
-    insightType,
+    insightType: askedType,
     granularity,
     propFilters,
     breakdowns,
@@ -446,12 +486,15 @@ const Insights = () => {
         granularity,
         timeRange: toProtoTimeRange(
           timeRange
-            ? { from: alignRangeStart(timeRange, granularity, reportingTimeZone), to: timeRange.to }
+            ? {
+                from: alignRangeStart(timeRange, hasNoBuckets ? Granularity.DAY : granularity, reportingTimeZone),
+                to: timeRange.to,
+              }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, timeRange, reportingTimeZone],
+    [askedSpec, granularity, hasNoBuckets, timeRange, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -476,16 +519,18 @@ const Insights = () => {
       // dimension that actually distinguishes one user-flow query from another, and it is a
       // category rather than a value.
       trackEvent('insight_queried', {
-        insightType: InsightType[insightType]?.toLowerCase() ?? 'unknown',
+        insightType: InsightType[askedType]?.toLowerCase() ?? 'unknown',
         eventCount: isUserFlow ? 0 : isTopK || isMap ? 1 : sentEntries.length,
-        breakdownCount: isUserFlow || isMap || isTopK ? 0 : breakdowns.length,
+        breakdownCount: takesBreakdowns ? breakdowns.length : 0,
         hasGlobalFilters: spec.filterGroups.length > 0,
         includeCookieless,
         includeBots: spec.includeBots,
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
           : {}),
-        ...(isTrends && askedSpec.events.length > 0 ? { measures: measureKinds(askedSpec.events) } : {}),
+        ...((isTrends || isHowOften) && askedSpec.events.length > 0
+          ? { measures: measureKinds(askedSpec.events) }
+          : {}),
         ...(askedSpec.retentionMeasure
           ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
           : {}),
@@ -499,13 +544,7 @@ const Insights = () => {
   // Result normalization.
   const result = queried?.result ?? EMPTY_RESULT
   const resultGranularity = queried?.granularity ?? granularity
-  const unknownResultCase =
-    result.case !== undefined &&
-    result.case !== 'trends' &&
-    result.case !== 'funnel' &&
-    result.case !== 'retention' &&
-    result.case !== 'userFlow' &&
-    result.case !== 'topK'
+  const unknownResultCase = isUnknownCase(result.case)
   useEffect(() => {
     if (unknownResultCase) console.warn('Unrecognized insight result case:', result.case)
   }, [unknownResultCase, result.case])
@@ -513,7 +552,7 @@ const Insights = () => {
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && formType(resultSpec) !== insightType
+  const pending = asks && !error && formType(resultSpec) !== askedType
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -540,7 +579,7 @@ const Insights = () => {
   // The page sends the raw events. A saved query also needs the formulas and which rows they hide.
   const tileSpec = queryConfigured()
     ? buildInsightSpec({
-        insightType,
+        insightType: askedType,
         entries: eventFilters.entries,
         formulas: formulas.formulas,
         propFilters,
@@ -675,10 +714,12 @@ const Insights = () => {
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
+  if (result.case === 'howOften') drawnCount = result.value.ranges.length
+  if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
   const isOlder = drawing.lacksTotals || (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
-    insightType,
+    insightType: askedType,
     resultCase: drawnCase,
     drawnCount,
     loading,
@@ -697,6 +738,12 @@ const Insights = () => {
       const write = () =>
         retentionCsv(retentionSeriesList, resultSpec, resultGranularity, reportingTimeZone, queried?.coveredRange)
       return { name: 'pug-insights-retention.csv', write }
+    }
+    if (result.case === 'howOften' && drawnCount > 0) {
+      return { name: 'pug-insights-how-often.csv', write: () => howOftenCsv(result.value, resultSpec) }
+    }
+    if (result.case === 'weekdayHour' && drawnCount > 0) {
+      return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
     }
     if (hasFunnelData(funnelSeriesData)) {
       return { name: 'pug-insights-funnel.csv', write: () => funnelCsv(funnelSeriesData, resultBreakdowns) }
@@ -719,12 +766,12 @@ const Insights = () => {
 
   const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
-    if (!drawsTrends && !isRetention) return undefined
+    if (!drawsTrends && !isRetention && !hasNoBuckets) return undefined
 
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
       <>
         <InsightsRowAggregationControls
-          insightType={insightType}
+          insightType={askedType}
           entry={entry}
           rowSchema={rowSchema}
           rowSchemaError={rowSchemaError}
@@ -748,25 +795,45 @@ const Insights = () => {
     eventFilters.setHidden,
     retention.optionsAtom,
     hasFormulas,
-    insightType,
+    askedType,
     isTrends,
     drawsTrends,
     isRetention,
+    hasNoBuckets,
   ])
 
   const chartTitle = shareCardTitle({
-    insightType,
+    insightType: askedType,
     eventKinds: chartEventKinds(),
     topK,
     sessionMetric: askedSpec.session?.metric,
   })
+  const viewChip = (
+    <OptionChip
+      label={t`view`}
+      icon={BarChart3}
+      options={viewModes(isSessions)}
+      value={viewMode}
+      onChange={setPickedView}
+      isOptionDisabled={view =>
+        view === 'weekday-hour'
+          ? (weekdayHourBlocked ?? weekdayHourRangeReason(InsightType.WEEKDAY_HOUR, timeRange))
+          : null
+      }
+    />
+  )
+  const breakdownsOff = () => {
+    if (isWeekdayHour) return notWithWeekdayHour()
+    return breakdowns.length >= BREAKDOWN_MAX ? plural(BREAKDOWN_MAX, { other: 'Up to # breakdowns' }) : undefined
+  }
+  const noBreakdownReason = breakdownsOff()
   // Page render.
   if (!project) return <NoProject title={i18n._(SECTION_LABELS.insights)} icon={TrendingUp} />
 
   return (
     <Page
       title={i18n._(SECTION_LABELS.insights)}
-      description={getPageDescription(insightType)}
+      description={getPageDescription(askedType)}
       actionsWrap
       actions={
         <>
@@ -796,7 +863,9 @@ const Insights = () => {
                 range={timeRange}
               />
             ) : null}
-            {drawsTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
+            {drawsTrends || hasNoBuckets || isTopK || isMap ? (
+              <ChartMenu spec={noteChart} range={queried?.range} />
+            ) : null}
           </div>
         </>
       }
@@ -814,6 +883,7 @@ const Insights = () => {
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
           {isMap && <MapControls map={map} onChange={setMap} schema={globalSchema} schemaError={globalSchemaError} />}
+          {isWeekdayHour && viewChip}
           {isTimeSeriesInsight && (
             <>
               <OptionChip
@@ -835,15 +905,7 @@ const Insights = () => {
                   timeRange={timeRange}
                 />
               )}
-              {drawsTrends && (
-                <OptionChip
-                  label={t`view`}
-                  icon={BarChart3}
-                  options={viewModes()}
-                  value={viewMode}
-                  onChange={setViewMode}
-                />
-              )}
+              {drawsTrends && viewChip}
               {drawsTrends && (
                 <OptionChip
                   label={t`compare`}
@@ -895,7 +957,7 @@ const Insights = () => {
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
-                capReason={eventCapReason(insightType)}
+                capReason={eventCapReason(askedType)}
                 extraRows={
                   <>
                     {isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
@@ -911,7 +973,11 @@ const Insights = () => {
                     ) : null}
                   </>
                 }
-                addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
+                addActions={
+                  isTrends && !isWeekdayHour && validEntries.length > 0 ? (
+                    <AddFormulaButton formulas={formulas} />
+                  ) : null
+                }
               />
               {isRetention && !addsUp && (
                 <RowsHint
@@ -982,8 +1048,7 @@ const Insights = () => {
             />
           )}
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown) or user flow. */}
-          {!isTopK && !isMap && !isUserFlow && (
+          {takesBreakdowns && (
             <>
               {(propFilters.length > 0 || breakdowns.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
               {breakdowns.map(prop => (
@@ -995,11 +1060,7 @@ const Insights = () => {
                 breakdowns={breakdowns}
                 onAdd={addBreakdown}
                 onRemove={removeBreakdown}
-                disabled={
-                  breakdowns.length >= BREAKDOWN_MAX
-                    ? { reason: plural(BREAKDOWN_MAX, { other: 'Up to # breakdowns' }) }
-                    : undefined
-                }
+                disabled={noBreakdownReason ? { reason: noBreakdownReason } : undefined}
               />
             </>
           )}
@@ -1036,6 +1097,10 @@ const Insights = () => {
                 isRetention={isRetention}
                 isTrends={drawsTrends}
                 isUserFlow={isUserFlow}
+                isHowOften={isHowOften}
+                howOften={result.case === 'howOften' ? result.value : undefined}
+                isWeekdayHour={isWeekdayHour}
+                weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
                 hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
                 chartData={drawing.chartData}
                 tableData={drawing.tableData}

@@ -24,7 +24,7 @@ export type Analysis = {
   goals: readonly GoalLine[]
 }
 
-// What each view takes besides an average or a running total. A pie takes none of it, nor those.
+// What each view takes besides an average or a running total. A pie and the hours of a week take none of it, nor those.
 export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; goals?: true }> = {
   line: { goals: true },
   area: { goals: true },
@@ -32,6 +32,7 @@ export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; goals?: true
   'bar-stacked': { percentStack: true, goals: true },
   table: {},
   pie: {},
+  'weekday-hour': {},
 }
 
 const DAYS = [7, 14, 28]

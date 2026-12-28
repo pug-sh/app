@@ -41,7 +41,7 @@ import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
 
 // What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
 // the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
@@ -65,6 +65,8 @@ export const insightsSearchFromSpec = (
   const { eventEntries, topK, map, includeBots, ...state } = pageState(spec)
   const search = filterQuerySearch(new URL(window.location.origin), {
     ...state,
+    // A trend in the form, but the address says what is drawn.
+    insightType: spec.insightType === WEEKDAY_HOUR ? WEEKDAY_HOUR : state.insightType,
     eventFilters: eventEntries,
     topK: state.insightType === TOP_K ? topK : undefined,
     map: state.insightType === MAP ? map : undefined,
@@ -107,7 +109,7 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
     const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
     return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
   }
-  return [TRENDS, FUNNEL].includes(spec.insightType) && eventKinds(spec).length > 0
+  return [TRENDS, FUNNEL, HOW_OFTEN, WEEKDAY_HOUR].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.

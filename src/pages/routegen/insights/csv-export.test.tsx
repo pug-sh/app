@@ -6,6 +6,7 @@ import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_s
 import {
   AggregationType,
   Granularity,
+  HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
@@ -15,6 +16,7 @@ import {
   type TopKRowSchema,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { SUMS } from '@/test/how-often-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -23,7 +25,7 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
-import { retentionCsv, trendsCsv } from './csv-export'
+import { howOftenCsv, retentionCsv, trendsCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
@@ -227,6 +229,21 @@ it('names the rows of a retention as its table does', async () => {
   const { series } = create(RetentionResultSchema, ON_OR_AFTER.answer)
   const csv = retentionCsv(series, create(InsightQuerySpecSchema, ON_OR_AFTER.spec), Granularity.WEEK, 'UTC')
   expect(await csv.text()).toContain('\uFEFFWeek,People,Start (%)')
+})
+
+it('exports what a property adds up to for each person, in ranges that end before their last number', async () => {
+  const paid = create(InsightQuerySpecSchema, {
+    insightType: InsightType.HOW_OFTEN,
+    events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }],
+  })
+  const lines = (await howOftenCsv(create(HowOftenResultSchema, SUMS), paid).text()).trimEnd().split('\r\n')
+  expect(lines).toHaveLength(10)
+  expect([lines[0], lines[1], lines[2], lines[9]]).toEqual([
+    '\uFEFFFrom,Below,People,Share (%)',
+    `,0,2,${(2 / 1204) * 100}`,
+    `0,20,402,${(402 / 1204) * 100}`,
+    `140,,45,${(45 / 1204) * 100}`,
+  ])
 })
 
 it('keeps both offsets when a local hour repeats', async () => {

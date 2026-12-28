@@ -95,6 +95,7 @@ export const getInitialGranularity = (query?: QueryRequest) => {
   return Granularity.DAY
 }
 
+// The hours of a week are a trend here, and its view says that they are what is asked (see PINNED_VIEW_MODE).
 export const getInitialInsightType = (spec?: InsightQuerySpec) => {
   const insightType = formType(spec)
   return insightType !== undefined && INSIGHT_TYPE_VALUES.includes(insightType) ? insightType : InsightType.TRENDS
@@ -102,10 +103,10 @@ export const getInitialInsightType = (spec?: InsightQuerySpec) => {
 
 export const specHasNoSubject = (spec?: InsightQuerySpec) => !spec?.session && (spec?.events.length ?? 0) === 0
 
-// True when a TRENDS spec has an event whose aggregation is missing the property it needs to
+// True when a TRENDS or HOW_OFTEN spec has an event whose aggregation is missing the property it needs to
 // resolve. Mirrors the Insights page guard so the tile doesn't fire an incomplete query.
 export const specHasIncompleteNumericAggregation = (spec?: InsightQuerySpec) => {
-  if (spec?.insightType !== InsightType.TRENDS) return false
+  if (spec?.insightType !== InsightType.TRENDS && spec?.insightType !== InsightType.HOW_OFTEN) return false
   return (spec.events ?? []).some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty))
 }
 
@@ -260,9 +261,11 @@ const buildSpecBody = ({
     })
   }
 
+  // How often people did an event has no breakdown. The editor keeps them for the type it was switched from.
+  const splitBy = insightType === InsightType.HOW_OFTEN ? [] : breakdowns
   const splits = {
-    breakdowns: breakdowns.map(property => ({ property })),
-    breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+    breakdowns: splitBy.map(property => ({ property })),
+    breakdownLimit: splitBy.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
   }
   if (insightType === InsightType.SESSION_STATS) {
     return create(InsightQuerySpecSchema, { ...sessionQuery(rows[0]), ...splits, ...filters })

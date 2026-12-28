@@ -483,6 +483,19 @@ describe('compareBlockedReason', () => {
     expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
   })
 
+  // Each counts one event, as a line that can be compared does.
+  it.each([
+    ['how often people did it', InsightType.HOW_OFTEN, DashboardTileViewMode.HOW_OFTEN],
+    ['the hours of a week', InsightType.WEEKDAY_HOUR, DashboardTileViewMode.WEEKDAY_HOUR],
+  ])('compares nothing with %s, but a trend left on its view is a line', (_, insightType, viewMode) => {
+    const events = [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }]
+    const asked = (type: InsightType) => create(InsightQuerySpecSchema, { insightType: type, events })
+    for (const stored of [viewMode, DashboardTileViewMode.LINE]) {
+      expect(compareBlockedReason(stored, asked(insightType))).toBe('Needs a line or area chart')
+    }
+    expect(compareBlockedReason(viewMode, asked(InsightType.TRENDS))).toBeNull()
+  })
+
   // It would ask for an earlier window that nothing draws.
   it('compares no funnel that was a KPI before', () => {
     const funnel = create(InsightQuerySpecSchema, {
