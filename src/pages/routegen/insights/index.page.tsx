@@ -120,7 +120,13 @@ import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
 import { usePriorPeriod } from './use-prior-period'
-import { buildSankeyData, buildUserFlowQuery, isUserFlowConfigValid, userFlowIncompleteReason } from './user-flow'
+import {
+  buildSankeyData,
+  buildUserFlowQuery,
+  isUserFlowConfigValid,
+  sankeyIncompleteReason,
+  userFlowIncompleteReason,
+} from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
 
 const getInitialInsightType = (initialInsightType: InsightType | undefined) => {
@@ -672,7 +678,8 @@ const Insights = () => {
     if (hasFunnelData(funnelSeriesData)) {
       return { name: 'pug-insights-funnel.csv', write: () => funnelCsv(funnelSeriesData, resultBreakdowns) }
     }
-    if (userFlow && userFlow.links.length > 0) {
+    // The chart says so where it lacks something, which a file can't.
+    if (userFlow && userFlow.links.length > 0 && !sankeyIncompleteReason(userFlow)) {
       return { name: 'pug-insights-user-flow.csv', write: () => userFlowCsv(userFlow) }
     }
     const { topK, map } = resultSpec

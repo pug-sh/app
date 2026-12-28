@@ -275,8 +275,7 @@ it('exports each step of a funnel, and of every split of it', async () => {
 })
 
 it('exports the transitions that a user flow draws, step by step', async () => {
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  // The largest come first, whatever their step. The last goes back, so it has no place in the drawing.
+  // The largest come first, whatever their step.
   answer({
     case: 'userFlow',
     value: {
@@ -290,7 +289,6 @@ it('exports the transitions that a user flow draws, step by step', async () => {
         { source: 'b', target: 'd', value: 25n },
         { source: 'a', target: 'b', value: 20n },
         { source: 'a', target: 'c', value: 12n },
-        { source: 'd', target: 'a', value: 4n },
       ],
     },
   })
@@ -302,7 +300,6 @@ it('exports the transitions that a user flow draws, step by step', async () => {
     '1,India,2,(others),12',
     "2,Nepal,3,'@home,25",
   ])
-  warn.mockRestore()
 })
 
 const BY_COUNTRY = { ...DEFAULT_TOP_K, dimension: TopKQuery_Dimension.PROPERTY, property: '$country' }
@@ -377,13 +374,27 @@ it.each<[string, MapState, string[]]>([
   expect(await readLines('pug-insights-map.csv')).toEqual(expected)
 })
 
+const [A, B] = [{ id: 'a' }, { id: 'b', depth: 1 }]
+const A_TO_B = { source: 'a', target: 'b', value: 2n }
+
 it.each<[string, InsightType, Answer]>([
   ['a funnel that nobody started', InsightType.FUNNEL, { case: 'funnel', value: { series: [{ steps: [{}] }] } }],
   ['a user flow without a transition', InsightType.USER_FLOW, { case: 'userFlow', value: {} }],
   [
     'a user flow that can’t be drawn',
     InsightType.USER_FLOW,
-    { case: 'userFlow', value: { nodes: [{ id: 'a' }], links: [{ source: 'a', target: 'gone', value: 1n }] } },
+    { case: 'userFlow', value: { nodes: [A], links: [{ source: 'a', target: 'gone', value: 1n }] } },
+  ],
+  // Under the chart a line says so, and in the file nothing would.
+  [
+    'a user flow that lacks a transition',
+    InsightType.USER_FLOW,
+    { case: 'userFlow', value: { nodes: [A, B], links: [A_TO_B, { source: 'b', target: 'a', value: 1n }] } },
+  ],
+  [
+    'a user flow with two steps in one',
+    InsightType.USER_FLOW,
+    { case: 'userFlow', value: { nodes: [A, B, B], links: [A_TO_B] } },
   ],
   ['a ranking of nothing', InsightType.TOP_K, { case: 'topK', value: {} }],
   ['a map without a country', InsightType.MAP, { case: 'topK', value: {} }],
@@ -391,7 +402,7 @@ it.each<[string, InsightType, Answer]>([
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   answer(result)
   open(insightType, day(8), rowsOf('visit'))
-  await screen.findByText(/^No (events|transitions|location data)|could not be drawn/)
+  await screen.findByText(/^No (events|transitions|location data)|could not be drawn|may be incomplete/)
   expect(button()).toBeNull()
   warn.mockRestore()
 })
