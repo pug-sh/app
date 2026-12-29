@@ -180,6 +180,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | Undo, Redo | Deshacer, Rehacer | |
 | Retry, Try again | Reintentar | “Inténtalo de nuevo.” in a sentence |
 | Copy, Duplicate | Copiar, Duplicar | |
+| Paste, Import, Export | Pegar, Importar, Exportar | |
+| template (of a dashboard) | plantilla | |
+| press, a key | presionar | “pulsar” is Spain's |
 | Save, Add | Guardar, Agregar | |
 | Delete, Remove, Revoke | Eliminar, Quitar, Revocar | the key is “Supr”, as Spanish keyboards print it |
 | pending | pendiente | |
@@ -358,6 +361,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Retry, Try again | Tentar novamente | “Tente novamente.” in a sentence |
 | Dismiss | Dispensar | |
 | Copy, Duplicate | Copiar, Duplicar | |
+| Paste, Import, Export | Colar, Importar, Exportar | |
+| template (of a dashboard) | modelo | |
 | Revoke | Revogar | |
 | pending | pendente | |
 | live demo | demonstração | |
@@ -503,6 +508,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Try again | Попробовать ещё раз | «Попробуйте ещё раз» in a sentence |
 | Dismiss | Скрыть | |
 | Duplicate | Создать копию | |
+| Copy | Копировать | in a menu beside Duplicate it is «Копировать в буфер обмена», or the two read the same |
+| Paste, Import, Export | Вставить, Импортировать, Экспортировать | |
+| template (of a dashboard) | шаблон | |
 | Revoke | Отозвать | |
 
 ## Chinese
@@ -662,6 +670,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Dismiss | 忽略 | |
 | Copy | 复制 | |
 | Duplicate | 创建副本 | |
+| Paste, Import, Export | 粘贴, 导入, 导出 | |
+| template (of a dashboard) | 模板 | |
 | Revoke | 撤销 | an invite or a key |
 | emoji | 表情符号 | |
 | pending | 待接受, 待验证 | an invite, a domain |

@@ -4,8 +4,8 @@ import { useMemo } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { OptionChip } from '@/components/option-chip'
 import { aggregations, PROPERTY_AGGREGATIONS } from './constants'
-import { filterNumericSchema } from './controls'
 import type { MapState } from './map'
+import { filterNumericSchema } from './numeric-schema'
 import { InsightPropertyChip } from './property-chip'
 
 // The chip row configuring a map insight: just the measure, plus its property for numeric measures.

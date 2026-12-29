@@ -75,34 +75,42 @@ export const losesChange = ({ draft, viewSnapshot }: StoredDraft, saved: Dashboa
   })
 }
 
-// Append a new tile built from a template or duplicate. We synthesize a local id
-// so its settings can address it before Upsert assigns the real one. The tile
-// is dropped directly below the bottommost existing tile.
-export const appendDraftTile = (dashboard: Dashboard, input: DashboardTileInput): Dashboard => {
-  const localId = `draft-${Math.random().toString(36).slice(2, 10)}`
-  const bottomY = dashboard.tiles.reduce((max, tile) => {
-    const pos = tilePosition(tile)
-    return Math.max(max, pos.y + pos.h)
-  }, 0)
-  const base = input.position ?? create(GridPositionSchema, DEFAULT_POSITION)
-  // Drop the tile below the lowest one, leaving a one-track gap (unless the board
-  // is empty). x stays at the template's column so new tiles stack cleanly.
-  const y = dashboard.tiles.length > 0 ? bottomY + 1 : 0
-  const position = create(GridPositionSchema, { x: base.x, y, w: base.w, h: base.h })
-  const tile = create(DashboardTileSchema, {
-    id: localId,
+// A local id lets the tile's settings address it before a save assigns the real one.
+const draftTile = (dashboard: Dashboard, input: DashboardTileInput, y: number) => {
+  const { x, w, h } = input.position ?? create(GridPositionSchema, DEFAULT_POSITION)
+  return create(DashboardTileSchema, {
+    id: `draft-${Math.random().toString(36).slice(2, 10)}`,
     dashboardId: dashboard.id,
     displayName: input.displayName,
     description: input.description,
     content: input.content,
-    position,
+    position: create(GridPositionSchema, { x, y, w, h }),
     viewMode: input.viewMode,
     compare: input.compare,
     thresholds: input.thresholds,
     header: input.header,
     visualization: input.visualization,
   })
-  return { ...dashboard, tiles: [...dashboard.tiles, tile] }
+}
+
+// Below the lowest tile, leaving a one-track gap unless the board is empty.
+const rowBelow = ({ tiles }: Dashboard) => {
+  if (tiles.length === 0) return 0
+  return 1 + tiles.reduce((max, tile) => Math.max(max, tilePosition(tile).y + tilePosition(tile).h), 0)
+}
+
+// Append a new tile built from a template or duplicate, below every other. x stays at the template's column so new
+// tiles stack cleanly.
+export const appendDraftTile = (dashboard: Dashboard, input: DashboardTileInput): Dashboard => ({
+  ...dashboard,
+  tiles: [...dashboard.tiles, draftTile(dashboard, input, rowBelow(dashboard))],
+})
+
+// Several at once, below every other and arranged among themselves as they were.
+export const appendDraftTiles = (dashboard: Dashboard, inputs: readonly DashboardTileInput[]): Dashboard => {
+  const below = rowBelow(dashboard)
+  const added = inputs.map(input => draftTile(dashboard, input, below + (input.position?.y ?? 0)))
+  return { ...dashboard, tiles: [...dashboard.tiles, ...added] }
 }
 
 // A tile placed on a row line: everything from that line down moves below it. The line is read off the drawn,

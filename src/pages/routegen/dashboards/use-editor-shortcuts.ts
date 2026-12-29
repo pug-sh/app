@@ -17,6 +17,7 @@ export const useEditorShortcuts = ({
   onRedo,
   selected,
   onRemove,
+  onCopy,
   onDuplicate,
   onNudge,
   onResize,
@@ -32,6 +33,7 @@ export const useEditorShortcuts = ({
   onRedo: () => void
   selected: boolean
   onRemove: () => void
+  onCopy: () => void
   onDuplicate: () => void
   onNudge: (nudge: Nudge) => void
   onResize: (nudge: Nudge) => void
@@ -91,6 +93,13 @@ export const useEditorShortcuts = ({
       }
       // The rest act on the selected tile; without one the keys keep their own meaning, the page's scroll included.
       if (!selected) return
+      if (mod && !event.shiftKey && letterOf(event) === 'c') {
+        // Somebody who marked text means that.
+        if (window.getSelection()?.isCollapsed === false) return
+        event.preventDefault()
+        onCopy()
+        return
+      }
       if (mod && !event.shiftKey && letterOf(event) === 'd') {
         event.preventDefault()
         onDuplicate()
@@ -120,6 +129,7 @@ export const useEditorShortcuts = ({
     onRedo,
     selected,
     onRemove,
+    onCopy,
     onDuplicate,
     onNudge,
     onResize,

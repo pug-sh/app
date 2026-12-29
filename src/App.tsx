@@ -617,7 +617,12 @@ const App = () => {
       {mountsWorkspace ? <LandingPreload /> : null}
       {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
       <div data-pug-no-capture>
-        <Toaster position="bottom-right" containerAriaLabel={t`Notifications`} />
+        <Toaster
+          position="bottom-right"
+          containerAriaLabel={t`Notifications`}
+          // Sonner's own grey for the second line is made for a light ground, in every mode.
+          toastOptions={{ classNames: { description: 'text-muted-foreground!' } }}
+        />
       </div>
     </ThemedIcons>
   )

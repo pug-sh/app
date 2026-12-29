@@ -14,6 +14,7 @@ const edit = (active = true) => {
     onUndo: vi.fn(),
     onRedo: vi.fn(),
     onRemove: vi.fn(),
+    onCopy: vi.fn(),
     onDuplicate: vi.fn(),
     onNudge: vi.fn(),
     onResize: vi.fn(),
@@ -30,6 +31,7 @@ it.each([
   ['Я', 'KeyZ', 'onRedo'],
   ['н', 'KeyY', 'onRedo'],
   ['л', 'KeyK', 'onAdd'],
+  ['с', 'KeyC', 'onCopy'],
   ['в', 'KeyD', 'onDuplicate'],
 ] as const)('takes Ctrl+%s on a Russian layout for the key at %s', (key, code, done) => {
   const editor = edit()
@@ -68,4 +70,22 @@ it('goes by the letter on a Latin layout, wherever that is', () => {
   expect(onUndo).not.toHaveBeenCalled()
   fireEvent.keyDown(document.body, { key: 'z', code: 'KeyW', ctrlKey: true })
   expect(onUndo).toHaveBeenCalledOnce()
+})
+
+it('leaves Ctrl+C to the browser while text is marked, or a field has focus', () => {
+  const { onCopy } = edit()
+  const copy = (target: Element) => fireEvent.keyDown(target, { key: 'c', code: 'KeyC', ctrlKey: true })
+  const text = document.body.appendChild(document.createElement('p'))
+  text.textContent = 'Signups last week'
+  const field = document.body.appendChild(document.createElement('input'))
+  window.getSelection()?.selectAllChildren(text)
+  // True where nothing took the key from the browser.
+  expect(copy(document.body)).toBe(true)
+  window.getSelection()?.removeAllRanges()
+  expect(copy(field)).toBe(true)
+  expect(onCopy).not.toHaveBeenCalled()
+  expect(copy(document.body)).toBe(false)
+  expect(onCopy).toHaveBeenCalledOnce()
+  text.remove()
+  field.remove()
 })
