@@ -4,14 +4,21 @@ import { atom, createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { copyOfDashboard, readCopied } from '../copied'
 
-const { org } = vi.hoisted(() => ({ org: { role: 0 } }))
+const { org, downloadBlob } = vi.hoisted(() => ({ org: { role: 0 }, downloadBlob: vi.fn() }))
+vi.mock('@/lib/capture-chart', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/capture-chart')>()),
+  downloadBlob,
+}))
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
   return { ...actual, activeOrgAtom: atom(() => ({ id: 'o1', ...org })) }
 })
+const { projectsAtom } = await import('@/data/workspace.atoms')
 const { DashboardHeader } = await import('./dashboard-header')
 
 beforeEach(() => {
@@ -125,24 +132,54 @@ describe('the notes control in the dashboard header', () => {
 describe('the More actions menu', () => {
   const items = async (role: OrgRole, editing = false) => {
     org.role = role
-    mount(DashboardHeader, { editing })
+    const store = createStore()
+    store.set(projectsAtom, [create(ProjectSchema, { id: 'p2', displayName: 'Shop' })])
+    mount(DashboardHeader, { editing, store })
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     await screen.findByRole('menu')
     return screen.getAllByRole('menuitem').map(item => item.textContent)
   }
 
-  it('duplicates and deletes', async () => {
-    expect(await items(OrgRole.MEMBER)).toEqual(['Duplicate dashboard', 'Delete dashboard'])
+  it('duplicates, copies, exports and deletes', async () => {
+    expect(await items(OrgRole.MEMBER)).toEqual([
+      'Duplicate dashboard',
+      'Copy to project',
+      'Copy dashboard',
+      'Export as template',
+      'Delete dashboard',
+    ])
   })
 
   // It copies the dashboard as saved, which would leave the edits on screen out.
   it('leaves Duplicate out while the dashboard is edited', async () => {
-    expect(await items(OrgRole.MEMBER, true)).toEqual(['Delete dashboard'])
+    expect(await items(OrgRole.MEMBER, true)).toEqual([
+      'Copy to project',
+      'Copy dashboard',
+      'Export as template',
+      'Delete dashboard',
+    ])
   })
 
-  it('is not there for a viewer', () => {
-    org.role = OrgRole.VIEWER
-    mount(DashboardHeader)
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
+  it.each([
+    ['Sales, by week', 'sales-by-week.json'],
+    ['📈', 'dashboard.json'],
+  ])('exports %s as %s, which reads back and names no project', async (displayName, filename) => {
+    downloadBlob.mockReset()
+    const dashboard = create(DashboardSchema, {
+      id: 'd1',
+      displayName,
+      tiles: [{ id: 't1', displayName: 'Note', content: { case: 'markdown', value: { body: 'Launch on Monday' } } }],
+    })
+    mount(DashboardHeader, { dashboard })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Export as template' }))
+    expect(downloadBlob).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), filename)
+    const text = await downloadBlob.mock.calls[0][0].text()
+    expect(await readCopied(text)).toEqual({ dashboard: copyOfDashboard(dashboard), projectId: undefined })
+  })
+
+  // Somebody who can only look here may have another project of their own to paste it in.
+  it('lets a viewer copy and export', async () => {
+    expect(await items(OrgRole.VIEWER)).toEqual(['Copy dashboard', 'Export as template'])
   })
 })

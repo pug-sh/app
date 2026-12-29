@@ -145,6 +145,11 @@ msgstr "{0, plural, one {# evento gratuito / mes} many {# de eventos gratuitos /
 msgid "{0, plural, one {# free event each month} other {# free events each month}}"
 msgstr "{0, plural, one {# evento gratuito al mes} many {# de eventos gratuitos al mes} other {# eventos gratuitos al mes}}"
 
+#. placeholder {0}: missing.length
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "{0, plural, one {# name used here isn't in this project.} other {# names used here aren't in this project.}}"
+msgstr "{0, plural, one {# nombre usado aquí no está en este proyecto.} many {# de nombres usados aquí no están en este proyecto.} other {# nombres usados aquí no están en este proyecto.}}"
+
 #. placeholder {0}: hero.people
 #. placeholder {0}: row.people
 #. placeholder {0}: row.size
@@ -183,6 +188,16 @@ msgstr "{0, plural, one {Respondió # pregunta} many {Respondió # de preguntas}
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{0, plural, one {free event} other {free events}}"
 msgstr "{0, plural, one {evento gratuito} many {de eventos gratuitos} other {eventos gratuitos}}"
+
+#. placeholder {0}: asked.dashboard.tiles.length
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "{0, plural, one {Paste # tile} other {Paste # tiles}}"
+msgstr "{0, plural, one {Pegar # bloque} many {Pegar # de bloques} other {Pegar # bloques}}"
+
+#. placeholder {0}: tiles.length
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "{0, plural, one {Pasted # tile} other {Pasted # tiles}}"
+msgstr "{0, plural, one {# bloque pegado} many {# de bloques pegados} other {# bloques pegados}}"
 
 #. placeholder {0}: status.warnings
 #: src/pages/routegen/settings/theme-status.tsx
@@ -367,7 +382,7 @@ msgstr "{count, plural, one {# de cada {of} visitas} many {# de cada {of} visita
 msgid "{count, plural, one {# range} other {# ranges}}"
 msgstr "{count, plural, one {# intervalo} many {# de intervalos} other {# intervalos}}"
 
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, one {# bloque} many {# de bloques} other {# bloques}}"
 
@@ -925,6 +940,10 @@ msgstr "{name} “{what}”: {now} en lugar de {before}"
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "{name} accounts must sign in through SSO. Passwords and email links stop working for them. People signed in another way are signed out within a day. So are SSO sessions started before Require SSO was available."
 msgstr "Las cuentas de {name} deben iniciar sesión con SSO. Las contraseñas y los enlaces por correo dejan de funcionar para ellas. Las sesiones iniciadas de otra forma se cierran en menos de un día. También las sesiones SSO iniciadas antes de que existiera la opción “Exigir SSO”."
+
+#: src/pages/routegen/dashboards/copied.ts
+msgid "{name} can't be copied right now, because it can't be shown."
+msgstr "El bloque “{name}” no se puede copiar en este momento, porque no se puede mostrar."
 
 #: src/pages/routegen/settings/appearance/personal-strip.tsx
 msgid "{name} can’t be used, so Pug is showing instead: {reason}"
@@ -3026,6 +3045,7 @@ msgstr "Aún no se puede saber"
 
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -3527,9 +3547,22 @@ msgstr "Visitante sin cookies"
 msgid "Copied"
 msgstr "Copiado"
 
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Copied {name}"
+msgstr "Copiado: {name}"
+
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Copied to {project}"
+msgstr "Copiado al proyecto “{project}”"
+
 #: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgid "Copy"
+msgstr "Copiar"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgctxt "a menu item"
 msgid "Copy"
 msgstr "Copiar"
 
@@ -3540,6 +3573,14 @@ msgstr "Copiar {label}"
 #: src/pages/routegen/settings/copy-value.tsx
 msgid "Copy {label}: {value}"
 msgstr "Copiar {label}: {value}"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Copy dashboard"
+msgstr "Copiar panel"
+
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Copy failed. Export the dashboard as a template instead."
+msgstr "No se pudo copiar. En su lugar, exporta el panel como plantilla."
 
 #: src/hooks/use-copy-to-clipboard.ts
 msgid "Copy failed. Select and copy the text manually."
@@ -3574,13 +3615,30 @@ msgstr "Copia de {name}"
 msgid "Copy raw JSON"
 msgstr "Copiar JSON sin procesar"
 
+#: src/pages/routegen/dashboards/edit-bar.tsx
+msgid "Copy the tile"
+msgstr "Copiar el bloque"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copy this key now. It is never shown again."
 msgstr "Copia esta clave ahora. No se volverá a mostrar."
 
 #: src/pages/routegen/dashboards/tiles.tsx
+msgid "Copy tile"
+msgstr "Copiar bloque"
+
+#: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "Copiar a un panel"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Copy to project"
+msgstr "Copiar a un proyecto"
+
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Copying to {project}"
+msgstr "Copiando al proyecto “{project}”…"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "could be chance"
@@ -3888,6 +3946,10 @@ msgstr "Rastrea para una herramienta de SEO"
 msgid "Create"
 msgstr "Crear"
 
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Create dashboard"
+msgstr "Crear panel"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Create key"
 msgstr "Crear clave"
@@ -3995,6 +4057,10 @@ msgstr "Solo oscuro"
 msgid "Dashboard changed since you started"
 msgstr "El panel cambió desde que empezaste"
 
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
+msgid "Dashboard file"
+msgstr "Archivo de panel"
+
 #: src/pages/routegen/dashboards/dashboard-filter-bar.tsx
 msgid "Dashboard filters"
 msgstr "Filtros del panel"
@@ -4002,6 +4068,10 @@ msgstr "Filtros del panel"
 #: src/pages/routegen/dashboards/list-row.tsx
 msgid "Dashboard menu"
 msgstr "Menú del panel"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Dashboard name"
+msgstr "Nombre del panel"
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Dashboard name is required"
@@ -4137,8 +4207,8 @@ msgstr "Período predeterminado"
 msgid "Default: {name}"
 msgstr "Predeterminado: {name}"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -4156,7 +4226,7 @@ msgstr "Supr"
 msgid "Delete {name}?"
 msgstr "¿Eliminar “{name}”?"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Delete dashboard"
 msgstr "Eliminar panel"
 
@@ -4369,13 +4439,13 @@ msgstr "Quitar el grupo {others} del final y mostrar solo los primeros resultado
 msgid "Drop-off"
 msgstr "Abandono"
 
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Duplicate"
 msgstr "Duplicar"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Duplicate dashboard"
 msgstr "Duplicar panel"
 
@@ -4681,6 +4751,7 @@ msgid "Europe"
 msgstr "Europa"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "event"
 msgstr "evento"
 
@@ -4848,6 +4919,10 @@ msgstr "Explorar la demo →"
 msgid "Export"
 msgstr "Exportación"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Export as template"
+msgstr "Exportar como plantilla"
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "ext"
 msgstr "ID externo"
@@ -4869,9 +4944,17 @@ msgstr "No se pudo agregar al panel"
 msgid "Failed to copy link"
 msgstr "No se pudo copiar el enlace"
 
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Failed to copy to {project}"
+msgstr "No se pudo copiar al proyecto “{project}”"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Failed to create API key"
 msgstr "No se pudo crear la clave de API"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Failed to create dashboard"
+msgstr "No se pudo crear el panel"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 #: src/pages/select-org.tsx
@@ -5028,6 +5111,10 @@ msgstr "No se pudieron cargar los valores"
 #: src/data/workspace.atoms.ts
 msgid "Failed to load your workspace. Please check your connection and try again."
 msgstr "No se pudo cargar tu espacio de trabajo. Revisa tu conexión e inténtalo de nuevo."
+
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "Failed to look up this project's events. Try again."
+msgstr "No se pudieron consultar los eventos de este proyecto. Inténtalo de nuevo."
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Failed to open the billing portal"
@@ -5706,6 +5793,22 @@ msgstr "Si quitaste uno a propósito, saldrá de esta lista 90 días después de
 msgid "Image"
 msgstr "Imagen"
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Import"
+msgstr "Importar"
+
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
+msgid "Import a file"
+msgstr "Importar archivo"
+
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Import dashboard"
+msgstr "Importar panel"
+
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Imported {name}"
+msgstr "Panel “{name}” importado"
+
 #: src/components/event-filters/filter-model.ts
 msgid "in"
 msgstr "está en"
@@ -5741,6 +5844,10 @@ msgstr "Las mismas horas de {without, plural, =0 {{weeks, plural, other {las # s
 #: src/components/event-cards/hero-views.tsx
 msgid "In the workspace"
 msgstr "En el espacio de trabajo"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "In this project"
+msgstr "En este proyecto"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/in-use.tsx
@@ -5917,6 +6024,10 @@ msgstr "Se confirma en {holding}."
 msgid "It knows what its own names mean, and can only guess at others."
 msgstr "Sabe qué significan los nombres que usa, pero solo puede suponer qué significan los demás."
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "It may come from another version of Pug."
+msgstr "Puede que venga de otra versión de Pug."
+
 #: src/components/map-unavailable.tsx
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "Necesita WebGL2, que está desactivado o no funciona en este navegador."
@@ -5945,6 +6056,10 @@ msgstr "Según cuánto varían de por sí las semanas de cada período"
 msgid "just now"
 msgstr "ahora mismo"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Keep {name}"
+msgstr "Conservar “{name}”"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Keep going"
 msgstr "Dejar en curso"
@@ -5952,6 +6067,10 @@ msgstr "Dejar en curso"
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Keep its TXT record at your DNS provider."
 msgstr "Conserva su registro TXT en tu proveedor de DNS."
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Keep the name"
+msgstr "Conservar nombre"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Key"
@@ -7181,6 +7300,10 @@ msgstr "Aún no hay perfiles"
 msgid "No project default, using your theme"
 msgstr "Proyecto sin tema predeterminado, se usa el tuyo"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "No projects found"
+msgstr "No se encontraron proyectos"
+
 #: src/pages/router.tsx
 msgid "No projects yet"
 msgstr "Aún no hay proyectos"
@@ -7657,6 +7780,7 @@ msgid "op"
 msgstr "op."
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
 msgid "Open"
 msgstr "Abrir"
@@ -7716,7 +7840,7 @@ msgstr "Si quieres, limita el ranking a un solo evento (con sus propios filtros)
 msgid "or"
 msgstr "o"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
 msgid "Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you."
 msgstr "O conecta Claude u otro asistente de IA al servidor MCP de Pug y pídele que cree este panel por ti."
 
@@ -7766,6 +7890,10 @@ msgstr "Organizaciones"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Orgs"
 msgstr "Organizaciones"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Original name"
+msgstr "Nombre original"
 
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -7919,9 +8047,25 @@ msgstr "Las contraseñas no coinciden"
 msgid "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's name comes, the other one leaves this list after 2 days."
 msgstr "Los eventos ya enviados conservan su nombre, así que los gráficos, paneles y objetivos que lo usan también necesitan el nombre que usa Pug. Cuando ya solo llegue este, el otro saldrá de esta lista a los 2 días."
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Paste"
+msgstr "Pegar"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Paste dashboard"
+msgstr "Pegar panel"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "Paste it into ChatGPT, Claude or any AI chat to ask about this session."
 msgstr "Pégalo en ChatGPT, Claude o cualquier chat de IA para preguntar sobre esta sesión."
+
+#: src/pages/routegen/dashboards/edit-bar.tsx
+msgid "Paste tiles"
+msgstr "Pegar bloques"
+
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Pasted {name}"
+msgstr "Bloque “{name}” pegado"
 
 #: src/components/event-cards/sections.ts
 msgid "Pathname"
@@ -8119,6 +8263,10 @@ msgstr "Elige un evento"
 msgid "Pick an event above to start"
 msgstr "Elige un evento arriba para empezar"
 
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick an event in {name}"
+msgstr "Elige un evento en el bloque “{name}”"
+
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
 msgid "Pick an event to start"
@@ -8171,6 +8319,10 @@ msgstr "Elegir qué cuenta"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "elige una acción"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
+msgstr "Elige qué usar en su lugar. Si conservas un nombre, los gráficos que lo usan pueden quedar vacíos hasta que el proyecto lo envíe."
 
 #: src/pages/select-org.tsx
 msgid "Pick where to start"
@@ -8267,6 +8419,14 @@ msgstr "Hecho con"
 msgid "Prefix"
 msgstr "Prefijo"
 
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Press {keys} on any dashboard to paste it."
+msgstr "Presiona {keys} en cualquier panel para pegarlo."
+
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Press {keys} on the Dashboards page of any project to paste it."
+msgstr "Presiona {keys} en la página Paneles de cualquier proyecto para pegarlo."
+
 #: src/pages/routegen/ideas/event-name.tsx
 msgid "Pressed {name}"
 msgstr "Hizo clic en “{name}”"
@@ -8303,6 +8463,10 @@ msgstr "Analítica de producto"
 #: src/pages/routegen/dashboards/dashboard-templates.ts
 msgid "Product overview"
 msgstr "Resumen del producto"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "profile"
+msgstr "perfil"
 
 #: src/components/event-filters/filter-chip.tsx
 #: src/components/event-filters/pickers.tsx
@@ -8369,6 +8533,7 @@ msgid "Project not found"
 msgstr "No se encontró el proyecto"
 
 #: src/components/layout/sidebar.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Projects"
 msgstr "Proyectos"
 
@@ -8383,6 +8548,7 @@ msgstr "Promotor"
 msgid "Properties"
 msgstr "Propiedades"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/map-controls.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
@@ -8907,6 +9073,10 @@ msgstr "Retomar"
 msgid "Resume anyway"
 msgstr "Retomar de todos modos"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Resume or discard your unsaved edits first."
+msgstr "Primero retoma o descarta tus cambios sin guardar."
+
 #: src/components/event-cards/heroes.ts
 msgid "Resumed"
 msgstr "Suscripción reanudada"
@@ -9173,6 +9343,14 @@ msgstr "Buscar eventos…"
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search person, event, page, location..."
 msgstr "Buscar persona, evento, página, ubicación…"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Search projects"
+msgstr "Buscar proyectos"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Search properties..."
+msgstr "Buscar propiedades…"
 
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Search themes"
@@ -9461,7 +9639,7 @@ msgstr "Configuración"
 msgid "Setup"
 msgstr "Dispositivo"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Setup guide"
 msgstr "Guía de configuración"
@@ -10155,6 +10333,7 @@ msgstr "Sugerencias, con sus visitantes en los últimos 30 días"
 #: src/components/event-filters/pickers.tsx
 #: src/components/event-filters/value-editors.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
 #: src/pages/routegen/settings/project/timezone-picker.tsx
 msgid "Suggestions"
@@ -10379,6 +10558,10 @@ msgstr "El SDK para navegador envía {names} por su cuenta, salvo que su configu
 msgid "The consent banner or SDK setup may have changed."
 msgstr "Puede que haya cambiado el banner de consentimiento o la configuración del SDK."
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "The copied dashboard has no tiles."
+msgstr "El panel copiado no tiene bloques."
+
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
 msgid "The copy isn't public."
 msgstr "La copia no es pública."
@@ -10530,8 +10713,8 @@ msgid "The tile may be there anyway. Check before you add it again."
 msgstr "Puede que el bloque ya esté allí. Compruébalo antes de agregarlo de nuevo."
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
-msgid "The tile ones act on the selected tile. E works outside edit mode."
-msgstr "Los de bloques actúan sobre el bloque seleccionado. La tecla E funciona fuera del modo de edición."
+msgid "The tile ones act on the selected tile. Pasting and E also work outside edit mode."
+msgstr "Los de bloques actúan sobre el bloque seleccionado. Pegar y la tecla E también funcionan fuera del modo de edición."
 
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Theme and colours for you and this project"
@@ -10706,6 +10889,10 @@ msgstr "Los filtros de este panel hacen que este bloque supere un límite de con
 msgid "This can take up to a minute."
 msgstr "Esto puede tardar hasta un minuto."
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This can't be pasted."
+msgstr "Esto no se puede pegar."
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what brought them back. They may have had another reason for both."
 msgstr "Los números no dicen si fue esto lo que hizo volver a las personas. Puede que tuvieran otro motivo para las dos cosas."
@@ -10738,9 +10925,9 @@ msgstr "Este pago no es de esta organización."
 msgid "This checkout link expired"
 msgstr "Este enlace de pago expiró"
 
-#: src/pages/routegen/dashboards/dashboard.atoms.ts
-msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
-msgstr "Este panel no se puede duplicar en este momento, porque el bloque “{name}” no se puede mostrar."
+#: src/pages/routegen/dashboards/copied.ts
+msgid "This dashboard can't be copied right now, because {name} can't be shown."
+msgstr "Este panel no se puede copiar en este momento, porque el bloque “{name}” no se puede mostrar."
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."
@@ -10782,9 +10969,17 @@ msgstr "Esto borra los eventos, los perfiles, los paneles y las claves de API de
 msgid "This file can’t be installed."
 msgstr "No se puede instalar este archivo."
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This file can't be read."
+msgstr "No se puede leer este archivo."
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "This file can’t be used."
 msgstr "No se puede usar este archivo."
+
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This file isn't a dashboard from Pug."
+msgstr "Este archivo no es un panel de Pug."
 
 #: src/pages/routegen/insights/content.tsx
 msgid "This flow could not be drawn: {degraded}"
@@ -12392,6 +12587,10 @@ msgstr "Escribe una nota breve aquí."
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "Write down what you think brings people back, and Pug tests it on people who were here already."
 msgstr "Anota lo que crees que hace volver a las personas, y Pug lo evaluará con los datos de quienes ya estuvieron aquí."
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Write something in {name}"
+msgstr "Escribe algo en el bloque “{name}”"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx

@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 // Dashboards use a SINGLE responsive layout: one breakpoint ("lg") that is
 // always active (threshold 0) and scales tile widths to the container. This
 // keeps edit mode and view mode rendering the same layout instead of diverging
@@ -11,3 +11,4 @@ export const newDashboardDraftKey = (projectId: string, customerId = '') => `new
 
 export const untitledDashboard = () => t`Untitled dashboard`
 export const untitledTile = () => t`Untitled tile`
+export const tileCount = (count: number) => plural(count, { one: '# tile', other: '# tiles' })

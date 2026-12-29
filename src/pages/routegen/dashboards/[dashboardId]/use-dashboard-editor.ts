@@ -1,6 +1,6 @@
 import { create, equals } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
-import { msg, t } from '@lingui/core/macro'
+import { msg, plural, t } from '@lingui/core/macro'
 import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -8,24 +8,34 @@ import { reportError } from '@/analytics/sentry'
 import {
   type Dashboard,
   DashboardSchema,
+  type DashboardsServiceUpsertRequest,
+  DashboardsServiceUpsertRequestSchema,
   type DashboardTile,
+  type DashboardTileInput,
   GridPositionSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { reasonMessage } from '@/lib/error-reasons'
 import { i18n } from '@/lib/language'
+import { maxItems } from '@/lib/query-limits'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { untitledDashboard, untitledTile } from '../constants'
+import { withFreeNames } from '../copied'
+import { copyTileAtom } from '../copy.atoms'
 import {
   createDashboardAtom,
+  dashboardListAtom,
   fetchDashboardAtom,
+  freeDashboardName,
   pendingEditDashboardIdAtom,
   upsertDashboardAtom,
 } from '../dashboard.atoms'
 import type { DashboardTemplate } from '../dashboard-templates'
 import {
+  appendDraftTiles,
   cloneForDraft,
   countDashboardChanges,
   type DashboardMetaPatch,
@@ -54,6 +64,7 @@ import { useEditorShortcuts } from '../use-editor-shortcuts'
 const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
+const MAX_TILES = maxItems(DashboardsServiceUpsertRequestSchema.field.tiles) ?? Infinity
 
 type Step = { draft: Dashboard; label: string }
 
@@ -63,6 +74,8 @@ const restored = (current: StoredDraft, step: Step): StoredDraft => ({
   ...current,
   draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
 })
+
+const isNamed = ({ displayName }: Dashboard) => !!displayName.trim() && displayName !== untitledDashboard()
 
 const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || untitledTile()
 
@@ -109,6 +122,7 @@ export const useDashboardEditor = ({
   const upsertDashboard = useSetAtom(upsertDashboardAtom)
   const createDashboard = useSetAtom(createDashboardAtom)
   const fetchDashboard = useSetAtom(fetchDashboardAtom)
+  const copyTile = useSetAtom(copyTileAtom)
   // Editing needs dashboard:update, or the demo, whose viewer may edit to try it but never saves (UX-only; the server
   // re-checks). Every entry point checks it, auto-edit-on-open and resume-draft included.
   const canSave = useAtomValue(canAtom)('update', 'dashboard')
@@ -612,8 +626,7 @@ export const useDashboardEditor = ({
   }, [savedAt])
 
   const highlightTimerRef = useRef<number | null>(null)
-  const focusNewTile = useCallback((tileId: string) => {
-    setSelectedTileId(tileId)
+  const highlightTile = useCallback((tileId: string) => {
     setHighlightTileId(tileId)
     if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current)
     highlightTimerRef.current = window.setTimeout(
@@ -621,6 +634,13 @@ export const useDashboardEditor = ({
       1200,
     )
   }, [])
+  const focusNewTile = useCallback(
+    (tileId: string) => {
+      setSelectedTileId(tileId)
+      highlightTile(tileId)
+    },
+    [highlightTile],
+  )
 
   useEffect(
     () => () => {
@@ -645,6 +665,67 @@ export const useDashboardEditor = ({
   const duplicateSelectedTile = useCallback(() => {
     if (selectedTile) duplicateTile(selectedTile)
   }, [duplicateTile, selectedTile])
+
+  const copySelectedTile = useCallback(() => {
+    if (selectedTile) void copyTile(selectedTile)
+  }, [copyTile, selectedTile])
+
+  const incomingBlockedReason = (count: number) => {
+    // Starting to edit would drop the edits that are waiting.
+    if (resumeBanner !== 'none') return t`Resume or discard your unsaved edits first.`
+    const tiles = (effectiveDashboard?.tiles.length ?? 0) + count
+    return tiles > MAX_TILES ? reasonMessage('DASHBOARD_TILE_LIMIT') : undefined
+  }
+
+  // The draft that tiles from elsewhere go in, begun if need be, and those tiles under names it has free.
+  const openDraftFor = (inputs: readonly DashboardTileInput[]) => {
+    if (mode === 'view') enterEditMode()
+    const draft = store.get(draftAtom)?.draft
+    if (!draft) return null
+    const taken = draft.tiles.map(({ displayName }) => displayName)
+    return { draft, tiles: withFreeNames(inputs, taken) }
+  }
+
+  // One tile goes beside the selected one and is selected, as a duplicate is. Several keep their arrangement, below the
+  // rest.
+  const pasteTiles = (inputs: readonly DashboardTileInput[]) => {
+    const opened = openDraftFor(inputs)
+    if (!opened) return
+    const { draft, tiles } = opened
+    const isOne = tiles.length === 1
+    const nextDraft = isOne ? addPlacedTile(draft, tiles[0], selectedTileId) : appendDraftTiles(draft, tiles)
+    const first = nextDraft.tiles[draft.tiles.length]
+    const name = tileName(first)
+    commitDraft(
+      () => nextDraft,
+      isOne ? t`Pasted ${name}` : plural(tiles.length, { one: 'Pasted # tile', other: 'Pasted # tiles' }),
+    )
+    if (isOne) {
+      focusNewTile(first.id)
+      return
+    }
+    setSelectedTileId(null)
+    highlightTile(first.id)
+  }
+
+  // A whole dashboard, where a paste brings only tiles. What someone has filled in already stays, and so do a saved
+  // dashboard's defaults: the server stores some where nobody picked any.
+  const importDashboard = (source: DashboardsServiceUpsertRequest, inputs: readonly DashboardTileInput[]) => {
+    const opened = openDraftFor(inputs)
+    if (!opened) return
+    const { draft, tiles } = opened
+    const { displayName: name } = source
+    const nextDraft = {
+      ...appendDraftTiles(draft, tiles),
+      displayName: isNamed(draft) ? draft.displayName : freeDashboardName(name, store.get(dashboardListAtom)),
+      // A field someone emptied again can be left with a line break.
+      description: draft.description?.trim() ? draft.description : source.description,
+      defaultTimeRange: draft.defaultTimeRange || source.defaultTimeRange,
+      defaultGranularity: draft.defaultGranularity || source.defaultGranularity,
+    }
+    commitDraft(() => nextDraft, t`Imported ${name}`)
+    setShowPicker(false)
+  }
 
   const nudgeSelectedTile = useCallback(
     (nudge: Nudge) => {
@@ -697,9 +778,8 @@ export const useDashboardEditor = ({
     (template: DashboardTemplate) => {
       const name = i18n._(template.displayName)
       commitDraft(draft => {
-        const named = draft.displayName.trim() && draft.displayName !== untitledDashboard()
         const filled = template.tiles(templateContext).reduce((board, tile) => addPlacedTile(board, tile), draft)
-        return named ? filled : { ...filled, displayName: name }
+        return isNamed(draft) ? filled : { ...filled, displayName: name }
       }, t`Started from ${name}`)
       setShowPicker(false)
     },
@@ -737,6 +817,7 @@ export const useDashboardEditor = ({
     onRedo: redo,
     selected: selectedTile !== null,
     onRemove: removeSelectedTile,
+    onCopy: copySelectedTile,
     onDuplicate: duplicateSelectedTile,
     onNudge: nudgeSelectedTile,
     onResize: resizeSelectedTile,
@@ -749,6 +830,8 @@ export const useDashboardEditor = ({
     canEdit,
     canSave,
     saving,
+    // Of a new dashboard once it is saved, just before the page moves to it.
+    createdId: fresh ? dashboard?.id : undefined,
     showPicker,
     setShowPicker,
     pickerPresses,
@@ -785,6 +868,9 @@ export const useDashboardEditor = ({
     handlePatchTile,
     duplicateTile,
     duplicateSelectedTile,
+    incomingBlockedReason,
+    pasteTiles,
+    importDashboard,
     setTileWidth,
     handleSelectTemplate,
     handleSelectDashboardTemplate,

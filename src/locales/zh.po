@@ -145,6 +145,11 @@ msgstr "{0, plural, other {每月#个免费事件}}"
 msgid "{0, plural, one {# free event each month} other {# free events each month}}"
 msgstr "{0, plural, other {每月#个免费事件}}"
 
+#. placeholder {0}: missing.length
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "{0, plural, one {# name used here isn't in this project.} other {# names used here aren't in this project.}}"
+msgstr "{0, plural, other {此项目缺少这里用到的#个名称。}}"
+
 #. placeholder {0}: hero.people
 #. placeholder {0}: row.people
 #. placeholder {0}: row.size
@@ -183,6 +188,16 @@ msgstr "{0, plural, other {回答了#个问题}}"
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{0, plural, one {free event} other {free events}}"
 msgstr "{0, plural, other {个免费事件}}"
+
+#. placeholder {0}: asked.dashboard.tiles.length
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "{0, plural, one {Paste # tile} other {Paste # tiles}}"
+msgstr "{0, plural, other {粘贴#张卡片}}"
+
+#. placeholder {0}: tiles.length
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "{0, plural, one {Pasted # tile} other {Pasted # tiles}}"
+msgstr "{0, plural, other {粘贴了#张卡片}}"
 
 #. placeholder {0}: status.warnings
 #: src/pages/routegen/settings/theme-status.tsx
@@ -367,7 +382,7 @@ msgstr "{count, plural, other {每{of}次访问中有#次}}"
 msgid "{count, plural, one {# range} other {# ranges}}"
 msgstr "{count, plural, other {#个区间}}"
 
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, other {#张卡片}}"
 
@@ -925,6 +940,10 @@ msgstr "{name}“{what}”：{now}，平常为{before}"
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "{name} accounts must sign in through SSO. Passwords and email links stop working for them. People signed in another way are signed out within a day. So are SSO sessions started before Require SSO was available."
 msgstr "{name} 的账号必须通过 SSO 登录。密码和邮件链接对这些账号不再有效。通过其他方式登录的人会在一天内被强制退出登录，在“强制使用 SSO”功能推出之前开始的 SSO 登录也是如此。"
+
+#: src/pages/routegen/dashboards/copied.ts
+msgid "{name} can't be copied right now, because it can't be shown."
+msgstr "“{name}”目前无法复制，因为它无法显示。"
 
 #: src/pages/routegen/settings/appearance/personal-strip.tsx
 msgid "{name} can’t be used, so Pug is showing instead: {reason}"
@@ -3026,6 +3045,7 @@ msgstr "暂时无法判断"
 
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -3527,9 +3547,22 @@ msgstr "无 Cookie 访客"
 msgid "Copied"
 msgstr "已复制"
 
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Copied {name}"
+msgstr "已复制“{name}”"
+
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Copied to {project}"
+msgstr "已复制到项目“{project}”"
+
 #: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgid "Copy"
+msgstr "复制"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgctxt "a menu item"
 msgid "Copy"
 msgstr "复制"
 
@@ -3540,6 +3573,14 @@ msgstr "复制“{label}”"
 #: src/pages/routegen/settings/copy-value.tsx
 msgid "Copy {label}: {value}"
 msgstr "复制“{label}”：{value}"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Copy dashboard"
+msgstr "复制看板"
+
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Copy failed. Export the dashboard as a template instead."
+msgstr "无法复制。请改为将看板导出为模板。"
 
 #: src/hooks/use-copy-to-clipboard.ts
 msgid "Copy failed. Select and copy the text manually."
@@ -3574,13 +3615,30 @@ msgstr "{name}（副本）"
 msgid "Copy raw JSON"
 msgstr "复制原始 JSON"
 
+#: src/pages/routegen/dashboards/edit-bar.tsx
+msgid "Copy the tile"
+msgstr "复制卡片"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copy this key now. It is never shown again."
 msgstr "请立即复制此密钥。之后不会再显示。"
 
 #: src/pages/routegen/dashboards/tiles.tsx
+msgid "Copy tile"
+msgstr "复制卡片"
+
+#: src/pages/routegen/dashboards/tiles.tsx
 msgid "Copy to dashboard"
 msgstr "复制到看板"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Copy to project"
+msgstr "复制到项目"
+
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Copying to {project}"
+msgstr "正在复制到项目“{project}”…"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "could be chance"
@@ -3888,6 +3946,10 @@ msgstr "为 SEO 工具抓取页面"
 msgid "Create"
 msgstr "创建"
 
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Create dashboard"
+msgstr "创建看板"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Create key"
 msgstr "创建密钥"
@@ -3995,6 +4057,10 @@ msgstr "仅深色"
 msgid "Dashboard changed since you started"
 msgstr "看板在你开始编辑后已被更改"
 
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
+msgid "Dashboard file"
+msgstr "看板文件"
+
 #: src/pages/routegen/dashboards/dashboard-filter-bar.tsx
 msgid "Dashboard filters"
 msgstr "看板筛选条件"
@@ -4002,6 +4068,10 @@ msgstr "看板筛选条件"
 #: src/pages/routegen/dashboards/list-row.tsx
 msgid "Dashboard menu"
 msgstr "看板菜单"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Dashboard name"
+msgstr "看板名称"
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Dashboard name is required"
@@ -4137,8 +4207,8 @@ msgstr "默认时间范围"
 msgid "Default: {name}"
 msgstr "默认：{name}"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -4156,7 +4226,7 @@ msgstr "Delete"
 msgid "Delete {name}?"
 msgstr "删除“{name}”？"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Delete dashboard"
 msgstr "删除看板"
 
@@ -4369,13 +4439,13 @@ msgstr "去掉末尾的{others}，只显示排名靠前的结果"
 msgid "Drop-off"
 msgstr "流失"
 
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Duplicate"
 msgstr "创建副本"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Duplicate dashboard"
 msgstr "创建看板副本"
 
@@ -4681,6 +4751,7 @@ msgid "Europe"
 msgstr "欧洲"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "event"
 msgstr "事件"
 
@@ -4848,6 +4919,10 @@ msgstr "浏览在线演示 →"
 msgid "Export"
 msgstr "导出"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Export as template"
+msgstr "导出为模板"
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "ext"
 msgstr "外部 ID"
@@ -4869,9 +4944,17 @@ msgstr "无法添加到看板"
 msgid "Failed to copy link"
 msgstr "无法复制链接"
 
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
+msgid "Failed to copy to {project}"
+msgstr "无法复制到项目“{project}”"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Failed to create API key"
 msgstr "无法创建 API 密钥"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Failed to create dashboard"
+msgstr "无法创建看板"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 #: src/pages/select-org.tsx
@@ -5028,6 +5111,10 @@ msgstr "无法加载属性值"
 #: src/data/workspace.atoms.ts
 msgid "Failed to load your workspace. Please check your connection and try again."
 msgstr "无法加载你的工作区。请检查网络连接后重试。"
+
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "Failed to look up this project's events. Try again."
+msgstr "无法查询此项目的事件。请重试。"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Failed to open the billing portal"
@@ -5706,6 +5793,22 @@ msgstr "如果是你有意移除的，它会在最后一次出现的90天后从�
 msgid "Image"
 msgstr "图片"
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Import"
+msgstr "导入"
+
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
+msgid "Import a file"
+msgstr "从文件导入"
+
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Import dashboard"
+msgstr "导入看板"
+
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Imported {name}"
+msgstr "导入了“{name}”"
+
 #: src/components/event-filters/filter-model.ts
 msgid "in"
 msgstr "属于"
@@ -5741,6 +5844,10 @@ msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{we
 #: src/components/event-cards/hero-views.tsx
 msgid "In the workspace"
 msgstr "在工作区中"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "In this project"
+msgstr "此项目中的名称"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/in-use.tsx
@@ -5917,6 +6024,10 @@ msgstr "在 {holding} 上成立。"
 msgid "It knows what its own names mean, and can only guess at others."
 msgstr "Pug 知道自己使用的名称代表什么，对其他名称则只能猜测。"
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "It may come from another version of Pug."
+msgstr "可能来自其他版本的 Pug。"
+
 #: src/components/map-unavailable.tsx
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持。"
@@ -5945,6 +6056,10 @@ msgstr "根据各周期内每周本来就有的波动判断"
 msgid "just now"
 msgstr "刚刚"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Keep {name}"
+msgstr "保留“{name}”"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Keep going"
 msgstr "不结束"
@@ -5952,6 +6067,10 @@ msgstr "不结束"
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Keep its TXT record at your DNS provider."
 msgstr "请在你的 DNS 服务商处保留其 TXT 记录。"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Keep the name"
+msgstr "保留原名称"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Key"
@@ -7181,6 +7300,10 @@ msgstr "暂无用户档案"
 msgid "No project default, using your theme"
 msgstr "没有项目默认主题，使用你的主题"
 
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "No projects found"
+msgstr "没有找到项目"
+
 #: src/pages/router.tsx
 msgid "No projects yet"
 msgstr "暂无项目"
@@ -7657,6 +7780,7 @@ msgid "op"
 msgstr "条件"
 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
+#: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
 msgid "Open"
 msgstr "打开"
@@ -7716,7 +7840,7 @@ msgstr "可将排行限定为单个事件（可带该事件自己的筛选条件
 msgid "or"
 msgstr "或"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
 msgid "Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you."
 msgstr "也可以将 Claude 或其他 AI 助手连接到 Pug 的 MCP 服务器，让它为你搭建此看板。"
 
@@ -7766,6 +7890,10 @@ msgstr "组织"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Orgs"
 msgstr "组织"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Original name"
+msgstr "原名称"
 
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -7919,9 +8047,25 @@ msgstr "两次输入的密码不一致"
 msgid "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's name comes, the other one leaves this list after 2 days."
 msgstr "过去的事件会保留原来的名称，因此使用该名称的图表、看板和转化目标也需要加上 Pug 使用的名称。一旦只发送 Pug 使用的名称，另一个名称就会在2天后从此列表中消失。"
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "Paste"
+msgstr "粘贴"
+
+#: src/pages/routegen/dashboards/index.page.tsx
+msgid "Paste dashboard"
+msgstr "粘贴看板"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "Paste it into ChatGPT, Claude or any AI chat to ask about this session."
 msgstr "粘贴到 ChatGPT、Claude 或任何 AI 聊天工具中，即可就此会话提问。"
+
+#: src/pages/routegen/dashboards/edit-bar.tsx
+msgid "Paste tiles"
+msgstr "粘贴卡片"
+
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Pasted {name}"
+msgstr "粘贴了“{name}”"
 
 #: src/components/event-cards/sections.ts
 msgid "Pathname"
@@ -8119,6 +8263,10 @@ msgstr "选择事件"
 msgid "Pick an event above to start"
 msgstr "请先在上方选择一个事件"
 
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Pick an event in {name}"
+msgstr "请为“{name}”选择一个事件"
+
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
 msgid "Pick an event to start"
@@ -8171,6 +8319,10 @@ msgstr "设定转化目标"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "选择行为"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
+msgstr "请选择替代的名称。如果保留原名称，在此项目发送它之前，相关图表可能为空。"
 
 #: src/pages/select-org.tsx
 msgid "Pick where to start"
@@ -8267,6 +8419,14 @@ msgstr "来自"
 msgid "Prefix"
 msgstr "前缀"
 
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Press {keys} on any dashboard to paste it."
+msgstr "在任意看板上按 {keys} 即可粘贴。"
+
+#: src/pages/routegen/dashboards/copy.atoms.ts
+msgid "Press {keys} on the Dashboards page of any project to paste it."
+msgstr "在任意项目的“看板”页面按 {keys} 即可粘贴。"
+
 #: src/pages/routegen/ideas/event-name.tsx
 msgid "Pressed {name}"
 msgstr "点击了“{name}”"
@@ -8303,6 +8463,10 @@ msgstr "产品分析"
 #: src/pages/routegen/dashboards/dashboard-templates.ts
 msgid "Product overview"
 msgstr "产品概览"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "profile"
+msgstr "用户档案"
 
 #: src/components/event-filters/filter-chip.tsx
 #: src/components/event-filters/pickers.tsx
@@ -8369,6 +8533,7 @@ msgid "Project not found"
 msgstr "找不到项目"
 
 #: src/components/layout/sidebar.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Projects"
 msgstr "项目"
 
@@ -8383,6 +8548,7 @@ msgstr "推荐者"
 msgid "Properties"
 msgstr "属性"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/insights/controls.tsx
 #: src/pages/routegen/insights/map-controls.tsx
 #: src/pages/routegen/insights/top-k-controls.tsx
@@ -8907,6 +9073,10 @@ msgstr "继续编辑"
 msgid "Resume anyway"
 msgstr "仍要继续"
 
+#: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
+msgid "Resume or discard your unsaved edits first."
+msgstr "请先继续编辑或放弃未保存的修改。"
+
 #: src/components/event-cards/heroes.ts
 msgid "Resumed"
 msgstr "已恢复"
@@ -9173,6 +9343,14 @@ msgstr "搜索事件…"
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search person, event, page, location..."
 msgstr "搜索访客、事件、页面、位置…"
+
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
+msgid "Search projects"
+msgstr "搜索项目"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Search properties..."
+msgstr "搜索属性…"
 
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Search themes"
@@ -9461,7 +9639,7 @@ msgstr "设置"
 msgid "Setup"
 msgstr "设备环境"
 
-#: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/empty-board.tsx
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Setup guide"
 msgstr "设置指南"
@@ -10155,6 +10333,7 @@ msgstr "推荐的转化目标，以及最近30天达成的访客数"
 #: src/components/event-filters/pickers.tsx
 #: src/components/event-filters/value-editors.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
+#: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
 #: src/pages/routegen/settings/project/timezone-picker.tsx
 msgid "Suggestions"
@@ -10379,6 +10558,10 @@ msgstr "除非在 SDK 设置中另行指定，否则浏览器 SDK 会自动发�
 msgid "The consent banner or SDK setup may have changed."
 msgstr "同意横幅或 SDK 设置可能有变化。"
 
+#: src/pages/routegen/dashboards/[dashboardId]/incoming-tiles.tsx
+msgid "The copied dashboard has no tiles."
+msgstr "复制的看板没有卡片。"
+
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
 msgid "The copy isn't public."
 msgstr "副本未公开。"
@@ -10530,8 +10713,8 @@ msgid "The tile may be there anyway. Check before you add it again."
 msgstr "卡片可能已经添加成功。请先查看，再决定是否重新添加。"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
-msgid "The tile ones act on the selected tile. E works outside edit mode."
-msgstr "卡片快捷键作用于选中的卡片。E 在非编辑模式下有效。"
+msgid "The tile ones act on the selected tile. Pasting and E also work outside edit mode."
+msgstr "卡片快捷键作用于选中的卡片。粘贴和 E 在非编辑模式下也有效。"
 
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Theme and colours for you and this project"
@@ -10706,6 +10889,10 @@ msgstr "加上此看板的筛选条件后，此卡片超出了查询限制。{se
 msgid "This can take up to a minute."
 msgstr "最长可能需要1分钟。"
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This can't be pasted."
+msgstr "此内容无法粘贴。"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "This can't tell whether it's what brought them back. They may have had another reason for both."
 msgstr "这一比较无法说明这样做的人是否因此回来。这两件事背后可能另有原因。"
@@ -10738,9 +10925,9 @@ msgstr "此次结账不属于此组织。"
 msgid "This checkout link expired"
 msgstr "此结账链接已过期"
 
-#: src/pages/routegen/dashboards/dashboard.atoms.ts
-msgid "This dashboard can't be duplicated right now, because {name} can't be shown."
-msgstr "此看板目前无法创建副本，因为“{name}”无法显示。"
+#: src/pages/routegen/dashboards/copied.ts
+msgid "This dashboard can't be copied right now, because {name} can't be shown."
+msgstr "此看板目前无法复制，因为“{name}”无法显示。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "This dashboard changed since you started editing. Reload it to see the change."
@@ -10782,9 +10969,17 @@ msgstr "这会清除此项目的事件、用户档案、看板和 API 密钥。�
 msgid "This file can’t be installed."
 msgstr "无法安装此文件。"
 
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This file can't be read."
+msgstr "无法读取此文件。"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "This file can’t be used."
 msgstr "无法使用此文件。"
+
+#: src/pages/routegen/dashboards/use-incoming.ts
+msgid "This file isn't a dashboard from Pug."
+msgstr "此文件不是从 Pug 导出的看板。"
 
 #: src/pages/routegen/insights/content.tsx
 msgid "This flow could not be drawn: {degraded}"
@@ -12392,6 +12587,10 @@ msgstr "在此写一条简短的备注。"
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "Write down what you think brings people back, and Pug tests it on people who were here already."
 msgstr "写下你认为让人们回来的原因，Pug 会用已经来过的人的数据来验证。"
+
+#: src/pages/routegen/dashboards/upsert-dashboard.ts
+msgid "Write something in {name}"
+msgstr "请在“{name}”中输入内容"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
