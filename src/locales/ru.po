@@ -3262,6 +3262,7 @@ msgstr "Буфер обмена недоступен"
 
 #: src/pages/routegen/dashboards/template-picker.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/insights/explain/explain-panel.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Close"
@@ -6313,6 +6314,7 @@ msgstr "Загружаем пути…"
 msgid "Loading members"
 msgstr "Загрузка участников"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "Loading notes"
 msgstr "Загрузка заметок"
@@ -7107,10 +7109,12 @@ msgstr "За этот период учтённых событий нет"
 msgid "No new person has their second week behind them yet."
 msgstr "Ни у кого из новых людей ещё не прошла вторая неделя."
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes in this period."
 msgstr "За этот период заметок нет."
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes match these filters."
 msgstr "Нет заметок, подходящих под эти фильтры."
@@ -7363,6 +7367,7 @@ msgstr "Неверный JSON"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Note"
 msgstr "Заметка"
 
@@ -7399,11 +7404,16 @@ msgstr "заметки"
 msgid "Notes"
 msgstr "Заметки"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
+msgid "Notes timeline"
+msgstr "Хронология заметок"
+
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Notes to list"
 msgstr "Какие заметки показывать"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Notes unavailable"
 msgstr "Заметки недоступны"
 
@@ -9575,6 +9585,7 @@ msgid "Show notes"
 msgstr "Показывать заметки"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgctxt "one press, not a setting"
 msgid "Show notes"
 msgstr "Показать заметки"
@@ -11070,6 +11081,7 @@ msgstr "Период слишком длинный для этой детали�
 msgid "Time zone"
 msgstr "Часовой пояс"
 
+#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
 msgstr "Хронология"
