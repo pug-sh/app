@@ -2884,6 +2884,10 @@ msgid "Bounce rate"
 msgstr "跳出率"
 
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "Box plot"
+msgstr "箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "Boxes show the middle 50%. Whiskers show the full range."
 msgstr "箱体显示中间 50% 的数据，须线显示完整范围。"
 
@@ -3544,6 +3548,14 @@ msgstr "转化用时箱线图"
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "Conversion time distribution"
 msgstr "转化用时分布"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Conversion time summary"
+msgstr "转化耗时摘要"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Conversion time violin plot"
+msgstr "转化耗时小提琴图"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -5551,6 +5563,10 @@ msgstr "大于等于"
 msgid "greater than"
 msgstr "大于"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Group"
+msgstr "分组"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "分组"
@@ -6570,6 +6586,7 @@ msgstr "中位数"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
 msgstr "中位数"
@@ -7861,6 +7878,10 @@ msgstr "与看板筛选条件重叠"
 msgid "Overview"
 msgstr "概览"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "P95"
+msgstr "P95"
+
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
@@ -8283,6 +8304,10 @@ msgstr "请确认密码"
 #: src/App.tsx
 msgid "Please try again."
 msgstr "请重试。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "plot"
+msgstr "图表"
 
 #: src/theme/validate.ts
 msgid "positive and negative are too close under a colour deficiency"
@@ -9830,6 +9855,7 @@ msgid "Some came without cookies. Pug can't tell whether those had reached {resu
 msgstr "有些人来访时没有 Cookie。Pug 无法判断他们在更早的日子是否已达成过“{result}”。"
 
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
 msgid "Some conversion timing data is unavailable."
 msgstr "部分转化用时数据不可用。"
 
@@ -11083,6 +11109,10 @@ msgstr "时间"
 msgid "Time"
 msgstr "时间"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Time between steps on a logarithmic scale. Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "步骤之间的耗时以对数刻度显示。较宽的部分表示更常见的耗时。少于 {MIN_VIOLIN_SAMPLES} 条耗时记录的分组以散点显示。"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Time from previous step"
 msgstr "与上一步的时间间隔"
@@ -11102,6 +11132,10 @@ msgstr "时间单位"
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
 msgstr "时区"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Timed conversions"
+msgstr "已测量耗时的转化数"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
@@ -11373,6 +11407,10 @@ msgstr "用于训练"
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "transition"
 msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Transition"
+msgstr "步骤转换"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
@@ -12006,6 +12044,10 @@ msgstr "查看者"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "浏览量"
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "Violin plot"
+msgstr "小提琴图"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"

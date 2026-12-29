@@ -2884,6 +2884,10 @@ msgid "Bounce rate"
 msgstr "Отказы"
 
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "Box plot"
+msgstr "Ящик с усами"
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "Boxes show the middle 50%. Whiskers show the full range."
 msgstr "Ящики показывают средние 50 % значений. Усы показывают весь диапазон."
 
@@ -3544,6 +3548,14 @@ msgstr "Ящичная диаграмма времени до конверсии
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "Conversion time distribution"
 msgstr "Распределение времени до конверсии"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Conversion time summary"
+msgstr "Сводка по времени конверсии"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Conversion time violin plot"
+msgstr "Скрипичная диаграмма времени конверсии"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -5551,6 +5563,10 @@ msgstr "больше или равно"
 msgid "greater than"
 msgstr "больше"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Group"
+msgstr "Группа"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "По группам"
@@ -6570,6 +6586,7 @@ msgstr "медиана"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
 msgstr "Медиана"
@@ -7861,6 +7878,10 @@ msgstr "Пересекается с фильтрами дашборда"
 msgid "Overview"
 msgstr "Обзор"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "P95"
+msgstr "P95"
+
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
@@ -8283,6 +8304,10 @@ msgstr "Повторите пароль"
 #: src/App.tsx
 msgid "Please try again."
 msgstr "Попробуйте ещё раз."
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "plot"
+msgstr "график"
 
 #: src/theme/validate.ts
 msgid "positive and negative are too close under a colour deficiency"
@@ -9830,6 +9855,7 @@ msgid "Some came without cookies. Pug can't tell whether those had reached {resu
 msgstr "Некоторые пришли без cookie. Pug не может узнать, доходили ли они до результата «{result}» в один из прошлых дней."
 
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
 msgid "Some conversion timing data is unavailable."
 msgstr "Часть данных о времени до конверсии недоступна."
 
@@ -11083,6 +11109,10 @@ msgstr "период"
 msgid "Time"
 msgstr "Время"
 
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Time between steps on a logarithmic scale. Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "Время между шагами в логарифмическом масштабе. Широкие участки показывают более частые значения. Группы, в которых меньше {MIN_VIOLIN_SAMPLES} измерений, показаны точками."
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Time from previous step"
 msgstr "Время с предыдущего шага"
@@ -11102,6 +11132,10 @@ msgstr "Единица времени"
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
 msgstr "Часовой пояс"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Timed conversions"
+msgstr "Конверсии с измеренным временем"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
@@ -11373,6 +11407,10 @@ msgstr "Для обучения"
 #: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 msgid "transition"
 msgstr "переход"
+
+#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
+msgid "Transition"
+msgstr "Переход"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
@@ -12006,6 +12044,10 @@ msgstr "Наблюдатель"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "Просмотры"
+
+#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+msgid "Violin plot"
+msgstr "Скрипичная диаграмма"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"

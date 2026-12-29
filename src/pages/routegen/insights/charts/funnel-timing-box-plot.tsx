@@ -20,6 +20,7 @@ import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { breakdownLabel, disambiguateLabels } from '../helpers'
 import { formatValue } from '../value-format'
+import { FunnelTimingViolin } from './funnel-timing-violin'
 
 const TIME_FORMAT = { kind: VisualizationOptions_YAxisFormat.DURATION_SECONDS }
 const formatTime = (seconds: number) => formatValue(seconds, TIME_FORMAT, 'short')
@@ -65,6 +66,11 @@ export function FunnelTimingBoxPlot({
 }) {
   const themeRevision = useAtomValue(themeRevisionAtom)
   const [step, setStep] = useState(1)
+  const [plot, setPlot] = useState<'violin' | 'box'>('violin')
+  const plots = [
+    { label: t`Violin plot`, value: 'violin' },
+    { label: t`Box plot`, value: 'box' },
+  ] as const
   const transitions = useMemo(() => {
     const names = disambiguateLabels(stepNames)
     return names.slice(1).map((name, i) => ({ label: names[i] + ' → ' + name, value: i + 1 }))
@@ -123,8 +129,13 @@ export function FunnelTimingBoxPlot({
 
   return (
     <div className="space-y-3" role="group" aria-label={t`Conversion time distribution`}>
-      {hasBreakdown && transitions.length > 1 && (
-        <OptionChip label={t`transition`} options={transitions} value={selectedStep} onChange={setStep} />
+      {(data.length > 0 || (hasBreakdown && transitions.length > 1)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {data.length > 0 && <OptionChip label={t`plot`} options={plots} value={plot} onChange={setPlot} />}
+          {hasBreakdown && transitions.length > 1 && (
+            <OptionChip label={t`transition`} options={transitions} value={selectedStep} onChange={setStep} />
+          )}
+        </div>
       )}
       {hasBreakdown && transitions.length === 1 && (
         <p className="text-xs text-muted-foreground">{transitions[0].label}</p>
@@ -133,6 +144,8 @@ export function FunnelTimingBoxPlot({
         <p role="status" className="py-6 text-center text-sm text-muted-foreground">
           {missing ? t`Conversion durations are unavailable for this selection.` : t`No conversions in this selection.`}
         </p>
+      ) : plot === 'violin' ? (
+        <FunnelTimingViolin rows={data} formatTime={formatTime} hasBreakdown={hasBreakdown} missing={missing} />
       ) : (
         <figure className="space-y-3" aria-label={t`Conversion time box plot`}>
           <div aria-hidden="true" style={{ height: Math.max(100, 40 * data.length + 36) }}>

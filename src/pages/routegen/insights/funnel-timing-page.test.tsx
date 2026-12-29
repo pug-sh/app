@@ -89,7 +89,7 @@ beforeEach(() => {
   })
 })
 
-it('requests timing for the box plot and draws repeated events in order', async () => {
+it('draws the violin by default, then switches to the box plot using the same timing answer', async () => {
   open()
   await waitFor(() => expect(query).toHaveBeenCalledTimes(1))
   expect(query.mock.calls[0][0].spec.includeStepTiming).toBe(false)
@@ -102,6 +102,15 @@ it('requests timing for the box plot and draws repeated events in order', async 
       spec: { ...query.mock.calls[0][0].spec, includeStepTiming: true },
     }),
   )
+  const violin = within(plot).getByRole('figure', { name: 'Conversion time violin plot' })
+  const violinRows = violin.querySelector('[data-violin]')?.children
+  expect(violinRows?.[0]?.querySelector('path')?.getAttribute('d')).toMatch(/^M/)
+  expect(violinRows?.[1]?.querySelectorAll('circle')).toHaveLength(3)
+  expect(within(violin).getByRole('row', { name: 'cart → checkout 200 10s 13s' })).toBeTruthy()
+  expect(within(violin).getByRole('row', { name: 'checkout → cart (2) 3 20s 23s' })).toBeTruthy()
+
+  fireEvent.click(within(plot).getByRole('button', { name: 'plot Violin plot' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Box plot' }))
   const box = within(plot).getByRole('figure', { name: 'Conversion time box plot' })
   expect(box.querySelector('[data-bar-whisker="boxMin-boxMax"]')).toBeTruthy()
   expect(
@@ -125,18 +134,12 @@ it('compares breakdown values for the selected transition using the same answer'
   open(true)
   await waitFor(() => expect(query).toHaveBeenCalledTimes(1))
   const plot = await showTiming()
-  expect(
-    within(plot)
-      .getAllByRole('listitem')
-      .map(row => row.textContent),
-  ).toEqual([expect.stringMatching(/^Chrome\..*Median 10s/), expect.stringMatching(/^Firefox\..*Median 30s/)])
+  expect(within(plot).getByRole('row', { name: 'Chrome 200 10s 13s' })).toBeTruthy()
+  expect(within(plot).getByRole('row', { name: 'Firefox 200 30s 33s' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'transition cart → checkout' }))
   fireEvent.click(await screen.findByRole('button', { name: 'checkout → cart (2)' }))
-  expect(
-    within(plot)
-      .getAllByRole('listitem')
-      .map(row => row.textContent),
-  ).toEqual([expect.stringMatching(/^Chrome\..*Median 20s/), expect.stringMatching(/^Firefox\..*Median 1m/)])
+  expect(within(plot).getByRole('row', { name: 'Chrome 3 20s 23s' })).toBeTruthy()
+  expect(within(plot).getByRole('row', { name: 'Firefox 3 1m 1m 3s' })).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
 })
 
