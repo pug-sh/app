@@ -7,6 +7,7 @@ import { msOf } from './time'
 export type Step = {
   key: string // the run's first event id
   event: ActivityEvent // the event the step shows
+  events: ActivityEvent[] // every event it stands for
   at: number // ms from the session's first event to the run's first event
   count: number // scrolls, or the clicks of a click run; 1 for anything else
   newTab?: boolean // a page view that opened a background tab (story.ts)
@@ -26,7 +27,6 @@ const SPOT_PX = 40
 type Run = {
   step: Step
   kind: string // its first event's
-  size: number
   depth: number // a run of scrolls: the deepest percent so far
   x?: number // a run of clicks: where its first one landed
   y?: number
@@ -48,9 +48,8 @@ const textOf = (event: ActivityEvent, kind: string) =>
 const sameText = (a: string, b: string) => a === b || (a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a)))
 
 const startRun = (event: ActivityEvent, kind: string, start: number) => ({
-  step: { key: event.eventId, event, at: msOf(event) - start, count: 1 },
+  step: { key: event.eventId, event, events: [event], at: msOf(event) - start, count: 1 },
   kind,
-  size: 1,
   depth: numberOf(event, 'percent') ?? Number.NEGATIVE_INFINITY,
   x: numberOf(event, 'x'),
   y: numberOf(event, 'y'),
@@ -72,7 +71,7 @@ const joinsClicks = (run: Run, event: ActivityEvent, kind: string) => {
 // A run of clicks counts its clicks: rage and dead clicks report on clicks and add none. With click capture off there
 // are none, and the rage click says how many there were.
 const countOf = (run: Run) => {
-  if (!STRENGTH.has(run.kind)) return run.size
+  if (!STRENGTH.has(run.kind)) return run.step.events.length
   if (run.clicks > 0) return run.clicks
   const shown = run.step.event
   if (resolveKind(shown.kind) !== 'rage_click') return 1
@@ -88,7 +87,7 @@ export const foldSteps = (events: ActivityEvent[], start: number) => {
     const kind = resolveKind(event.kind)
     const run = runs.at(-1)
     if (run && kind === 'scroll' && run.kind === 'scroll') {
-      run.size += 1
+      run.step.events.push(event)
       // The deepest shows, the later one on a tie.
       const depth = numberOf(event, 'percent') ?? Number.NEGATIVE_INFINITY
       if (depth >= run.depth) {
@@ -96,7 +95,7 @@ export const foldSteps = (events: ActivityEvent[], start: number) => {
         run.step.event = event
       }
     } else if (run && joinsClicks(run, event, kind)) {
-      run.size += 1
+      run.step.events.push(event)
       if (kind === 'click') run.clicks += 1
       run.text ??= textOf(event, kind)
       // The strongest signal shows, the later one on a tie, so a run of plain clicks shows its last.
