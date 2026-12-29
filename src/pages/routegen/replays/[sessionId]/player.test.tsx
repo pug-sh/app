@@ -10,13 +10,13 @@ import { Player } from './player'
 const { settings } = (window as unknown as { happyDOM: { settings: { enableIframePageLoading: boolean } } }).happyDOM
 settings.enableIframePageLoading = true
 
-const drawing = Replayer.prototype as unknown as { rebuildFullSnapshot: () => void }
+const drawing = Replayer.prototype as unknown as { rebuildFullSnapshot: (event: typeof snapshot) => void }
 beforeEach(() => {
   vi.spyOn(drawing, 'rebuildFullSnapshot').mockImplementation(() => {})
 })
 
 const meta = { type: 4, timestamp: 1000, data: { href: '', width: 1000, height: 500 } }
-const snapshot = { type: 2, timestamp: 1010, data: { node: {}, initialOffset: { top: 0, left: 0 } } }
+const snapshot = { type: 2, timestamp: 1010, data: { node: { css: 'first' }, initialOffset: { top: 0, left: 0 } } }
 const click = (timestamp: number) => ({ type: 3, timestamp, data: { source: 2, type: 2, id: 1, x: 1, y: 1 } })
 const change = (timestamp: number) => ({
   type: 3,
@@ -73,6 +73,26 @@ describe.each([119, 0])('skipping a minute with %i changes to the page', changes
     fireEvent.click(screen.getByText('Skip inactivity'))
     await waitFor(() => expect(isSkipping()).toBe(false))
   })
+})
+
+// As a theme that the recorded page switches to does: rrweb writes it into the snapshot, or into the frame's own list.
+it('goes back to the page as it was, without the styles it had later', async () => {
+  const frame = () => document.querySelector('iframe')?.contentWindow as Window & typeof globalThis
+  const drawn: unknown[] = []
+  vi.mocked(drawing.rebuildFullSnapshot).mockImplementation(({ data }) => {
+    drawn.push({ ...data.node, sheets: frame().document.adoptedStyleSheets.length })
+    data.node.css = 'later'
+  })
+  open(meta, snapshot, click(5000), click(61_000))
+  await waitFor(() => expect(drawn).toHaveLength(1))
+  moveTo(50_000)
+  // happy-dom only takes a style sheet made by the frame's own window.
+  const { CSSStyleSheet, document: page } = frame()
+  page.adoptedStyleSheets = [new CSSStyleSheet()]
+  moveTo(100)
+
+  const first = { css: 'first', sheets: 0 }
+  expect(drawn).toEqual([first, first])
 })
 
 // rrweb draws in timers of its own, where an error reaches nobody.

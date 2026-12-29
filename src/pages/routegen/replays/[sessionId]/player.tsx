@@ -148,7 +148,13 @@ export const Player = ({
     const drawing = replayer as unknown as Drawing
     const { rebuildFullSnapshot, timer } = drawing
     const { rafCheck } = timer
-    drawing.rebuildFullSnapshot = (...args) => attempt(() => rebuildFullSnapshot.apply(replayer, args))
+    // Going back draws the snapshot again. By then rrweb has written later styles into it, and left others in the frame.
+    drawing.rebuildFullSnapshot = (event, ...rest) =>
+      attempt(() => {
+        const page = replayer.iframe.contentDocument
+        if (page) page.adoptedStyleSheets = []
+        return rebuildFullSnapshot.call(replayer, structuredClone(event), ...rest)
+      })
     timer.rafCheck = () => attempt(() => rafCheck.call(timer))
     const fit = () => {
       const { width, height } = replayer.iframe
