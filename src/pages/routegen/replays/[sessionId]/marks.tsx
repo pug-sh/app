@@ -1,3 +1,4 @@
+import { Toolbar } from '@base-ui/react/toolbar'
 import { plural, t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { Flag } from 'lucide-react'
@@ -72,17 +73,17 @@ export const Marks = memo(function Marks({
   onSeek: (to: number) => void
 }) {
   useAtomValue(themeRevisionAtom)
+  if (marks.length === 0) return null
   return (
-    // On the slider's bar, and as far in as the middle of its thumb gets.
-    <div className="absolute inset-x-1.5 bottom-1/2 mb-0.5 h-0">
+    // On the slider's bar, and as far in as the middle of its thumb gets. One stop for Tab, however many there are.
+    <Toolbar.Root aria-label={t`Events`} className="absolute inset-x-1.5 bottom-1/2 mb-0.5 h-0">
       {marks.map(mark => {
         const color = getSeriesColor(mark.steps[0].event.kind).dot
         const goals = goalsOf(mark.steps, reached)
         return (
           <Tooltip key={mark.at}>
             <TooltipTrigger
-              // The slider is the one stop for the keyboard: there can be many of these, and the list has them all.
-              tabIndex={-1}
+              render={<Toolbar.Button />}
               translate="no"
               aria-label={labelOf(mark, goals)}
               className="group absolute bottom-0 flex h-4 w-3 -translate-x-1/2 cursor-pointer items-end justify-center"
@@ -104,6 +105,6 @@ export const Marks = memo(function Marks({
           </Tooltip>
         )
       })}
-    </div>
+    </Toolbar.Root>
   )
 })

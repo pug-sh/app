@@ -687,6 +687,23 @@ describe('the marks on its seek bar', () => {
     expect(pause).toHaveBeenLastCalledWith(6000)
   })
 
+  it('are one stop for Tab, and the arrows go from one to the next without moving the replay', async () => {
+    did(['page_view', 0], ['purchase', 6000])
+    await open(stream('a', 0, 10))
+    const { play } = await played()
+    const last = await screen.findByRole('button', { name: 'purchase, 0:06' })
+    const first = screen.getByRole('button', { name: 'page_view, 0:00' })
+    const stops = () => [first, last].map(mark => mark.tabIndex)
+    expect(stops()).toEqual([0, -1])
+
+    first.focus()
+    play.mockClear()
+    await act(async () => void fireEvent.keyDown(first, { key: 'ArrowRight' }))
+    expect(document.activeElement).toBe(last)
+    expect(stops()).toEqual([-1, 0])
+    expect(play).not.toHaveBeenCalled()
+  })
+
   it('are missing when they fail to load, and the replay plays all the same', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     did(['purchase', 6000])
