@@ -13,7 +13,7 @@ import { eventChartHref, whoDidLink } from '@/lib/open-in-insights'
 import { countGoalLink, useGoalLink } from '@/pages/routegen/goals/use-goal-link'
 import { countIdeaLink, useIdeaLink } from '@/pages/routegen/ideas/use-idea-link'
 
-type Place = 'events' | 'profile' | 'session'
+type Place = 'events' | 'profile' | 'session' | 'replay'
 
 const GoalAction = ({ listed, place }: { listed: EventFilter | undefined; place: Place }) => {
   const goal = useGoalLink(listed)

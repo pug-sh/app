@@ -1,36 +1,44 @@
 import { type Timestamp, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, MonitorPlay } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import type { RecordingStream } from '@/api/genproto/dashboard/recordings/v1/recordings_pb'
-import { recordingsRPCAtom } from '@/api/rpc'
-import HoverSwap from '@/components/hover-swap'
+import { EventExplorerSortDirection } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { activityRPCAtom, recordingsRPCAtom } from '@/api/rpc'
 import Page from '@/components/layout/page'
 import NoProject from '@/components/no-project'
-import ProjectLink from '@/components/project-link'
-import SectionHeader from '@/components/section-header'
-import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { formatRelative } from '@/hooks/use-relative-time'
-import { formatDuration } from '@/lib/duration'
 import { useRouteParams } from '@/lib/route-params'
-import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
+import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { goalsAtom, loadGoalNamesAtom } from '../../goals/goals.atoms'
+import { loadSession } from '../../profiles/[profileId]/sessions/[sessionId]/load'
 import { Notice } from '../notice'
-import { pathOf } from '../path-of'
+import { Events } from './events'
+import { type Moment, ReplayHeader } from './header'
 import { loadEvents } from './load'
+import { PageLoads } from './page-loads'
 import { Player } from './player'
+import { loadReached } from './reached'
+import { goalsOf, happenedIn, LEAD_MS, type Reached, TAIL_MS } from './steps'
 
 const msOf = (time: Timestamp | undefined) => (time ? timestampMs(time) : 0)
 const lengthOf = (stream: RecordingStream | undefined) => msOf(stream?.endTime) - msOf(stream?.startTime)
 
+const NONE: Reached[] = []
+
 const Replay = ({ sessionId }: { sessionId: string }) => {
   const recordingsRPC = useAtomValue(recordingsRPCAtom)
+  const activityRPC = useAtomValue(activityRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
-  const [picked, setPicked] = useState(0)
+  // The page load that plays, and the moment in it that somebody asked for.
+  const [picked, setPicked] = useState<{ page: number; jump?: { at: number } }>({ page: 0 })
   const [broken, setBroken] = useState<string>()
+  const [row, setRow] = useState(-1)
+  const playerRef = useRef<HTMLDivElement>(null)
 
   const recording = useDebouncedQuery(
     sessionId,
@@ -38,12 +46,14 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
     { debounceMs: 0 },
   )
   const streams = recording.data?.streams
-  const stream = streams?.[picked]
+  const stream = streams?.[picked.page]
   const start = streams?.[0]?.startTime
+  // Two tabs overlap, so the last to open isn't always the last to close.
+  const end = Math.max(...(streams ?? []).map(s => msOf(s.endTime)))
 
   // A recording doesn't say whose it is. The list does, and it can be asked for the millisecond this one starts at.
-  const person = useDebouncedQuery(
-    stringifyQueryKey({ person: sessionId }),
+  const listed = useDebouncedQuery(
+    stringifyQueryKey({ listed: sessionId }),
     async signal => {
       const from = msOf(start)
       const timeRange = { from: timestampFromMs(from), to: timestampFromMs(from + 1) }
@@ -51,7 +61,25 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
         { filter: { timeRange, includeBots: true } },
         { headers, signal },
       )
-      return recordings.find(r => r.sessionId === sessionId)?.distinctId ?? ''
+      return recordings.find(r => r.sessionId === sessionId) ?? null
+    },
+    { enabled: !!start, debounceMs: 0 },
+  )
+
+  const visitQuery = () => ({
+    sessionId,
+    timeRange: { from: timestampFromMs(msOf(start) - LEAD_MS), to: timestampFromMs(end + TAIL_MS) },
+    includeBots: true,
+    sortDirection: EventExplorerSortDirection.ASCENDING,
+  })
+  // What the person did meanwhile, and with which browser. A replay plays without it too.
+  const tracked = useDebouncedQuery(
+    stringifyQueryKey({ events: sessionId }),
+    async signal => {
+      const { events } = await loadSession((pageToken, pageSize) =>
+        activityRPC.getEventExplorer({ ...visitQuery(), pageToken, pageSize }, { headers, signal }),
+      )
+      return events
     },
     { enabled: !!start, debounceMs: 0 },
   )
@@ -68,6 +96,33 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
   // The stream before is kept while the next one loads.
   const events = chunks.dataKey === streamId ? chunks.data : undefined
 
+  const loadGoals = useSetAtom(loadGoalNamesAtom)
+  useEffect(() => void loadGoals(), [loadGoals])
+  const goals = useAtomValue(goalsAtom)?.goals
+  const goalHits = useDebouncedQuery(
+    stringifyQueryKey({ goals: goals?.map(({ id, etag }) => [id, etag]) }),
+    signal =>
+      loadReached(goals ?? [], tracked.data ?? [], visitQuery(), query =>
+        activityRPC.getEventExplorer(query, { headers, signal }),
+      ),
+    { enabled: !!goals?.length && !!tracked.data?.length, debounceMs: 0 },
+  )
+  const reached = goalHits.data ?? NONE
+
+  const pages = useMemo(() => {
+    const { data } = tracked
+    return data && streams?.map(({ startTime, endTime }) => happenedIn(data, msOf(startTime), msOf(endTime), reached))
+  }, [tracked.data, streams, reached])
+  const { steps, rows } = pages?.[picked.page] ?? {}
+
+  const follow = useCallback((at: number) => setRow(rows?.findLastIndex(row => row.at <= at) ?? -1), [rows])
+  const goTo = useCallback((from: 'event' | 'goal', page: number, at: number) => {
+    setPicked({ page, jump: { at } })
+    playerRef.current?.scrollIntoView({ block: 'nearest' })
+    trackFeature({ featureId: 'replays.go_to', featureName: 'Go to a moment of a replay' }, { from })
+  }, [])
+  const goToRow = useCallback((at: number) => goTo('event', picked.page, at), [goTo, picked.page])
+
   if (recording.error) {
     return (
       <Page title={t`Replay`}>
@@ -77,85 +132,65 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
   }
 
   const startedAt = tsToDate(start)
-  // Two tabs overlap, so the last to open isn't always the last to close.
-  const length = Math.max(...(streams ?? []).map(s => msOf(s.endTime))) - msOf(start)
-  const hasNext = !!streams && picked < streams.length - 1
-
-  let player = (
-    <Player
-      events={events ?? null}
-      duration={lengthOf(stream)}
-      onEnd={hasNext ? () => setPicked(picked + 1) : undefined}
-      onBroken={() => setBroken(streamId)}
-    />
-  )
-  if (chunks.error) player = <Notice icon={AlertCircle} text={chunks.error} retry={chunks.retry} />
-  else if (events?.length === 0 || broken === streamId)
-    player = <Notice icon={MonitorPlay} text={t`This replay can't be played.`} />
+  // The first moment of each goal that a replay shows.
+  const moments = reached.flatMap((each): Moment[] => {
+    for (const [page, { steps }] of pages?.entries() ?? []) {
+      const step = steps.find(step => goalsOf([step], [each]).length > 0)
+      if (step) return [{ id: each.goal.id, name: each.goal.displayName, page, at: step.at }]
+    }
+    return []
+  })
+  const isLast = !streams || picked.page === streams.length - 1
+  const cantPlay = events?.length === 0 || broken === streamId
 
   return (
     <Page
       title={t`Replay`}
       header={
-        <>
-          <h1 className="text-2xl tracking-tight">{t`Replay`}</h1>
-          <div className="mt-1 flex min-h-5 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {startedAt ? (
-              <>
-                <span className="tabular-nums">
-                  <HoverSwap primary={formatDateTime(startedAt)} secondary={formatRelative(startedAt)} />
-                </span>
-                <span className="tabular-nums">{formatDuration(length)}</span>
-                <span translate="no" title={stream?.pageUrl} className="min-w-0 truncate">
-                  {pathOf(stream?.pageUrl ?? '')}
-                </span>
-              </>
-            ) : (
-              <Skeleton className="my-1 h-3 w-56 bg-muted-foreground/15" />
-            )}
-            {person.data === undefined && !person.error && (
-              <Skeleton className="my-0.5 h-3 w-40 bg-muted-foreground/15" />
-            )}
-            {person.data && (
-              <ProjectLink
-                href={`/profiles/${encodeURIComponent(person.data)}`}
-                translate="no"
-                className="min-w-0 truncate font-mono text-xs text-link hover:underline underline-offset-4"
-              >
-                {person.data}
-              </ProjectLink>
-            )}
-          </div>
-        </>
+        <ReplayHeader
+          sessionId={sessionId}
+          summary={listed.error ? null : listed.data}
+          visit={startedAt ? { startedAt, length: end - msOf(start), firstUrl: streams?.[0].pageUrl ?? '' } : undefined}
+          made={tracked.data || tracked.error ? (tracked.data?.[0]?.autoProperties ?? null) : undefined}
+          goals={moments}
+          onGoal={({ page, at }) => goTo('goal', page, at)}
+        />
       }
     >
-      {player}
-      {streams && streams.length > 1 && (
-        <div className="mt-8">
-          <SectionHeader title={t`Page loads`} count={streams.length} />
-          {streams.map((s, i) => {
-            const openedAt = tsToDate(s.startTime)
-            return (
-              <button
-                key={s.streamId}
-                type="button"
-                aria-current={i === picked || undefined}
-                className={cn(
-                  'flex w-full items-center gap-4 border-b border-border/50 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40',
-                  i === picked && 'font-medium text-foreground',
-                )}
-                onClick={() => setPicked(i)}
-              >
-                <span translate="no" title={s.pageUrl} className="min-w-0 flex-1 truncate">
-                  {pathOf(s.pageUrl) || s.streamId.slice(0, 8)}
-                </span>
-                <span className="tabular-nums">{openedAt && formatClock(openedAt)}</span>
-                <span className="w-16 text-right tabular-nums">{formatDuration(lengthOf(s))}</span>
-              </button>
-            )
-          })}
+      {/* The player is as wide as it can be with all of it in the window. The events beside it take the rest. */}
+      <div className="grid grid-cols-1 gap-x-6 gap-y-8 [--player:calc(max(20rem,100dvh-14rem)*16/9)] xl:grid-cols-[minmax(0,var(--player))_minmax(20rem,1fr)]">
+        <div ref={playerRef} className="max-w-(--player) scroll-mt-4">
+          {chunks.error && <Notice icon={AlertCircle} text={chunks.error} retry={chunks.retry} />}
+          {!chunks.error && cantPlay && <Notice icon={MonitorPlay} text={t`This replay can't be played.`} />}
+          {!chunks.error && !cantPlay && (
+            <Player
+              events={events ?? null}
+              steps={steps}
+              reached={reached}
+              duration={lengthOf(stream)}
+              jump={events && picked.jump}
+              onTime={follow}
+              onEnd={isLast ? undefined : () => setPicked({ page: picked.page + 1 })}
+              onBroken={() => setBroken(streamId)}
+            />
+          )}
         </div>
-      )}
+        {streams && streams.length > 1 && (
+          <PageLoads streams={streams} playing={picked.page} onPick={page => setPicked({ page })} />
+        )}
+        <Events
+          key={streamId}
+          // Below the player, it waits to hear whether page loads come between them.
+          className={cn(!stream && 'max-xl:hidden')}
+          page={streams && streams.length > 1 ? stream?.pageUrl : undefined}
+          rows={rows}
+          error={tracked.error}
+          onRetry={tracked.retry}
+          reached={reached}
+          playing={row}
+          onSeek={goToRow}
+        />
+      </div>
     </Page>
   )
 }

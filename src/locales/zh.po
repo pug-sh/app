@@ -347,6 +347,7 @@ msgstr "{count, plural, other {有#个事件在访客持续到来期间停止了
 
 #: src/components/activity-heatmap-map.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{count, plural, one {# event} other {# events}}"
 msgstr "{count, plural, other {#个事件}}"
 
@@ -728,6 +729,7 @@ msgid "{hidden, plural, one {# more step not shown} other {# more steps not show
 msgstr "{hidden, plural, other {还有#步未显示}}"
 
 #: src/components/event-cards/peek.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{hidden, plural, other {+# more}}"
 msgstr "{hidden, plural, other {还有#项}}"
 
@@ -1545,6 +1547,8 @@ msgid "{what}, {from} to {to}"
 msgstr "{what}，{from} – {to}"
 
 #: src/pages/routegen/insights/charts/annotation-layer.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{what}, {when}"
 msgstr "{what}，{when}"
 
@@ -3523,7 +3527,7 @@ msgstr "无 Cookie 访客"
 msgid "Copied"
 msgstr "已复制"
 
-#: src/pages/routegen/profiles/[profileId]/_shell.tsx
+#: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copy"
@@ -4390,6 +4394,8 @@ msgstr "正在创建看板副本…"
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Duration"
 msgstr "时长"
@@ -4638,6 +4644,7 @@ msgstr "从 {referrer} 进入"
 
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 msgid "Entry"
 msgstr "入口"
 
@@ -4743,6 +4750,8 @@ msgstr "事件数"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 #: src/pages/routegen/settings/billing/usage.tsx
@@ -4810,6 +4819,10 @@ msgstr "你发送的事件和属性中，凡是 Pug 有对应名称的，都使�
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Exit"
 msgstr "出口"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Exit full screen"
+msgstr "退出全屏"
 
 #: src/pages/routegen/live/index.page.tsx
 msgid "Expand panel"
@@ -5423,6 +5436,10 @@ msgstr "全宽"
 msgid "Full changelog"
 msgstr "完整更新日志"
 
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Full screen"
+msgstr "全屏"
+
 #: src/pages/routegen/dashboards/grid.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
@@ -5450,6 +5467,10 @@ msgstr "每周一通过邮件接收"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "起个名字"
+
+#: src/pages/routegen/replays/[sessionId]/events.tsx
+msgid "Go to {clock}"
+msgstr "跳转到{clock}"
 
 #: src/pages/router.tsx
 msgid "Go to overview"
@@ -7036,6 +7057,7 @@ msgstr "此访客没有事件"
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "No events found"
 msgstr "没有找到事件"
 
@@ -7795,10 +7817,11 @@ msgstr "概览"
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgid "Page"
 msgstr "页面"
 
-#: src/pages/routegen/replays/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgid "Page loads"
 msgstr "页面加载"
 
@@ -7813,6 +7836,7 @@ msgstr "页面 URL"
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-panels.ts
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Pages"
 msgstr "页面"
@@ -8768,6 +8792,7 @@ msgstr "替换现有{MAX_GOALS}个转化目标中的一个："
 msgid "Replace the ? with a row. The row it stood for was removed."
 msgstr "请将 ? 替换为某一行。它原来代表的行已被移除。"
 
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Replay"
@@ -9322,6 +9347,10 @@ msgstr "服务器 URL"
 msgid "Server-side only. Shown once, at creation."
 msgstr "仅限服务端使用。仅在创建时显示一次。"
 
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "session"
+msgstr "会话"
+
 #: src/components/live-map/map-popover.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
@@ -9563,6 +9592,7 @@ msgid "Show more"
 msgstr "显示更多"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Show more events"
 msgstr "显示更多事件"
 
@@ -9901,8 +9931,8 @@ msgid "South America"
 msgstr "南美洲"
 
 #: src/pages/routegen/replays/[sessionId]/player.tsx
-msgid "Speed"
-msgstr "播放速度"
+msgid "speed"
+msgstr "速度"
 
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
@@ -9991,6 +10021,8 @@ msgid "Started"
 msgstr "已开始"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgctxt "when a session began"
 msgid "Started"

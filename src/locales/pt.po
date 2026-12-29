@@ -347,6 +347,7 @@ msgstr "{count, plural, one {# evento parou enquanto as visitas continuavam. A c
 
 #: src/components/activity-heatmap-map.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{count, plural, one {# event} other {# events}}"
 msgstr "{count, plural, one {# evento} many {# de eventos} other {# eventos}}"
 
@@ -728,6 +729,7 @@ msgid "{hidden, plural, one {# more step not shown} other {# more steps not show
 msgstr "{hidden, plural, one {Mais # etapa não aparece} many {Mais # de etapas não aparecem} other {Mais # etapas não aparecem}}"
 
 #: src/components/event-cards/peek.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{hidden, plural, other {+# more}}"
 msgstr "{hidden, plural, other {mais #}}"
 
@@ -1545,6 +1547,8 @@ msgid "{what}, {from} to {to}"
 msgstr "{what}, de {from} a {to}"
 
 #: src/pages/routegen/insights/charts/annotation-layer.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 msgid "{what}, {when}"
 msgstr "{what}, {when}"
 
@@ -3523,7 +3527,7 @@ msgstr "Visitante sem cookies"
 msgid "Copied"
 msgstr "Copiado"
 
-#: src/pages/routegen/profiles/[profileId]/_shell.tsx
+#: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copy"
@@ -4390,6 +4394,8 @@ msgstr "Duplicando o painel…"
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Duration"
 msgstr "Duração"
@@ -4638,6 +4644,7 @@ msgstr "Veio de {referrer}"
 
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 msgid "Entry"
 msgstr "Entrada"
 
@@ -4743,6 +4750,8 @@ msgstr "eventos"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
+#: src/pages/routegen/replays/[sessionId]/marks.tsx
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 #: src/pages/routegen/settings/billing/usage.tsx
@@ -4810,6 +4819,10 @@ msgstr "Tudo o que você envia e que tem um nome no Pug chega com esse nome."
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Exit"
 msgstr "Saída"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Exit full screen"
+msgstr "Sair da tela cheia"
 
 #: src/pages/routegen/live/index.page.tsx
 msgid "Expand panel"
@@ -5423,6 +5436,10 @@ msgstr "Total"
 msgid "Full changelog"
 msgstr "Histórico completo"
 
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Full screen"
+msgstr "Tela cheia"
+
 #: src/pages/routegen/dashboards/grid.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
@@ -5450,6 +5467,10 @@ msgstr "Receber isto por e-mail toda segunda-feira"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "Dê um nome à ideia"
+
+#: src/pages/routegen/replays/[sessionId]/events.tsx
+msgid "Go to {clock}"
+msgstr "Ir para {clock}"
 
 #: src/pages/router.tsx
 msgid "Go to overview"
@@ -7036,6 +7057,7 @@ msgstr "Nenhum evento deste visitante"
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "No events found"
 msgstr "Nenhum evento encontrado"
 
@@ -7795,10 +7817,11 @@ msgstr "Visão geral"
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgid "Page"
 msgstr "Página"
 
-#: src/pages/routegen/replays/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgid "Page loads"
 msgstr "Carregamentos de página"
 
@@ -7813,6 +7836,7 @@ msgstr "URL da página"
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-panels.ts
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Pages"
 msgstr "Páginas"
@@ -8768,6 +8792,7 @@ msgstr "Substitua um dos seus {MAX_GOALS} objetivos:"
 msgid "Replace the ? with a row. The row it stood for was removed."
 msgstr "Troque o ? por uma linha. A linha que ele representava foi removida."
 
+#: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Replay"
@@ -9322,6 +9347,10 @@ msgstr "URL do servidor"
 msgid "Server-side only. Shown once, at creation."
 msgstr "Só para servidores. Aparece uma única vez, na criação."
 
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "session"
+msgstr "sessão"
+
 #: src/components/live-map/map-popover.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
@@ -9563,6 +9592,7 @@ msgid "Show more"
 msgstr "Mostrar mais"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Show more events"
 msgstr "Mostrar mais eventos"
 
@@ -9901,8 +9931,8 @@ msgid "South America"
 msgstr "América do Sul"
 
 #: src/pages/routegen/replays/[sessionId]/player.tsx
-msgid "Speed"
-msgstr "Velocidade"
+msgid "speed"
+msgstr "velocidade"
 
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
@@ -9991,6 +10021,8 @@ msgid "Started"
 msgstr "Começou"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/index.page.tsx
 msgctxt "when a session began"
 msgid "Started"
