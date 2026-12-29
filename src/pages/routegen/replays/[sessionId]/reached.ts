@@ -7,6 +7,7 @@ import type {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { resolveKind } from '@/lib/event-aliases'
+import { loadSession } from '../../profiles/[profileId]/sessions/[sessionId]/load'
 import { msOf } from '../../profiles/[profileId]/sessions/[sessionId]/time'
 import { isPageView, type Reached } from './steps'
 
@@ -26,7 +27,9 @@ export const loadReached = async (
   const reachedBy = async (goal: Goal) => {
     const { event } = goal
     if (!event || !kinds.has(resolveKind(event.kind))) return { goal, ids: new Set<string>() }
-    const found = await explore({ ...visit, events: [event], pageSize: 1000 })
+    const found = await loadSession((pageToken, pageSize) =>
+      explore({ ...visit, events: [event], pageToken, pageSize }),
+    )
     return { goal, ids: new Set(found.events.map(({ eventId }) => eventId)) }
   }
   const reached = await Promise.all(goals.map(reachedBy))

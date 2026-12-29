@@ -70,14 +70,14 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
     sessionId,
     timeRange: { from: timestampFromMs(msOf(start) - LEAD_MS), to: timestampFromMs(end + TAIL_MS) },
     includeBots: true,
+    sortDirection: EventExplorerSortDirection.ASCENDING,
   })
   // What the person did meanwhile, and with which browser. A replay plays without it too.
   const tracked = useDebouncedQuery(
     stringifyQueryKey({ events: sessionId }),
     async signal => {
-      const sortDirection = EventExplorerSortDirection.ASCENDING
       const { events } = await loadSession((pageToken, pageSize) =>
-        activityRPC.getEventExplorer({ ...visitQuery(), sortDirection, pageToken, pageSize }, { headers, signal }),
+        activityRPC.getEventExplorer({ ...visitQuery(), pageToken, pageSize }, { headers, signal }),
       )
       return events
     },
@@ -111,8 +111,8 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
 
   const pages = useMemo(() => {
     const { data } = tracked
-    return data && streams?.map(({ startTime, endTime }) => happenedIn(data, msOf(startTime), msOf(endTime)))
-  }, [tracked.data, streams])
+    return data && streams?.map(({ startTime, endTime }) => happenedIn(data, msOf(startTime), msOf(endTime), reached))
+  }, [tracked.data, streams, reached])
   const { steps, rows } = pages?.[picked.page] ?? {}
 
   const follow = useCallback((at: number) => setRow(rows?.findLastIndex(row => row.at <= at) ?? -1), [rows])

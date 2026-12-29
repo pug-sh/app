@@ -44,16 +44,23 @@ const byKind = ({ events }: Step) => {
 }
 
 // What happened during one page load, from the events of the whole session, oldest first: as steps for the seek bar, and
-// as rows for the list. The scrolling is left out, since the replay shows it.
-export const happenedIn = (events: ActivityEvent[], start: number, end: number) => {
+// as rows for the list. The scrolling is left out, since the replay shows it, except where it reached a goal.
+export const happenedIn = (events: ActivityEvent[], start: number, end: number, reached: Reached[] = []) => {
   const clockAt = (event: ActivityEvent) => Math.max(0, Math.min(end - start, msOf(event) - start))
-  const steps = foldSteps(during(events, start, end), start)
-    .filter(({ event }) => resolveKind(event.kind) !== 'scroll')
+  // A goal starts a step of its own, or it would be put where the clicks or the scrolling before it began.
+  const reachesAnother = (event: ActivityEvent, { events }: Step) =>
+    reached.some(({ ids }) => ids.has(event.eventId) && !events.some(e => ids.has(e.eventId)))
+  const steps = foldSteps(during(events, start, end), start, reachesAnother)
+    .filter(step => resolveKind(step.event.kind) !== 'scroll' || goalsOf([step], reached).length > 0)
     .map(step => ({ ...step, at: clockAt(step.events[0]) }))
-  const rows = steps.flatMap(byKind).map((events): Step => {
-    const [first] = events
-    return { key: first.eventId, event: first, events, at: clockAt(first), count: events.length }
-  })
+  const rows = steps.flatMap(step =>
+    byKind(step).map((events): Step => {
+      const [first] = events
+      // As on the seek bar, which shows the deepest of a run of scrolls.
+      const event = events.includes(step.event) ? step.event : first
+      return { key: first.eventId, event, events, at: clockAt(first), count: events.length }
+    }),
+  )
   return { steps, rows }
 }
 

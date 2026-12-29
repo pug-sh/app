@@ -440,7 +440,7 @@ export const WorkspaceBootstrap = () => {
 const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
   const [fullBleed] = useRoute('/p/:projectId/live')
   return (
-    <SidebarProvider className="md:h-svh print:h-auto! print:bg-background!">
+    <SidebarProvider className="md:h-svh has-data-fills-screen:invisible print:h-auto! print:bg-background!">
       <DocumentTitle />
       <LinkPrefetch />
       <Suspense fallback={<SidebarSkeleton />}>{ready ? <AppSidebar /> : <SidebarSkeleton />}</Suspense>

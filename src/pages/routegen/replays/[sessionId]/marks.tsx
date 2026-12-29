@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { replayClock } from '@/lib/duration'
 import { getSeriesColor } from '@/lib/event-colors'
+import { formatCount } from '@/lib/intl'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { GoalNames } from './goal-names'
@@ -33,7 +34,7 @@ const StepRow = ({ step }: { step: Step }) => (
     <span translate="no" className="max-w-40 shrink-0 truncate font-medium">
       {step.event.kind}
     </span>
-    {step.count > 1 && <span className="tabular-nums text-muted-foreground">×{step.count}</span>}
+    {step.count > 1 && <span className="tabular-nums text-muted-foreground">×{formatCount(step.count)}</span>}
     <span translate="no" className="truncate text-muted-foreground">
       {detailOf(step.event)}
     </span>
@@ -80,7 +81,7 @@ export const Marks = memo(function Marks({
         return (
           <Tooltip key={mark.at}>
             <TooltipTrigger
-              // The slider is the one stop for the keyboard, since there can be many of these.
+              // The slider is the one stop for the keyboard: there can be many of these, and the list has them all.
               tabIndex={-1}
               translate="no"
               aria-label={labelOf(mark, goals)}

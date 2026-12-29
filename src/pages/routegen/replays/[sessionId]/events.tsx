@@ -7,6 +7,7 @@ import TimelineEventItem, { TimelineSkeleton } from '@/components/timeline-event
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { replayClock } from '@/lib/duration'
+import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { GoalNames } from './goal-names'
@@ -51,7 +52,7 @@ const EventRow = memo(function EventRow({
           timeLabel={null}
           aside={
             <>
-              {count > 1 && <span className="text-xs tabular-nums text-muted-foreground">×{count}</span>}
+              {count > 1 && <span className="text-xs tabular-nums text-muted-foreground">×{formatCount(count)}</span>}
               <GoalNames goals={goalsOf([row], reached)} />
             </>
           }

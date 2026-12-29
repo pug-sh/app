@@ -10,6 +10,7 @@ import {
 } from '@/api/genproto/dashboard/recordings/v1/recordings_pb'
 import {
   ActivityEventSchema,
+  EventExplorerSortDirection,
   type GetEventExplorerRequest,
   GetEventExplorerResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -117,8 +118,9 @@ const did = (...happened: [kind: string, at: number, autoProperties?: Record<str
     const occurTime = timestampFromMs(start + at)
     return create(ActivityEventSchema, { eventId: `${kind} ${at}`, kind, occurTime, autoProperties })
   })
-  rpc.getEventExplorer.mockImplementation(async ({ events: wanted }: GetEventExplorerRequest) => {
-    const found = wanted ? events.filter(({ kind }) => wanted.some(each => each.kind === kind)) : events
+  rpc.getEventExplorer.mockImplementation(async ({ events: wanted, sortDirection }: GetEventExplorerRequest) => {
+    const found = events.filter(({ kind }) => !wanted || wanted.some(each => each.kind === kind))
+    if (sortDirection !== EventExplorerSortDirection.ASCENDING) found.reverse()
     return create(GetEventExplorerResponseSchema, { events: found })
   })
 }
@@ -582,6 +584,24 @@ describe('the goals it reached', () => {
     expect(screen.queryByText('Sign up')).toBeNull()
   })
 
+  it('show the scrolling that reached one, from when it did', async () => {
+    hasGoals(['Read it', 'scroll'])
+    did(...Array.from({ length: 2000 }, (_, i) => ['scroll', i * 5] as [string, number]))
+    const explore = rpc.getEventExplorer.getMockImplementation()!
+    // Far enough down after four seconds.
+    rpc.getEventExplorer.mockImplementation(async query => {
+      const { events } = await explore(query)
+      return create(GetEventExplorerResponseSchema, { events: query.events ? events.slice(800) : events })
+    })
+    await open(stream('a', 0, 10))
+    await played()
+    const [, mark] = await screen.findAllByRole('button', { name: 'Read it, 0:04' })
+    expect(rows()).toEqual(['0:04scroll×1,200Read it'])
+    fireEvent.mouseEnter(mark)
+    fireEvent.mouseMove(mark)
+    await waitFor(() => expect(screen.getAllByText('×1,200')).toHaveLength(2))
+  })
+
   it('go unmentioned when the server fails to say', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     hasGoals(['Order', 'purchase'])
@@ -680,6 +700,18 @@ describe('full screen', () => {
     leave.mockClear()
     unmount()
     expect(leave).toHaveBeenCalledOnce()
+  })
+
+  // App.tsx hides the app under it by this, or Tab would go on to what can't be seen.
+  it('says that it fills the screen only while it does', async () => {
+    const { container } = await open(stream('a', 0, 10))
+    await played()
+    const filling = () => container.querySelector('[data-fills-screen]')
+    expect(filling()).toBeNull()
+    press('Full screen')
+    expect(filling()?.contains(slider())).toBe(true)
+    press('Exit full screen')
+    expect(filling()).toBeNull()
   })
 
   it('fills the window where the browser has none, or refuses', async () => {

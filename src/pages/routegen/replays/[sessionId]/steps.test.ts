@@ -4,7 +4,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { GoalSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
-import { happenedIn, marksOf } from './steps'
+import { goalsOf, happenedIn, marksOf } from './steps'
 
 const start = Date.UTC(2026, 8, 1, 10)
 const event = (kind: string, at: number, customProperties = {}) =>
@@ -14,6 +14,11 @@ const event = (kind: string, at: number, customProperties = {}) =>
     occurTime: timestampFromMs(start + at),
     customProperties,
   })
+
+const reached = (displayName: string, ...ids: string[]) => ({
+  goal: create(GoalSchema, { id: displayName, displayName }),
+  ids: new Set(ids),
+})
 
 const marks = (total: number, ...events: ReturnType<typeof event>[]) =>
   marksOf(happenedIn(events, start, start + total).steps, total, []).map(({ at, steps }) => [
@@ -74,9 +79,8 @@ describe('marksOf', () => {
 
   it('puts what reached a goal before all else in its mark', () => {
     const events = [event('signup', 5000), event('click', 5010)]
-    const goal = create(GoalSchema, { displayName: 'Book a call' })
     const { steps } = happenedIn(events, start, start + 10_000)
-    const [mark] = marksOf(steps, 10_000, [{ goal, ids: new Set(['click 5010']) }])
+    const [mark] = marksOf(steps, 10_000, [reached('Book a call', 'click 5010')])
     expect(mark.steps.map(step => step.event.kind)).toEqual(['click', 'signup'])
   })
 })
@@ -98,12 +102,59 @@ describe('the rows of the list', () => {
     ])
   })
 
+  it('show the event that their mark on the seek bar does, such as the deepest of the scrolls', () => {
+    const scrolls = [event('scroll', 4000, { percent: 80 }), event('scroll', 6000, { percent: 97 })]
+    const goals = [reached('Read it', 'scroll 4000')]
+    const { steps, rows } = happenedIn(
+      [...scrolls, event('scroll', 8000, { percent: 60 })],
+      start,
+      start + 10_000,
+      goals,
+    )
+    expect(rows).toMatchObject([{ at: 4000, count: 3, event: { eventId: 'scroll 6000' } }])
+    expect(rows[0].event).toBe(steps[0].event)
+  })
+
   it('never lie outside the replay', () => {
     const at = { x: 10, y: 10, text: 'Buy' }
     expect(rows(10_000, event('click', -500, at), event('dead_click', 200, at), event('signup', 10_800))).toEqual([
       [0, 'click', 1],
       [200, 'dead_click', 1],
       [10_000, 'signup', 1],
+    ])
+  })
+})
+
+describe('a goal', () => {
+  const rows = (events: ReturnType<typeof event>[], ...goals: ReturnType<typeof reached>[]) =>
+    happenedIn(events, start, start + 10_000, goals).rows.map(row => [
+      row.at,
+      row.event.kind,
+      row.count,
+      ...goalsOf([row], goals).map(goal => goal.displayName),
+    ])
+
+  it('stands where it was reached, and not where the clicks or the scrolling before it began', () => {
+    const at = { x: 10, y: 10, text: 'Next' }
+    const scrolls = [4000, 6000, 8000, 9000].map(ms => event('scroll', ms))
+    const events = [event('click', 1000, at), event('click', 3000, at), ...scrolls]
+    const half = reached('Half', 'scroll 6000', 'scroll 8000', 'scroll 9000')
+    const whole = reached('Whole', 'scroll 8000', 'scroll 9000')
+    expect(rows(events, reached('Second slide', 'click 3000'), half, whole)).toEqual([
+      [1000, 'click', 1],
+      [3000, 'click', 1, 'Second slide'],
+      [6000, 'scroll', 1, 'Half'],
+      [8000, 'scroll', 2, 'Half', 'Whole'],
+    ])
+  })
+
+  it('leaves a burst of clicks whole when the first of them reached it', () => {
+    const at = { x: 10, y: 10, text: 'Buy' }
+    const clicks = [3000, 3100, 3200, 3400].map(ms => event('click', ms, at))
+    const events = [...clicks.slice(0, 3), event('rage_click', 3300, at), clicks[3]]
+    expect(rows(events, reached('Buy', ...clicks.map(click => click.eventId)))).toEqual([
+      [3000, 'click', 4, 'Buy'],
+      [3300, 'rage_click', 1],
     ])
   })
 })

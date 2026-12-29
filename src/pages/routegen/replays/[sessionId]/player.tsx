@@ -280,9 +280,11 @@ export const Player = ({
 
   return (
     <div
+      // Hides the app under it (App.tsx), or Tab would go on to what can't be seen.
+      data-fills-screen={full || undefined}
       className={cn(
         'group/player',
-        full ? 'fixed inset-0 z-40 flex flex-col bg-background' : ['overflow-hidden rounded-lg', TILE_SURFACE],
+        full ? 'visible fixed inset-0 z-40 flex flex-col bg-background' : ['overflow-hidden rounded-lg', TILE_SURFACE],
       )}
     >
       {/* While the speed's menu is open, a click here only closes it. */}

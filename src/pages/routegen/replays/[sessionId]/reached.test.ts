@@ -4,6 +4,7 @@ import { timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ActivityEventSchema,
+  EventExplorerSortDirection,
   type GetEventExplorerRequest,
   GetEventExplorerResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -19,18 +20,22 @@ const event = (kind: string, at: number) =>
     occurTime: timestampFromMs(start + at),
   })
 const goal = (kind: string) => create(GoalSchema, { id: kind, displayName: kind, event: { kind } })
-const visit = { sessionId: 's1', includeBots: true }
+const visit = { sessionId: 's1', includeBots: true, sortDirection: EventExplorerSortDirection.ASCENDING }
 
-// A server that knows this visit and the page views of the day before it, and matches a goal by its kind alone.
+// A server that knows this visit and the page views of the day before it, and matches a goal by its kind alone. It
+// answers a page at a time, the newest first unless it is asked for the oldest.
 const reachedBy = async (
   goals: string[],
   events: ReturnType<typeof event>[],
   before: ReturnType<typeof event>[] = [],
 ) => {
   const explore = vi.fn(async (query: object) => {
-    const { sessionId, events: wanted } = query as GetEventExplorerRequest
+    const { sessionId, events: wanted, sortDirection, pageSize, pageToken } = query as GetEventExplorerRequest
     const found = sessionId ? events.filter(({ kind }) => wanted.some(each => each.kind === kind)) : before
-    return create(GetEventExplorerResponseSchema, { events: found })
+    if (sortDirection !== EventExplorerSortDirection.ASCENDING) found.reverse()
+    const from = Number(pageToken || 0)
+    const next = from + pageSize < found.length ? `${from + pageSize}` : ''
+    return create(GetEventExplorerResponseSchema, { events: found.slice(from, from + pageSize), nextPageToken: next })
   })
   const reached = await loadReached(goals.map(goal), events, visit, explore)
   return { ids: reached.map(({ ids }) => [...ids]), asked: explore.mock.calls.map(([query]) => query) }
@@ -41,6 +46,12 @@ describe('loadReached', () => {
     const { ids, asked } = await reachedBy(['purchase', 'signup'], [event('page_view', 0), event('purchase', 5000)])
     expect(ids).toEqual([['purchase 5000'], []])
     expect(asked).toMatchObject([{ ...visit, events: [{ kind: 'purchase' }] }])
+  })
+
+  it('finds all that reached one, however many', async () => {
+    const beats = Array.from({ length: 2500 }, (_, i) => event('beat', i))
+    const { ids } = await reachedBy(['beat'], beats)
+    expect(ids[0]).toEqual(beats.map(({ eventId }) => eventId))
   })
 
   it('leaves out the page they landed on, and not one they went to', async () => {

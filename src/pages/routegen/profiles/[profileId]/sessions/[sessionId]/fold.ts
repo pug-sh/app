@@ -81,11 +81,17 @@ const countOf = (run: Run) => {
 // Folds one chapter's events, oldest first, into steps: a run of scrolls into its deepest, and clicks on one spot into
 // the strongest signal among them. Anything else is a step of its own. Nothing is dropped: a folded step counts what
 // it stands for, and keeps the event it shows.
-export const foldSteps = (events: ActivityEvent[], start: number) => {
+export const foldSteps = (
+  events: ActivityEvent[],
+  start: number,
+  // Whether an event begins a step where it could have joined the last one.
+  standsOut?: (event: ActivityEvent, last: Step) => boolean,
+) => {
   const runs: Run[] = []
   for (const event of events) {
     const kind = resolveKind(event.kind)
-    const run = runs.at(-1)
+    const last = runs.at(-1)
+    const run = last && standsOut?.(event, last.step) ? undefined : last
     if (run && kind === 'scroll' && run.kind === 'scroll') {
       run.step.events.push(event)
       // The deepest shows, the later one on a tie.
