@@ -77,6 +77,7 @@ import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
+import { FunnelTimingBoxPlot } from './charts/funnel-timing-box-plot'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
 import { PartLinksProvider } from './charts/part-links'
@@ -213,6 +214,7 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  const [funnelView, setFunnelView] = useState<'conversion' | 'timing'>('conversion')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -312,6 +314,8 @@ const Insights = () => {
   const validEntries = eventFilters.validEntries
   const isSessions = insightType === InsightType.SESSION_STATS
   const isFunnel = insightType === InsightType.FUNNEL
+  const canShowFunnelTiming = isFunnel && validEntries.length > 1
+  const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -434,7 +438,9 @@ const Insights = () => {
               ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
-        ...(isFunnel ? funnelOptions : undefined),
+        ...(isFunnel
+          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
@@ -452,6 +458,7 @@ const Insights = () => {
     isSessions,
     isUserFlow,
     isFunnel,
+    showFunnelTiming,
     takesBreakdowns,
     insightType,
     askedType,
@@ -574,7 +581,7 @@ const Insights = () => {
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && formType(resultSpec) !== askedType
+  const pending = asks && !error && (formType(resultSpec) !== askedType || (showFunnelTiming && resultKey !== queryKey))
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -875,14 +882,14 @@ const Insights = () => {
           {canShare ? (
             <ShareChartButton
               targetRef={chartRef}
-              defaultTitle={chartTitle}
+              defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
             />
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec && !isOlder ? (
+            {tileSpec && !isOlder && !showFunnelTiming ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -912,6 +919,18 @@ const Insights = () => {
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
           {isMap && <MapControls map={map} onChange={setMap} schema={globalSchema} schemaError={globalSchemaError} />}
+          {canShowFunnelTiming && (
+            <OptionChip
+              label={t`view`}
+              icon={BarChart3}
+              options={[
+                { label: t`Conversion`, value: 'conversion' },
+                { label: t`Time to convert`, value: 'timing' },
+              ]}
+              value={funnelView}
+              onChange={setFunnelView}
+            />
+          )}
           {isWeekdayHour && viewChip}
           {isTimeSeriesInsight && (
             <>
@@ -1014,7 +1033,13 @@ const Insights = () => {
                   ) : null
                 }
               />
-              {isFunnel && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
+              {isFunnel && (
+                <FunnelControls
+                  options={funnelOptions}
+                  onChange={setFunnelOptions}
+                  showStepTiming={!showFunnelTiming}
+                />
+              )}
               {isRetention && !addsUp && (
                 <RowsHint
                   more={
@@ -1121,65 +1146,73 @@ const Insights = () => {
             onZoom={handleTimeRangeChange}
           >
             <PartLinksProvider spec={noteChart} range={queried?.range}>
-              <InsightsContent
-                limitReason={limitReason}
-                pending={pending}
-                stale={resultKey !== queryKey}
-                error={error}
-                retry={retry}
-                unknownResultCase={unknownResultCase}
-                resultCase={result.case}
-                resultSeriesCount={resultSeriesCount}
-                isRetention={isRetention}
-                isTrends={drawsTrends}
-                isUserFlow={isUserFlow}
-                isHowOften={isHowOften}
-                howOften={result.case === 'howOften' ? result.value : undefined}
-                isWeekdayHour={isWeekdayHour}
-                weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
-                hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
-                chartData={drawing.chartData}
-                tableData={drawing.tableData}
-                points={drawing.points}
-                analysis={analysis}
-                trends={trends}
-                seriesNames={drawing.names}
-                seriesColors={drawing.colors}
-                seriesParts={drawing.parts}
-                seriesAggregations={seriesAggregations}
-                seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
-                lacksTotals={drawing.lacksTotals}
-                recorded={result.case === 'trends' ? drawing.recorded : undefined}
-                comparison={comparison}
-                comparisonLabel={prior.label}
-                comparisonEmpty={prior.empty}
-                comparisonFailed={prior.failed}
-                viewMode={viewMode}
-                granularity={resultGranularity}
-                breakdowns={resultBreakdowns}
-                breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
-                retentionSeriesList={retentionSeriesList}
-                retentionLabels={retentionLabels}
-                retentionCohorts={retentionCohorts}
-                coveredRange={queried?.coveredRange}
-                funnelSeriesData={funnelSeriesData}
-                retentionLacks={retentionLacks}
-                retentionResult={result.case === 'retention' ? result.value : undefined}
-                resultSpec={resultSpec}
-                valueFormat={sessionFormat(resultSpec)}
-                onCurrency={addsUp ? showCurrency : undefined}
-                userFlow={userFlow}
-                isMap={isMap}
-                mapIncompleteReason={mapIncomplete}
-                isTopK={isTopK}
-                topKRows={topKRows}
-                topKDimension={resultSpec?.topK?.dimension}
-                topKProperty={resultSpec?.topK?.property}
-                topKMetric={resultSpec?.topK?.metric}
-                topKOmitOthers={resultSpec?.topK?.omitOthers}
-                topKIncompleteReason={topKIncomplete}
-                userFlowIncompleteReason={userFlowIncomplete}
-              />
+              {showFunnelTiming && asks && !pending && !error && result.case === 'funnel' ? (
+                <FunnelTimingBoxPlot
+                  series={result.value.series}
+                  stepNames={resultKinds}
+                  hasBreakdown={resultBreakdowns.length > 0}
+                />
+              ) : (
+                <InsightsContent
+                  limitReason={limitReason}
+                  pending={pending}
+                  stale={resultKey !== queryKey}
+                  error={error}
+                  retry={retry}
+                  unknownResultCase={unknownResultCase}
+                  resultCase={result.case}
+                  resultSeriesCount={resultSeriesCount}
+                  isRetention={isRetention}
+                  isTrends={drawsTrends}
+                  isUserFlow={isUserFlow}
+                  isHowOften={isHowOften}
+                  howOften={result.case === 'howOften' ? result.value : undefined}
+                  isWeekdayHour={isWeekdayHour}
+                  weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
+                  hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
+                  chartData={drawing.chartData}
+                  tableData={drawing.tableData}
+                  points={drawing.points}
+                  analysis={analysis}
+                  trends={trends}
+                  seriesNames={drawing.names}
+                  seriesColors={drawing.colors}
+                  seriesParts={drawing.parts}
+                  seriesAggregations={seriesAggregations}
+                  seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
+                  lacksTotals={drawing.lacksTotals}
+                  recorded={result.case === 'trends' ? drawing.recorded : undefined}
+                  comparison={comparison}
+                  comparisonLabel={prior.label}
+                  comparisonEmpty={prior.empty}
+                  comparisonFailed={prior.failed}
+                  viewMode={viewMode}
+                  granularity={resultGranularity}
+                  breakdowns={resultBreakdowns}
+                  breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+                  retentionSeriesList={retentionSeriesList}
+                  retentionLabels={retentionLabels}
+                  retentionCohorts={retentionCohorts}
+                  coveredRange={queried?.coveredRange}
+                  funnelSeriesData={funnelSeriesData}
+                  retentionLacks={retentionLacks}
+                  retentionResult={result.case === 'retention' ? result.value : undefined}
+                  resultSpec={resultSpec}
+                  valueFormat={sessionFormat(resultSpec)}
+                  onCurrency={addsUp ? showCurrency : undefined}
+                  userFlow={userFlow}
+                  isMap={isMap}
+                  mapIncompleteReason={mapIncomplete}
+                  isTopK={isTopK}
+                  topKRows={topKRows}
+                  topKDimension={resultSpec?.topK?.dimension}
+                  topKProperty={resultSpec?.topK?.property}
+                  topKMetric={resultSpec?.topK?.metric}
+                  topKOmitOthers={resultSpec?.topK?.omitOthers}
+                  topKIncompleteReason={topKIncomplete}
+                  userFlowIncompleteReason={userFlowIncomplete}
+                />
+              )}
             </PartLinksProvider>
           </AnnotationsProvider>
         </div>
