@@ -297,7 +297,7 @@ export const Player = ({
       <div
         className={cn(
           'relative w-full cursor-pointer overflow-hidden bg-muted/50 group-has-aria-expanded/player:pointer-events-none',
-          full ? 'min-h-0 flex-1' : 'aspect-square max-h-[60dvh] sm:aspect-video',
+          full ? 'min-h-0 flex-1' : 'aspect-square max-h-[60dvh] sm:aspect-video sm:max-h-none',
         )}
         onClick={toggleInView}
         onDoubleClick={toggleFull}
@@ -326,58 +326,60 @@ export const Player = ({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-3 py-2 text-xs text-muted-foreground tabular-nums print:hidden">
-        <div className="flex min-w-52 flex-1 items-center gap-3 sm:min-w-64">
-          <IconButton label={playing ? t`Pause` : t`Play`} shortcut="K" onClick={toggle}>
-            {playing ? <Pause /> : <Play />}
-          </IconButton>
-          <div className="relative min-w-0 flex-1 pt-2">
-            <div className="relative">
-              <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-muted-foreground/20">
-                <div className="h-full bg-primary" style={{ width: `${(100 * at) / (total || 1)}%` }} />
+      <div className="@container border-t border-border px-3 py-2 text-xs text-muted-foreground tabular-nums print:hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex min-w-52 flex-1 items-center gap-3">
+            <IconButton label={playing ? t`Pause` : t`Play`} shortcut="K" onClick={toggle}>
+              {playing ? <Pause /> : <Play />}
+            </IconButton>
+            <div className="relative min-w-0 flex-1 pt-2">
+              <div className="relative">
+                <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-muted-foreground/20">
+                  <div className="h-full bg-primary" style={{ width: `${(100 * at) / (total || 1)}%` }} />
+                </div>
+                <input
+                  ref={sliderRef}
+                  type="range"
+                  aria-label={t`Position in the replay`}
+                  aria-valuetext={t`${clock} of ${length}`}
+                  className={SLIDER}
+                  min={0}
+                  max={total}
+                  step="any"
+                  value={at}
+                  onPointerDown={event => setHeld(event.button === 0 && !event.ctrlKey)}
+                  onPointerUp={() => setHeld(false)}
+                  onPointerCancel={() => setHeld(false)}
+                  onChange={event => seek(event.currentTarget.valueAsNumber)}
+                />
+                <Marks marks={marks} reached={reached} total={total} onSeek={onMark} />
               </div>
-              <input
-                ref={sliderRef}
-                type="range"
-                aria-label={t`Position in the replay`}
-                aria-valuetext={t`${clock} of ${length}`}
-                className={SLIDER}
-                min={0}
-                max={total}
-                step="any"
-                value={at}
-                onPointerDown={event => setHeld(event.button === 0 && !event.ctrlKey)}
-                onPointerUp={() => setHeld(false)}
-                onPointerCancel={() => setHeld(false)}
-                onChange={event => seek(event.currentTarget.valueAsNumber)}
-              />
-              <Marks marks={marks} reached={reached} total={total} onSeek={onMark} />
             </div>
-          </div>
-          <span>
-            {clock} / {length}
-          </span>
-        </div>
-        {/* On a phone they take the second line, and full screen the end of the first. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:order-1">
-          <OptionChip label={t`speed`} options={SPEEDS} value={speed} onChange={setSpeed} stableWidth />
-          <label className="flex items-center gap-2">
-            <Switch size="sm" checked={skipInactive} onCheckedChange={setSkipInactive} />
-            {/* In one place, or the slider would shrink whenever a skip begins. */}
-            <span className="grid *:[grid-area:1/1]">
-              <span className={cn(skipping && 'invisible')}>{t`Skip inactivity`}</span>
-              <span className={cn(!skipping && 'invisible')}>{t`Skipping inactivity`}</span>
+            <span>
+              {clock} / {length}
             </span>
-          </label>
+          </div>
+          {/* Where the slider would get short, they take a second line, and full screen the end of the first. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @max-4xl:order-1 @max-4xl:w-full">
+            <OptionChip label={t`speed`} options={SPEEDS} value={speed} onChange={setSpeed} stableWidth />
+            <label className="flex items-center gap-2">
+              <Switch size="sm" checked={skipInactive} onCheckedChange={setSkipInactive} />
+              {/* In one place, or the slider would shrink whenever a skip begins. */}
+              <span className="grid *:[grid-area:1/1]">
+                <span className={cn(skipping && 'invisible')}>{t`Skip inactivity`}</span>
+                <span className={cn(!skipping && 'invisible')}>{t`Skipping inactivity`}</span>
+              </span>
+            </label>
+          </div>
+          <IconButton
+            label={full ? t`Exit full screen` : t`Full screen`}
+            shortcut="F"
+            className="ml-auto"
+            onClick={toggleFull}
+          >
+            {full ? <Minimize /> : <Maximize />}
+          </IconButton>
         </div>
-        <IconButton
-          label={full ? t`Exit full screen` : t`Full screen`}
-          shortcut="F"
-          className="ml-auto"
-          onClick={toggleFull}
-        >
-          {full ? <Minimize /> : <Maximize />}
-        </IconButton>
       </div>
     </div>
   )

@@ -7056,6 +7056,7 @@ msgstr "Nenhum evento deste visitante"
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "No events found"
 msgstr "Nenhum evento encontrado"
 

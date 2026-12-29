@@ -529,7 +529,7 @@ describe('its keys and clicks', () => {
   })
 })
 
-describe('the events under it', () => {
+describe('the events beside it', () => {
   it('are those of the page load that plays, without the scrolling', async () => {
     did(['page_view', -20], ['scroll', 2000], ['purchase', 6000], ['page_view', 19_990], ['signup', 25_000])
     await open(stream('a', 0, 10), stream('b', 20, 30))
@@ -567,6 +567,55 @@ describe('the events under it', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show more events' }))
     expect(rows()).toHaveLength(250)
     expect(screen.queryByRole('button', { name: 'Show more events' })).toBeNull()
+  })
+
+  it('come by themselves once the replay gets to them, unless it leaps far ahead', async () => {
+    did(...Array.from({ length: 450 }, (_, i) => ['beat', i * 10] as [string, number]))
+    await open(stream('a', 0, 10))
+    const player = await played()
+    const list = await screen.findByRole('list')
+    player.clock = 4300
+    await waitFor(() => expect(slider().value).toBe('4300'))
+    expect(list.children).toHaveLength(200)
+    player.clock = 2500
+    await waitFor(() => expect(list.children).toHaveLength(400))
+  })
+
+  it('scroll along with the replay, until someone scrolls elsewhere', async () => {
+    did(...Array.from({ length: 100 }, (_, i) => ['beat', i * 100] as [string, number]))
+    await open(stream('a', 0, 10))
+    const player = await played()
+    const rows = [...(await screen.findByRole('list')).children]
+    const list = rows[0].closest('section')!.lastElementChild!
+    // happy-dom has no layout: ten rows are in sight, the last of them faded.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(420)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, rows.includes(this) ? rows.indexOf(this) * 42 - list.scrollTop : 0, 0, 42)
+    })
+    list.scrollTop = 0
+    const scrolledAt = async (row: number) => {
+      player.clock = row * 100
+      await waitFor(() => expect(rows[row].getAttribute('aria-current')).toBe('true'))
+      return list.scrollTop / 42
+    }
+    expect(await scrolledAt(8)).toBe(0)
+    expect(await scrolledAt(9)).toBe(6)
+
+    list.scrollTop = 70 * 42
+    expect(await scrolledAt(20)).toBe(70)
+    expect(await scrolledAt(72)).toBe(70)
+    expect(await scrolledAt(80)).toBe(77)
+  })
+
+  it('say so when there are none, once that is known', async () => {
+    const explore = rpc.getEventExplorer.getMockImplementation()!
+    let land = () => {}
+    rpc.getEventExplorer.mockImplementationOnce(query => new Promise(resolve => (land = () => resolve(explore(query)))))
+    await open(stream('a', 0, 10))
+    await played()
+    expect(screen.queryByText('No events found')).toBeNull()
+    await act(async () => land())
+    expect(screen.getByText('No events found')).toBeTruthy()
   })
 })
 

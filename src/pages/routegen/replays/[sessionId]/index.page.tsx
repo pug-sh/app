@@ -8,12 +8,12 @@ import type { RecordingStream } from '@/api/genproto/dashboard/recordings/v1/rec
 import { EventExplorerSortDirection } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom, recordingsRPCAtom } from '@/api/rpc'
 import Page from '@/components/layout/page'
-import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { useRouteParams } from '@/lib/route-params'
 import { tsToDate } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
 import { goalsAtom, loadGoalNamesAtom } from '../../goals/goals.atoms'
 import { loadSession } from '../../profiles/[profileId]/sessions/[sessionId]/load'
 import { Notice } from '../notice'
@@ -157,36 +157,40 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
         />
       }
     >
-      <div ref={playerRef} className="scroll-mt-4">
-        {chunks.error && <Notice icon={AlertCircle} text={chunks.error} retry={chunks.retry} />}
-        {!chunks.error && cantPlay && <Notice icon={MonitorPlay} text={t`This replay can't be played.`} />}
-        {!chunks.error && !cantPlay && (
-          <Player
-            events={events ?? null}
-            steps={steps}
-            reached={reached}
-            duration={lengthOf(stream)}
-            jump={events && picked.jump}
-            onTime={follow}
-            onEnd={isLast ? undefined : () => setPicked({ page: picked.page + 1 })}
-            onBroken={() => setBroken(streamId)}
-          />
+      {/* The player is as wide as it can be with all of it in the window. The events beside it take the rest. */}
+      <div className="grid grid-cols-1 gap-x-6 gap-y-8 [--player:calc(max(20rem,100dvh-14rem)*16/9)] xl:grid-cols-[minmax(0,var(--player))_minmax(20rem,1fr)]">
+        <div ref={playerRef} className="max-w-(--player) scroll-mt-4">
+          {chunks.error && <Notice icon={AlertCircle} text={chunks.error} retry={chunks.retry} />}
+          {!chunks.error && cantPlay && <Notice icon={MonitorPlay} text={t`This replay can't be played.`} />}
+          {!chunks.error && !cantPlay && (
+            <Player
+              events={events ?? null}
+              steps={steps}
+              reached={reached}
+              duration={lengthOf(stream)}
+              jump={events && picked.jump}
+              onTime={follow}
+              onEnd={isLast ? undefined : () => setPicked({ page: picked.page + 1 })}
+              onBroken={() => setBroken(streamId)}
+            />
+          )}
+        </div>
+        {streams && streams.length > 1 && (
+          <PageLoads streams={streams} playing={picked.page} onPick={page => setPicked({ page })} />
         )}
-      </div>
-      {streams && streams.length > 1 && (
-        <PageLoads streams={streams} playing={picked.page} onPick={page => setPicked({ page })} />
-      )}
-      {tracked.error && <LoadError className="mt-8" message={tracked.error} retry={tracked.retry} />}
-      {stream && !tracked.error && (
         <Events
           key={streamId}
-          page={streams && streams.length > 1 ? stream.pageUrl : undefined}
+          // Below the player, it waits to hear whether page loads come between them.
+          className={cn(!stream && 'max-xl:hidden')}
+          page={streams && streams.length > 1 ? stream?.pageUrl : undefined}
           rows={rows}
+          error={tracked.error}
+          onRetry={tracked.retry}
           reached={reached}
           playing={row}
           onSeek={goToRow}
         />
-      )}
+      </div>
     </Page>
   )
 }

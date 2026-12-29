@@ -7056,6 +7056,7 @@ msgstr "此访客没有事件"
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
+#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "No events found"
 msgstr "没有找到事件"
 

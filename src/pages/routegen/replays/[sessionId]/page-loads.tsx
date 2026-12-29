@@ -17,7 +17,7 @@ export const PageLoads = ({
   playing: number
   onPick: (page: number) => void
 }) => (
-  <section className="mt-8">
+  <section className="xl:col-span-full">
     <SectionHeader title={t`Page loads`} count={streams.length} />
     <table className="w-full table-fixed">
       <colgroup>
