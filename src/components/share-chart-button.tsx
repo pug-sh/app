@@ -99,7 +99,11 @@ export const ShareChartButton = ({ trigger, ...box }: ShareBoxProps & { trigger?
           )
         }
       />
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent
+        align="end"
+        // In dark, --input is the popover's own color, and the fields would have no edge.
+        className="w-80 [--input:var(--border)]"
+      >
         <ShareBox
           {...box}
           prefersPicture={prefersPicture}

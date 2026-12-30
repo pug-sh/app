@@ -217,7 +217,8 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t`Link menu`}
-                className="ml-auto text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
+                // As far in as a dashboard's, whose row ends in an arrow.
+                className="mr-5 ml-auto text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
               />
             }
           >

@@ -174,6 +174,25 @@ it.each([
   })
 })
 
+it('takes no second press while the first one is on its way, and keeps the focus', async () => {
+  let arrive = () => {}
+  const answer = rpc.create.getMockImplementation()!
+  rpc.create.mockImplementation(async (...asked) => {
+    await new Promise<void>(resolve => (arrive = resolve))
+    return answer(...asked)
+  })
+  open()
+  const button = screen.getByRole('button', { name: 'Copy link' })
+  await act(async () => fireEvent.click(button))
+  expect(button.getAttribute('aria-disabled')).toBe('true')
+  // A browser takes the focus away from a button that is disabled for real.
+  expect(button.matches(':disabled')).toBe(false)
+  await act(async () => fireEvent.click(button))
+  await act(async () => arrive())
+  expect(rpc.create).toHaveBeenCalledTimes(1)
+  expect(written).toEqual([URL_OF('l1')])
+})
+
 it('says what a password and other dates mean, and sends both', async () => {
   open()
   type('open sesame')

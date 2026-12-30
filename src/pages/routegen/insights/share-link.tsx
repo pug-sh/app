@@ -191,7 +191,13 @@ export const ShareLink = ({
           className="h-8 font-mono text-xs"
         />
       )}
-      <Button type="submit" size="sm" className="w-full" disabled={isSubmitting}>
+      <Button
+        type="submit"
+        size="sm"
+        disabled={isSubmitting}
+        focusableWhenDisabled
+        className="w-full aria-disabled:opacity-50"
+      >
         <BusyLabel busy={isSubmitting}>
           <span className="flex items-center gap-1.5">
             {isCopied ? <Check className="size-4" /> : <Link className="size-4" />}

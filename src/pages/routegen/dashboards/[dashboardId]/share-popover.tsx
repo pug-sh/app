@@ -67,7 +67,11 @@ export const ShareControl = ({
         {isPublic ? <Icon className="size-4 text-link" /> : <Share className="size-3" />}
         <span>{isPublic ? label : t`Share`}</span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent
+        align="end"
+        // In dark, --input is the popover's own color, and the fields would have no edge.
+        className="w-80 [--input:var(--border)]"
+      >
         <PopoverHeader>
           <PopoverTitle>
             <Trans>Share dashboard</Trans>
