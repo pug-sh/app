@@ -32,8 +32,8 @@ export const BoxPlot = ({ rows }: { rows: TimingRow[] }) => {
         <TimingAxes longest={longest} names={names} />
         <BarWhisker colorKey="color" lowKey="min" highKey="max" />
         <Bar baseKey="q1" colorKey="color" dataKey="q3" lineCap={3} />
-        {/* Apart from the box on either side, whatever its colour. */}
-        <BarTick valueKey="median" strokeWidth={6} />
+        {/* Apart from the box on either side, whatever its colour, and little enough to leave some of a narrow one. */}
+        <BarTick valueKey="median" strokeWidth={4} />
         <BarTick valueKey="median" stroke={chartCssVars.foreground} />
         <ChartTooltip
           content={({ index }) => {
