@@ -29,14 +29,19 @@ export const formulaError = (spec: InsightQuerySpec | undefined) => {
 
 // Adding the first formula hides every row, and removing the last shows them all again. Removing a row re-letters the
 // formulas, so each keeps reading the rows it did.
-export const useFormulas = (initial: readonly FormulaEntry[], filtersAtom: PrimitiveAtom<EventFilterEntry[]>) => {
+export const useFormulas = (
+  initial: readonly FormulaEntry[],
+  filtersAtom: PrimitiveAtom<EventFilterEntry[]>,
+  isTrends = true,
+) => {
   const [formulas, setFormulas] = useState(initial)
   const [entries, setEntries] = useAtom(filtersAtom)
   const count = formulas.length
 
-  const rowIds = entries.flatMap(entry => (entry.kind ? [entry.id] : []))
+  const rowIds = entries.map(entry => entry.id)
   const [lastRowIds, setLastRowIds] = useState(rowIds)
-  if (rowIds.join() !== lastRowIds.join()) {
+  // Other query types can keep placeholders. Recheck the formulas once their Trends rows are back.
+  if (isTrends && rowIds.join() !== lastRowIds.join()) {
     setLastRowIds(rowIds)
     const removed = lastRowIds.flatMap((id, index) => (rowIds.includes(id) ? [] : [index]))
     if (removed.length > 0) {

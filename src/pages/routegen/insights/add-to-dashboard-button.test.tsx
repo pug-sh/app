@@ -270,8 +270,23 @@ it('waits for a chart over a limit to be fixed', async () => {
   expect(button()?.title).toBe('Fix the query first. A chart can have at most 50 filters.')
 })
 
-it('is not there before an event is picked', async () => {
+it("is off while the page shows how long a funnel's steps take, which no dashboard can", async () => {
+  await open(`it=${FUNNEL}&${param('ef', [signup, amount])}`)
+  await pickView('Time to convert')
+  expect(button()?.disabled).toBe(true)
+  expect(button()?.title).toBe("A dashboard can't show this view yet. Switch it back to Conversion first.")
+})
+
+it('saves the default Any event chart', async () => {
   await open('')
+  expect(await addToGrowth()).toMatchObject({
+    displayName: 'Trends · Any event',
+    content: { value: { spec: { insightType: TRENDS, events: [{ event: { kind: '' }, combineKinds: true }] } } },
+  })
+})
+
+it('is not there for a funnel without an event', async () => {
+  await open(`it=${FUNNEL}`)
   expect(button()).toBeNull()
 })
 

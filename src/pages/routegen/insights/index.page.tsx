@@ -38,8 +38,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useDebouncedQuery } from '@/hooks/use-debounced-query'
-import type { EventFilterEntry } from '@/hooks/use-event-filters'
-import { useEventFilters } from '@/hooks/use-event-filters'
+import { createEntry, type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import {
   BREAKDOWN_MAX,
   BREAKDOWN_RESPONSE_LIMIT,
@@ -118,6 +117,7 @@ import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-ed
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
+import { drawsTimes, type TimingPlot } from './funnel-timing'
 import {
   breakdownLabel,
   canShareInsight,
@@ -182,12 +182,20 @@ const Insights = () => {
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
-  const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const initialFilterState = useMemo(() => {
+    const state = readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS })
+    if (getInitialInsightType(state.insightType) === InsightType.TRENDS && state.eventFilters.length === 0) {
+      return { ...state, eventFilters: [createEntry('')] }
+    }
+    return state
+  }, [])
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
     timelineOpen: boolean
     viewMode: ViewMode
     visualization: VisualizationOptions
+    funnelView: 'conversion' | 'timing'
+    timingPlot: TimingPlot
   }>()
 
   useEffect(() => {
@@ -197,14 +205,15 @@ const Insights = () => {
   }, [])
 
   // Local query state.
+  const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
+  const isTrends = insightType === InsightType.TRENDS
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
-  const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom)
+  const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom, isTrends)
   const retention = useRetentionOptions(initialFilterState.retention)
   const { options: retentionOptions, update: updateRetention } = retention
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
-  const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
   // Clamped, since This month can outgrow hours while the page is left.
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
@@ -216,6 +225,8 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
+  const [timingPlot, setTimingPlot] = useState(() => kept?.timingPlot ?? 'violin')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -254,7 +265,6 @@ const Insights = () => {
   const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
   const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retentionOptions)
   const retentionDays = formDays(eventFilters.entries, retentionOptions)
-  const isTrends = insightType === InsightType.TRENDS
   const sentEntries = useMemo(() => askedRows(insightType, eventFilters.entries), [insightType, eventFilters.entries])
   const weekdayHourBlocked = weekdayHourBlockedReason({
     events: sentEntries,
@@ -301,17 +311,23 @@ const Insights = () => {
   const store = useStore()
   const { filtersAtom, reset: resetFilters } = eventFilters
 
-  // Fit the event rows to the insight type, when it is switched and when a link opens: see rowsFor. Before the paint, or
-  // the rows of the last one would show for a moment.
-  useLayoutEffect(() => {
-    const entries = store.get(filtersAtom)
-    const rows = rowsFor(insightType, entries)
-    if (rows === entries) return
-    resetFilters(rows)
-    // Only a row that had an event is worth a notice.
-    const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(insightType)
-    if (notice) toast.warning(notice, { id: 'event-cap' })
-  }, [insightType, store, filtersAtom, resetFilters])
+  const fitEventRows = useCallback(
+    (next: InsightType, previous?: InsightType) => {
+      const entries = store.get(filtersAtom)
+      const rows = rowsFor(next, entries, previous)
+      if (rows === entries) return
+      resetFilters(rows)
+      const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(next)
+      if (notice) toast.warning(notice, { id: 'event-cap' })
+    },
+    [store, filtersAtom, resetFilters],
+  )
+  useLayoutEffect(() => fitEventRows(insightType), [fitEventRows, insightType])
+
+  const changeInsightType = (next: InsightType) => {
+    fitEventRows(next, insightType)
+    setInsightType(next)
+  }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
@@ -326,6 +342,8 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
+  const canShowFunnelTiming = isFunnel && validEntries.length > 1
+  const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -337,7 +355,7 @@ const Insights = () => {
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
   const maxEvents = eventEntryCap(askedType)
-  const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
+  const cookielessMatters = cookielessAffectsQuery({ insightType, entries: sentEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
 
   useEffect(() => {
@@ -384,15 +402,15 @@ const Insights = () => {
     includeBots,
   ])
   const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
-  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization }))
+  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
-      validEntries.some(entry => {
+      sentEntries.some(entry => {
         const { aggregation, aggregationProperty } = rowMeasure(insightType, entry)
         return isIncompleteNumericAggregation(aggregation, aggregationProperty)
       }),
-    [insightType, validEntries],
+    [insightType, sentEntries],
   )
 
   const topKIncomplete = isTopK ? topKIncompleteReason(topK) : null
@@ -453,7 +471,9 @@ const Insights = () => {
               ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
-        ...(isFunnel ? funnelOptions : undefined),
+        ...(isFunnel
+          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
@@ -471,6 +491,7 @@ const Insights = () => {
     isSessions,
     isUserFlow,
     isFunnel,
+    showFunnelTiming,
     takesBreakdowns,
     insightType,
     askedType,
@@ -596,8 +617,13 @@ const Insights = () => {
 
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
-  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && formType(resultSpec) !== askedType
+  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. Or it has no
+  // times between steps, like one about a single event.
+  const pending =
+    asks &&
+    !error &&
+    (formType(resultSpec) !== askedType ||
+      (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1)))
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -616,8 +642,8 @@ const Insights = () => {
   }, [emptySeriesResult])
 
   const drawnBy = useMemo(
-    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: validEntries }),
-    [isTrends, formulas.formulas, validEntries],
+    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: sentEntries }),
+    [isTrends, formulas.formulas, sentEntries],
   )
   const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
@@ -723,7 +749,6 @@ const Insights = () => {
   }, [result])
 
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? EMPTY_ARRAY, [retentionSeriesList])
-  const kindOrder = useMemo(() => validEntries.map(e => e.kind), [validEntries])
 
   const funnelSeriesList = useMemo(() => {
     if (result.case !== 'funnel') return EMPTY_ARRAY
@@ -740,11 +765,11 @@ const Insights = () => {
     return funnelSeriesList.map((series, si) => ({
       label: labels[si],
       breakdown: series.breakdown,
-      steps: sortFunnelSteps(series.steps, kindOrder),
+      steps: sortFunnelSteps(series.steps, resultKinds),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(si).dot,
     }))
-  }, [funnelSeriesList, kindOrder, themeRevision])
+  }, [funnelSeriesList, resultKinds, themeRevision])
 
   const retentionLabels = useMemo(
     () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1)))),
@@ -753,8 +778,8 @@ const Insights = () => {
 
   const seriesAggregations = result.case === 'trends' ? drawing.aggregations : EMPTY_ARRAY
   const eventFilterColors = useMemo(
-    () => eventRowColors(eventFilters.entries, validEntries, insightType),
-    [eventFilters.entries, validEntries, insightType, themeRevision],
+    () => eventRowColors(eventFilters.entries, sentEntries, insightType),
+    [eventFilters.entries, sentEntries, insightType, themeRevision],
   )
   const userFlow = useMemo(
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, resultSpec?.userFlow?.nodeProperty) : undefined),
@@ -782,6 +807,7 @@ const Insights = () => {
   }
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
+  if (result.case === 'funnel' && showFunnelTiming) drawnCount = funnelSeriesData.filter(drawsTimes).length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
@@ -915,7 +941,7 @@ const Insights = () => {
           {canShare ? (
             <ShareChartButton
               targetRef={chartRef}
-              defaultTitle={chartTitle}
+              defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
             />
@@ -927,6 +953,11 @@ const Insights = () => {
                 title={chartTitle}
                 spec={tileSpec}
                 limitReason={limitReason}
+                viewReason={
+                  showFunnelTiming
+                    ? t`A dashboard can't show this view yet. Switch it back to Conversion first.`
+                    : undefined
+                }
                 viewMode={viewMode}
                 visualization={drawsTrends ? visualization : undefined}
                 range={timeRange}
@@ -947,11 +978,23 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
           {isMap && <MapControls map={map} onChange={setMap} schema={globalSchema} schemaError={globalSchemaError} />}
+          {canShowFunnelTiming && (
+            <OptionChip
+              label={t`view`}
+              icon={BarChart3}
+              options={[
+                { label: t`Conversion`, value: 'conversion' },
+                { label: t`Time to convert`, value: 'timing' },
+              ]}
+              value={funnelView}
+              onChange={setFunnelView}
+            />
+          )}
           {isWeekdayHour && viewChip}
           {isTimeSeriesInsight && (
             <>
@@ -1027,6 +1070,7 @@ const Insights = () => {
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
                 anyEvent={isRetention}
+                allowAnyEvent={isTrends}
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
@@ -1035,7 +1079,7 @@ const Insights = () => {
                 capReason={eventCapReason(askedType)}
                 extraRows={
                   <>
-                    {isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
+                    {isTrends ? <FormulaRows formulas={formulas} rows={sentEntries.length} /> : null}
                     {ofSpend ? (
                       <SpendRow
                         retention={retention}
@@ -1049,12 +1093,16 @@ const Insights = () => {
                   </>
                 }
                 addActions={
-                  isTrends && !isWeekdayHour && validEntries.length > 0 ? (
-                    <AddFormulaButton formulas={formulas} />
-                  ) : null
+                  isTrends && !isWeekdayHour && sentEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null
                 }
               />
-              {isFunnel && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
+              {isFunnel && (
+                <FunnelControls
+                  options={funnelOptions}
+                  onChange={setFunnelOptions}
+                  showStepTiming={!showFunnelTiming}
+                />
+              )}
               {isRetention && !addsUp && (
                 <RowsHint
                   more={
@@ -1203,6 +1251,8 @@ const Insights = () => {
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
+                timingPlot={showFunnelTiming ? timingPlot : undefined}
+                onTimingPlot={setTimingPlot}
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}

@@ -32,7 +32,7 @@ import { SERVER_BREAKDOWN_LIMIT } from '@/pages/routegen/dashboards/constants'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
-import { isChosen } from '@/pages/routegen/insights/event-rows'
+import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
@@ -108,12 +108,13 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // It has no list of the pages that visits began or ended on.
   if (spec.session) return spec.insightType === TRENDS && isSessionMeasure(spec.session.metric)
-  // These have a row for each event, and none for every event at once. A retention's can be filters alone.
+  if (takesAnyEvent(spec.insightType)) return spec.events.length > 0 && spec.events.every(({ event }) => event)
+  // A retention row can ask about filters alone.
   if (spec.insightType === RETENTION) {
     const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
     return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
   }
-  return [TRENDS, FUNNEL, HOW_OFTEN, WEEKDAY_HOUR].includes(spec.insightType) && eventKinds(spec).length > 0
+  return [FUNNEL, HOW_OFTEN].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.

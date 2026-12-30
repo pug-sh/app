@@ -9,6 +9,7 @@ import {
   PropertySource,
 } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { EventQueryRow } from './event-query-row'
 import type { ActiveFilter } from './filter-model'
@@ -36,7 +37,10 @@ const inGoa: ActiveFilter = {
 const EVENTS = [create(EventNameMetaSchema, { name: 'purchase', count: 3n })]
 
 // The rows as a page draws them, and a look at what they hold.
-const draw = async (entry: EventFilterEntry, props: { anyEvent?: boolean; dates?: ReactNode } = {}) => {
+const draw = async (
+  entry: EventFilterEntry,
+  props: { anyEvent?: boolean; allowAnyEvent?: boolean; dates?: ReactNode } = {},
+) => {
   const store = createStore()
   const filtersAtom = atom([entry])
   const Rows = () =>
@@ -90,6 +94,48 @@ describe('an entry without a kind', () => {
     await act(async () => void fireEvent.click(await screen.findByText('purchase')))
     expect(entries()).toMatchObject([{ kind: 'purchase', filters: [] }])
     expect(screen.queryByText('Any event')).toBeNull()
+  })
+})
+
+// As a trend draws its rows. `perKind` marks one that was saved with a line for each kind.
+describe('the event picked for a trend', () => {
+  const amount = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
+  const pick = async (now: string, next: RegExp) => {
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: now })))
+    await act(async () => void fireEvent.click(await screen.findByRole('option', { name: next })))
+  }
+
+  it.each([
+    ['its filter', { filters: [inGoa] }],
+    ['the property that it sums', amount],
+  ])('makes one line of Any event, which keeps %s', async (_, asked) => {
+    const entry = createEntry('', { ...asked, perKind: true })
+    const entries = await draw(entry, { anyEvent: true, allowAnyEvent: true })
+    await pick('Any event', /Any event/)
+    expect(entries()).toEqual([{ ...entry, perKind: undefined }])
+  })
+
+  it('changes nothing when the row has it already', async () => {
+    const entry = createEntry('purchase', { ...amount, filters: [inGoa] })
+    const entries = await draw(entry, { anyEvent: true, allowAnyEvent: true })
+    await pick('purchase', /purchase/)
+    expect(entries()).toEqual([entry])
+  })
+
+  it('takes the filters and the property of another one away', async () => {
+    const entry = createEntry('', { ...amount, filters: [inGoa], perKind: true })
+    const entries = await draw(entry, { anyEvent: true, allowAnyEvent: true })
+    await pick('Any event', /purchase/)
+    const bare = { filters: [], aggregationProperty: '', perKind: undefined }
+    expect(entries()).toEqual([{ ...entry, ...bare, kind: 'purchase' }])
+  })
+
+  it('goes with its row, Any event too', async () => {
+    const entries = await draw(createEntry('', { filters: [inGoa] }), { anyEvent: true, allowAnyEvent: true })
+    // The filter has one of its own before it.
+    const [, removesRow] = screen.getAllByRole('button', { name: '' })
+    await act(async () => void fireEvent.click(removesRow))
+    expect(entries()).toEqual([])
   })
 })
 

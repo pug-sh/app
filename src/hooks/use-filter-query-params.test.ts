@@ -103,7 +103,7 @@ describe('formulas in a link', () => {
     expect(many.parseWarning).toContain('formulas')
   })
 
-  it('moves its letters up past an event it drops, and keeps them past an event with no kind yet', () => {
+  it('moves letters up past a dropped row and keeps the letter of Any event in Trends', () => {
     const ef = [
       { kind: 'visit', filters: [] },
       { kind: '', filters: [] },
@@ -117,6 +117,12 @@ describe('formulas in a link', () => {
 
     search.set('fm', JSON.stringify([{ expression: 'B / A' }]))
     expect(readFilterQueryParams(`?${search}`).formulas.map(formula => formula.expression)).toEqual(['? / A'])
+
+    search.set('it', String(InsightType.TRENDS))
+    search.set('fm', JSON.stringify([{ expression: 'D / B' }]))
+    const trends = readFilterQueryParams(`?${search}`)
+    expect(trends.eventFilters.map(entry => entry.kind)).toEqual(['visit', '', 'purchase'])
+    expect(trends.formulas.map(formula => formula.expression)).toEqual(['C / B'])
   })
 
   it('hides no event without a formula', () => {
@@ -130,6 +136,16 @@ describe('formulas in a link', () => {
     })
     expect(new URLSearchParams(withFormula).get('ef')).toContain('"hidden":true')
   })
+})
+
+it('keeps a line for each kind of any event through its address, which has one line without that', () => {
+  const eventFilters = [createEntry('', { perKind: true }), createEntry('')]
+  const search = filterQuerySearch(new URL(window.location.origin), {
+    eventFilters,
+    propFilters: [],
+    insightType: InsightType.TRENDS,
+  })
+  expect(readFilterQueryParams(search).eventFilters.map(({ perKind }) => perKind)).toEqual([true, undefined])
 })
 
 describe('an event that retention adds up', () => {
@@ -172,7 +188,7 @@ describe('an event that retention adds up', () => {
   })
 
   // An assistant can save an event that is only a filter.
-  it('can be only a filter, whatever a retention measures, and in no other chart', () => {
+  it('keeps events selected by a filter alone in Retention and Trends', () => {
     const onlyPro = createEntry('', {
       filters: [
         {
@@ -196,7 +212,8 @@ describe('an event that retention adds up', () => {
     ]
     expect(read(InsightType.RETENTION)).toEqual({ rows: both, warns: false })
     expect(read(InsightType.RETENTION, PER_PERSON)).toEqual({ rows: both, warns: false })
-    expect(read(InsightType.TRENDS)).toEqual({ rows: [both[1]], warns: true })
+    expect(read(InsightType.TRENDS)).toEqual({ rows: both, warns: false })
+    expect(read(InsightType.FUNNEL)).toEqual({ rows: [both[1]], warns: true })
   })
 })
 

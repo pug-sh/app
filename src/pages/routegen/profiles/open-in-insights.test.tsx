@@ -196,10 +196,14 @@ it.each([
   expect(chart().spec.filterGroups).toMatchObject([{ filters: [same] }])
 })
 
-it("isn't there for a list about any event", async () => {
-  await open([param('ef', [{ kind: '', filters: [] }])])
+it('opens an Any event chart for a list about any event', async () => {
+  await open([DATES, param('ef', [{ kind: '', filters: [] }])])
   expect(list).toHaveBeenCalled()
-  expect(screen.queryByText('Open in Insights')).toBeNull()
+  const { spec, timeRange } = chart()
+  expect(spec.events).toMatchObject([
+    { event: { kind: '', filters: [] }, aggregation: UNIQUE_USERS, combineKinds: true },
+  ])
+  expect(timeRange).toEqual({ ...askedDates(), from: new Date(2026, 2, 4) })
 })
 
 it("keeps its room until the project's events are known, and stays while a refresh reads them again", async () => {

@@ -26,6 +26,7 @@ import {
   buildChartData,
   canShareInsight,
   collapseValues,
+  disambiguateLabels,
   emptyReadsAsZero,
   eventRowColors,
   lacksTotal,
@@ -359,6 +360,15 @@ describe('trendSeriesColor', () => {
     expect(trendSeriesColor(eventSeries(2, 'purchase'), 1, kinds)).toEqual(getIndexedColor(2))
     expect(trendSeriesColor(eventSeries(1, 'signup'), 2, kinds)).toEqual(getSeriesColor('signup', 2))
   })
+
+  // The first of them sent no series.
+  it('has a line of any event in the colour of its row', () => {
+    const rows = [{ kind: 'signup' }, { kind: '' }, { kind: '' }]
+    const kinds = rows.map(({ kind }) => kind)
+    const lines = [eventSeries(1, ''), eventSeries(2, '')].map((line, index) => trendSeriesColor(line, index, kinds))
+    expect(lines).toEqual([getIndexedColor(1), getIndexedColor(2)])
+    expect(eventRowColors(rows, rows, InsightType.TRENDS).slice(1)).toEqual(lines)
+  })
 })
 
 describe('eventRowColors', () => {
@@ -582,6 +592,34 @@ describe('breakdownLabel', () => {
   })
 })
 
+describe('disambiguateLabels', () => {
+  it('numbers the lines after the first of a name', () => {
+    expect(disambiguateLabels(['A', 'B', 'A', 'A'])).toEqual(['A', 'B', 'A (2)', 'A (3)'])
+  })
+
+  // An unset value reads "(not set)", which a project can send as a value of its own, and "(not set) (2)" too.
+  it.each([
+    [
+      ['A', 'A', 'A (2)'],
+      ['A', 'A (3)', 'A (2)'],
+    ],
+    [
+      ['A', 'A (2)', 'A'],
+      ['A', 'A (2)', 'A (3)'],
+    ],
+    [
+      ['A (2)', 'A', 'A'],
+      ['A (2)', 'A', 'A (3)'],
+    ],
+    [
+      ['A', 'A', 'A (2)', 'A (3)', 'A (2)'],
+      ['A', 'A (4)', 'A (2)', 'A (3)', 'A (2) (2)'],
+    ],
+  ])('leaves out a number that one of %j is called by', (labels, names) => {
+    expect(disambiguateLabels(labels)).toEqual(names)
+  })
+})
+
 describe('trendSeriesNames', () => {
   it('names the overflow behind an event prefix too', () => {
     expect(trendSeriesNames([series('page_view', { $os: 'Linux' }), series('signup', { $os: '$others' })])).toEqual([
@@ -607,6 +645,18 @@ describe('trendSeriesNames', () => {
         eventSeries(1, 'click', { $os: '$others' }),
       ]),
     ).toEqual(['click · Linux', 'click · (others)', 'click (2) · Linux', 'click (2) · (others)'])
+  })
+
+  it('calls a line of any event that, and numbers a second one', () => {
+    const names = (...rows: [kind: string, breakdown?: Record<string, string>][]) =>
+      trendSeriesNames(
+        rows.map(([kind, breakdown], index) => eventSeries(index, kind, breakdown)),
+        rows.map(([kind]) => kind),
+      )
+    expect(names([''])).toEqual(['Any event'])
+    expect(names(['signup'], [''], [''])).toEqual(['signup', 'Any event', 'Any event (2)'])
+    expect(names(['', { $os: 'Linux' }])).toEqual(['Linux'])
+    expect(names(['signup', { $os: 'Linux' }], ['', { $os: 'Linux' }])).toEqual(['signup · Linux', 'Any event · Linux'])
   })
 
   it("names an all-events row's series by their kinds", () => {

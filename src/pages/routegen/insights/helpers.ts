@@ -22,6 +22,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightName } from './constants'
+import { takesAnyEvent } from './event-rows'
 import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
 import type { TopKState } from './top-k'
 
@@ -108,9 +109,12 @@ export const seriesTotal = (series: TrendSeries, aggregation: AggregationType) =
 type EventAggregation = { kind: string; aggregation?: AggregationType }
 
 // The index in spec.events of the event a series counts, or -1 for none. A backend older than event_index sends
-// none, and merges two events of one kind into one series, so its series go to the first event of their kind.
-export const seriesEventIndex = (series: TrendSeries, kinds: readonly string[]) =>
-  isFieldSet(series, TrendSeriesSchema.field.eventIndex) ? series.eventIndex : kinds.indexOf(series.eventKind)
+// none, so its series go to the first event of their kind or the first Any event row.
+export const seriesEventIndex = (series: TrendSeries, kinds: readonly string[]) => {
+  if (isFieldSet(series, TrendSeriesSchema.field.eventIndex)) return series.eventIndex
+  const named = kinds.indexOf(series.eventKind)
+  return named >= 0 ? named : kinds.indexOf('')
+}
 
 // In the spec's event order, so each event's series sit together and the second of one kind reads "click (2)".
 export const sortTrendSeries = (series: readonly TrendSeries[], kinds: readonly string[]) => {
@@ -143,7 +147,7 @@ const seriesAggregationResolver = (
 
   // A lone row owns every series in the response, whatever a breakdown split them into, and
   // whatever kind they came back under, which matters because `kind: ''` means "all events" and
-  // those series are named for the real kinds, matching no row by name.
+  // those series can be named for the real kinds, matching no row by name.
   if (events.length === 1) {
     const only = events[0].aggregation ?? AggregationType.TOTAL
     return () => only
@@ -286,19 +290,19 @@ export const breakdownLabel = (breakdown: Record<string, string>, fallback: stri
 // headers, the summary grid. One source, so they can't disagree about what a series is called.
 //
 // The "event · value" prefix only earns its place when the chart holds more than one event, or an
-// all-events row's several kinds. With a single event (every Overview tile, and most insights) the
+// all-events row has a series for each kind. With a single event (every Overview tile, and most insights) the
 // chart already says which event it is, and the prefix only repeats it on every row: "click · Linux",
 // "click · macOS", "click · Android". A second event of one kind reads "click (2)", counted in `kinds`, the spec's
 // event kinds, so it keeps its number when the first sends no series.
 export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: readonly string[] = []) => {
-  const kindNames = disambiguateLabels([...kinds])
+  const kindNames = disambiguateLabels(kinds.map(kind => kind || t`Any event`))
   const eventKey = (series: TrendSeries) => `${series.eventIndex}:${series.eventKind}`
   const events = new Map<string, string>()
   trendSeries.forEach((series, index) => {
     const key = eventKey(series)
     if (events.has(key)) return
     const at = seriesEventIndex(series, kinds)
-    const named = series.eventKind !== '' && kinds[at] === series.eventKind
+    const named = kinds[at] === series.eventKind
     events.set(key, named ? kindNames[at] : series.eventKind || seriesName(index + 1))
   })
   const labels = disambiguateLabels([...events.values()])
@@ -308,22 +312,22 @@ export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: rea
     const event = eventLabel.get(eventKey(series)) ?? ''
     if (!hasBreakdown(series.breakdown)) return event
     const value = breakdownLabel(series.breakdown, '')
-    if (showEvent && series.eventKind) return `${event} · ${value}`
+    if (showEvent) return `${event} · ${value}`
     return value
   })
 }
 
-// Events that share a kind can't be told apart by it, so like breakdown values they are coloured by position: their
-// index among the events sent.
-const sharesKind = (kinds: readonly string[], kind: string) =>
-  kind !== '' && kinds.filter(other => other === kind).length > 1
+// Events that share a kind can't be told apart by it, and any event has none, so like breakdown values they are coloured
+// by position: their index among the events sent.
+const goesByPlace = (kinds: readonly string[], kind: string) =>
+  kinds.filter(other => other === kind).length > (kind ? 1 : 0)
 
 // Splits are coloured by index (see getIndexedColor), except the $others overflow; an unsplit series
-// keeps its event's colour unless another event shares its kind. `kinds`: the spec's event kinds, in order.
+// keeps its event's colour unless it has none of its own. `kinds`: the spec's event kinds, in order.
 export const trendSeriesColor = (series: TrendSeries, index: number, kinds: readonly string[] = []): SeriesColor => {
   if (isOthersBreakdown(series.breakdown)) return OTHERS_SERIES_COLOR
   if (hasBreakdown(series.breakdown)) return getIndexedColor(index)
-  if (sharesKind(kinds, series.eventKind)) return getIndexedColor(seriesEventIndex(series, kinds))
+  if (goesByPlace(kinds, series.eventKind)) return getIndexedColor(seriesEventIndex(series, kinds))
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- picks its colour, the same in every language
   return getSeriesColor(series.eventKind || `Series ${index + 1}`, index)
 }
@@ -338,7 +342,7 @@ export const eventRowColors = (
   const kinds = sent.map(entry => entry.kind)
   return entries.map((entry, index) => {
     const at = sent.indexOf(entry)
-    if (insightType === InsightType.TRENDS && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    if (insightType === InsightType.TRENDS && at !== -1 && goesByPlace(kinds, entry.kind)) return getIndexedColor(at)
     // oxlint-disable-next-line pug/no-bare-text -- picks its colour, the same in every language
     const unnamed = insightType === InsightType.SESSION_STATS ? ANY_SESSION_KIND : `step ${index + 1}`
     return getSeriesColor(entry.kind || unnamed, index)
@@ -367,7 +371,10 @@ export const shareCardTitle = ({
     const { property } = topK
     return property ? t`Top ${property}` : typeLabel
   }
-  const events = [...new Set(eventKinds.filter(Boolean))]
+  const events = [...new Set(eventKinds)].flatMap(kind => {
+    if (kind) return [kind]
+    return takesAnyEvent(insightType) ? [t`Any event`] : []
+  })
   if (events.length === 0) return typeLabel
   return `${typeLabel} · ${events.join(nameComma())}`
 }
@@ -414,10 +421,13 @@ export const canShareInsight = ({
   return drawnCount > 0 && resultCase === RESULT_CASE_BY_TYPE[insightType]
 }
 
+// Numbers the lines that share a name, "click" and "click (2)", past any number that another line is really called by.
 export const disambiguateLabels = (labels: string[]) => {
+  const names = new Set(labels)
   const seen = new Map<string, number>()
   return labels.map(label => {
-    const count = (seen.get(label) ?? 0) + 1
+    let count = (seen.get(label) ?? 0) + 1
+    while (count > 1 && names.has(`${label} (${count})`)) count++
     seen.set(label, count)
     return count > 1 ? `${label} (${count})` : label
   })

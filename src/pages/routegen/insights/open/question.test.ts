@@ -173,6 +173,8 @@ describe('openLink', () => {
       { insightType: RETENTION, retentionJoin: RetentionJoin.FIRST_IN_RANGE, events: [signup] },
     ],
     ['bots too', { insightType: TRENDS, events: [signup], includeBots: true }],
+    ['every kind of event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
+    ['one event beside all of them', { insightType: TRENDS, events: [signup, { event: { kind: '' } }] }],
   ])('opens a question however it is written: %s', (_name, spec) => {
     expect(openLink(questionLink(asking(spec)))).toEqual({ search: expect.any(String) })
   })
@@ -276,14 +278,6 @@ describe('openLink', () => {
     ['the dates of another zone', { insightType: TRENDS, events: [signup] }, { timezone: 'Asia/Tokyo' }],
   ])('opens nothing where Insights would draw other numbers: %s', (_name, spec, more) => {
     expect(openLink(questionLink(asking(spec, more)))).toEqual({ refusal: 'not_drawn' })
-  })
-
-  // Insights has no row for them yet.
-  it.each<[string, SpecInit]>([
-    ['every kind of event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
-    ['one event beside all of them', { insightType: TRENDS, events: [signup, { event: { kind: '' } }] }],
-  ])('opens nothing for %s', (_name, spec) => {
-    expect(openLink(questionLink(asking(spec)))).toEqual({ refusal: 'not_drawn' })
   })
 })
 

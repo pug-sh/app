@@ -59,6 +59,7 @@ import {
   Video,
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { breakable } from '@/components/breakable'
 import { Badge } from '@/components/ui/badge'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
@@ -227,24 +228,10 @@ const Page = ({ children }: { children?: ReactNode }) => (
 
 // ── Pages and screens ───────────────────────────────────────────────────────
 
-// An address is one long word to the line breaker, which then cuts it anywhere it runs out of room. Offering a break
-// after each slash and separator wraps it between its parts instead; a part longer than the line still breaks inside.
-// A name written in code (`spotlight_hero_source_settings`, an Android package) breaks after its underscores and dots.
+// An address breaks after each slash and separator, and a name written in code (`spotlight_hero_source_settings`, an
+// Android package) after its underscores and dots.
 const ADDRESS_BREAKS = /(?<=[/?&])/
 const CODE_BREAKS = /(?<=[_.])/
-const breakable = (text: string, after = ADDRESS_BREAKS) => {
-  let offset = 0
-  return text.split(after).map(part => {
-    const at = offset
-    offset += part.length
-    return (
-      <Fragment key={at}>
-        {at > 0 && <wbr />}
-        {part}
-      </Fragment>
-    )
-  })
-}
 
 // A page's address as a browser's bar shows it: its host in body ink between the quieter scheme and path.
 const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
@@ -254,7 +241,7 @@ const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
       <span className="line-clamp-2 [overflow-wrap:anywhere]">
         {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
         {hero.host && <span className="text-foreground">{hero.host}</span>}
-        {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
+        {hero.path && <span className="text-muted-foreground">{breakable(hero.path, ADDRESS_BREAKS)}</span>}
       </span>
     </div>
   )
