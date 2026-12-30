@@ -1,12 +1,15 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   GetRecordingResponseSchema,
   ListRecordingChunksResponseSchema,
+  type ListRecordingsRequest,
   ListRecordingsResponseSchema,
+  type RecordingSummary,
+  RecordingSummarySchema,
 } from '@/api/genproto/dashboard/recordings/v1/recordings_pb'
 import {
   ActivityEventSchema,
@@ -16,7 +19,9 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { ListResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { jwtAtom } from '@/auth/jwt.atoms'
 import { COMPOSING } from '@/test/composing'
+import { jwtFor } from '@/test/jwt'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -26,6 +31,7 @@ const rpc = vi.hoisted(() => ({
   listRecordingChunks: vi.fn(),
   getEventExplorer: vi.fn(),
   get: vi.fn(),
+  getByExternalId: vi.fn(),
   list: vi.fn(),
 }))
 const { players, loadEvents, route } = vi.hoisted(() => ({
@@ -84,6 +90,8 @@ class FakeReplayer {
 vi.mock('@rrweb/replay', () => ({ Replayer: FakeReplayer }))
 
 const ReplayPage = (await import('./index.page')).default
+const { listAtom } = await import('../visit.atoms')
+const { watchedAtom } = await import('../watched.atoms')
 
 const sessionId = 'aaaaaaaa-0000-4000-8000-000000000001'
 const events = [{ type: 4 }, { type: 2 }]
@@ -95,8 +103,9 @@ const stream = (streamId: string, from: number, to: number) => ({
   endTime: timestampFromMs(start + to * 1000),
 })
 
+let store: ReturnType<typeof createStore>
 const page = () => (
-  <Provider>
+  <Provider store={store}>
     <ReplayPage />
   </Provider>
 )
@@ -131,9 +140,18 @@ const hasGoals = (...goals: [displayName: string, kind: string][]) =>
     }),
   )
 const rows = () => screen.queryAllByRole('listitem').map(row => row.textContent)
+const other = { sessionId: 'bbbbbbbb-0000-4000-8000-000000000002', distinctId: 'someone-else' }
+const has = (...recordings: Pick<RecordingSummary, 'sessionId' | 'distinctId'>[]) =>
+  rpc.listRecordings.mockImplementation(async ({ filter }: ListRecordingsRequest) => {
+    const { distinctId } = filter ?? {}
+    const found = recordings.filter(replay => !distinctId || replay.distinctId === distinctId)
+    return create(ListRecordingsResponseSchema, { recordings: found })
+  })
 
 beforeEach(() => {
   route.sessionId = sessionId
+  window.history.replaceState(null, '', `/p/p1/replays/${sessionId}`)
+  store = createStore()
   FakeReplayer.breaks = false
   players.length = 0
   rpc.getRecording.mockReset()
@@ -141,16 +159,11 @@ beforeEach(() => {
   rpc.getEventExplorer.mockReset()
   did()
   rpc.get.mockReset().mockResolvedValue(create(GetResponseSchema, {}))
+  rpc.getByExternalId.mockReset().mockResolvedValue({})
   rpc.list.mockReset()
   hasGoals()
-  rpc.listRecordings.mockReset().mockResolvedValue(
-    create(ListRecordingsResponseSchema, {
-      recordings: [
-        { sessionId: 'other', distinctId: 'someone-else' },
-        { sessionId, distinctId: 'ana@example.com' },
-      ],
-    }),
-  )
+  rpc.listRecordings.mockReset()
+  has(other, { sessionId, distinctId: 'ana@example.com' })
   loadEvents.mockReset().mockImplementation(async fetchPage => {
     await fetchPage('next')
     return events
@@ -208,7 +221,7 @@ describe('a replay', () => {
     const link = await screen.findByText('ana@example.com')
     expect(link.getAttribute('href')).toMatch(/\/profiles\/ana%40example\.com$/)
     const timeRange = { from: timestampFromMs(start), to: timestampFromMs(start + 1) }
-    expect(rpc.listRecordings.mock.lastCall![0].filter).toEqual({ timeRange, includeBots: true })
+    expect(rpc.listRecordings.mock.calls[0][0].filter).toEqual({ timeRange, includeBots: true })
     for (const { pathname, origin } of document.links) expect(`${origin}${pathname}`).toContain(location.origin)
   })
 
@@ -401,6 +414,7 @@ describe('a replay', () => {
 
   it('has all its text marked', async () => {
     speakTestLanguage()
+    has({ sessionId, distinctId: 'ana@example.com' }, { ...other, distinctId: 'ana@example.com' })
     hasGoals(['Order', 'signup'])
     const made = { $browser: 'Chrome', $os: 'macOS', $country: 'IN' }
     const purchases = Array.from({ length: 200 }, (_, i) => ['purchase', 6000 + i] as [string, number])
@@ -414,6 +428,137 @@ describe('a replay', () => {
     expect(await screen.findByText(`+162 ${wide('more')}`)).toBeTruthy()
     fireEvent.click(screen.getAllByText('page_view')[0])
     expect(unmarkedTexts()).toEqual([])
+  })
+})
+
+describe('the moment it opens at', () => {
+  const openAt = (search: string) => {
+    window.history.replaceState(null, '', `/p/p1/replays/${sessionId}${search}`)
+    return open(stream('a', 0, 10), stream('b', 20, 30))
+  }
+
+  it.each([
+    ['a second before the one asked for', '?t=6', 'a', 5000],
+    ['in the page load that was open then', '?t=25', 'b', 4000],
+    ['at the start of the next where none was', '?t=15', 'b', 0],
+    ['at the start of the visit when it is past its end', '?t=99', 'a', 0],
+    ['at the start of the visit when it is none', '?t=soon', 'a', 0],
+  ])('is %s', async (_, search, streamId, at) => {
+    await openAt(search)
+    expect((await played()).play).toHaveBeenLastCalledWith(at)
+    expect(rpc.listRecordingChunks.mock.lastCall![0].streamId).toBe(streamId)
+  })
+
+  it('is asked for once, and not of the page loads after', async () => {
+    await openAt('?t=6')
+    const first = await played()
+    await act(async () => first.handlers.finish())
+    expect((await played(2)).play).toHaveBeenLastCalledWith(0)
+  })
+
+  it('is what a copied link leads to, from the start of the visit', async () => {
+    const writeText = vi.fn()
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+    await openAt('?t=3')
+    await played()
+    press(/^\/b/)
+    const player = await played(2)
+    player.clock = 5400
+    await waitFor(() => expect(slider().value).toBe('5400'))
+    await act(async () => press('Copy link to this moment'))
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/p/p1/replays/${sessionId}?t=25`)
+  })
+})
+
+describe('the list it was opened from', () => {
+  const summary = (sessionId: string, distinctId: string) =>
+    create(RecordingSummarySchema, {
+      sessionId,
+      distinctId,
+      pageCount: 4,
+      startTime: timestampFromMs(start),
+      endTime: timestampFromMs(start + 10_000),
+    })
+  const [before, after] = ['cccccccc-0000-4000-8000-000000000003', other.sessionId]
+  const skip = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name: `${name} replay` })
+  const list = (...ids: string[]) =>
+    store.set(listAtom, { projectId: 'p1', replays: ids.map(id => summary(id, `of-${id.slice(0, 1)}`)) })
+
+  it('has already said whose it is', async () => {
+    list(before, sessionId, after)
+    rpc.getRecording.mockReturnValue(new Promise(() => {}))
+    await act(async () => void render(page()))
+    expect(await screen.findByRole('link', { name: 'of-a' })).toBeTruthy()
+    expect(screen.getByText('10s')).toBeTruthy()
+    for (const [{ filter }] of rpc.listRecordings.mock.calls) expect(filter.timeRange).toBeUndefined()
+  })
+
+  it('has one before it and one after, which take its place in the history', async () => {
+    list(before, sessionId, after)
+    await open(stream('a', 0, 10))
+    await played()
+    const length = window.history.length
+    fireEvent.click(skip('Next')!)
+    expect(window.location.pathname).toBe(`/p/p1/replays/${after}`)
+    fireEvent.keyDown(document.body, { key: 'P', shiftKey: true })
+    expect(window.location.pathname).toBe(`/p/p1/replays/${before}`)
+    fireEvent.keyDown(document.body, { key: 'n' })
+    expect(window.location.pathname).toBe(`/p/p1/replays/${before}`)
+    expect(window.history.length).toBe(length)
+  })
+
+  it('ends at its first and its last', async () => {
+    list(sessionId)
+    await open(stream('a', 0, 10))
+    await played()
+    expect([skip('Previous')!.disabled, skip('Next')!.disabled]).toEqual([true, true])
+    fireEvent.keyDown(document.body, { key: 'N', shiftKey: true })
+    expect(window.location.pathname).toBe(`/p/p1/replays/${sessionId}`)
+  })
+
+  it.each([
+    ['it is not in it', () => list(before, after)],
+    ["it is another project's", () => store.set(listAtom, { projectId: 'p2', replays: [summary(sessionId, 'x')] })],
+  ])('goes unmentioned when %s', async (_, set) => {
+    set()
+    await open(stream('a', 0, 10))
+    await played()
+    expect(await screen.findByRole('link', { name: 'ana@example.com' })).toBeTruthy()
+    expect([skip('Previous'), skip('Next')]).toEqual([null, null])
+  })
+})
+
+describe('what is kept of watching it', () => {
+  it('is the furthest second, from the start of the visit', async () => {
+    store.set(jwtAtom, jwtFor('c1'))
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    const first = await played()
+    first.clock = 3200
+    await waitFor(() => expect(store.get(watchedAtom)).toEqual({ [sessionId]: 4 }))
+    await act(async () => first.handlers.finish())
+    const second = await played(2)
+    second.clock = 5000
+    await waitFor(() => expect(store.get(watchedAtom)).toEqual({ [sessionId]: 25 }))
+    press(/^\/a/)
+    await played(3)
+    expect(store.get(watchedAtom)).toEqual({ [sessionId]: 25 })
+  })
+})
+
+describe("the visitor's other replays", () => {
+  it('stand under it, with all of them a click away', async () => {
+    has({ sessionId, distinctId: 'ana@example.com' }, { ...other, distinctId: 'ana@example.com' })
+    await open(stream('a', 0, 10))
+    const heading = await screen.findByText('More replays of this visitor')
+    const links = [...heading.closest('section')!.querySelectorAll('a')].map(link => link.getAttribute('href'))
+    expect(links).toEqual(['/p/p1/replays?user=ana%40example.com', `/p/p1/replays/${other.sessionId}`])
+  })
+
+  it('go unmentioned when there are none', async () => {
+    await open(stream('a', 0, 10))
+    await played()
+    await waitFor(() => expect(rpc.listRecordings.mock.lastCall![0].filter.distinctId).toBe('ana@example.com'))
+    expect(screen.queryByText('More replays of this visitor')).toBeNull()
   })
 })
 
@@ -664,6 +809,27 @@ describe('the goals it reached', () => {
     await waitFor(() => expect(rpc.getEventExplorer).toHaveBeenCalledTimes(2))
     expect(await screen.findByRole('button', { name: 'purchase, 0:06' })).toBeTruthy()
     expect(screen.queryByText(/Order/)).toBeNull()
+  })
+})
+
+describe('its seek bar', () => {
+  it('says when and on which page the pointer is', async () => {
+    did(
+      ['page_view', 0, { $url: 'https://shop.example/a' }],
+      ['page_view', 6000, { $url: 'https://shop.example/cart' }],
+    )
+    await open(stream('a', 0, 10))
+    await played()
+    await screen.findByRole('button', { name: 'page_view, 0:06' })
+    // With room for half a thumb at either end.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 112, 16))
+    fireEvent.mouseEnter(slider())
+    fireEvent.mouseMove(slider())
+    fireEvent.pointerMove(slider(), { clientX: 26 })
+    const tip = (await screen.findByText('0:02')).parentElement!
+    expect(tip.textContent).toBe('0:02/a')
+    fireEvent.pointerMove(slider(), { clientX: 86 })
+    expect(tip.textContent).toBe('0:08/cart')
   })
 })
 

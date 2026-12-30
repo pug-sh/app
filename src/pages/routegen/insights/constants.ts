@@ -231,7 +231,7 @@ export const eventCapNotice = (insightType: InsightType) => {
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table' | 'weekday-hour'
+export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'table' | 'weekday-hour'
 
 export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
   { label: t`Line`, value: 'line' },
@@ -239,13 +239,17 @@ export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode
   { label: t`Bar (grouped)`, value: 'bar-grouped' },
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
+  { label: t`Treemap`, value: 'treemap' },
   { label: t`Table`, value: 'table' },
   // The server has no such answer for sessions.
   ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
 ]
 
+export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap'
+
 // Whether a view draws its trends over time, as the only charts with notes do.
-export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table' && mode !== 'weekday-hour'
+export const viewDrawsNotes = (mode: ViewMode) =>
+  !viewShowsRangeValues(mode) && mode !== 'table' && mode !== 'weekday-hour'
 
 export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []

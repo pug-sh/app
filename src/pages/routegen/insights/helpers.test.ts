@@ -26,6 +26,7 @@ import {
   buildChartData,
   canShareInsight,
   collapseValues,
+  disambiguateLabels,
   emptyReadsAsZero,
   eventRowColors,
   lacksTotal,
@@ -579,6 +580,34 @@ describe('breakdownLabel', () => {
   it('names the overflow once, however many properties the split had', () => {
     expect(breakdownLabel({ $os: '$others' }, 'Series 1')).toBe('(others)')
     expect(breakdownLabel({ $os: '$others', $country: '$others' }, 'Series 1')).toBe('(others)')
+  })
+})
+
+describe('disambiguateLabels', () => {
+  it('numbers the lines after the first of a name', () => {
+    expect(disambiguateLabels(['A', 'B', 'A', 'A'])).toEqual(['A', 'B', 'A (2)', 'A (3)'])
+  })
+
+  // An unset value reads "(not set)", which a project can send as a value of its own, and "(not set) (2)" too.
+  it.each([
+    [
+      ['A', 'A', 'A (2)'],
+      ['A', 'A (3)', 'A (2)'],
+    ],
+    [
+      ['A', 'A (2)', 'A'],
+      ['A', 'A (2)', 'A (3)'],
+    ],
+    [
+      ['A (2)', 'A', 'A'],
+      ['A (2)', 'A', 'A (3)'],
+    ],
+    [
+      ['A', 'A', 'A (2)', 'A (3)', 'A (2)'],
+      ['A', 'A (4)', 'A (2)', 'A (3)', 'A (2) (2)'],
+    ],
+  ])('leaves out a number that one of %j is called by', (labels, names) => {
+    expect(disambiguateLabels(labels)).toEqual(names)
   })
 })
 

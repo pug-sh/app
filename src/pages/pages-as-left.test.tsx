@@ -25,6 +25,7 @@ import { chartEntry } from '@/lib/page-entry'
 import { browserTimezone } from '@/lib/timezone'
 import { jwtFor } from '@/test/jwt'
 import { holdsReloadBack } from '@/test/lost-on-reload'
+import { timed } from '@/test/step-timing'
 import Router from './router'
 
 const { query, getFilterSchema, getEventExplorer, getActivityFeed, list } = vi.hoisted(() => ({
@@ -250,6 +251,24 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     // Pressed on the page itself, the entry starts it afresh.
     await go('Insights')
     expect(page().queryByRole('region', { name: 'Notes timeline' })).toBeNull()
+  })
+
+  it('Insights, with how long the steps of a funnel take', async () => {
+    const steps = [
+      { eventKind: 'page_view', total: 5 },
+      { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
+    ]
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value: { series: [{ steps }] } } }))
+    const events = steps.map(({ eventKind: kind }) => ({ kind, filters: [] }))
+    await open(`/p/p1/insights?it=${InsightType.FUNNEL}&${param('ef', events)}`)
+    await pick('view', 'Time to convert')
+    await waitFor(() => chip('plot'))
+    await pick('plot', 'Box plot')
+    await goAway()
+    await go('Insights')
+    expect(says('view')).toBe('Time to convert')
+    await waitFor(() => expect(says('plot')).toBe('Box plot'))
+    expect((await asked(query)).spec.includeStepTiming).toBe(true)
   })
 
   // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.

@@ -30,26 +30,13 @@ import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
-import { capitalized, formatLocal } from '@/lib/intl'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { useRouteParams } from '@/lib/route-params'
 import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
-import { formatClock, formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
+import { formatClock, formatDateTime, formatDay, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../../events/filter-schema.atoms'
-
-// Helpers
-
-const formatDateHeader = (d: Date) => {
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const yesterday = new Date(today.getTime() - 86_400_000)
-  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  if (target.getTime() === today.getTime()) return t`Today`
-  if (target.getTime() === yesterday.getTime()) return t`Yesterday`
-  return capitalized(formatLocal(d, { weekday: 'long', month: 'long', day: 'numeric' }))
-}
 
 // Session Lanes
 
@@ -383,7 +370,7 @@ const UserActivity = () => {
     let currentLabel = ''
     for (const event of events ?? []) {
       const d = tsToDate(event.occurTime)
-      const label = d ? formatDateHeader(d) : t`Unknown`
+      const label = d ? formatDay(d) : t`Unknown`
       if (label !== currentLabel) {
         currentLabel = label
         groups.push({ label, events: [] })

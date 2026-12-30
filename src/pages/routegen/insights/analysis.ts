@@ -33,6 +33,7 @@ export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; trendLine?: 
   'bar-stacked': { percentStack: true, goals: true },
   table: {},
   pie: {},
+  treemap: {},
   'weekday-hour': {},
 }
 

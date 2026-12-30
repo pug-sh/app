@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
+
 export type CardRow = { label: string; value: string }
 
 // What a hover card says of one bar or square, where a dot for each row would only repeat the chart's one colour.
-export const CardRows = ({ title, rows, note }: { title: string; rows: CardRow[]; note?: string }) => (
+export const CardRows = ({ title, rows, note }: { title: ReactNode; rows: CardRow[]; note?: string }) => (
   <div className="space-y-1 px-3 py-2.5 text-xs">
     <p className="pb-0.5 font-medium text-foreground">{title}</p>
     {rows.map(({ label, value }) => (

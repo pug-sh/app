@@ -17,7 +17,7 @@ const PLATE_QUERY = `<style>
 
 // Imported only by lazy routes, so they load with those routes rather than in vendor-misc on first paint.
 const ROUTE_ONLY_PACKAGES =
-  /\/node_modules\/(react-grid-layout|react-draggable|react-resizable|react-hook-form|@hookform\/resolvers|oidc-client-ts|sugar-high|@rrweb\/replay)\//
+  /\/node_modules\/(react-grid-layout|react-draggable|react-resizable|react-hook-form|@hookform\/resolvers|oidc-client-ts|sugar-high|@number-flow\/react|number-flow|@rrweb\/replay)\//
 
 const faviconFromLogo = (): Plugin => {
   const render = () => {
@@ -43,9 +43,27 @@ const faviconFromLogo = (): Plugin => {
   }
 }
 
+// For a name that doesn't fit its cell of a treemap, where upstream leaves the cell blank: the longest start of it that
+// does, of four letters or more. On one line, since a patch moves none.
+const CUT_NAME = `export function fitLabel(polygon, options) {
+  const whole = fitWhole(polygon, options);
+  if (whole) return whole;
+  const letters = [...options.name];
+  let longest = null;
+  for (let low = 4, high = letters.length - 1; low <= high; ) {
+    const middle = Math.ceil((low + high) / 2);
+    const name = letters.slice(0, middle).join("").trimEnd() + "…";
+    const cut = fitWhole(polygon, { ...options, name });
+    if (cut) longest = cut;
+    if (cut) low = middle + 1;
+    else high = middle - 1;
+  }
+  return longest;
+}`.replaceAll('\n', ' ')
+
 // bklit pads the y-domain a tenth past the peak, then rounds it at d3's default ten ticks while labelling five, so plots
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
-const Y_DOMAIN_PATCHES: Record<string, [from: string, to: string][]> = {
+const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
   'y-domain-utils.ts': [
     ['scaleLinear().domain(domain).nice().range([0, 1])', 'scaleLinear().domain(domain).nice(6).range([0, 1])'],
     ['const top = maxValue <= 0 ? 100 : maxValue * 1.1;', 'const top = maxValue <= 0 ? 100 : maxValue;'],
@@ -54,14 +72,56 @@ const Y_DOMAIN_PATCHES: Record<string, [from: string, to: string][]> = {
   ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
+  // Treemap's accessible table takes a formatter. Use it for the drawn cells as well, and name a cell by formatRow,
+  // since upstream says "33% of Series" in every language, and of values that don't add up.
+  'treemap/treemap-chart.tsx': [
+    [
+      'const format = useFormat(formatOptions, prefix, suffix);',
+      'const defaultFormat = useFormat(formatOptions, prefix, suffix); const format = (typeof accessibility === "object" && accessibility.formatValue) || defaultFormat;',
+    ],
+    [
+      'function markCells(svg: SVGSVGElement | null, scene: Scene) {',
+      'function markCells(svg: SVGSVGElement | null, scene: Scene, speak?: (cell: unknown) => string) {',
+    ],
+    [
+      'markCells(svgRef.current, scene);',
+      'markCells(svgRef.current, scene, typeof accessibility === "object" ? accessibility.formatRow : undefined);',
+    ],
+    ['`${node.name}, ${format(node.value)}, ${share}% of ${parent.name}`', 'speak?.(node) ?? node.name'],
+    ['aria-label={`Treemap of ${root.name}`}', ''],
+  ],
+  // Of two series called A, the second has the id "A (2)", which stays when that becomes its name.
+  'treemap/treemap-hierarchy.ts': [['node.id === other.id &&', 'node.id === other.id && node.name === other.name &&']],
+  // A name breaks after /, - and _ as well as at a space.
+  'treemap/treemap-label-fit.ts': [
+    ['name.split(" ")', 'name.split(/(?<=[^ /_-][ /_-]+)/)'],
+    ['words.slice(0, i).join(" ")', 'words.slice(0, i).join("").trim()'],
+    ['words.slice(i).join(" ")', 'words.slice(i).join("").trim()'],
+    ['export function fitLabel(', 'function fitWhole('],
+    ['/** Whether every corner', `${CUT_NAME} /** Whether every corner`],
+  ],
+  // The app has two weights.
+  'treemap/treemap-engine.ts': [
+    ['export const NAME_WEIGHT = 560;', 'export const NAME_WEIGHT = 500;'],
+    ['export const VALUE_WEIGHT = 450;', 'export const VALUE_WEIGHT = 400;'],
+  ],
+  // The table under it for screen readers, of one level: "Part of" and "Share of parent" have no words of ours.
+  'hierarchy-description.ts': [
+    ['{ key: "parent", label: "Part of" },', ''],
+    ['{ key: "share", label: "Share of parent" },', ''],
+    ['node.parent,', ''],
+    ['percent(node.value, node.parentValue),', ''],
+  ],
 }
-const alignYDomainToAxisTicks = (): Plugin => ({
-  name: 'align-y-domain-to-axis-ticks',
+const patchVendoredCharts = (): Plugin => ({
+  name: 'patch-vendored-charts',
   enforce: 'pre',
   transform(code, id) {
-    const [, file] = id.split('?')[0].split('/components/charts/')
-    const patches = Y_DOMAIN_PATCHES[file]
-    if (!patches) return
+    const [path, query] = id.split('?')
+    const [, file] = path.split('/components/charts/')
+    const patches = CHART_PATCHES[file]
+    // Vite has already serialized the source for raw imports.
+    if (!patches || new URLSearchParams(query).has('raw')) return
     const patched = patches.reduce((source, [from, to]) => {
       if (!source.includes(from)) throw new Error(`${file} changed upstream; re-check: ${from}`)
       return source.replace(from, to)
@@ -167,7 +227,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     faviconFromLogo(),
-    alignYDomainToAxisTicks(),
+    patchVendoredCharts(),
     preconnects(),
     // Uploads hidden source maps and keeps them out of dist. Off without a token, so CI and local builds don't change.
     sentryVitePlugin({

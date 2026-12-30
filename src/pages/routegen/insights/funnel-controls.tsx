@@ -66,9 +66,11 @@ const CustomWindow = ({ onPick }: { onPick: (window: Duration) => void }) => {
 export const FunnelControls = ({
   options,
   onChange,
+  showStepTiming = true,
 }: {
   options: FunnelOptions
   onChange: (options: FunnelOptions) => void
+  showStepTiming?: boolean
 }) => {
   const value = Number(options.conversionWindow?.seconds ?? 0n)
   const label = (seconds: number) => {
@@ -94,15 +96,17 @@ export const FunnelControls = ({
           />
         )}
       />
-      <OptionChip
-        label={t`Step timing`}
-        options={[
-          { label: t`Off`, value: 'off' },
-          { label: t`On`, value: 'on' },
-        ]}
-        value={options.includeStepTiming ? 'on' : 'off'}
-        onChange={value => onChange({ ...options, includeStepTiming: value === 'on' })}
-      />
+      {showStepTiming && (
+        <OptionChip
+          label={t`Step timing`}
+          options={[
+            { label: t`Off`, value: 'off' },
+            { label: t`On`, value: 'on' },
+          ]}
+          value={options.includeStepTiming ? 'on' : 'off'}
+          onChange={value => onChange({ ...options, includeStepTiming: value === 'on' })}
+        />
+      )}
     </div>
   )
 }

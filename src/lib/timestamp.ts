@@ -1,7 +1,7 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
-import { dateFormat, formatLocal } from './intl'
+import { capitalized, dateFormat, formatLocal } from './intl'
 
 export const tsToDate = (ts: Timestamp | undefined) => {
   if (!ts) return null
@@ -39,6 +39,16 @@ export const formatDateTime = (d: Date) => {
   const day = formatLocal(d, { month: 'short', day: 'numeric' })
   const time = formatLocal(d, { hour: '2-digit', minute: '2-digit', hour12: false })
   return t`${day}, ${time}`
+}
+
+// The heading over what happened on one day. The short one is for a column.
+export const formatDay = (d: Date, length: 'long' | 'short' = 'long') => {
+  const now = new Date()
+  const wasAgo = (days: number) =>
+    d.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).toDateString()
+  if (wasAgo(0)) return t`Today`
+  if (wasAgo(1)) return t`Yesterday`
+  return capitalized(formatLocal(d, { weekday: length, month: length, day: 'numeric' }))
 }
 
 export const toProtoTimeRange = (range: { from: Date; to: Date } | undefined) =>
