@@ -3300,6 +3300,7 @@ msgstr "剪贴板不可用"
 
 #: src/pages/routegen/dashboards/template-picker.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/insights/explain/explain-panel.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Close"
@@ -6486,6 +6487,7 @@ msgstr "正在加载路径"
 msgid "Loading members"
 msgstr "正在加载成员"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "Loading notes"
 msgstr "正在加载备注"
@@ -7291,10 +7293,12 @@ msgstr "此时间范围内没有已计量的事件"
 msgid "No new person has their second week behind them yet."
 msgstr "新来的人中还没有人度过第二周。"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes in this period."
 msgstr "此时间范围内没有备注。"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes match these filters."
 msgstr "没有符合这些筛选条件的备注。"
@@ -7551,6 +7555,7 @@ msgstr "JSON 无效"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Note"
 msgstr "备注"
 
@@ -7587,11 +7592,16 @@ msgstr "备注"
 msgid "Notes"
 msgstr "备注"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
+msgid "Notes timeline"
+msgstr "备注时间线"
+
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Notes to list"
 msgstr "要列出的备注"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Notes unavailable"
 msgstr "备注不可用"
 
@@ -9829,6 +9839,7 @@ msgid "Show notes"
 msgstr "显示备注"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgctxt "one press, not a setting"
 msgid "Show notes"
 msgstr "显示备注"
@@ -11357,6 +11368,7 @@ msgstr "时间单位"
 msgid "Time zone"
 msgstr "时区"
 
+#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
 msgstr "时间线"
