@@ -21,6 +21,8 @@ export type NestedPart = {
   isOthers: boolean
   // Its place among the parts of each level, from the first breakdown's down to its own.
   at: readonly number[]
+  // The place of the first breakdown's last part with a share. Their ring ends there, beside the first of them.
+  ringEnd: number
   // The largest first.
   parts: NestedPart[]
 }
@@ -30,13 +32,15 @@ const pathKey = (values: readonly string[]) => JSON.stringify(values)
 /** The answer's rows as a tree, or undefined where nothing was counted. */
 export const nestedParts = (rows: readonly NestedTotal[], breakdowns: readonly string[]) => {
   const byPath = new Map<string, NestedPart>()
+  const firsts = rows.filter(({ breakdownValues }) => breakdownValues.length === 1)
+  const ringEnd = firsts.findLastIndex(({ total }) => total > 0)
   for (const { breakdownValues, total, isOthers } of rows) {
     const value = breakdownValues.at(-1) ?? ''
     const parent = byPath.get(pathKey(breakdownValues.slice(0, -1)))
     const property = breakdowns[breakdownValues.length - 1] ?? ''
     const name = isOthers ? othersLabel() : topKValueLabel(property, value)
     const at = parent ? [...parent.at, parent.parts.length] : []
-    const part: NestedPart = { value, name, total, isOthers, at, parts: [] }
+    const part: NestedPart = { value, name, total, isOthers, at, ringEnd, parts: [] }
     parent?.parts.push(part)
     byPath.set(pathKey(breakdownValues), part)
   }

@@ -212,6 +212,23 @@ describe('the shades', () => {
     expect(lightness(at(0, 9, 9), at(0))).toBeLessThan(0.95)
   })
 
+  it('never end a ring in the colour that it starts in', () => {
+    const fillsOf = (count: number, ...more: typeof CHANNELS) => {
+      const parts = Array.from({ length: count }, (_, i) => nested([`part ${i}`], 1))
+      const ring = treeOf([nested([], count), ...parts, ...more])
+      return ring.parts.map(part => partShade(part, ring, theme).fill)
+    }
+    for (let count = 2; count <= 25; count++) {
+      const fills = fillsOf(count)
+      const twins = fills.filter((fill, i) => fill === fills[(i + 1) % count])
+      expect(twins, `${count} parts`).toEqual([])
+    }
+    // A part without a share isn't drawn. The rest is, between the two.
+    const [first, sixth] = [0, 5]
+    const [withNothing, withRest] = [fillsOf(6, nested(['none'], 0)), fillsOf(6, nested(['$others'], 1, true))]
+    expect([withNothing[sixth] === withNothing[first], withRest[sixth] === withRest[first]]).toEqual([false, true])
+  })
+
   it('are one grey for the rest, whatever it is the rest of', () => {
     const chroma = (part: NestedPart) => fromHex(partShade(part, whole, theme).fill).c
     const rests = [[0], [0, 5], [1, 2, 4]].map(places => partShade({ ...others, at: places }, whole, theme).fill)

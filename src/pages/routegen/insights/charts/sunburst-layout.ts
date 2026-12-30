@@ -153,17 +153,26 @@ const PALEST = 0.18
 
 type Theme = Pick<CompiledTheme, 'data' | 'tokens' | 'style'>
 
+// After the last colour comes the first again, and so it does around a ring. A ring's last part would look like more of
+// the first one in its colour, so it takes the next.
+const colourPlace = (place: number, ringEnd: number, colours: number) =>
+  place > 0 && place === ringEnd && place % colours === 0 ? place + 1 : place
+
 /**
  * A part's fill and the text on it, within the part that is opened. The parts of a part are shades of its colour. A
  * second level looks the same before and after it is opened. One further down starts strong again, or all of it would
  * be too pale to tell apart.
  */
-export const partShade = ({ at, isOthers }: NestedPart, opened: NestedPart, { data, tokens, style }: Theme) => {
+export const partShade = (
+  { at, ringEnd, isOthers }: NestedPart,
+  opened: NestedPart,
+  { data, tokens, style }: Theme,
+) => {
   const ground = style.tiles === 'card' ? tokens.card : tokens.background
   let colour = tokens.faint
   let strength = STRONGEST
   if (!isOthers) {
-    colour = fromHex(indexedColorIn(data, at[0]).dot)
+    colour = fromHex(indexedColorIn(data, colourPlace(at[0], ringEnd, data.categorical.length)).dot)
     for (const place of at.slice(Math.max(1, opened.at.length))) strength *= KEPT[Math.min(place, KEPT.length - 1)]
   }
   const fill = composite(colour, ground, Math.max(strength, PALEST))
