@@ -2,38 +2,28 @@ import { t } from '@lingui/core/macro'
 import { Replayer } from '@rrweb/replay'
 import { useAtom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
-import { Maximize, Minimize, Pause, Play } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Check, Link, Maximize, Minimize, Pause, Play } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { reportError } from '@/analytics/sentry'
 import { OptionChip } from '@/components/option-chip'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { replayClock } from '@/lib/duration'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import type { Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
+import { IconButton } from './icon-button'
 import type { ReplayEvent } from './load'
-import { Marks } from './marks'
 import { usePlayerKeys } from './player-keys'
-import { marksOf, type Reached } from './steps'
+import { SeekBar } from './seek-bar'
+import type { Reached } from './steps'
 import '@rrweb/replay/dist/style.css'
 
 const SPEEDS = [1, 2, 4, 8].map(value => ({ value, label: `${value}×` }))
 
 const speedAtom = atomWithStorage('pug:replaySpeed', 1)
 const skipInactiveAtom = atomWithStorage('pug:replaySkipInactive', true)
-
-// Its own look, since a browser draws a thick bar in a blue of its own. The bar is drawn behind it.
-const SLIDER = cn(
-  'relative block h-4 w-full cursor-pointer appearance-none bg-transparent outline-none',
-  '[&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full',
-  '[&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:ring-ring/50',
-  'focus-visible:[&::-webkit-slider-thumb]:ring-3',
-  '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0',
-  '[&::-moz-range-thumb]:bg-primary [&::-moz-range-thumb]:ring-ring/50 focus-visible:[&::-moz-range-thumb]:ring-3',
-)
 
 const subscribeVisibility = (update: () => void) => {
   document.addEventListener('visibilitychange', update)
@@ -49,63 +39,44 @@ const playFrom = (replayer: Replayer, at: number) => {
   replayer.addEvent({ type: 3, data: { source: 16 }, timestamp: replayer.getMetaData().startTime + at })
 }
 
+const NO_STEPS: Step[] = []
 const NONE: Reached[] = []
-
-const IconButton = ({
-  label,
-  shortcut,
-  className,
-  onClick,
-  children,
-}: {
-  label: string
-  shortcut: string
-  className?: string
-  onClick: () => void
-  children: ReactNode
-}) => (
-  <Tooltip>
-    <TooltipTrigger
-      aria-label={label}
-      aria-keyshortcuts={shortcut}
-      onClick={onClick}
-      render={<Button variant="ghost" size="icon-sm" className={className} />}
-    >
-      {children}
-    </TooltipTrigger>
-    <TooltipContent>
-      {label}
-      <kbd data-slot="kbd" translate="no" className="border border-border bg-muted/60 px-1.5 font-sans">
-        {shortcut}
-      </kbd>
-    </TooltipContent>
-  </Tooltip>
-)
 
 export const Player = ({
   events,
-  steps,
+  pageUrl = '',
+  steps = NO_STEPS,
   reached = NONE,
   duration,
   jump,
+  linkAt,
   onTime,
   onEnd,
+  onSkip,
   onBroken,
 }: {
   events: ReplayEvent[] | null
+  // The page it starts on.
+  pageUrl?: string
   // What to mark on the seek bar.
   steps?: Step[]
   reached?: Reached[]
   duration: number
   // Goes there, and again for each new one.
   jump?: { at: number }
+  // A link that opens the replay at a moment.
+  linkAt?: (at: number) => string
   onTime?: (at: number) => void
   onEnd?: () => void
+  // To another replay, by its distance in the list.
+  onSkip?: (steps: number) => void
   onBroken: () => void
 }) => {
   const stageRef = useRef<HTMLDivElement>(null)
   const sliderRef = useRef<HTMLInputElement>(null)
-  const [replayer, setReplayer] = useState<Replayer | null>(null)
+  const [made, setMade] = useState<{ events: ReplayEvent[]; replayer: Replayer } | null>(null)
+  // Never the one of the page load before, which is still there as the next one begins.
+  const replayer = made?.events === events ? made.replayer : null
   const [playing, setPlaying] = useState(true)
   const [held, setHeld] = useState(false)
   // A hidden tab draws no frames, and the replay would jump ahead once the tab is shown again.
@@ -116,6 +87,7 @@ export const Player = ({
   const [skipInactive, setSkipInactive] = useAtom(skipInactiveAtom)
   // How often a click on the page or a key has stopped or started it, to show each one.
   const [toggled, setToggled] = useState(0)
+  const { copied, copy } = useCopyToClipboard()
   const [full, setFull] = useState(false)
   const fullRef = useRef(full)
   fullRef.current = full
@@ -180,13 +152,13 @@ export const Player = ({
         if (target instanceof HTMLElement) target.focus({ preventScroll: true })
       })
     window.addEventListener('blur', keepFocus, true)
-    setReplayer(replayer)
+    setMade({ events, replayer })
     setTime(0)
     return () => {
       window.removeEventListener('blur', keepFocus, true)
       observer.disconnect()
       replayer.destroy()
-      setReplayer(null)
+      setMade(null)
       setSkipping(false)
       setPlaying(true)
     }
@@ -228,10 +200,6 @@ export const Player = ({
     seekBeforeRef.current(mark)
     sliderRef.current?.focus()
   }, [])
-  const marks = useMemo(
-    () => (replayer && steps ? marksOf(steps, total, reached) : []),
-    [replayer, steps, total, reached],
-  )
 
   useEffect(() => {
     if (replayer && jump) seekBeforeRef.current(jump.at)
@@ -278,11 +246,10 @@ export const Player = ({
       changeSpeed,
       toggleFull,
       leaveFull: full ? toggleFull : undefined,
+      skip: onSkip,
     },
     sliderRef,
   )
-
-  const [clock, length] = [replayClock(at), replayClock(total)]
 
   return (
     <div
@@ -332,36 +299,30 @@ export const Player = ({
             <IconButton label={playing ? t`Pause` : t`Play`} shortcut="K" onClick={toggle}>
               {playing ? <Pause /> : <Play />}
             </IconButton>
-            <div className="relative min-w-0 flex-1 pt-2">
-              <div className="relative">
-                <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-muted-foreground/20">
-                  <div className="h-full bg-primary" style={{ width: `${(100 * at) / (total || 1)}%` }} />
-                </div>
-                <input
-                  ref={sliderRef}
-                  type="range"
-                  aria-label={t`Position in the replay`}
-                  aria-valuetext={t`${clock} of ${length}`}
-                  className={SLIDER}
-                  min={0}
-                  max={total}
-                  step="any"
-                  value={at}
-                  onPointerDown={event => setHeld(event.button === 0 && !event.ctrlKey)}
-                  onPointerUp={() => setHeld(false)}
-                  onPointerCancel={() => setHeld(false)}
-                  onChange={event => seek(event.currentTarget.valueAsNumber)}
-                />
-                <Marks marks={marks} reached={reached} total={total} onSeek={onMark} />
-              </div>
+            <div className="min-w-0 flex-1 pt-2">
+              {/* The recording's own length places what is on it, so that waits for it. */}
+              <SeekBar
+                at={at}
+                total={total}
+                pageUrl={pageUrl}
+                steps={replayer ? steps : NO_STEPS}
+                reached={reached}
+                sliderRef={sliderRef}
+                onSeek={seek}
+                onMark={onMark}
+                onHold={setHeld}
+              />
             </div>
             <span>
-              {clock} / {length}
+              {replayClock(at)} / {replayClock(total)}
             </span>
           </div>
           {/* Where the slider would get short, they take a second line, and full screen the end of the first. */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @max-4xl:order-1 @max-4xl:w-full">
-            <OptionChip label={t`speed`} options={SPEEDS} value={speed} onChange={setSpeed} stableWidth />
+            {/* On a phone it shows the speed alone, or a long language would push the link to a third line. */}
+            <span className="flex @max-md:[&_button>:first-child]:sr-only">
+              <OptionChip label={t`speed`} options={SPEEDS} value={speed} onChange={setSpeed} stableWidth />
+            </span>
             <label className="flex items-center gap-2">
               <Switch size="sm" checked={skipInactive} onCheckedChange={setSkipInactive} />
               {/* In one place, or the slider would shrink whenever a skip begins. */}
@@ -370,6 +331,15 @@ export const Player = ({
                 <span className={cn(!skipping && 'invisible')}>{t`Skipping inactivity`}</span>
               </span>
             </label>
+            {linkAt && (
+              <IconButton
+                label={copied ? t`Copied` : t`Copy link to this moment`}
+                className="@max-4xl:ml-auto"
+                onClick={() => copy(linkAt(at), 'replay:moment')}
+              >
+                {copied ? <Check className="text-positive" /> : <Link />}
+              </IconButton>
+            )}
           </div>
           <IconButton
             label={full ? t`Exit full screen` : t`Full screen`}

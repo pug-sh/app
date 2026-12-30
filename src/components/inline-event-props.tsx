@@ -13,21 +13,7 @@ export const InlineEventProps = ({
   props: [string, string][]
 }) => {
   const items: Item[] = useMemo(() => {
-    if (headline) {
-      return [
-        {
-          key: 'headline',
-          element: (
-            <span
-              className="text-xs font-mono text-foreground whitespace-nowrap"
-              title={headlinePairs.map(([k, v]) => `${k}: ${v}`).join(' · ')}
-            >
-              {headline}
-            </span>
-          ),
-        },
-      ]
-    }
+    if (headline) return []
     return [
       ...headlinePairs.map(([k, v]) => ({
         key: `hp:${k}`,
@@ -75,6 +61,18 @@ export const InlineEventProps = ({
     return () => ro.disconnect()
   }, [items])
 
+  // Cut where it is too long: alone in the row, it would otherwise leave that empty.
+  if (headline) {
+    return (
+      <div
+        translate="no"
+        className="truncate font-mono text-xs/5.25 text-foreground"
+        title={headlinePairs.map(([k, v]) => `${k}: ${v}`).join(' · ')}
+      >
+        {headline}
+      </div>
+    )
+  }
   if (items.length === 0) return null
 
   return (
