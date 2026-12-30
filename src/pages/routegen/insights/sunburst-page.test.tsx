@@ -4,7 +4,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   DashboardSchema,
   DashboardsServiceAddTilesRequestSchema,
@@ -81,6 +86,13 @@ const open = async (params: Record<string, string>) => {
     )
   })
 }
+const ONLY_PRO = {
+  kind: 'single',
+  property: 'plan',
+  source: PropertySource.CUSTOM,
+  operator: FilterOperator.EQUALS,
+  value: 'pro',
+}
 const row = (more: object = {}) => ({ kind: 'purchase', filters: [], ...more })
 const asked = (rows: object[], breakdowns: string[] = ['country', 'city'], formulas: object[] = []) => ({
   it: String(InsightType.TRENDS),
@@ -96,6 +108,13 @@ const pick = async (chip: string, option: string) => {
   fireEvent.click(screen.getByRole('button', { name: chip }))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: option })))
 }
+// The form's crosses, which hold an icon alone: the event's, and then each breakdown's.
+const remove = (at: number) =>
+  act(async () => void fireEvent.click(document.querySelectorAll('button:has(.lucide-x)')[at]))
+const add = async (what: string, option: RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name: what }))
+  await act(async () => void fireEvent.click(await screen.findByRole('option', { name: option })))
+}
 const isOff = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-disabled') === 'true'
 const openSunburst = async () => {
   await open(asked([row()]))
@@ -107,7 +126,10 @@ beforeEach(() => {
   rpc.getFilterSchema.mockReset().mockResolvedValue(
     create(GetFilterSchemaResponseSchema, {
       events: [{ name: 'purchase' }],
-      customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+      customPropertyKeys: [
+        { name: 'amount', valueType: PropertyValueType.FLOAT },
+        { name: 'city', valueType: PropertyValueType.STRING },
+      ],
     }),
   )
   rpc.query
@@ -175,16 +197,56 @@ describe('Sunburst', () => {
     expect(await screen.findByText(reason, { ignore: '[hidden]' })).toBeTruthy()
   })
 
+  it.each([
+    ['an event', { kind: 'purchase' }, { event: { kind: 'purchase' } }],
+    ['any event', { kind: '' }, { event: { kind: '' }, combineKinds: true }],
+    [
+      'filters alone',
+      { kind: '', filters: [ONLY_PRO] },
+      { event: { filters: [{ value: 'pro' }] }, combineKinds: true },
+    ],
+  ])('is back after a look at a funnel, for %s', async (_, more, event) => {
+    await open(asked([row(more)]))
+    await pick('view Line', 'Sunburst')
+    await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(true))
+    await pick('insight Trends', 'Funnel')
+    expect(new URLSearchParams(window.location.search).get('nb')).toBeNull()
+    rpc.query.mockClear()
+
+    await pick('insight Funnel', 'Trends')
+    await waitFor(() => expect(lastSpec()).toMatchObject({ events: [event], nestBreakdowns: true }))
+    expect(lastSpec()?.events).toHaveLength(1)
+    expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
+    expect(await screen.findByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
+  })
+
+  it('asks nothing while its only event is gone, and is back with the next', async () => {
+    await openSunburst()
+    await screen.findByRole('button', { name: 'Show the parts of Italy' })
+    rpc.query.mockClear()
+    await remove(0)
+    expect(screen.getByText('Pick an event above to start')).toBeTruthy()
+
+    await add('Event', /purchase/)
+    await waitFor(() => expect(lastSpec()).toMatchObject({ events: [{}], nestBreakdowns: true }))
+    expect(requests().every(({ spec }) => spec?.events.length === 1)).toBe(true)
+    expect(await screen.findByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
+  })
+
   it('is a line while it lacks a breakdown, and back with it', async () => {
     await openSunburst()
     await screen.findByRole('button', { name: 'Show the parts of Italy' })
-    // The button that takes a breakdown away holds an icon alone.
-    const chip = screen.getByText('city', { selector: 'span' }).parentElement as HTMLElement
-    await act(async () => fireEvent.click(chip.querySelector('button') as Element))
+    await remove(2)
     await waitFor(() =>
       expect(lastSpec()).toMatchObject({ breakdowns: [{ property: 'country' }], nestBreakdowns: false }),
     )
     expect(button('view Line')).toBeTruthy()
+
+    await add('Breakdown', /city/)
+    await waitFor(() =>
+      expect(lastSpec()).toMatchObject({ breakdowns: [{}, { property: 'city' }], nestBreakdowns: true }),
+    )
+    expect(button('view Sunburst')).toBeTruthy()
   })
 
   it('splits every kind of event at once', async () => {

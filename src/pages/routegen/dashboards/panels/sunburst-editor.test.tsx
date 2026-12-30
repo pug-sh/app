@@ -91,8 +91,12 @@ it('is a line for as long as something that it needs is missing', () => {
   expect(button('view Line')).toBeTruthy()
 })
 
-it('is back after another type of insight', () => {
-  const tile = edit(tileOf({ ...trend, nestBreakdowns: true }, View.SUNBURST))
+// A funnel has no row for any event.
+it.each([
+  ['an event', counted()],
+  ['any event', { ...counted(TOTAL, ''), combineKinds: true }],
+])('is back after another type of insight, for %s', (_, event) => {
+  const tile = edit(tileOf({ ...trend, events: [event], nestBreakdowns: true }, View.SUNBURST))
   pick('insight Trends', 'Funnel')
   expect(tile.state()[1]).toBe(false)
   pick('insight Funnel', 'Trends')
