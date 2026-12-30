@@ -1,0 +1,132 @@
+import { arc as d3Arc } from 'd3-shape'
+import { composite } from '@/lib/color/contrast'
+import { fromHex, toHex } from '@/lib/color/oklch'
+import { indexedColorIn } from '@/lib/event-colors'
+import type { CompiledTheme } from '@/theme/compile'
+import { textOn } from '@/theme/heat'
+import { isSplit, type NestedPart, sharesBlockedReason } from '../nested-totals'
+import { labelWidth, rootScale } from './helpers'
+
+export type Slice = {
+  part: NestedPart
+  // What a click on it opens: the part itself, or the one it lies in.
+  opens?: NestedPart
+  startAngle: number
+  endAngle: number
+  innerRadius: number
+  outerRadius: number
+}
+
+const FULL = 2 * Math.PI
+
+// Shares of the radius: the hole, the line between the two rings, and the hole of a level that has only one.
+const HOLE = 0.33
+const RINGS_MEET = 0.6
+const LONE_HOLE = 0.46
+
+const GAP = 2
+
+const path = d3Arc<Slice>()
+  .cornerRadius(3)
+  // The same gap at every radius, and less between slices that are hardly wider.
+  .padRadius(100)
+  .padAngle(({ startAngle, endAngle }) => Math.min(GAP / 100, (endAngle - startAngle) / 3))
+
+export const slicePath = (slice: Slice) => path(slice) ?? undefined
+
+export const holeRadius = (whole: NestedPart, radius: number) => radius * (whole.parts.some(isSplit) ? HOLE : LONE_HOLE)
+
+/** A part's own parts as a ring, and theirs around it. One without any reaches through to the rim. */
+export const layoutSunburst = (whole: NestedPart, radius: number) => {
+  const angleOf = (part: NestedPart) => (part.total / whole.total) * FULL
+  const innerRadius = holeRadius(whole, radius)
+  const slices: Slice[] = []
+  let angle = 0
+  for (const part of whole.parts) {
+    const opens = isSplit(part) ? part : undefined
+    const around = opens && !sharesBlockedReason(part) ? part.parts : []
+    const outerRadius = around.length > 0 ? radius * RINGS_MEET : radius
+    const own = { part, opens, startAngle: angle, endAngle: angle + angleOf(part), innerRadius, outerRadius }
+    slices.push(own)
+    for (const each of around) {
+      const endAngle = angle + angleOf(each)
+      slices.push({
+        part: each,
+        opens,
+        startAngle: angle,
+        endAngle,
+        innerRadius: outerRadius + GAP,
+        outerRadius: radius,
+      })
+      angle = endAngle
+    }
+    angle = own.endAngle
+  }
+  return slices.filter(({ part }) => part.total > 0)
+}
+
+const LINE = 15
+
+const isInside = (x: number, y: number, { startAngle, endAngle, innerRadius, outerRadius }: Slice) => {
+  const radius = Math.hypot(x, y)
+  if (radius < innerRadius + 3 || radius > outerRadius - 3) return false
+  if (endAngle - startAngle > FULL - 0.01) return true
+  const angle = (Math.atan2(x, -y) + FULL) % FULL
+  return (angle - startAngle) * radius > 4 && (endAngle - angle) * radius > 4
+}
+
+// A name in two lines, broken after a space, a slash or a hyphen where the longer line is shortest.
+const inTwoLines = (name: string) => {
+  const words = name.split(/(?<=[^ /_-][ /_-]+)/)
+  let best: { lines: string[]; width: number } | undefined
+  for (let i = 1; i < words.length; i++) {
+    const lines = [words.slice(0, i).join('').trim(), words.slice(i).join('').trim()]
+    const width = Math.max(...lines.map(labelWidth))
+    if (!best || width < best.width) best = { lines, width }
+  }
+  return best ? [best.lines] : []
+}
+
+/** The fullest label that stays inside its slice, or none: the name with its share, or the name alone. */
+export const sliceLabel = (slice: Slice, share: string) => {
+  const line = LINE * rootScale()
+  const { startAngle, endAngle, innerRadius, outerRadius, part } = slice
+  // Most of a long tail has no room for a letter.
+  if ((endAngle - startAngle) * outerRadius < line || outerRadius - innerRadius < line) return undefined
+  const [x, y] = path.centroid(slice)
+  const fits = (lines: string[]) => {
+    const w = Math.max(...lines.map(labelWidth)) / 2
+    const h = (lines.length * line) / 2 - 1
+    return [-w, 0, w].every(dx => [-h, 0, h].every(dy => isInside(x + dx, y + dy, slice)))
+  }
+  const names = [[part.name], ...inTwoLines(part.name)]
+  const lines = names.map(name => [...name, share]).find(fits)
+  if (lines) return { x, y, line, lines, hasShare: true }
+  const nameOnly = names.find(fits)
+  return nameOnly && { x, y, line, lines: nameOnly, hasShare: false }
+}
+
+const WHITE = fromHex('#ffffff')
+const NEAR_BLACK = fromHex('#171717')
+
+// How strong a part of the first breakdown is over the ground, and how much of that the parts in it keep, the largest
+// the most. They fade with every level, though never into the ground.
+const STRONGEST = 0.92
+const KEPT = [0.82, 0.64, 0.48, 0.35, 0.26]
+const PALEST = 0.18
+
+/** A part's fill and the text on it. The parts of one breakdown are shades of the part that they lie in. */
+export const partShade = (
+  { at: [place, ...below], isOthers }: Pick<NestedPart, 'at' | 'isOthers'>,
+  { data, tokens, style }: Pick<CompiledTheme, 'data' | 'tokens' | 'style'>,
+) => {
+  const ground = style.tiles === 'card' ? tokens.card : tokens.background
+  let colour = tokens.faint
+  let strength = STRONGEST
+  if (!isOthers) {
+    colour = fromHex(indexedColorIn(data, place).dot)
+    for (const each of below) strength *= KEPT[Math.min(each, KEPT.length - 1)]
+  }
+  const fill = composite(colour, ground, Math.max(strength, PALEST))
+  return { fill: toHex(fill), ink: toHex(textOn(fill, [NEAR_BLACK, WHITE])) }
+}

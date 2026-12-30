@@ -25,6 +25,7 @@ import { aggregations } from './constants'
 import { durationSeconds } from './funnel-options'
 import { othersLabel, stepRates } from './helpers'
 import { howOften } from './how-often'
+import type { NestedPart } from './nested-totals'
 import { rangeName } from './retention-days'
 import { hasValues, rowHead, totalsMeasure } from './retention-totals'
 import { topKShareInfo, topKValueLabel } from './top-k'
@@ -216,6 +217,16 @@ export const weekdayHourCsv = (result: WeekdayHourResult, { events: [counted] }:
     })(),
   )
 }
+
+// A row for each part that is split no further, so that their values add up to the whole.
+const lowestParts = (part: NestedPart, columns: number, names: readonly string[] = []): Cell[][] => {
+  if (part.parts.length > 0) return part.parts.flatMap(each => lowestParts(each, columns, [...names, each.name]))
+  const blank = Array.from({ length: columns - names.length }, () => undefined)
+  return [[...names, ...blank, part.total]]
+}
+
+export const nestedTotalsCsv = (whole: NestedPart, breakdowns: readonly string[]) =>
+  csv([[...breakdowns, t`Value`], ...lowestParts(whole, breakdowns.length)])
 
 // A measure's column, with one for the share of the whole where its numbers add up to one.
 const measureColumns = (

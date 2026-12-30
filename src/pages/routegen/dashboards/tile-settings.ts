@@ -4,8 +4,9 @@ import {
   DashboardTileViewMode,
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ViewMode, viewDrawsNotes } from '../insights/constants'
+import { nestBlockedReason } from '../insights/nested-totals'
 
 export const DEFAULT_DASHBOARD_TILE_VIEW_MODE = DashboardTileViewMode.LINE
 
@@ -27,6 +28,7 @@ export const dashboardTileViewModes = () =>
     { label: t`Bar (grouped)`, value: DashboardTileViewMode.BAR_GROUPED },
     { label: t`Bar (stacked)`, value: DashboardTileViewMode.BAR_STACKED },
     { label: t`Pie`, value: DashboardTileViewMode.PIE },
+    { label: t`Sunburst`, value: DashboardTileViewMode.SUNBURST },
     { label: t`Table`, value: DashboardTileViewMode.TABLE },
   ] as const
 
@@ -57,6 +59,7 @@ export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | un
     case DashboardTileViewMode.BAR_GROUPED:
     case DashboardTileViewMode.BAR_STACKED:
     case DashboardTileViewMode.PIE:
+    case DashboardTileViewMode.SUNBURST:
     case DashboardTileViewMode.TABLE:
       return mode
     case DashboardTileViewMode.SANKEY:
@@ -79,6 +82,8 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
       return 'bar-stacked'
     case DashboardTileViewMode.PIE:
       return 'pie'
+    case DashboardTileViewMode.SUNBURST:
+      return 'sunburst'
     case DashboardTileViewMode.TABLE:
       return 'table'
     // SANKEY and MAP have no ViewMode of their own: a user-flow or map tile is dispatched on its
@@ -106,6 +111,7 @@ const TILE_VIEW_OF: Record<DashboardInsightView, DashboardTileViewMode> = {
   'bar-grouped': DashboardTileViewMode.BAR_GROUPED,
   'bar-stacked': DashboardTileViewMode.BAR_STACKED,
   pie: DashboardTileViewMode.PIE,
+  sunburst: DashboardTileViewMode.SUNBURST,
   table: DashboardTileViewMode.TABLE,
   'weekday-hour': DashboardTileViewMode.WEEKDAY_HOUR,
 }
@@ -135,25 +141,38 @@ export const isDashboardView = (viewMode: ViewMode): viewMode is DashboardInsigh
 export const tileViewModeFor = (insightType: InsightType, viewMode: DashboardInsightView) =>
   TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
 
-// The view a chart of this type is drawn in. A tile switched from trends keeps the view it had there, for when it is
-// switched back, so its `viewMode` alone doesn't say that it is a number. A trend left on the view of another type is a
-// line.
-export const drawnViewMode = (insightType: InsightType | undefined, viewMode: DashboardTileViewMode | undefined) => {
-  const own = TILE_VIEW_OF_TYPE[insightType ?? InsightType.UNSPECIFIED]
-  return own ?? (isPinnedViewMode(viewMode) ? DEFAULT_DASHBOARD_TILE_VIEW_MODE : viewMode)
+// The view a query is drawn in. A tile switched from trends keeps the view it had there, for when it is switched back, so
+// its `viewMode` alone doesn't say that it is a number. A trend left on the view of another type is a line.
+export const drawnViewMode = (spec: InsightQuerySpec | undefined, viewMode: DashboardTileViewMode | undefined) => {
+  const own = TILE_VIEW_OF_TYPE[spec?.insightType ?? InsightType.UNSPECIFIED]
+  if (own) return own
+  // Nested totals are drawn no other way. A sunburst that can't have them is a line, and so is the answer that a tile
+  // shows until its first ones are there.
+  if (spec?.nestBreakdowns) return DashboardTileViewMode.SUNBURST
+  const isLine = viewMode === DashboardTileViewMode.SUNBURST || isPinnedViewMode(viewMode)
+  return isLine ? DEFAULT_DASHBOARD_TILE_VIEW_MODE : viewMode
+}
+
+/**
+ * A tile's query, asking for what its view draws. The server does the same with every tile it saves, so without this
+ * a draft would seem to differ from the saved one.
+ */
+export const specForView = (spec: InsightQuerySpec, viewMode: DashboardTileViewMode): InsightQuerySpec => {
+  const nestBreakdowns = viewMode === DashboardTileViewMode.SUNBURST && !nestBlockedReason(spec)
+  return spec.nestBreakdowns === nestBreakdowns ? spec : { ...spec, nestBreakdowns }
 }
 
 export const isKpiTile = ({ content, viewMode }: DashboardTile) =>
-  content.case === 'insight' && drawnViewMode(content.value.spec?.insightType, viewMode) === DashboardTileViewMode.KPI
+  content.case === 'insight' && drawnViewMode(content.value.spec, viewMode) === DashboardTileViewMode.KPI
 
 // Of a kind the server doesn't know, which it says instead of sending the chart. An app older than the kind, or than
 // that answer, finds no content in the tile, and a tab still open on it can write a draft back so. All of it is stored.
 export const isUnreadableTile = ({ content }: DashboardTile) =>
   content.case === 'unreadable' || content.case === undefined
 
-// Whether a tile's chart has notes. A trend's number, pie and table have none.
-export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) =>
-  content.case === 'insight' &&
-  content.value.spec?.insightType === InsightType.TRENDS &&
-  viewMode !== DashboardTileViewMode.KPI &&
-  viewDrawsNotes(dashboardTileViewModeToViewMode(viewMode))
+// Whether a tile's chart has notes. A trend's number, pie, sunburst and table have none.
+export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) => {
+  if (content.case !== 'insight' || content.value.spec?.insightType !== InsightType.TRENDS) return false
+  const drawn = drawnViewMode(content.value.spec, viewMode)
+  return drawn !== DashboardTileViewMode.KPI && viewDrawsNotes(dashboardTileViewModeToViewMode(drawn))
+}

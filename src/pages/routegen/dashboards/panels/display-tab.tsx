@@ -20,6 +20,7 @@ import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Checkbox } from '@/components/ui/checkbox'
 import { i18n } from '@/lib/language'
 import { AnalysisControls } from '../../insights/analysis-controls'
+import { nestBlockedReason } from '../../insights/nested-totals'
 import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
 import { ACCENT_TOKENS, type AccentToken, accentStripClass } from '../accent-palette'
 import { tilePosition } from '../draft-state'
@@ -34,6 +35,7 @@ import {
   howOftenTileViewModes,
   mapTileViewModes,
   resolveDashboardLegendPosition,
+  specForView,
   userFlowTileViewModes,
   weekdayHourTileViewMode,
 } from '../tile-settings'
@@ -70,12 +72,18 @@ const ACCENT_LABELS: Record<AccentToken, MessageDescriptor> = {
   gray: msg`Set accent gray`,
 }
 
+const NOT_OF_SESSIONS: ReadonlySet<DashboardTileViewMode> = new Set([
+  DashboardTileViewMode.SUNBURST,
+  DashboardTileViewMode.WEEKDAY_HOUR,
+])
+
 const tileViews = (spec: InsightQuerySpec | undefined): { label: string; value: DashboardTileViewMode }[] => {
   if (spec?.insightType === InsightType.USER_FLOW) return [...userFlowTileViewModes()]
   if (spec?.insightType === InsightType.MAP) return [...mapTileViewModes()]
   if (spec?.insightType === InsightType.HOW_OFTEN) return [...howOftenTileViewModes()]
-  // The server has no hours of a week for sessions.
-  return [...dashboardTileViewModes(), ...(spec?.session ? [] : [weekdayHourTileViewMode()])]
+  const views = [...dashboardTileViewModes(), weekdayHourTileViewMode()]
+  // The server has no such answers for sessions.
+  return spec?.session ? views.filter(({ value }) => !NOT_OF_SESSIONS.has(value)) : views
 }
 
 export const WidthSection = ({ tile, onWidth }: { tile: DashboardTile; onWidth: (w: number) => void }) => {
@@ -127,23 +135,31 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
   // for. OptionChip falls back to String(value) on a miss, which puts a bare enum number ("view
   // 7") on screen. Show what the tile actually renders as instead; the Data tab reconciles the
   // stored value the next time any editor state changes.
-  const drawnView = drawnViewMode(insightType, tile.viewMode)
+  const drawnView = drawnViewMode(spec, tile.viewMode)
   const viewModeValue =
     viewModeOptions.find(({ value }) => value === drawnView)?.value ??
     viewModeOptions[0]?.value ??
     DEFAULT_DASHBOARD_TILE_VIEW_MODE
-  // The hours of a week ask another query than the views beside them. It goes with the view, so that one step back
-  // undoes both.
+  // The hours of a week and a sunburst each ask another query than the views beside them. It goes with the view, so that
+  // one step back undoes both.
   const setView = (viewMode: DashboardTileViewMode) => {
     const isWeekdayHour = viewMode === DashboardTileViewMode.WEEKDAY_HOUR
-    if (!isWeekdayHour && insightType !== InsightType.WEEKDAY_HOUR) return onPatch({ viewMode })
-    const { eventEntries: entries, ...defaults } = getInsightEditorDefaults(tile)
-    const asked = buildInsightSpec({
-      ...defaults,
-      entries,
-      insightType: isWeekdayHour ? InsightType.WEEKDAY_HOUR : InsightType.TRENDS,
-    })
+    let asked = spec && specForView(spec, viewMode)
+    if (isWeekdayHour || insightType === InsightType.WEEKDAY_HOUR) {
+      const { eventEntries: entries, ...defaults } = getInsightEditorDefaults(tile)
+      asked = buildInsightSpec({
+        ...defaults,
+        entries,
+        insightType: isWeekdayHour ? InsightType.WEEKDAY_HOUR : InsightType.TRENDS,
+      })
+    }
+    if (asked === spec) return onPatch({ viewMode })
     onPatch({ viewMode, content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
+  }
+  const viewBlockedReason = (view: DashboardTileViewMode) => {
+    if (!spec) return null
+    if (view === DashboardTileViewMode.SUNBURST) return nestBlockedReason(spec)
+    return view === DashboardTileViewMode.WEEKDAY_HOUR ? weekdayHourBlockedReason(spec) : null
   }
   const { showViewMode, showKpiOptions, showLegendOption, showPieLabelOption, showAnalysis } =
     tileOptionApplicability(tile)
@@ -161,9 +177,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
               options={viewModeOptions}
               value={viewModeValue}
               onChange={setView}
-              isOptionDisabled={view =>
-                view === DashboardTileViewMode.WEEKDAY_HOUR && spec ? weekdayHourBlockedReason(spec) : null
-              }
+              isOptionDisabled={viewBlockedReason}
             />
           ) : null}
           {legendShown ? (
@@ -181,7 +195,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
         <Section label={t`Analysis`}>
           <AnalysisControls
             viz={tile.visualization}
-            view={dashboardTileViewModeToViewMode(tile.viewMode)}
+            view={dashboardTileViewModeToViewMode(drawnView)}
             granularity={granularity}
             spec={spec}
             onChange={setViz}

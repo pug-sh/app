@@ -180,7 +180,7 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 // count or sum is, and so is anything said of sessions. An average of events starts at its first bucket with data. A KPI
 // compares one figure, whatever makes it up. With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
-  const drawn = drawnViewMode(spec?.insightType, viewMode)
+  const drawn = drawnViewMode(spec, viewMode)
   if (drawn === DashboardTileViewMode.KPI) return null
   if (!drawsComparisonLine(drawn)) return t`Needs a line or area chart`
   if (spec && spec.formulas.length > 0) {

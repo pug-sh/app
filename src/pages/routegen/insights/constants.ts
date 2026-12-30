@@ -231,21 +231,28 @@ export const eventCapNotice = (insightType: InsightType) => {
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'table' | 'weekday-hour'
+export type ViewMode =
+  'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'sunburst' | 'table' | 'weekday-hour'
 
-export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
-  { label: t`Line`, value: 'line' },
-  { label: t`Area`, value: 'area' },
-  { label: t`Bar (grouped)`, value: 'bar-grouped' },
-  { label: t`Bar (stacked)`, value: 'bar-stacked' },
-  { label: t`Pie`, value: 'pie' },
-  { label: t`Treemap`, value: 'treemap' },
-  { label: t`Table`, value: 'table' },
-  // The server has no such answer for sessions.
-  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
-]
+// The server has no such answers for sessions.
+const NOT_OF_SESSIONS: ReadonlySet<ViewMode> = new Set(['sunburst', 'weekday-hour'])
 
-export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap'
+export const viewModes = (ofSessions: boolean) => {
+  const views: { label: string; value: ViewMode }[] = [
+    { label: t`Line`, value: 'line' },
+    { label: t`Area`, value: 'area' },
+    { label: t`Bar (grouped)`, value: 'bar-grouped' },
+    { label: t`Bar (stacked)`, value: 'bar-stacked' },
+    { label: t`Pie`, value: 'pie' },
+    { label: t`Treemap`, value: 'treemap' },
+    { label: t`Sunburst`, value: 'sunburst' },
+    { label: t`Table`, value: 'table' },
+    { label: t`Weekday and hour`, value: 'weekday-hour' },
+  ]
+  return ofSessions ? views.filter(({ value }) => !NOT_OF_SESSIONS.has(value)) : views
+}
+
+export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap' || mode === 'sunburst'
 
 // Whether a view draws its trends over time, as the only charts with notes do.
 export const viewDrawsNotes = (mode: ViewMode) =>

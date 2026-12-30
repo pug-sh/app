@@ -1,0 +1,98 @@
+import { t } from '@lingui/core/macro'
+import {
+  AggregationType,
+  type InsightQuerySpec,
+  InsightType,
+  type NestedTotal,
+  type TrendsResult,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { othersLabel } from './helpers'
+import { topKValueLabel } from './top-k'
+
+// A trend split by one breakdown within the other: everything, its parts by the first, and theirs by the next. The
+// server answers with one flat row for each.
+
+export type NestedPart = {
+  // Its breakdown's value, which finds it again in a later answer.
+  value: string
+  name: string
+  total: number
+  isOthers: boolean
+  // Its place among the parts of each level, from the first breakdown's down to its own.
+  at: readonly number[]
+  // The largest first.
+  parts: NestedPart[]
+}
+
+const pathKey = (values: readonly string[]) => JSON.stringify(values)
+
+/** The answer's rows as a tree, or undefined where nothing was counted. */
+export const nestedParts = (rows: readonly NestedTotal[], breakdowns: readonly string[]) => {
+  const byPath = new Map<string, NestedPart>()
+  for (const { breakdownValues, total, isOthers } of rows) {
+    const value = breakdownValues.at(-1) ?? ''
+    const parent = byPath.get(pathKey(breakdownValues.slice(0, -1)))
+    const property = breakdowns[breakdownValues.length - 1] ?? ''
+    const name = isOthers ? othersLabel() : topKValueLabel(property, value)
+    const at = parent ? [...parent.at, parent.parts.length] : []
+    const part: NestedPart = { value, name, total, isOthers, at, parts: [] }
+    parent?.parts.push(part)
+    // A real value can have the name of the rest, which has no parts.
+    if (!isOthers) byPath.set(pathKey(breakdownValues), part)
+  }
+  return byPath.get(pathKey([]))
+}
+
+/** Whether a part says more one level down. One value alone doesn't where it is "(not set)". */
+export const isSplit = ({ parts }: NestedPart): boolean => {
+  const [first] = parts
+  return parts.length > 1 || (parts.length === 1 && (first.value !== '' || isSplit(first)))
+}
+
+/** The part that somebody opened, after all it lies in. As far down as this answer still has it. */
+export const openedTrail = (whole: NestedPart, values: readonly string[]) => {
+  const trail = [whole]
+  for (const value of values) {
+    const next = trail[trail.length - 1].parts.find(part => part.value === value && !part.isOthers)
+    if (!next || !isSplit(next)) break
+    trail.push(next)
+  }
+  return trail
+}
+
+/** Why a part's own parts can't be drawn as shares of it, or null where they can. */
+export const sharesBlockedReason = ({ total, parts }: NestedPart) => {
+  if (parts.some(part => part.total < 0)) return t`Sunburst charts require non-negative values`
+  return total > 0 ? null : t`No positive values to draw in this period`
+}
+
+const { UNSPECIFIED, TOTAL, SUM } = AggregationType
+const ADDS_UP: ReadonlySet<unknown> = new Set([UNSPECIFIED, TOTAL, SUM])
+
+const needsBreakdowns = () => t`Needs one event and two or more breakdowns`
+
+/** Why a trend can't be drawn as a sunburst, or null where it can. */
+export const sunburstBlockedReason = ({
+  events,
+  breakdowns,
+  formulas,
+}: {
+  events: readonly { aggregation?: AggregationType }[]
+  breakdowns: readonly unknown[]
+  formulas: readonly unknown[]
+}) => {
+  if (formulas.length > 0) return t`Doesn't go with a formula`
+  if (events.length !== 1 || breakdowns.length < 2) return needsBreakdowns()
+  return events.every(({ aggregation = TOTAL }) => ADDS_UP.has(aggregation)) ? null : t`Needs total events or a sum`
+}
+
+/** The same of a saved query, whose event can be every kind at once. */
+export const nestBlockedReason = (spec: InsightQuerySpec) => {
+  if (spec.insightType !== InsightType.TRENDS || spec.session) return needsBreakdowns()
+  const isOneEvent = spec.events.every(({ event, combineKinds }) => event?.kind || combineKinds)
+  return isOneEvent ? sunburstBlockedReason(spec) : needsBreakdowns()
+}
+
+/** Whether an answer has lines in place of the nested totals it was asked for, as an older server sends. */
+export const lacksNesting = (spec: InsightQuerySpec | undefined, { nestedTotals, series }: TrendsResult) =>
+  !!spec?.nestBreakdowns && nestedTotals.length === 0 && series.length > 0

@@ -209,7 +209,7 @@ export const DashboardInsightContent = ({
     [insightType, effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
-  const drawnView = drawnViewMode(insightType, tile?.viewMode ?? viewMode)
+  const drawnView = drawnViewMode(query?.spec, tile?.viewMode ?? viewMode)
   // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
   const pairsBuckets = drawsComparisonLine(drawnView)
   const compareWindow = useMemo(

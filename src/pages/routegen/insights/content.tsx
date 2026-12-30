@@ -8,6 +8,7 @@ import {
   type Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
+  type NestedTotal,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
@@ -42,6 +43,7 @@ import {
   RetentionTotals,
   SankeyChart,
   SummaryStats,
+  SunburstChart,
   TopKList,
   WeekdayHourGrid,
 } from './charts'
@@ -59,6 +61,7 @@ import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
+const SUNBURST_HEIGHT = 'h-88.75 @3xl:h-106'
 
 export type CompareCaption = 'line' | 'empty'
 
@@ -145,6 +148,7 @@ export const InsightsContent = memo(function InsightsContent({
   lacksTotals = false,
   recorded,
   viewMode,
+  nestedTotals = EMPTY_ARRAY,
   granularity,
   breakdowns,
   breakdownResponseLimit,
@@ -222,6 +226,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
+  // What a sunburst draws, in place of the series.
+  nestedTotals?: readonly NestedTotal[]
   granularity: Granularity
   breakdowns: string[]
   breakdownResponseLimit: number
@@ -739,6 +745,17 @@ export const InsightsContent = memo(function InsightsContent({
     return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }
 
+  const renderSunburst = () => {
+    if (resultCase !== 'trends') return renderLoadingEmptyState()
+    if (nestedTotals.length > 0) {
+      return <SunburstChart rows={nestedTotals} breakdowns={breakdowns} valueFormat={valueFormat} compact={compact} />
+    }
+    // An older server sends the lines that it always has.
+    return resultSeriesCount > 0
+      ? renderReason(t`This server doesn't support this kind of chart yet`)
+      : renderNoEvents()
+  }
+
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
   if (limitReason) {
@@ -756,7 +773,7 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  if (pending) return renderPending()
+  if (pending) return renderPending(viewMode === 'sunburst' ? SUNBURST_HEIGHT : undefined)
 
   if (error) {
     return (
@@ -783,6 +800,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
   if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
+  if (viewMode === 'sunburst') return renderSunburst()
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0 || (viewMode === 'treemap' && collapsedValues.length > 0)) {
