@@ -8,6 +8,7 @@ paths:
   - "src/components/{skeleton-rows,pending-figure,busy-label,loading-spinner,load-error}*"
   - "src/components/ui/skeleton.tsx"
   - "src/components/layout/sidebar-nav.tsx"
+  - "src/lib/fresh-tab*"
 ---
 
 # Loading
@@ -35,3 +36,10 @@ A page draws what it knows at once, and nothing on screen moves when the rest ar
 - An empty event list is never kept, or the setup screen would show for a moment over a project's first events.
 - A dashboard that changed since shows as it was until the read lands, as one opened from the list does (`dashboards.md`).
 - The copy is one customer's, stamped like `lastProjectAtom`, and gone at sign-out.
+
+## A newer version in an open tab
+
+A tab that nobody has touched for four hours reloads by itself once there is a newer version (`lib/fresh-tab.ts`), since an old one would save a dashboard in its own way. It never does in the background, where every reload would count as a visit.
+
+- **What somebody sets up on a page, and neither its address nor the browser's storage holds, takes `data-lost-on-reload`**, and only while there is something to lose: `data-lost-on-reload={isPicked || undefined}`. It goes on something that is always drawn: the filter on Notes is gone in a period without notes, and is still there for the next one. A page that always has it never gets a newer version. Typed text, a form in use, an open menu or dialog and unsaved changes to a dashboard are found without it. How far somebody had read may be lost, such as the scroll position or an open row.
+- **A period's name isn't in the address**, whose two times mean those days to whoever opens the link. It stays beside them in the browser's history (`namedRange`), so a reload keeps "Last 7 days". A page gets it from `readTimeGranularityQueryParams()` with nothing passed to it, and writes the period back, which has moved on with the clock. What is kept there is written by one version and read by the next, so keep it this small.

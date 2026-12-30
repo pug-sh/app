@@ -17,7 +17,9 @@ paths:
 bunx shadcn@latest add @bklit/<component> --overwrite
 ```
 
-Area, line, bar and funnel charts render through it, each in a wrapper of ours in `insights/charts/`. We draw the pie, the user flow, the ranked list and the two retention tables ourselves, some with parts of it.
+Area, line, bar, box, violin, treemap and funnel charts render through it, each in a wrapper of ours in `insights/charts/`. We draw the pie, the sunburst, the user flow, the ranked list and the two retention tables ourselves, some with parts of it.
+
+Only three files of bklit's Gantt chart are here: `gantt-css.ts`, `gantt-fill.tsx` and `gantt-scales.ts` in `gantt/`, which the notes timeline places and paints its marks with. Don't add the component for them: it brings 22 more files.
 
 ## Changing how a chart looks or works
 
@@ -25,7 +27,7 @@ Wrap it, and pass props, `className` and colours in. `useVendoredChartPrep` and 
 
 1. **A broken import path**: put a re-export where it points.
 2. **Missing behaviour**: re-provide the chart context. `ChartStableContext` is exported, and `date-labels.tsx` overrides its labels with ones in the project's reporting zone.
-3. **An upstream bug with no way in**: rewrite it in the build (`vite.config.ts`), throw if the text it looks for has moved, and report it upstream. `alignYDomainToAxisTicks` is the live one.
+3. **An upstream bug with no way in**: rewrite it in the build (`vite.config.ts`), throw if the text it looks for has moved, and report it upstream. `CHART_PATCHES` there lists the live ones. Each keeps the file's line breaks, as the build gives no new source map.
 
 Prefer an upstream component over one of ours, and look again at every add: several workarounds went that way.
 
@@ -50,6 +52,7 @@ Then run the tests that see what a type check can't: `vendored-date-labels`, `ve
 - **The y-domain's tick count is in two places**, the build patch and `Y_TICK_COUNT` (`common.ts`). Change both, or a plot no longer ends on a labelled line.
 - **Label columns are sized from the font's measured widths** (`helpers.ts`). A change of face needs them measured again (`typography.md`).
 - No `scale` or `zoom` above a chart on the screen: the notes layer places its hover with `getBoundingClientRect`, and a scale takes the type under 12px. Only a print has one (`shell.md`).
+- **A chart placed in pixels takes `data-keeps-width`**, unless its svg has a `width`, which `lib/print-width.ts` finds by itself. Otherwise the paper cuts it off.
 - The usual band lands at once, and only the line moves. `takesBand` has to hold for the chart's life, since a change of duration while the line waits or glides stops it there.
 - Pass `formatValue` to the axis, never upstream's `formatLargeNumbers`, which only divides by 1,000: 1.2M reads `1200k`.
 - The vendored funnel draws one funnel, so a breakdown is one small chart per split, laid out by the wrapper.
@@ -58,4 +61,4 @@ Then run the tests that see what a type check can't: `vendored-date-labels`, `ve
 ## Don't bring back
 
 - recharts, visx and `components/ui/chart.tsx`.
-- Log scale and zero baseline. The vendored shell has only a linear scale. `VisualizationOptions.logScale` and `zeroBaseline` are still on the proto and may be true on old tiles, and are ignored.
+- Log scale and zero baseline. The vendored shell has only a linear scale. `VisualizationOptions.logScale` and `zeroBaseline` are still on the proto and may be true on old tiles, and are ignored. A funnel's times are the exception. They stand at their logarithm (`placeOfTime`) with an axis of ours, since one person who took weeks would press all the others against the edge.
