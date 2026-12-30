@@ -3,7 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { holdsText } from '@/lib/lazy'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { typeText } from '@/test/type-text'
 
 const { live, map } = vi.hoisted(() => ({
   live: { current: {} },
@@ -89,6 +92,39 @@ it('says who is picked, and how many the filters leave', () => {
   live.current = feed(answered)
   rerender(<LiveVisitorsPage />)
   expect(screen.getByText(/^Left/).textContent).toBe('Left · last did signup')
+})
+
+// The address has neither.
+it('keeps the tab from reloading by itself while a filter or another stretch of time is picked', () => {
+  const visit = create(ActivityEventSchema, { distinctId: 'ana', kind: 'signup' })
+  const answered = { loading: false, lastUpdated: new Date(), events: [visit] }
+  live.current = feed(answered)
+  const { rerender } = render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
+  expect(holdsReloadBack()).toBe(false)
+
+  live.current = feed({ ...answered, windowMs: 15 * 60 * 1000 })
+  rerender(<LiveVisitorsPage />)
+  expect(holdsReloadBack()).toBe(true)
+
+  live.current = feed(answered)
+  rerender(<LiveVisitorsPage />)
+  expect(holdsReloadBack()).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
+  fireEvent.click(screen.getByText('All events'))
+  fireEvent.click(screen.getByRole('option', { name: /signup/ }))
+  expect(holdsReloadBack()).toBe(true)
+})
+
+it('lets the tab reload by itself again once the search is cleared', () => {
+  const visit = create(ActivityEventSchema, { distinctId: 'ana', kind: 'signup' })
+  live.current = feed({ loading: false, lastUpdated: new Date(), events: [visit] })
+  render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
+  typeText(screen.getByRole('textbox'), 'ana')
+  expect([holdsReloadBack(), holdsText()]).toEqual([true, true])
+
+  fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect([holdsReloadBack(), holdsText()]).toEqual([false, false])
 })
 
 // happy-dom lays nothing out, so the list is told its size.

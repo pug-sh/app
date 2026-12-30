@@ -21,6 +21,7 @@ import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
 import { jwtFor } from '@/test/jwt'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { personNote, pugNote, rangeNote, renderPage, serveNotes, trendsOf, weekAfter } from '@/test/note-charts'
 import { appReleaseNote, contentNote, dropNote, surgeNote } from '@/test/pug-notes'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
@@ -395,6 +396,30 @@ describe('the filter of a long list', () => {
     expect(part('All notes').getByText('No notes match these filters.')).toBeTruthy()
   })
 
+  it('keeps the tab from reloading by itself while something is picked, which the address leaves out', async () => {
+    await open(many(21))
+    expect(holdsReloadBack()).toBe(false)
+    await pick('Release')
+    expect(holdsReloadBack()).toBe(true)
+    await pick('Release')
+    expect(holdsReloadBack()).toBe(false)
+  })
+
+  // The filter is out of sight then, and still there for the next period.
+  it('keeps the tab from reloading in a period without notes, too', async () => {
+    await open(many(21))
+    await pick('Release')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await closed()
+    await pickPeriod('Last 7 days')
+    await waitFor(() => expect(saysNone()).toBeTruthy())
+    expect(filter()).toBeNull()
+    expect(holdsReloadBack()).toBe(true)
+
+    await pickPeriod('All time')
+    await waitFor(() => expect(filter()?.textContent).toBe('notesRelease'))
+  })
+
   it('leaves the focus on the section above once the only note it leaves in is deleted', async () => {
     const sale = personNote('Sale', '2026-12-02T10:00:00Z', { category: Category.CAMPAIGN })
     await open([...many(21), sale])
@@ -636,6 +661,21 @@ it('follows the address, which a press on Notes in the sidebar takes the period 
   fireEvent.click(screen.getByRole('link', { name: 'Notes' }))
   await waitFor(() => expect(listed()).toHaveLength(NOTES.length))
   expect(screen.getByText('Last 3 months')).toBeTruthy()
+
+  await act(async () => window.history.back())
+  await waitFor(() => expect(listed()).toEqual(['Winter sale starts']))
+  expect(screen.getByText('Last 7 days')).toBeTruthy()
+})
+
+it('opens on the period picked once it is loaded again, up to today, and so does whoever is sent its address', async () => {
+  const { unmount } = await open(NOTES)
+  await pickPeriod('Last 7 days')
+  unmount()
+
+  vi.setSystemTime(new Date(2026, 11, 26, 12))
+  await open(NOTES)
+  expect(screen.getByText('Last 7 days')).toBeTruthy()
+  expect(readPeriod(window.location.search)?.from).toEqual(new Date(2026, 11, 19))
 })
 
 describe('the line about the weekly email', () => {

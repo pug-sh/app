@@ -18,7 +18,16 @@ import { Shell } from './shared-dashboard-skeleton'
 const schema = () => z.object({ password: z.string().min(1, t`Enter the password`) })
 
 /** What a shared page shows until it has its password. It says nothing of what is behind it. */
-export const SharedPassword = ({ shareId, onGone }: { shareId: string; onGone: () => void }) => {
+export const SharedPassword = ({
+  shareId,
+  isChanged,
+  onGone,
+}: {
+  shareId: string
+  // Whether dates or a granularity were picked before the password changed. The page comes back with them.
+  isChanged: boolean
+  onGone: () => void
+}) => {
   const unlock = useSetAtom(unlockSharedAtom)
   const form = useForm({ resolver: zodResolver(schema()), defaultValues: { password: '' } })
   const { errors, isSubmitting } = form.formState
@@ -40,7 +49,7 @@ export const SharedPassword = ({ shareId, onGone }: { shareId: string; onGone: (
   }
 
   return (
-    <Shell>
+    <Shell isChanged={isChanged}>
       <div className="flex flex-col items-center py-12 text-center">
         <span className="mb-4 flex size-10 items-center justify-center rounded-full border text-muted-foreground">
           <Lock className="size-4.5" aria-hidden />

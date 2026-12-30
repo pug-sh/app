@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -422,6 +422,14 @@ const Insights = () => {
   ])
   const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
   useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot }))
+  // The address has the last two only while they are drawn.
+  const isViewInAddress = pickedView === 'line' || isWeekdayHour || isSunburst
+  const hasOwnLook =
+    timelineOpen ||
+    funnelView !== 'conversion' ||
+    timingPlot !== 'violin' ||
+    !isViewInAddress ||
+    !equals(VisualizationOptionsSchema, visualization, create(VisualizationOptionsSchema))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -1032,6 +1040,7 @@ const Insights = () => {
       }
     >
       <div
+        data-lost-on-reload={hasOwnLook || undefined}
         className={cn(
           '-mx-page-gutter px-page-gutter space-y-2 border-b border-border/50 bg-background -mt-4 pt-1 pb-2 mb-4',
           stickyClassName,

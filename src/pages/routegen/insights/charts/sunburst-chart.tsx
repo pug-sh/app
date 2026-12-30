@@ -144,7 +144,12 @@ export const SunburstChart = ({
   const left = over?.point && cardLeft(over.point.x, box.width)
 
   return (
-    <div ref={boxRef} className={cn('relative', compact && 'h-full min-h-0')} data-keeps-width>
+    <div
+      ref={boxRef}
+      className={cn('relative', compact && 'h-full min-h-0')}
+      data-keeps-width
+      data-lost-on-reload={trail.length > 1 || undefined}
+    >
       {shown && box.width > 0 ? (
         <div className={layoutClass(isWide, compact)}>
           <nav
