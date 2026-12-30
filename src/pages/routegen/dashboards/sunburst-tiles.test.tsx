@@ -141,6 +141,8 @@ it('keeps its lines until the first nested totals are there', async () => {
     ({ spec }: QueryRequest) => new Promise(resolve => void (answer = () => resolve(answerOf(spec)))),
   )
   await act(async () => rerender(tile(NESTED)))
+  // It asks in a timer, and an answer given before that would be lost.
+  await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   expect(screen.queryByText("This server doesn't support this kind of chart yet")).toBeNull()
   expect(screen.getAllByText(/Spain/).length).toBeGreaterThan(0)
   await act(async () => answer())
