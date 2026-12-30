@@ -21,6 +21,7 @@ import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insi
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { useSentProperties } from '@/components/event-filters/hooks'
 import { NotLoadedPrint } from '@/components/not-loaded-print'
 import { ShareChartButton } from '@/components/share-chart-button'
 import { TwemojiIcon } from '@/components/twemoji-icon'
@@ -175,6 +176,15 @@ export const DashboardUnreadableTile = ({ tile, editing, onPatch }: TileContentP
   </TileShell>
 )
 
+// What a tile asks for under the board's filters. Until it's known which of them the event a sum is divided by can take,
+// it waits, or it would show one number and then another.
+const useFilteredSpec = (tile: DashboardTile, filters: readonly ActiveFilter[]) => {
+  const saved = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  const { properties: spendHas, loading } = useSentProperties(saved?.retentionSpend?.event?.kind)
+  const spec = useMemo(() => applyDashboardFilters(saved, filters, spendHas), [saved, filters, spendHas])
+  return { saved, spec, spendHas, waits: loading && filters.length > 0 }
+}
+
 // A link to a note opens it on the first chart to read it, wherever that is, and its numbers need that chart's answer.
 const opensNote = () => readNoteParam(window.location.search) !== undefined
 
@@ -197,12 +207,9 @@ const DashboardInsightTile = ({
   onShown?: (shown: ShownAnswer | undefined) => void
 }) => {
   const filters = globalFilters ?? NO_FILTERS
-  const savedSpec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
-  const query = useMemo(() => {
-    const spec = applyDashboardFilters(savedSpec, filters)
-    return spec ? create(QueryRequestSchema, { spec }) : undefined
-  }, [savedSpec, filters])
-  const overlap = dashboardFilterOverlap(savedSpec, filters)
+  const { saved, spec, spendHas, waits } = useFilteredSpec(tile, filters)
+  const query = useMemo(() => (spec ? create(QueryRequestSchema, { spec }) : undefined), [spec])
+  const overlap = dashboardFilterOverlap(saved, filters, spendHas)
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
   const { near, watch } = useNearScreen(opensNote)
 
@@ -241,12 +248,13 @@ const DashboardInsightTile = ({
           granularityOverride={globalGranularity}
           queryKeyPrefix={tile.id}
           emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
+          spendHas={spendHas}
           refreshes={storedAnswers?.refreshes}
           onAnswerAge={storedAnswers ? setAge : undefined}
           onShown={onShown}
           editing={editing}
           compact
-          held={!near}
+          held={!near || waits}
         />
       </div>
       {near ? null : <NotLoadedPrint />}
@@ -285,10 +293,7 @@ const DashboardTileLinks = ({
   globalFilters?: readonly ActiveFilter[]
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const spec = applyDashboardFilters(
-    tile.content.case === 'insight' ? tile.content.value.spec : undefined,
-    globalFilters ?? NO_FILTERS,
-  )
+  const { spec } = useFilteredSpec(tile, globalFilters ?? NO_FILTERS)
   if (!spec) return null
   const query = create(QueryRequestSchema, { spec })
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))

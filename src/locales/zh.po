@@ -5329,9 +5329,17 @@ msgstr "筛选"
 msgid "Filter by property..."
 msgstr "按属性筛选…"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter it the same way"
+msgstr "以同样方式筛选该事件"
+
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "无法加载以下事件的筛选属性：{failed}。可用的筛选属性可能不完整。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter that event in its own row too, if it has a property for this."
+msgstr "如果该事件有对应的属性，请在它自己的那一行也添加筛选条件。"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "filtered by {property}"
@@ -5340,10 +5348,6 @@ msgstr "按 {property} 筛选"
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
 msgstr "筛选条件"
-
-#: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
-msgstr "筛选条件只筛选人，不筛选作为除数的事件，因此这些数值可能偏低。请在该事件那一行也添加筛选条件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
@@ -8251,6 +8255,10 @@ msgstr "成员"
 msgctxt "how many"
 msgid "People"
 msgstr "人数"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "People are filtered by <0>{names}</0>, but the event you divide by isn't, so these numbers can read too low."
+msgstr "已按 <0>{names}</0> 对人进行筛选，但作为除数的事件未按此筛选，因此这些数值可能偏低。"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People count once they have done the second event, so a number falls when somebody joins with less."

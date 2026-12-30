@@ -81,6 +81,7 @@ export const InsightTileView = ({
   usualHours,
   onBandDrawn,
   emptyQualifier,
+  spendHas,
   timeZone: timeZoneProp,
   fillRange,
   coveredRange = fillRange,
@@ -123,6 +124,7 @@ export const InsightTileView = ({
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
   emptyQualifier?: EmptyQualifier
+  spendHas?: readonly string[]
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
@@ -382,6 +384,7 @@ export const InsightTileView = ({
         band={band}
         onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
+        spendHas={spendHas}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}
         stale={!answersTileSpec}

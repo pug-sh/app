@@ -27,6 +27,7 @@ import { insightsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { useSentProperties } from '@/components/event-filters/hooks'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import Page from '@/components/layout/page'
@@ -135,7 +136,14 @@ import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteRea
 import { MapControls } from './map-controls'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
-import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
+import {
+  asksForValues,
+  formDays,
+  isOpenEnded,
+  missingInSpend,
+  retentionFields,
+  useRetentionOptions,
+} from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { askWithTotalAtom } from './session-total'
@@ -755,6 +763,15 @@ const Insights = () => {
     [store, filtersAtom, resetFilters, ofSpend, retentionOptions, updateRetention],
   )
 
+  const { properties: spendHas } = useSentProperties(ofSpend ? retentionOptions.spend.kind : '')
+  // From the form, since the answer on screen can be older: a second press then adds nothing.
+  const filterSpend = useCallback(() => {
+    const { spend } = retentionOptions
+    updateRetention({
+      spend: { ...spend, filters: [...spend.filters, ...missingInSpend(askedSpec, spendHas).filters] },
+    })
+  }, [retentionOptions, askedSpec, spendHas, updateRetention])
+
   // Render helpers.
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
@@ -1192,7 +1209,9 @@ const Insights = () => {
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
                 valueFormat={sessionFormat(resultSpec)}
+                spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
+                onFilterSpend={ofSpend ? filterSpend : undefined}
                 userFlow={userFlow}
                 isMap={isMap}
                 mapIncompleteReason={mapIncomplete}

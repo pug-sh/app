@@ -156,7 +156,9 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks,
   retentionResult,
   resultSpec,
+  spendHas,
   onCurrency,
+  onFilterSpend,
   userFlow,
   hideLegend,
   legendPosition,
@@ -238,8 +240,12 @@ export const InsightsContent = memo(function InsightsContent({
   // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
   // one event is about.
   resultSpec?: InsightQuerySpec
+  // What the event a sum is divided by is known to have. A shared dashboard leaves it out: its reader may not ask.
+  spendHas?: readonly string[]
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
+  // Puts the filters on people on the event a sum is divided by too.
+  onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
   // Hides the shared series-summary legend. The traffic-analytics
@@ -683,7 +689,9 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         compact={compact}
+        spendHas={spendHas}
         onCurrency={onCurrency}
+        onFilterSpend={onFilterSpend}
       />
     )
   }

@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, fromJson, type Message, type MessageInitShape, toJson } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import {
   GetFilterSchemaResponseSchema,
@@ -17,7 +17,8 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
-import { ROLLING_DAYS } from '@/test/retention-answers'
+import { RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
+import { missingInSpend } from '../insights/retention-options'
 import {
   applyDashboardFilters,
   commonDashboardSchema,
@@ -71,6 +72,8 @@ describe('dashboard filter composition', () => {
     expect(filtered.filterGroups.every(group => group.filters.length > 0)).toBe(true)
     expect(spec).toEqual(before)
     expect(filtered.events).toEqual(spec.events)
+    // The server refuses one beside any other measure.
+    expect(filtered.retentionSpend).toBeUndefined()
   })
 
   it('restores the original spec when cleared and filters a spec without saved groups', () => {
@@ -86,6 +89,100 @@ describe('dashboard filter composition', () => {
       property: 'tenant',
       source: PropertySource.PROFILE,
       values: ['acme', 'other'],
+    })
+  })
+
+  // The bar has no row for that event, so nobody could filter it there.
+  describe('on the event a sum is divided by', () => {
+    const { AUTO, CUSTOM, PROFILE } = PropertySource
+    const { EQUALS, IN, IS_SET } = FilterOperator
+    const HAS = ['amount', 'campaign', 'geo', 'source']
+    const is = (property: string, value: string) => ({ property, source: CUSTOM, operator: EQUALS, value })
+    type Spec = Exclude<MessageInitShape<typeof InsightQuerySpecSchema>, Message>
+    const divided = (fields: Spec, filters = [is('source', 'google')]) =>
+      create(InsightQuerySpecSchema, {
+        ...RETURN_BY_CAMPAIGN.spec,
+        retentionSpend: { event: { kind: 'ad_spend', filters }, amountProperty: 'amount' },
+        ...fields,
+      })
+    // As it is stored and sent.
+    const onSpend = (spec?: InsightQuerySpec) =>
+      spec && fromJson(InsightQuerySpecSchema, toJson(InsightQuerySpecSchema, spec)).retentionSpend?.event?.filters
+
+    it.each([
+      ['AND', LogicalOperator.AND],
+      ['OR', LogicalOperator.OR],
+    ])('go by its own names, where it has them (outer %s)', (_, filterGroupsOperator) => {
+      const spec = divided({
+        breakdowns: [{ property: 'market' }],
+        retentionSpend: {
+          event: { kind: 'ad_spend', filters: [is('source', 'google')] },
+          amountProperty: 'amount',
+          breakdownProperties: ['geo'],
+        },
+        filterGroupsOperator,
+        filterGroups: [{ filters: [{ property: 'a' }] }, { filters: [{ property: 'b' }] }],
+      })
+      const before = structuredClone(spec)
+      const board = [
+        createFilter('$utmCampaign', AUTO, IN, ['spring', 'summer']),
+        createFilter('market', CUSTOM, EQUALS, 'India'),
+        // It has a name for this one, and none of its events has it.
+        createFilter('$utmMedium', AUTO, EQUALS, 'cpc'),
+        // It has no name for this one, as far as anybody knows.
+        createFilter('$browser', AUTO, EQUALS, 'Safari'),
+        // It is no person.
+        createFilter('campaign', PROFILE, EQUALS, 'vip'),
+        // All of it can have brought them, also what names no source.
+        createFilter('$utmSource', AUTO, IS_SET),
+      ]
+      const filtered = applyDashboardFilters(spec, board, HAS)!
+      expect(onSpend(filtered)).toMatchObject([
+        is('source', 'google'),
+        { property: 'campaign', source: CUSTOM, operator: IN, values: ['spring', 'summer'] },
+        is('geo', 'India'),
+      ])
+      // The table then names what that event still lacks, once each.
+      const lacks = ['$browser', '$utmMedium', 'a', 'b', 'campaign']
+      expect(missingInSpend(filtered, HAS).names.toSorted()).toEqual(lacks)
+      expect(spec).toEqual(before)
+    })
+
+    // One on what it doesn't have would leave nothing to divide by.
+    it('stay off it while nobody knows what it has', () => {
+      const filtered = applyDashboardFilters(divided({}), [createFilter('$utmCampaign', AUTO, EQUALS, 'spring')])
+      expect(onSpend(filtered)).toMatchObject([is('source', 'google')])
+      expect(missingInSpend(filtered!).names).toEqual(['$utmCampaign'])
+    })
+
+    const spring = { ...is('$utmCampaign', 'spring'), source: AUTO }
+    const sale = is('campaign', 'Spring Sale')
+    const seasons = createFilter('$utmCampaign', AUTO, IN, ['spring', 'summer'])
+    const justSpring = createFilter('$utmCampaign', AUTO, EQUALS, 'spring')
+
+    it.each([
+      [
+        "leave somebody's own match for the tile's filter on people as it is",
+        [spring],
+        [sale],
+        justSpring,
+        ['Spring Sale'],
+      ],
+      [
+        "go beside a copy of the tile's filter on people",
+        [spring],
+        [is('campaign', 'spring')],
+        seasons,
+        ['spring', 'spring,summer'],
+      ],
+      ['go beside its own where nobody filters people', [], [sale], justSpring, ['Spring Sale', 'spring']],
+      ['go on it once', [], [is('campaign', 'spring')], justSpring, ['spring']],
+    ])('%s', (_, ofPeople, ofSpend, filter, expected) => {
+      const [first, second] = RETURN_BY_CAMPAIGN.spec.events
+      const events = [{ event: { ...first.event, filters: ofPeople } }, second]
+      const filtered = applyDashboardFilters(divided({ events }, ofSpend), [filter], HAS)!
+      expect(onSpend(filtered)?.map(({ value, values }) => value || values.join())).toEqual(expected)
+      expect(missingInSpend(filtered, HAS).names).toEqual([])
     })
   })
 })
@@ -201,6 +298,16 @@ describe('dashboard filter overlap', () => {
       ['$browser'],
     )
     expect(splits(spec({ map: {} }))).toEqual(['$country'])
+  })
+
+  it("finds the filters of the event a sum is divided by, where one of the board's joins them", () => {
+    const own = (property: string, value: string) => ({ property, operator: FilterOperator.EQUALS, value })
+    const filters = [own('campaign', 'Spring Sale'), own('source', 'google')]
+    const divided = spec({ ...RETURN_BY_CAMPAIGN.spec, retentionSpend: { event: { kind: 'ad_spend', filters } } })
+    const spring = createFilter('$utmCampaign', PropertySource.AUTO, FilterOperator.EQUALS, 'spring')
+    const found = (has?: string[]) => dashboardFilterOverlap(divided, [spring], has).filters.map(({ value }) => value)
+    expect(found(['campaign', 'source'])).toEqual(['Spring Sale'])
+    expect(found(['source'])).toEqual([])
   })
 
   it('finds nothing without dashboard filters or a spec', () => {
