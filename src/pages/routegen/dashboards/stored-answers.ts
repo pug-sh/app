@@ -69,10 +69,11 @@ export const replaceIfOld = async <T extends { age?: AnswerAge }>(
   try {
     return await again()
   } catch (err) {
-    // These are answers, not failures to wait out: a link no longer shared shows as gone, and one with a new password
-    // asks for it.
+    // These are answers, not failures to wait out: a link no longer shared shows as gone, one with a new password asks
+    // for it, and one whose dates are fixed now goes back to them.
     const gone = err instanceof ConnectError && err.code === Code.NotFound
-    if (signal.aborted || gone || errorReason(err) === 'SHARE_PASSWORD_REQUIRED') throw err
+    const reason = errorReason(err)
+    if (signal.aborted || gone || reason === 'SHARE_PASSWORD_REQUIRED' || reason === 'SHARE_DATES_FIXED') throw err
     console.error('Query failed, so the old answer stays up:', err)
     return first
   }

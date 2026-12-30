@@ -261,12 +261,16 @@ it('takes a trend line past a day without a value, not down to 0', () => {
   expect(atZero.figure).not.toBe(drawn.figure)
 })
 
-// Four weeks from a Wednesday on. A picked range is asked for from the Monday before, and the saved one as it is.
-const FROM_WEDNESDAY = { from: new Date(Date.UTC(2026, 5, 3)), to: new Date(Date.UTC(2026, 5, 29)) }
+// Four weeks. A picked range is asked for from a Monday on, and the saved one from whichever day it starts.
+const until = new Date(Date.UTC(2026, 5, 29))
 it.each([
-  ['keeps the first week of a picked range', { timeRange: FROM_WEDNESDAY }, { lines: 1, figure: '+10% a week' }],
-  ['leaves out the cut first week of the saved one', { savedRange: FROM_WEDNESDAY }, { lines: 0, figure: undefined }],
-])('%s in a trend line on a public link', (_, range, drawn) => {
+  [
+    'keeps a whole first week',
+    { from: new Date(Date.UTC(2026, 5, 1)), to: until },
+    { lines: 1, figure: '+10% a week' },
+  ],
+  ['leaves out a cut first week', { from: new Date(Date.UTC(2026, 5, 3)), to: until }, { lines: 0, figure: undefined }],
+])('%s in a trend line on a public link', (_, asked, drawn) => {
   const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
   const points = [100, 110, 121, 133].map((value, week) => ({
     time: timestampFromDate(new Date(Date.UTC(2026, 5, 1 + 7 * week))),
@@ -279,7 +283,7 @@ it.each([
   })
   const { container } = render(
     <Provider store={createStore()}>
-      <SharedTileBody renderedTile={renderedTile} granularity={Granularity.WEEK} timeZone="UTC" {...range} />
+      <SharedTileBody renderedTile={renderedTile} granularity={Granularity.WEEK} timeZone="UTC" asked={asked} />
     </Provider>,
   )
   expect(trendOf(container)).toEqual(drawn)

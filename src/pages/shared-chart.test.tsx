@@ -1,0 +1,335 @@
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route, Router } from 'wouter'
+import { memoryLocation } from 'wouter/memory-location'
+import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
+import { RollingRange } from '@/api/genproto/common/v1/rolling_range_pb'
+import {
+  DashboardTileViewMode,
+  type RenderedTile,
+  RenderedTileSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type SharedDashboardsServiceQueryRequest,
+  type SharedDashboardsServiceQueryResponse,
+  SharedDashboardsServiceQueryResponseSchema,
+  type SingleChartSchema,
+} from '@/api/genproto/public/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { refusedBecause } from '@/test/rpc-errors'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { inZoneAsync } from '@/test/timezone'
+import SharedDashboard from './shared-dashboard'
+
+const { query } = vi.hoisted(() => ({
+  query: vi.fn<(request: SharedDashboardsServiceQueryRequest) => Promise<SharedDashboardsServiceQueryResponse>>(),
+}))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return {
+    sharedDashboardsRPCAtom: atom({ query }),
+    orgsRPCAtom: atom({}),
+    projectsRPCAtom: atom({}),
+    insightsRPCAtom: atom({}),
+  }
+})
+
+// happy-dom reports the container as 0x0, and an unsized chart renders nothing at all.
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 300 }),
+}))
+
+const HOUR_MS = 3_600_000
+// Half past five in the afternoon in Kolkata, where the project's days begin at 18:30 UTC.
+const NOW = '2026-11-14T12:00:00Z'
+const istDay = (day: number, month = 10) => new Date(Date.UTC(2026, month, day - 1, 18, 30))
+const dates = (from: Date, to = new Date(NOW)) => ({ from: timestampFromDate(from), to: timestampFromDate(to) })
+const LAST_30_DAYS = { rollingRange: RollingRange.LAST_30_DAYS, timeRange: dates(istDay(15, 9)) }
+
+const COUNT = {
+  insightType: InsightType.TRENDS,
+  events: [{ event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }],
+}
+const HOW_OFTEN = { ...COUNT, insightType: InsightType.HOW_OFTEN }
+const RETENTION = { insightType: InsightType.RETENTION, events: [{ event: { kind: 'signup' } }] }
+
+const drawn = (spec: MessageInitShape<typeof InsightQuerySpecSchema> = COUNT, viewMode = DashboardTileViewMode.LINE) =>
+  create(RenderedTileSchema, {
+    tile: { id: 'c1', displayName: 'New sign-ups', viewMode, content: { case: 'insight', value: { spec } } },
+    outcome: {
+      case: 'result',
+      value: {
+        computedAt: timestampFromDate(new Date(NOW)),
+        result: {
+          case: 'trends',
+          value: {
+            series: [
+              {
+                eventKind: 'signup',
+                points: [11, 12].map((day, at) => ({ time: timestampFromDate(istDay(day)), value: 4 + 4 * at })),
+              },
+            ],
+          },
+        },
+      },
+    },
+  })
+
+// A link as its owner has set it. Its server asks nothing of a visitor that the real one doesn't.
+type Link = MessageInitShape<typeof SingleChartSchema> & { granularity?: Granularity; tile?: RenderedTile }
+let link: Link
+const answer = ({ granularity = Granularity.DAY, tile = drawn(), ...singleChart } = link) =>
+  create(SharedDashboardsServiceQueryResponseSchema, {
+    dashboard: { id: 'c1', displayName: 'New sign-ups', defaultGranularity: granularity, tiles: [tile] },
+    singleChart,
+    reportingTimezone: 'Asia/Kolkata',
+  })
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.parse(NOW), toFake: ['Date'] })
+  link = { ...LAST_30_DAYS }
+  query.mockImplementation(async ({ timeRange, granularity }) => {
+    if ((timeRange || granularity) && !link.allowDateChanges) {
+      throw refusedBecause('SHARE_DATES_FIXED', Code.FailedPrecondition)
+    }
+    return answer()
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  query.mockReset()
+})
+
+const mount = () =>
+  render(
+    <Provider store={createStore()}>
+      <Router hook={memoryLocation({ path: '/shared/share-1' }).hook}>
+        <Route path="/shared/:shareId">
+          <SharedDashboard />
+        </Route>
+      </Router>
+    </Provider>,
+  )
+const opened = async (settings: Link = {}) => {
+  Object.assign(link, settings)
+  const page = await act(async () => mount())
+  await screen.findByRole('heading', { name: 'New sign-ups' })
+  return page
+}
+const chip = (name: string) => screen.queryByText(name)?.closest('button')?.textContent
+const choose = async (name: string, option: string) => {
+  const asked = query.mock.calls.length
+  fireEvent.click(screen.getByText(name))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${option}`) })))
+  await waitFor(() => expect(query.mock.calls.length).toBeGreaterThan(asked))
+}
+// What each request asked for, beside the link.
+const asked = () =>
+  query.mock.calls.map(([{ timeRange, granularity }]) => ({
+    from: timeRange?.from && timestampDate(timeRange.from).toISOString(),
+    granularity: Granularity[granularity],
+  }))
+const NOTHING = { from: undefined, granularity: 'UNSPECIFIED' }
+const axisDays = () => screen.queryAllByText(/^[A-Z][a-z]{2} \d{1,2}$/).map(day => day.textContent)
+const cells = () => screen.getAllByRole('cell').map(cell => cell.textContent)
+
+it('shows the chart under its title and its dates, with nothing to change', async () => {
+  await opened()
+  expect(screen.getAllByText('New sign-ups')).toHaveLength(1)
+  expect(screen.getByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+  expect(screen.getByText(/^Updated/)).toBeTruthy()
+  expect([chip('time'), chip('granularity')]).toEqual([undefined, undefined])
+  expect(asked()).toEqual([NOTHING])
+})
+
+describe('the line under the title', () => {
+  it.each([
+    ['dates that stay', { timeRange: dates(istDay(1, 9), new Date(istDay(29, 9).getTime() - 1)) }, 'Oct 1 – Oct 28'],
+    [
+      'one day once',
+      { rollingRange: RollingRange.YESTERDAY, timeRange: dates(istDay(13), new Date(istDay(14).getTime() - 1)) },
+      'Yesterday · Nov 13',
+    ],
+    [
+      'hours',
+      { rollingRange: RollingRange.LAST_24_HOURS, timeRange: dates(new Date('2026-11-13T12:00:00Z')) },
+      'Last 24 hours · Nov 13, 17:30 – Nov 14, 17:30',
+    ],
+    ['a range that this app has no name for', { ...LAST_30_DAYS, rollingRange: 99 as RollingRange }, 'Oct 15 – Nov 14'],
+  ])('names %s, in the project’s days', async (_, settings, line) => {
+    link = {}
+    await inZoneAsync('America/Los_Angeles', async () => {
+      await opened(settings)
+      expect(screen.getByText(line)).toBeTruthy()
+    })
+  })
+
+  it('is missing where the server can’t read the dates', async () => {
+    link = {}
+    const { container } = await opened()
+    expect(container.querySelector('h1')?.nextElementSibling).toBeNull()
+  })
+})
+
+it('asks for a newer answer without naming dates or bars either', async () => {
+  const stored = drawn()
+  if (stored.outcome.case === 'result') {
+    stored.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * HOUR_MS))
+  }
+  query.mockResolvedValueOnce(answer({ ...link, tile: stored }))
+  await opened()
+  await waitFor(() => expect(asked()).toEqual([NOTHING, NOTHING]))
+  expect(await screen.findByText('Updated just now')).toBeTruthy()
+})
+
+it('says that a newer answer is on its way while one is', async () => {
+  await opened({ allowDateChanges: true })
+  query.mockImplementation(() => new Promise(() => {}))
+  await choose('time', 'Last 7 days')
+  expect(screen.getByText('Updating…')).toBeTruthy()
+  // The dates are those of the chart on screen until then.
+  expect(screen.getByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+})
+
+describe('where others can change the dates', () => {
+  beforeEach(() => {
+    link.allowDateChanges = true
+  })
+
+  it('starts on the link’s own dates and bars, and goes back to them', async () => {
+    await opened()
+    expect([chip('time'), chip('granularity')]).toEqual(['timeLast 30 days', 'granularityDay'])
+
+    await choose('time', 'Last 7 days')
+    // From the start of a whole day in Kolkata.
+    expect(asked().at(-1)).toEqual({ from: '2026-11-06T18:30:00.000Z', granularity: 'DAY' })
+    expect(await screen.findByText('Last 7 days · Nov 7 – Nov 14')).toBeTruthy()
+
+    await choose('time', 'Default range')
+    expect(asked().at(-1)).toEqual(NOTHING)
+    expect(await screen.findByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+  })
+
+  it('calls dates that stay by the project’s days on the picker, too', async () => {
+    link = { allowDateChanges: true, timeRange: dates(istDay(1, 9), new Date(istDay(29, 9).getTime() - 1)) }
+    await inZoneAsync('America/Los_Angeles', async () => {
+      await opened()
+      expect(chip('time')).toBe('timeOct 1 – Oct 28')
+    })
+  })
+
+  it('offers only bars that fit the link’s own dates', async () => {
+    await opened()
+    fireEvent.click(screen.getByText('granularity'))
+    fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
+    expect(asked()).toEqual([NOTHING])
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    await waitFor(() => expect(asked().at(-1)).toEqual({ from: undefined, granularity: 'WEEK' }))
+    expect(chip('granularity')).toBe('granularityWeek')
+  })
+
+  it('keeps the rows of a retention by 24-hour days to a day each', async () => {
+    await opened({ tile: drawn({ ...RETENTION, retentionRollingDays: true }) })
+    fireEvent.click(screen.getByText('granularity'))
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    expect(asked()).toEqual([NOTHING])
+    expect(chip('granularity')).toBe('granularityDay')
+  })
+
+  it('has no bars to choose for a chart without any, and starts it on a whole hour', async () => {
+    vi.setSystemTime('2026-11-14T12:10:00Z')
+    await opened({ tile: drawn(HOW_OFTEN) })
+    expect(chip('granularity')).toBeUndefined()
+    await choose('time', 'Last 24 hours')
+    // 17:40 in Kolkata, whose hours begin at half past in UTC.
+    expect(asked().at(-1)).toEqual({ from: '2026-11-13T11:30:00.000Z', granularity: 'DAY' })
+  })
+
+  it.each([
+    ['a chosen range', () => choose('time', 'Last 7 days')],
+    ['chosen bars', () => choose('granularity', 'Week')],
+  ])('goes back to the link’s own dates from %s once they are fixed, and says nothing', async (_, pick) => {
+    await opened()
+    link.allowDateChanges = false
+    await pick()
+    await waitFor(() => expect(asked().at(-1)).toEqual(NOTHING))
+    await waitFor(() => expect(chip('time')).toBeUndefined())
+    expect(chip('granularity')).toBeUndefined()
+    expect(screen.getByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+    expect(axisDays()).not.toEqual([])
+    expect(asked()).toHaveLength(3)
+  })
+})
+
+// As on Insights, which knows the dates it asked for as well.
+it('draws a count over all of the link’s dates', async () => {
+  await opened()
+  await waitFor(() => expect(axisDays()[0]).toBe('Oct 15'))
+})
+
+// Yesterday's answer began a day before today's: on the 7th of November, and not the 8th.
+it('averages a stored answer over the dates as they stood when it was made', async () => {
+  const averaged = drawn(COUNT, DashboardTileViewMode.TABLE)
+  Object.assign(averaged.tile!, { visualization: { rollingWindow: 7 } })
+  if (averaged.outcome.case === 'result') {
+    averaged.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 20 * HOUR_MS))
+  }
+  query.mockResolvedValueOnce(answer({ ...link, tile: averaged })).mockImplementation(() => new Promise(() => {}))
+  await inZoneAsync('America/Los_Angeles', async () => {
+    await opened()
+    expect(cells().slice(0, 2)).toEqual(['Oct 14', '0'])
+    expect(cells().slice(-2)[0]).toBe('Nov 13')
+  })
+})
+
+describe('a chart that the server doesn’t draw', () => {
+  const refused = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) => {
+    const tile = clone(RenderedTileSchema, drawn(spec))
+    tile.outcome = { case: 'errorMessage', value: "The server's own words" }
+    tile.errorReason = ErrorReason.INVALID_INSIGHT_QUERY
+    return tile
+  }
+
+  // A visitor can pick dates, and has no board to change.
+  it.each([
+    ['24-hour days', { ...RETENTION, retentionRollingDays: true }],
+    ['the hours of a week', { ...COUNT, insightType: InsightType.WEEKDAY_HOUR }],
+  ])('says that its dates are too long for %s', async (_, spec) => {
+    await opened({
+      granularity: Granularity.WEEK,
+      rollingRange: undefined,
+      timeRange: dates(new Date('2025-01-01T00:00:00Z')),
+      tile: refused(spec),
+    })
+    expect(screen.getByText('Needs a time range of at most 365 days')).toBeTruthy()
+  })
+
+  it('says so of one that it can’t read', async () => {
+    const tile = create(RenderedTileSchema, {
+      tile: { id: 'c1', displayName: 'New sign-ups', content: { case: 'unreadable', value: {} } },
+      outcome: { case: 'errorMessage', value: "The server's own words" },
+    })
+    await opened({ tile })
+    expect(screen.getByText(/^This chart can't be shown right now/)).toBeTruthy()
+  })
+})
+
+it('marks its text', async () => {
+  speakTestLanguage()
+  await opened({ allowDateChanges: true })
+  expect(screen.getByText(new RegExp(`^${wide('Last 30 days')} · `))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual(['Pug'])
+})

@@ -1,10 +1,11 @@
+import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
-import type { RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type RenderedTile, TileHeaderSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { reasonMessage } from '@/lib/error-reasons'
-import { alignRangeStart } from '@/lib/granularity'
+import { granularityDisabledReason } from '@/lib/granularity'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
 import { boardBlockedReason } from '../insights/retention-days'
 import { listsPeople } from '../insights/top-k'
@@ -22,21 +23,27 @@ export const SharedTileBody = ({
   renderedTile,
   granularity,
   timeZone,
-  timeRange,
-  savedRange,
+  asked,
+  isGuess = false,
+  alone = false,
   age,
 }: {
   renderedTile: RenderedTile
   granularity: Granularity
   timeZone: string
-  // The range the viewer picked. The server resolves a default one itself and doesn't say which.
-  timeRange?: TimeRange
-  // The default as this page works it out, whose empty days an average counts.
-  savedRange?: TimeRange
+  // The range that was asked for, from a whole bucket on. An average counts its empty days.
+  asked?: TimeRange
+  // Whether it is a dashboard's own as this page works it out. The server doesn't say which it took, so the axis isn't
+  // filled out to it.
+  isGuess?: boolean
+  // Whether it is the one chart of a page, which has its title and has no board around it.
+  alone?: boolean
   age?: AnswerAge
 }) => {
-  const tile = renderedTile.tile
-  if (!tile) return null
+  if (!renderedTile.tile) return null
+  const tile = alone
+    ? { ...renderedTile.tile, header: create(TileHeaderSchema, { hideTitle: true }) }
+    : renderedTile.tile
 
   if (tile.content.case === 'markdown') {
     return <DashboardMarkdownTile tile={tile} />
@@ -47,14 +54,16 @@ export const SharedTileBody = ({
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
   const failure = outcome.case === 'errorMessage' ? outcome.value : null
-  // The range that was asked for, the same for every tile. A picked one starts on a whole bucket.
-  const asked = timeRange ? { from: alignRangeStart(timeRange, granularity, timeZone), to: timeRange.to } : savedRange
+  const coveredRange = asked && answeredRange(asked, computedAt)
   // The server's own words name what it was asked, not what to change, and are in English.
   const refusedReason = () => {
     if (renderedTile.errorReason === ErrorReason.PERMISSION_DENIED && listsPeople(spec)) {
       return t`This chart lists people, so it isn't shown here.`
     }
-    return boardBlockedReason(spec, granularity) ?? weekdayHourRangeReason(spec?.insightType, asked)
+    const boardReason = boardBlockedReason(spec, granularity)
+    // Alone, it had its rows by day if the dates had room for them.
+    if (boardReason && alone) return granularityDisabledReason(Granularity.DAY, asked)
+    return boardReason ?? weekdayHourRangeReason(spec?.insightType, asked)
   }
 
   return (
@@ -67,8 +76,8 @@ export const SharedTileBody = ({
         limitReason={failure ? refusedReason() : undefined}
         granularity={granularity}
         timeZone={timeZone}
-        fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}
-        coveredRange={asked && answeredRange(asked, computedAt)}
+        fillRange={!isGuess && emptyReadsAsZero(spec) ? coveredRange : undefined}
+        coveredRange={coveredRange}
         compact
       />
     </TileShell>

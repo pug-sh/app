@@ -223,7 +223,7 @@ it('says that the page is gone when it stops being shared meanwhile', async () =
   query.mockImplementation(gone)
   unlock.mockImplementation(gone)
   await give(PASSWORD)
-  expect(await screen.findByText('Dashboard not available')).toBeTruthy()
+  expect(await screen.findByText("This page isn't available")).toBeTruthy()
 })
 
 const tellOtherTabs = (newValue: string) => {
@@ -287,7 +287,7 @@ it('writes neither the password nor the token to the console', async () => {
   await give(PASSWORD)
   query.mockRejectedValueOnce(new ConnectError('HTTP 503', Code.Unavailable))
   await give(PASSWORD)
-  expect(await screen.findByText('Failed to load dashboard')).toBeTruthy()
+  expect(await screen.findByText("Couldn't load this page")).toBeTruthy()
 
   const lines = inspect(written.mock.calls, { depth: 9 })
   expect(lines).toContain('Query failed')
