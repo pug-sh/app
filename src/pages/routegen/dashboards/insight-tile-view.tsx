@@ -350,6 +350,7 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
+        funnelResult={result.case === 'funnel' ? result.value : undefined}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}

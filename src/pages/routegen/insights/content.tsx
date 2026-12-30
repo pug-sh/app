@@ -5,6 +5,7 @@ import { Divide, TrendingUp } from 'lucide-react'
 import { memo, Suspense, useEffect, useMemo } from 'react'
 import {
   AggregationType,
+  type FunnelResult,
   type Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
@@ -49,14 +50,16 @@ import {
   WeekdayHourGrid,
 } from './charts'
 import { TreemapChart } from './charts/lazy-treemap'
+import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import { lacksSamples, type TimingPlot } from './funnel-timing'
-import { hasFunnelData } from './helpers'
+import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
@@ -159,6 +162,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionCohorts,
   coveredRange,
   funnelSeriesData,
+  funnelResult,
   timingPlot,
   onTimingPlot,
   retentionLacks,
@@ -246,6 +250,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The range the answer covers, whose end the columns of who came back run to.
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
+  // The whole answer, which says what it counted once per.
+  funnelResult?: FunnelResult
   // Draws how long its steps took instead, which the answer has to hold.
   timingPlot?: TimingPlot
   onTimingPlot?: (plot: TimingPlot) => void
@@ -363,6 +369,7 @@ export const InsightsContent = memo(function InsightsContent({
   const rangeLegendAggregations = positiveRangeValues.map(() => rangeLegendAggregation)
   const resolvedLegendPosition = legendPosition ?? (showsRangeValues ? 'bottom' : 'top')
 
+  const oncePer = oncePerOf(funnelResult)
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
@@ -591,13 +598,34 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderFunnelContent = () => {
-    if (funnelSeriesData.length === 0) return renderLoadingEmptyState()
+    if (funnelResult && ignoresProperty(resultSpec, funnelResult)) {
+      return renderReason(t`This server doesn't support this kind of chart yet`)
+    }
+    const nameOf = (step: number) => resultSpec?.events[step]?.event?.kind || stepName(step + 1)
+    const missing = oncePer && missingId(oncePer, funnelSeriesData)
+    if (oncePer && missing?.case === 'start') {
+      if (stale) return renderPending()
+      return <NoIdAtStart property={oncePer.property} event={nameOf(0)} compact={compact} />
+    }
+    // By a property, an answer without a try has no series either.
+    if (!oncePer && funnelSeriesData.length === 0) return renderLoadingEmptyState()
     if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
+
+    const oncePerLine = oncePer && (
+      <OncePerLine
+        property={oncePer.property}
+        missing={missing}
+        nameOf={nameOf}
+        short={compact && !alone}
+        saysHow={!compact}
+      />
+    )
 
     if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return (
         <>
+          {oncePerLine}
           <FunnelTimingChart
             series={funnelSeriesData}
             hasBreakdown={breakdowns.length > 0}
@@ -612,6 +640,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (breakdowns.length > 0) {
       const breakdownBody = (
         <>
+          {oncePerLine}
           <FunnelBreakdownView series={funnelSeriesData} />
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
@@ -620,7 +649,12 @@ export const InsightsContent = memo(function InsightsContent({
       return breakdownBody
     }
 
-    const funnelBody = <FunnelChart series={funnelSeriesData} compact={compact} />
+    const funnelBody = (
+      <>
+        {oncePerLine}
+        <FunnelChart series={funnelSeriesData} compact={compact} />
+      </>
+    )
     if (compact) return <div className="flex h-full min-h-0 flex-col">{funnelBody}</div>
     return funnelBody
   }
@@ -829,7 +863,9 @@ export const InsightsContent = memo(function InsightsContent({
 
   if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
-  if ((resultCase === 'retention' || resultCase === 'funnel') && resultSeriesCount === 0) return renderNoEvents()
+  // A funnel by a property says itself why it has none.
+  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer)
+  if (needsSeries && resultSeriesCount === 0) return renderNoEvents()
 
   if (showUserFlow) return renderUserFlowContent()
   if (isMap) return renderMapContent()

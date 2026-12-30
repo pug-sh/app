@@ -24,6 +24,7 @@ import { SUMS, TIMES } from '@/test/how-often-answers'
 import { COUNTRIES } from '@/test/nested-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { byTry } from '@/test/tries'
 import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
@@ -202,6 +203,49 @@ it('marks the text of the list of what a funnel counts once per', async () => {
   await answered()
   await press('^Count once per')
   expect(screen.getByText(new RegExp(wide('see one')))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS)
+})
+
+it.each<[string, number[], [number, number][]]>([
+  [
+    'some events of a step lack it',
+    [40, 9],
+    [
+      [40, 0],
+      [20, 11],
+    ],
+  ],
+  [
+    'a step never has it',
+    [40, 0],
+    [
+      [40, 0],
+      [20, 20],
+    ],
+  ],
+  [
+    'nobody has the same one',
+    [40, 0],
+    [
+      [40, 0],
+      [20, 0],
+    ],
+  ],
+  [
+    'no try begins',
+    [0, 0],
+    [
+      [40, 40],
+      [20, 0],
+    ],
+  ],
+])('marks the text of a funnel once per property where %s', async (_, [visit, signup], events) => {
+  const value = byTry({ visit, signup }, events)
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value } }))
+  await open(`it=${InsightType.FUNNEL}`, param('ef', rows()), 'fp=attempt_id')
+  await answered()
+  // In its chip, and in what the chart says.
+  expect(screen.getAllByText('attempt_id').length).toBeGreaterThan(1)
   expect(unmarked()).toEqual(LETTERS)
 })
 

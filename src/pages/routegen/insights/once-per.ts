@@ -1,4 +1,5 @@
 import type { GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { FunnelResult, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isQueryable } from '@/lib/query-limits'
 
 // By its name alone. The capitals tell orderId from paid and grid.
@@ -23,4 +24,53 @@ export const sharedProperties = (steps: GetFilterSchemaResponse[]) => {
     system: inEach(steps.map(({ autoPropertyKeys }) => sentNames(autoPropertyKeys))),
     hasId: ids.length > 0,
   }
+}
+
+/** What a funnel counted once per, where that isn't a person. */
+export type OncePer = {
+  property: string
+  /** Of each step: its events, and those of them without the property, which count for nothing. */
+  steps: { events: number; skipped: number }[]
+}
+
+export const oncePerOf = (result: FunnelResult | undefined): OncePer | undefined => {
+  const property = result?.sameProperties[0]
+  if (!result || !property) return undefined
+  const steps = result.stepEvents.map(({ eventCount, skippedEventCount }) => ({
+    events: Number(eventCount),
+    skipped: Number(skippedEventCount),
+  }))
+  return { property, steps }
+}
+
+/** Whether a server from before there was the choice answered. It counts people, whatever it is asked. */
+export const ignoresProperty = (spec: InsightQuerySpec | undefined, { sameProperties }: FunnelResult) =>
+  !!spec?.sameProperties.length && sameProperties.length === 0
+
+// From this share of a step's events on, the chart says that they are left out.
+const WORTH_SAYING = 5
+
+export type MissingId =
+  { case: 'start' | 'later' | 'never'; step: number } | { case: 'some'; step: number; percent: number }
+
+/**
+ * Why the numbers of such a funnel are low, the first of these that fits: no event of the first step or of a later one
+ * has the property, nobody gets to a step with the same value, or many events of a step lack it. A step without any
+ * events is 0 for another reason.
+ */
+export const missingId = (
+  { steps }: OncePer,
+  series: readonly { readonly steps: readonly { readonly count: number }[] }[],
+): MissingId | undefined => {
+  const lacking = steps.findIndex(({ events, skipped }) => events > 0 && skipped === events)
+  if (lacking >= 0) return { case: lacking === 0 ? 'start' : 'later', step: lacking }
+
+  const isReached = (step: number) => series.some(part => part.steps[step]?.count > 0)
+  const unreached = steps.findIndex((_, step) => !isReached(step))
+  if (unreached > 0 && steps[unreached].events > 0) return { case: 'never', step: unreached }
+
+  // Rounded down: 100% would say that none has it.
+  const percents = steps.map(({ events, skipped }) => (events > 0 ? Math.floor((skipped * 100) / events) : 0))
+  const percent = Math.max(...percents)
+  return percent >= WORTH_SAYING ? { case: 'some', step: percents.indexOf(percent), percent } : undefined
 }

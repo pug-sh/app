@@ -9,6 +9,9 @@ import {
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { sentence } from '@/test/sentence'
+import { timed } from '@/test/step-timing'
+import { byTry } from '@/test/tries'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
 
@@ -62,7 +65,11 @@ const openList = () => fireEvent.click(screen.getByRole('button', { name: /^Coun
 const offered = () => screen.queryAllByRole('option').map(({ textContent }) => textContent)
 const pick = async (name: string) => fireEvent.click(await screen.findByRole('option', { name }))
 
-beforeEach(() => {
+beforeEach(({ onTestFinished }) => {
+  // At 0x0, as happy-dom lays everything out, a funnel draws nothing.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+  onTestFinished(() => void vi.restoreAllMocks())
   clearSchemaCache()
   getFilterSchema.mockReset().mockImplementation(answersFor)
   query.mockReset().mockResolvedValue(answer({ series: funnel(200, 170) }))
@@ -91,6 +98,206 @@ it('asks again once another is picked', async () => {
   await waitFor(() => expect(query).toHaveBeenCalledTimes(3))
   expect(asked(2)).toEqual([])
   expect(inAddress()).toBeNull()
+})
+
+const EACH = 'Each person counts once per attempt_id.'
+const reads = (text: string) => screen.findByText(sentence(text))
+const saysOncePer = () => screen.queryByText(/counts once per/)
+
+describe('what it says of what it counts', () => {
+  it.each<[string, number[], [number, number][], string]>([
+    [
+      'nothing else where every event has it',
+      [780, 203],
+      [
+        [780, 0],
+        [203, 0],
+      ],
+      '',
+    ],
+    [
+      'nothing else where only a few lack it',
+      [780, 203],
+      [
+        [780, 0],
+        [210, 7],
+      ],
+      '',
+    ],
+    [
+      'how many events are left out',
+      [780, 120],
+      [
+        [780, 0],
+        [203, 83],
+      ],
+      " 40% of level_completed events don't have it and are left out. How to send it",
+    ],
+    [
+      'that a step never has it',
+      [780, 0],
+      [
+        [780, 0],
+        [203, 203],
+      ],
+      ' No level_completed event has it in this period, so step 2 stays at 0. How to send it',
+    ],
+    [
+      'that nobody has the same one',
+      [780, 0],
+      [
+        [780, 0],
+        [203, 0],
+      ],
+      ' Nobody gets to step 2 with the same attempt_id.',
+    ],
+  ])('says %s', async (_, [started, completed], events, more) => {
+    const tries = { level_started: started, level_completed: completed }
+    query.mockResolvedValue(answer(byTry(tries, events)))
+    open('fp=attempt_id')
+    const line = await reads(EACH + more)
+    // The sign of a warning.
+    expect(!!line.parentElement?.querySelector('svg')).toBe(more !== '')
+  })
+
+  it('says nothing over a funnel of people', async () => {
+    open()
+    expect(await screen.findByText('200')).toBeTruthy()
+    expect(saysOncePer()).toBeNull()
+  })
+
+  // Without it no try begins, and the server sends no steps at all.
+  it.each([
+    ['no steps', {}],
+    ['steps of 0', { level_started: 0, level_completed: 0 }],
+  ])('has no chart where the first step never has it, sent as %s', async (_, tries) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    query.mockResolvedValue(
+      answer(
+        byTry(tries, [
+          [780, 780],
+          [203, 0],
+        ]),
+      ),
+    )
+    open('fp=attempt_id')
+    expect(await reads('No level_started event has attempt_id in this period')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'How to send it' }).className).toContain('print:hidden')
+    expect(saysOncePer()).toBeNull()
+    expect(screen.queryByText('Download CSV')).toBeNull()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('says that nothing was recorded where there is no event at all', async () => {
+    query.mockResolvedValue(
+      answer(
+        byTry({}, [
+          [0, 0],
+          [0, 0],
+        ]),
+      ),
+    )
+    open('fp=attempt_id')
+    expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+    expect(saysOncePer()).toBeNull()
+  })
+
+  it('names the property of the chart on screen until the next answer is there', async () => {
+    const tries = { level_started: 780, level_completed: 203 }
+    query.mockResolvedValue(
+      answer(
+        byTry(tries, [
+          [780, 0],
+          [203, 0],
+        ]),
+      ),
+    )
+    open('fp=attempt_id')
+    await reads(EACH)
+
+    let land = (_: ReturnType<typeof answer>) => {}
+    query.mockReturnValue(new Promise(resolve => (land = resolve)))
+    openList()
+    await pick('level')
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(await reads(EACH)).toBeTruthy()
+
+    await act(async () =>
+      land(
+        answer(
+          byTry(
+            tries,
+            [
+              [780, 0],
+              [203, 0],
+            ],
+            'level',
+          ),
+        ),
+      ),
+    )
+    expect(await reads('Each person counts once per level.')).toBeTruthy()
+  })
+
+  it('takes back what the first step lacks once another is picked', async () => {
+    query.mockResolvedValue(
+      answer(
+        byTry({}, [
+          [780, 780],
+          [203, 0],
+        ]),
+      ),
+    )
+    open('fp=attempt_id')
+    await reads('No level_started event has attempt_id in this period')
+    query.mockReturnValue(new Promise(() => {}))
+    openList()
+    await pick('level')
+    await waitFor(() => expect(screen.queryByText(/event has/)).toBeNull())
+    expect(screen.getByText('Loading')).toBeTruthy()
+  })
+
+  it('says it once over all the parts of a split', async () => {
+    const { sameProperties, stepEvents, series } = byTry({ level_started: 400, level_completed: 90 }, [
+      [780, 0],
+      [203, 83],
+    ])
+    const parts = ['Chrome', 'Firefox'].map($browser => ({ breakdown: { $browser }, steps: series[0].steps }))
+    query.mockResolvedValue(answer({ sameProperties, stepEvents, series: parts }))
+    open('fp=attempt_id', `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`)
+    expect(
+      await reads(`${EACH} 40% of level_completed events don't have it and are left out. How to send it`),
+    ).toBeTruthy()
+    expect(screen.getAllByText(/counts once per/)).toHaveLength(1)
+  })
+
+  it('says it over the times between the steps too', async () => {
+    const { sameProperties, stepEvents } = byTry({}, [
+      [780, 0],
+      [203, 0],
+    ])
+    const steps = [
+      { eventKind: 'level_started', total: 780 },
+      { eventKind: 'level_completed', total: 5, timing: timed([8, 9, 10, 12, 30]) },
+    ]
+    query.mockResolvedValue(answer({ sameProperties, stepEvents, series: [{ steps }] }))
+    open('fp=attempt_id')
+    await reads(EACH)
+    fireEvent.click(screen.getByRole('button', { name: 'view Conversion' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Time to convert' }))
+    expect(await screen.findByRole('group', { name: 'Conversion time distribution' })).toBeTruthy()
+    expect(await reads(EACH)).toBeTruthy()
+  })
+
+  // Such a server drops the property and counts people.
+  it('draws nothing from a server too old for it, and hands nothing on', async () => {
+    open('fp=attempt_id')
+    expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
+    expect(screen.queryByText('200')).toBeNull()
+    expect(screen.queryByText('Download CSV')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Share/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Add to dashboard/ })).toBeNull()
+  })
 })
 
 describe('the list of what it can count once per', () => {

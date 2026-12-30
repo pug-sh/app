@@ -132,6 +132,7 @@ import {
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
+import { ignoresProperty, oncePerOf } from './once-per'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason } from './retention-days'
 import {
@@ -652,11 +653,14 @@ const Insights = () => {
     return sortTrendSeries(result.value.series, resultKinds)
   }, [result, resultKinds])
 
-  // One with values by position has none where nobody did its first event.
+  const funnelResult = result.case === 'funnel' ? result.value : undefined
+  // One with values by position has none where nobody did its first event, and a funnel by a property where no event
+  // has it.
   const emptySeriesResult =
     (result.case === 'retention' || result.case === 'funnel') &&
     result.value.series.length === 0 &&
-    !hasValues(resultSpec)
+    !hasValues(resultSpec) &&
+    !oncePerOf(funnelResult)
 
   useEffect(() => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
@@ -842,7 +846,8 @@ const Insights = () => {
   const isOlder =
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
-    (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
+    (result.case === 'retention' && isOlderAnswer(result.value, resultSpec)) ||
+    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -875,7 +880,7 @@ const Insights = () => {
     if (result.case === 'weekdayHour' && drawnCount > 0) {
       return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
     }
-    if (hasFunnelData(funnelSeriesData)) {
+    if (drawnCase === 'funnel' && hasFunnelData(funnelSeriesData)) {
       return { name: 'pug-insights-funnel.csv', write: () => funnelCsv(funnelSeriesData, resultBreakdowns) }
     }
     // The chart says so where it lacks something, which a file can't.
@@ -1307,6 +1312,7 @@ const Insights = () => {
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
+                funnelResult={funnelResult}
                 timingPlot={showFunnelTiming ? timingPlot : undefined}
                 onTimingPlot={setTimingPlot}
                 retentionLacks={retentionLacks}
