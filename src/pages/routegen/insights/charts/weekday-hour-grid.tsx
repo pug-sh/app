@@ -131,7 +131,7 @@ export const WeekdayHourGrid = ({
 
   return (
     <div className={cn('flex flex-col', compact ? 'h-full min-h-0 gap-3' : 'gap-4')}>
-      <Figures figures={figures} name={name} dot={dot} compact={compact} wraps />
+      <Figures figures={figures} name={name || t`Any event`} dot={dot} compact={compact} wraps />
       <div
         ref={grid}
         role="grid"

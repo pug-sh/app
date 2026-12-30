@@ -180,9 +180,9 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-it('marks the text of an empty page', async () => {
+it('marks the text of a fresh Trends page except for the Any event row letter', async () => {
   await open()
-  expect(unmarked()).toEqual([])
+  expect(unmarked()).toEqual(['A'])
 })
 
 it.each([

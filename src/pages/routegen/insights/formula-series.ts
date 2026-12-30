@@ -48,7 +48,7 @@ export type DrawnFormula = { index: number; label: string; node: FormulaNode } &
 // How to draw a trends answer: the asking spec's rows, in order, with the on-screen spec's hidden flags and formulas.
 export type TrendsDraw = {
   kinds: readonly string[]
-  rows: readonly { aggregation: AggregationType; hidden: boolean }[]
+  rows: readonly { aggregation: AggregationType; hidden: boolean; combineKinds?: boolean }[]
   formulas: readonly DrawnFormula[]
   aggregationFor: SeriesAggregationResolver
   // What a chart of sessions measures. It has no rows.
@@ -84,7 +84,7 @@ const settleRow = ({ values, series }: RowSeries, aggregation: AggregationType) 
 }
 
 // Each row for one breakdown value, or with `merged` for all of them at once. A row's series of one value are added up:
-// an all-events row has one per kind.
+// an all-events row can have one per kind.
 const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: TrendsDraw, merged: boolean) => {
   const groups = new Map<string, { breakdown: Record<string, string>; rows: RowSeries[] }>()
   const group = (key: string, breakdown: Record<string, string>) => {
@@ -386,6 +386,7 @@ export const useTrendsDraw = (
       rows: events.map((entry, index) => ({
         aggregation: entry.aggregation,
         hidden: drawn.length > 0 && own?.events[index]?.hidden === true,
+        combineKinds: entry.combineKinds,
       })),
       formulas: drawn,
       aggregationFor: specAggregationResolver(answered),

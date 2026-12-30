@@ -28,10 +28,11 @@ import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
 import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
+import { SERVER_BREAKDOWN_LIMIT } from '@/pages/routegen/dashboards/constants'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
-import { isChosen } from '@/pages/routegen/insights/event-rows'
+import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
@@ -57,11 +58,13 @@ const pageState = (spec: InsightQuerySpec) => {
   }
 }
 
-// The insights page's URL query (`?<this>`) that draws a chart's query over a range.
+// The insights page's URL query (`?<this>`) that draws a chart's query over a range. The page starts it with a whole
+// bucket, unless it is to start exactly where the range does.
 export const insightsSearchFromSpec = (
   spec: InsightQuerySpec,
   range: { from: Date; to: Date },
   granularity: Granularity,
+  { exactStart = false } = {},
 ) => {
   const { eventEntries, topK, map, includeBots, ...state } = pageState(spec)
   const search = filterQuerySearch(new URL(window.location.origin), {
@@ -71,7 +74,9 @@ export const insightsSearchFromSpec = (
     eventFilters: eventEntries,
     topK: state.insightType === TOP_K ? topK : undefined,
     map: state.insightType === MAP ? map : undefined,
+    breakdownLimit: spec.breakdownLimit || SERVER_BREAKDOWN_LIMIT,
     timeRange: range,
+    exactStart,
     granularity,
   })
   const params = new URLSearchParams(search)
@@ -95,8 +100,6 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   // It draws as many events at a step of a flow, and as many links, as the server does by itself.
   const { maxNodes, maxLinks } = spec.userFlow ?? {}
   if (maxNodes || maxLinks) return false
-  // It keeps as many split values as it always does.
-  if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
   const { eventEntries, propFilters } = pageState(spec)
   // It keeps only the first events its kind of chart takes.
   if (isOver(eventEntries, eventEntryCap(spec.insightType))) return false
@@ -105,12 +108,13 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // It has no list of the pages that visits began or ended on.
   if (spec.session) return spec.insightType === TRENDS && isSessionMeasure(spec.session.metric)
-  // These have a row for each event, and none for every event at once. A retention's can be filters alone.
+  if (takesAnyEvent(spec.insightType)) return spec.events.length > 0 && spec.events.every(({ event }) => event)
+  // A retention row can ask about filters alone.
   if (spec.insightType === RETENTION) {
     const rows = spec.retentionSpend ? [...spec.events, spec.retentionSpend] : spec.events
     return spec.events.length > 0 && rows.every(({ event }) => isChosen(event))
   }
-  return [TRENDS, FUNNEL, HOW_OFTEN, WEEKDAY_HOUR].includes(spec.insightType) && eventKinds(spec).length > 0
+  return [FUNNEL, HOW_OFTEN].includes(spec.insightType) && eventKinds(spec).length > 0
 }
 
 // The least that a note's chart has on either side of it, in buckets, and how long those are at most.

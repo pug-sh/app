@@ -8,7 +8,7 @@ import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './e
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
   AggregationType
-const { TRENDS, FUNNEL, RETENTION, TOP_K } = InsightType
+const { TRENDS, FUNNEL, RETENTION, TOP_K, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
 const { CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
 
 const inGoa: ActiveFilter = {
@@ -133,6 +133,16 @@ describe('what a row asks of its events', () => {
   const NOTHING = { aggregation: TOTAL, aggregationProperty: '' }
   const amount = { aggregation: SUM, aggregationProperty: 'amount' }
 
+  // The other charts take their events together anyway.
+  it('is one line for any event on a trend, unless it was saved with one for each kind', () => {
+    expect(rowMeasure(TRENDS, row(''))).toEqual({ ...NOTHING, combineKinds: true })
+    expect(rowMeasure(TRENDS, createEntry('', { perKind: true }))).toEqual(NOTHING)
+    expect(rowMeasure(TRENDS, row('signup'))).toEqual(NOTHING)
+    for (const other of [WEEKDAY_HOUR, HOW_OFTEN, RETENTION, FUNNEL]) {
+      expect(rowMeasure(other, row(''))).toEqual(NOTHING)
+    }
+  })
+
   it('is its measure on a trend and in a retention that adds up, and a count everywhere else', () => {
     const [plain, summed] = [row('purchase', SUM, 'amount'), added('purchase', SUM, 'amount')]
     expect(rowMeasure(TRENDS, plain)).toEqual(amount)
@@ -194,16 +204,22 @@ describe('what a row asks of its events', () => {
 })
 
 describe('the rows of another chart', () => {
-  it('lose those without an event', () => {
+  it('keep Any event in Trends and drop it in a funnel', () => {
     const [signUp, purchase] = [row('signup'), row('purchase', SUM, 'amount')]
-    expect(rowsFor(FUNNEL, [signUp, row('', SUM)])).toEqual([signUp])
-    expect(rowsFor(TRENDS, [row(''), purchase])).toEqual([purchase])
+    const any = row('')
+    expect(rowsFor(FUNNEL, [signUp, any])).toEqual([signUp])
+    expect(rowsFor(TRENDS, [any, purchase])).toEqual([any, purchase])
   })
 
   // An assistant can save an event that is only a filter.
   it('keep one that has a filter', () => {
     const rows = [createEntry('', { filters: [inGoa] })]
     expect(rowsFor(TRENDS, rows)).toBe(rows)
+  })
+
+  it('drops unfilled retention totals rows when switching to Trends', () => {
+    const filtered = createEntry('', { filters: [inGoa] })
+    expect(rowsFor(TRENDS, [filtered, added('')], RETENTION)).toEqual([filtered])
   })
 
   it('are as many as the chart takes, the first ones', () => {

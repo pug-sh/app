@@ -10,6 +10,9 @@ const { RETURN_ON_SPEND, PER_CONVERTED_PERSON } = RetentionMeasure
 export const isChosen = (event: { kind: string; filters: readonly unknown[] } | null | undefined) =>
   !!event && (event.kind !== '' || event.filters.length > 0)
 
+export const takesAnyEvent = (insightType: InsightType | undefined) =>
+  insightType === InsightType.TRENDS || insightType === InsightType.WEEKDAY_HOUR
+
 const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   insightType === InsightType.RETENTION ? entries.find(({ retentionMeasure }) => retentionMeasure) : undefined
 
@@ -43,11 +46,19 @@ const addedUp = (picked: AggregationType, retentionMeasure: RetentionMeasure) =>
 
 /**
  * What a row asks of its events. Trends takes any measure, Retention those it adds up, and How often one for each
- * person. Every other chart counts. The row keeps the measure it has, for the chart it was picked on.
+ * person. Every other chart counts. The row keeps the measure it has, for the chart it was picked on. Any event is one
+ * line on a trend, unless it was saved with one for each kind. The other charts take all kinds together by themselves.
  */
 export const rowMeasure = (
   insightType: InsightType,
-  { aggregation: picked = TOTAL, aggregationProperty = '', percentile, retentionMeasure }: EventFilterEntry,
+  {
+    kind,
+    aggregation: picked = TOTAL,
+    aggregationProperty = '',
+    percentile,
+    retentionMeasure,
+    perKind,
+  }: EventFilterEntry,
 ) => {
   let aggregation: AggregationType = TOTAL
   if (insightType === InsightType.TRENDS || insightType === InsightType.WEEKDAY_HOUR) aggregation = picked
@@ -57,15 +68,15 @@ export const rowMeasure = (
     aggregation,
     aggregationProperty: PROPERTY_AGGREGATIONS.has(aggregation) ? aggregationProperty : '',
     percentile: percentileOf(aggregation, percentile),
+    ...(insightType === InsightType.TRENDS && !kind && !perKind && { combineKinds: true }),
   }
 }
 
 const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
   const added = addedRow(insightType, entries)
   if (added) return [entries.find(entry => entry !== added) ?? createEntry(''), added]
-  const chosen = entries.filter(isChosen).slice(0, eventEntryCap(insightType))
-  if (insightType !== InsightType.SESSION_STATS || chosen.length > 0) return chosen
-  return [entries[0] ?? createEntry('')]
+  if (insightType === InsightType.SESSION_STATS) return [entries.find(isChosen) ?? entries[0] ?? createEntry('')]
+  return askedRows(insightType, entries).slice(0, eventEntryCap(insightType))
 }
 
 /**
@@ -73,17 +84,19 @@ const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
  * event. A chart of sessions has its one, which holds its measure. The same array comes back when nothing changes, so
  * writing it back ends.
  */
-export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[]) => {
-  const rows = fittedRows(insightType, entries)
+export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[], previousType?: InsightType) => {
+  // Unfilled rows of a retention that adds up are placeholders, so they don't become Any event in Trends.
+  const fromTotals = previousType === InsightType.RETENTION && rowsMeasure(previousType, entries)
+  const rows = fittedRows(insightType, fromTotals && takesAnyEvent(insightType) ? entries.filter(isChosen) : entries)
   return rows.length === entries.length && rows.every((row, i) => row === entries[i]) ? entries : rows
 }
 
 /**
  * The rows that a chart asks about. A retention that adds up has both: read back alone, one couldn't say whether it
- * comes first or second. A chart of sessions asks about any event too, and others take none without a name.
+ * comes first or second. Trends and sessions can ask about any event, and retention can ask about filters alone.
  */
 export const askedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
-  if (rowsMeasure(insightType, entries)) return entries
+  if (takesAnyEvent(insightType) || rowsMeasure(insightType, entries)) return entries
   if (insightType === InsightType.SESSION_STATS) return entries.slice(0, 1)
   return entries.filter(insightType === InsightType.RETENTION ? isChosen : ({ kind }) => kind)
 }

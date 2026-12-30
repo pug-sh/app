@@ -277,8 +277,16 @@ it("is off while the page shows how long a funnel's steps take, which no dashboa
   expect(button()?.title).toBe("A dashboard can't show this view yet. Switch it back to Conversion first.")
 })
 
-it('is not there before an event is picked', async () => {
+it('saves the default Any event chart', async () => {
   await open('')
+  expect(await addToGrowth()).toMatchObject({
+    displayName: 'Trends · Any event',
+    content: { value: { spec: { insightType: TRENDS, events: [{ event: { kind: '' }, combineKinds: true }] } } },
+  })
+})
+
+it('is not there for a funnel without an event', async () => {
+  await open(`it=${FUNNEL}`)
   expect(button()).toBeNull()
 })
 

@@ -161,6 +161,30 @@ describe('buildInsightSpec formulas', () => {
   })
 })
 
+describe('a saved row of any event', () => {
+  const saved = (insightType: InsightType, ...combined: boolean[]) =>
+    create(InsightQuerySpecSchema, {
+      insightType,
+      events: combined.map(combineKinds => ({ event: {}, aggregation: AggregationType.TOTAL, combineKinds })),
+      filterGroupsOperator: LogicalOperator.AND,
+    })
+  const editorOn = (spec: ReturnType<typeof saved>) =>
+    getInsightEditorDefaults(create(DashboardTileSchema, { content: { case: 'insight', value: { spec } } }))
+
+  // An assistant can save one that has a line for each kind of event.
+  it('keeps its one line, or its line for each kind, through the editor', () => {
+    const spec = saved(InsightType.TRENDS, true, false)
+    const { eventEntries, ...state } = editorOn(spec)
+    expect(asks(buildInsightSpec({ ...state, entries: eventEntries }))).toEqual(asks(spec))
+  })
+
+  it('has one line once a chart by weekday and hour becomes a trend', () => {
+    const { eventEntries, ...state } = editorOn(saved(InsightType.WEEKDAY_HOUR, false))
+    const trend = buildInsightSpec({ ...state, insightType: InsightType.TRENDS, entries: eventEntries })
+    expect(trend.events).toMatchObject([{ combineKinds: true }])
+  })
+})
+
 describe('buildInsightSpec retention', () => {
   const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
   const purchase = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }

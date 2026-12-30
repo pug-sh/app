@@ -85,10 +85,11 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
+  const isTrends = insightType === InsightType.TRENDS
   // Rows past the type's shape are dropped before the first spec, so opening such a tile writes nothing either. Rows
   // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
   const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
-  const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
+  const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom, isTrends)
   const retention = useRetentionOptions(defaults.retention)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
@@ -107,7 +108,6 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   })
 
   const isUserFlow = insightType === InsightType.USER_FLOW
-  const isTrends = insightType === InsightType.TRENDS
   const isRetention = insightType === InsightType.RETENTION
   const isHowOften = insightType === InsightType.HOW_OFTEN
   const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
@@ -230,7 +230,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     if (next === insightType) return
     setInsightType(next)
     const { entries, validEntries, reset } = eventFilters
-    const rows = rowsFor(next, entries)
+    const rows = rowsFor(next, entries, insightType)
     if (rows === entries) return
     reset(rows)
     const notice = validEntries.length > rows.length && eventCapNotice(next)
@@ -244,9 +244,9 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     setBreakdowns(current => current.filter(p => p !== property))
   }
 
-  const hasFormulas = formulas.formulas.some(
-    formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
-  )
+  const hasFormulas =
+    isTrends &&
+    formulas.formulas.some(formula => 'node' in parseFormula(formula.expression, eventFilters.entries.length))
   // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
   // supports every one of them; retention has its own for its second event, sessions and how often for their one row,
   // and a funnel always uses total counts.
@@ -289,7 +289,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   const cookielessMatters = cookielessAffectsQuery({
     insightType,
-    entries: eventFilters.validEntries,
+    entries: askedRows(insightType, eventFilters.entries),
     topK,
     map,
   })

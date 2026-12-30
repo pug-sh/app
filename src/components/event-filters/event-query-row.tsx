@@ -13,6 +13,15 @@ import type { ActiveFilter } from './filter-model'
 import { useScopedSchema } from './hooks'
 import { EventChip } from './pickers'
 
+// A row's filters and property belong to its event, so another one starts without them.
+const withKind = (entry: EventFilterEntry, kind: string) => ({
+  ...entry,
+  kind,
+  filters: [],
+  aggregationProperty: '',
+  perKind: undefined,
+})
+
 export const EventQueryRow = memo(
   ({
     filtersAtom,
@@ -25,6 +34,7 @@ export const EventQueryRow = memo(
     rowName,
     color,
     anyEvent = false,
+    allowAnyEvent = false,
     onlyRow = false,
     withProfile = true,
     dates,
@@ -43,6 +53,7 @@ export const EventQueryRow = memo(
     color?: string
     // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
     anyEvent?: boolean
+    allowAnyEvent?: boolean
     // Whether its chart has no other row, so clearing it leaves it there.
     onlyRow?: boolean
     // Off for an event that counts whoever did it, such as what an ad cost: it has no person to filter by.
@@ -68,18 +79,27 @@ export const EventQueryRow = memo(
     const stays = onlyRow || !!rowName
     const isClear = onlyRow && !entry.kind && entry.filters.length === 0
 
+    const clearRow = useCallback(() => {
+      if (stays) {
+        setEntries(prev => prev.map(e => (e.id === entryId ? withKind(e, '') : e)))
+      } else {
+        setEntries(prev => prev.filter(e => e.id !== entryId))
+      }
+    }, [entryId, stays, setEntries])
+
     const onUpdateKind = useCallback(
       (kind: string) => {
         const trimmed = kind.trim()
-        if (!trimmed && !stays) {
-          setEntries(prev => prev.filter(e => e.id !== entryId))
-        } else {
-          setEntries(prev =>
-            prev.map(e => (e.id === entryId ? { ...e, kind: trimmed, filters: [], aggregationProperty: '' } : e)),
-          )
+        // No name is Any event where the list offers it. Elsewhere it comes from the button that clears the event.
+        if (!trimmed && !allowAnyEvent) {
+          clearRow()
+          return
         }
+        // The same event picked again keeps its filters and property, and Any event becomes one line.
+        const pick = (e: EventFilterEntry) => (e.kind === trimmed ? { ...e, perKind: undefined } : withKind(e, trimmed))
+        setEntries(prev => prev.map(e => (e.id === entryId ? pick(e) : e)))
       },
-      [entryId, stays, setEntries],
+      [allowAnyEvent, entryId, clearRow, setEntries],
     )
 
     const onAddFilter = useCallback(
@@ -122,8 +142,9 @@ export const EventQueryRow = memo(
           <EventChip
             value={entry.kind}
             anyLabel={anyEvent ? t`Any event` : undefined}
+            allowAnyEvent={allowAnyEvent}
             onChange={onUpdateKind}
-            clearable={!isClear}
+            clearable={!isClear && !allowAnyEvent}
             events={events}
             eventsLoaded={eventsLoaded}
             schemaError={resolvedSchemaError}
@@ -167,7 +188,7 @@ export const EventQueryRow = memo(
         {!rowName && !isClear && (
           <button
             type="button"
-            onClick={() => onUpdateKind('')}
+            onClick={clearRow}
             className="self-center p-1 rounded text-faint hover:text-foreground hover:bg-muted/50 transition-colors"
           >
             <X className="w-3 h-3" />

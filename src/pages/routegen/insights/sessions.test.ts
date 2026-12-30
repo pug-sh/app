@@ -131,10 +131,16 @@ describe('the row of a chart of sessions', () => {
     expect(rowsFor(SESSION_STATS, [createEntry(''), signUp])).toEqual([signUp])
   })
 
-  it('is left behind without an event by the chart after it', () => {
-    expect(rowsFor(TRENDS, [createEntry('', { sessionMetric: BOUNCE_RATE })])).toEqual([])
+  it('keeps Any event in Trends and requires a named event in a funnel', () => {
+    const any = createEntry('', { sessionMetric: BOUNCE_RATE })
+    const trends = rowsFor(TRENDS, [any], SESSION_STATS)
+    expect(trends).toEqual([any])
+    const { events, session } = built(trends, { insightType: TRENDS })
+    expect(events).toMatchObject([{ event: { kind: '', filters: [] }, aggregation: AggregationType.TOTAL }])
+    expect(session).toBeUndefined()
+    expect(rowsFor(FUNNEL, [any], SESSION_STATS)).toEqual([])
     const visit = createEntry('page_view', { sessionMetric: BOUNCE_RATE })
-    expect(rowsFor(FUNNEL, [visit])).toEqual([visit])
+    expect(rowsFor(FUNNEL, [visit], SESSION_STATS)).toEqual([visit])
   })
 
   // A retention's own row would come back as one that adds up.

@@ -91,6 +91,7 @@ export const QUERY_LIMITS = {
   feedEvents: maxItems(GetActivityFeedRequestSchema.field.events),
   dayRanges: maxItems(InsightQuerySpecSchema.field.retentionDayRanges),
   lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
+  splitValues: maxNumber(InsightQuerySpecSchema.field.breakdownLimit),
 }
 
 export const PERCENTILE_RANGE = numberRange(EventQuerySchema.field.percentile)
