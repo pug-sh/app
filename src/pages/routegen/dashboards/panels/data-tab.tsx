@@ -31,6 +31,7 @@ import { askedRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
 import { useFormulas } from '../../insights/formula-state'
+import { FunnelControls } from '../../insights/funnel-controls'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
 import { UserFlowControls } from '../../insights/user-flow-controls'
@@ -96,9 +97,12 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
+  const [funnelOptions, setFunnelOptions] = useState({
+    conversionWindow: defaults.conversionWindow,
+    includeStepTiming: defaults.includeStepTiming,
+  })
   const [kept] = useState({
     breakdownLimit: defaults.breakdownLimit,
-    conversionWindow: defaults.conversionWindow,
     savedGroups: defaults.savedGroups,
   })
 
@@ -151,6 +155,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         retention: retention.options,
         includeCookieless,
         includeBots,
+        ...funnelOptions,
         ...kept,
       }),
     [
@@ -166,6 +171,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       retention.options,
       includeCookieless,
       includeBots,
+      funnelOptions,
     ],
   )
   const botsForced = specReadsBotOnlyData(spec)
@@ -332,6 +338,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           formulas={formulas}
           retention={retention}
         />
+        {insightType === InsightType.FUNNEL && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
         {specHasIncompleteNumericAggregation(spec) ? (
           <p className="mt-2 text-xs text-muted-foreground">
             <Trans>Select a property to run this aggregation.</Trans>

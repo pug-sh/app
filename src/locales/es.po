@@ -1830,6 +1830,14 @@ msgstr "7 días antes"
 msgid "7 days before it"
 msgstr "7 días antes del pico"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "95th percentile"
+msgstr "Percentil 95"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "95th-percentile time (s)"
+msgstr "Percentil 95 del tiempo (s)"
+
 #: src/components/event-cards/heroes.ts
 msgid "a {words}"
 msgstr "{words}"
@@ -2529,6 +2537,7 @@ msgid "Applies in light mode, in projects without a default"
 msgstr "Se aplica en modo claro, en los proyectos sin tema predeterminado"
 
 #: src/components/event-filters/value-editors.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Apply"
 msgstr "Aplicar"
 
@@ -2649,6 +2658,7 @@ msgstr "Tráfico automatizado"
 msgid "avatar {hex} is {has} under black line art"
 msgstr "el avatar {hex} tiene un contraste de {has} bajo trazos negros"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Average"
 msgstr "Promedio"
@@ -2668,6 +2678,10 @@ msgstr "Promedio de {property}: {label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Average of <0>{property}</0>"
 msgstr "Promedio de <0>{property}</0>"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Average time (s)"
+msgstr "Tiempo promedio (s)"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Average without extremes"
@@ -3525,6 +3539,11 @@ msgstr "Conversión a través de pasos ordenados."
 msgid "Conversion trend"
 msgstr "Tendencia de conversión"
 
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Conversion window"
+msgstr "Período de conversión"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversions"
 msgstr "Conversiones"
@@ -4036,6 +4055,10 @@ msgstr "Gráfico personalizado"
 msgid "Custom traits"
 msgstr "Atributos personalizados"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Custom window"
+msgstr "Período personalizado"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Daily active users"
 msgstr "Usuarios activos por día"
@@ -4168,6 +4191,10 @@ msgstr "Los intervalos de días necesitan una fila por cada día, semana o mes"
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Day-7 retention"
 msgstr "Retención al día 7"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Days"
+msgstr "Días"
 
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Days {firstDay}–{lastDay}"
@@ -4462,6 +4489,7 @@ msgid "Duplicating the dashboard"
 msgstr "Duplicando el panel…"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
@@ -5523,6 +5551,10 @@ msgstr "Completo"
 msgid "Full changelog"
 msgstr "Historial completo"
 
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Full date range"
+msgstr "Todo el período"
+
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Full screen"
 msgstr "Pantalla completa"
@@ -5712,6 +5744,7 @@ msgid "hours"
 msgstr "horas"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Hours"
 msgstr "Horas"
 
@@ -6655,6 +6688,7 @@ msgstr "métrica"
 msgid "median"
 msgstr "mediana"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
 msgid "Median"
 msgstr "Mediana"
@@ -6662,6 +6696,10 @@ msgstr "Mediana"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Median of {property}: {label}"
 msgstr "Mediana de {property}: {label}"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Median time (s)"
+msgstr "Mediana del tiempo (s)"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
@@ -6712,6 +6750,7 @@ msgid "Min of <0>{property}</0>"
 msgstr "Mínimo de <0>{property}</0>"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Minutes"
 msgstr "Minutos"
 
@@ -7087,6 +7126,10 @@ msgstr "Sin cambios"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "no clear trend"
 msgstr "sin tendencia clara"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "No conversions"
+msgstr "Sin conversiones"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -7638,6 +7681,7 @@ msgid "Of those who did this, {did} came back. Of others like them, {others} did
 msgstr "El {did} de quienes hicieron esto volvió. De las personas similares, el {others}."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Off"
@@ -7664,6 +7708,7 @@ msgid "Omit {others}"
 msgstr "Omitir {others}"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "On"
 msgstr "Sí"
 
@@ -9373,6 +9418,7 @@ msgid "sec"
 msgstr "s"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Seconds"
 msgstr "Segundos"
 
@@ -10258,6 +10304,7 @@ msgstr "Empieza vacía, y tendrás el rol de administrador. Cambia de organizaci
 msgid "Status code"
 msgstr "Código de estado"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Step"
 msgstr "Paso"
@@ -10269,6 +10316,11 @@ msgstr "Paso {number}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Step {step} done"
 msgstr "Paso {step} completado"
+
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Step timing"
+msgstr "Tiempo por paso"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "steps"
@@ -11289,9 +11341,17 @@ msgstr "período"
 msgid "Time"
 msgstr "Hora"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Time from previous step"
+msgstr "Tiempo desde el paso anterior"
+
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "Período demasiado largo para esta granularidad"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Time unit"
+msgstr "Unidad de tiempo"
 
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
