@@ -2,6 +2,10 @@
 https://:project.pages.dev/*
   X-Robots-Tag: noindex
 
+# Someone may post a shared dashboard's link in public. It's still not for search results.
+/shared/*
+  X-Robots-Tag: noindex
+
 # The MCP consent page must never load in a frame, where another site could steer a click onto Allow.
 /oauth/authorize
   X-Frame-Options: DENY
