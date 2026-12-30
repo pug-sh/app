@@ -1,7 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createStore, Provider } from 'jotai'
+import { createStore, getDefaultStore, Provider } from 'jotai'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -47,7 +47,7 @@ vi.mock('@/auth/oidc', async importOriginal => ({
 
 const MagicLink = (await import('./magic-link')).default
 const { requestMagicLinkAtom } = await import('@/auth/auth.atoms')
-const { JWT_KEY, jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
+const { clearSession, JWT_KEY, jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 
 const YOU = 'you@example.com'
 const OTHER = 'other@example.net'
@@ -63,8 +63,7 @@ const orgs = (...names: string[]) => ({
   orgs: names.map((displayName, i) => create(OrgSchema, { id: `org-${i}`, displayName })),
 })
 
-const signedInAs = (email: string) => {
-  const store = createStore()
+const signedInAs = (email: string, store = createStore()) => {
   store.set(refreshTokenAtom, 'refresh-token')
   store.set(jwtAtom, jwtFor('cust-1'))
   rpc.getMe.mockResolvedValue({ customerId: 'cust-1', email, emailVerified: true })
@@ -458,6 +457,28 @@ describe('the question', () => {
     expect(await screen.findByRole('button', { name: named('Stay signed in as third@example.com') })).toBeTruthy()
     expect(history).toEqual(['/magic-link'])
   })
+
+  // The first request finds out, and that can be the one about the link: a session is renewed before any of them.
+  it.each(['the link', 'the account'])(
+    'is the one for somebody signed out where asking about %s ends the session',
+    async first => {
+      const store = signedInAs(YOU, getDefaultStore())
+      const refuse = async () => {
+        await Promise.resolve()
+        clearSession()
+        throw new ConnectError('not authenticated', Code.Unauthenticated)
+      }
+      rpc.getMe.mockImplementation(refuse)
+      rpc.describeMagicLink.mockImplementation(async () =>
+        first === 'the link' && store.get(refreshTokenAtom) ? refuse() : signInLink(OTHER),
+      )
+      open(store)
+
+      expect(await title(`Sign in as ${OTHER}?`)).toBeTruthy()
+      expect(buttons()).toEqual(['Sign in', 'Back to sign in'])
+      expect(rpc.completeMagicLink).not.toHaveBeenCalled()
+    },
+  )
 
   // Signing in changes the account as well, and by then the link is used.
   it("doesn't start over because of its own press", async () => {
