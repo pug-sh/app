@@ -6,6 +6,7 @@ import {
   type SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { randomId } from '@/lib/random-id'
 import { PROPERTY_AGGREGATIONS, percentileOf } from '@/pages/routegen/insights/constants'
 
 declare const entryIdBrand: unique symbol
@@ -29,8 +30,7 @@ export type EventFilterEntry = {
   readonly perKind?: boolean
 }
 
-export const newEntryId = () =>
-  (crypto.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`) as EntryId
+export const newEntryId = () => randomId() as EntryId
 
 export const createEntry = (
   kind: string,

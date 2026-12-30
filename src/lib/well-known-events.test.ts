@@ -1,3 +1,4 @@
+import type { JsonObject } from '@bufbuild/protobuf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { speak } from '@/test/speak'
 import { partitionEventProps, resolveInlineProps } from './well-known-events'
@@ -161,6 +162,22 @@ describe('resolveInlineProps', () => {
     )
     expect(resolveInlineProps('share', { content_type: 'image' }).headline).toBe('image')
     expect(resolveInlineProps('share', { method: 'copy_link' }).headline).toBe('via copy_link')
+  })
+
+  it("headlines an assistant's call by its tool, then by what went wrong or what the person did", () => {
+    const headline = (kind: string, sent: JsonObject) => resolveInlineProps(kind, sent).headline
+    expect(headline('mcp_tool_called', { toolName: 'search_orders', isError: false })).toBe('search_orders')
+    expect(headline('mcp_tool_called', { tool_name: 'search_orders', error_type: 'timeout' })).toBe(
+      'search_orders · timeout',
+    )
+    expect(headline('mcp_tool_called', { tool_name: 'cancel_order', user_action: 'decline' })).toBe(
+      'cancel_order · decline',
+    )
+    expect(headline('mcp_resource_read', { resource_name: 'refunds', error_type: 'not_found' })).toBe(
+      'refunds · not_found',
+    )
+    expect(headline('mcp_prompt_used', { prompt_name: 'weekly_report' })).toBe('weekly_report')
+    expect(headline('mcp_user_input_requested', { tool_name: 'cancel_order' })).toBe('cancel_order')
   })
 
   // A plan reads by its name, as the billing card names it, and by its id only when the event sends no name. A plan sent

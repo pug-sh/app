@@ -1,7 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom, type Getter } from 'jotai'
-import { trackFeature } from '@/analytics/pug'
+import { trackEvent, trackFeature } from '@/analytics/pug'
 import type { CreateRequestSchema, InsightShare } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { insightSharesRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
@@ -77,6 +77,8 @@ export const createSharedChartAtom = atom(null, async (get, set, chart: NewShare
       dateChanges: chart.allowDateChanges ? 'yes' : 'no',
     },
   )
+  // Never its shareId, which opens the chart.
+  trackEvent('share', { contentType: 'chart', method: 'link', itemId: made.id })
   set(changeListAtom, projectId, charts => [made, ...charts.filter(({ id }) => id !== made.id)])
   return made
 })

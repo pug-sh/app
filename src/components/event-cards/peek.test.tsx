@@ -161,6 +161,11 @@ describe('RowCard', () => {
     [{ type: 'share', content: 'an article', method: 'WhatsApp' }, 'Via WhatsApp'],
     [{ type: 'blocked', user: 'u-1' }, 'Blocked a user'],
     [{ type: 'recording' }, 'Recording'],
+    [{ type: 'mcp-tool', name: 'search_orders', outcome: 'done', took: '840ms' }, 'Answered in 840ms'],
+    [{ type: 'mcp-tools', count: 12, client: 'Acme Assistant 2.1' }, 'Acme Assistant 2.1'],
+    [{ type: 'mcp-resource', name: 'Refund policy', failed: false, took: '120ms' }, 'Read in 120ms'],
+    [{ type: 'mcp-prompt', name: 'weekly_report' }, 'Picked as a prompt'],
+    [{ type: 'mcp-question', tool: 'cancel_order' }, 'Asked the person first'],
   ]
 
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {

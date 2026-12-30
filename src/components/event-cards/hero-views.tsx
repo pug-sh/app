@@ -22,6 +22,7 @@ import {
   CreditCard,
   Download,
   FileText,
+  Hand,
   Headset,
   Heart,
   KeyRound,
@@ -52,11 +53,14 @@ import {
   Share2,
   Shield,
   ShoppingCart,
+  Sparkle,
   Trash2,
   TriangleAlert,
   Undo2,
   UserPlus,
   Video,
+  Wrench,
+  X,
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { breakable } from '@/components/breakable'
@@ -65,7 +69,7 @@ import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { conversationTitle, messageTitle, whereLine } from './chat-words'
 import type { EventFamily } from './families'
-import type { AccountAction, AppState, CardHero, DeviceKind, Tone } from './heroes'
+import type { AccountAction, AppState, CardHero, DeviceKind, McpOutcome, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -2545,6 +2549,198 @@ const AdHero = ({ hero, accent }: Drawn<'ad'>) => (
   </Beside>
 )
 
+// ── AI assistants ───────────────────────────────────────────────────────────
+
+// On a phone the text gets a third of the card's width. So a name has the lines that 60 letters need there, since two
+// tools can differ in their last word only, and what happened is never cut.
+const CodeTitle = ({ name, mono }: { name: string; mono?: boolean }) => (
+  <Title sent className={cn('line-clamp-6', mono && 'font-mono')}>
+    {breakable(name, CODE_BREAKS)}
+  </Title>
+)
+
+const Happened = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <LongNote className={cn('line-clamp-none', className)}>{children}</LongNote>
+)
+
+const Assistant = ({ name }: { name?: string }) =>
+  name && (
+    <LongNote>
+      <Sent>{name}</Sent>
+    </LongNote>
+  )
+
+const Failure = ({ took, error }: { took?: string; error?: string }) => (
+  <>
+    <Happened className="text-negative tabular-nums">{took ? t`Failed after ${took}` : t`Failed`}</Happened>
+    {error && (
+      <LongNote className="line-clamp-4 font-mono">
+        <Sent>{breakable(error, CODE_BREAKS)}</Sent>
+      </LongNote>
+    )}
+  </>
+)
+
+const OUTCOME_MARKS: Record<McpOutcome, { mark: LucideIcon; color?: string }> = {
+  done: { mark: Check },
+  failed: { mark: X, color: 'var(--negative)' },
+  declined: { mark: Hand, color: 'var(--caution)' },
+  canceled: { mark: X, color: 'var(--muted-foreground)' },
+}
+
+// The assistant with the star that stands for AI, its call and the tool: in the event's colour when it worked, in red
+// when it failed. A call that the person refused has a broken line and a grey tool.
+const ToolCall = ({ outcome, accent }: { outcome: McpOutcome; accent: string }) => {
+  const { mark, color = accent } = OUTCOME_MARKS[outcome]
+  const refused = outcome === 'declined' || outcome === 'canceled'
+  const ink = refused ? 'var(--muted-foreground)' : color
+  return (
+    <span className="mr-1.5 flex shrink-0 items-center" aria-hidden>
+      <svg {...svgProps(42, 24)}>
+        <circle cx={12} cy={12} r={11.5} {...OUTLINE} />
+        <path
+          d="M12 6c.7 3.5 2.5 5.3 6 6-3.5.7-5.3 2.5-6 6-.7-3.5-2.5-5.3-6-6 3.5-.7 5.3-2.5 6-6Z"
+          fill="currentColor"
+          fillOpacity={0.6}
+        />
+        <line
+          x1={26}
+          x2={40}
+          y1={12}
+          y2={12}
+          style={{ stroke: ink }}
+          strokeOpacity={refused ? 0.5 : 1}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeDasharray={refused ? '2 3.5' : undefined}
+        />
+      </svg>
+      <span
+        className="relative ml-0.5 flex size-8 items-center justify-center rounded-[9px]"
+        style={{ background: refused ? BUBBLE_GREY : tint(color, 16) }}
+      >
+        <Wrench className="size-4" style={{ color: ink }} />
+        <Mark icon={mark} color={color} />
+      </span>
+    </span>
+  )
+}
+
+const McpToolHero = ({ hero, accent }: Drawn<'mcp-tool'>) => {
+  const { outcome, took } = hero
+  return (
+    <Beside glyph={<ToolCall outcome={outcome} accent={accent} />}>
+      <CodeTitle name={hero.name} mono />
+      {outcome === 'done' && (
+        <Happened className="tabular-nums">{took ? t`Answered in ${took}` : t`Answered`}</Happened>
+      )}
+      {outcome === 'failed' && <Failure took={took} error={hero.error} />}
+      {outcome === 'declined' && <Happened className="text-caution">{t`The person said no`}</Happened>}
+      {outcome === 'canceled' && <Happened>{t`The person closed the question`}</Happened>}
+      <Assistant name={hero.client} />
+    </Beside>
+  )
+}
+
+// The list the assistant got, with a line for each tool up to four.
+const ToolList = ({ count, accent }: { count: number; accent: string }) => (
+  <svg {...svgProps(42, 38)}>
+    <rect x={0.5} y={0.5} width={41} height={37} rx={4.5} {...OUTLINE} />
+    {[19, 14, 21, 12].slice(0, count).map((width, i) => (
+      <g key={width}>
+        <rect x={5.5} y={5.5 + i * 7.5} width={4.5} height={4.5} rx={1.5} style={{ fill: accent }} />
+        <rect x={14} y={6.75 + i * 7.5} width={width} height={2} rx={1} {...SKELETON} />
+      </g>
+    ))}
+  </svg>
+)
+
+const McpToolsHero = ({ hero, accent }: Drawn<'mcp-tools'>) => (
+  <Beside glyph={<ToolList count={hero.count} accent={accent} />}>
+    <Title className="tabular-nums">{plural(hero.count, { one: '# tool', other: '# tools' })}</Title>
+    <Happened>{t`Shown to the assistant`}</Happened>
+    <Assistant name={hero.client} />
+  </Beside>
+)
+
+// A page of the server's, with the passage that was read in the event's colour.
+const ReadPage = ({ failed, accent }: { failed: boolean; accent: string }) => {
+  const read = { style: { fill: accent }, fillOpacity: 0.9 }
+  const page = (
+    <Page>
+      <rect x={6} y={14} width={10} height={2} rx={1} {...SKELETON} />
+      {!failed && <rect x={4} y={18} width={22} height={9.5} rx={2} style={{ fill: accent }} fillOpacity={0.18} />}
+      <rect x={6} y={20} width={17} height={2} rx={1} {...(failed ? SKELETON : read)} />
+      <rect x={6} y={24} width={12} height={2} rx={1} {...(failed ? SKELETON : read)} />
+      <rect x={6} y={31} width={15} height={2} rx={1} {...SKELETON} />
+    </Page>
+  )
+  return failed ? <Marked glyph={page} mark={X} color="var(--negative)" /> : page
+}
+
+const McpResourceHero = ({ hero, accent }: Drawn<'mcp-resource'>) => {
+  const { failed, took } = hero
+  return (
+    <Beside glyph={<ReadPage failed={failed} accent={accent} />}>
+      <CodeTitle name={hero.name} />
+      {failed ? (
+        <Failure took={took} error={hero.error} />
+      ) : (
+        <Happened className="tabular-nums">{took ? t`Read in ${took}` : t`Read`}</Happened>
+      )}
+      <Assistant name={hero.client} />
+    </Beside>
+  )
+}
+
+// The menu of ready-made prompts over the field where a slash opened it, with the first one picked.
+const PromptMenu = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(46, 38)}>
+    <rect x={0.5} y={0.5} width={36} height={21} rx={3.5} {...OUTLINE} />
+    <rect x={3} y={3} width={31} height={7.5} rx={2} style={{ fill: accent }} fillOpacity={0.18} />
+    <rect x={6} y={5.75} width={17} height={2} rx={1} style={{ fill: accent }} />
+    <rect x={6} y={14} width={21} height={2} rx={1} {...SKELETON} />
+    <rect x={0.5} y={25.5} width={45} height={12} rx={3.5} {...OUTLINE} />
+    <path d="M6 34.5 9 28.5" fill="none" style={{ stroke: accent }} strokeWidth={1.5} strokeLinecap="round" />
+    <rect x={12} y={30.5} width={17} height={2} rx={1} fill="currentColor" fillOpacity={0.45} />
+  </svg>
+)
+
+const McpPromptHero = ({ hero, accent }: Drawn<'mcp-prompt'>) => (
+  <Beside glyph={<PromptMenu accent={accent} />}>
+    <CodeTitle name={hero.name} mono />
+    <Happened>{t`Picked as a prompt`}</Happened>
+    <Assistant name={hero.client} />
+  </Beside>
+)
+
+// The question on the person's screen: a field that waits for an answer, and a button for no and one for yes.
+const Question = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(46, 40)}>
+    <path
+      d="M4.5.5h37a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H14l-5.5 5v-5h-4a4 4 0 0 1-4-4v-26a4 4 0 0 1 4-4Z"
+      {...OUTLINE}
+      strokeLinejoin="round"
+    />
+    <rect x={6} y={5.5} width={21} height={2} rx={1} fill="currentColor" fillOpacity={0.45} />
+    <rect x={5.5} y={11.5} width={35} height={9} rx={2.5} fill="none" style={{ stroke: accent }} />
+    <line x1={9.5} x2={9.5} y1={13.75} y2={18.25} style={{ stroke: accent }} strokeWidth={1.25} strokeLinecap="round" />
+    <rect x={15.5} y={24.5} width={10} height={6} rx={2} {...OUTLINE} />
+    <rect x={28.5} y={24.5} width={12} height={6} rx={2} style={{ fill: accent }} fillOpacity={0.85} />
+  </svg>
+)
+
+const McpQuestionHero = ({ hero, accent }: Drawn<'mcp-question'>) => {
+  const asked = t`Asked the person first`
+  return (
+    <Beside glyph={<Question accent={accent} />}>
+      {hero.tool ? <CodeTitle name={hero.tool} mono /> : <Title>{asked}</Title>}
+      {hero.tool && <Happened>{asked}</Happened>}
+      <Assistant name={hero.client} />
+    </Beside>
+  )
+}
+
 // ── A kind by its family ────────────────────────────────────────────────────
 
 // The icon a well-known event's card shows when the event didn't send what its own drawing needs.
@@ -2562,6 +2758,7 @@ const FAMILY_ICONS: Record<EventFamily, LucideIcon> = {
   form: ClipboardList,
   integration: Plug,
   invitation: UserPlus,
+  mcp: Sparkle,
   media: Play,
   navigation: Compass,
   notification: Bell,
@@ -2684,6 +2881,16 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <AdSpendHero hero={hero} accent={accent} />
     case 'ad':
       return <AdHero hero={hero} accent={accent} />
+    case 'mcp-tool':
+      return <McpToolHero hero={hero} accent={accent} />
+    case 'mcp-tools':
+      return <McpToolsHero hero={hero} accent={accent} />
+    case 'mcp-resource':
+      return <McpResourceHero hero={hero} accent={accent} />
+    case 'mcp-prompt':
+      return <McpPromptHero hero={hero} accent={accent} />
+    case 'mcp-question':
+      return <McpQuestionHero hero={hero} accent={accent} />
     case 'family':
       return <FamilyHero hero={hero} accent={accent} />
     // JSX takes `undefined`, so a hero type with no case above would compile and draw an empty card. This fails the

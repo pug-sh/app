@@ -1035,14 +1035,125 @@ describe('pageHero', () => {
   })
 })
 
+describe('propertyHero: AI assistants', () => {
+  const BY = { client_name: 'Acme Assistant', client_version: '2.1' }
+  const call = (sent: JsonObject) => draw('mcp_tool_called', { tool_name: 'search_orders', ...sent })
+
+  it('draws a call that worked, with how long it took and which assistant made it', () => {
+    expect(call({ is_error: false, duration: '0.84s', server_name: 'acme-orders', ...BY })).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome: 'done', took: '840ms', client: 'Acme Assistant 2.1' },
+      keys: ['client_name', 'client_version', 'duration', 'is_error', 'tool_name'],
+    })
+  })
+
+  it('draws a call that says no more than its tool', () => {
+    expect(call({})).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome: 'done' },
+      keys: ['tool_name'],
+    })
+  })
+
+  it.each([
+    ['says so', { is_error: true, error_type: 'timeout' }, ['error_type', 'is_error', 'tool_name']],
+    ['only names the kind of error', { error_type: 'timeout' }, ['error_type', 'tool_name']],
+  ])('draws a call as failed when it %s', (_, sent, keys) => {
+    expect(call(sent)).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome: 'failed', error: 'timeout' },
+      keys,
+    })
+  })
+
+  it('takes the word of a call that says it worked, and leaves its kind of error a row', () => {
+    expect(call({ is_error: false, error_type: 'none' })).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome: 'done' },
+      keys: ['is_error', 'tool_name'],
+    })
+  })
+
+  // Whether the tool then reports an error is up to the server, so that and the time stay rows.
+  it.each([
+    ['decline', 'declined'],
+    ['cancel', 'canceled'],
+  ])("draws the person's %s as what came of the call", (user_action, outcome) => {
+    expect(call({ user_action, is_error: true, error_type: 'refused', duration: '6.1s', ...BY })).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome, client: 'Acme Assistant 2.1' },
+      keys: ['client_name', 'client_version', 'tool_name', 'user_action'],
+    })
+  })
+
+  it('leaves it a row that the person agreed, beside what came of the call', () => {
+    expect(call({ user_action: 'accept', is_error: true })).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome: 'failed' },
+      keys: ['is_error', 'tool_name'],
+    })
+  })
+
+  it.each([
+    ['0s', '< 1ms'],
+    ['0.0009s', '< 1ms'],
+    ['0.001s', '1ms'],
+    ['0.9996s', '1s'],
+    ['5s', '5s'],
+    ['30.24s', '30.2s'],
+    ['59.96s', '1m 0s'],
+    ['75.6s', '1m 16s'],
+  ])('writes a call of %s as %s', (duration, took) => {
+    expect(call({ duration })?.hero).toMatchObject({ took })
+  })
+
+  it('leaves a time it cannot read, and a version without a name, as rows', () => {
+    expect(call({ duration: 'soon', client_version: '2.1' })?.keys).toEqual(['tool_name'])
+  })
+
+  it('draws a resource that was read, and one that could not be', () => {
+    expect(draw('mcp_resource_read', { resource_name: 'Refund policy', duration: '0.12s', ...BY })).toEqual({
+      hero: { type: 'mcp-resource', name: 'Refund policy', failed: false, took: '120ms', client: 'Acme Assistant 2.1' },
+      keys: ['client_name', 'client_version', 'duration', 'resource_name'],
+    })
+    expect(draw('mcp_resource_read', { resource_name: 'Refund policy', error_type: 'not_found' })?.hero).toEqual({
+      type: 'mcp-resource',
+      name: 'Refund policy',
+      failed: true,
+      error: 'not_found',
+    })
+  })
+
+  it('counts the tools an assistant got, none among them', () => {
+    expect(draw('mcp_tools_listed', { tool_count: 12, client_name: 'Acme Assistant' })).toEqual({
+      hero: { type: 'mcp-tools', count: 12, client: 'Acme Assistant' },
+      keys: ['client_name', 'tool_count'],
+    })
+    expect(draw('mcp_tools_listed', { tool_count: 0 })?.hero).toEqual({ type: 'mcp-tools', count: 0 })
+    expect(draw('mcp_tools_listed', { client_name: 'Acme Assistant' })).toBeUndefined()
+  })
+
+  it('names the prompt somebody picked', () => {
+    expect(draw('mcp_prompt_used', { prompt_name: 'weekly_report', client_name: 'Acme Assistant' })).toEqual({
+      hero: { type: 'mcp-prompt', name: 'weekly_report', client: 'Acme Assistant' },
+      keys: ['client_name', 'prompt_name'],
+    })
+  })
+
+  // A prompt or a resource can ask too, and has no tool to name.
+  it('draws a question by its tool, or by itself', () => {
+    expect(draw('mcp_user_input_requested', { tool_name: 'cancel_order' })).toEqual({
+      hero: { type: 'mcp-question', tool: 'cancel_order' },
+      keys: ['tool_name'],
+    })
+    expect(draw('mcp_user_input_requested', {})).toEqual({ hero: { type: 'mcp-question' }, keys: [] })
+  })
+})
+
 describe('familyHero', () => {
   it("names a well-known kind in words, beside its family's icon", () => {
     expect(familyHero('add_to_cart')).toEqual({ type: 'family', family: 'commerce', name: 'Add to cart' })
   })
 
   it('sets the initialisms in kind names in capitals', () => {
-    expect(['api_key_created', 'mfa_enabled', 'nps_submitted'].map(kind => familyHero(kind)?.name)).toEqual([
+    const kinds = ['api_key_created', 'mcp_tools_listed', 'mfa_enabled', 'nps_submitted']
+    expect(kinds.map(kind => familyHero(kind)?.name)).toEqual([
       'API key created',
+      'MCP tools listed',
       'MFA enabled',
       'NPS submitted',
     ])
