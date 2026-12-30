@@ -106,6 +106,21 @@ export const sliceLabel = (slice: Slice, share: string) => {
   return nameOnly && { x, y, line, lines: nameOnly, hasShare: false }
 }
 
+// Tailwind's w-48, which has room for an amount with its currency.
+const CARD = 192
+const BESIDE = 16
+
+/**
+ * The left edge of a slice's card, in a box without the room for one on either side of the pointer. It goes to the
+ * roomier side and never past the box, where a tile would cut it off. In a wider box the card finds its own place.
+ */
+export const cardLeft = (x: number, width: number) => {
+  const card = CARD * rootScale()
+  if (width >= 2 * (card + BESIDE)) return undefined
+  if (x < width / 2) return Math.min(x + BESIDE, Math.max(0, width - card))
+  return Math.max(0, x - BESIDE - card)
+}
+
 const WHITE = fromHex('#ffffff')
 const NEAR_BLACK = fromHex('#171717')
 

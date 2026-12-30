@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { noteNeededWidths } from '@/lib/print-width'
@@ -39,6 +39,11 @@ const open = (name: string) => fireEvent.click(screen.getByRole('button', { name
 // By place: 0 is the first channel, and 0.1 the second campaign in it.
 const slice = (key: string) => document.querySelector(`[data-slice="${key}"]`) as Element
 const inTheHole = () => [...document.querySelectorAll('svg[role=img] > text')].map(({ textContent }) => textContent)
+const card = () => document.querySelector<HTMLElement>('[data-keeps-width] > .pointer-events-none')
+const breaks = (text: string) =>
+  !within(card() as HTMLElement)
+    .getByText(text)
+    .closest('.whitespace-nowrap')
 const lit = () =>
   [...document.querySelectorAll('.pointer-events-none > [data-slice]')].map(each => each.getAttribute('data-slice'))
 
@@ -98,9 +103,11 @@ it.each([
 it('says what is under the pointer, in a card and in the table', async () => {
   draw()
   fireEvent.mouseMove(slice('0.1'), { clientX: 40, clientY: 60 })
-  expect(await screen.findByText('Share of chart')).toBeTruthy()
-  const card = screen.getByText('Share of chart').closest('[data-keeps-width] > *') as HTMLElement
-  expect(['winter', 'Email', '150', '15.0%'].filter(text => !within(card).queryByText(text))).toEqual([])
+  await waitFor(() => expect(card()).toBeTruthy())
+  const said = ['winter', 'Email', 'Value', '150', 'Share', '15.0%']
+  expect(said.filter(text => !within(card() as HTMLElement).queryByText(text))).toEqual([])
+  // Only a name can break, not a number.
+  expect(['winter', '150', '15.0%'].map(breaks)).toEqual([true, false, false])
   expect(lit()).toEqual(['0', '0.1'])
   const [, email, direct] = screen.getAllByRole('row')
   expect([email, direct].map(row => row.classList.contains('bg-muted/40'))).toEqual([true, false])
@@ -110,6 +117,13 @@ it('says what is under the pointer, in a card and in the table', async () => {
   expect(lit()).toEqual(['0', '0.0', '0.1', '0.2'])
   fireEvent.mouseLeave(email)
   expect(lit()).toEqual([])
+})
+
+it('keeps the card inside a narrow tile, which cuts off what stands out', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(233)
+  draw()
+  fireEvent.mouseMove(slice('0.1'), { clientX: 120, clientY: 60 })
+  await waitFor(() => expect(card()?.style.left).toBe('0px'))
 })
 
 it('puts the card of a tapped slice away with a tap beside it', async () => {

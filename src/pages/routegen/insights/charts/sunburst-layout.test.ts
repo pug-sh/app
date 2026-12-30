@@ -8,7 +8,7 @@ import { compileOnce } from '@/theme/compile'
 import { parseThemeObject } from '@/theme/format'
 import { type NestedPart, nestedParts } from '../nested-totals'
 import { labelWidth } from './helpers'
-import { holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
+import { cardLeft, holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
 
 const FULL = 2 * Math.PI
 const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
@@ -102,6 +102,25 @@ describe('the label of a slice', () => {
       }
     }
     expect(labels).toBeGreaterThan(5)
+  })
+})
+
+describe('the card', () => {
+  it.each([
+    [20, 310, 36],
+    [150, 310, 118],
+    [160, 310, 0],
+    [290, 310, 82],
+    [60, 233, 41],
+    [200, 233, 0],
+    [100, 150, 0],
+  ])('for a pointer at %i of %i starts at %i, inside its box', (x, width, left) => {
+    expect(cardLeft(x, width)).toBe(left)
+    expect(left + Math.min(192, width)).toBeLessThanOrEqual(width)
+  })
+
+  it('is beside the pointer wherever a box has the room for that', () => {
+    expect([415, 416].map(width => cardLeft(208, width))).toEqual([0, undefined])
   })
 })
 

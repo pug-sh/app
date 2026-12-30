@@ -7011,7 +7011,7 @@ msgstr "Exige uma única fórmula, todos os eventos ocultos e nenhum detalhament
 
 #: src/pages/routegen/insights/nested-totals.ts
 msgid "Needs total events or a sum"
-msgstr "Exige total de eventos ou uma soma"
+msgstr "Exige o total de eventos ou uma soma"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -9844,7 +9844,6 @@ msgstr "Compartilhar painel"
 msgid "Share of app"
 msgstr "Participação no app"
 
-#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Share of chart"
 msgstr "Proporção no gráfico"

@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 import { isSplit, type NestedPart, nestedParts, openedTrail, sharesBlockedReason } from '../nested-totals'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { labelWidth, rootScale } from './helpers'
-import { holeRadius, layoutSunburst, partShade, type Slice, sliceLabel, slicePath } from './sunburst-layout'
+import { cardLeft, holeRadius, layoutSunburst, partShade, type Slice, sliceLabel, slicePath } from './sunburst-layout'
 
 const LARGEST = 408
 const SMALLEST = 140
@@ -120,6 +120,7 @@ export const SunburstChart = ({
 
   // Looked up again, since an answer can have moved on under a pointer that rests.
   const hovered = slices.find(({ part }) => part === over?.part)
+  const left = over?.point && cardLeft(over.point.x, box.width)
 
   return (
     <div ref={boxRef} className={cn('relative', compact && 'h-full min-h-0')} data-keeps-width>
@@ -165,7 +166,7 @@ export const SunburstChart = ({
           </div>
           <div
             className={cn(
-              'min-w-0',
+              '@container min-w-0',
               isWide && 'col-start-2 overflow-y-auto print:max-h-none',
               isWide && !compact && 'max-h-95',
             )}
@@ -183,7 +184,8 @@ export const SunburstChart = ({
         </div>
       ) : null}
       <TooltipBox
-        className="w-max max-w-[clamp(10rem,50%-1rem,20rem)] wrap-anywhere"
+        className={left === undefined ? 'w-max max-w-[min(50%-1rem,20rem)]' : 'w-48 max-w-full'}
+        left={left}
         containerRef={boxRef}
         containerWidth={box.width}
         containerHeight={box.height}
@@ -267,7 +269,7 @@ const Rings = ({
     : []
   const hole = holeRadius(shown, size / 2 - MARGIN)
   const figure = formatValue(shown.total, valueFormat, 'short')
-  const figureSize = Math.max(12, Math.min(22, hole / 2, (hole * 1.7 * 12) / labelWidth(figure)))
+  const figureSize = Math.max(12, Math.min(22, hole / 2, (hole * 1.5 * 12) / labelWidth(figure)))
   const captionTop = Math.max(15, figureSize * 0.86)
   const room = 2 * Math.sqrt(Math.max(0, hole ** 2 - (captionTop + 6) ** 2))
   const caption = cutTo(shown.at.length === 0 ? t`total` : shown.name, room)
@@ -333,6 +335,10 @@ const Slices = memo(({ slices }: { slices: readonly DrawnSlice[] }) =>
   )),
 )
 
+// In a narrow table the names come first: its type is small, and nothing stands over its numbers.
+const NUMBER = 'pl-4 text-right @max-2xs:pl-3'
+const NUMBER_HEAD = '@max-2xs:sr-only'
+
 const PartsTable = ({
   shown,
   property,
@@ -359,7 +365,7 @@ const PartsTable = ({
   )
   const hasShares = !sharesBlockedReason(shown)
   return (
-    <table className="w-full text-sm">
+    <table className="w-full text-sm @max-2xs:text-xs">
       <caption className="sr-only" translate="no">
         {`${shown.at.length === 0 ? t`total` : shown.name}: ${formatValue(shown.total, valueFormat, 'full')}`}
       </caption>
@@ -373,11 +379,15 @@ const PartsTable = ({
           <th scope="col" className="font-mono" translate="no">
             {property}
           </th>
-          <th scope="col" className="pl-4 text-right uppercase tracking-wider">
-            <Trans>Value</Trans>
+          <th scope="col" className={cn(NUMBER, 'uppercase tracking-wider')}>
+            <span className={NUMBER_HEAD}>
+              <Trans>Value</Trans>
+            </span>
           </th>
-          <th scope="col" className="pl-4 text-right uppercase tracking-wider">
-            <Trans context="a part of the whole">Share</Trans>
+          <th scope="col" className={cn(NUMBER, 'uppercase tracking-wider')}>
+            <span className={NUMBER_HEAD}>
+              <Trans context="a part of the whole">Share</Trans>
+            </span>
           </th>
           <td />
         </tr>
@@ -411,11 +421,11 @@ const PartsTable = ({
                   )}
                 </span>
               </td>
-              <td className="pl-4 text-right whitespace-nowrap tabular-nums">{values[i]}</td>
-              <td className="pl-4 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+              <td className={cn(NUMBER, 'whitespace-nowrap tabular-nums')}>{values[i]}</td>
+              <td className={cn(NUMBER, 'whitespace-nowrap text-muted-foreground tabular-nums')}>
                 {hasShares ? shareOf(part.total, shown) : '–'}
               </td>
-              <td className="pl-3">
+              <td className="pl-3 @max-2xs:pl-2">
                 <ChevronRight className={cn('size-3.5 text-faint', !opens && 'invisible')} />
               </td>
             </tr>
@@ -436,7 +446,7 @@ const PartCard = ({
   valueFormat: ValueFormat | undefined
 }) => (
   <>
-    <TooltipHeader>
+    <TooltipHeader className="wrap-anywhere">
       <span translate="no">{part.name}</span>
       {opens && opens !== part ? (
         <p className="mt-0.5 text-xs font-normal text-chart-tooltip-muted" translate="no">
@@ -444,11 +454,17 @@ const PartCard = ({
         </p>
       ) : null}
     </TooltipHeader>
-    <TooltipContent
-      rows={[
-        { label: t`Value`, color: fill, value: formatValue(part.total, valueFormat, 'full') },
-        { label: t`Share of chart`, color: fill, value: shareOf(part.total, shown) },
-      ]}
-    />
+    <div className="whitespace-nowrap">
+      <TooltipContent
+        rows={[
+          { label: t`Value`, color: fill, value: formatValue(part.total, valueFormat, 'full') },
+          {
+            label: t({ context: 'a part of the whole', message: 'Share' }),
+            color: fill,
+            value: shareOf(part.total, shown),
+          },
+        ]}
+      />
+    </div>
   </>
 )

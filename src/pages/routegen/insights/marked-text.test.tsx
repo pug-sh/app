@@ -345,7 +345,8 @@ it('marks the text of a sunburst, of its card and of a part that is opened', asy
   await press('^Sunburst$')
   expect(await screen.findByRole('img', { name: wide('Sunburst chart') })).toBeTruthy()
   fireEvent.mouseMove(document.querySelector('[data-slice="0.0"]') as Element)
-  expect(await screen.findByText(wide('Share of chart'))).toBeTruthy()
+  // Over the table's column, and in the card.
+  await waitFor(() => expect(screen.getAllByText(wide('Value'))).toHaveLength(2))
   expect(unmarked()).toEqual(LETTERS.slice(0, 1))
   fireEvent.click(document.querySelector('[data-slice="0"]') as Element)
   expect(screen.getByRole('button', { name: wide('All') })).toBeTruthy()

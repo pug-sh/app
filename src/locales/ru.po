@@ -9844,7 +9844,6 @@ msgstr "Поделиться дашбордом"
 msgid "Share of app"
 msgstr "Доля в приложении"
 
-#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Share of chart"
 msgstr "Доля на графике"

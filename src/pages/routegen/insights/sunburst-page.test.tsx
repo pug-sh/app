@@ -185,9 +185,10 @@ describe('Sunburst', () => {
     expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
   })
 
-  it('has its parts in a file', async () => {
+  it('has its parts in a file, and a picture to share', async () => {
     await openSunburst()
     fireEvent.click(await screen.findByRole('button', { name: 'Download CSV' }))
+    expect(button('Share')).toBeTruthy()
     const [blob, name] = downloadBlob.mock.calls[0] as [Blob, string]
     expect(name).toBe('pug-insights-sunburst.csv')
     const lines = (await blob.text()).replace(/^\uFEFF/, '').split('\r\n')

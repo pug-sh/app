@@ -7011,7 +7011,7 @@ msgstr "Necesita una sola fórmula, todos los eventos ocultos y ningún desglose
 
 #: src/pages/routegen/insights/nested-totals.ts
 msgid "Needs total events or a sum"
-msgstr "Necesita total de eventos o una suma"
+msgstr "Necesita el total de eventos o una suma"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -9844,7 +9844,6 @@ msgstr "Compartir panel"
 msgid "Share of app"
 msgstr "Porcentaje de la app"
 
-#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Share of chart"
 msgstr "Porcentaje del gráfico"
