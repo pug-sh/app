@@ -4126,6 +4126,10 @@ msgstr "看板不可用"
 msgid "Dashboards"
 msgstr "看板"
 
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "看板尚不支持此视图"
+
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
 msgstr "虚线为1个月前"
@@ -6914,6 +6918,7 @@ msgid "Needs a count or a sum"
 msgstr "仅适用于计数或总和指标"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "仅适用于折线图或面积图"
 

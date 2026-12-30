@@ -97,6 +97,7 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
   }
 }
 
+// The views a tile can have as well. The server has no mode to keep a treemap in.
 export type DashboardInsightView = Exclude<ViewMode, 'treemap'>
 
 const TILE_VIEW_OF: Record<DashboardInsightView, DashboardTileViewMode> = {
@@ -128,6 +129,8 @@ const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
   [InsightType.RETENTION]: DashboardTileViewMode.TABLE,
   [InsightType.TOP_K]: DashboardTileViewMode.TABLE,
 }
+
+export const isDashboardView = (viewMode: ViewMode): viewMode is DashboardInsightView => viewMode in TILE_VIEW_OF
 
 export const tileViewModeFor = (insightType: InsightType, viewMode: DashboardInsightView) =>
   TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
