@@ -20,6 +20,7 @@ import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
+import { typeText } from '@/test/type-text'
 import SharedDashboard from './shared-dashboard'
 
 const { query, unlock } = vi.hoisted(() => ({ query: vi.fn(), unlock: vi.fn() }))
@@ -217,7 +218,7 @@ it('counts as typed text once it is shown, too', async () => {
   await act(async () => mount())
   await screen.findByText(NEEDS_PASSWORD)
   expect(holdsText()).toBe(false)
-  fireEvent.input(field(), { target: { value: 'open' } })
+  typeText(field(), 'open')
   expect(holdsText()).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
   expect(holdsText()).toBe(true)

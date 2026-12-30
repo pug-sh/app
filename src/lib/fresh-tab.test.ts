@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
 import { publicTransportAtom } from '@/network/transport'
 import { startListening } from '@/test/listeners'
+import { typeText } from '@/test/type-text'
 import { keepTabFresh } from './fresh-tab'
 
 const MINUTE = 60_000
@@ -226,13 +227,15 @@ describe('a tab that nobody has touched for four hours', () => {
     expect(reload).toHaveBeenCalledTimes(clicked ? 0 : 1)
   })
 
-  const type = () =>
-    add('<main><input></main>').firstElementChild?.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  const type = (...texts: string[]) => {
+    const field = add('<main><input></main>').firstElementChild as Element
+    for (const text of texts) typeText(field, text)
+  }
   const pick = () =>
     (add('<form><button type="button">Purchase</button></form>').firstElementChild as HTMLElement).click()
 
   it.each([
-    ['text that was typed', type],
+    ['text that was typed', () => type('zebra')],
     ['a form that something was picked in', pick],
     ['an open dialog', () => add('<div role="dialog"></div>')],
     ['an open question', () => add('<div role="alertdialog"></div>')],
@@ -267,6 +270,7 @@ describe('a tab that nobody has touched for four hours', () => {
 
   // A page that was left stays in the document, but hidden.
   it.each([
+    ['text that was cleared again', () => type('zebra', '')],
     ['a page that was left', () => add('<main style="display: none"><p data-lost-on-reload></p></main>')],
     [
       'a form that was used on it',
