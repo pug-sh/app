@@ -62,10 +62,10 @@ export const SharedChart = ({
   const [rendered] = dashboard.tiles
   const spec = specOf(rendered)
   const own = linkRange(chart)
-  const shown = timeRange ?? own
 
   // The server names the link's dates as they are now, and a stored answer can be from the day before.
-  const answered = !timeRange && own?.label && age ? presetRangeAt(own.label, age.computedAt, timeZone) : shown
+  const answered =
+    !timeRange && own?.label && age ? presetRangeAt(own.label, age.computedAt, timeZone) : (timeRange ?? own)
   const asked = spec &&
     answered && { from: firstBar(spec.insightType, answered, granularity, timeZone), to: answered.to }
 
@@ -97,7 +97,7 @@ export const SharedChart = ({
     <Shell>
       <SharedHeader
         title={dashboard.displayName}
-        about={shown && <p className="mt-2 text-sm text-muted-foreground">{datesLine(shown, timeZone)}</p>}
+        about={answered && <p className="mt-2 text-sm text-muted-foreground">{datesLine(answered, timeZone)}</p>}
       >
         {age && loading && <span className="text-xs text-muted-foreground">{t`Updating…`}</span>}
         {age && !loading && <AnswerTime computedAt={age.computedAt} />}

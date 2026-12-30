@@ -1,7 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { clone, create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { Code } from '@connectrpc/connect'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -196,6 +196,31 @@ it('asks for a newer answer without naming dates or bars either', async () => {
   await opened()
   await waitFor(() => expect(asked()).toEqual([NOTHING, NOTHING]))
   expect(await screen.findByText('Updated just now')).toBeTruthy()
+})
+
+// It began a day before today's: on the 14th of October, and not the 15th.
+it.each([
+  ['until a newer one is there', () => answer(), 'Last 30 days · Oct 15 – Nov 14'],
+  [
+    'for as long as no newer one comes',
+    () => {
+      throw new ConnectError('down', Code.Unavailable)
+    },
+    'Last 30 days · Oct 14 – Nov 13',
+  ],
+])('names the dates of yesterday’s answer %s', async (_, next, line) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let arrive = () => {}
+  query
+    .mockResolvedValueOnce(answer({ ...link, tile: madeHoursAgo(20) }))
+    .mockReturnValueOnce(new Promise<void>(resolve => (arrive = resolve)).then(next))
+  await opened()
+  expect(screen.getByText('Last 30 days · Oct 14 – Nov 13')).toBeTruthy()
+  expect(screen.getByText('Updating…')).toBeTruthy()
+
+  await act(async () => arrive())
+  expect(screen.getByText(line)).toBeTruthy()
+  expect(screen.queryByText('Updating…')).toBeNull()
 })
 
 it('says that a newer answer is on its way while one is', async () => {
