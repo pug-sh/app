@@ -8870,7 +8870,7 @@ msgstr "所选结果"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Picked as a prompt"
-msgstr "已选作提示词"
+msgstr "已选用该提示词"
 
 #: src/components/share-chart-button.tsx
 msgid "Picture"
@@ -11336,7 +11336,7 @@ msgstr "此项目所属的组织"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "The person closed the question"
-msgstr "用户未回答就关闭了"
+msgstr "用户未回答就关闭了询问"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "The person said no"

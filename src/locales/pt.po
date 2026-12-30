@@ -8870,7 +8870,7 @@ msgstr "Escolhido"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Picked as a prompt"
-msgstr "Escolhido como prompt"
+msgstr "Prompt escolhido"
 
 #: src/components/share-chart-button.tsx
 msgid "Picture"
@@ -11336,7 +11336,7 @@ msgstr "A organização à qual este projeto pertence"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "The person closed the question"
-msgstr "A pessoa fechou a pergunta"
+msgstr "A pessoa fechou a pergunta sem responder"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "The person said no"

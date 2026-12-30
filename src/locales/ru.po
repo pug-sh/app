@@ -2777,7 +2777,7 @@ msgstr "Спросите администратора, как войти."
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Asked the person first"
-msgstr "Сначала вопрос человеку"
+msgstr "Сначала спросили человека"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "At {start} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
@@ -8870,7 +8870,7 @@ msgstr "Выбрано"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Picked as a prompt"
-msgstr "Выбрано как промпт"
+msgstr "Промпт выбран"
 
 #: src/components/share-chart-button.tsx
 msgid "Picture"
@@ -10472,7 +10472,7 @@ msgstr "Показан трафик, помеченный при приёме к
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shown to the assistant"
-msgstr "Показано ассистенту"
+msgstr "Список показан ассистенту"
 
 #: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
