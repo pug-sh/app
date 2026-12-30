@@ -1818,6 +1818,14 @@ msgstr "Los días de 24 horas necesitan una fila por cada día"
 msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
 msgstr "Los días de 24 horas necesitan un período de 365 días como máximo. Elige uno más corto o usa intervalos de días."
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile"
+msgstr "Percentil 25"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile (est.)"
+msgstr "Percentil 25 (estimado)"
+
 #: src/lib/date-presets.ts
 msgid "3 months"
 msgstr "3 meses"
@@ -1850,7 +1858,16 @@ msgstr "7 días antes"
 msgid "7 days before it"
 msgstr "7 días antes del pico"
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile"
+msgstr "Percentil 75"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile (est.)"
+msgstr "Percentil 75 (estimado)"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "95th percentile"
 msgstr "Percentil 95"
 
@@ -1889,6 +1906,10 @@ msgstr "Un gráfico que editaste no se puede mostrar en este momento. Tus cambio
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "Una versión oscura necesita un fondo oscuro"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A dashboard can't show this view yet. Switch it back to Conversion first."
+msgstr "Un panel aún no puede mostrar esta vista. Primero, vuelve a “Conversión”."
 
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
@@ -2914,6 +2935,14 @@ msgstr "Abajo"
 msgid "Bounce rate"
 msgstr "Tasa de rebote"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Box plot"
+msgstr "Diagrama de caja"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Boxes show the middle 50%. Whiskers show the full range."
+msgstr "Las cajas muestran el 50 % central. Los bigotes muestran el rango completo."
+
 #: src/components/event-filters/pickers.tsx
 msgid "break by"
 msgstr "desglosar por"
@@ -3553,6 +3582,7 @@ msgstr "Contraste"
 msgid "Control and direction-override characters were removed"
 msgstr "Se quitaron los caracteres de control y de cambio de dirección del texto"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "Conversión"
@@ -3565,6 +3595,18 @@ msgstr "Conversión"
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
 msgstr "Conversión a través de pasos ordenados."
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time box plot"
+msgstr "Diagrama de caja del tiempo de conversión"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time distribution"
+msgstr "Distribución de los tiempos de conversión"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time violin plot"
+msgstr "Gráfico de violín del tiempo de conversión"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -5685,6 +5727,10 @@ msgstr "es mayor o igual que"
 msgid "greater than"
 msgstr "es mayor que"
 
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Group"
+msgstr "Grupo"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "Agrupados"
@@ -6700,6 +6746,10 @@ msgstr "Máximo de {property}: {label}"
 msgid "Max of <0>{property}</0>"
 msgstr "Máximo de <0>{property}</0>"
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Maximum"
+msgstr "Máximo"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "Puede explicar la caída de {whole}: <0>{label}</0> representa {moved}."
@@ -6744,6 +6794,7 @@ msgstr "mediana"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Median"
 msgstr "Mediana"
 
@@ -6802,6 +6853,10 @@ msgstr "Mínimo de {property}: {label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Min of <0>{property}</0>"
 msgstr "Mínimo de <0>{property}</0>"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Minimum"
+msgstr "Mínimo"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/insights/funnel-controls.tsx
@@ -7201,6 +7256,10 @@ msgstr "sin tendencia clara"
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "No conversions"
 msgstr "Sin conversiones"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "No conversions in this selection."
+msgstr "No hay conversiones en esta selección."
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
@@ -8548,6 +8607,10 @@ msgstr "Confirma tu contraseña"
 msgid "Please try again."
 msgstr "Inténtalo de nuevo."
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "plot"
+msgstr "gráfico"
+
 #: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "Position in the replay"
 msgstr "Posición en la grabación"
@@ -8861,6 +8924,10 @@ msgstr "Pon un operador entre {before} y {after}."
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Quarter width"
 msgstr "Un cuarto del ancho"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Quartiles for larger groups are estimated from samples."
+msgstr "Los cuartiles de los grupos más grandes se estiman a partir de muestras."
 
 #: src/hooks/use-debounced-query.ts
 msgid "Query failed"
@@ -9811,6 +9878,10 @@ msgstr "Guía de configuración"
 msgid "shaded band is a usual day"
 msgstr "la banda sombreada es un día habitual"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Shapes for larger groups are estimated from samples."
+msgstr "Las formas de los grupos más grandes se estiman a partir de muestras."
+
 #: src/components/share-chart-button.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Share"
@@ -10185,6 +10256,10 @@ msgstr "Probablemente algunas son de personas, y puede que no quieras guardarlas
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Some came without cookies. Pug can't tell whether those had reached {result} on an earlier day."
 msgstr "Algunas personas llegaron sin cookies. Pug no puede saber si ya habían alcanzado el resultado “{result}” en un día anterior."
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Some conversion timing data is unavailable."
+msgstr "Faltan algunos datos de tiempos de conversión."
 
 #: src/pages/router.tsx
 msgid "Some of your organizations didn't answer in time."
@@ -11480,13 +11555,22 @@ msgstr "período"
 msgid "Time"
 msgstr "Hora"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Time between steps on a logarithmic scale."
+msgstr "Tiempo entre pasos en escala logarítmica."
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Time from previous step"
 msgstr "Tiempo desde el paso anterior"
 
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "Período demasiado largo para esta granularidad"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Time to convert"
+msgstr "Tiempo hasta la conversión"
 
 #: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Time unit"
@@ -11495,6 +11579,10 @@ msgstr "Unidad de tiempo"
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
 msgstr "Zona horaria"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Timed conversions"
+msgstr "Conversiones cronometradas"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
@@ -11765,6 +11853,14 @@ msgstr "El tráfico marcado como automatizado al recibirse está oculto"
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Trained on"
 msgstr "Para entrenar"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "transition"
+msgstr "transición"
+
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Transition"
+msgstr "Transición"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Treemap"
@@ -12417,6 +12513,10 @@ msgstr "Lector"
 msgid "Views"
 msgstr "Vistas"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Violin plot"
+msgstr "Gráfico de violín"
+
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "Tiempo de visita"
@@ -12737,6 +12837,10 @@ msgstr "¿Por qué cambió esto?"
 #: src/components/cookieless-note.tsx
 msgid "Why?"
 msgstr "¿Por qué?"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "Las secciones más anchas indican duraciones más frecuentes. Los grupos con menos de {MIN_VIOLIN_SAMPLES} duraciones se muestran como puntos."
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Width"
