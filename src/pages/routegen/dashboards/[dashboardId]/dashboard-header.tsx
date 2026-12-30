@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { NotesControl } from '../../insights/charts/notes-control'
 import { BoardAnswerTime } from '../answer-age'
 import { untitledDashboard } from '../constants'
+import type { ShareChange } from '../dashboard.atoms'
 import { DashboardMenu } from '../dashboard-menu'
 import type { DashboardMetaPatch } from '../draft-state'
 import { InlineEditableText } from '../editor-shared'
@@ -44,9 +45,7 @@ export const DashboardHeader = ({
   onDuplicate,
   onRequestDelete,
   deleting,
-  shareId,
-  sharing,
-  onTogglePublic,
+  onShare,
   filters,
   editActions,
   saved,
@@ -67,9 +66,7 @@ export const DashboardHeader = ({
   onDuplicate: () => void
   onRequestDelete: () => void
   deleting: boolean
-  shareId: string
-  sharing: boolean
-  onTogglePublic: (next: boolean) => void
+  onShare: (change: ShareChange) => Promise<boolean>
   filters?: ReactNode
   // The edit bar takes the view actions' place while editing; Saved leads them for a moment after a save.
   editActions?: ReactNode
@@ -117,7 +114,7 @@ export const DashboardHeader = ({
                 />
               </div>
               <Can action="update" resource="dashboard">
-                <ShareControl shareId={shareId} sharing={sharing} onTogglePublic={onTogglePublic} />
+                <ShareControl dashboard={dashboard} onShare={onShare} />
               </Can>
               {canEdit ? (
                 <Button size="sm" variant="outline" onClick={onEdit}>
