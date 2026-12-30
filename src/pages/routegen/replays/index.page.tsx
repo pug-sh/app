@@ -23,6 +23,7 @@ import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { refreshTimeRange } from '@/lib/date-presets'
 import { i18n } from '@/lib/language'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -141,15 +142,7 @@ const Replays = () => {
     fetchReplays()
   }, [fetchReplays])
 
-  const barRef = useRef<HTMLDivElement>(null)
-  const [barHeight, setBarHeight] = useState(0)
-  useEffect(() => {
-    const bar = barRef.current
-    if (!bar) return
-    const observer = new ResizeObserver(() => setBarHeight(bar.offsetHeight))
-    observer.observe(bar)
-    return () => observer.disconnect()
-  }, [])
+  const bar = useStickyBar()
 
   // At midnight today becomes yesterday.
   const days = useMemo(() => byDay(rows ?? []), [rows, now])
@@ -191,7 +184,10 @@ const Replays = () => {
         {days.map(({ day, replays }) => (
           <section key={day}>
             {/* As wide as a row's hover, which would stick out from under it. */}
-            <div className="sticky z-9 -mx-2 flow-root bg-background px-2 pt-1" style={{ top: barHeight }}>
+            <div
+              className={cn('sticky z-9 -mx-2 flow-root bg-background px-2 pt-1', !bar.sticks && 'z-10')}
+              style={{ top: bar.below }}
+            >
               <SectionHeader title={day} />
             </div>
             <ul className="divide-y divide-border/50">
@@ -250,8 +246,11 @@ const Replays = () => {
   return (
     <Page title={title} description={sectionDescription('replays')}>
       <div
-        ref={barRef}
-        className="sticky top-0 z-10 -mx-page-gutter -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/50 bg-background px-page-gutter pt-1 pb-2"
+        ref={bar.watch}
+        className={cn(
+          'sticky top-0 z-10 -mx-page-gutter -mt-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/50 bg-background px-page-gutter pt-1 pb-2',
+          !bar.sticks && 'static',
+        )}
       >
         <FilterBar filters={filters} onChange={change} />
         <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />

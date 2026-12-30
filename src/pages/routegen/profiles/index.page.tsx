@@ -41,6 +41,7 @@ import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { CRAWLER_REQUEST_EVENT, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { compactNumber } from '@/lib/format'
@@ -288,16 +289,7 @@ const Profiles = () => {
   // dates it was issued for.
   const askedRangeRef = useRef(range)
 
-  // Measure the sticky filter bar so the sticky table header can sit just below it.
-  const filterRef = useRef<HTMLDivElement>(null)
-  const [filterH, setFilterH] = useState(0)
-  useEffect(() => {
-    const el = filterRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setFilterH(el.offsetHeight))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+  const bar = useStickyBar()
   // An event's column or a trait's can make the table wider than the page, by as much as its name is long.
   const [fits, setFits] = useState(true)
   const boxRef = useCallback((box: HTMLDivElement) => {
@@ -524,8 +516,11 @@ const Profiles = () => {
   return (
     <Page title={t`Profiles`} description={sectionDescription('profiles')}>
       <div
-        ref={filterRef}
-        className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
+        ref={bar.watch}
+        className={cn(
+          'sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50',
+          !bar.sticks && 'static',
+        )}
       >
         {entry && (
           <EventQueryRow
@@ -652,7 +647,10 @@ const Profiles = () => {
               sticking. */}
           <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'} data-fits-paper>
             <table className="w-full border-collapse">
-              <thead className={cn('z-9 bg-background', fits && 'sticky')} style={{ top: filterH }}>
+              <thead
+                className={cn('z-9 bg-background', fits && 'sticky', !bar.sticks && 'z-10')}
+                style={{ top: bar.below }}
+              >
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <th className="min-w-35 py-2 pr-3 text-left font-medium">
                     <Trans>User</Trans>
