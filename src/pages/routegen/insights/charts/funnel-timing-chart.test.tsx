@@ -266,15 +266,54 @@ describe('the violin', () => {
     expect(screen.getByText('Shapes for larger groups are estimated from samples.')).toBeTruthy()
   })
 
+  // Its upper edge runs from the shortest time to the longest, and its lower one back.
+  const outline = (container: HTMLElement) => {
+    const path = container.querySelector('[data-violin] path')?.getAttribute('d') ?? ''
+    const edges = [...path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
+    const lower = edges.toReversed()
+    const upper = edges.slice(0, edges.length / 2)
+    const thickest = Math.max(...upper.map(({ y }, i) => y - lower[i].y))
+    return upper.map(({ x, y }, i) => ({ x, thickness: (y - lower[i].y) / thickest }))
+  }
+  const placeOf = (container: HTMLElement, time: string) => {
+    const [start, ...times] = labels(container)
+    const label = times.find(({ text }) => text === time)
+    if (!label) throw new Error(`The axis has no ${time}`)
+    return label.x - start.x
+  }
+
   it('is no longer than the times, and marks the median of everybody', () => {
     const container = drawViolin(step('signup', 700, timed(EVEN, 700, 120)))
-    const [start, ...times] = labels(container)
-    const at = (time: string) => (times.find(({ text }) => text === time)?.x ?? 0) - start.x
-    const outline = container.querySelector('[data-violin] path')?.getAttribute('d') ?? ''
-    const xs = [...outline.matchAll(/(-?[\d.]+)[ ,]-?[\d.]+/g)].map(([, x]) => Number(x))
-    expect(Math.min(...xs)).toBeCloseTo(at('10s'), 0)
-    expect(Math.max(...xs)).toBeCloseTo(at('5m'), 0)
-    expect(Number(container.querySelector('[data-violin] circle')?.getAttribute('cx'))).toBeCloseTo(at('2m'), 0)
+    const points = outline(container)
+    expect(points[0].x).toBeCloseTo(placeOf(container, '10s'), 0)
+    expect(points.at(-1)?.x).toBeCloseTo(placeOf(container, '5m'), 0)
+    const median = container.querySelector('[data-violin] circle')?.getAttribute('cx')
+    expect(Number(median)).toBeCloseTo(placeOf(container, '2m'), 0)
+  })
+
+  it('shows nobody between people who were quick and others who took days', () => {
+    const quick = Array.from({ length: 40 }, (_, i) => 180 + 7 * i) // 3 to 8 minutes
+    const slow = Array.from({ length: 40 }, (_, i) => (2 + 0.45 * i) * DAY) // 2 to 20 days
+    const container = drawViolin(step('signup', 80, timed([...quick, ...slow])))
+    const thickest = (from: string, to: string) => {
+      const [start, end] = [placeOf(container, from), placeOf(container, to)]
+      const between = outline(container).filter(({ x }) => x >= start && x <= end)
+      return Math.max(...between.map(({ thickness }) => thickness))
+    }
+    expect(thickest('30s', '30m')).toBe(1)
+    expect(thickest('30m', '3h')).toBeLessThan(0.05)
+    expect(thickest('1d', '90d')).toBeGreaterThan(0.5)
+  })
+
+  it.each([
+    ['spread out', EVEN],
+    ['close together', EVEN.map(time => 300 + time / 10)],
+  ])('has one hump for people whose times are %s', (_, times) => {
+    const thickness = outline(drawViolin(step('signup', 30, timed(times)))).map(({ thickness }) => thickness)
+    const top = thickness.indexOf(1)
+    expect(thickness.slice(0, top)).toEqual(thickness.slice(0, top).toSorted((a, b) => a - b))
+    expect(thickness.slice(top)).toEqual(thickness.slice(top).toSorted((a, b) => b - a))
+    expect(thickness[0]).toBeLessThan(0.7)
   })
 
   it('keeps the rows where the box plot has them', () => {
