@@ -11074,6 +11074,10 @@ msgstr "此操作无法撤销。"
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "此图表目前无法显示，但仍已保存。"
 
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "此图表会列出具体的人，因此不在此处显示。"
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "此次结账不属于此组织。"

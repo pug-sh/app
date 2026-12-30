@@ -11074,6 +11074,10 @@ msgstr "Esta acción no se puede deshacer."
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico no se puede mostrar en este momento. Sigue guardado."
 
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "Este gráfico es una lista de personas, así que no se muestra aquí."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Este pago no es de esta organización."

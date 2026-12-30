@@ -11074,6 +11074,10 @@ msgstr "Isso não pode ser desfeito."
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
 
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "Este gráfico lista pessoas, então não é mostrado aqui."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Este pagamento não é desta organização."

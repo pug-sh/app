@@ -11074,6 +11074,10 @@ msgstr "Это действие нельзя отменить."
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Сейчас этот график нельзя показать. Он по-прежнему сохранён."
 
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "На этом графике перечислены люди, поэтому здесь он не показан."
+
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."
 msgstr "Эта оплата относится к другой организации."

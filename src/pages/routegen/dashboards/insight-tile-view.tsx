@@ -49,8 +49,6 @@ import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
-const noop = () => {}
-
 // Presentational core of an insight tile: given an already-resolved query result
 // (from a live fetch OR a server-pre-rendered RenderedTile) plus the tile's spec,
 // derive the chart series and render either a KPI or the full InsightsContent.
@@ -319,7 +317,7 @@ export const InsightTileView = ({
       <InsightsContent
         limitReason={limitReason}
         error={error ?? null}
-        retry={onRetry ?? noop}
+        retry={onRetry}
         unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
