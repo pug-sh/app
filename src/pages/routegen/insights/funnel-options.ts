@@ -1,9 +1,13 @@
 import { create } from '@bufbuild/protobuf'
 import { type Duration, DurationSchema } from '@bufbuild/protobuf/wkt'
+import { isQueryable } from '@/lib/query-limits'
 
 export type FunnelOptions = {
   conversionWindow: Duration | undefined
   includeStepTiming: boolean
+  // The property that a person counts once per, such as the ID of each try. The server takes one at most. Without it a
+  // person counts once, however often they try.
+  sameProperties: string[]
 }
 
 // Protobuf Duration's upper bound. The funnel only takes positive whole seconds.
@@ -14,6 +18,8 @@ export const conversionWindowFromSeconds = (seconds: bigint) =>
 
 export const readConversionWindow = (seconds: string) =>
   /^\d{1,12}$/.test(seconds) ? conversionWindowFromSeconds(BigInt(seconds)) : undefined
+
+export const readSameProperties = (property: string) => (isQueryable(property) ? [property] : undefined)
 
 export const durationSeconds = (duration?: Duration) =>
   duration && Number(duration.seconds) + duration.nanos / 1_000_000_000

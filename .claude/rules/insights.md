@@ -17,6 +17,7 @@ paths:
 - **A percentile, an average without extremes, a most common value, different values, a standard deviation and an average of sessions have a number of their own over the whole range** (`rangeTotal`), never one made from the buckets: a median of medians is no median. An answer to one of the first five without it comes from a server too old to know the measure, which counted the events instead, so it isn't drawn (`lacksTotals`).
 - A funnel ignores it and counts totals, and so does a retention that says who came back. Summary stats follow it rather than always showing totals.
 - **In two charts the form's type isn't the query's.** Sessions is `SESSION_STATS` in the form and the address, and a trend with `session` in the query that a tile and a note keep, since a dashboard takes no `SESSION_STATS`. Weekday and hour is a view of Trends in every menu, and a type of its own in a query, an address and a tile (`askedType`). A tile's view and type change in one write, or an undo would stop between the two.
+- **What a funnel counted once per is read from its answer** (`same_properties`) by the chart and the CSV, never from the question. An older server drops the field and counts people, and the chart then says that the server doesn't support it (`ignoresProperty`).
 
 ## Filters
 
@@ -66,6 +67,7 @@ Rolling average, running total, percent stack, trend line (`trend.ts`) and targe
 - **A wrong "likely real" is worse than a missed one**, because people believe it. So whatever can't be told says "could be chance": few people, few days with a value, weeks that go the other way than the number.
 - **Periods are judged by whole weeks, never by days** (`real-or-chance.ts`). Days next to each other hang together, since a sale lifts several in a row, and a test that takes each for itself calls noise "real". So the word needs two whole weeks, and hours, weeks and months get none.
 - **Groups are judged against all the others together**, `$others` among them, and the more strictly the more there are. That holds only where each person is in one group, as in a funnel or a retention, which take the value of a person's first event.
+- **A funnel that counts once per property has no range and no word** (`oncePer`). Both are worked out for people. One person's tries are too much alike for that, and can be in several groups.
 
 ## Retention
 

@@ -101,6 +101,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const [funnelOptions, setFunnelOptions] = useState({
     conversionWindow: defaults.conversionWindow,
     includeStepTiming: defaults.includeStepTiming,
+    sameProperties: defaults.sameProperties,
   })
   const [kept] = useState({
     breakdownLimit: defaults.breakdownLimit,
@@ -135,7 +136,12 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     return asksForValues(insightType, eventFilters.entries, retention.options) ? kinds.slice(0, 1) : kinds
   }
 
-  const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
+  const {
+    schema: globalSchema,
+    schemaError: globalSchemaError,
+    kindSchemas,
+    kindError,
+  } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
     selectedEventKinds: schemaEventKinds(),
@@ -341,7 +347,14 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           formulas={formulas}
           retention={retention}
         />
-        {insightType === InsightType.FUNNEL && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
+        {insightType === InsightType.FUNNEL && (
+          <FunnelControls
+            options={funnelOptions}
+            onChange={setFunnelOptions}
+            kindSchemas={kindSchemas}
+            kindError={kindError}
+          />
+        )}
         {specHasIncompleteNumericAggregation(spec) ? (
           <p className="mt-2 text-xs text-muted-foreground">
             <Trans>Select a property to run this aggregation.</Trans>
@@ -355,6 +368,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
             addsUp={addsUp}
+            byTry={spec.sameProperties.length > 0}
             onChange={setIncludeCookieless}
           />
         ) : null}

@@ -1,6 +1,6 @@
 import { isFieldSet } from '@bufbuild/protobuf'
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { t } from '@lingui/core/macro'
+import { ph, t } from '@lingui/core/macro'
 import {
   AggregationType,
   type FunnelSeries,
@@ -355,12 +355,15 @@ export const shareCardTitle = ({
   eventKinds,
   topK,
   sessionMetric,
+  oncePer,
 }: {
   insightType: InsightType
   eventKinds: string[]
   topK: Pick<TopKState, 'dimension' | 'property'>
   // What a chart of sessions says of them.
   sessionMetric?: SessionMetric
+  // The property that a funnel counts once per.
+  oncePer?: string
 }) => {
   const measure = sessionMetric ? sessionMeasureName(sessionMetric) : undefined
   const typeLabel = measure ?? insightName(insightType)
@@ -376,7 +379,8 @@ export const shareCardTitle = ({
     return takesAnyEvent(insightType) ? [t`Any event`] : []
   })
   if (events.length === 0) return typeLabel
-  return `${typeLabel} · ${events.join(nameComma())}`
+  const title = `${typeLabel} · ${events.join(nameComma())}`
+  return oncePer ? `${title} · ${t`once per ${ph({ property: oncePer })}`}` : title
 }
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {

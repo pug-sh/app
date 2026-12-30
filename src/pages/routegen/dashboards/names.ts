@@ -44,6 +44,7 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
   for (const { filters } of filterGroups) mapFilters(filters)
   for (const event of events) event.aggregationProperty = measured(event.aggregationProperty, event.aggregation)
   for (const breakdown of breakdowns) breakdown.property = property(breakdown.property)
+  spec.sameProperties = spec.sameProperties.map(name => property(name))
   if (userFlow) userFlow.nodeProperty = property(userFlow.nodeProperty)
   if (topK) {
     topK.property = property(topK.property)
