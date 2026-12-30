@@ -77,9 +77,8 @@ export const EventQueryRow = memo(
         if (!trimmed && !stays && !allowAnyEvent) {
           removeRow()
         } else {
-          setEntries(prev =>
-            prev.map(e => (e.id === entryId ? { ...e, kind: trimmed, filters: [], aggregationProperty: '' } : e)),
-          )
+          const picked = { kind: trimmed, filters: [], aggregationProperty: '', perKind: undefined }
+          setEntries(prev => prev.map(e => (e.id === entryId ? { ...e, ...picked } : e)))
         }
       },
       [allowAnyEvent, entryId, stays, removeRow, setEntries],

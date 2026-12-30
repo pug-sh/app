@@ -138,6 +138,16 @@ describe('formulas in a link', () => {
   })
 })
 
+it('keeps a line for each kind of any event through its address, which has one line without that', () => {
+  const eventFilters = [createEntry('', { perKind: true }), createEntry('')]
+  const search = filterQuerySearch(new URL(window.location.origin), {
+    eventFilters,
+    propFilters: [],
+    insightType: InsightType.TRENDS,
+  })
+  expect(readFilterQueryParams(search).eventFilters.map(({ perKind }) => perKind)).toEqual([true, undefined])
+})
+
 describe('an event that retention adds up', () => {
   const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL } = RetentionMeasure
   const searchOf = (insightType: InsightType, retentionMeasure = TOTAL) =>

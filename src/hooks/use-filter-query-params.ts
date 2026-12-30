@@ -189,6 +189,7 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
     hidden: v.hidden === true,
     retentionMeasure: parseRetentionMeasure(value),
     sessionMetric: parseSessionMetric(value),
+    perKind: v.perKind === true,
   })
 }
 

@@ -146,7 +146,7 @@ it('opens on Any event and sends a valid Trends query without waiting for an eve
   const request: QueryRequest = query.mock.calls[0][0]
   expect(request.spec).toMatchObject({
     insightType: InsightType.TRENDS,
-    events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.TOTAL }],
+    events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.TOTAL, combineKinds: true }],
   })
   expect(validator.validate(QueryRequestSchema, request).kind).toBe('valid')
 })
@@ -159,6 +159,7 @@ it('can switch a named event to Any event and reopen that selection', async () =
   fireEvent.click(screen.getByRole('button', { name: 'page_view' }))
   fireEvent.click(await screen.findByRole('option', { name: 'Any event' }))
   await vi.waitFor(() => expect(query.mock.lastCall?.[0].spec.events[0].event.kind).toBe(''))
+  expect(query.mock.lastCall?.[0].spec.events[0].combineKinds).toBe(true)
   expect(JSON.parse(new URLSearchParams(window.location.search).get('ef') ?? '[]')).toMatchObject([
     { kind: '', filters: [] },
   ])

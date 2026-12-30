@@ -2282,7 +2282,6 @@ msgstr "全部日期"
 msgid "all events"
 msgstr "所有事件"
 
-#: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All events"
 msgstr "所有事件"
@@ -2470,7 +2469,10 @@ msgstr "南极洲"
 
 #: src/components/event-filters/event-query-row.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/lib/chart-query-label.ts
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"

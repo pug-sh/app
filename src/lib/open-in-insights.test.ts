@@ -455,7 +455,7 @@ describe('peopleChartHref', () => {
 
     expect(chart?.spec).toMatchObject({
       insightType: InsightType.TRENDS,
-      events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.UNIQUE_USERS }],
+      events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.UNIQUE_USERS, combineKinds: true }],
     })
     expect(chart?.timeRange).toEqual(MAY)
   })

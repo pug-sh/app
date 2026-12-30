@@ -46,11 +46,19 @@ const addedUp = (picked: AggregationType, retentionMeasure: RetentionMeasure) =>
 
 /**
  * What a row asks of its events. Trends takes any measure, Retention those it adds up, and How often one for each
- * person. Every other chart counts. The row keeps the measure it has, for the chart it was picked on.
+ * person. Every other chart counts. The row keeps the measure it has, for the chart it was picked on. Any event is one
+ * line on a trend, unless it was saved with one for each kind. The other charts take all kinds together by themselves.
  */
 export const rowMeasure = (
   insightType: InsightType,
-  { aggregation: picked = TOTAL, aggregationProperty = '', percentile, retentionMeasure }: EventFilterEntry,
+  {
+    kind,
+    aggregation: picked = TOTAL,
+    aggregationProperty = '',
+    percentile,
+    retentionMeasure,
+    perKind,
+  }: EventFilterEntry,
 ) => {
   let aggregation: AggregationType = TOTAL
   if (insightType === InsightType.TRENDS || insightType === InsightType.WEEKDAY_HOUR) aggregation = picked
@@ -60,6 +68,7 @@ export const rowMeasure = (
     aggregation,
     aggregationProperty: PROPERTY_AGGREGATIONS.has(aggregation) ? aggregationProperty : '',
     percentile: percentileOf(aggregation, percentile),
+    ...(insightType === InsightType.TRENDS && !kind && !perKind && { combineKinds: true }),
   }
 }
 

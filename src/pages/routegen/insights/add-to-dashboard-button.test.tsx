@@ -274,7 +274,7 @@ it('saves the default Any event chart', async () => {
   await open('')
   expect(await addToGrowth()).toMatchObject({
     displayName: 'Trends · Any event',
-    content: { value: { spec: { insightType: TRENDS, events: [{ event: { kind: '' } }] } } },
+    content: { value: { spec: { insightType: TRENDS, events: [{ event: { kind: '' }, combineKinds: true }] } } },
   })
 })
 

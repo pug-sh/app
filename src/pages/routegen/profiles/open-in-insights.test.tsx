@@ -200,7 +200,9 @@ it('opens an Any event chart for a list about any event', async () => {
   await open([DATES, param('ef', [{ kind: '', filters: [] }])])
   expect(list).toHaveBeenCalled()
   const { spec, timeRange } = chart()
-  expect(spec.events).toMatchObject([{ event: { kind: '', filters: [] }, aggregation: UNIQUE_USERS }])
+  expect(spec.events).toMatchObject([
+    { event: { kind: '', filters: [] }, aggregation: UNIQUE_USERS, combineKinds: true },
+  ])
   expect(timeRange).toEqual({ ...askedDates(), from: new Date(2026, 2, 4) })
 })
 

@@ -52,7 +52,7 @@ const renderTile = (tile: DashboardTile) => {
 
 const renderTab = (aggregation: AggregationType) => renderTile(tileWith(aggregation))
 
-const tileOn = (kind: string, includeBots: boolean, aggregation = AggregationType.TOTAL) =>
+const tileOn = (kind: string, includeBots: boolean, aggregation = AggregationType.TOTAL, combineKinds = false) =>
   create(DashboardTileSchema, {
     id: 'tile-1',
     content: {
@@ -60,7 +60,7 @@ const tileOn = (kind: string, includeBots: boolean, aggregation = AggregationTyp
       value: create(InsightTileContentSchema, {
         spec: create(InsightQuerySpecSchema, {
           insightType: InsightType.TRENDS,
-          events: [{ event: { kind }, aggregation }],
+          events: [{ event: { kind }, aggregation, combineKinds }],
           includeBots,
         }),
       }),
@@ -96,13 +96,23 @@ describe('dashboard tile editor on open', () => {
     expect(screen.getByText('Total events')).toBeTruthy()
   })
 
-  it('keeps a saved Any event row when editing its tile', () => {
-    const spec = renderTile(tileOn('', false))
+  it.each([
+    ['one line', true],
+    ['its line for each kind', false],
+  ])('keeps a saved Any event row with %s when editing its tile', (_, combineKinds) => {
+    const spec = renderTile(tileOn('', false, AggregationType.TOTAL, combineKinds))
     expect(screen.getByRole('button', { name: 'Any event' })).toBeTruthy()
     expect(spec.patches).toEqual([])
 
     fireEvent.click(screen.getByText('Bots hidden'))
-    expect(spec()).toMatchObject({ includeBots: true, events: [{ event: { kind: '' } }] })
+    expect(spec()).toMatchObject({ includeBots: true, events: [{ event: { kind: '' }, combineKinds }] })
+  })
+
+  it('has one line once Any event is picked anew', async () => {
+    const spec = renderTile(tileOn('', false))
+    fireEvent.click(screen.getByRole('button', { name: 'Any event' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Any event' }))
+    expect(spec()?.events).toMatchObject([{ event: { kind: '' }, combineKinds: true }])
   })
 
   it("keeps the tile's own category limit through an edit", () => {

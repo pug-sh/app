@@ -91,6 +91,13 @@ const TRENDS_OF_TWO = spec({
   includeBots: true,
 })
 
+// As one line, or by a line for each kind.
+const anyEventInIndia = (combineKinds: boolean) =>
+  spec({
+    insightType: TRENDS,
+    events: [{ event: { filters: [is('$country', 'IN')] }, aggregation: AggregationType.TOTAL, combineKinds }],
+  })
+
 const RETURNING = spec({
   insightType: RETENTION,
   events: [
@@ -225,6 +232,8 @@ const FOUR_STEPS = spec({
 describe('insightsSearchFromSpec', () => {
   it.each([
     ['trends', TRENDS_OF_TWO],
+    ['one line of any event', anyEventInIndia(true)],
+    ['any event by kind', anyEventInIndia(false)],
     ['retention', RETURNING],
     ['a sum per person', SPENT],
     ['times per person', addedUp(AggregationType.TOTAL)],
@@ -1066,6 +1075,7 @@ describe('partLinks', () => {
       [['signup', 'AUTO $country IN']],
       [],
     ],
+    ['any event, for one line of them', anyEventInIndia(true), { events: [0], kind: '' }, [], ['AUTO $country IN']],
     [
       'a kind of that row beside a named one',
       spec({ insightType: TRENDS, events: [signups, { event: {} }] }),
