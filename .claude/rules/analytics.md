@@ -13,7 +13,7 @@ The dashboard reports its use to Pug through `@pug-sh/browser`, as a customer's 
 - **`data-pug-no-capture` on `<main>` has to stay.** Autocapture sends a clicked element's text and a link's `href`, and everything under `<main>` is customer data. It works through `closest()`, so anything drawn outside `<main>` needs its own.
 - **`sanitizeUrl` drops the whole query string**, not a list of names. `ef` and `pf` carry filter values and `/magic-link` a live token, and a name left off a list fails silently. IDs in a path are masked too: a profile's is another company's customer, and a share's is a credential. The SDK reads `$utm*` itself, so campaigns survive.
 - **`maskEvent` (`beforeSend`) must not throw**, since a throw drops the whole event, and has to pass `''` through as it is.
-- **`trackingConsent: 'granted'` has to stay in `init()`.** The SDK defaults to `'cookieless'`, where `identify()` does nothing. Nothing errors, and every signed-in session goes anonymous.
+- **`trackingConsent` has to start as `'granted'` in `init()`, and `persist` stays too**: the SDK then remembers an account that opted out, so its next visit is silent from the first event. The SDK defaults to `'cookieless'`, where `identify()` does nothing. Nothing errors, and every signed-in session goes anonymous.
 - **Identity is the customer ID, and the email is a trait on it. Don't swap them.** A profile can't be renamed, so an address as its ID strands the profile when someone changes theirs. A demo session is never identified, or every visitor becomes one person.
 
 ## Events

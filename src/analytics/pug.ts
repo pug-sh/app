@@ -7,7 +7,7 @@
 // through an ungated console.warn, which would put "[Pug SDK] track() called before init()" behind
 // every click in local dev.
 
-import { identify, init, reset, type TrackFn, track } from '@pug-sh/browser'
+import { getTrackingConsent, identify, init, reset, setTrackingConsent, type TrackFn, track } from '@pug-sh/browser'
 import { onPageTranslated } from '@/lib/translated-text'
 import { maskEvent } from './sanitize-url'
 
@@ -36,7 +36,8 @@ export const initAnalytics = () => {
     // No crossSubdomainTracking: identity stays on app.pug.sh, because the privacy policy promises
     // pug.sh and docs.pug.sh never link a visit to an account. The SDK defaults to 'cookieless',
     // where identify() is a no-op and every signed-in session would stay anonymous.
-    trackingConsent: 'granted',
+    // persist is for setAnalyticsOptOut below: without it the SDK forgets a "no" with the page.
+    trackingConsent: { initial: 'granted', persist: true },
     // Keeps our own Playwright runs and headless crawlers out of the funnel; the SDK default is off.
     excludeAutomatedBrowsers: true,
     beforeSend: maskEvent,
@@ -108,14 +109,26 @@ export type CustomerTraits = {
   readonly projectName?: string
 }
 
-export const identifyCustomer = (customerId: string, traits: CustomerTraits) => {
+// Nobody has to wait for this. It never rejects: the SDK logs a failure itself, and nothing here could react to one.
+export const identifyCustomer = async (customerId: string, traits: CustomerTraits) => {
   if (!analyticsEnabled) return
-  // identify() returns a promise that never rejects: failures are logged inside the SDK. Nothing
-  // here can react to a failed identify anyway, so it's deliberately not awaited.
-  void identify(customerId, traits)
+  await identify(customerId, traits)
+  // The SDK stores the ID once the server has answered, even where the account opted out in between. Told "denied" once
+  // more, it deletes the ID again. setAnalyticsOptOut would skip that, as nothing changes.
+  if (getTrackingConsent() === 'denied') setTrackingConsent('denied')
 }
 
 export const resetIdentity = () => {
   if (!analyticsEnabled) return
   reset()
+}
+
+// An account can object to all of this, as the privacy policy offers, and GetMe says whether it did. A "no" drops what
+// waits to be sent and the ID this browser holds. The SDK keeps it here, so the next visit is silent before GetMe even
+// answers. It outlasts a sign-out, until somebody who did not object signs in.
+export const setAnalyticsOptOut = (optedOut: boolean) => {
+  if (!analyticsEnabled) return
+  const consent = optedOut ? 'denied' : 'granted'
+  // The SDK stores what it is told, so it hears only of a change: nobody else gets an entry for this.
+  if (getTrackingConsent() !== consent) setTrackingConsent(consent)
 }

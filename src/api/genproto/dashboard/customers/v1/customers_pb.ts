@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/customers/v1/customers.proto.
  */
 export const file_dashboard_customers_v1_customers: GenFile = /*@__PURE__*/
-  fileDesc("CiZkYXNoYm9hcmQvY3VzdG9tZXJzL3YxL2N1c3RvbWVycy5wcm90bxIWZGFzaGJvYXJkLmN1c3RvbWVycy52MSIQCgxHZXRNZVJlcXVlc3RYAiJNCg1HZXRNZVJlc3BvbnNlEhMKC2N1c3RvbWVyX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEhYKDmVtYWlsX3ZlcmlmaWVkGAMgASgIWAIiNgoSU2V0UGFzc3dvcmRSZXF1ZXN0Eh4KCHBhc3N3b3JkGAEgASgJQgy6SAnIAQFyBBAGKEhYAiIXChNTZXRQYXNzd29yZFJlc3BvbnNlWAIy1AEKEEN1c3RvbWVyc1NlcnZpY2USVgoFR2V0TWUSJC5kYXNoYm9hcmQuY3VzdG9tZXJzLnYxLkdldE1lUmVxdWVzdBolLmRhc2hib2FyZC5jdXN0b21lcnMudjEuR2V0TWVSZXNwb25zZSIAEmgKC1NldFBhc3N3b3JkEiouZGFzaGJvYXJkLmN1c3RvbWVycy52MS5TZXRQYXNzd29yZFJlcXVlc3QaKy5kYXNoYm9hcmQuY3VzdG9tZXJzLnYxLlNldFBhc3N3b3JkUmVzcG9uc2UiAEJbWktnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9jdXN0b21lcnMvdjE7Y3VzdG9tZXJzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate]);
+  fileDesc("CiZkYXNoYm9hcmQvY3VzdG9tZXJzL3YxL2N1c3RvbWVycy5wcm90bxIWZGFzaGJvYXJkLmN1c3RvbWVycy52MSIQCgxHZXRNZVJlcXVlc3RYAiJqCg1HZXRNZVJlc3BvbnNlEhMKC2N1c3RvbWVyX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEhYKDmVtYWlsX3ZlcmlmaWVkGAMgASgIEhsKE2FuYWx5dGljc19vcHRlZF9vdXQYBCABKAhYAiI2ChJTZXRQYXNzd29yZFJlcXVlc3QSHgoIcGFzc3dvcmQYASABKAlCDLpICcgBAXIEEAYoSFgCIhcKE1NldFBhc3N3b3JkUmVzcG9uc2VYAjLUAQoQQ3VzdG9tZXJzU2VydmljZRJWCgVHZXRNZRIkLmRhc2hib2FyZC5jdXN0b21lcnMudjEuR2V0TWVSZXF1ZXN0GiUuZGFzaGJvYXJkLmN1c3RvbWVycy52MS5HZXRNZVJlc3BvbnNlIgASaAoLU2V0UGFzc3dvcmQSKi5kYXNoYm9hcmQuY3VzdG9tZXJzLnYxLlNldFBhc3N3b3JkUmVxdWVzdBorLmRhc2hib2FyZC5jdXN0b21lcnMudjEuU2V0UGFzc3dvcmRSZXNwb25zZSIAQltaS2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL2N1c3RvbWVycy92MTtjdXN0b21lcnN2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
 
 /**
  * @generated from message dashboard.customers.v1.GetMeRequest
@@ -46,6 +46,15 @@ export type GetMeResponse = Message<"dashboard.customers.v1.GetMeResponse"> & {
    * @generated from field: bool email_verified = 3;
    */
   emailVerified: boolean;
+
+  /**
+   * analytics_opted_out is true for an account that objected to events about its
+   * use of pug, so the dashboard must send none. Only whoever runs the server can
+   * change it, with `pug customers opt-out` and `opt-in`.
+   *
+   * @generated from field: bool analytics_opted_out = 4;
+   */
+  analyticsOptedOut: boolean;
 };
 
 /**
@@ -98,7 +107,8 @@ export const SetPasswordResponseSchema: GenMessage<SetPasswordResponse> = /*@__P
  */
 export const CustomersService: GenService<{
   /**
-   * GetMe returns the calling customer's id, email, and verification status.
+   * GetMe returns the calling customer's id and email, whether the email is
+   * verified, and whether events about the customer are switched off.
    *
    * @generated from rpc dashboard.customers.v1.CustomersService.GetMe
    */
