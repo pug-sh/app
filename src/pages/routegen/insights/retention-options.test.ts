@@ -10,15 +10,18 @@ import {
   RetentionJoin,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import { ON_OR_AFTER, RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
 import {
   asksForValues,
   formDays,
   formMeasure,
+  missingInSpend,
   parseSpecRetention,
   type RetentionOptions,
   retentionFields,
+  spendFilters,
   spendProperty,
   useRetentionOptions,
 } from './retention-options'
@@ -83,6 +86,46 @@ describe('the property that stands for a breakdown in the event a sum is divided
     ])
   })
 
+  it("takes filters on a campaign's tags, and a plain name for the campaign alone", () => {
+    const own = ['source', 'medium', 'campaign', 'term', 'content']
+    const taken = (properties: string[]) => {
+      const { UNSPECIFIED } = PropertySource
+      const filters = properties.map(name => createFilter(name, UNSPECIFIED, FilterOperator.EQUALS, 'x'))
+      return spendFilters(dividedBy('ad_spend'), filters).map(({ property }) => property)
+    }
+    expect(taken(['$utmSource', '$utmMedium', '$utmCampaign', '$utmTerm', '$utmContent'])).toEqual(own)
+    // A plain `source` can be the button somebody pressed.
+    expect(taken(own)).toEqual(['campaign'])
+  })
+
+  // A project can send what it spends as any event.
+  it.each<[string, string[], Record<string, string>]>([
+    [
+      'its plain names',
+      ['cost', 'campaign', 'source'],
+      { $utmCampaign: 'campaign', $utmSource: 'source', campaign: 'campaign' },
+    ],
+    [
+      'the names in a link',
+      ['cost', 'utm_campaign', 'utm_source'],
+      { $utmCampaign: 'utm_campaign', $utmSource: 'utm_source', campaign: 'utm_campaign' },
+    ],
+    ['the same names first', ['$utmCampaign', 'campaign'], { $utmCampaign: '$utmCampaign', campaign: 'campaign' }],
+    ["a plain source beside an ad network's campaigns", ['cost', 'campaign_name', 'source'], { $utmSource: 'source' }],
+    // Then it can be the button somebody pressed.
+    ['no plain source by itself', ['amount', 'source'], {}],
+    ['no other property', ['cost', '$country', '$pathname', 'method'], {}],
+  ])("takes filters on a campaign's tags in any other event by %s", (_, has, expected) => {
+    const taken = (names: string[], has?: string[]) =>
+      names.flatMap(name => {
+        const filter = createFilter(name, PropertySource.UNSPECIFIED, FilterOperator.EQUALS, 'x')
+        return spendFilters(dividedBy('marketing_cost'), [filter], has).map(({ property }) => [name, property])
+      })
+    const people = ['$utmCampaign', '$utmSource', 'campaign', 'source', '$country', '$pathname', 'method']
+    expect(Object.fromEntries(taken(people, has))).toEqual(expected)
+    expect(taken(people)).toEqual([])
+  })
+
   // Or a campaign's purchases are divided by none of its checkouts.
   it('has the same name in any other event', () => {
     const breakdowns = ['$country', '$utmCampaign', '$utmSource']
@@ -103,6 +146,24 @@ describe('the property that stands for a breakdown in the event a sum is divided
   it('has the same name also where every object has something by it', () => {
     expect(properties(['constructor', 'toString'])).toEqual(['constructor', 'toString'])
   })
+})
+
+it('lacks the filters of the chart and of the first event once each, not those of the second', () => {
+  const is = (property: string, value: string) => ({ property, operator: FilterOperator.EQUALS, value })
+  const spec = create(InsightQuerySpecSchema, {
+    filterGroups: [{ filters: [is('$utmSource', 'google'), is('$utmCampaign', 'spring')] }],
+    events: [
+      { event: { kind: 'sign_up', filters: [is('$utmCampaign', 'spring'), is('campaign', 'spring')] } },
+      { event: { kind: 'purchase', filters: [is('$utmMedium', 'cpc')] } },
+    ],
+    retentionSpend: { event: { kind: 'ad_spend' } },
+  })
+  const { names, filters } = missingInSpend(spec)
+  expect(names).toEqual(['$utmSource', '$utmCampaign', 'campaign'])
+  expect(filters.map(({ property, source }) => [property, source])).toEqual([
+    ['source', PropertySource.CUSTOM],
+    ['campaign', PropertySource.CUSTOM],
+  ])
 })
 
 // Another event has other properties, and a filter of the same one has the same.
