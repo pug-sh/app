@@ -119,7 +119,8 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
         ) : null
       }
     >
-      <div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
+      {/* Marked here, since the filter itself is gone in a period without notes. */}
+      <div data-lost-on-reload={isPicked(picked) || undefined} className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
         <DateRangePicker value={period} onChange={onPick} allowUnset />
         {loading && !unread ? <Rereading /> : null}
         {/* The demo has no settings to lead to. On a phone the link has a row of its own, kept free until it comes, or
@@ -174,7 +175,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
               count={listed.length < notes.length ? t`${listedCount} of ${allCount}` : allCount}
             />
             {notes.length > FILTER_OVER || isPicked(picked) ? (
-              <div data-lost-on-reload={isPicked(picked) || undefined} className="mt-3 mb-4 flex">
+              <div className="mt-3 mb-4 flex">
                 <NoteListFilter picked={picked} onChange={setPicked} />
               </div>
             ) : null}

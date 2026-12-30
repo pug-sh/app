@@ -405,6 +405,21 @@ describe('the filter of a long list', () => {
     expect(holdsReloadBack()).toBe(false)
   })
 
+  // The filter is out of sight then, and still there for the next period.
+  it('keeps the tab from reloading in a period without notes, too', async () => {
+    await open(many(21))
+    await pick('Release')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await closed()
+    await pickPeriod('Last 7 days')
+    await waitFor(() => expect(saysNone()).toBeTruthy())
+    expect(filter()).toBeNull()
+    expect(holdsReloadBack()).toBe(true)
+
+    await pickPeriod('All time')
+    await waitFor(() => expect(filter()?.textContent).toBe('notesRelease'))
+  })
+
   it('leaves the focus on the section above once the only note it leaves in is deleted', async () => {
     const sale = personNote('Sale', '2026-12-02T10:00:00Z', { category: Category.CAMPAIGN })
     await open([...many(21), sale])
