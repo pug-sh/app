@@ -1,12 +1,11 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { atom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
-import { Bot, Copy, UserX } from 'lucide-react'
+import { Bot, UserX } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Redirect, useLocation } from 'wouter'
-import { reportError } from '@/analytics/sentry'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { LocationLabel } from '@/components/country-flag'
 import HoverSwap from '@/components/hover-swap'
@@ -14,25 +13,19 @@ import Page from '@/components/layout/page'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_CATEGORY_PROPERTY, isCrawlerId } from '@/lib/crawlers'
-import { formatCount } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { useProjectPrefix } from '@/lib/project-path'
 import { propertyValueLabel } from '@/lib/property-values'
 import { useRouteParams } from '@/lib/route-params'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { type ProfileIdentity, resolveIdentity } from '../_identity'
+import { HeaderAvatar, IdChip, Meta, Stat, TextPlaceholder } from '../_header'
+import { resolveIdentity } from '../_identity'
 import StatusDot from '../_status-dot'
 import { crawlerFamilyAtom, profileFamilyAtom, visitorFamilyAtom } from './_data'
-
-// The router imports this shell eagerly, so a static avatar import puts DiceBear on every route's first load.
-// Not React.lazy, which shows its fallback even with the code loaded: React then holds the tab's content for 300ms.
-// If it fails to download, the grey block stays.
-const avatarAtom = unwrap(atom(() => import('../_avatar').then(module => module.ProfileAvatar).catch(reportError)))
 
 type Tab = { suffix: string; label: MessageDescriptor }
 
@@ -85,65 +78,6 @@ const ShellTabs = ({ tabs, base }: { tabs: Tab[]; base: string }) => {
           )
         })}
       </nav>
-    </div>
-  )
-}
-
-const CopyButton = ({ value }: { value: string }) => (
-  <button
-    type="button"
-    onClick={() => navigator.clipboard.writeText(value)}
-    className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 print:hidden text-muted-foreground hover:text-foreground"
-    aria-label={t`Copy`}
-  >
-    <Copy className="w-3 h-3" />
-  </button>
-)
-
-const Stat = ({ label, value }: { label: string; value: number }) => (
-  <div>
-    <p className="text-2xl tabular-nums">{formatCount(value)}</p>
-    <p className="text-xs text-muted-foreground uppercase tracking-wider">{label}</p>
-  </div>
-)
-
-const Meta = ({ label, children }: { label?: string; children: ReactNode }) => (
-  <span className="flex items-center gap-1.5">
-    {label && <span className="text-faint">{label}</span>}
-    {children}
-  </span>
-)
-
-const IdChip = ({ label, value, children }: { label?: string; value: string; children?: ReactNode }) => (
-  <span className="group flex min-w-0 items-center gap-1.5">
-    {label && <span className="shrink-0 text-faint">{label}</span>}
-    <span translate="no" className="min-w-0 truncate font-mono" title={value}>
-      {children ?? value}
-    </span>
-    <CopyButton value={value} />
-  </span>
-)
-
-// Without an identity while the person is looked up: a grey block, with the avatar's code loading meanwhile.
-const HeaderAvatar = ({
-  identity,
-  bot,
-  children,
-}: {
-  identity?: ProfileIdentity
-  bot?: boolean
-  children?: ReactNode
-}) => {
-  const ProfileAvatar = useAtomValue(avatarAtom)
-
-  return (
-    <div className="relative shrink-0">
-      {identity && ProfileAvatar ? (
-        <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
-      ) : (
-        <Skeleton className="size-10 bg-muted-foreground/15" />
-      )}
-      {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
     </div>
   )
 }
@@ -267,13 +201,6 @@ const PersonHeader = ({ profile }: { profile: Profile }) => {
   )
 }
 
-// A grey block centred in a line as tall as the text it stands for.
-const TextPlaceholder = ({ line = 'h-4', block }: { line?: string; block: string }) => (
-  <div className={cn('flex items-center', line)}>
-    <Skeleton className={cn('rounded-sm bg-muted-foreground/15', block)} />
-  </div>
-)
-
 // Sized and wrapped like a typical PersonHeader, so the tabs don't move when the person lands.
 const PersonHeaderPlaceholder = () => (
   <div role="status" aria-label={t`Loading profile`} className="space-y-3">
@@ -289,12 +216,9 @@ const PersonHeaderPlaceholder = () => (
         </div>
       </div>
       <div className="flex shrink-0 gap-8">
-        {[t`events`, t`sessions`, t`pageviews`].map(stat => (
-          <div key={stat} className="flex flex-col items-end">
-            <TextPlaceholder line="h-8" block="h-6 w-12" />
-            <p className="text-xs text-muted-foreground uppercase tracking-wider">{stat}</p>
-          </div>
-        ))}
+        <Stat label={t`events`} />
+        <Stat label={t`sessions`} />
+        <Stat label={t`pageviews`} />
       </div>
     </div>
     <div className="flex flex-wrap gap-x-5 gap-y-1">

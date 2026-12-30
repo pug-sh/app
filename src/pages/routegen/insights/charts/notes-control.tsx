@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { StickyNote, StickyNoteOff } from 'lucide-react'
+import { GanttChartSquare, StickyNote, StickyNoteOff } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -38,13 +38,14 @@ export const originOptions = (): Option<Origin>[] => [
 
 // What a page's toolbar has for the notes on its charts: whether they show, and which of them. The choice is one for
 // every chart of the project, and the person's own.
-export function NotesControl() {
+export function NotesControl({ timeline }: { timeline?: { id: string; open: boolean; toggle: () => void } }) {
   const [{ on, categories, origins }, setPrefs] = useAtom(activeNotesPrefsAtom)
   const failed = useAtomValue(notesLoadFailedAtom)
   const reread = useSetAtom(rereadNotesAtom)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
   const popup = useRef<HTMLDivElement>(null)
+  const focusTimeline = useRef(false)
   const onFocus = useKeptFocus(popup, open)
   const switchId = useId()
 
@@ -63,8 +64,19 @@ export function NotesControl() {
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors">
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={next => {
+        if (next || !timeline || !focusTimeline.current) return
+        focusTimeline.current = false
+        document.getElementById(timeline.id)?.focus()
+      }}
+    >
+      <PopoverTrigger
+        id={timeline && `${timeline.id}-trigger`}
+        className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors"
+      >
         <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs gap-1">
           <StickyNote className="w-3 h-3" />
           <Trans>notes</Trans>
@@ -130,6 +142,23 @@ export function NotesControl() {
           disabled={!on}
           onChange={next => setPrefs({ origins: next })}
         />
+        {timeline ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="justify-start"
+            aria-expanded={timeline.open}
+            aria-controls={timeline.open ? timeline.id : undefined}
+            onClick={() => {
+              focusTimeline.current = !timeline.open
+              setOpen(false)
+              timeline.toggle()
+            }}
+          >
+            <GanttChartSquare aria-hidden />
+            <Trans>Timeline</Trans>
+          </Button>
+        ) : null}
         <ProjectLink href="/notes" className={cn(LINK, 'flex h-6 w-fit items-center text-xs')}>
           <Trans>See all notes</Trans>
         </ProjectLink>

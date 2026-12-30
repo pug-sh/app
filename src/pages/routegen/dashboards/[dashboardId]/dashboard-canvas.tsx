@@ -5,29 +5,17 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
-import { sentenceGap } from '@/lib/intl'
 import { bringIntoView } from '../bring-into-view'
 import { DashboardDeleteConfirmation, type DashboardDeleteTarget } from '../delete-confirmation'
 import { DashboardGrid } from '../grid'
-import { McpGuideLink } from '../mcp-guide-link'
 import type { StoredAnswers } from '../stored-answers'
-import { DashboardTemplatePicker, InlineTemplatePicker } from '../template-picker'
+import { InlineTemplatePicker } from '../template-picker'
 import { TileConfigPanel } from '../tile-config-panel'
 import { DashboardEmptyState } from '../tiles'
+import { EmptyBoard } from './empty-board'
+import { IncomingTiles, useIncomingTiles } from './incoming-tiles'
 import { ResumeBanner } from './resume-banner'
 import type { useDashboardEditor } from './use-dashboard-editor'
-
-const BuildWithAgentHint = () => (
-  <>
-    <Trans>
-      Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.
-    </Trans>
-    {sentenceGap()}
-    <McpGuideLink>
-      <Trans>Setup guide</Trans>
-    </McpGuideLink>
-  </>
-)
 
 export const DashboardCanvas = ({
   editor,
@@ -74,7 +62,6 @@ export const DashboardCanvas = ({
     handlePatchTile,
     duplicateTile,
     handleSelectTemplate,
-    handleSelectDashboardTemplate,
     patchSelectedTile,
     removeTile,
     removeSelectedTile,
@@ -84,7 +71,9 @@ export const DashboardCanvas = ({
     rewinds,
     enterEditMode,
     canEdit,
+    saving,
   } = editor
+  const { asked, setAsked, addAsked, reading, readFile } = useIncomingTiles(editor)
 
   const tileCount = effectiveDashboard?.tiles.length ?? 0
   const editTile = useCallback((tileId: string) => enterEditMode({ tileId }), [enterEditMode])
@@ -118,6 +107,16 @@ export const DashboardCanvas = ({
           deleting={deleting}
           onCancel={onCancelDelete}
           onConfirm={onConfirmDelete}
+        />
+      ) : null}
+
+      {asked ? (
+        <IncomingTiles
+          asked={asked}
+          onChange={setAsked}
+          saving={saving}
+          onAdd={addAsked}
+          onCancel={() => setAsked(null)}
         />
       ) : null}
 
@@ -171,15 +170,7 @@ export const DashboardCanvas = ({
           ) : null}
           {mode === 'edit' ? (
             tileCount === 0 ? (
-              <>
-                <DashboardTemplatePicker context={templateContext} onSelect={handleSelectDashboardTemplate} />
-                <InlineTemplatePicker
-                  ref={pickerRef}
-                  onSelect={handleSelectTemplate}
-                  context={templateContext}
-                  hint={<BuildWithAgentHint />}
-                />
-              </>
+              <EmptyBoard editor={editor} pickerRef={pickerRef} reading={reading} onFile={readFile} />
             ) : showPicker ? (
               <InlineTemplatePicker
                 ref={pickerRef}

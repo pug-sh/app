@@ -4,9 +4,9 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { BarChart3, Clock, Download, History, Loader2, TrendingUp } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { trackEvent } from '@/analytics/pug'
+import { trackEvent, trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -79,6 +79,7 @@ import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
+import { NotesTimeline } from './charts/notes-timeline'
 import { PartLinksProvider } from './charts/part-links'
 import { ColumnsMenu } from './columns-menu'
 import {
@@ -116,6 +117,7 @@ import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
+import { FunnelControls } from './funnel-controls'
 import {
   breakdownLabel,
   canShareInsight,
@@ -183,6 +185,7 @@ const Insights = () => {
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
+    timelineOpen: boolean
     viewMode: ViewMode
     visualization: VisualizationOptions
   }>()
@@ -213,6 +216,10 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  const [funnelOptions, setFunnelOptions] = useState(() => ({
+    conversionWindow: initialFilterState.conversionWindow,
+    includeStepTiming: initialFilterState.includeStepTiming,
+  }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
@@ -311,6 +318,7 @@ const Insights = () => {
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
+  const isFunnel = insightType === InsightType.FUNNEL
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -334,6 +342,7 @@ const Insights = () => {
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
+      ...funnelOptions,
       topK: isTopK ? topK : undefined,
       map: isMap ? map : undefined,
       retention: retentionOptions,
@@ -353,6 +362,7 @@ const Insights = () => {
     breakdowns,
     isUserFlow,
     userFlowConfig,
+    funnelOptions,
     isTopK,
     topK,
     isMap,
@@ -362,7 +372,8 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization }))
+  const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
+  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -431,6 +442,7 @@ const Insights = () => {
               ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
+        ...(isFunnel ? funnelOptions : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
@@ -447,6 +459,7 @@ const Insights = () => {
     isMap,
     isSessions,
     isUserFlow,
+    isFunnel,
     takesBreakdowns,
     insightType,
     askedType,
@@ -456,6 +469,7 @@ const Insights = () => {
     sentEntries,
     retentionOptions,
     userFlowConfig,
+    funnelOptions,
     breakdowns,
     includeCookieless,
     includeBots,
@@ -484,6 +498,8 @@ const Insights = () => {
     propFilters,
     breakdowns,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
+    conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
+    includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
     topK: isTopK ? topK : undefined,
     map: isMap ? map : undefined,
     retention: isRetention ? retentionOptions : undefined,
@@ -605,7 +621,7 @@ const Insights = () => {
         includeCookieless,
         includeBots,
         breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
-        conversionWindow: undefined,
+        ...funnelOptions,
         savedGroups: undefined,
       })
     : undefined
@@ -731,6 +747,12 @@ const Insights = () => {
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
   const chartRef = useRef<HTMLDivElement>(null)
+  const timelineId = useId()
+  const hasNotes = drawsTrends && viewDrawsNotes(viewMode)
+  const toggleTimeline = () => {
+    if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
+    setTimelineOpen(!timelineOpen)
+  }
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
@@ -954,7 +976,7 @@ const Insights = () => {
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
               )}
-              {drawsTrends && viewDrawsNotes(viewMode) && <NotesControl />}
+              {hasNotes && <NotesControl timeline={{ id: timelineId, open: timelineOpen, toggle: toggleTimeline }} />}
             </>
           )}
         </div>
@@ -1005,6 +1027,7 @@ const Insights = () => {
                   ) : null
                 }
               />
+              {isFunnel && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
               {isRetention && !addsUp && (
                 <RowsHint
                   more={
@@ -1093,23 +1116,23 @@ const Insights = () => {
         </div>
       </div>
 
-      {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
-          object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
-          box's width. */}
-      <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
-        {((loading && !pending) || prior.loading) && (
-          <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
-        )}
-        {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
-        <div ref={chartRef} className="flow-root">
-          {/* Its notes are read over the window and granularity of the result it draws, so while the next query
-              runs they stay on the buckets on screen. */}
-          <AnnotationsProvider
-            range={queried?.range ?? timeRange}
-            granularity={resultGranularity}
-            chartQuery={noteChart}
-            onZoom={handleTimeRangeChange}
-          >
+      {/* Its notes are read over the window and granularity of the result it draws, so while the next query runs they
+          stay on the buckets on screen. */}
+      <AnnotationsProvider
+        range={queried?.range ?? timeRange}
+        granularity={resultGranularity}
+        chartQuery={noteChart}
+        onZoom={handleTimeRangeChange}
+      >
+        {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
+            object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
+            box's width. */}
+        <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
+          {((loading && !pending) || prior.loading) && (
+            <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
+          )}
+          {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
+          <div ref={chartRef} className="flow-root">
             <PartLinksProvider spec={noteChart} range={queried?.range}>
               <InsightsContent
                 limitReason={limitReason}
@@ -1171,9 +1194,18 @@ const Insights = () => {
                 userFlowIncompleteReason={userFlowIncomplete}
               />
             </PartLinksProvider>
-          </AnnotationsProvider>
+          </div>
         </div>
-      </div>
+        {hasNotes && timelineOpen && (
+          <NotesTimeline
+            id={timelineId}
+            onClose={() => {
+              document.getElementById(`${timelineId}-trigger`)?.focus()
+              setTimelineOpen(false)
+            }}
+          />
+        )}
+      </AnnotationsProvider>
       <NotesPrint />
     </Page>
   )

@@ -22,6 +22,7 @@ import type { FunnelSeriesData } from './charts/funnel-chart'
 import { cohortShares, countColumns, retentionBuckets } from './charts/retention-buckets'
 import type { ChartPoint } from './charts/types'
 import { aggregations } from './constants'
+import { durationSeconds } from './funnel-options'
 import { othersLabel, stepRates } from './helpers'
 import { howOften } from './how-often'
 import { rangeName } from './retention-days'
@@ -134,6 +135,7 @@ export const funnelCsv = (
 ) =>
   csv(
     (function* () {
+      const hasTiming = series.some(({ steps }) => steps.slice(1).some(({ timing }) => timing))
       yield [
         ...breakdowns,
         t`Step`,
@@ -141,12 +143,22 @@ export const funnelCsv = (
         t({ context: 'how many', message: 'People' }),
         t`From start (%)`,
         t`From previous (%)`,
+        ...(hasTiming ? [t`Average time (s)`, t`Median time (s)`, t`95th-percentile time (s)`] : []),
       ]
       for (const { breakdown, steps } of series) {
         const split = breakdowns.map(property => breakdown[property])
-        for (const [i, { name, count }] of steps.entries()) {
+        for (const [i, { name, count, timing }] of steps.entries()) {
           const { fromStart, fromPrevious } = stepRates(steps, i)
-          yield [...split, i + 1, name, count, fromStart, fromPrevious]
+          const durations = i > 0 && count > 0 ? timing : undefined
+          yield [
+            ...split,
+            i + 1,
+            name,
+            count,
+            fromStart,
+            fromPrevious,
+            ...(hasTiming ? [durations?.avg, durations?.median, durations?.p95].map(durationSeconds) : []),
+          ]
         }
       }
     })(),

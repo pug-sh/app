@@ -5,7 +5,11 @@ import { atomWithStorage } from 'jotai/utils'
 import { trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
-import type { Dashboard, DashboardTileInput } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type {
+  Dashboard,
+  DashboardsServiceUpsertRequest,
+  DashboardTileInput,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   DashboardsServiceAddTilesRequestSchema,
   DashboardsServiceDeleteRequestSchema,
@@ -14,10 +18,9 @@ import {
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { forgetDashboard } from '@/data/remembered'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { untitledDashboard, untitledTile } from './constants'
+import { copyOfDashboard } from './copied'
 import { dashboardVersion, replacesCopy } from './draft-state'
-import { isUnreadableTile } from './tile-settings'
-import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
+import { buildUpsertRequest } from './upsert-dashboard'
 
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
 const noProject = () => new Error('No active project')
@@ -180,6 +183,10 @@ export const upsertDashboardAtom = atom(null, async (get, set, draft: Dashboard,
 
 const MAX_NAME_LENGTH = 150
 export const dashboardName = (name: string) => [...name].slice(0, MAX_NAME_LENGTH).join('')
+const copyName = (name: string) => dashboardName(t`Copy of ${name}`)
+// What a dashboard from elsewhere is called here.
+export const freeDashboardName = (name: string, listed: readonly Dashboard[] | null) =>
+  listed?.some(({ displayName }) => displayName === name) ? copyName(name) : name
 
 type DashboardsRPC = ExtractAtomValue<typeof dashboardsRPCAtom>
 type NewDashboard = { displayName: string; description?: string; defaultTimeRange?: TimeRangePreset }
@@ -238,11 +245,20 @@ export const addToDashboardAtom = atom(null, async (get, set, { target, tile, fe
   }
 })
 
-// A dashboard whose copy the server would refuse, with what to fix in it. Shown as it is, and not reported.
-export class DuplicateRefused extends Error {}
+// Saves a copy as a dashboard of its own. Sharing stays off, as a new dashboard has it.
+const saveCopy = (
+  dashboardsRPC: DashboardsRPC,
+  headers: Record<string, string>,
+  copy: DashboardsServiceUpsertRequest,
+) => {
+  const { displayName, description } = copy
+  return createFilled(dashboardsRPC, headers, { displayName, description }, id => {
+    copy.id = id
+    return dashboardsRPC.upsert(copy, { headers })
+  })
+}
 
-// Reads the dashboard again, since the page's copy can be older than what is saved. Sharing stays off, as a new
-// dashboard has it.
+// Reads the dashboard again, since the page's copy can be older than what is saved.
 export const duplicateDashboardAtom = atom(null, async (get, set, id: string) => {
   const headers = get(projectHeaderAtom)
   if (!headers) throw noProject()
@@ -250,24 +266,33 @@ export const duplicateDashboardAtom = atom(null, async (get, set, id: string) =>
   try {
     const { dashboard: source } = await dashboardsRPC.get({ id }, { headers })
     if (!source) throw noDashboard('get')
-    // What is saved can be older than a limit.
-    const unsavable = unsavableTile(source)
-    if (unsavable) throw new DuplicateRefused(unsavable.error)
-    const unreadable = source.tiles.find(isUnreadableTile)
-    if (unreadable) {
-      const name = unreadable.displayName.trim() || untitledTile()
-      throw new DuplicateRefused(t`This dashboard can't be duplicated right now, because ${name} can't be shown.`)
-    }
-    const name = source.displayName || untitledDashboard()
-    const displayName = dashboardName(t`Copy of ${name}`)
-    const tiles = source.tiles.map(tile => ({ ...tile, id: '' }))
-    const fields = { displayName, description: source.description }
-    const copy = await createFilled(dashboardsRPC, headers, fields, copyId =>
-      dashboardsRPC.upsert(buildUpsertRequest({ ...source, id: copyId, displayName, tiles }), { headers }),
-    )
+    const copy = copyOfDashboard(source)
+    copy.displayName = copyName(copy.displayName)
+    const duplicate = await saveCopy(dashboardsRPC, headers, copy)
     trackFeature({ featureId: 'dashboard.duplicate', featureName: 'Duplicate dashboard' })
-    return copy
+    return duplicate
   } finally {
     void set(fetchDashboardsAtom)
   }
 })
+
+type CreateCopied = {
+  feature: Parameters<typeof trackFeature>[0]
+  // How many names were swapped for the project's own.
+  matched?: number
+  projectId: string
+}
+
+// The project can be another than the open one.
+export const createCopiedAtom = atom(
+  null,
+  async (get, set, copy: DashboardsServiceUpsertRequest, { feature, matched = 0, projectId }: CreateCopied) => {
+    try {
+      const dashboard = await saveCopy(get(dashboardsRPCAtom), { 'x-project-id': projectId }, copy)
+      trackFeature(feature, { tiles: copy.tiles.length, matched })
+      return dashboard
+    } finally {
+      if (get(activeProjectAtom)?.id === projectId) void set(fetchDashboardsAtom)
+    }
+  },
+)

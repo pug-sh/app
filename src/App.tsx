@@ -440,7 +440,7 @@ export const WorkspaceBootstrap = () => {
 const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
   const [fullBleed] = useRoute('/p/:projectId/live')
   return (
-    <SidebarProvider className="md:h-svh print:h-auto! print:bg-background!">
+    <SidebarProvider className="md:h-svh has-data-fills-screen:invisible print:h-auto! print:bg-background!">
       <DocumentTitle />
       <LinkPrefetch />
       <Suspense fallback={<SidebarSkeleton />}>{ready ? <AppSidebar /> : <SidebarSkeleton />}</Suspense>
@@ -617,7 +617,12 @@ const App = () => {
       {mountsWorkspace ? <LandingPreload /> : null}
       {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
       <div data-pug-no-capture>
-        <Toaster position="bottom-right" containerAriaLabel={t`Notifications`} />
+        <Toaster
+          position="bottom-right"
+          containerAriaLabel={t`Notifications`}
+          // Sonner's own grey for the second line is made for a light ground, in every mode.
+          toastOptions={{ classNames: { description: 'text-muted-foreground!' } }}
+        />
       </div>
     </ThemedIcons>
   )
