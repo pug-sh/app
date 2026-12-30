@@ -134,7 +134,7 @@ export const InsightTileView = ({
   // who came back run to its end.
   coveredRange?: TimeRange
 }) => {
-  const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)
+  const resolvedViewMode = drawnViewMode(spec, tile?.viewMode ?? viewMode)
   const effectiveViewMode = useMemo(() => dashboardTileViewModeToViewMode(resolvedViewMode), [resolvedViewMode])
 
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -346,6 +346,7 @@ export const InsightTileView = ({
         lacksTotals={drawing.lacksTotals}
         recorded={drawing.recorded}
         viewMode={effectiveViewMode}
+        nestedTotals={result.case === 'trends' ? result.value.nestedTotals : undefined}
         granularity={granularity}
         breakdowns={breakdowns}
         breakdownResponseLimit={spec?.breakdownLimit || SERVER_BREAKDOWN_LIMIT}

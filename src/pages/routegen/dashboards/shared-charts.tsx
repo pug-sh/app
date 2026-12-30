@@ -160,7 +160,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
   const range = linkRange(chart, timeZone)
   const dates = datesInWords(chart, range, timeZone)
   const insightsHref = spec && range && chartHref(spec, range, granularity)
-  const ViewIcon = VIEW_ICONS[drawnViewMode(spec?.insightType, chart.viewMode) ?? DashboardTileViewMode.LINE]
+  const ViewIcon = VIEW_ICONS[drawnViewMode(spec, chart.viewMode) ?? DashboardTileViewMode.LINE]
   const { Icon: MarkIcon, label: mark } = shareMark({ hasSharePassword: hasPassword })
 
   return (

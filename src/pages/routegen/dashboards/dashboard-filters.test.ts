@@ -150,9 +150,14 @@ describe('dashboard filter composition', () => {
 
     it('go by the names in any other event as well', () => {
       const spec = divided({ retentionSpend: { event: { kind: 'marketing_cost' }, amountProperty: 'cost' } })
-      const board = [createFilter('$utmCampaign', AUTO, EQUALS, 'spring'), createFilter('$country', AUTO, EQUALS, 'IN')]
-      const has = ['cost', 'utm_campaign', '$country']
-      expect(onSpend(applyDashboardFilters(spec, board, has))).toMatchObject([is('utm_campaign', 'spring')])
+      const board = [
+        createFilter('$utmCampaign', AUTO, EQUALS, 'spring'),
+        createFilter('campaign_id', CUSTOM, EQUALS, '7'),
+        createFilter('$country', AUTO, EQUALS, 'IN'),
+      ]
+      const has = ['cost', 'utm_campaign', 'campaign_id', '$country']
+      const added = [is('utm_campaign', 'spring'), is('campaign_id', '7')]
+      expect(onSpend(applyDashboardFilters(spec, board, has))).toMatchObject(added)
     })
 
     // One on what it doesn't have would leave nothing to divide by.

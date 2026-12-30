@@ -114,7 +114,7 @@ describe('the property that stands for a breakdown in the event a sum is divided
     ["a plain source beside an ad network's campaigns", ['cost', 'campaign_name', 'source'], { $utmSource: 'source' }],
     // Then it can be the button somebody pressed.
     ['no plain source by itself', ['amount', 'source'], {}],
-    ['no other property', ['cost', '$country', '$pathname', 'method'], {}],
+    ['no other property', ['cost', '$country', '$pathname'], {}],
   ])("takes filters on a campaign's tags in any other event by %s", (_, has, expected) => {
     const taken = (names: string[], has?: string[]) =>
       names.flatMap(name => {
@@ -125,6 +125,25 @@ describe('the property that stands for a breakdown in the event a sum is divided
     expect(Object.fromEntries(taken(people, has))).toEqual(expected)
     expect(taken(people)).toEqual([])
   })
+
+  // As a split has it.
+  it.each(['ad_spend', 'marketing_cost'])(
+    "takes filters on a project's own properties in %s by the same name",
+    kind => {
+      const divided = { ...parseSpecRetention(), spend: createEntry(kind, { aggregationProperty: 'cost' }) }
+      const taken = (names: string[], has?: string[]) => {
+        const { UNSPECIFIED } = PropertySource
+        const filters = names.map(name => createFilter(name, UNSPECIFIED, FilterOperator.EQUALS, 'x'))
+        return spendFilters(divided, filters, has).map(({ property }) => property)
+      }
+      const own = ['campaign_id', 'market']
+      // What it adds up, a button somebody pressed, and what pug says of who sent an event and where.
+      const others = ['cost', 'amount', 'clicks', 'currency', 'source', '$country', '$platform', '$pathname']
+      expect(taken([...own, ...others], [...own, ...others])).toEqual(own)
+      expect(taken(own, ['cost', 'campaign'])).toEqual([])
+      expect(taken(own)).toEqual([])
+    },
+  )
 
   // Or a campaign's purchases are divided by none of its checkouts.
   it('has the same name in any other event', () => {

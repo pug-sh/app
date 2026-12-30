@@ -225,13 +225,15 @@ export const eventCapNotice = (insightType: InsightType) => {
   return t`${sentence}. Kept the first ${kept}.`
 }
 
-// Every member here but 'weekday-hour' is a trends chart that `renderChart` can draw. That one is a view in the menu
+// Every member here but two is a chart of a trend's lines that `renderChart` can draw. 'sunburst' is of a trend too, whose
+// answer has nested totals in place of lines, so content.tsx draws it before that. 'weekday-hour' is a view in the menu
 // alone: its question is another one, and so is its insight type (see weekday-hour-view.ts). There is deliberately no
 // 'sankey': content.tsx routes a user-flow chart on its insight type or result case, before the
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
-export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'table' | 'weekday-hour'
+export type ViewMode =
+  'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'sunburst' | 'table' | 'weekday-hour'
 
 export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
   { label: t`Line`, value: 'line' },
@@ -240,12 +242,13 @@ export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
   { label: t`Treemap`, value: 'treemap' },
+  { label: t`Sunburst`, value: 'sunburst' },
   { label: t`Table`, value: 'table' },
   // The server has no such answer for sessions.
   ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
 ]
 
-export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap'
+export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap' || mode === 'sunburst'
 
 // Whether a view draws its trends over time, as the only charts with notes do.
 export const viewDrawsNotes = (mode: ViewMode) =>

@@ -21,6 +21,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SUMS, TIMES } from '@/test/how-often-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
@@ -338,6 +339,27 @@ it('marks the text of the hours of a week, and of the card over one', async () =
   await answered()
   fireEvent.pointerOver(screen.getAllByRole('gridcell')[0])
   expect(screen.getByText(wide('Average of'))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+})
+
+it('marks the text of a sunburst, of its card and of a part that is opened', async () => {
+  // It draws in pixels, once its box has some.
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+  await open(param('ef', rows().slice(0, 1)), param('bd', ['country', 'city']))
+  await answered()
+  query.mockResolvedValue(
+    create(QueryResponseSchema, { result: { case: 'trends', value: { nestedTotals: COUNTRIES } } }),
+  )
+  await press('^view')
+  await press('^Sunburst$')
+  expect(await screen.findByRole('img', { name: wide('Sunburst chart') })).toBeTruthy()
+  fireEvent.mouseMove(document.querySelector('[data-slice="0.0"]') as Element)
+  // Over the table's column, and in the card.
+  await waitFor(() => expect(screen.getAllByText(wide('Value'))).toHaveLength(2))
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+  fireEvent.click(document.querySelector('[data-slice="0"]') as Element)
+  expect(screen.getByRole('button', { name: wide('All') })).toBeTruthy()
   expect(unmarked()).toEqual(LETTERS.slice(0, 1))
 })
 
