@@ -2,6 +2,7 @@ import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { errorReason } from '@/lib/rpc-error'
 import { nextZoneBucket } from '@/lib/timezone'
 
 const MINUTE_MS = 60_000
@@ -68,8 +69,10 @@ export const replaceIfOld = async <T extends { age?: AnswerAge }>(
   try {
     return await again()
   } catch (err) {
-    // Not found is an answer, not a failure to wait out: a link no longer shared shows as gone.
-    if (signal.aborted || (err instanceof ConnectError && err.code === Code.NotFound)) throw err
+    // These are answers, not failures to wait out: a link no longer shared shows as gone, and one with a new password
+    // asks for it.
+    const gone = err instanceof ConnectError && err.code === Code.NotFound
+    if (signal.aborted || gone || errorReason(err) === 'SHARE_PASSWORD_REQUIRED') throw err
     console.error('Query failed, so the old answer stays up:', err)
     return first
   }

@@ -109,6 +109,13 @@ describe('the list of dashboards', () => {
     expect(names()).toEqual(['QuarterPublic', 'New dashboard “QUAR”'])
   })
 
+  it('marks one whose link has a password as such', async () => {
+    const locked = create(DashboardSchema, { ...quarter, hasSharePassword: true })
+    rpc.list.mockResolvedValue({ dashboards: [growth, locked] })
+    await open()
+    expect(names()).toEqual(['Growth', 'QuarterPassword', 'New dashboard'])
+  })
+
   it('leaves out the dashboard the tile is on', async () => {
     await open({ excludeId: 'd1' })
     expect(names()).toEqual(['QuarterPublic', 'New dashboard'])

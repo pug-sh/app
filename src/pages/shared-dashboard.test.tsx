@@ -1,4 +1,4 @@
-import { clone, create } from '@bufbuild/protobuf'
+import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -24,12 +24,15 @@ import {
 import {
   AggregationType,
   Granularity,
+  type InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
   RetentionMeasure,
+  TopKQuery_Dimension,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ROLLING_DAYS } from '@/test/retention-answers'
+import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
@@ -168,6 +171,7 @@ it.each([
   ['loading', () => query.mockImplementation(() => new Promise(() => {}))],
   ['answered', () => query.mockResolvedValue(response)],
   ['no longer shared', () => query.mockRejectedValue(new ConnectError('gone', Code.NotFound))],
+  ['locked', () => query.mockRejectedValue(refusedBecause('SHARE_PASSWORD_REQUIRED', Code.PermissionDenied))],
   ['failed', () => query.mockRejectedValue(new ConnectError('down', Code.Unavailable))],
 ])('asks search engines to leave the page out while it is %s, and no page after it', async (_, answer) => {
   const robots = () => document.querySelector<HTMLMetaElement>('head > meta[name="robots"]')?.content
@@ -587,6 +591,49 @@ it("says that a tile the server can't read is still saved, and draws the others"
   expect(screen.getByText("This chart can't be shown right now. It's still saved.")).toBeTruthy()
   expect(container.textContent).not.toContain("The server's own words")
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
+
+describe('a tile without an answer', () => {
+  const openWith = (spec: MessageInitShape<typeof InsightQuerySpecSchema>, errorReason: ErrorReason) => {
+    const refused = create(RenderedTileSchema, {
+      tile: { id: 'refused', displayName: 'Refused', content: { case: 'insight', value: { spec } } },
+      outcome: { case: 'errorMessage', value: "The server's own words" },
+      errorReason,
+    })
+    const board = clone(SharedDashboardsServiceQueryResponseSchema, response)
+    board.dashboard?.tiles.unshift(refused)
+    query.mockResolvedValue(board)
+    mount()
+  }
+  const people = { insightType: InsightType.TOP_K, topK: { dimension: TopKQuery_Dimension.USER } }
+  const LISTS_PEOPLE = "This chart lists people, so it isn't shown here."
+
+  it('says in our own words that a list of people is left out', async () => {
+    openWith(people, ErrorReason.PERMISSION_DENIED)
+    expect(await screen.findByText(LISTS_PEOPLE)).toBeTruthy()
+    expect(screen.queryByText("The server's own words")).toBeNull()
+  })
+
+  it.each([
+    ['a list of people that failed', people, ErrorReason.QUERY_TOO_SLOW, /^This query took too long/],
+    [
+      'another chart it may not show',
+      { insightType: InsightType.TOP_K, topK: { dimension: TopKQuery_Dimension.EVENT_KIND } },
+      ErrorReason.PERMISSION_DENIED,
+      "The server's own words",
+    ],
+  ])("doesn't say so of %s", async (_, spec, reason, words) => {
+    openWith(spec, reason)
+    expect(await screen.findByText(words)).toBeTruthy()
+    expect(screen.queryByText(LISTS_PEOPLE)).toBeNull()
+  })
+
+  // Nothing here can ask for one tile again.
+  it('has no Retry', async () => {
+    openWith({ insightType: InsightType.TRENDS }, ErrorReason.QUERY_TOO_SLOW)
+    expect(await screen.findByText(/^This query took too long/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
 })
 
 it('draws the table of a retention that adds up, with nothing to press but its groups', async () => {

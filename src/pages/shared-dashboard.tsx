@@ -19,6 +19,7 @@ import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-quer
 import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
+import { errorReason } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
 import { globalGranularities } from './routegen/dashboards/[dashboardId]/controls-helpers'
@@ -34,7 +35,9 @@ import {
   replaceIfOld,
 } from './routegen/dashboards/stored-answers'
 import { DashboardEmptyState } from './routegen/dashboards/tiles'
+import { viewerTokensAtom } from './shared-dashboard.atoms'
 import { SharedDashboardSkeleton, Shell } from './shared-dashboard-skeleton'
+import { SharedPassword } from './shared-password'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -64,7 +67,8 @@ const sharedAnswer = (
   return { dashboard, timeZone, granularity, timeRange, ages, age: oldestAge([...ages.values()]) }
 }
 
-type SharedAnswer = ReturnType<typeof sharedAnswer>
+// Locked, it is what the page knew before the server asked for a password, and none of it shows.
+type SharedAnswer = Partial<ReturnType<typeof sharedAnswer>> & { locked?: boolean }
 
 const sameQuestion = (a: RenderedTile, b: RenderedTile) => {
   const [x, y] = [a, b].map(({ tile }) => (tile?.content.case === 'insight' ? tile.content.value : undefined))
@@ -91,6 +95,7 @@ const keepAnswered = (
 const SharedDashboard = () => {
   const { shareId } = useRouteParams<{ shareId: string }>()
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
+  const viewer = useAtomValue(viewerTokensAtom)[shareId ?? '']
 
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(undefined)
   const [granularity, setGranularity] = useState(Granularity.UNSPECIFIED)
@@ -104,10 +109,11 @@ const SharedDashboard = () => {
     setGranularity(g => clampGranularity(g, clamped ?? savedRange))
   }
 
-  const queryKey = stringifyQueryKey({ shareId, granularity, timeRange })
-  const { data, error, loading } = useDebouncedQuery<SharedAnswer | null>(
+  // A new token asks again. Its end stands for it here, since a failure writes the key to the console.
+  const queryKey = stringifyQueryKey({ shareId, granularity, timeRange, viewerUntil: viewer?.until })
+  const { data, dataKey, error, loading, retry } = useDebouncedQuery(
     queryKey,
-    async (signal, show) => {
+    async (signal, show): Promise<SharedAnswer | null> => {
       try {
         const live = !timeRange || endsNow(timeRange.to)
         const ask = (granularity: Granularity, maxAgeMs: number): Promise<SharedDashboardsServiceQueryResponse> =>
@@ -138,6 +144,8 @@ const SharedDashboard = () => {
       } catch (err) {
         // The server's answer to a link that is wrong or no longer shared. Any other failure may pass.
         if (err instanceof ConnectError && err.code === Code.NotFound) return null
+        // Keeps the project's zone, for the dates picked before.
+        if (errorReason(err) === 'SHARE_PASSWORD_REQUIRED') return { ...data, locked: true }
         throw err
       }
     },
@@ -161,8 +169,9 @@ const SharedDashboard = () => {
       shareId: shareId ?? '',
       granularity: askedGranularity,
       timeRange: range ? create(TimeRangeSchema, toProtoTimeRange(range)) : undefined,
+      viewerToken: viewer?.token,
     })
-  }, [shareId, askedGranularity, timeRange, timeZone])
+  }, [shareId, askedGranularity, timeRange, timeZone, viewer?.token])
 
   // Tiles paired with their pre-rendered results, keyed for the grid's renderTile.
   const { tiles, renderedById } = useMemo(() => {
@@ -173,8 +182,13 @@ const SharedDashboard = () => {
     }
   }, [dashboard])
 
+  // The right password asks again, and the page is on its way from then on.
+  if (data?.locked && dataKey === queryKey) {
+    return <SharedPassword shareId={shareId ?? ''} onGone={retry} />
+  }
+
   // Null is the server's answer for a link that shows nothing, so only undefined is still on its way.
-  if (data === undefined && !error) {
+  if ((data === undefined || data?.locked) && !error) {
     return <SharedDashboardSkeleton />
   }
 
@@ -238,7 +252,7 @@ const SharedDashboard = () => {
           renderTile={tile => {
             const rendered = renderedById.get(tile.id)
             if (!rendered) return null
-            const age = data?.ages.get(tile.id)
+            const age = data?.ages?.get(tile.id)
             return (
               <SharedTileBody
                 renderedTile={rendered}

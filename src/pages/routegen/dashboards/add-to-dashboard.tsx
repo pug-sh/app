@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Globe, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
@@ -30,6 +30,7 @@ import {
   dashboardListErrorAtom,
   fetchDashboardsAtom,
 } from './dashboard.atoms'
+import { shareMark } from './share-mark'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -155,22 +156,25 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
       <CommandList label={t`Suggestions`} className="max-h-none">
         {matches.length > 0 ? (
           <CommandGroup className="max-h-60 overflow-y-auto">
-            {matches.map(dashboard => (
-              <CommandItem key={dashboard.id} value={dashboard.id} onSelect={() => add(dashboard)}>
-                <span translate={dashboard.displayName ? 'no' : undefined} className="truncate">
-                  {dashboard.displayName || untitledDashboard()}
-                </span>
-                {dashboard.shareId ? (
-                  <span
-                    data-slot="command-shortcut"
-                    className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground text-xs"
-                  >
-                    <Globe className="size-3" />
-                    <Trans>Public</Trans>
+            {matches.map(dashboard => {
+              const { Icon, label } = shareMark(dashboard)
+              return (
+                <CommandItem key={dashboard.id} value={dashboard.id} onSelect={() => add(dashboard)}>
+                  <span translate={dashboard.displayName ? 'no' : undefined} className="truncate">
+                    {dashboard.displayName || untitledDashboard()}
                   </span>
-                ) : null}
-              </CommandItem>
-            ))}
+                  {dashboard.shareId ? (
+                    <span
+                      data-slot="command-shortcut"
+                      className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground text-xs"
+                    >
+                      <Icon className="size-3" />
+                      {label}
+                    </span>
+                  ) : null}
+                </CommandItem>
+              )
+            })}
           </CommandGroup>
         ) : (
           <p className="px-3 py-2 text-muted-foreground text-xs">

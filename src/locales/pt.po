@@ -2524,6 +2524,10 @@ msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend
 msgstr "Serve qualquer evento com um número. Para o custo dos seus anúncios, envie <0>ad_spend</0> do seu servidor, um por campanha e dia."
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Anyone with the link and the password can view this dashboard."
+msgstr "Qualquer pessoa com o link e a senha pode ver este painel."
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
 msgstr "Qualquer pessoa com o link pode ver este painel."
 
@@ -3154,6 +3158,10 @@ msgstr "caution fica parecido demais com positive ou negative para quem tem dalt
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Cell size shows each value relative to the others."
 msgstr "O tamanho de cada célula representa seu valor em relação aos demais."
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Change"
+msgstr "Alterar"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -4825,6 +4833,10 @@ msgstr "Digite o segredo do cliente de novo. O que está salvo não pode ser usa
 msgid "Enter the issuer's HTTPS URL exactly as its OpenID configuration names it, including any trailing slash."
 msgstr "Digite a URL HTTPS do emissor exatamente como aparece na configuração OpenID dele, incluindo a barra final, se houver."
 
+#: src/pages/shared-password.tsx
+msgid "Enter the password"
+msgstr "Digite a senha"
+
 #: src/components/event-filters/filter-validation.ts
 msgid "Enter valid numbers"
 msgstr "Digite números válidos"
@@ -5777,8 +5789,7 @@ msgstr "Ocultar do gráfico"
 msgid "Hide notes"
 msgstr "Ocultar notas"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Hide password"
 msgstr "Ocultar senha"
 
@@ -6452,6 +6463,10 @@ msgstr "Permita que um app de IA trabalhe no Pug em seu nome."
 msgid "Let people on your domains create organizations"
 msgstr "Permitir que pessoas dos seus domínios criem organizações"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Let people view this dashboard without an account."
+msgstr "Permita que outras pessoas vejam este painel sem ter conta."
+
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Lets you sign in without a link by email."
 msgstr "Permite entrar sem um link por e-mail."
@@ -6685,10 +6700,6 @@ msgstr "Definir como meu tema claro"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my theme"
 msgstr "Definir como meu tema"
-
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-msgid "Make this dashboard viewable by anyone with the link."
-msgstr "Permita que qualquer pessoa com o link veja este painel."
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Makes no difference"
@@ -7167,6 +7178,7 @@ msgstr "Nome da nova organização"
 msgid "New page {path}"
 msgstr "Nova página {path}"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 msgid "New password"
 msgstr "Nova senha"
@@ -7975,6 +7987,7 @@ msgstr "op."
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
+#: src/pages/shared-password.tsx
 msgid "Open"
 msgstr "Abrir"
 
@@ -8206,15 +8219,23 @@ msgstr "Partes deste arquivo foram ignoradas. A lista está abaixo."
 msgid "Passive"
 msgstr "Neutro"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password"
 msgstr "Senha"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Password (optional)"
+msgstr "Senha (opcional)"
 
 #: src/pages/sign-in.tsx
 msgid "Password is required"
 msgstr "Digite sua senha"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password must be at least 6 characters"
@@ -8786,9 +8807,7 @@ msgstr "Valores de propriedade"
 msgid "Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
 msgstr "Comprove com um registro DNS que sua organização é dona de um domínio. Onde o login com o Google está disponível, entrar com uma conta do Google Workspace de um domínio verificado conta como SSO."
 
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-#: src/pages/routegen/dashboards/add-to-dashboard.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 msgid "Public"
 msgstr "Público"
 
@@ -9082,6 +9101,10 @@ msgstr "Lançamento"
 msgid "Reload"
 msgstr "Recarregar"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Remove"
+msgstr "Remover"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "Remover {name}"
@@ -9123,6 +9146,7 @@ msgstr "Remover estes dias"
 msgid "Remove threshold rule"
 msgstr "Remover regra de limite"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
@@ -9433,6 +9457,7 @@ msgstr "Diagrama de Sankey"
 msgid "Saturdays"
 msgstr "Sábados"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -10035,8 +10060,7 @@ msgstr "Mostrar no gráfico"
 msgid "Show pageviews"
 msgstr "Mostrar visualizações"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Show password"
 msgstr "Mostrar senha"
 
@@ -10266,6 +10290,7 @@ msgid "Something went wrong."
 msgstr "Algo deu errado."
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Something went wrong. Please try again."
 msgstr "Algo deu errado. Tente novamente."
@@ -10893,6 +10918,10 @@ msgstr "A semana mais próxima fica de fora: uma nota a marca como fora do norma
 msgid "The nearest week is left out: it was far off the others."
 msgstr "A semana mais próxima fica de fora: estava muito longe das demais."
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "The old one stops working at once."
+msgstr "A senha antiga deixa de funcionar na hora."
+
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "A organização à qual este projeto pertence"
@@ -11170,6 +11199,10 @@ msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
 msgid "This chart has something that Insights can't show."
 msgstr "Este gráfico tem algo que não é possível mostrar em Análises."
 
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "Este gráfico lista pessoas, então não é mostrado aqui."
+
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
 msgstr "Este gráfico usa eventos que correspondem a pelo menos um de vários filtros. Em Análises, só é possível mostrar os que correspondem a todos eles."
@@ -11326,7 +11359,12 @@ msgstr "Esta nota foi excluída."
 msgid "This organization has no billing account yet."
 msgstr "Esta organização ainda não tem uma conta de cobrança."
 
+#: src/pages/shared-password.tsx
+msgid "This page needs a password"
+msgstr "Esta página exige uma senha"
+
 #: src/lib/error-reasons.ts
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 msgid "This password is too long. Use a shorter one."
 msgstr "Esta senha é longa demais. Use uma mais curta."
 
@@ -11434,6 +11472,10 @@ msgstr "Esta gravação não pode ser reproduzida."
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "Este servidor ainda não consegue listar pessoas por evento"
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
+msgid "This server can't put a password on a link yet"
+msgstr "Este servidor ainda não consegue proteger um link com senha"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11704,6 +11746,10 @@ msgstr "Há eventos demais para comparar aqui. Escolha um período menor."
 #: src/pages/routegen/insights/explain/use-explain.ts
 msgid "Too many events to compare here. Remove the filters to compare every event."
 msgstr "Há eventos demais para comparar aqui. Remova os filtros para comparar todos os eventos."
+
+#: src/lib/error-reasons.ts
+msgid "Too many wrong passwords. Try again later."
+msgstr "Senhas incorretas demais. Tente novamente mais tarde."
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
@@ -12817,6 +12863,10 @@ msgstr "Quem usa o produto, o que as pessoas fazem nele e se elas voltam."
 msgid "Who's showing up and how engaged they are."
 msgstr "Quem aparece e qual é o engajamento."
 
+#: src/pages/shared-password.tsx
+msgid "Whoever sent you the link knows it."
+msgstr "Quem enviou o link sabe a senha."
+
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Why did this move?"
@@ -12915,6 +12965,11 @@ msgstr "Escrita no gráfico: <0>{writtenOn}</0>"
 #: src/pages/select-org.tsx
 msgid "Wrong account?"
 msgstr "Conta errada?"
+
+#: src/lib/error-reasons.ts
+#: src/pages/shared-password.tsx
+msgid "Wrong password. Try again."
+msgstr "Senha incorreta. Tente novamente."
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts
