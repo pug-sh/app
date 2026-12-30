@@ -4151,7 +4151,7 @@ msgstr "按首日统计。"
 
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
-msgstr "已计入拒绝 Cookie 的访客。他们的 ID 每天更换，因此跨过午夜的尝试会计为未完成。"
+msgstr "已计入拒绝 Cookie 的访客。他们的 ID 每天更换，因此跨过午夜的尝试会被计为未完成。"
 
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id never recurs after the day it was issued, so they can only read as drop-off: retention and funnel rates fall."
@@ -4686,7 +4686,7 @@ msgstr "域名"
 
 #: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Don't see one? Send the same ID with each of these events, and it shows up here."
-msgstr "没有看到？在这些事件中都发送同一个 ID，它就会显示在这里。"
+msgstr "没有找到？在这些事件中都发送同一个 ID，它就会显示在这里。"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Done"

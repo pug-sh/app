@@ -1246,7 +1246,7 @@ msgstr "{share} de {total} até agora"
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "{share} of <0>{event}</0> events don't have it and are left out."
-msgstr "Falta em {share} dos eventos <0>{event}</0>, que ficam de fora."
+msgstr "Falta em {share} dos eventos <0>{event}</0>, e esses ficam de fora."
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "{share} of <0>{event}</0> events don't have it."

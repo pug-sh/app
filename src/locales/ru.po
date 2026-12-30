@@ -1246,11 +1246,11 @@ msgstr "пока {share} из {total}"
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "{share} of <0>{event}</0> events don't have it and are left out."
-msgstr "Его нет в {share} событий <0>{event}</0>, и они не учитываются."
+msgstr "Этого свойства нет в {share} событий <0>{event}</0>, и они не учитываются."
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "{share} of <0>{event}</0> events don't have it."
-msgstr "Его нет в {share} событий <0>{event}</0>."
+msgstr "Этого свойства нет в {share} событий <0>{event}</0>."
 
 #: src/pages/routegen/notes/what-worked.tsx
 msgid "{share} of the app's visitors"
@@ -7439,11 +7439,11 @@ msgstr "За этот период ни в одном событии <0>{event}<
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "No <0>{event}</0> event has it in this period, so step {number} stays at 0."
-msgstr "За этот период его нет ни в одном событии <0>{event}</0>, поэтому на шаге {number} остаётся 0."
+msgstr "За этот период ни в одном событии <0>{event}</0> нет этого свойства, поэтому на шаге {number} остаётся 0."
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "No <0>{event}</0> event has it."
-msgstr "Его нет ни в одном событии <0>{event}</0>."
+msgstr "Этого свойства нет ни в одном событии <0>{event}</0>."
 
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "No activity for this user"
@@ -7804,7 +7804,7 @@ msgstr "За последние 30 дней этого никто не сдел�
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
-msgstr "До шага {number} с тем же значением <0>{property}</0> никто не доходит."
+msgstr "С одним и тем же значением <0>{property}</0> до шага {number} никто не доходит."
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
