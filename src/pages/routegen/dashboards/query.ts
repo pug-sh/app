@@ -67,6 +67,7 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) => {
       aggregationProperty: entry.aggregationProperty,
       percentile: entry.percentile,
       hidden: entry.hidden,
+      perKind: spec?.insightType === InsightType.TRENDS && !entry.event?.kind && !entry.combineKinds,
     }),
   )
   const retentionMeasure = totalsMeasure(spec)

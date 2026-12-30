@@ -2343,7 +2343,6 @@ msgstr "全部日期"
 msgid "all events"
 msgstr "所有事件"
 
-#: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All events"
 msgstr "所有事件"
@@ -2586,7 +2585,12 @@ msgid "Antarctica"
 msgstr "南极洲"
 
 #: src/components/event-filters/event-query-row.tsx
+#: src/components/event-filters/pickers.tsx
+#: src/lib/chart-query-label.ts
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/explain/explain-request.ts
+#: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "任意事件"
@@ -4036,6 +4040,10 @@ msgstr "无法加载你的邮箱地址。"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Couldn't load your plan"
 msgstr "无法加载你的套餐"
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "Couldn't open this chart"
+msgstr "无法打开此图表"
 
 #: src/pages/router.tsx
 msgid "Couldn't open this project"
@@ -11041,6 +11049,10 @@ msgstr "主机没有返回该文件。"
 msgid "The latest is dated {day}, {time}."
 msgstr "最晚的一个为{day} {time}。"
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "The link is incomplete. Copy all of it and try again."
+msgstr "链接不完整。请复制完整链接后重试。"
+
 #: src/pages/shared-dashboard.tsx
 msgid "The link may be wrong, or the page is no longer shared."
 msgstr "链接可能有误，或此页面已不再分享。"
@@ -11359,6 +11371,10 @@ msgstr "此操作无法撤销。"
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "此图表目前无法显示，但仍已保存。"
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart has something that Insights can't show."
+msgstr "此图表包含“分析”无法显示的内容。"
+
 #: src/pages/routegen/insights/share-link.tsx
 msgid "This chart lists people, so it can't have a link."
 msgstr "此图表会列出具体的人，因此无法创建链接。"
@@ -11366,6 +11382,10 @@ msgstr "此图表会列出具体的人，因此无法创建链接。"
 #: src/pages/routegen/dashboards/shared-tile-body.tsx
 msgid "This chart lists people, so it isn't shown here."
 msgstr "此图表会列出具体的人，因此不在此处显示。"
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
+msgstr "此图表统计的是符合多个筛选条件中任意一个的事件，而“分析”只能显示符合所有条件的事件。"
 
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."

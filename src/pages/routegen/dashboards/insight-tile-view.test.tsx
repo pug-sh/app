@@ -229,6 +229,30 @@ it.each([
   expect(drawn(DashboardTileViewMode.KPI)).toBe(own)
 })
 
+// An assistant can store a split without a limit. The server then keeps ten values.
+it.each([
+  ['nothing', 9, ''],
+  ['that there may be more', 10, 'Showing top 10. Additional breakdown values may be hidden.'],
+])('says %s under a split into %i values that names no limit', (_, count, notice) => {
+  const series = Array.from({ length: count }, (_, i) => ({ breakdown: { $os: `System ${i}` }, steps }))
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.FUNNEL,
+          events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+          breakdowns: [{ property: '$os' }],
+        })}
+        result={create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } }).result}
+        granularity={Granularity.DAY}
+      />
+    </Provider>,
+  )
+  expect(container.textContent).toContain('System 0')
+  expect(container.textContent?.match(/Showing top.*hidden\./)?.[0] ?? '').toBe(notice)
+})
+
 it.each([
   ['a trend', InsightType.TRENDS],
   ['a funnel', InsightType.FUNNEL],
@@ -444,6 +468,7 @@ describe('a tile of a measure that only the server can total', () => {
     aggregationProperty: 'amount',
     percentile: 50,
   })
+  const inOneLine = { ...median(''), combineKinds: true }
   const count = { event: { kind: 'signup' }, aggregation: TOTAL }
   const country = { breakdowns: [{ property: '$country' }] }
   const drawn = (
@@ -488,7 +513,8 @@ describe('a tile of a measure that only the server can total', () => {
   it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | undefined, string]>([
     ['of a split event', { events: [median('purchase')], ...country }, undefined, 'Needs one event and no breakdown'],
     ['beside a second event', { events: [count, median('purchase')] }, undefined, 'Needs one event and no breakdown'],
-    ['of any event', { events: [median('')] }, undefined, 'Needs one event and no breakdown'],
+    ['of any event, by kind', { events: [median('')] }, undefined, 'Needs one event and no breakdown'],
+    ['of any event, split', { events: [inOneLine], ...country }, undefined, 'Needs one event and no breakdown'],
     ['in a formula that is split', { events: [median('purchase'), count], ...country }, 'A / B', 'Needs no breakdown'],
     ['in a formula of any event', { events: [median(''), count] }, 'A / B', 'Needs one event and no breakdown'],
   ])('says why it has no number %s', (_, asked, formula, reason) => {
@@ -498,7 +524,9 @@ describe('a tile of a measure that only the server can total', () => {
 
   it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | undefined, string]>([
     ['one event', { events: [median('purchase')] }, undefined, '12'],
+    ['any event in one line', { events: [inOneLine] }, undefined, '12'],
     ['a formula', { events: [median('purchase'), count] }, 'A * 2', '24'],
+    ['a formula of any event in one line', { events: [inOneLine, count] }, 'A * 2', '24'],
     ['a split formula that leaves it out', { events: [median('purchase'), count], ...country }, 'B', '45'],
     ['a formula that leaves any event out', { events: [median(''), count] }, 'B', '45'],
   ])('is a number for %s', (_, asked, formula, figure) => {

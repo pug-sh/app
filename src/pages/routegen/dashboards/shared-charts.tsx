@@ -12,6 +12,7 @@ import {
   Copy,
   Grid3x3,
   Hash,
+  LifeBuoy,
   Lock,
   LockOpen,
   type LucideIcon,
@@ -71,6 +72,7 @@ const VIEW_ICONS: Record<DashboardTileViewMode, LucideIcon> = {
   [DashboardTileViewMode.MAP]: MapIcon,
   [DashboardTileViewMode.HOW_OFTEN]: ChartColumnDecreasing,
   [DashboardTileViewMode.WEEKDAY_HOUR]: Grid3x3,
+  [DashboardTileViewMode.SUNBURST]: LifeBuoy,
 }
 
 // The dates that the link's page has right now. None for dates that only a later version of this app can read.

@@ -67,6 +67,11 @@ describe('the squares of a week', () => {
     expect(screen.getByText('page_view')).toBeTruthy()
     expect(screen.getByText('Sunday, 01:00 (199)')).toBeTruthy()
   })
+
+  it('are of any event where none is named', () => {
+    draw(EIGHT_WEEKS, { ...VISITORS, events: [{ event: {} }] })
+    expect(screen.getByText('Any event')).toBeTruthy()
+  })
 })
 
 describe('the card of a square', () => {

@@ -2343,7 +2343,6 @@ msgstr "Período inteiro"
 msgid "all events"
 msgstr "todos os eventos"
 
-#: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All events"
 msgstr "Todos os eventos"
@@ -2586,7 +2585,12 @@ msgid "Antarctica"
 msgstr "Antártida"
 
 #: src/components/event-filters/event-query-row.tsx
+#: src/components/event-filters/pickers.tsx
+#: src/lib/chart-query-label.ts
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
+#: src/pages/routegen/insights/explain/explain-request.ts
+#: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Any event"
 msgstr "Qualquer evento"
@@ -4036,6 +4040,10 @@ msgstr "Não foi possível carregar seu e-mail."
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Couldn't load your plan"
 msgstr "Não foi possível carregar seu plano"
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "Couldn't open this chart"
+msgstr "Não foi possível abrir este gráfico"
 
 #: src/pages/router.tsx
 msgid "Couldn't open this project"
@@ -11041,6 +11049,10 @@ msgstr "O servidor não retornou o arquivo."
 msgid "The latest is dated {day}, {time}."
 msgstr "O mais recente é de {day}, {time}."
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "The link is incomplete. Copy all of it and try again."
+msgstr "O link está incompleto. Copie o link inteiro e tente novamente."
+
 #: src/pages/shared-dashboard.tsx
 msgid "The link may be wrong, or the page is no longer shared."
 msgstr "O link pode estar incorreto ou a página não está mais compartilhada."
@@ -11359,6 +11371,10 @@ msgstr "Isso não pode ser desfeito."
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart has something that Insights can't show."
+msgstr "Este gráfico tem algo que não é possível mostrar em Análises."
+
 #: src/pages/routegen/insights/share-link.tsx
 msgid "This chart lists people, so it can't have a link."
 msgstr "Este gráfico lista pessoas, então não pode ter um link."
@@ -11366,6 +11382,10 @@ msgstr "Este gráfico lista pessoas, então não pode ter um link."
 #: src/pages/routegen/dashboards/shared-tile-body.tsx
 msgid "This chart lists people, so it isn't shown here."
 msgstr "Este gráfico lista pessoas, então não é mostrado aqui."
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
+msgstr "Este gráfico usa eventos que correspondem a pelo menos um de vários filtros. Em Análises, só é possível mostrar os que correspondem a todos eles."
 
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."

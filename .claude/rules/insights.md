@@ -71,7 +71,7 @@ Rolling average, running total, percent stack, trend line (`trend.ts`) and targe
 
 - **An answer comes in one of two shapes.** Who came back in each bucket has points, within the dates of the chart. Everything else has `values`, one for each column, and counts until now: every other measure, and who came back too once a day is 24 hours or the columns are ranges. Ask `hasValues` of a query and `asksForValues` of a form.
 - **Whether it adds its second event up is another question**: `totalsMeasure` of a query, `rowsMeasure` of a form. Who came back on or after a day has values, and adds nothing up.
-- **An event can be filters alone**, as an assistant can save one. A retention asks for it and shows its row as Any event (`isChosen`, `askedRows`). Every other chart leaves such a row out until it has a name.
+- **An event can be filters alone**, as an assistant can save one. A retention asks for it and shows its row as Any event (`isChosen`, `askedRows`). Trends takes an Any event row with or without filters and starts with one on a fresh visit. It asks for that row as one series (`combine_kinds`). A chart saved without that field keeps a series for each kind, also in its editor and in a link to Insights (`perKind`).
 - A share is a percentage, also in a table where none is over 1%.
 - **Both tables and the CSV have the same names**: Came back, People, and Day, Week and so on over the rows (`rowHead`). Cohort is a word for the code.
 

@@ -44,6 +44,7 @@ const trendsHref = (
       aggregation,
       aggregationProperty,
       percentile: percentileOf(aggregation, percentile),
+      combineKinds: !kind,
     })),
     ...filterGroupFields(filters),
     ...include,
@@ -110,9 +111,9 @@ const mostListed = (listed: readonly { kind: string }[]) => {
  *
  * `includeBots` is what the person chose. A sort doesn't come along, and nor do the bots that only it asked for.
  *
- * A chart needs an event. Where none is chosen it's the project's main one, or the one listed most (`listed` is what
- * has loaded) where there is no main one or the filters leave none of it. Null while that isn't known yet: both
- * `projectEvents` and `listed` are null until they are answered.
+ * Where no event is chosen it's the project's main one, or the one listed most (`listed` is what has loaded) where
+ * there is no main one or the filters leave none of it. Null while that isn't known yet: both `projectEvents` and
+ * `listed` are null until they are answered.
  */
 export const eventListChartHref = ({
   entries,
