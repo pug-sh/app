@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file public/auth/v1/auth.proto.
  */
 export const file_public_auth_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("ChlwdWJsaWMvYXV0aC92MS9hdXRoLnByb3RvEg5wdWJsaWMuYXV0aC52MSJ2ChZTaWduSW5XaXRoRW1haWxSZXF1ZXN0EhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEhwKCHBhc3N3b3JkGAIgASgJQgq6SAfIAQFyAihIEiEKD3R1cm5zdGlsZV90b2tlbhgDIAEoCUIIukgFcgMYgBBYAiJBChdTaWduSW5XaXRoRW1haWxSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAIgASgJWAIidAoXUmVxdWVzdE1hZ2ljTGlua1JlcXVlc3QSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESIQoPdHVybnN0aWxlX3Rva2VuGAIgASgJQgi6SAVyAxiAEBIZCghsYW5ndWFnZRgDIAEoCUIHukgEcgIYQFgCIhwKGFJlcXVlc3RNYWdpY0xpbmtSZXNwb25zZVgCIocBChhDb21wbGV0ZU1hZ2ljTGlua1JlcXVlc3QSFQoFdG9rZW4YASABKAlCBrpIA8gBARItCgh0aW1lem9uZRgCIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokEiMKEmFmZmlsaWF0ZV9yZWZlcnJhbBgDIAEoCUIHukgEcgIYQFgCIlsKGUNvbXBsZXRlTWFnaWNMaW5rUmVzcG9uc2USDQoFdG9rZW4YASABKAkSFQoNcmVmcmVzaF90b2tlbhgCIAEoCRIWCg5qb2luZWRfb3JnX2lkcxgDIAMoCVgCIo4EChlDb21wbGV0ZU9JRENTaWduSW5SZXF1ZXN0EjAKC3Byb3ZpZGVyX2lkGAEgASgJQhu6SBhyFhg/MhJeW2Etel1bYS16MC05Xy1dKiQSGwoEY29kZRgCIAEoCUINukgKyAEBcgUQARiAQBI4Cg1jb2RlX3ZlcmlmaWVyGAMgASgJQiG6SB7IAQFyGRArGIABMhJeW0EtWmEtejAtOS5ffi1dKyQSIQoMcmVkaXJlY3RfdXJpGAQgASgJQgu6SAjIAQFyAxiAEBIcCgVub25jZRgFIAEoCUINukgKyAEBcgUQEBiAARItCgh0aW1lem9uZRgGIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokEh4KDGludml0ZV90b2tlbhgHIAEoCUIIukgFcgMYgAESHwoNY29ubmVjdGlvbl9pZBgIIAEoCUIIukgFcgOYARQSIwoSYWZmaWxpYXRlX3JlZmVycmFsGAkgASgJQge6SARyAhhAOo8BukiLARqIAQoiY29tcGxldGVfb2lkY19zaWduX2luLm9uZV9wcm92aWRlchIwc2V0IGV4YWN0bHkgb25lIG9mIHByb3ZpZGVyX2lkIGFuZCBjb25uZWN0aW9uX2lkGjBoYXModGhpcy5wcm92aWRlcl9pZCkgIT0gaGFzKHRoaXMuY29ubmVjdGlvbl9pZClYAiJmCgtTU09SZXF1aXJlZBIOCgZkb21haW4YASABKAkSNQoJcHJvdmlkZXJzGAIgAygLMiIucHVibGljLmF1dGgudjEuQXV0aFByb3ZpZGVyQ29uZmlnEg4KBmludml0ZRgDIAEoCFgCIlwKGkNvbXBsZXRlT0lEQ1NpZ25JblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhUKDXJlZnJlc2hfdG9rZW4YAiABKAkSFgoOam9pbmVkX29yZ19pZHMYAyADKAlYAiIYChRHZXRBdXRoQ29uZmlnUmVxdWVzdFgCIrYBChJBdXRoUHJvdmlkZXJDb25maWcSCgoCaWQYASABKAkSLgoEdHlwZRgCIAEoDjIgLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlclR5cGUSFAoMZGlzcGxheV9uYW1lGAMgASgJEhEKCWNsaWVudF9pZBgEIAEoCRISCgppc3N1ZXJfdXJsGAUgASgJEg4KBnNjb3BlcxgGIAMoCRIVCg1jb25uZWN0aW9uX2lkGAcgASgJWAIibAoVR2V0QXV0aENvbmZpZ1Jlc3BvbnNlEjUKCXByb3ZpZGVycxgBIAMoCzIiLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlckNvbmZpZxIaChJ0dXJuc3RpbGVfc2l0ZV9rZXkYAiABKAlYAiI4ChVSZWZyZXNoU2Vzc2lvblJlcXVlc3QSHQoNcmVmcmVzaF90b2tlbhgBIAEoCUIGukgDyAEBWAIiQAoWUmVmcmVzaFNlc3Npb25SZXNwb25zZRINCgV0b2tlbhgBIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAIgASgJWAIiKQoOU2lnbk91dFJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoCVgCIhMKD1NpZ25PdXRSZXNwb25zZVgCIhUKEURlbW9TaWduSW5SZXF1ZXN0WAIiUAoSRGVtb1NpZ25JblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhUKDXJlZnJlc2hfdG9rZW4YAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCVgCIjQKFURpc2NvdmVyU2lnbkluUmVxdWVzdBIZCgVlbWFpbBgBIAEoCUIKukgHyAEBcgJgAVgCInYKFkRpc2NvdmVyU2lnbkluUmVzcG9uc2USDgoGZG9tYWluGAEgASgJEjUKCXByb3ZpZGVycxgCIAMoCzIiLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlckNvbmZpZxITCgtyZXF1aXJlX3NzbxgDIAEoCFgCKlUKEEF1dGhQcm92aWRlclR5cGUSIgoeQVVUSF9QUk9WSURFUl9UWVBFX1VOU1BFQ0lGSUVEEAASGwoXQVVUSF9QUk9WSURFUl9UWVBFX09JREMQATACMoIHCgtBdXRoU2VydmljZRJeCg1HZXRBdXRoQ29uZmlnEiQucHVibGljLmF1dGgudjEuR2V0QXV0aENvbmZpZ1JlcXVlc3QaJS5wdWJsaWMuYXV0aC52MS5HZXRBdXRoQ29uZmlnUmVzcG9uc2UiABJkCg9TaWduSW5XaXRoRW1haWwSJi5wdWJsaWMuYXV0aC52MS5TaWduSW5XaXRoRW1haWxSZXF1ZXN0GicucHVibGljLmF1dGgudjEuU2lnbkluV2l0aEVtYWlsUmVzcG9uc2UiABJnChBSZXF1ZXN0TWFnaWNMaW5rEicucHVibGljLmF1dGgudjEuUmVxdWVzdE1hZ2ljTGlua1JlcXVlc3QaKC5wdWJsaWMuYXV0aC52MS5SZXF1ZXN0TWFnaWNMaW5rUmVzcG9uc2UiABJqChFDb21wbGV0ZU1hZ2ljTGluaxIoLnB1YmxpYy5hdXRoLnYxLkNvbXBsZXRlTWFnaWNMaW5rUmVxdWVzdBopLnB1YmxpYy5hdXRoLnYxLkNvbXBsZXRlTWFnaWNMaW5rUmVzcG9uc2UiABJtChJDb21wbGV0ZU9JRENTaWduSW4SKS5wdWJsaWMuYXV0aC52MS5Db21wbGV0ZU9JRENTaWduSW5SZXF1ZXN0GioucHVibGljLmF1dGgudjEuQ29tcGxldGVPSURDU2lnbkluUmVzcG9uc2UiABJhCg5SZWZyZXNoU2Vzc2lvbhIlLnB1YmxpYy5hdXRoLnYxLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBomLnB1YmxpYy5hdXRoLnYxLlJlZnJlc2hTZXNzaW9uUmVzcG9uc2UiABJMCgdTaWduT3V0Eh4ucHVibGljLmF1dGgudjEuU2lnbk91dFJlcXVlc3QaHy5wdWJsaWMuYXV0aC52MS5TaWduT3V0UmVzcG9uc2UiABJVCgpEZW1vU2lnbkluEiEucHVibGljLmF1dGgudjEuRGVtb1NpZ25JblJlcXVlc3QaIi5wdWJsaWMuYXV0aC52MS5EZW1vU2lnbkluUmVzcG9uc2UiABJhCg5EaXNjb3ZlclNpZ25JbhIlLnB1YmxpYy5hdXRoLnYxLkRpc2NvdmVyU2lnbkluUmVxdWVzdBomLnB1YmxpYy5hdXRoLnYxLkRpc2NvdmVyU2lnbkluUmVzcG9uc2UiAEJOWj5naXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3B1YmxpYy9hdXRoL3YxO2F1dGh2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
+  fileDesc("ChlwdWJsaWMvYXV0aC92MS9hdXRoLnByb3RvEg5wdWJsaWMuYXV0aC52MSJ2ChZTaWduSW5XaXRoRW1haWxSZXF1ZXN0EhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEhwKCHBhc3N3b3JkGAIgASgJQgq6SAfIAQFyAihIEiEKD3R1cm5zdGlsZV90b2tlbhgDIAEoCUIIukgFcgMYgBBYAiJBChdTaWduSW5XaXRoRW1haWxSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAIgASgJWAIidAoXUmVxdWVzdE1hZ2ljTGlua1JlcXVlc3QSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESIQoPdHVybnN0aWxlX3Rva2VuGAIgASgJQgi6SAVyAxiAEBIZCghsYW5ndWFnZRgDIAEoCUIHukgEcgIYQFgCIhwKGFJlcXVlc3RNYWdpY0xpbmtSZXNwb25zZVgCIjMKGERlc2NyaWJlTWFnaWNMaW5rUmVxdWVzdBIVCgV0b2tlbhgBIAEoCUIGukgDyAEBWAIiZQoZRGVzY3JpYmVNYWdpY0xpbmtSZXNwb25zZRINCgVlbWFpbBgBIAEoCRI3CgppbnZpdGF0aW9uGAIgASgLMiMucHVibGljLmF1dGgudjEuTWFnaWNMaW5rSW52aXRhdGlvblgCInYKE01hZ2ljTGlua0ludml0YXRpb24SDgoGb3JnX2lkGAEgASgJEhgKEG9yZ19kaXNwbGF5X25hbWUYAiABKAkSHAoUaW52aXRlcl9kaXNwbGF5X25hbWUYAyABKAkSFQoNaW52aXRlcl9lbWFpbBgEIAEoCVgCIocBChhDb21wbGV0ZU1hZ2ljTGlua1JlcXVlc3QSFQoFdG9rZW4YASABKAlCBrpIA8gBARItCgh0aW1lem9uZRgCIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokEiMKEmFmZmlsaWF0ZV9yZWZlcnJhbBgDIAEoCUIHukgEcgIYQFgCIlsKGUNvbXBsZXRlTWFnaWNMaW5rUmVzcG9uc2USDQoFdG9rZW4YASABKAkSFQoNcmVmcmVzaF90b2tlbhgCIAEoCRIWCg5qb2luZWRfb3JnX2lkcxgDIAMoCVgCIo4EChlDb21wbGV0ZU9JRENTaWduSW5SZXF1ZXN0EjAKC3Byb3ZpZGVyX2lkGAEgASgJQhu6SBhyFhg/MhJeW2Etel1bYS16MC05Xy1dKiQSGwoEY29kZRgCIAEoCUINukgKyAEBcgUQARiAQBI4Cg1jb2RlX3ZlcmlmaWVyGAMgASgJQiG6SB7IAQFyGRArGIABMhJeW0EtWmEtejAtOS5ffi1dKyQSIQoMcmVkaXJlY3RfdXJpGAQgASgJQgu6SAjIAQFyAxiAEBIcCgVub25jZRgFIAEoCUINukgKyAEBcgUQEBiAARItCgh0aW1lem9uZRgGIAEoCUIbukgYchYYQDISXltBLVphLXowLTlfKy8tXSokEh4KDGludml0ZV90b2tlbhgHIAEoCUIIukgFcgMYgAESHwoNY29ubmVjdGlvbl9pZBgIIAEoCUIIukgFcgOYARQSIwoSYWZmaWxpYXRlX3JlZmVycmFsGAkgASgJQge6SARyAhhAOo8BukiLARqIAQoiY29tcGxldGVfb2lkY19zaWduX2luLm9uZV9wcm92aWRlchIwc2V0IGV4YWN0bHkgb25lIG9mIHByb3ZpZGVyX2lkIGFuZCBjb25uZWN0aW9uX2lkGjBoYXModGhpcy5wcm92aWRlcl9pZCkgIT0gaGFzKHRoaXMuY29ubmVjdGlvbl9pZClYAiJmCgtTU09SZXF1aXJlZBIOCgZkb21haW4YASABKAkSNQoJcHJvdmlkZXJzGAIgAygLMiIucHVibGljLmF1dGgudjEuQXV0aFByb3ZpZGVyQ29uZmlnEg4KBmludml0ZRgDIAEoCFgCIlwKGkNvbXBsZXRlT0lEQ1NpZ25JblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhUKDXJlZnJlc2hfdG9rZW4YAiABKAkSFgoOam9pbmVkX29yZ19pZHMYAyADKAlYAiIYChRHZXRBdXRoQ29uZmlnUmVxdWVzdFgCIrYBChJBdXRoUHJvdmlkZXJDb25maWcSCgoCaWQYASABKAkSLgoEdHlwZRgCIAEoDjIgLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlclR5cGUSFAoMZGlzcGxheV9uYW1lGAMgASgJEhEKCWNsaWVudF9pZBgEIAEoCRISCgppc3N1ZXJfdXJsGAUgASgJEg4KBnNjb3BlcxgGIAMoCRIVCg1jb25uZWN0aW9uX2lkGAcgASgJWAIibAoVR2V0QXV0aENvbmZpZ1Jlc3BvbnNlEjUKCXByb3ZpZGVycxgBIAMoCzIiLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlckNvbmZpZxIaChJ0dXJuc3RpbGVfc2l0ZV9rZXkYAiABKAlYAiI4ChVSZWZyZXNoU2Vzc2lvblJlcXVlc3QSHQoNcmVmcmVzaF90b2tlbhgBIAEoCUIGukgDyAEBWAIiQAoWUmVmcmVzaFNlc3Npb25SZXNwb25zZRINCgV0b2tlbhgBIAEoCRIVCg1yZWZyZXNoX3Rva2VuGAIgASgJWAIiKQoOU2lnbk91dFJlcXVlc3QSFQoNcmVmcmVzaF90b2tlbhgBIAEoCVgCIhMKD1NpZ25PdXRSZXNwb25zZVgCIhUKEURlbW9TaWduSW5SZXF1ZXN0WAIiUAoSRGVtb1NpZ25JblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhUKDXJlZnJlc2hfdG9rZW4YAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCVgCIjQKFURpc2NvdmVyU2lnbkluUmVxdWVzdBIZCgVlbWFpbBgBIAEoCUIKukgHyAEBcgJgAVgCInYKFkRpc2NvdmVyU2lnbkluUmVzcG9uc2USDgoGZG9tYWluGAEgASgJEjUKCXByb3ZpZGVycxgCIAMoCzIiLnB1YmxpYy5hdXRoLnYxLkF1dGhQcm92aWRlckNvbmZpZxITCgtyZXF1aXJlX3NzbxgDIAEoCFgCKlUKEEF1dGhQcm92aWRlclR5cGUSIgoeQVVUSF9QUk9WSURFUl9UWVBFX1VOU1BFQ0lGSUVEEAASGwoXQVVUSF9QUk9WSURFUl9UWVBFX09JREMQATACMu4HCgtBdXRoU2VydmljZRJeCg1HZXRBdXRoQ29uZmlnEiQucHVibGljLmF1dGgudjEuR2V0QXV0aENvbmZpZ1JlcXVlc3QaJS5wdWJsaWMuYXV0aC52MS5HZXRBdXRoQ29uZmlnUmVzcG9uc2UiABJkCg9TaWduSW5XaXRoRW1haWwSJi5wdWJsaWMuYXV0aC52MS5TaWduSW5XaXRoRW1haWxSZXF1ZXN0GicucHVibGljLmF1dGgudjEuU2lnbkluV2l0aEVtYWlsUmVzcG9uc2UiABJnChBSZXF1ZXN0TWFnaWNMaW5rEicucHVibGljLmF1dGgudjEuUmVxdWVzdE1hZ2ljTGlua1JlcXVlc3QaKC5wdWJsaWMuYXV0aC52MS5SZXF1ZXN0TWFnaWNMaW5rUmVzcG9uc2UiABJqChFEZXNjcmliZU1hZ2ljTGluaxIoLnB1YmxpYy5hdXRoLnYxLkRlc2NyaWJlTWFnaWNMaW5rUmVxdWVzdBopLnB1YmxpYy5hdXRoLnYxLkRlc2NyaWJlTWFnaWNMaW5rUmVzcG9uc2UiABJqChFDb21wbGV0ZU1hZ2ljTGluaxIoLnB1YmxpYy5hdXRoLnYxLkNvbXBsZXRlTWFnaWNMaW5rUmVxdWVzdBopLnB1YmxpYy5hdXRoLnYxLkNvbXBsZXRlTWFnaWNMaW5rUmVzcG9uc2UiABJtChJDb21wbGV0ZU9JRENTaWduSW4SKS5wdWJsaWMuYXV0aC52MS5Db21wbGV0ZU9JRENTaWduSW5SZXF1ZXN0GioucHVibGljLmF1dGgudjEuQ29tcGxldGVPSURDU2lnbkluUmVzcG9uc2UiABJhCg5SZWZyZXNoU2Vzc2lvbhIlLnB1YmxpYy5hdXRoLnYxLlJlZnJlc2hTZXNzaW9uUmVxdWVzdBomLnB1YmxpYy5hdXRoLnYxLlJlZnJlc2hTZXNzaW9uUmVzcG9uc2UiABJMCgdTaWduT3V0Eh4ucHVibGljLmF1dGgudjEuU2lnbk91dFJlcXVlc3QaHy5wdWJsaWMuYXV0aC52MS5TaWduT3V0UmVzcG9uc2UiABJVCgpEZW1vU2lnbkluEiEucHVibGljLmF1dGgudjEuRGVtb1NpZ25JblJlcXVlc3QaIi5wdWJsaWMuYXV0aC52MS5EZW1vU2lnbkluUmVzcG9uc2UiABJhCg5EaXNjb3ZlclNpZ25JbhIlLnB1YmxpYy5hdXRoLnYxLkRpc2NvdmVyU2lnbkluUmVxdWVzdBomLnB1YmxpYy5hdXRoLnYxLkRpc2NvdmVyU2lnbkluUmVzcG9uc2UiAEJOWj5naXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3B1YmxpYy9hdXRoL3YxO2F1dGh2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
 
 /**
  * @generated from message public.auth.v1.SignInWithEmailRequest
@@ -119,6 +119,84 @@ export const RequestMagicLinkResponseSchema: GenMessage<RequestMagicLinkResponse
   messageDesc(file_public_auth_v1_auth, 3);
 
 /**
+ * @generated from message public.auth.v1.DescribeMagicLinkRequest
+ */
+export type DescribeMagicLinkRequest = Message<"public.auth.v1.DescribeMagicLinkRequest"> & {
+  /**
+   * @generated from field: string token = 1;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message public.auth.v1.DescribeMagicLinkRequest.
+ * Use `create(DescribeMagicLinkRequestSchema)` to create a new message.
+ */
+export const DescribeMagicLinkRequestSchema: GenMessage<DescribeMagicLinkRequest> = /*@__PURE__*/
+  messageDesc(file_public_auth_v1_auth, 4);
+
+/**
+ * @generated from message public.auth.v1.DescribeMagicLinkResponse
+ */
+export type DescribeMagicLinkResponse = Message<"public.auth.v1.DescribeMagicLinkResponse"> & {
+  /**
+   * The address the link signs in. For an invite, the one it was sent to.
+   *
+   * @generated from field: string email = 1;
+   */
+  email: string;
+
+  /**
+   * Set only for an invite.
+   *
+   * @generated from field: public.auth.v1.MagicLinkInvitation invitation = 2;
+   */
+  invitation?: MagicLinkInvitation | undefined;
+};
+
+/**
+ * Describes the message public.auth.v1.DescribeMagicLinkResponse.
+ * Use `create(DescribeMagicLinkResponseSchema)` to create a new message.
+ */
+export const DescribeMagicLinkResponseSchema: GenMessage<DescribeMagicLinkResponse> = /*@__PURE__*/
+  messageDesc(file_public_auth_v1_auth, 5);
+
+/**
+ * @generated from message public.auth.v1.MagicLinkInvitation
+ */
+export type MagicLinkInvitation = Message<"public.auth.v1.MagicLinkInvitation"> & {
+  /**
+   * @generated from field: string org_id = 1;
+   */
+  orgId: string;
+
+  /**
+   * @generated from field: string org_display_name = 2;
+   */
+  orgDisplayName: string;
+
+  /**
+   * Who sent the invite. Both are empty when that account is gone or never proved its
+   * address. The name alone is empty when the account has none, or one that holds an @.
+   *
+   * @generated from field: string inviter_display_name = 3;
+   */
+  inviterDisplayName: string;
+
+  /**
+   * @generated from field: string inviter_email = 4;
+   */
+  inviterEmail: string;
+};
+
+/**
+ * Describes the message public.auth.v1.MagicLinkInvitation.
+ * Use `create(MagicLinkInvitationSchema)` to create a new message.
+ */
+export const MagicLinkInvitationSchema: GenMessage<MagicLinkInvitation> = /*@__PURE__*/
+  messageDesc(file_public_auth_v1_auth, 6);
+
+/**
  * @generated from message public.auth.v1.CompleteMagicLinkRequest
  */
 export type CompleteMagicLinkRequest = Message<"public.auth.v1.CompleteMagicLinkRequest"> & {
@@ -152,7 +230,7 @@ export type CompleteMagicLinkRequest = Message<"public.auth.v1.CompleteMagicLink
  * Use `create(CompleteMagicLinkRequestSchema)` to create a new message.
  */
 export const CompleteMagicLinkRequestSchema: GenMessage<CompleteMagicLinkRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 4);
+  messageDesc(file_public_auth_v1_auth, 7);
 
 /**
  * @generated from message public.auth.v1.CompleteMagicLinkResponse
@@ -185,7 +263,7 @@ export type CompleteMagicLinkResponse = Message<"public.auth.v1.CompleteMagicLin
  * Use `create(CompleteMagicLinkResponseSchema)` to create a new message.
  */
 export const CompleteMagicLinkResponseSchema: GenMessage<CompleteMagicLinkResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 5);
+  messageDesc(file_public_auth_v1_auth, 8);
 
 /**
  * @generated from message public.auth.v1.CompleteOIDCSignInRequest
@@ -253,7 +331,7 @@ export type CompleteOIDCSignInRequest = Message<"public.auth.v1.CompleteOIDCSign
  * Use `create(CompleteOIDCSignInRequestSchema)` to create a new message.
  */
 export const CompleteOIDCSignInRequestSchema: GenMessage<CompleteOIDCSignInRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 6);
+  messageDesc(file_public_auth_v1_auth, 9);
 
 /**
  * SSORequired is the error detail of SSO_REQUIRED: accounts on the domain sign in
@@ -288,7 +366,7 @@ export type SSORequired = Message<"public.auth.v1.SSORequired"> & {
  * Use `create(SSORequiredSchema)` to create a new message.
  */
 export const SSORequiredSchema: GenMessage<SSORequired> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 7);
+  messageDesc(file_public_auth_v1_auth, 10);
 
 /**
  * @generated from message public.auth.v1.CompleteOIDCSignInResponse
@@ -318,7 +396,7 @@ export type CompleteOIDCSignInResponse = Message<"public.auth.v1.CompleteOIDCSig
  * Use `create(CompleteOIDCSignInResponseSchema)` to create a new message.
  */
 export const CompleteOIDCSignInResponseSchema: GenMessage<CompleteOIDCSignInResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 8);
+  messageDesc(file_public_auth_v1_auth, 11);
 
 /**
  * @generated from message public.auth.v1.GetAuthConfigRequest
@@ -331,7 +409,7 @@ export type GetAuthConfigRequest = Message<"public.auth.v1.GetAuthConfigRequest"
  * Use `create(GetAuthConfigRequestSchema)` to create a new message.
  */
 export const GetAuthConfigRequestSchema: GenMessage<GetAuthConfigRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 9);
+  messageDesc(file_public_auth_v1_auth, 12);
 
 /**
  * @generated from message public.auth.v1.AuthProviderConfig
@@ -382,7 +460,7 @@ export type AuthProviderConfig = Message<"public.auth.v1.AuthProviderConfig"> & 
  * Use `create(AuthProviderConfigSchema)` to create a new message.
  */
 export const AuthProviderConfigSchema: GenMessage<AuthProviderConfig> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 10);
+  messageDesc(file_public_auth_v1_auth, 13);
 
 /**
  * @generated from message public.auth.v1.GetAuthConfigResponse
@@ -406,7 +484,7 @@ export type GetAuthConfigResponse = Message<"public.auth.v1.GetAuthConfigRespons
  * Use `create(GetAuthConfigResponseSchema)` to create a new message.
  */
 export const GetAuthConfigResponseSchema: GenMessage<GetAuthConfigResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 11);
+  messageDesc(file_public_auth_v1_auth, 14);
 
 /**
  * @generated from message public.auth.v1.RefreshSessionRequest
@@ -423,7 +501,7 @@ export type RefreshSessionRequest = Message<"public.auth.v1.RefreshSessionReques
  * Use `create(RefreshSessionRequestSchema)` to create a new message.
  */
 export const RefreshSessionRequestSchema: GenMessage<RefreshSessionRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 12);
+  messageDesc(file_public_auth_v1_auth, 15);
 
 /**
  * @generated from message public.auth.v1.RefreshSessionResponse
@@ -449,7 +527,7 @@ export type RefreshSessionResponse = Message<"public.auth.v1.RefreshSessionRespo
  * Use `create(RefreshSessionResponseSchema)` to create a new message.
  */
 export const RefreshSessionResponseSchema: GenMessage<RefreshSessionResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 13);
+  messageDesc(file_public_auth_v1_auth, 16);
 
 /**
  * @generated from message public.auth.v1.SignOutRequest
@@ -469,7 +547,7 @@ export type SignOutRequest = Message<"public.auth.v1.SignOutRequest"> & {
  * Use `create(SignOutRequestSchema)` to create a new message.
  */
 export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 14);
+  messageDesc(file_public_auth_v1_auth, 17);
 
 /**
  * @generated from message public.auth.v1.SignOutResponse
@@ -482,7 +560,7 @@ export type SignOutResponse = Message<"public.auth.v1.SignOutResponse"> & {
  * Use `create(SignOutResponseSchema)` to create a new message.
  */
 export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 15);
+  messageDesc(file_public_auth_v1_auth, 18);
 
 /**
  * @generated from message public.auth.v1.DemoSignInRequest
@@ -495,7 +573,7 @@ export type DemoSignInRequest = Message<"public.auth.v1.DemoSignInRequest"> & {
  * Use `create(DemoSignInRequestSchema)` to create a new message.
  */
 export const DemoSignInRequestSchema: GenMessage<DemoSignInRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 16);
+  messageDesc(file_public_auth_v1_auth, 19);
 
 /**
  * @generated from message public.auth.v1.DemoSignInResponse
@@ -529,7 +607,7 @@ export type DemoSignInResponse = Message<"public.auth.v1.DemoSignInResponse"> & 
  * Use `create(DemoSignInResponseSchema)` to create a new message.
  */
 export const DemoSignInResponseSchema: GenMessage<DemoSignInResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 17);
+  messageDesc(file_public_auth_v1_auth, 20);
 
 /**
  * @generated from message public.auth.v1.DiscoverSignInRequest
@@ -546,7 +624,7 @@ export type DiscoverSignInRequest = Message<"public.auth.v1.DiscoverSignInReques
  * Use `create(DiscoverSignInRequestSchema)` to create a new message.
  */
 export const DiscoverSignInRequestSchema: GenMessage<DiscoverSignInRequest> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 18);
+  messageDesc(file_public_auth_v1_auth, 21);
 
 /**
  * @generated from message public.auth.v1.DiscoverSignInResponse
@@ -578,7 +656,7 @@ export type DiscoverSignInResponse = Message<"public.auth.v1.DiscoverSignInRespo
  * Use `create(DiscoverSignInResponseSchema)` to create a new message.
  */
 export const DiscoverSignInResponseSchema: GenMessage<DiscoverSignInResponse> = /*@__PURE__*/
-  messageDesc(file_public_auth_v1_auth, 19);
+  messageDesc(file_public_auth_v1_auth, 22);
 
 /**
  * @generated from enum public.auth.v1.AuthProviderType
@@ -631,6 +709,19 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof RequestMagicLinkRequestSchema;
     output: typeof RequestMagicLinkResponseSchema;
+  },
+  /**
+   * DescribeMagicLink says what a link from an email is for and uses nothing up, so a
+   * page can ask before it calls CompleteMagicLink. It refuses the same links, with the
+   * same reason, but never with SSO_REQUIRED: CompleteMagicLink says that, once the
+   * person has agreed to the link.
+   *
+   * @generated from rpc public.auth.v1.AuthService.DescribeMagicLink
+   */
+  describeMagicLink: {
+    methodKind: "unary";
+    input: typeof DescribeMagicLinkRequestSchema;
+    output: typeof DescribeMagicLinkResponseSchema;
   },
   /**
    * @generated from rpc public.auth.v1.AuthService.CompleteMagicLink
