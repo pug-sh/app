@@ -13,6 +13,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { showEverything } from '@/test/on-screen'
 import { speak } from '@/test/speak'
 import { wearTheme } from '@/test/wear-theme'
@@ -161,12 +162,17 @@ const menuOf = async (title: string) => {
 }
 
 beforeEach(() => {
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-31T12:00:00Z') })
   showEverything()
   trackFeature.mockReset()
   query.mockReset().mockImplementation(async (request: QueryRequest) => respond(request))
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 describe('overview crawler section', () => {
   it('points a site with no crawler requests at the collector, and queries nothing', async () => {
@@ -302,6 +308,16 @@ describe('overview crawler section', () => {
     )
     renderSection()
     expect(await screen.findByText('12,3 тыс. ошибок сервера')).toBeTruthy()
+  })
+
+  it('keeps the tab from reloading by itself while it is filtered, which the address leaves out', async () => {
+    renderSection()
+    await crawlerTable()
+    expect(holdsReloadBack()).toBe(false)
+    fireEvent.click(crawlerButton('GPTBot'))
+    expect(holdsReloadBack()).toBe(true)
+    fireEvent.click(crawlerButton('GPTBot', true))
+    expect(holdsReloadBack()).toBe(false)
   })
 
   it('leaves errors unknown when no status codes are reported', async () => {

@@ -35,7 +35,7 @@ export const AuthSplit = ({ children, canReload }: { children: ReactNode; canRel
     // halves read it, so the wall's cards and vignette come along. An icon's stroke is no token, so
     // PugIcons resets that, in the language menu too, which is drawn outside this element.
     <PugIcons>
-      <div className="auth-surface min-h-screen bg-background lg:flex">
+      <div data-lost-on-reload={!canReload || undefined} className="auth-surface min-h-screen bg-background lg:flex">
         {/* Left: content directly on the canvas. No card and no colour change at the midpoint:
             the wall vignettes into this same background, so the halves share one surface.
             min-w-0 lets this flex item shrink below the GIS button's width instead of overflowing. */}

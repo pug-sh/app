@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardTileViewMode,
@@ -31,8 +32,10 @@ import {
   TopKQuery_Dimension,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ROLLING_DAYS } from '@/test/retention-answers'
+import { holdsReloadBack } from '@/test/lost-on-reload'
+import { RETURN_ON_SPEND, ROLLING_DAYS } from '@/test/retention-answers'
 import { refusedBecause } from '@/test/rpc-errors'
+import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
@@ -326,6 +329,19 @@ it('keeps the saved granularity for a range that fits it, and goes back to it wi
   await choose('time', 'Last 30 days')
   await choose('time', 'Default range')
   expect(drawnAt()).toBe(Granularity.HOUR)
+})
+
+// The address has the link and nothing else.
+it('keeps the tab from reloading by itself while it is on dates or a granularity of its reader', async () => {
+  serveSaved(TimeRangePreset.LAST_7_DAYS, 7, Granularity.DAY)
+  await act(async () => mount())
+  expect(holdsReloadBack()).toBe(false)
+  await choose('time', 'Last 30 days')
+  expect(holdsReloadBack()).toBe(true)
+  await choose('time', 'Default range')
+  expect(holdsReloadBack()).toBe(false)
+  await choose('granularity', 'Hour')
+  expect(holdsReloadBack()).toBe(true)
 })
 
 const granularityChip = () => screen.getByText('granularity').closest('button')?.textContent
@@ -689,6 +705,26 @@ it('draws the table of a retention that adds up, with nothing to press but its g
   expect(tileOf.getByText('Amounts in EUR and USD are added up without converting them.')).toBeTruthy()
   expect(tileOf.getByText(/^3 events aren't counted/)).toBeTruthy()
   expect(tileOf.queryByRole('button', { name: /^Only/ })).toBeNull()
+})
+
+it('says that a sum can read too low, but not where to put that right, which nobody can here', async () => {
+  const { spec, answer: value } = RETURN_ON_SPEND
+  const filters = [{ property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }]
+  const rendered = create(RenderedTileSchema, {
+    tile: {
+      id: 'return',
+      displayName: 'Return',
+      content: { case: 'insight', value: { spec: { ...spec, filterGroups: [{ filters }] } } },
+    },
+    outcome: { case: 'result', value: { result: { case: 'retention', value } } },
+  })
+  const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  if (answered.dashboard) answered.dashboard.tiles = [rendered]
+  query.mockResolvedValue(answered)
+  mount()
+
+  expect(await screen.findByText(sentence(/can read too low\.$/))).toBeTruthy()
+  expect(screen.queryByText(/^Filter that event in its own row/)).toBeNull()
 })
 
 describe('a tile of 24-hour days', () => {

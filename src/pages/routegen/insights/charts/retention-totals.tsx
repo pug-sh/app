@@ -383,6 +383,7 @@ export const RetentionTotals = ({
   timeZone,
   compact = false,
   spendHas,
+  readOnly,
   onCurrency,
   onFilterSpend,
 }: {
@@ -393,6 +394,7 @@ export const RetentionTotals = ({
   // In a tile, where the lines that are always true stay out.
   compact?: boolean
   spendHas?: readonly string[]
+  readOnly?: boolean
   // Offers to look at one currency alone, where the second event can be filtered.
   onCurrency?: (code: string) => void
   onFilterSpend?: () => void
@@ -630,6 +632,7 @@ export const RetentionTotals = ({
           result={result}
           spec={spec}
           spendHas={spendHas}
+          readOnly={readOnly}
           onCurrency={onCurrency}
           onFilterSpend={onFilterSpend}
         />

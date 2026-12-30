@@ -20,9 +20,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tsToDate } from '@/lib/timestamp'
-import { errorFromBody } from '@/test/rpc-errors'
 import { sessionAnswer } from '@/test/session-answers'
-import refusal from '../overview/__fixtures__/session-stats-unknown-type.json'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
 
@@ -47,7 +45,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 
 const { DashboardInsightContent } = await import('./insight-tile-content')
 
-const { TRENDS, SESSION_STATS } = InsightType
+const { TRENDS } = InsightType
 const { SESSIONS, AVG_DURATION, BOUNCE_RATE, ENTRY } = SessionMetric
 const { KPI, LINE, TABLE } = DashboardTileViewMode
 
@@ -117,17 +115,17 @@ describe('a tile of sessions', () => {
     expect(await screen.findByText('13.0%')).toBeTruthy()
     expect(screen.queryByText('20.0%')).toBeNull()
     expect(screen.queryByText('avg')).toBeNull()
-    expect(specs().map(({ insightType }) => insightType)).toEqual([SESSION_STATS])
+    expect(specs()).toMatchObject([{ insightType: TRENDS, session: { metric: BOUNCE_RATE } }])
   })
 
   // Several rates make no number, nor do several durations.
   it.each([
-    ['a rate', BOUNCE_RATE, SESSION_STATS, '13.0%'],
-    ['a count', SESSIONS, TRENDS, '60'],
-  ])('has %s of them all as its number, whatever it is split by', async (_, metric, insightType, number) => {
+    ['a rate', BOUNCE_RATE, '13.0%'],
+    ['a count', SESSIONS, '60'],
+  ])('has %s of them all as its number, whatever it is split by', async (_, metric, number) => {
     show(ofSessions(metric, ['$os']), KPI)
     expect(await screen.findByText(number)).toBeTruthy()
-    expect(specs()).toMatchObject([{ insightType, breakdowns: [], breakdownLimit: 0 }])
+    expect(specs()).toMatchObject([{ insightType: TRENDS, breakdowns: [], breakdownLimit: 0 }])
   })
 
   // The server refuses to count entries without a split.
@@ -148,7 +146,7 @@ describe('a tile of sessions', () => {
     const { container } = show(ofSessions(BOUNCE_RATE), KPI, { compare: ComparePeriod.PRIOR })
     const change = await screen.findByText('50.0%')
     expect(change.className).toContain('text-positive')
-    expect(specs().map(({ insightType }) => insightType)).toEqual([SESSION_STATS, SESSION_STATS])
+    expect(specs().map(({ insightType }) => insightType)).toEqual([TRENDS, TRENDS])
     expect(container.querySelector('[aria-hidden].text-positive')).toBeTruthy()
   })
 
@@ -170,31 +168,10 @@ describe('a tile of sessions', () => {
     ['a number', KPI],
     ['a line', LINE],
   ])('says as %s that it averages the days where the server is too old to know', async (_, viewMode) => {
-    query.mockImplementation(async (request: QueryRequest) => {
-      if (request.spec?.insightType === SESSION_STATS) throw errorFromBody(refusal)
-      return answer(request)
-    })
+    query.mockImplementation(async (request: QueryRequest) => sessionAnswer(request, NOW))
     show(ofSessions(BOUNCE_RATE), viewMode)
     expect(await screen.findByText('20.0%')).toBeTruthy()
     expect(screen.getByText('avg')).toBeTruthy()
     if (viewMode === LINE) expect(beside('20.0%')).toBe('avg')
   })
-})
-
-// It has its numbers in the tiles above it.
-it("leaves the Overview's chart with the question of a trend", async () => {
-  render(
-    <Provider store={createStore()}>
-      <DashboardInsightContent
-        viewMode={LINE}
-        query={create(QueryRequestSchema, { spec: ofSessions(BOUNCE_RATE) })}
-        defaultTimeRange={undefined}
-        timeRangeOverride={RANGE}
-        granularityOverride={Granularity.DAY}
-        queryKeyPrefix="traffic"
-        hideSummary
-      />
-    </Provider>,
-  )
-  await waitFor(() => expect(specs().map(({ insightType }) => insightType)).toEqual([TRENDS]))
 })

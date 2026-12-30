@@ -17,9 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
-import { errorFromBody } from '@/test/rpc-errors'
 import { sessionAnswer } from '@/test/session-answers'
-import refusal from '../overview/__fixtures__/session-stats-unknown-type.json'
 import { insightTypes } from './constants'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
@@ -159,17 +157,14 @@ describe('a chart of sessions', () => {
     expect(await screen.findByText('13.0%')).toBeTruthy()
     expect([beside('lowest'), beside('highest')]).toEqual(['0.0%', '50.0%'])
     expect(requests()).toHaveLength(1)
-    expect(lastSpec()).toMatchObject({ insightType: SESSION_STATS, session: { metrics: [BOUNCE_RATE] } })
+    expect(lastSpec()).toMatchObject({ insightType: TRENDS, session: { metric: BOUNCE_RATE } })
     // The days' average.
     expect(screen.queryByText('20.0%')).toBeNull()
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy()
   })
 
   it('says that it averages the days where the server is too old to know', async () => {
-    rpc.query.mockImplementation(async (request: QueryRequest) => {
-      if (request.spec?.insightType === SESSION_STATS) throw errorFromBody(refusal)
-      return answer(request)
-    })
+    rpc.query.mockImplementation(async (request: QueryRequest) => sessionAnswer(request, NOW))
     await open(BOUNCE_RATE)
     expect(await screen.findByText('20.0%')).toBeTruthy()
     expect(beside('20.0%')).toBe('avg')

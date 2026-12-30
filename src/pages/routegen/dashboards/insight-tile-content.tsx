@@ -1,6 +1,6 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue } from 'jotai'
 import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
@@ -33,7 +33,6 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
 import { totalsMissing } from '../insights/retention-totals'
-import { askWithTotalAtom } from '../insights/session-total'
 import { ofAllSessions } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
@@ -173,7 +172,6 @@ export const DashboardInsightContent = ({
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
-  const askWithTotal = useSetAtom(askWithTotalAtom)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const zoomPage = use(PageZoomContext)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
@@ -251,9 +249,7 @@ export const DashboardInsightContent = ({
     const ask = async (maxAgeMs?: number) => {
       const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
       const askedAt = new Date()
-      const send = (asked: QueryRequest) => queryInsights(insightsRPC, asked, headers, signal)
-      // The Overview's chart has its numbers in the tiles above it.
-      const resp = await (tile ? askWithTotal(sent, send) : send(sent))
+      const resp = await queryInsights(insightsRPC, sent, headers, signal)
       const age = answerAge(resp.computedAt, request.granularity, live, timeZone)
       // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
       // ready and knows it by its length, so a shorter one would miss it.

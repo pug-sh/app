@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { type Timestamp, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
@@ -8,24 +8,31 @@ import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/co
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { ActivityEventSchema, GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
+import {
+  ActivityEventSchema,
+  GetActivityFeedResponseSchema,
+  GetEventExplorerResponseSchema,
+} from '@/api/genproto/shared/activity/v1/activity_pb'
 import { Granularity, InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfileListSort, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { jwtAtom, refreshTokenAtom } from '@/auth/jwt.atoms'
 import AppSidebar from '@/components/layout/sidebar'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { activeOrgAtom, commitProjectsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
+import { readTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { fmtChipRange, fmtDate } from '@/lib/date-presets'
 import { chartEntry } from '@/lib/page-entry'
 import { browserTimezone } from '@/lib/timezone'
 import { jwtFor } from '@/test/jwt'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { timed } from '@/test/step-timing'
 import Router from './router'
 
-const { query, getFilterSchema, getEventExplorer, list } = vi.hoisted(() => ({
+const { query, getFilterSchema, getEventExplorer, getActivityFeed, list } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   getEventExplorer: vi.fn(),
+  getActivityFeed: vi.fn(),
   list: vi.fn(),
 }))
 
@@ -35,7 +42,7 @@ vi.mock('@/api/rpc', async importOriginal => {
   return {
     ...(await importOriginal<typeof import('@/api/rpc')>()),
     insightsRPCAtom: atom({ query, getFilterSchema }),
-    activityRPCAtom: atom({ getEventExplorer }),
+    activityRPCAtom: atom({ getEventExplorer, getActivityFeed }),
     profilesRPCAtom: atom({ list }),
     // What the sidebar, the notes and an opened event ask for, which nothing here waits for.
     orgsRPCAtom: atom({ list: open }),
@@ -63,6 +70,14 @@ const IN_INDIA = [
 const FROM_INDIA = param('pf', IN_INDIA)
 const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
 const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
+const STEPS = [
+  { eventKind: 'page_view', total: 5 },
+  { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
+]
+const FUNNEL = `it=${InsightType.FUNNEL}&${param(
+  'ef',
+  STEPS.map(({ eventKind: kind }) => ({ kind, filters: [] })),
+)}`
 
 // A page that isn't kept, with a link like a tile's.
 vi.mock('./routegen/members/index.page', async () => {
@@ -85,6 +100,7 @@ vi.mock('./routegen/profiles/[profileId]/index.page', () => ({ default: () => <p
 await Promise.all([
   import('./routegen/insights/index.page'),
   import('./routegen/events/index.page'),
+  import('./routegen/profiles/[profileId]/events/index.page'),
   import('./routegen/profiles/index.page'),
 ])
 
@@ -102,8 +118,7 @@ const signIn = (store: ReturnType<typeof createStore>, customerId: string) => {
   store.set(commitProjectsAtom, { orgId: org.id, projects })
 }
 
-const open = async (address: string) => {
-  window.history.pushState(null, '', address)
+const load = async () => {
   const store = createStore()
   signIn(store, 'ana')
   await act(async () =>
@@ -120,6 +135,15 @@ const open = async (address: string) => {
     ),
   )
   return store
+}
+const open = (address: string) => {
+  window.history.pushState(null, '', address)
+  return load()
+}
+// The address stays, with what its entry in the history keeps, and nothing else.
+const reload = () => {
+  cleanup()
+  return load()
 }
 
 const click = (element: HTMLElement) => act(async () => void fireEvent.click(element))
@@ -149,6 +173,14 @@ const pick = async (label: string, option: string) => {
   await click(chip(label))
   await click(await screen.findByText(option))
 }
+// How long the steps of a funnel take, as box plots.
+const pickBoxPlot = async () => {
+  const value = { series: [{ steps: STEPS }] }
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value } }))
+  await pick('view', 'Time to convert')
+  await waitFor(() => chip('plot'))
+  await pick('plot', 'Box plot')
+}
 const column = (name: string) => page().getByRole('columnheader', { name })
 const sortBy = (name: string) => click(within(column(name)).getByRole('button'))
 const userChip = (user: string) => page().queryByText(user)
@@ -172,6 +204,7 @@ beforeEach(() => {
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
   const events = [create(ActivityEventSchema, { eventId: 'e1', kind: 'page_view' })]
   getEventExplorer.mockReset().mockResolvedValue(create(GetEventExplorerResponseSchema, { events }))
+  getActivityFeed.mockReset().mockResolvedValue(create(GetActivityFeedResponseSchema, { events }))
   list.mockReset().mockImplementation(async function* () {
     yield { profiles: [create(ProfileSchema, { id: 'someone', eventSummary: { count: 1n } })], nextPageToken: '' }
   })
@@ -237,16 +270,8 @@ describe('an entry of the sidebar opens a page as it was left', () => {
   })
 
   it('Insights, with how long the steps of a funnel take', async () => {
-    const steps = [
-      { eventKind: 'page_view', total: 5 },
-      { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
-    ]
-    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value: { series: [{ steps }] } } }))
-    const events = steps.map(({ eventKind: kind }) => ({ kind, filters: [] }))
-    await open(`/p/p1/insights?it=${InsightType.FUNNEL}&${param('ef', events)}`)
-    await pick('view', 'Time to convert')
-    await waitFor(() => chip('plot'))
-    await pick('plot', 'Box plot')
+    await open(`/p/p1/insights?${FUNNEL}`)
+    await pickBoxPlot()
     await goAway()
     await go('Insights')
     expect(says('view')).toBe('Time to convert')
@@ -297,6 +322,70 @@ describe('an entry of the sidebar opens a page as it was left', () => {
 
     expect(says('time')).toBe('Last 7 days')
     expect(await asked(list)).toMatchObject({ eventCondition: { event: { kind: 'page_view' } } })
+  })
+})
+
+// A tab reloads by itself for a newer version, which would lose what its address leaves out.
+describe('what a page has picked keeps the tab from reloading', () => {
+  const insights = `/p/p1/insights?${PAGE_VIEWS}`
+  const funnel = `/p/p1/insights?${FUNNEL}`
+  const split = `${insights}&${param('bd', ['$country', '$city'])}`
+  const person = '/p/p1/profiles/someone/events'
+  const pickBoxPlotAndGoBack = async () => {
+    await pickBoxPlot()
+    await pick('view', 'Conversion')
+  }
+
+  it.each([
+    ['the view of a chart', insights, () => pick('view', 'Bar (stacked)')],
+    ['the analysis of a chart', insights, () => pick('analysis', 'Running total')],
+    ['the timeline of notes', insights, () => pick('notes', 'Timeline')],
+    ['how long the steps of a funnel take', funnel, () => pick('view', 'Time to convert')],
+    ["the box plot of a funnel's times, also once the conversion shows again", funnel, pickBoxPlotAndGoBack],
+    ['a sunburst that a funnel is shown in place of', `${split}&nb=1`, () => pick('insight', 'Funnel')],
+    ['the user of Events', '/p/p1/events', () => pickUser('u-1')],
+    ['the dates of Events', '/p/p1/events', () => pick('time', 'Last 7 days')],
+    ['all time on Events', '/p/p1/events', () => pick('time', 'All time')],
+    ["the dates of a person's events", person, () => pick('time', 'Last 7 days')],
+  ])('where the address leaves it out: %s', async (_, address, change) => {
+    await open(address)
+    expect(holdsReloadBack()).toBe(false)
+    await change()
+    expect(holdsReloadBack()).toBe(true)
+  })
+
+  it.each([
+    ['the dates of a chart', insights, () => pick('time', 'Last 14 days')],
+    ['a chart by weekday and hour', insights, () => pick('view', 'Weekday and hour')],
+    ['a sunburst', split, () => pick('view', 'Sunburst')],
+    [
+      'the dates of a link',
+      `/p/p1/events?tf=${Date.UTC(2026, 10, 3)}&tt=${Date.UTC(2026, 10, 5)}`,
+      () => sortBy('Event'),
+    ],
+    ['the dates of Profiles', `/p/p1/profiles?${OF_PAGE_VIEWS}`, () => pick('time', 'Last 7 days')],
+  ])('and not where it is there: %s', async (_, address, change) => {
+    await open(address)
+    await change()
+    expect(holdsReloadBack()).toBe(false)
+  })
+})
+
+describe('the dates of a page that is loaded again', () => {
+  it.each([
+    ['Insights', `/p/p1/insights?${PAGE_VIEWS}`],
+    ['Profiles', `/p/p1/profiles?${OF_PAGE_VIEWS}`],
+  ])('move on with the clock when they have a name, and so does the address: %s', async (_, address) => {
+    today(2026, 11, 3)
+    await open(address)
+    await pick('time', 'Last 14 days')
+
+    today(2026, 11, 6)
+    await reload()
+    expect(says('time')).toBe('Last 14 days')
+    // As whoever is sent the address reads it.
+    const { timeRange } = readTimeGranularityQueryParams(window.location.search)
+    expect(timeRange).toEqual({ from: new Date(2026, 10, 22), to: new Date() })
   })
 })
 

@@ -6,6 +6,7 @@ import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { jwtFor } from '@/test/jwt'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 
 const { orgsList, batchGet } = vi.hoisted(() => ({ orgsList: vi.fn(), batchGet: vi.fn() }))
 
@@ -144,9 +145,10 @@ describe('the language menu', () => {
     await open('/')
     await screen.findByText('Sign in to Pug', {}, { timeout: 5000 })
     expect(menu()).toBeTruthy()
+    expect(holdsReloadBack()).toBe(false)
   })
 
-  // Choosing a language reloads the page, and what either address holds works once.
+  // Choosing a language reloads the page, and what either address holds works once. So no reload comes by itself either.
   it.each([
     ['/magic-link', 'Invalid link'],
     ['/oauth/callback', 'Sign-in failed'],
@@ -154,6 +156,7 @@ describe('the language menu', () => {
     await open(path)
     await screen.findByText(title, {}, { timeout: 5000 })
     expect(menu()).toBeNull()
+    expect(holdsReloadBack()).toBe(true)
   })
 })
 
