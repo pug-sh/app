@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
@@ -88,6 +88,36 @@ it('passes under the filter bar as the page scrolls, and only the box of a step 
   expect(steps.map(step => !!step.closest('.isolate'))).toEqual([true, true, true])
   fireEvent.mouseEnter(steps[1])
   expect(screen.getByText('Completed').closest('.isolate')).toBeNull()
+})
+
+describe('a name too long for its step', () => {
+  const part = (label: string) => ({
+    label,
+    color: '#888888',
+    steps: [
+      { name: 'checkout_started', count: 9 },
+      { name: 'checkout_completed', count: 4 },
+    ],
+  })
+  // The vendored chart has no prop for the look of its names, so ours finds them by classes that an update can change.
+  const named = (rule: string, { compact, parts = ['All'] }: { compact?: boolean; parts?: string[] } = {}) => {
+    giveSize()
+    const { container } = render(<FunnelChart series={parts.map(part)} compact={compact} />)
+    const chart = container.querySelector('.isolate')
+    const [, target = 'none'] = chart?.className.match(new RegExp(`\\[&_(\\S+)]:${rule}(?!\\S)`)) ?? []
+    return [...(chart?.querySelectorAll(target) ?? [])].map(name => name.textContent)
+  }
+
+  it('has two lines on the page, and breaks between its parts', () => {
+    expect(named('line-clamp-2')).toEqual(['checkout_\u200bstarted', 'checkout_\u200bcompleted'])
+  })
+
+  it('is cut to one line in a tile and beside other funnels', () => {
+    const names = ['checkout_started', 'checkout_completed']
+    expect(named('truncate', { compact: true })).toEqual(names)
+    cleanup()
+    expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+  })
 })
 
 it('prints the shares of a step to a tenth', () => {

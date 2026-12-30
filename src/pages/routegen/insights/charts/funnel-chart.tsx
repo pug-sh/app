@@ -17,6 +17,7 @@ import { likelyText } from '../likely-range'
 import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 import { formatValue } from '../value-format'
+import { WORD_BREAKS } from './name-lines'
 
 export interface FunnelSeriesData {
   label: string
@@ -66,10 +67,10 @@ const WithoutLine = ({ property, step }: { property: string; step: OncePer['step
   )
 }
 
-const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
+const FunnelTiming = ({ steps, className }: { steps: FunnelSeriesData['steps']; className?: string }) => {
   const labels = uniqueStepLabels(steps)
   return (
-    <div className="mt-3 shrink-0 overflow-x-auto">
+    <div className={cn('mt-3 shrink-0 overflow-x-auto', className)}>
       <table className="w-full text-left text-xs">
         <caption className="pb-2 text-left font-medium">
           <Trans>Time from previous step</Trans>
@@ -125,6 +126,14 @@ const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
   )
 }
 
+// The vendored funnel lets a long name of a step run into the next one, and has no prop for it.
+const NAMES =
+  '[&_div:has(>.text-muted-foreground)]:w-full [&_.text-muted-foreground]:w-full [&_.text-muted-foreground]:px-0.5 [&_.text-muted-foreground]:text-center'
+const NAME_LINES = {
+  1: '[&_.text-muted-foreground]:truncate',
+  2: '[&_.text-muted-foreground]:line-clamp-2 [&_.text-muted-foreground]:whitespace-normal [&_.text-muted-foreground]:wrap-anywhere',
+}
+
 // Wraps the vendored funnel (src/components/charts); never edit that directory.
 // It renders values, percentage and step name inline; the drop-off tooltip and
 // the step palette are ours to inject through props.
@@ -133,6 +142,7 @@ const SingleFunnel = ({
   color,
   colorByStep,
   compact = false,
+  nameLines,
   showsTiming,
   oncePer,
 }: {
@@ -140,6 +150,8 @@ const SingleFunnel = ({
   color: string
   colorByStep: boolean
   compact?: boolean
+  // How many lines there is room for below the funnel. The box of a step has its whole name.
+  nameLines: keyof typeof NAME_LINES
   showsTiming: boolean
   oncePer?: OncePer
 }) => {
@@ -150,11 +162,12 @@ const SingleFunnel = ({
   const stages = useMemo(() => {
     const labels = uniqueStepLabels(steps)
     return steps.map((step, i) => ({
-      label: labels[i] ?? step.name,
+      // Two lines break between the parts of a name, as those of the times do.
+      label: nameLines === 1 ? labels[i] : labels[i].split(WORD_BREAKS).join('\u200b'),
       value: step.count,
       color: colorByStep ? getSeriesColor(step.name, i).line : color,
     }))
-  }, [steps, color, colorByStep, themeRevision])
+  }, [steps, color, colorByStep, nameLines, themeRevision])
 
   const detail = useMemo(() => {
     const step = hovered === null ? undefined : steps[hovered]
@@ -186,7 +199,7 @@ const SingleFunnel = ({
       <div translate="no" className="contents">
         <VendoredFunnel
           // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
-          className={cn('isolate [&_.font-semibold]:font-medium', compact && 'h-full')}
+          className={cn('isolate [&_.font-semibold]:font-medium', NAMES, NAME_LINES[nameLines], compact && 'h-full')}
           color={color}
           data={stages}
           formatPercentage={pct => formatPercent(pct)}
@@ -269,11 +282,13 @@ export const FunnelChart = ({
           colorByStep={useStepColors}
           color={first.color}
           compact={compact}
+          nameLines={compact ? 1 : 2}
           steps={first.steps}
           showsTiming={showsTiming}
           oncePer={oncePer}
         />
-        {showsTiming && <FunnelTiming steps={first.steps} />}
+        {/* On a phone the second line of a name reaches below the funnel. */}
+        {showsTiming && <FunnelTiming steps={first.steps} className={compact ? undefined : 'mt-6'} />}
       </div>
     )
   }
@@ -293,6 +308,7 @@ export const FunnelChart = ({
           <SingleFunnel
             colorByStep={useStepColors}
             color={s.color}
+            nameLines={1}
             steps={s.steps}
             showsTiming={false}
             oncePer={oncePer}
