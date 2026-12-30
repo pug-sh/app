@@ -98,6 +98,34 @@ describe('the property that stands for a breakdown in the event a sum is divided
     expect(taken(own)).toEqual(['campaign'])
   })
 
+  // A project can send what it spends as any event.
+  it.each<[string, string[], Record<string, string>]>([
+    [
+      'its plain names',
+      ['cost', 'campaign', 'source'],
+      { $utmCampaign: 'campaign', $utmSource: 'source', campaign: 'campaign' },
+    ],
+    [
+      'the names in a link',
+      ['cost', 'utm_campaign', 'utm_source'],
+      { $utmCampaign: 'utm_campaign', $utmSource: 'utm_source', campaign: 'utm_campaign' },
+    ],
+    ['the same names first', ['$utmCampaign', 'campaign'], { $utmCampaign: '$utmCampaign', campaign: 'campaign' }],
+    ["a plain source beside an ad network's campaigns", ['cost', 'campaign_name', 'source'], { $utmSource: 'source' }],
+    // Then it can be the button somebody pressed.
+    ['no plain source by itself', ['amount', 'source'], {}],
+    ['no other property', ['cost', '$country', '$pathname', 'method'], {}],
+  ])("takes filters on a campaign's tags in any other event by %s", (_, has, expected) => {
+    const taken = (names: string[], has?: string[]) =>
+      names.flatMap(name => {
+        const filter = createFilter(name, PropertySource.UNSPECIFIED, FilterOperator.EQUALS, 'x')
+        return spendFilters(dividedBy('marketing_cost'), [filter], has).map(({ property }) => [name, property])
+      })
+    const people = ['$utmCampaign', '$utmSource', 'campaign', 'source', '$country', '$pathname', 'method']
+    expect(Object.fromEntries(taken(people, has))).toEqual(expected)
+    expect(taken(people)).toEqual([])
+  })
+
   // Or a campaign's purchases are divided by none of its checkouts.
   it('has the same name in any other event', () => {
     const breakdowns = ['$country', '$utmCampaign', '$utmSource']

@@ -26,28 +26,33 @@ export type RetentionOptions = RetentionDays & {
   readonly onOrAfter: boolean
 }
 
-// What pug's own ad_spend calls the properties of people. For any other event only a breakdown assumes the same names.
-const AD_SPEND_PROPERTIES: Readonly<Record<string, string>> = {
-  $utmSource: 'source',
-  $utmMedium: 'medium',
-  $utmCampaign: 'campaign',
-  $utmTerm: 'term',
-  $utmContent: 'content',
-  // What a project can call it itself. A plain `source` isn't here, since it can be the button somebody pressed.
-  campaign: 'campaign',
-}
+// An ad's tags, as pug's own ad_spend calls them.
+const AD_TAGS = ['source', 'medium', 'campaign', 'term', 'content']
 // Its numbers, which no filter on people is about.
 const AD_SPEND_NUMBERS = ['amount', 'impressions', 'clicks']
 
-// What the spend is known to call the properties of people, those somebody chose first.
-const spendNames = ({ spend, spendProperties }: RetentionOptions) => [
-  spendProperties,
-  spend.kind === 'ad_spend' ? AD_SPEND_PROPERTIES : {},
-]
+// The tag that a property holds: `campaign` for `$utmCampaign`, `utm_campaign` and a plain `campaign`. A plain `source`
+// holds none by itself, since it can be the button somebody pressed.
+const adTag = (property: string) => {
+  const tag = /^\$?utm_?(\w+)$/i.exec(property)?.[1].toLowerCase()
+  return AD_TAGS.find(name => name === tag) ?? (property === 'campaign' ? property : undefined)
+}
 
-// hasOwn, since a customer can name a property `constructor`.
-const nameInSpend = (options: RetentionOptions, property: string) =>
-  spendNames(options).find(names => Object.hasOwn(names, property))?.[property]
+// Whether an event tells campaigns apart, in whatever words, and so is about ads.
+const namesCampaigns = (has: readonly string[] = []) => has.some(name => /campaign/i.test(name))
+
+// What the spend calls a property of people: the name somebody chose, or its own for the same tag of an ad. A project can
+// send what it spends as any event, so that goes by what its events are known to have, and only ad_spend has usual names.
+const nameInSpend = ({ spend, spendProperties }: RetentionOptions, property: string, has: readonly string[] = []) => {
+  const tag = adTag(property)
+  // hasOwn, since a customer can name a property `constructor`.
+  const chosen = Object.hasOwn(spendProperties, property) ? spendProperties[property] : undefined
+  const usual = spend.kind === 'ad_spend' ? tag : undefined
+  const holdsTag = (name: string) => (name === tag ? namesCampaigns(has) : adTag(name) === tag)
+  const same = tag ? has.filter(holdsTag) : []
+  const names = [chosen, usual, same.find(name => name === property), ...same]
+  return names.find(name => name && has.includes(name)) ?? chosen ?? usual
+}
 
 /** The property of the spend that has the values of a breakdown. */
 export const spendProperty = (options: RetentionOptions, breakdown: string) =>
@@ -56,8 +61,8 @@ export const spendProperty = (options: RetentionOptions, breakdown: string) =>
 const isSet = ({ operator }: ActiveFilter) => operator === FilterOperator.IS_SET
 
 // What the spend calls the property of a filter on people. It is no person, so it has no traits.
-const filterName = (options: RetentionOptions, { property, source }: ActiveFilter) =>
-  source === PropertySource.PROFILE ? undefined : nameInSpend(options, property)
+const filterName = (options: RetentionOptions, { property, source }: ActiveFilter, has?: readonly string[]) =>
+  source === PropertySource.PROFILE ? undefined : nameInSpend(options, property, has)
 
 /**
  * Filters on people by the spend's own names for them, without those it can't take. `has` is what its events are known
@@ -69,7 +74,7 @@ export const spendFilters = (
   has?: readonly string[],
 ): ActiveFilter[] =>
   filters.flatMap(filter => {
-    const property = filterName(options, filter)
+    const property = filterName(options, filter, has)
     // Spend that names no campaign can also have brought people who came by any, so `is set` stays off it.
     if (!property || isSet(filter) || has?.includes(property) === false) return []
     return [{ ...filter, property, source: propertySource(property) }]
@@ -123,19 +128,23 @@ export const boardSpendFilters = (spec: InsightQuerySpec, filters: readonly Acti
 export const missingInSpend = (spec: InsightQuerySpec, has?: readonly string[]) => {
   const options = parseSpecRetention(spec)
   const { filters: inSpend, aggregationProperty } = options.spend
-  const names = spendNames(options).flatMap(names => Object.values(names))
-  const known = [CURRENCY, aggregationProperty, ...AD_SPEND_NUMBERS, ...names]
+  const tags = AD_TAGS.map(tag => nameInSpend(options, `utm_${tag}`, has))
+  const known = [CURRENCY, aggregationProperty, ...AD_SPEND_NUMBERS, ...Object.values(options.spendProperties), ...tags]
   // The spend's filter on another property, such as `market`, can be somebody's own match for one on `$country`.
   const hasOther = inSpend.some(own => !isSet(own) && !known.includes(own.property))
   const { people, ofChart } = peopleFilters(spec)
   const asked = people.map(filter => spendFilters(options, [filter], has).at(0) ?? filter)
+  // Spend can tell campaigns apart by names of its own, such as an ad network's, that no filter can be copied to.
+  const isAboutAds = namesCampaigns(has)
   const missing = people.filter((filter, i) => {
+    const isOfChart = i < ofChart
+    const tag = isAboutAds && filter.source !== PropertySource.PROFILE ? adTag(filter.property) : undefined
     // All of the spend can be for people who came by any campaign.
-    if (isSet(filter) && filterName(options, filter)) return false
+    if (isSet(filter) && (!isOfChart || tag || filterName(options, filter, has))) return false
     if (isInSpend(asked[i], inSpend, asked)) return false
     const canTake = asked[i] !== filter
     // On the first event, one it can't take can be what makes the two match: people who came to the page of an ad, say.
-    return canTake || (i < ofChart && !hasOther)
+    return canTake || (!hasOther && (isOfChart || tag === 'campaign'))
   })
   const filters = spendFilters(options, missing, has)
   return {

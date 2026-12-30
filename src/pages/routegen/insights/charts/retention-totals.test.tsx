@@ -1250,11 +1250,11 @@ describe('a sum divided by another event', () => {
     const isSet = (property: string): Filter => ({ property, operator: IS_SET })
     type Filters = Partial<Record<'chart' | 'people' | 'spend', Filter[]>>
 
-    const drawFiltered = ({ chart = [], people = [], spend = [] }: Filters, shown: Shown = {}) =>
+    const drawFiltered = ({ chart = [], people = [], spend = [] }: Filters, shown: Shown = {}, kind = 'ad_spend') =>
       drawExample(RETURN_ON_SPEND, {}, shown, {
         filterGroups: [{ operator: LogicalOperator.AND, filters: chart }],
         events: [{ event: { ...first.event, filters: people } }, second],
-        retentionSpend: { ...retentionSpend, event: { ...retentionSpend.event, filters: spend } },
+        retentionSpend: { ...retentionSpend, event: { kind, filters: spend } },
       })
     const warning = () => screen.queryByText(sentence(/can read too low\.$/))?.textContent
     const low = (names: string) =>
@@ -1387,6 +1387,33 @@ describe('a sum divided by another event', () => {
       expect(warning()).toBe(low(names))
       expect(screen.queryByRole('button', { name: SAME })).toBeNull()
       expect(screen.getByText(OWN_ROW)).toBeTruthy()
+    })
+
+    // A project can send what it spends as any event.
+    it.each<[string, Filters, string[], string | undefined, boolean?]>([
+      ['has the same tag', { people: [spring] }, ['cost', 'utm_campaign'], '$utmCampaign', true],
+      ['has it by a plain name', { chart: [google] }, ['cost', 'campaign', 'source'], '$utmSource', true],
+      ["names campaigns the ad network's way", { people: [spring] }, ['cost', 'campaign_name'], '$utmCampaign'],
+      [
+        'is filtered by that name',
+        { people: [spring], spend: [is('campaign_name', 'Spring')] },
+        ['cost', 'campaign_name'],
+        undefined,
+      ],
+      ['is filtered by the same tag', { people: [spring], spend: [is('campaign', 'spring')] }, ['campaign'], undefined],
+      // Each of these can be what makes the two match: all of it can be for one source, or for ads.
+      ['names no source', { people: [google] }, ['cost', 'campaign_name'], undefined],
+      ['names no campaign', { people: [spring] }, ['cost'], undefined],
+      ['is for people who came by any campaign', { people: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any campaign', { chart: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any source', { chart: [isSet('$utmSource')] }, ['campaign_name'], undefined],
+      // Nothing says that what it adds up is spent on ads.
+      ['says nothing of ads', { chart: [isSet('$utmCampaign')] }, ['cost'], '$utmCampaign'],
+    ])('goes by what any other event has, which %s', (_, filters, spendHas, names, offers = false) => {
+      drawFiltered(filters, { onFilterSpend: vi.fn(), spendHas }, 'marketing_cost')
+      expect(warning()).toBe(names && low(names))
+      expect(!!screen.queryByRole('button', { name: SAME })).toBe(offers)
+      expect(!!screen.queryByText(OWN_ROW)).toBe(!!names && !offers)
     })
   })
 
