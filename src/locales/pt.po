@@ -332,7 +332,7 @@ msgstr "{clicks, plural, one {# clique} many {# de cliques} other {# cliques}}"
 msgid "{clock} local"
 msgstr "hora local: {clock}"
 
-#: src/pages/routegen/replays/[sessionId]/player.tsx
+#: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "{clock} of {length}"
 msgstr "{clock} de {length}"
 
@@ -382,6 +382,10 @@ msgstr "{count, plural, one {# em cada {of} visitas} many {# em cada {of} visita
 msgid "{count, plural, one {# range} other {# ranges}}"
 msgstr "{count, plural, one {# intervalo} many {# de intervalos} other {# intervalos}}"
 
+#: src/pages/routegen/replays/index.page.tsx
+msgid "{count, plural, one {# replay} other {# replays}}"
+msgstr "{count, plural, one {# gravação} many {# de gravações} other {# gravações}}"
+
 #: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, one {# bloco} many {# de blocos} other {# blocos}}"
@@ -393,6 +397,10 @@ msgstr "{count, plural, one {# visitante de {domain}} many {# de visitantes de {
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {# visitor} other {# visitors}}"
 msgstr "{count, plural, one {# visitante} many {# de visitantes} other {# visitantes}}"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "{count, plural, one {#+ replay} other {#+ replays}}"
+msgstr "{count, plural, one {#+ gravação} many {#+ de gravações} other {#+ gravações}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
@@ -544,6 +552,10 @@ msgstr "{days}d {remHours}h"
 #: src/hooks/use-relative-time.ts
 msgid "{days}d ago"
 msgstr "há {days} d"
+
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{deadClickCount, plural, one {# dead click} other {# dead clicks}}"
+msgstr "{deadClickCount, plural, one {# clique sem efeito} many {# de cliques sem efeito} other {# cliques sem efeito}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1093,6 +1105,10 @@ msgstr "{others, plural, one {Você entrou em uma nova organização e em mais #
 msgid "{outside}, plus {atSite} at the site's own domain"
 msgstr "{outside}, mais {atSite} no domínio do próprio site"
 
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# página} many {# de páginas} other {# páginas}}"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "{people, plural, one {# person did this in the last 30 days.} other {# people did this in the last 30 days.}}"
 msgstr "{people, plural, one {# pessoa fez isso nos últimos 30 dias.} many {# de pessoas fizeram isso nos últimos 30 dias.} other {# pessoas fizeram isso nos últimos 30 dias.}}"
@@ -1188,6 +1204,10 @@ msgstr "Documentação: {platformName}"
 #: src/components/event-cards/hero-views.tsx
 msgid "{priority} priority"
 msgstr "Prioridade: {priority}"
+
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{rageClickCount, plural, one {# rage click} other {# rage clicks}}"
+msgstr "{rageClickCount, plural, one {# clique de raiva} many {# de cliques de raiva} other {# cliques de raiva}}"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "{range} (%)"
@@ -3098,6 +3118,10 @@ msgstr "Tratado"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "caution fica parecido demais com positive ou negative para quem tem daltonismo"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "O tamanho de cada célula representa seu valor em relação aos demais."
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "Mude ou cancele seu plano, atualize seu cartão e baixe faturas no portal de cobrança."
@@ -3251,6 +3275,7 @@ msgid "Clear default"
 msgstr "Remover tema padrão"
 
 #: src/pages/routegen/live/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Clear filters"
 msgstr "Limpar filtros"
 
@@ -3563,6 +3588,7 @@ msgstr "Visitante sem cookies"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
+#: src/pages/routegen/replays/[sessionId]/player.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copied"
 msgstr "Copiado"
@@ -3626,6 +3652,10 @@ msgstr "Copiar a chave {key}"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Copy link"
 msgstr "Copiar link"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Copy link to this moment"
+msgstr "Copiar link para este momento"
 
 #: src/pages/routegen/dashboards/dashboard.atoms.ts
 msgid "Copy of {name}"
@@ -3789,6 +3819,10 @@ msgstr "Não foi possível carregar as contagens de erros nem as verificações 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "Não foi possível carregar o arquivo. O servidor demorou demais para responder."
+
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "Não foi possível carregar o gráfico"
 
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
@@ -4122,6 +4156,10 @@ msgstr "Painel indisponível"
 msgid "Dashboards"
 msgstr "Painéis"
 
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "Os painéis ainda não têm suporte a esta exibição"
+
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
 msgstr "a linha tracejada é de 1 mês antes"
@@ -4213,7 +4251,7 @@ msgstr "Do dia <0/> ao <1/>"
 msgid "Days 1–3, 4–7, 8–14, 15–30"
 msgstr "Dias 1–3, 4–7, 8–14, 15–30"
 
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Dead clicks"
 msgstr "Cliques sem efeito"
 
@@ -4493,13 +4531,17 @@ msgstr "Bloco “{name}” duplicado"
 msgid "Duplicating the dashboard"
 msgstr "Duplicando o painel…"
 
+#: src/pages/routegen/replays/filter-bar.tsx
+msgid "duration"
+msgstr "duração"
+
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Duration"
 msgstr "Duração"
 
@@ -5048,6 +5090,7 @@ msgstr "Não foi possível carregar os domínios"
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/replays/[sessionId]/index.page.tsx
 msgid "Failed to load events"
 msgstr "Não foi possível carregar os eventos"
 
@@ -5282,6 +5325,7 @@ msgid "File"
 msgstr "Arquivo"
 
 #: src/components/event-filters/filter-builder.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Filter"
 msgstr "Filtro"
 
@@ -5901,6 +5945,7 @@ msgid "Incident"
 msgstr "Incidente"
 
 #: src/pages/routegen/live/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Include bots"
 msgstr "Incluir bots"
 
@@ -6446,6 +6491,7 @@ msgstr "Carregar mais sessões"
 #: src/components/skeleton-rows.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/overview/traffic-ranked-list.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Loading"
 msgstr "Carregando"
 
@@ -6815,6 +6861,10 @@ msgstr "Mais eventos que o normal: {count}"
 msgid "More pageviews than usual: {count}"
 msgstr "Mais visualizações de página que o normal: {count}"
 
+#: src/pages/routegen/replays/[sessionId]/more-replays.tsx
+msgid "More replays of this visitor"
+msgstr "Mais gravações deste visitante"
+
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More screen views than usual: {count}"
 msgstr "Mais visualizações de tela que o normal: {count}"
@@ -6910,6 +6960,7 @@ msgid "Needs a count or a sum"
 msgstr "Exige uma contagem ou uma soma"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "Exige um gráfico de linhas ou de áreas"
 
@@ -7096,6 +7147,10 @@ msgstr "Mais recentes primeiro, trocar para mais antigos primeiro"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next 24 hours"
 msgstr "24 horas seguintes"
+
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "Next replay"
+msgstr "Próxima gravação"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next step"
@@ -7331,6 +7386,10 @@ msgstr "Nenhuma página ou tela registrada"
 msgid "No people recorded in this period"
 msgstr "Nenhuma pessoa registrada neste período"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "Não há valores positivos para exibir neste período"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
 msgstr "sem dados anteriores"
@@ -7370,6 +7429,14 @@ msgstr "Nenhum atributo deste perfil ainda."
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "No referrer"
 msgstr "Sem referenciador"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "No replays match these filters"
+msgstr "Nenhuma gravação corresponde a esses filtros"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "No replays of real visitors yet."
+msgstr "Nenhuma gravação de visitantes reais ainda."
 
 #: src/pages/routegen/replays/index.page.tsx
 msgid "No replays yet. A visit shows up here a few minutes after it's recorded."
@@ -8000,11 +8067,16 @@ msgstr "Usa uma propriedade que o painel já filtra"
 msgid "Overview"
 msgstr "Visão geral"
 
+#: src/pages/routegen/replays/filter-bar.tsx
+msgid "page"
+msgstr "página"
+
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Page"
 msgstr "Página"
 
@@ -8024,7 +8096,6 @@ msgstr "URL da página"
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "Pages"
 msgstr "Páginas"
 
@@ -8462,7 +8533,7 @@ msgstr "Confirme sua senha"
 msgid "Please try again."
 msgstr "Tente novamente."
 
-#: src/pages/routegen/replays/[sessionId]/player.tsx
+#: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "Position in the replay"
 msgstr "Posição na gravação"
 
@@ -8498,6 +8569,10 @@ msgstr "Recorde anterior"
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Período anterior"
+
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "Previous replay"
+msgstr "Gravação anterior"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Private"
@@ -8780,7 +8855,7 @@ msgstr "Não foi possível executar a consulta"
 msgid "quietest"
 msgstr "menor movimento"
 
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Rage clicks"
 msgstr "Cliques de raiva"
 
@@ -8883,12 +8958,17 @@ msgid "Refresh events"
 msgstr "Atualizar eventos"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "Atualizar página"
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Refresh profiles"
 msgstr "Atualizar perfis"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "Refresh replays"
+msgstr "Atualizar gravações"
 
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Refresh this tile"
@@ -8936,6 +9016,7 @@ msgid "Remove end"
 msgstr "Remover término"
 
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Remove filter"
 msgstr "Remover filtro"
 
@@ -9019,7 +9100,6 @@ msgstr "Troque o ? por uma linha. A linha que ele representava foi removida."
 
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "Replay"
 msgstr "Gravação"
 
@@ -9440,6 +9520,10 @@ msgstr "Segundos"
 msgid "Security key"
 msgstr "Chave de segurança"
 
+#: src/pages/routegen/replays/[sessionId]/more-replays.tsx
+msgid "See all"
+msgstr "Ver todas"
+
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "See all {totalProps} →"
 msgstr "Ver todos ({totalProps}) →"
@@ -9568,6 +9652,10 @@ msgstr "Passe a enviar o nome usado pelo Pug."
 #: src/lib/property-values.ts
 msgid "SEO tools"
 msgstr "SEO"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "Série"
 
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
@@ -9739,6 +9827,10 @@ msgstr "Compartilhar painel"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Participação no app"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "Proporção no gráfico"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -10262,7 +10354,6 @@ msgstr "Começou"
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgctxt "when a session began"
 msgid "Started"
 msgstr "Início"
@@ -11456,6 +11547,7 @@ msgid "To step"
 msgstr "Etapa de destino"
 
 #: src/lib/date-presets.ts
+#: src/lib/timestamp.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "Today"
 msgstr "Hoje"
@@ -11651,6 +11743,18 @@ msgstr "O tráfego marcado como automatizado ao ser recebido está oculto"
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Trained on"
 msgstr "Para treino"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "Mapa de árvore"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "Gráfico de mapa de árvore"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "Mapas de árvore exigem valores não negativos"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
@@ -11967,6 +12071,7 @@ msgstr "App atualizado"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Updated {lastUpdatedLabel}"
 msgstr "Atualizado {lastUpdatedLabel}"
 
@@ -12077,12 +12182,12 @@ msgid "Used in projects without a default"
 msgstr "Usado em projetos sem tema padrão"
 
 #: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "user"
 msgstr "usuário"
 
 #: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/index.page.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "User"
 msgstr "Usuário"
 
@@ -12111,6 +12216,7 @@ msgstr "Fluxo de usuários: {0, plural, one {# transição} many {# de transiç�
 #: src/components/event-filters/filter-builder.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "User ID"
 msgstr "ID do usuário"
 
@@ -12161,6 +12267,7 @@ msgstr "Origem UTM"
 msgid "UTM term"
 msgstr "Termo UTM"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Valor"
@@ -12694,7 +12801,7 @@ msgid "Wrong account?"
 msgstr "Conta errada?"
 
 #: src/lib/date-presets.ts
-#: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
+#: src/lib/timestamp.ts
 msgid "Yesterday"
 msgstr "Ontem"
 

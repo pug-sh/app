@@ -1,9 +1,7 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
-import { atom, useAtomValue } from 'jotai'
-import { unwrap } from 'jotai/utils'
-import { atomFamily } from 'jotai-family'
-import { Flag } from 'lucide-react'
+import { useAtomValue } from 'jotai'
+import { ChevronDown, ChevronUp, Flag } from 'lucide-react'
 import type { RecordingSummary } from '@/api/genproto/dashboard/recordings/v1/recordings_pb'
 import { LocationLabel } from '@/components/country-flag'
 import HoverSwap from '@/components/hover-swap'
@@ -17,23 +15,10 @@ import { formatDateTime } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { HeaderAvatar, IdChip, Meta, Stat, TextPlaceholder } from '../../profiles/_header'
 import { resolveIdentity } from '../../profiles/_identity'
-import { profileFamilyAtom } from '../../profiles/[profileId]/_data'
 import { pathOf } from '../path-of'
-
-// Undefined while they are looked up. A replay plays without their name, so a failed lookup is no more than that.
-const personFamilyAtom = atomFamily((distinctId: string) =>
-  unwrap(
-    atom(async get => {
-      try {
-        return await get(profileFamilyAtom(distinctId))
-      } catch (err) {
-        console.error("Looking up a replay's person failed; showing their id:", err)
-        return null
-      }
-    }),
-  ),
-)
-const nobodyAtom = atom(null)
+import { pendingAtom, personFamilyAtom } from '../visit.atoms'
+import { IconButton } from './icon-button'
+import { SKIP_KEYS } from './player-keys'
 
 // A goal that the visit reached, and where in the replay.
 export type Moment = { id: string; name: string; page: number; at: number }
@@ -46,6 +31,7 @@ export const ReplayHeader = ({
   made,
   goals,
   onGoal,
+  skips,
 }: {
   sessionId: string
   // Its entry in the list, which says whose it is. Undefined until that is known and null where it can't be, as is made.
@@ -55,11 +41,12 @@ export const ReplayHeader = ({
   made: JsonObject | null | undefined
   goals: Moment[]
   onGoal: (goal: Moment) => void
+  // Whether the list it was opened from has one before it and one after it.
+  skips: { previous: boolean; next: boolean; onSkip: (steps: number) => void } | undefined
 }) => {
   const distinctId = summary?.distinctId
-  const profile = useAtomValue(distinctId ? personFamilyAtom(distinctId) : nobodyAtom)
-  const identity =
-    distinctId && profile !== undefined ? resolveIdentity(profile ?? { id: distinctId, externalId: '' }) : undefined
+  const found = useAtomValue(distinctId ? personFamilyAtom(distinctId) : pendingAtom)
+  const identity = distinctId && found ? resolveIdentity(found.data ?? { id: distinctId, externalId: '' }) : undefined
   const person = distinctId && `/profiles/${encodeURIComponent(distinctId)}`
   const otherId = [identity?.email, distinctId].find(id => id && id !== identity?.name)
   const shortId = sessionId.slice(0, 8)
@@ -104,6 +91,26 @@ export const ReplayHeader = ({
         <div className="flex shrink-0 gap-8">
           <Stat label={t`Duration`} value={visit && formatDuration(visit.length)} />
           {summary !== null && <Stat label={t`Pages`} value={summary?.pageCount} />}
+          {skips && (
+            <div className="flex">
+              <IconButton
+                label={t`Previous replay`}
+                shortcut={SKIP_KEYS.previous}
+                disabled={!skips.previous}
+                onClick={() => skips.onSkip(-1)}
+              >
+                <ChevronUp />
+              </IconButton>
+              <IconButton
+                label={t`Next replay`}
+                shortcut={SKIP_KEYS.next}
+                disabled={!skips.next}
+                onClick={() => skips.onSkip(1)}
+              >
+                <ChevronDown />
+              </IconButton>
+            </div>
+          )}
         </div>
       </div>
       {/* With room for the lines that the goals can need, since they come last. */}

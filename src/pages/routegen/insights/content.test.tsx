@@ -451,6 +451,29 @@ describe('InsightsContent pie view', () => {
   })
 })
 
+describe('InsightsContent treemap view', () => {
+  it.each([
+    ['a negative total', [5, -1], [0, 0], 'Treemaps require non-negative values'],
+    ['nothing at all', [0, 0], [0, 0], 'No events recorded in this period'],
+    ['days that come to 0', [3, 0], [-3, 0], 'No positive values to draw in this period'],
+  ])('says why it draws nothing of %s, without a legend', (_, first, second, reason) => {
+    const points = [first, second].map((values, day) => ({ date: at(day), values }))
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        chartData={points}
+        points={points}
+        viewMode="treemap"
+        hideLegend={false}
+        seriesNames={['first', 'second']}
+        seriesColors={[COLORS[0]!, COLORS[0]!]}
+        seriesAggregations={[AggregationType.TOTAL, AggregationType.TOTAL]}
+      />,
+    )
+    expect(container.textContent).toBe(reason)
+  })
+})
+
 describe('InsightsContent of sessions', () => {
   const rate = create(InsightQuerySpecSchema, { session: { metric: SessionMetric.BOUNCE_RATE } })
   const days = [40, Number.NaN, 10].map((value, i) => ({ date: at(i), values: [value] }))

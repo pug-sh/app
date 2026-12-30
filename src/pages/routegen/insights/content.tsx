@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { memo, useEffect, useMemo } from 'react'
+import { memo, Suspense, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
@@ -27,7 +27,6 @@ import { type Analysis, analysisLabel } from './analysis'
 import {
   AreaChart,
   BarChart,
-  buildPieSlices,
   type ChartBand,
   type ChartComparison,
   type ChartPoint,
@@ -46,8 +45,10 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
+import { TreemapChart } from './charts/lazy-treemap'
+import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
-import { EMPTY_ARRAY, type ViewMode } from './constants'
+import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
@@ -56,6 +57,8 @@ import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './r
 import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
+
+const TREEMAP_HEIGHT = 'h-70 sm:h-88'
 
 export type CompareCaption = 'line' | 'empty'
 
@@ -309,28 +312,30 @@ export const InsightsContent = memo(function InsightsContent({
   // Cartesian charts keep a small readable floor. A pie must instead honor both dimensions of a
   // user-resized dashboard tile; forcing 120px can make its square SVG overflow and get clipped.
   const chartClassName = compact ? cn('h-full w-full', viewMode !== 'pie' && 'min-h-[120px]') : undefined
-  const collapsedPieSlices =
-    viewMode === 'pie'
-      ? buildPieSlices(points, seriesNames, seriesColors, seriesAggregations, seriesTotals)
+  const showsRangeValues = viewShowsRangeValues(viewMode)
+  const collapsedValues = showsRangeValues
+    ? buildRangeSeriesValues(points, seriesNames, seriesColors, seriesAggregations, seriesTotals)
+    : EMPTY_ARRAY
+  const hasNegativeRangeValue = collapsedValues.some(series => series.value < 0)
+  const positiveRangeValues = collapsedValues.filter(
+    ({ value }) => value > 0 && (viewMode === 'pie' || Number.isFinite(value)),
+  )
+  const rangeLegendData: ChartPoint[] =
+    positiveRangeValues.length > 0
+      ? [{ date: chartData[0]?.date ?? new Date(0), values: positiveRangeValues.map(series => series.value) }]
       : EMPTY_ARRAY
-  const pieHasNegativeValue = collapsedPieSlices.some(slice => slice.value < 0)
-  const pieSlices = collapsedPieSlices.filter(slice => slice.value > 0)
-  const pieLegendData: ChartPoint[] =
-    pieSlices.length > 0
-      ? [{ date: chartData[0]?.date ?? new Date(0), values: pieSlices.map(slice => slice.value) }]
-      : EMPTY_ARRAY
-  const pieLegendColors: SeriesColor[] = pieSlices.map(slice => ({
-    line: slice.color,
-    fill: slice.color,
-    dot: slice.color,
+  const rangeLegendColors: SeriesColor[] = positiveRangeValues.map(series => ({
+    line: series.color,
+    fill: series.color,
+    dot: series.color,
   }))
-  // A slice is a whole range's number, so its legend adds nothing up. One of sessions is the average of its buckets
+  // A cell is a whole range's number, so its legend adds nothing up. One of sessions is the average of its buckets
   // where the server sent no number, and says so there.
   const ofSessions = !!resultSpec?.session
   const averagesBuckets = ofSessions && seriesTotals?.some(total => total === undefined)
-  const pieLegendAggregation = averagesBuckets ? seriesAggregations[0] : AggregationType.TOTAL
-  const pieLegendAggregations = pieSlices.map(() => pieLegendAggregation)
-  const resolvedLegendPosition = legendPosition ?? (viewMode === 'pie' ? 'bottom' : 'top')
+  const rangeLegendAggregation = averagesBuckets ? seriesAggregations[0] : AggregationType.TOTAL
+  const rangeLegendAggregations = positiveRangeValues.map(() => rangeLegendAggregation)
+  const resolvedLegendPosition = legendPosition ?? (showsRangeValues ? 'bottom' : 'top')
 
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
   const byPosition = hasValues(resultSpec)
@@ -369,7 +374,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderReason = (reason: string) => (
     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
       <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-      <p className="text-sm">{reason}</p>
+      <p className="text-center text-sm">{reason}</p>
     </div>
   )
 
@@ -398,10 +403,10 @@ export const InsightsContent = memo(function InsightsContent({
       </p>
     ) : null
 
-  const renderPending = () => {
+  // As tall as one event's line under its legend and figures, unless those are there already.
+  const renderPending = (height = 'h-88.75') => {
     let size = 'h-full'
-    // As tall as one event's line under its legend and figures.
-    if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
+    if (!compact) size = isMap ? PAGE_MAP_FRAME : height
     return (
       <Skeleton className={cn('bg-muted-foreground/8', size)}>
         <span className="sr-only">
@@ -461,6 +466,25 @@ export const InsightsContent = memo(function InsightsContent({
   const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
 
   const renderChart = () => {
+    if (viewMode === 'treemap') {
+      if (hasNegativeRangeValue) return renderReason(t`Treemaps require non-negative values`)
+      if (positiveRangeValues.length === 0) {
+        return allZero ? renderNoEvents() : renderReason(t`No positive values to draw in this period`)
+      }
+      return (
+        // The legend below would touch the cells.
+        <div className="pb-4">
+          <Suspense fallback={renderPending(TREEMAP_HEIGHT)}>
+            <TreemapChart
+              values={positiveRangeValues}
+              addsUp={valuesAddUp(collapsedValues, seriesAggregations)}
+              valueFormat={valueFormat}
+              className={TREEMAP_HEIGHT}
+            />
+          </Suspense>
+        </div>
+      )
+    }
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'line')
       return (
@@ -761,18 +785,18 @@ export const InsightsContent = memo(function InsightsContent({
   if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
-  if (chartData.length > 0) {
-    const legendHidden = hideLegend || pieHasNegativeValue
+  if (chartData.length > 0 || (viewMode === 'treemap' && collapsedValues.length > 0)) {
+    const legendHidden = hideLegend || hasNegativeRangeValue
     const renderLegend = () => (
       <SummaryStats
-        series={viewMode === 'pie' ? pieSlices.map(slice => slice.name) : seriesNames}
-        data={viewMode === 'pie' ? pieLegendData : points}
-        seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
-        aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
-        totals={viewMode === 'pie' ? undefined : seriesTotals}
+        series={showsRangeValues ? positiveRangeValues.map(series => series.name) : seriesNames}
+        data={showsRangeValues ? rangeLegendData : points}
+        seriesColors={showsRangeValues ? rangeLegendColors : seriesColors}
+        aggregations={showsRangeValues ? rangeLegendAggregations : seriesAggregations}
+        totals={showsRangeValues ? undefined : seriesTotals}
         ofSessions={ofSessions}
         compact={compact}
-        showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
+        showSeriesNames={showsRangeValues || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
         granularity={granularity}
@@ -808,7 +832,7 @@ export const InsightsContent = memo(function InsightsContent({
         )}
         {allZero ? null : (
           <Captions
-            analysis={analysis && viewMode !== 'pie' ? analysisLabel(analysis, granularity) : undefined}
+            analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}
             comparison={compareCaption}
             report={onComparisonCaption}
           />
