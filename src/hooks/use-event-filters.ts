@@ -25,6 +25,8 @@ export type EventFilterEntry = {
   readonly retentionMeasure?: RetentionMeasure
   // What a chart of sessions says of those with this event. Without it, how many there were.
   readonly sessionMetric?: SessionMetric
+  // Any event with a line for each kind, as a trend saved without `combineKinds` has it. Without it, one line.
+  readonly perKind?: boolean
 }
 
 export const newEntryId = () =>
@@ -40,6 +42,7 @@ export const createEntry = (
     hidden?: boolean
     retentionMeasure?: RetentionMeasure
     sessionMetric?: SessionMetric
+    perKind?: boolean
   },
 ): EventFilterEntry => {
   const percentile = percentileOf(opts?.aggregation, opts?.percentile)
@@ -53,6 +56,7 @@ export const createEntry = (
     ...(opts?.hidden && { hidden: true }),
     ...(opts?.retentionMeasure && { retentionMeasure: opts.retentionMeasure }),
     ...(opts?.sessionMetric && { sessionMetric: opts.sessionMetric }),
+    ...(opts?.perKind && { perKind: true }),
   }
 }
 
@@ -65,6 +69,7 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   ...(e.hidden && { hidden: true }),
   ...(e.retentionMeasure && { retentionMeasure: e.retentionMeasure }),
   ...(e.sessionMetric && { sessionMetric: e.sessionMetric }),
+  ...(e.perKind && { perKind: true }),
 })
 
 export type EventFiltersController = {

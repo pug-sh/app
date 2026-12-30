@@ -101,6 +101,15 @@ describe('chartQueryLabel', () => {
   it('says so of a chart of every event', () => {
     expect(chartQueryLabel(sessions())).toBe('all events')
   })
+
+  it('names the event of a chart that has no rows', () => {
+    expect(chartQueryLabel(sessions('signup'))).toBe('signup')
+  })
+
+  it('names a row of any event as the chart does, also beside another', () => {
+    expect(chartQueryLabel(trendsOf(''))).toBe('Any event')
+    expect(chartQueryLabel(trendsOf('signup', '', ''))).toBe('signup, Any event')
+  })
 })
 
 describe('chartFiltersLabel', () => {

@@ -44,7 +44,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
-import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
+import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
@@ -343,7 +343,7 @@ export const InsightTileView = ({
         viewMode={effectiveViewMode}
         granularity={granularity}
         breakdowns={breakdowns}
-        breakdownResponseLimit={spec?.breakdownLimit ?? BREAKDOWN_RESPONSE_LIMIT}
+        breakdownResponseLimit={spec?.breakdownLimit || SERVER_BREAKDOWN_LIMIT}
         retentionSeriesList={retentionSeriesList}
         retentionLabels={retentionLabels}
         retentionCohorts={retentionCohorts}

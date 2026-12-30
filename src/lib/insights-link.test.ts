@@ -91,6 +91,13 @@ const TRENDS_OF_TWO = spec({
   includeBots: true,
 })
 
+// As one line, or by a line for each kind.
+const anyEventInIndia = (combineKinds: boolean) =>
+  spec({
+    insightType: TRENDS,
+    events: [{ event: { filters: [is('$country', 'IN')] }, aggregation: AggregationType.TOTAL, combineKinds }],
+  })
+
 const RETURNING = spec({
   insightType: RETENTION,
   events: [
@@ -225,6 +232,8 @@ const FOUR_STEPS = spec({
 describe('insightsSearchFromSpec', () => {
   it.each([
     ['trends', TRENDS_OF_TWO],
+    ['one line of any event', anyEventInIndia(true)],
+    ['any event by kind', anyEventInIndia(false)],
     ['retention', RETURNING],
     ['a sum per person', SPENT],
     ['times per person', addedUp(AggregationType.TOTAL)],
@@ -303,6 +312,15 @@ describe('noteChartHref', () => {
     const { eventFilters, insightType } = readFilterQueryParams(noteChartHref(note, 'UTC')?.slice('/insights'.length))
     expect(insightType).toBe(TRENDS)
     expect(eventFilters.map(({ kind }) => kind)).toEqual(['signup', 'purchase'])
+  })
+
+  it('opens a Trends chart of Any event with its event filters', () => {
+    const filters = [is('$country', 'IN')]
+    const note = noteOn({ insightType: TRENDS, events: [{ event: { filters } }] }, '2026-05-02T09:00:00Z')
+    const href = noteChartHref(note, 'UTC') ?? ''
+    expect(href).toMatch(/^\/insights\?/)
+    const chart = opened(href.split('?')[1]).spec
+    expect(chart.events[0].event).toMatchObject({ kind: '', filters })
   })
 
   it('opens the days around a point, three on either side', () => {
@@ -403,7 +421,6 @@ describe('noteChartHref', () => {
         breakdownLimit: 25,
       },
     ],
-    ['every event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
     ['an event nobody named', { insightType: TRENDS, events: [{}] }],
     ['no event at all', { insightType: TRENDS }],
     ['one number', { insightType: SEGMENTATION, events: [{ event: { kind: 'signup' } }] }],
@@ -424,26 +441,12 @@ describe('noteChartHref', () => {
         filterGroupsOperator: OR,
       },
     ],
-    [
-      'fewer split values than it keeps',
-      {
-        insightType: TRENDS,
-        events: [{ event: { kind: 'signup' } }],
-        breakdowns: [{ property: '$os' }],
-        breakdownLimit: 4,
-      },
-    ],
-    [
-      "the server's own count of split values",
-      { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
-    ],
     ['a flow of fewer events at each step', { insightType: USER_FLOW, userFlow: { maxNodes: 10 } }],
     ['a flow of fewer links', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
     // It keeps the first ones and drops the rest.
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
-    ['a trend of an event that is only filters', { insightType: TRENDS, events: RETURN_BY_FILTERS.events }],
     ['a retention without an event', { insightType: RETENTION }],
     ['a sum after every event', { ...RETURN_BY_FILTERS, events: [{}, ...rowsOf(1)] }],
     ['the spend of every event', { ...RETURN_BY_FILTERS, retentionSpend: { event: {}, amountProperty: 'cost' } }],
@@ -473,10 +476,15 @@ describe('noteChartHref', () => {
     expect(noteChartHref(noteOn(RETURN_BY_FILTERS, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
 
-  it('takes splits that keep as many values as it does', () => {
+  it.each([
+    ['as many as the chart names', 4, 4],
+    ['as many as the server does where the chart names none', 0, 10],
+    ['as many as Insights does itself', 25, 25],
+  ])('keeps the values of a split: %s', (_name, breakdownLimit, kept) => {
     const of = { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] }
 
-    expect(noteChartHref(noteOn({ ...of, breakdownLimit: 25 }, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
+    const href = noteChartHref(noteOn({ ...of, breakdownLimit }, '2026-05-02T09:00:00Z'), 'UTC') ?? ''
+    expect(opened(href.replace('/insights?', '')).spec.breakdownLimit).toBe(kept)
   })
 
   it('takes an OR that joins nothing', () => {
@@ -1059,6 +1067,7 @@ describe('partLinks', () => {
       [['signup', 'AUTO $country IN']],
       [],
     ],
+    ['any event, for one line of them', anyEventInIndia(true), { events: [0], kind: '' }, [], ['AUTO $country IN']],
     [
       'a kind of that row beside a named one',
       spec({ insightType: TRENDS, events: [signups, { event: {} }] }),

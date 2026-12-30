@@ -49,5 +49,8 @@ export const chartFiltersLabel = (spec: InsightQuerySpec, say: (filter: Property
 }
 
 // Names a chart by what it reads: "checkout_completed, country India".
-export const chartQueryLabel = (spec: InsightQuerySpec) =>
-  [eventKinds(spec).join(nameComma()) || t`all events`, chartFiltersLabel(spec)].filter(Boolean).join(nameComma())
+export const chartQueryLabel = (spec: InsightQuerySpec) => {
+  const rows = [...new Set(spec.events.map(({ event }) => event?.kind || t`Any event`))]
+  const events = (rows.length > 0 ? rows : eventKinds(spec)).join(nameComma())
+  return [events || t`all events`, chartFiltersLabel(spec)].filter(Boolean).join(nameComma())
+}

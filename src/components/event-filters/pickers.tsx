@@ -148,13 +148,15 @@ export const PropertyPickerList = ({
 export const EventPopoverList = ({
   events,
   value,
+  anyLabel,
   loaded,
   schemaError,
   getEventColor,
   onSelect,
 }: {
   events: EventNameMeta[]
-  value: string
+  value?: string
+  anyLabel?: string
   loaded: boolean
   schemaError: string | null
   getEventColor?: (eventName: string) => string
@@ -173,6 +175,16 @@ export const EventPopoverList = ({
       <CommandList label={t`Suggestions`}>
         <CommandEmpty className="py-4 text-xs">{getEmptyMessage()}</CommandEmpty>
         <CommandGroup>
+          {anyLabel && (
+            <CommandItem
+              value={anyLabel}
+              onSelect={() => onSelect('')}
+              data-checked={value === ''}
+              className="text-xs gap-1.5 py-1.5"
+            >
+              {anyLabel}
+            </CommandItem>
+          )}
           {events.map(ev => {
             const colors = getSeriesColor(ev.name)
             const customColor = getEventColor?.(ev.name)
@@ -206,6 +218,7 @@ export const EventPopoverList = ({
 export const EventChip = ({
   value,
   anyLabel,
+  allowAnyEvent = false,
   onChange,
   clearable = true,
   events,
@@ -217,6 +230,7 @@ export const EventChip = ({
   value: string
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
   anyLabel?: string
+  allowAnyEvent?: boolean
   onChange: (v: string) => void
   // Whether its button that empties it is there.
   clearable?: boolean
@@ -228,6 +242,11 @@ export const EventChip = ({
 }) => {
   const [open, setOpen] = useState(false)
   const colors = value ? getSeriesColor(value) : undefined
+  const anyOptionLabel = allowAnyEvent ? (anyLabel ?? t`Any event`) : undefined
+  const select = (name: string) => {
+    setOpen(false)
+    startTransition(() => onChange(name))
+  }
 
   if (!value && !anyLabel) {
     return (
@@ -245,14 +264,11 @@ export const EventChip = ({
         <PopoverContent align="start" className="w-64 p-0">
           <EventPopoverList
             events={events}
-            value={value}
+            anyLabel={anyOptionLabel}
             loaded={eventsLoaded}
             schemaError={schemaError}
             getEventColor={getEventColor}
-            onSelect={name => {
-              setOpen(false)
-              startTransition(() => onChange(name))
-            }}
+            onSelect={select}
           />
         </PopoverContent>
       </Popover>
@@ -279,13 +295,11 @@ export const EventChip = ({
           <EventPopoverList
             events={events}
             value={value}
+            anyLabel={anyOptionLabel}
             loaded={eventsLoaded}
             schemaError={schemaError}
             getEventColor={getEventColor}
-            onSelect={name => {
-              setOpen(false)
-              startTransition(() => onChange(name))
-            }}
+            onSelect={select}
           />
         </PopoverContent>
       </Popover>

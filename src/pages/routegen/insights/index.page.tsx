@@ -38,8 +38,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useDebouncedQuery } from '@/hooks/use-debounced-query'
-import type { EventFilterEntry } from '@/hooks/use-event-filters'
-import { useEventFilters } from '@/hooks/use-event-filters'
+import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import {
   BREAKDOWN_MAX,
   BREAKDOWN_RESPONSE_LIMIT,
@@ -183,7 +182,10 @@ const Insights = () => {
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
-  const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const initialFilterState = useMemo(
+    () => readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS }),
+    [],
+  )
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
     timelineOpen: boolean
@@ -200,14 +202,16 @@ const Insights = () => {
   }, [])
 
   // Local query state.
+  const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
+  const isTrends = insightType === InsightType.TRENDS
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
-  const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom)
+  const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom, isTrends)
   const retention = useRetentionOptions(initialFilterState.retention)
   const { options: retentionOptions, update: updateRetention } = retention
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
-  const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
+  const [openedRange] = useState(timeRange)
   // Clamped, since This month can outgrow hours while the page is left.
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
@@ -227,6 +231,13 @@ const Insights = () => {
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
+  // Only a link brings these two. One lasts as long as its splits, the other until somebody picks dates or other bars.
+  const breakdownLimit =
+    breakdowns === initialFilterState.breakdowns ? initialFilterState.breakdownLimit : BREAKDOWN_RESPONSE_LIMIT
+  const exactStart =
+    initialFilterState.exactStart &&
+    timeRange === openedRange &&
+    pickedGranularity === getInitialGranularity(initialFilterState.granularity)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
   const [map, setMap] = useState(() => initialFilterState.map ?? DEFAULT_MAP)
   const [includeCookieless, setIncludeCookieless] = useState(() => initialFilterState.includeCookieless)
@@ -252,7 +263,6 @@ const Insights = () => {
   const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
   const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retentionOptions)
   const retentionDays = formDays(eventFilters.entries, retentionOptions)
-  const isTrends = insightType === InsightType.TRENDS
   const sentEntries = useMemo(() => askedRows(insightType, eventFilters.entries), [insightType, eventFilters.entries])
   const weekdayHourBlocked = weekdayHourBlockedReason({
     events: sentEntries,
@@ -299,17 +309,23 @@ const Insights = () => {
   const store = useStore()
   const { filtersAtom, reset: resetFilters } = eventFilters
 
-  // Fit the event rows to the insight type, when it is switched and when a link opens: see rowsFor. Before the paint, or
-  // the rows of the last one would show for a moment.
-  useLayoutEffect(() => {
-    const entries = store.get(filtersAtom)
-    const rows = rowsFor(insightType, entries)
-    if (rows === entries) return
-    resetFilters(rows)
-    // Only a row that had an event is worth a notice.
-    const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(insightType)
-    if (notice) toast.warning(notice, { id: 'event-cap' })
-  }, [insightType, store, filtersAtom, resetFilters])
+  const fitEventRows = useCallback(
+    (next: InsightType, previous?: InsightType) => {
+      const entries = store.get(filtersAtom)
+      const rows = rowsFor(next, entries, previous)
+      if (rows === entries) return
+      resetFilters(rows)
+      const notice = entries.filter(entry => entry.kind).length > rows.length && eventCapNotice(next)
+      if (notice) toast.warning(notice, { id: 'event-cap' })
+    },
+    [store, filtersAtom, resetFilters],
+  )
+  useLayoutEffect(() => fitEventRows(insightType), [fitEventRows, insightType])
+
+  const changeInsightType = (next: InsightType) => {
+    fitEventRows(next, insightType)
+    setInsightType(next)
+  }
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
     baseSchema: schema,
@@ -337,7 +353,7 @@ const Insights = () => {
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
   const maxEvents = eventEntryCap(askedType)
-  const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
+  const cookielessMatters = cookielessAffectsQuery({ insightType, entries: sentEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
 
   useEffect(() => {
@@ -346,8 +362,10 @@ const Insights = () => {
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
+      exactStart,
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
+      breakdownLimit,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -365,8 +383,10 @@ const Insights = () => {
     askedType,
     granularity,
     timeRange,
+    exactStart,
     comparePrior,
     breakdowns,
+    breakdownLimit,
     isUserFlow,
     userFlowConfig,
     funnelOptions,
@@ -384,11 +404,11 @@ const Insights = () => {
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
-      validEntries.some(entry => {
+      sentEntries.some(entry => {
         const { aggregation, aggregationProperty } = rowMeasure(insightType, entry)
         return isIncompleteNumericAggregation(aggregation, aggregationProperty)
       }),
-    [insightType, validEntries],
+    [insightType, sentEntries],
   )
 
   const topKIncomplete = isTopK ? topKIncompleteReason(topK) : null
@@ -434,7 +454,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: breakdowns.map(property => ({ property })),
-        breakdownLimit: breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit: breakdowns.length === 0 ? 0 : breakdownLimit,
       }
     } else {
       base = {
@@ -455,7 +475,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
-        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? BREAKDOWN_RESPONSE_LIMIT : 0,
+        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
@@ -481,6 +501,7 @@ const Insights = () => {
     userFlowConfig,
     funnelOptions,
     breakdowns,
+    breakdownLimit,
     includeCookieless,
     includeBots,
   ])
@@ -507,6 +528,7 @@ const Insights = () => {
     granularity,
     propFilters,
     breakdowns,
+    breakdownLimit,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
@@ -527,14 +549,16 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: exactStart
+                  ? timeRange.from
+                  : alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
+    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, exactStart, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -616,8 +640,8 @@ const Insights = () => {
   }, [emptySeriesResult])
 
   const drawnBy = useMemo(
-    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: validEntries }),
-    [isTrends, formulas.formulas, validEntries],
+    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: sentEntries }),
+    [isTrends, formulas.formulas, sentEntries],
   )
   const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
@@ -635,7 +659,7 @@ const Insights = () => {
         retention: retentionOptions,
         includeCookieless,
         includeBots,
-        breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit,
         ...funnelOptions,
         savedGroups: undefined,
       })
@@ -752,8 +776,8 @@ const Insights = () => {
 
   const seriesAggregations = result.case === 'trends' ? drawing.aggregations : EMPTY_ARRAY
   const eventFilterColors = useMemo(
-    () => eventRowColors(eventFilters.entries, validEntries, insightType),
-    [eventFilters.entries, validEntries, insightType, themeRevision],
+    () => eventRowColors(eventFilters.entries, sentEntries, insightType),
+    [eventFilters.entries, sentEntries, insightType, themeRevision],
   )
   const userFlow = useMemo(
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, resultSpec?.userFlow?.nodeProperty) : undefined),
@@ -952,7 +976,7 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
@@ -1044,6 +1068,7 @@ const Insights = () => {
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
                 anyEvent={isRetention}
+                allowAnyEvent={isTrends}
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
@@ -1052,7 +1077,7 @@ const Insights = () => {
                 capReason={eventCapReason(askedType)}
                 extraRows={
                   <>
-                    {isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
+                    {isTrends ? <FormulaRows formulas={formulas} rows={sentEntries.length} /> : null}
                     {ofSpend ? (
                       <SpendRow
                         retention={retention}
@@ -1066,9 +1091,7 @@ const Insights = () => {
                   </>
                 }
                 addActions={
-                  isTrends && !isWeekdayHour && validEntries.length > 0 ? (
-                    <AddFormulaButton formulas={formulas} />
-                  ) : null
+                  isTrends && !isWeekdayHour && sentEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null
                 }
               />
               {isFunnel && (
@@ -1220,7 +1243,7 @@ const Insights = () => {
                 viewMode={viewMode}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
-                breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+                breakdownResponseLimit={resultSpec?.breakdownLimit ?? 0}
                 retentionSeriesList={retentionSeriesList}
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}

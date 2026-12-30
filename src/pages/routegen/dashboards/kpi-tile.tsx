@@ -75,10 +75,10 @@ export const kpiBlockedReason = ({ kinds, rows, formulas: [formula] }: TrendsDra
   const read = formula ? rowsRead(formula.node) : kinds.map((_, row) => row)
   const serverTotals = read.filter(row => needsTotal(rows[row]?.aggregation))
   if (serverTotals.length === 0) return undefined
-  // A row of any event has a series for each kind.
-  const isOfAny = serverTotals.some(row => kinds[row] === '')
-  if (formula && !isOfAny) return isSplit ? t`Needs no breakdown` : undefined
-  const isOneSeries = kinds.length === 1 && !isOfAny && !isSplit
+  // A row of any event has a series for each kind, unless it asks for one.
+  const isByKind = serverTotals.some(row => kinds[row] === '' && !rows[row]?.combineKinds)
+  if (formula && !isByKind) return isSplit ? t`Needs no breakdown` : undefined
+  const isOneSeries = kinds.length === 1 && !isByKind && !isSplit
   return isOneSeries ? undefined : t`Needs one event and no breakdown`
 }
 
