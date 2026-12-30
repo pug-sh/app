@@ -1,7 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -36,12 +36,18 @@ import { type NestedPart, nestedParts } from './nested-totals'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
 
-const { query, getFilterSchema, downloadBlob, list, addTiles } = vi.hoisted(() => ({
+const { query, getFilterSchema, downloadBlob, list, addTiles, trackEvent } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   downloadBlob: vi.fn(),
   list: vi.fn(),
   addTiles: vi.fn(),
+  trackEvent: vi.fn(),
+}))
+
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackEvent,
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -108,6 +114,7 @@ beforeEach(() => {
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
   query.mockReset()
   downloadBlob.mockReset()
+  trackEvent.mockReset()
 })
 
 it('exports the Trends table with the project dates, split labels, and distinct zeros and missing values', async () => {
@@ -146,6 +153,27 @@ it('exports the Trends table with the project dates, split labels, and distinct 
 
   fireEvent.click(screen.getByText('Bots hidden'))
   expect(button()).toBeNull()
+})
+
+// A page of a self-hosted Pug may come without HTTPS, and `crypto.randomUUID` is missing there.
+it.each([
+  ['with HTTPS', crypto],
+  ['without HTTPS', {}],
+])('counts each download as an export of its own, on a page %s', async (_, given) => {
+  vi.stubGlobal('crypto', given)
+  onTestFinished(() => void vi.unstubAllGlobals())
+  const series = [{ eventKind: 'purchase', breakdown: { plan: 'Paid' }, points: [point(5, 2)] }]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+  open(InsightType.TRENDS)
+  const download = await screen.findByRole('button', { name: 'Download CSV' })
+  expect(trackEvent).not.toHaveBeenCalledWith('export_completed', expect.anything())
+  fireEvent.click(download)
+  fireEvent.click(download)
+
+  expect(downloadBlob).toHaveBeenCalledTimes(2)
+  const exports = trackEvent.mock.calls.filter(([kind]) => kind === 'export_completed').map(([, sent]) => sent)
+  expect(exports).toEqual(Array(2).fill({ exportId: expect.stringMatching(/^[\da-z-]{10,}$/), exportType: 'csv' }))
+  expect(exports[0].exportId).not.toBe(exports[1].exportId)
 })
 
 it.each(['Pie', 'Treemap'])("exports the days' own numbers behind a %s, not the average of a line", async view => {

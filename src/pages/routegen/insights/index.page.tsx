@@ -52,7 +52,6 @@ import {
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
-import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -100,6 +99,7 @@ import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import {
+  downloadCsv,
   funnelCsv,
   howOftenCsv,
   mapCsv,
@@ -1000,7 +1000,7 @@ const Insights = () => {
       actions={
         <>
           {csv ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => downloadBlob(csv.write(), csv.name)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => downloadCsv(csv)}>
               <Download className="size-4" />
               <Trans>Download CSV</Trans>
             </Button>

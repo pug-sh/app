@@ -17,13 +17,15 @@ import {
   updateSharedChartAtom,
 } from './shared-charts.atoms'
 
-const { rpc, trackFeature } = vi.hoisted(() => ({
+const { rpc, trackEvent, trackFeature } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  trackEvent: vi.fn(),
   trackFeature: vi.fn(),
 }))
 vi.mock('@/api/rpc', async () => ({ insightSharesRPCAtom: (await import('jotai')).atom(rpc) }))
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackEvent,
   trackFeature,
 }))
 
@@ -220,6 +222,7 @@ describe('a change of the links', () => {
     await expect(store.set(deleteSharedChartAtom, 'one')).rejects.toBe(refusal)
     expect(ids(store)).toEqual(['one', 'two'])
     expect(trackFeature).not.toHaveBeenCalled()
+    expect(trackEvent).not.toHaveBeenCalled()
   })
 
   it('drops a link that somebody else has deleted', async () => {
@@ -233,6 +236,15 @@ describe('a change of the links', () => {
     await settle()
     expect(ids(store)).toEqual([])
   })
+})
+
+// Whoever has the link's own id can open the chart, so the event names the chart by ours.
+it('sends a new link as a share of the chart, and no later change of it', async () => {
+  const store = await opened()
+  await store.set(createSharedChartAtom, { ...NEW, password: 'open sesame' })
+  await store.set(updateSharedChartAtom, { id: 'new', password: 'swordfish' })
+  await store.set(deleteSharedChartAtom, 'new')
+  expect(trackEvent.mock.calls).toEqual([['share', { contentType: 'chart', method: 'link', itemId: 'new' }]])
 })
 
 // A title, a password and an address are the customer's.

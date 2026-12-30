@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { atom, type ExtractAtomValue, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
-import { trackFeature } from '@/analytics/pug'
+import { trackEvent, trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import type {
@@ -173,6 +173,10 @@ export const shareDashboardAtom = atom(
         { featureId: 'dashboard.share_password', featureName: 'Password of a shared dashboard' },
         { change: sharePassword ? 'set' : 'remove' },
       )
+    }
+    // Never its shareId, which opens the dashboard.
+    if (!saved.shareId && resp.dashboard.shareId) {
+      trackEvent('share', { contentType: 'dashboard', method: 'link', itemId: id })
     }
     set(keepListedAtom, resp.dashboard)
     return resp.dashboard
