@@ -15,6 +15,7 @@ import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
 import { mapOAuthConnectError } from './oauth'
+import { forgetRequestedLink, rememberRequestedLink } from './requested-link'
 import { rememberSignedInAccountAtom, sessionSignInAtom } from './saved-accounts'
 import { ssoBlockAtom, ssoRequiredOf } from './sso-required'
 
@@ -230,6 +231,7 @@ export const requestMagicLinkAtom = atom(
     const authRPC = get(authRPCAtom)
     try {
       await authRPC.requestMagicLink({ email, turnstileToken })
+      rememberRequestedLink(email)
       return { ok: true }
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
@@ -251,6 +253,8 @@ export const discoverSignInAtom = atom(null, async (get, _set, { email }: { emai
   }
 })
 
+export const invalidLinkError = () => t`This link is invalid or has expired. Request a new one.`
+
 // Magic-link sign-in or sign-up; applySessionAtom handles the session.
 export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { token: string }): Promise<AuthResult> => {
   const authRPC = get(authRPCAtom)
@@ -262,6 +266,7 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
       timezone: browserTimezone(),
       affiliateReferral: affiliateReferral(),
     })
+    forgetRequestedLink()
     const source = { method: 'magic_link', invite: resp.joinedOrgIds.length > 0 } as const
     set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, source })
     set(openJoinedOrgsAtom, resp.joinedOrgIds)
@@ -270,7 +275,7 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
     const refused = ssoRefusal(error)
     if (refused) return refused
     if (error instanceof ConnectError && error.code === Code.InvalidArgument) {
-      return { ok: false, error: t`This link is invalid or has expired. Request a new one.` }
+      return { ok: false, error: invalidLinkError() }
     }
     console.error('completeMagicLink failed', connectDetail(error))
     reportError(error)

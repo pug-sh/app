@@ -936,6 +936,10 @@ msgstr "hace {minutes} min"
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, one {# más} many {# más} other {# más}}"
 
+#: src/auth/link-question-screen.tsx
+msgid "{more, plural, one {# other} other {# others}}"
+msgstr "{more, plural, one {# más} many {# más} other {# más}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -944,6 +948,14 @@ msgstr "{more, plural, other {y # más}}"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
 msgstr "{ms} ms"
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited {address}."
+msgstr "{name} ({sender}) invitó a {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited you."
+msgstr "{name} ({sender}) te invitó."
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "{name} {what}: {now} instead of {before}"
@@ -1235,6 +1247,14 @@ msgstr "{seconds} s"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{seconds}s {ms}ms"
 msgstr "{seconds} s {ms} ms"
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited {address}."
+msgstr "{sender} invitó a {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited you."
+msgstr "{sender} te invitó."
 
 #: src/pages/routegen/insights/constants.ts
 msgid "{sentence}. Kept the first {kept}."
@@ -6057,6 +6077,10 @@ msgstr "identity-ink en el matiz {h} tiene un contraste de {has}; necesita {need
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "Si los envía un servidor, su reloj debe estar en hora y las horas deben ir en UTC o con la diferencia horaria."
 
+#: src/auth/link-question-screen.tsx
+msgid "If someone else sent you this link, you'd be working in their account."
+msgstr "Si otra persona te envió este enlace, trabajarías en su cuenta."
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
 msgstr "Si sabes el motivo, escríbelo en la primera línea. Será el título."
@@ -6312,6 +6336,22 @@ msgstr "Necesita WebGL2, que está desactivado o no funciona en este navegador."
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "It stops working at once and never comes back."
 msgstr "Dejará de funcionar al instante y no se podrá recuperar."
+
+#: src/auth/link-question-screen.tsx
+msgid "Join"
+msgstr "Unirse"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org} on Pug"
+msgstr "Únete a {org} en Pug"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org}?"
+msgstr "¿Unirse a {org}?"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join as {address}"
+msgstr "Unirse como {address}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Joined"
@@ -7830,6 +7870,10 @@ msgstr "no está en"
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Aún no se ha cargado. Desplázate hasta aquí e imprime de nuevo."
 
+#: src/auth/link-question-screen.tsx
+msgid "Not now"
+msgstr "Ahora no"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Not over yet"
 msgstr "Aún no ha terminado"
@@ -8164,7 +8208,7 @@ msgstr "Abrir gráfico"
 msgid "Open in Insights"
 msgstr "Abrir en Análisis"
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "Abre esta página en su propia pestaña"
 
@@ -9029,6 +9073,10 @@ msgstr "Pug no puede saber si vuelven los visitantes que no aceptaron las cookie
 msgid "Pug can't tell who comes back here, because visitors haven't accepted cookies."
 msgstr "Pug no puede saber quién vuelve aquí, porque los visitantes no aceptaron las cookies."
 
+#: src/auth/link-question-screen.tsx
+msgid "Pug can't tell who sent this invite."
+msgstr "Pug no puede saber quién envió esta invitación."
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Pug aún no puede saberlo. Necesita cuatro semanas de un evento que envíen suficientes personas."
@@ -9053,7 +9101,7 @@ msgstr "Para saber quién llega, de dónde viene y qué páginas ve, Pug se basa
 msgid "Pug does it tonight."
 msgstr "Pug lo hará esta noche."
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug no muestra esta página dentro de otro sitio, para que ningún sitio consiga tu permiso con engaños."
 
@@ -10304,9 +10352,18 @@ msgstr "Se muestran los {breakdownResponseLimit} principales. Puede que otros va
 msgid "Showing traffic tagged as automated at ingest"
 msgstr "Se muestra el tráfico marcado como automatizado al recibirse"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Sign in"
 msgstr "Iniciar sesión"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}"
+msgstr "Iniciar sesión como {address}"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}?"
+msgstr "¿Iniciar sesión como {address}?"
 
 #: src/auth/auth.atoms.ts
 msgid "Sign in failed"
@@ -10373,6 +10430,7 @@ msgstr "No se pudieron cargar las opciones de inicio de sesión. Inténtalo de n
 msgid "Signed in"
 msgstr "Inició sesión"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Signed in as {account}."
 msgstr "Sesión iniciada como {account}."
@@ -10499,6 +10557,7 @@ msgstr "Algo salió mal."
 msgid "Something went wrong. Please try again."
 msgstr "Algo salió mal. Inténtalo de nuevo."
 
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Something went wrong. Try again."
 msgstr "Algo salió mal. Inténtalo de nuevo."
@@ -10725,6 +10784,10 @@ msgstr "Empieza vacía, y tendrás el rol de administrador. Cambia de organizaci
 #: src/components/event-cards/sections.ts
 msgid "Status code"
 msgstr "Código de estado"
+
+#: src/auth/link-question-screen.tsx
+msgid "Stay signed in as {account}"
+msgstr "Mantener la sesión de {account}"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -12190,6 +12253,7 @@ msgid "Try adjusting filters or check a different time range"
 msgstr "Prueba con otros filtros o con otro período"
 
 #: src/pages/demo.tsx
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -13284,6 +13348,14 @@ msgstr "Lo verás en modo oscuro."
 msgid "You’ll see it in light mode."
 msgstr "Lo verás en modo claro."
 
+#: src/auth/link-question-screen.tsx
+msgid "You'll sign in as {address}."
+msgstr "Iniciarás sesión como {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're already in {orgNames}. This is a different organization."
+msgstr "Ya formas parte de {orgNames}. Esta es otra organización."
+
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
 msgstr "Estás explorando una demo de Pug, de solo lectura."
@@ -13303,6 +13375,14 @@ msgstr "Superaste el límite gratuito de este período. No se descarta nada: se 
 #: src/components/billing/usage-banner.tsx
 msgid "You're past your {included, plural, one {# free event} other {# free events}} ({used, plural, other {#}} so far this period, across every project in {org}). Nothing is being dropped."
 msgstr "Superaste {included, plural, one {tu # evento gratuito} many {tus # de eventos gratuitos} other {tus # eventos gratuitos}} ({used, plural, other {#}} hasta ahora en este período, en todos los proyectos de {org}). No se está descartando nada."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}."
+msgstr "Tienes la sesión iniciada como {account}."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
+msgstr "Tienes la sesión iniciada como {account}. Si otra persona te envió este enlace, trabajarías en su cuenta."
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."
