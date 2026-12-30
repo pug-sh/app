@@ -163,6 +163,21 @@ it('never says a link is no longer available before its answer', () => {
   expect(html).toContain('Loading dashboard')
 })
 
+// Someone may post the link where a crawler finds it.
+it.each([
+  ['loading', () => query.mockImplementation(() => new Promise(() => {}))],
+  ['answered', () => query.mockResolvedValue(response)],
+  ['no longer shared', () => query.mockRejectedValue(new ConnectError('gone', Code.NotFound))],
+  ['failed', () => query.mockRejectedValue(new ConnectError('down', Code.Unavailable))],
+])('asks search engines to leave the page out while it is %s, and no page after it', async (_, answer) => {
+  const robots = () => document.querySelector<HTMLMetaElement>('head > meta[name="robots"]')?.content
+  answer()
+  const { unmount } = await act(async () => mount())
+  expect(robots()).toBe('noindex')
+  unmount()
+  expect(robots()).toBeUndefined()
+})
+
 // A public viewer has no project to read the zone from. Stepped in UTC, the grid slots a zero at UTC
 // midnight between these IST days, so the floor reads 0, not 4, and the labels land a day early.
 it("steps and labels a shared dashboard's days in the zone its response names", async () => {

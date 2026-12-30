@@ -4,7 +4,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { GoalSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
-import { goalsOf, happenedIn, marksOf } from './steps'
+import { chaptersOf, goalsOf, happenedIn, marksOf } from './steps'
 
 const start = Date.UTC(2026, 8, 1, 10)
 const event = (kind: string, at: number, customProperties = {}) =>
@@ -155,6 +155,38 @@ describe('a goal', () => {
     expect(rows(events, reached('Buy', ...clicks.map(click => click.eventId)))).toEqual([
       [3000, 'click', 4, 'Buy'],
       [3300, 'rage_click', 1],
+    ])
+  })
+})
+
+describe('chaptersOf', () => {
+  const at = (path: string) => ({ $url: `https://shop.example${path}` })
+  const view = (path: string, when: number) =>
+    create(ActivityEventSchema, { ...event('page_view', when), autoProperties: at(path) })
+  const chapters = (total: number, ...events: ReturnType<typeof event>[]) =>
+    chaptersOf(happenedIn(events, start, start + total).steps, total, 'https://shop.example/').map(
+      ({ from, to, path }) => [from, to, path],
+    )
+
+  it('lasts from the view of a page to that of the next', () => {
+    const events = [view('/', 0), event('click', 3000), view('/cart', 4000), view('/checkout', 9000)]
+    expect(chapters(10_000, ...events)).toEqual([
+      [0, 4000, '/'],
+      [4000, 9000, '/cart'],
+      [9000, 10_000, '/checkout'],
+    ])
+  })
+
+  it('is one for the whole replay where no page is known', () => {
+    expect(chapters(10_000)).toEqual([[0, 10_000, '/']])
+    expect(chapters(10_000, view('/', 0), view('/', 5000))).toEqual([[0, 10_000, '/']])
+  })
+
+  it('leaves out what is too short to see', () => {
+    const events = [view('/redirect', 5000), view('/cart', 5050), view('/thanks', 9990)]
+    expect(chapters(10_000, ...events)).toEqual([
+      [0, 5000, '/'],
+      [5000, 10_000, '/cart'],
     ])
   })
 })
