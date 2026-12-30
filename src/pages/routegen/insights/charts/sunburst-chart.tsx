@@ -9,7 +9,14 @@ import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/toolt
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
-import { isSplit, type NestedPart, nestedParts, openedTrail, sharesBlockedReason } from '../nested-totals'
+import {
+  isSplit,
+  type NestedPart,
+  nestedParts,
+  type OpenedPart,
+  openedTrail,
+  sharesBlockedReason,
+} from '../nested-totals'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { labelWidth, rootScale } from './helpers'
 import {
@@ -66,8 +73,8 @@ export const SunburstChart = ({
   const boxRef = useRef<HTMLDivElement>(null)
   const pathRef = useRef<HTMLElement>(null)
   const [box, setBox] = useState({ width: 0, height: 0 })
-  // The values of the parts that were opened, one inside the other. They are looked up in every answer.
-  const [opened, setOpened] = useState<string[]>([])
+  // The parts that were opened, one inside the other. They are looked up in every answer.
+  const [opened, setOpened] = useState<OpenedPart[]>([])
   const [over, setOver] = useState<{ part: NestedPart; point?: { x: number; y: number } }>()
   const whole = useMemo(() => nestedParts(rows, breakdowns), [rows, breakdowns])
 
@@ -111,7 +118,7 @@ export const SunburstChart = ({
   const figureSize = slices.length > 0 ? figureSizeIn(hole, figure) : undefined
 
   const show = (parts: NestedPart[]) => {
-    setOpened(parts.map(({ value }) => value))
+    setOpened(parts.map(({ property, value }) => ({ property, value })))
     setOver(undefined)
     // What was pressed is gone, and the focus with it.
     pathRef.current?.focus()

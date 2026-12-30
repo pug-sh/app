@@ -14,7 +14,8 @@ import { topKValueLabel } from './top-k'
 // server answers with one flat row for each.
 
 export type NestedPart = {
-  // Its breakdown's value, which finds it again in a later answer.
+  // Its breakdown's property and value, which find it again in a later answer.
+  property: string
   value: string
   name: string
   total: number
@@ -40,7 +41,7 @@ export const nestedParts = (rows: readonly NestedTotal[], breakdowns: readonly s
     const property = breakdowns[breakdownValues.length - 1] ?? ''
     const name = isOthers ? othersLabel() : topKValueLabel(property, value)
     const at = parent ? [...parent.at, parent.parts.length] : []
-    const part: NestedPart = { value, name, total, isOthers, at, ringEnd, parts: [] }
+    const part: NestedPart = { property, value, name, total, isOthers, at, ringEnd, parts: [] }
     parent?.parts.push(part)
     byPath.set(pathKey(breakdownValues), part)
   }
@@ -53,12 +54,15 @@ export const isSplit = ({ parts }: NestedPart): boolean => {
   return parts.length > 1 || (parts.length === 1 && (first.value !== '' || isSplit(first)))
 }
 
+/** What is kept of a part that somebody opened. Its value alone could be another breakdown's too, as "(not set)" is. */
+export type OpenedPart = Pick<NestedPart, 'property' | 'value'>
+
 /** The part that somebody opened, after all it lies in. As far down as this answer still has it. */
-export const openedTrail = (whole: NestedPart, values: readonly string[]) => {
+export const openedTrail = (whole: NestedPart, opened: readonly OpenedPart[]) => {
   const trail = [whole]
-  for (const value of values) {
+  for (const { property, value } of opened) {
     // The rest can have the same value. It comes last, and has no parts to open.
-    const next = trail[trail.length - 1].parts.find(part => part.value === value)
+    const next = trail[trail.length - 1].parts.find(part => part.property === property && part.value === value)
     if (!next || !isSplit(next)) break
     trail.push(next)
   }

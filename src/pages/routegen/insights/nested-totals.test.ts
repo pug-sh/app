@@ -23,6 +23,7 @@ import {
 const { TOTAL, SUM, UNIQUE_USERS, AVG } = AggregationType
 const { SESSIONS, AVG_DURATION, BOUNCE_RATE, AVG_EVENTS_PER_SESSION } = SessionMetric
 const treeOf = (rows: typeof COUNTRIES) => nestedParts(rows, ['country', 'city', 'device']) as NestedPart
+const opened = (...values: string[]) => values.map((value, i) => ({ property: ['country', 'city'][i], value }))
 const outline = ({ name, total, parts }: NestedPart): unknown[] =>
   parts.length > 0 ? [name, total, parts.map(outline)] : [name, total]
 
@@ -72,7 +73,7 @@ describe('the rows of nested totals', () => {
       [false, 60, 1],
       [true, 40, 0],
     ])
-    expect(openedTrail(treeOf(COUNTRIES), ['$others'])).toHaveLength(1)
+    expect(openedTrail(treeOf(COUNTRIES), opened('$others'))).toHaveLength(1)
   })
 
   it('go one level down where that says more', () => {
@@ -95,13 +96,14 @@ describe('the rows of nested totals', () => {
 
   it.each([
     ['nothing', [], []],
-    ['a country', ['Italy'], ['Italy']],
-    ['one that says no more', ['France'], []],
-    ['a city that ends there', ['Italy', 'Naples'], ['Italy']],
-    ['a country that is gone', ['Spain', 'Naples'], []],
-  ])('are opened down to what an answer still has: %s', (_, values, names) => {
+    ['a country', opened('Italy'), ['Italy']],
+    ['one that says no more', opened('France'), []],
+    ['a city that ends there', opened('Italy', 'Naples'), ['Italy']],
+    ['a country that is gone', opened('Spain', 'Naples'), []],
+    ['a city that is called as a country', [{ property: 'city', value: 'Italy' }], []],
+  ])('are opened down to what an answer still has: %s', (_, parts, names) => {
     expect(
-      openedTrail(whole, values)
+      openedTrail(whole, parts)
         .slice(1)
         .map(({ name }) => name),
     ).toEqual(names)

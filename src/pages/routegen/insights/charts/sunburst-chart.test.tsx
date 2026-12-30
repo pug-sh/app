@@ -25,9 +25,11 @@ beforeEach(({ onTestFinished }) => {
   onTestFinished(() => void vi.restoreAllMocks())
 })
 
-const chart = (rows: typeof COUNTRIES) => <SunburstChart rows={rows} breakdowns={['country', 'city']} />
-const draw = (rows = COUNTRIES) =>
-  render(chart(rows), { wrapper: ({ children }) => <Provider store={store}>{children}</Provider> })
+const chart = (rows: typeof COUNTRIES, breakdowns = ['country', 'city']) => (
+  <SunburstChart rows={rows} breakdowns={breakdowns} />
+)
+const draw = (rows = COUNTRIES, breakdowns?: string[]) =>
+  render(chart(rows, breakdowns), { wrapper: ({ children }) => <Provider store={store}>{children}</Provider> })
 
 const path = () => screen.getByRole('navigation', { name: 'Opened part' })
 const trail = () => [...path().children].map(({ textContent }) => textContent).filter(Boolean)
@@ -186,6 +188,27 @@ it('stays open through a new answer for as long as that has the part', () => {
   rerender(chart([nested([], 7), nested(['France'], 7), nested(['France', ''], 7)]))
   expect(trail()).toEqual(['All'])
   expect(names()).toEqual(['country', 'France'])
+})
+
+// Every level has "(not set)" and one more, so the values alone don't tell one breakdown from another.
+const halves = (levels: number, path: string[] = []): typeof COUNTRIES => [
+  nested(path, 64 / 2 ** path.length),
+  ...(path.length < levels ? ['', 'x'].flatMap(value => halves(levels, [...path, value])) : []),
+]
+
+it.each([
+  ['one added at the end', ['country', 'city', 'device', 'plan'], 2],
+  ['the last taken away', ['country', 'city'], 1],
+  ['the first taken away', ['city', 'device'], 0],
+  ['the last two swapped', ['country', 'device', 'city'], 1],
+  ['the first two swapped', ['city', 'country', 'device'], 0],
+])('stays open as far as its breakdowns are the same, with %s', (_, breakdowns, levels) => {
+  const { rerender } = draw(halves(3), ['country', 'city', 'device'])
+  open('(not set)')
+  open('(not set)')
+  expect(trail()).toEqual(['All', '(not set)', '(not set)'])
+  rerender(chart(halves(breakdowns.length), breakdowns))
+  expect(trail()).toEqual(['All', ...Array(levels).fill('(not set)')])
 })
 
 it('goes three levels down, one by one', () => {
