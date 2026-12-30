@@ -5,12 +5,14 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Route } from 'wouter'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { RollingRange } from '@/api/genproto/common/v1/rolling_range_pb'
 import {
   type Dashboard,
   DashboardSchema,
   DashboardTileViewMode,
   VisualizationOptions_YAxisFormat,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -19,8 +21,9 @@ import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { copyOfDashboard, writeCopied } from './copied'
 import { fetchDashboardsAtom } from './dashboard.atoms'
 
-const { rpc, query, getFilterSchema } = vi.hoisted(() => ({
+const { rpc, listLinks, query, getFilterSchema } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn() },
+  listLinks: vi.fn(),
   query: vi.fn(),
   getFilterSchema: vi.fn(),
 }))
@@ -31,6 +34,7 @@ vi.mock('@/api/rpc', async () => {
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom(rpc),
     annotationsRPCAtom: atom({ list: async () => ({ annotations: [] }) }),
+    insightSharesRPCAtom: atom({ list: listLinks }),
     insightsRPCAtom: atom({ query, getFilterSchema, getPropertyValues: async () => ({ values: [] }) }),
   }
 })
@@ -124,6 +128,7 @@ beforeEach(() => {
   speakTestLanguage()
   const events = ['signup', 'purchase', 'crawler_request'].map((name, index) => ({ name, count: BigInt(9 - index) }))
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, { events }))
+  listLinks.mockReset().mockResolvedValue({ insightShares: [] })
   query.mockReset().mockResolvedValue(
     create(QueryResponseSchema, {
       result: { case: 'trends', value: { series: [{ eventKind: 'signup', points: [{ time: at(1), value: 4 }] }] } },
@@ -144,6 +149,32 @@ it('marks the text of the list', async () => {
   await pick('Delete')
   expect(screen.getByText(wide('This cannot be undone.'))).toBeTruthy()
   expect(unmarkedTexts()).toEqual([])
+})
+
+it('marks the text of the links to charts, and of what they ask', async () => {
+  listLinks.mockResolvedValue({
+    insightShares: [
+      create(InsightShareSchema, {
+        id: 'l1',
+        displayName: 'New sign-ups',
+        insight: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] } },
+        dates: { case: 'rollingRange', value: RollingRange.LAST_30_DAYS },
+        hasPassword: true,
+        allowDateChanges: true,
+        creatorDisplayName: 'Woof',
+        createTime: at(1),
+      }),
+    ],
+  })
+  await open('/dashboards', [])
+  expect(screen.getByText(wide('Shared charts'))).toBeTruthy()
+  for (const item of ['Change password', 'Remove password', 'Delete link']) {
+    await press('Link menu')
+    expect(unmarkedTexts()).toEqual([])
+    await pick(item)
+    expect(unmarkedTexts()).toEqual([])
+    await press('Cancel')
+  }
 })
 
 it('marks the text of a pasted dashboard, and of what to use for its names', async () => {

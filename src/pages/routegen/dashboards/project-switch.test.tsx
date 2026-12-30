@@ -32,6 +32,7 @@ vi.mock('@/api/rpc', async () => {
       list: (_req: unknown, opts: { headers: Record<string, string> }) =>
         deferredFor(opts.headers['x-project-id']).promise,
     }),
+    insightSharesRPCAtom: atom({ list: async () => ({ insightShares: [] }) }),
   }
 })
 

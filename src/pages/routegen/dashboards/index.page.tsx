@@ -36,6 +36,8 @@ import { DashboardsPlaceholder } from './list-placeholder'
 import { DashboardListRow, DashboardRowSkeleton } from './list-row'
 import { AiSetupLink } from './mcp-guide-link'
 import { withMatches } from './names'
+import { SharedCharts } from './shared-charts'
+import { fetchSharedChartsAtom } from './shared-charts.atoms'
 import { useDuplicateDashboard } from './use-duplicate-dashboard'
 import { useIncoming } from './use-incoming'
 
@@ -57,6 +59,7 @@ const Dashboards = () => {
   const dashboards = useAtomValue(dashboardListAtom)
   const error = useAtomValue(dashboardListErrorAtom)
   const fetchDashboards = useSetAtom(fetchDashboardsAtom)
+  const fetchSharedCharts = useSetAtom(fetchSharedChartsAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
   const duplicateDashboard = useDuplicateDashboard()
   const setPendingEditId = useSetAtom(pendingEditDashboardIdAtom)
@@ -71,8 +74,10 @@ const Dashboards = () => {
   )
 
   useEffect(() => {
-    if (project) fetchDashboards()
-  }, [fetchDashboards, project])
+    if (!project) return
+    fetchDashboards()
+    fetchSharedCharts()
+  }, [fetchDashboards, fetchSharedCharts, project])
 
   // The list already holds each dashboard, so its page's code is all that opening the first one would wait for.
   useEffect(() => {
@@ -276,6 +281,8 @@ const Dashboards = () => {
         ) : null}
 
         {renderBody()}
+        {/* Once the dashboards above it are there, so it never moves. */}
+        {(dashboards || error) && <SharedCharts query={query} />}
       </div>
     </Page>
   )
