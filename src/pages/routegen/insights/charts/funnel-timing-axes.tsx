@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import {
   chartCssVars,
@@ -8,8 +9,9 @@ import {
 } from '@/components/charts/chart-context'
 import { Grid } from '@/components/charts/grid'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { formatSeconds } from '../funnel-timing'
-import { AXIS_LABEL_MIN_GAP_PX, axisLabelWidth } from './helpers'
+import { formatSeconds, type TimingRow } from '../funnel-timing'
+import { AXIS_LABEL_MIN_GAP_PX, axisLabelWidth, labelWidth, rootScale } from './helpers'
+import { nameLines } from './name-lines'
 
 const MINUTE = 60
 const HOUR = 60 * MINUTE
@@ -22,10 +24,35 @@ const ROUND_TIMES = [
 ]
 const MAX_LABELS = 10
 
-// The names of the rows stand on the left. On a phone they would leave too little room for the times.
-const MARGIN = { top: 8, right: 24, bottom: 28, left: 136 }
-const PHONE_MARGIN = { ...MARGIN, left: 96 }
-export const useTimingMargin = () => (useIsMobile() ? PHONE_MARGIN : MARGIN)
+const MARGIN = { top: 8, right: 24, bottom: 28 }
+const NAME_GAP = 8
+const LINE_HEIGHT = 16 // of text-xs, at the browser's default font size
+const LINES_GAP = 14
+const MIN_ROW_HEIGHT = 36
+const PLOT_HEIGHT = 20
+
+/** The rows that have times, their names broken into lines, and a chart with room for those on the left. */
+export const useTimingLayout = (rows: TimingRow[]) => {
+  // More would leave too little room for the times.
+  const room = useIsMobile() ? 116 : 220
+  return useMemo(() => {
+    const drawn = rows.flatMap(row => (row.times ? [{ ...row, times: row.times }] : []))
+    const names = drawn.map(({ label }) => ({ name: label, lines: nameLines(label, room) }))
+    const lines = names.map(({ lines }) => lines)
+    const highest = Math.max(...lines.map(({ length }) => length)) * LINE_HEIGHT * rootScale()
+    const rowHeight = Math.max(MIN_ROW_HEIGHT, highest + LINES_GAP)
+    // A share of a row, which the chart also keeps free at either end.
+    const barGap = 1 - PLOT_HEIGHT / rowHeight
+    return {
+      drawn,
+      names,
+      longest: Math.max(...drawn.map(({ times }) => times.max)),
+      barGap,
+      margin: { ...MARGIN, left: Math.ceil(Math.max(0, ...lines.flat().map(labelWidth))) + NAME_GAP },
+      height: rowHeight * (drawn.length + barGap) + MARGIN.top + MARGIN.bottom,
+    }
+  }, [rows, room])
+}
 
 /**
  * Where a time stands. Most people take seconds or minutes and a few take days, so on an even scale one of those would
@@ -34,12 +61,12 @@ export const useTimingMargin = () => (useIsMobile() ? PHONE_MARGIN : MARGIN)
 export const placeOfTime = (seconds: number) => Math.log1p(seconds)
 
 /** For a horizontal bar chart of such places: round times under it, with a line up from each, and the rows' names. */
-export const TimingAxes = ({ longest }: { longest: number }) => {
-  const { barScale, barXAccessor, containerRef, data, innerWidth, margin } = useChartStable()
+export const TimingAxes = ({ longest, names }: Pick<ReturnType<typeof useTimingLayout>, 'longest' | 'names'>) => {
+  const { barScale, containerRef, innerWidth, margin } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const scale = useYScale()
   const settled = useSettledYScale()
-  if (!container || !barScale || !barXAccessor) return null
+  if (!container || !barScale) return null
 
   const zero = { time: 0, label: formatSeconds(0) }
   const ticks = [zero]
@@ -72,17 +99,20 @@ export const TimingAxes = ({ longest }: { longest: number }) => {
               <span className="whitespace-nowrap text-chart-label">{label}</span>
             </div>
           ))}
-          {data.map(row => {
-            const name = barXAccessor(row)
+          {names.map(({ name, lines }) => {
             const middle = (barScale(name) ?? 0) + barScale.bandwidth() / 2
             return (
               <span
                 key={name}
                 translate="no"
-                className="absolute left-0 line-clamp-2 -translate-y-1/2 text-right text-muted-foreground [overflow-wrap:anywhere]"
-                style={{ top: margin.top + middle, width: margin.left - 8 }}
+                className="absolute left-0 -translate-y-1/2 text-right whitespace-nowrap text-muted-foreground"
+                style={{ top: margin.top + middle, width: margin.left - NAME_GAP }}
               >
-                {name}
+                {lines.map((line, i) => (
+                  <span key={i} className="block">
+                    {line}
+                  </span>
+                ))}
               </span>
             )
           })}

@@ -1,6 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
+import { breakable } from '@/components/breakable'
 import { type TimingRow, timingNumbers } from '../funnel-timing'
+import { WORD_BREAKS } from './name-lines'
 
 export const FunnelTimingTable = ({
   rows,
@@ -33,7 +35,7 @@ export const FunnelTimingTable = ({
         {rows.map(row => (
           <tr key={row.label} className="border-t border-border/50">
             <th scope="row" translate="no" className="min-w-28 py-1.5 pr-2 font-normal [overflow-wrap:anywhere]">
-              {row.label}
+              {breakable(row.label, WORD_BREAKS)}
             </th>
             {timingNumbers(row, { short }).map(({ label, value }) => (
               <td key={label} className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums last:pr-0">
