@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { type ReactNode, useLayoutEffect } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DataPointSchema,
   Granularity,
@@ -36,6 +36,10 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 const { TrafficStatTile } = await import('./traffic-stat-tile')
 
 const day = (d: number) => new Date(Date.UTC(2026, 6, d))
+
+// A date of another year than now's would say which.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: day(20) }))
+afterEach(() => void vi.useRealTimers())
 
 const trends = (points: [number, number][]) => ({
   result: {
