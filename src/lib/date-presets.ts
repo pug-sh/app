@@ -108,7 +108,7 @@ const LAST_3_MONTHS_PRESET: DatePreset = { label: 'Last 3 months', resolve: now 
 // What the Notes page opens on.
 export const last3MonthsRange = () => fromPreset(LAST_3_MONTHS_PRESET)
 
-// One list behind every page-level picker.
+// One list behind every page-level picker. Insights adds one of its own.
 export const TIME_RANGE_PRESETS: DatePreset[] = [
   LAST_24_HOURS_PRESET,
   { label: 'Today', resolve: todayRange },
@@ -127,6 +127,7 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
 ]
 /* oxlint-enable lingui/no-unlocalized-strings */
 
+// The longest range the server answers by minute, which hourly candles are made of.
 export const INSIGHTS_TIME_RANGE_PRESETS = [LAST_6_HOURS_PRESET, ...TIME_RANGE_PRESETS]
 
 // A stored preset is stale by the next query, so re-resolve it by label; anything else passes through. exactEnd resolves
