@@ -367,6 +367,7 @@ it.each([
 })
 
 it("doesn't carry hours picked for a week back to a saved month", async () => {
+  onNov14()
   serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.DAY)
   await act(async () => mount())
   await choose('time', 'Last 7 days')

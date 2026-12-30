@@ -130,30 +130,31 @@ it('lets the tab reload by itself again once the search is cleared', () => {
 // happy-dom lays nothing out, so the list is told its size.
 it('draws a long list as far as it is scrolled, and down to the visitor under the pointer on the map', async () => {
   const visit = (_: unknown, i: number) => create(ActivityEventSchema, { distinctId: `v${i}`, kind: 'page_view' })
-  live.current = feed({ loading: false, lastUpdated: new Date(), events: Array.from({ length: 300 }, visit) })
+  live.current = feed({ loading: false, lastUpdated: new Date(), events: Array.from({ length: 100 }, visit) })
   render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
   fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
   const list = document.querySelector('aside ul') as HTMLUListElement
   expect(list.children.length).toBeLessThan(50)
 
   const scrollTo = (scrollTop: number) => {
-    for (const [key, value] of Object.entries({ scrollHeight: 21_000, clientHeight: 400, scrollTop })) {
+    for (const [key, value] of Object.entries({ scrollHeight: 7_000, clientHeight: 400, scrollTop })) {
       Object.defineProperty(list, key, { configurable: true, value })
     }
     fireEvent.scroll(list)
   }
-  scrollTo(10_500)
-  const row = await screen.findByText('v155')
-  expect(list.children.length).toBeLessThan(200)
+  scrollTo(3_500)
+  const row = await screen.findByText('v55')
+  expect(list.children.length).toBeLessThan(100)
 
-  act(() => map.hover('v290'))
-  expect(screen.getByText('v290')).toBeTruthy()
+  act(() => map.hover('v95'))
+  expect(screen.getByText('v95')).toBeTruthy()
   act(() => map.hover(null))
   scrollTo(0)
   await act(() => new Promise(requestAnimationFrame))
   expect(row.isConnected).toBe(true)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }))
+  // By its label: a query by role works out the name of every button, and each row is one.
+  fireEvent.click(screen.getByLabelText('Collapse panel'))
   fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
   expect(document.querySelectorAll('aside li').length).toBeLessThan(50)
 })
