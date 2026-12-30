@@ -6,20 +6,20 @@ import { cn } from '@/lib/utils'
 
 /** A field for a password, with an eye that shows what is in it. */
 const PasswordInput = ({
-  shareId,
+  savedAs,
   className,
   ...props
 }: Omit<ComponentProps<typeof Input>, 'type'> & {
   /**
-   * The shared page that the password opens. It gives the browser a name to save it under, or the browser would fill in
-   * the visitor's own password for Pug, and offer to save this one over it.
+   * A name for the browser to save it under, for a password that isn't an account's. Without one the browser would fill
+   * in the visitor's own password for Pug, and offer to save this one over it.
    */
-  shareId?: string
+  savedAs?: string
 }) => {
   const [visible, setVisible] = useState(false)
   return (
     <div className="relative">
-      {shareId && <input type="text" autoComplete="username" value={shareId.slice(0, 8)} readOnly hidden />}
+      {savedAs && <input type="text" autoComplete="username" value={savedAs} readOnly hidden />}
       <Input
         {...props}
         type={visible ? 'text' : 'password'}

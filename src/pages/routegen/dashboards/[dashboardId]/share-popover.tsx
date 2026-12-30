@@ -15,8 +15,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
+import { readsHiddenRow } from '../../insights/formula-state'
 import type { ShareChange } from '../dashboard.atoms'
-import { shareMark } from '../share-mark'
+import { sharedPageUrl, shareMark } from '../share-mark'
 import { SharePassword } from './share-password'
 
 // View-mode-only sharing control: toggles public access, surfaces the copyable public link, and sets its password.
@@ -29,10 +30,12 @@ export const ShareControl = ({
   onShare: (change: ShareChange) => Promise<boolean>
 }) => {
   // Empty when the dashboard is private.
-  const { shareId, hasSharePassword } = dashboard
+  const { shareId, hasSharePassword, tiles } = dashboard
   const isPublic = shareId !== ''
   const { Icon, label } = shareMark(dashboard)
-  const shareUrl = isPublic ? `${window.location.origin}/shared/${shareId}` : ''
+  // The page works its formulas out by itself.
+  const sendsHiddenLines = tiles.some(({ content }) => content.case === 'insight' && readsHiddenRow(content.value.spec))
+  const shareUrl = isPublic ? sharedPageUrl(shareId) : ''
   const [switching, setSwitching] = useState(false)
   // Whether any change is under way, here or of the password. Of two at once, the older answer could come last and stay.
   const [busy, setBusy] = useState(false)
@@ -73,7 +76,11 @@ export const ShareControl = ({
         {isPublic ? <Icon className="size-4 text-link" /> : <Share className="size-3" />}
         <span>{isPublic ? label : t`Share`}</span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent
+        align="end"
+        // In dark, --input is the popover's own color, and the fields would have no edge.
+        className="w-80 [--input:var(--border)]"
+      >
         <PopoverHeader>
           <PopoverTitle>
             <Trans>Share dashboard</Trans>
@@ -105,6 +112,13 @@ export const ShareControl = ({
                 ? t`Anyone with the link and the password can view this dashboard.`
                 : t`Anyone with the link can view this dashboard.`}
             </p>
+            {sendsHiddenLines && (
+              <p className="text-xs text-caution">
+                <Trans>
+                  A formula here uses hidden lines. Their numbers are sent along, though the page doesn't show them.
+                </Trans>
+              </p>
+            )}
           </>
         ) : null}
       </PopoverContent>

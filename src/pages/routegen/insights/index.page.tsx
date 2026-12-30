@@ -24,6 +24,7 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { insightsRPCAtom } from '@/api/rpc'
+import { useCan } from '@/auth/can'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -55,13 +56,7 @@ import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
-import {
-  alignRangeStart,
-  clampGranularity,
-  clampRange,
-  granularityDisabledReason,
-  isGranularityAllowed,
-} from '@/lib/granularity'
+import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
@@ -75,6 +70,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { barsOver, firstBar, hasNoBars } from './bars'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -137,7 +133,7 @@ import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteRea
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
 import { compareWithPrior } from './period-change'
-import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
+import { datesBlockedReason, rowsBlockedReason } from './retention-days'
 import {
   asksForValues,
   formDays,
@@ -150,6 +146,7 @@ import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, tot
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { askWithTotalAtom } from './session-total'
 import { formType, sessionFormat, sessionQuery } from './sessions'
+import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
@@ -189,6 +186,7 @@ const viewAt = ({ insightType, nestBreakdowns }: ReturnType<typeof readFilterQue
 const Insights = () => {
   // Project and RPC context.
   const project = useAtomValue(activeProjectAtom)
+  const can = useCan()
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -303,16 +301,8 @@ const Insights = () => {
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
-  // Neither has buckets, but a request names a size for them, and each size has a longest range.
-  const hasNoBuckets = isWeekdayHour || isHowOften
-  const ownGranularity = () => {
-    if (hasNoBuckets) return clampGranularity(Granularity.DAY, timeRange)
-    // 24-hour days and day ranges don't go with every size of the rows.
-    return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
-  }
-  const granularity = ownGranularity()
-  // They start on a whole hour, as a tile does on a board by hour, and on a day over a range too long for such a board.
-  const startsOn = isGranularityAllowed(Granularity.HOUR, timeRange) ? Granularity.HOUR : Granularity.DAY
+  const hasNoBuckets = hasNoBars(askedType)
+  const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -579,16 +569,14 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: exactStart
-                  ? timeRange.from
-                  : alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: exactStart ? timeRange.from : firstBar(askedType, timeRange, granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, exactStart, reportingTimeZone],
+    [askedSpec, askedType, granularity, timeRange, exactStart, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -951,6 +939,22 @@ const Insights = () => {
     topK,
     sessionMetric: askedSpec.session?.metric,
   })
+  const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
+  const shareLink = (title: string) =>
+    tileSpec &&
+    timeRange && (
+      <ShareLink
+        title={title}
+        spec={tileSpec}
+        viewMode={viewMode}
+        viewReason={
+          showFunnelTiming ? t`A link can't show this view yet. Switch it back to Conversion first.` : undefined
+        }
+        visualization={drawsTrends ? visualization : undefined}
+        granularity={granularity}
+        range={timeRange}
+      />
+    )
   const viewChip = (
     <OptionChip
       label={t`view`}
@@ -986,12 +990,14 @@ const Insights = () => {
               <Trans>Download CSV</Trans>
             </Button>
           ) : null}
-          {canShare ? (
+          {canShare && (canLink || !isMap) ? (
             <ShareChartButton
-              targetRef={chartRef}
+              // The map paints into a WebGL canvas, which a DOM snapshot copies as a blank rectangle.
+              targetRef={isMap ? undefined : chartRef}
               defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
+              link={canLink ? shareLink : undefined}
             />
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}

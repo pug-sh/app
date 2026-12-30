@@ -102,7 +102,7 @@ const show = (
 const showShared = (
   spec: InsightQuerySpec,
   outcome: MessageInitShape<typeof RenderedTileSchema>['outcome'],
-  timeRange = EIGHT_WEEKS_LONG,
+  asked = EIGHT_WEEKS_LONG,
 ) =>
   render(
     <Provider store={createStore()}>
@@ -110,7 +110,7 @@ const showShared = (
         renderedTile={create(RenderedTileSchema, { tile: tileOf(spec), outcome })}
         granularity={Granularity.DAY}
         timeZone="UTC"
-        timeRange={timeRange}
+        asked={asked}
       />
     </Provider>,
   )

@@ -190,6 +190,7 @@ export const InsightsContent = memo(function InsightsContent({
   topKIncompleteReason = null,
   userFlowIncompleteReason = null,
   compact = false,
+  alone = false,
   lightNumbers = false,
   emptyQualifier,
   awaitingEvent = false,
@@ -304,6 +305,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Why the user-flow query isn't running, when it isn't. Mirrors topKIncompleteReason.
   userFlowIncompleteReason?: string | null
   compact?: boolean
+  // Whether it is compact, and still the one chart of its page.
+  alone?: boolean
   lightNumbers?: boolean
   emptyQualifier?: EmptyQualifier
   // A tile with no event never sends a request, so it must not claim to be loading.
@@ -847,6 +850,7 @@ export const InsightsContent = memo(function InsightsContent({
         totals={showsRangeValues ? undefined : seriesTotals}
         ofSessions={ofSessions}
         compact={compact}
+        alone={alone}
         showSeriesNames={showsRangeValues || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
@@ -856,15 +860,23 @@ export const InsightsContent = memo(function InsightsContent({
         trends={trends}
       />
     )
-    const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>
+    // Alone on a page, the chart keeps its room: a legend that is too long for the rest scrolls. A legend's last line
+    // reaches 2px out of its box, and without the padding every one would scroll by those.
+    const legend = () =>
+      alone ? <div className="-mb-0.5 min-h-0 overflow-y-auto pb-0.5">{renderLegend()}</div> : renderLegend()
+    const chart = (
+      <div className={compact ? cn('h-full min-w-0 flex-1', alone ? 'min-h-45' : 'min-h-0') : 'min-w-0'}>
+        {renderChart()}
+      </div>
+    )
 
     return (
       <div className={compact ? 'flex h-full min-h-0 flex-col gap-3' : undefined}>
         {legendHidden || resolvedLegendPosition !== 'right' ? (
           <>
-            {legendHidden || resolvedLegendPosition !== 'top' ? null : renderLegend()}
+            {legendHidden || resolvedLegendPosition !== 'top' ? null : legend()}
             {chart}
-            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : renderLegend()}
+            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : legend()}
           </>
         ) : (
           <div

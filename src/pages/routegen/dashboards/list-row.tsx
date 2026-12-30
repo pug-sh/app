@@ -29,12 +29,12 @@ const formatDashboardTime = (date: Date) =>
   })
 
 // Relative time by default, absolute on hover (per the time-display convention).
-const TimeStat = ({ label, ts }: { label: string; ts: Timestamp | undefined }) => {
+export const TimeStat = ({ label, ts }: { label?: string; ts: Timestamp | undefined }) => {
   const date = tsToDate(ts)
   if (!date) return null
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums md:justify-end">
-      <span>{label}</span>
+      {label && <span>{label}</span>}
       <HoverSwap primary={formatRelative(date)} secondary={formatDashboardTime(date)} />
     </span>
   )

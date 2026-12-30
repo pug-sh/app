@@ -165,7 +165,7 @@ it('is drawn on a public link as on the board', () => {
         })}
         granularity={Granularity.DAY}
         timeZone="UTC"
-        timeRange={RANGE}
+        asked={RANGE}
       />
     </Provider>,
   )

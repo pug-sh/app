@@ -12,6 +12,12 @@ export type RetentionDays = { readonly rollingDays: boolean; readonly dayRanges:
 
 const { DAY, WEEK, MONTH } = Granularity
 
+/** The columns of a saved query. */
+export const daysOf = (spec: InsightQuerySpec): RetentionDays => ({
+  rollingDays: spec.retentionRollingDays,
+  dayRanges: spec.retentionDayRanges,
+})
+
 export const MAX_RANGES = QUERY_LIMITS.dayRanges ?? Number.POSITIVE_INFINITY
 const MAX_DAY = QUERY_LIMITS.lastDay ?? Number.POSITIVE_INFINITY
 
@@ -61,10 +67,8 @@ export const datesBlockedReason = (days: RetentionDays, granularity: Granularity
 
 /** Why a tile isn't drawn: its board has one granularity for all of them, and its columns don't go with it. */
 export const boardBlockedReason = (spec: InsightQuerySpec | undefined, granularity: Granularity) => {
-  if (!spec) return undefined
-  const { retentionRollingDays: rollingDays, retentionDayRanges: dayRanges } = spec
-  if (!rowsBlockedReason({ rollingDays, dayRanges }, granularity)) return undefined
-  if (dayRanges.length > 0) {
+  if (!spec || !rowsBlockedReason(daysOf(spec), granularity)) return undefined
+  if (spec.retentionDayRanges.length > 0) {
     return t`Day ranges need a board by day, week or month. Set the board's granularity to one of these.`
   }
   return t`24-hour days need a board by day. Set the board's granularity to Day, or use day ranges in this tile.`

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
@@ -14,8 +15,9 @@ import { routes } from '@/pages/routes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { copyOfDashboard, writeCopied } from './copied'
 
-const { rpc, getFilterSchema, reportError } = vi.hoisted(() => ({
+const { rpc, listLinks, getFilterSchema, reportError } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+  listLinks: vi.fn(),
   getFilterSchema: vi.fn(),
   reportError: vi.fn(),
 }))
@@ -27,6 +29,7 @@ vi.mock('@/api/rpc', async () => {
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom(rpc),
     insightsRPCAtom: atom({ getFilterSchema }),
+    insightSharesRPCAtom: atom({ list: listLinks }),
   }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -75,6 +78,7 @@ beforeEach(() => {
   }))
   rpc.upsert.mockReset().mockResolvedValue({ dashboard: growth })
   rpc.delete.mockReset().mockResolvedValue({})
+  listLinks.mockReset().mockResolvedValue({ insightShares: [] })
   clearSchemaCache()
   getFilterSchema
     .mockReset()
@@ -87,6 +91,25 @@ it('loads the code of the page its rows open', async () => {
   const prefetch = vi.spyOn(routes['/p/:projectId/dashboards/:dashboardId'].component, 'prefetch')
   await open()
   expect(prefetch).toHaveBeenCalled()
+})
+
+it('has the links to charts below the dashboards, and not before them', async () => {
+  listLinks.mockResolvedValue({
+    insightShares: [create(InsightShareSchema, { id: 'l1', displayName: 'New sign-ups' })],
+  })
+  let answer = (_: unknown) => {}
+  rpc.list.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+  await open()
+  expect(listLinks).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('New sign-ups')).toBeNull()
+
+  await act(async () => answer({ dashboards: [growth] }))
+  expect(screen.getByText('Growth').compareDocumentPosition(screen.getByText('New sign-ups'))).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+  fireEvent.change(screen.getByPlaceholderText('Search dashboards'), { target: { value: 'sign' } })
+  expect(screen.queryByText('Growth')).toBeNull()
+  expect(screen.getByText('New sign-ups')).toBeTruthy()
 })
 
 it('duplicates a dashboard as it is saved now, not as the list read it', async () => {

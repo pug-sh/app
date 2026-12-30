@@ -7,6 +7,7 @@ import { BillingService } from './genproto/dashboard/billing/v1/billing_pb'
 import { CustomersService } from './genproto/dashboard/customers/v1/customers_pb'
 import { DashboardsService } from './genproto/dashboard/dashboards/v1/dashboards_pb'
 import { IdeasService } from './genproto/dashboard/ideas/v1/ideas_pb'
+import { InsightSharesService } from './genproto/dashboard/insightshares/v1/insightshares_pb'
 import { MCPGrantsService } from './genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { OrgsService } from './genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from './genproto/dashboard/projects/v1/projects_pb'
@@ -43,6 +44,8 @@ export const billingRPCAtom = atom(get => createClient(BillingService, get(trans
 // Dashboard, project-scoped (JWT auth + x-project-id header from projectHeaderAtom)
 export const dashboardsRPCAtom = atom(get => createClient(DashboardsService, get(transportAtom)))
 export const insightsRPCAtom = atom(get => createClient(InsightsService, get(transportAtom)))
+// The links to single charts.
+export const insightSharesRPCAtom = atom(get => createClient(InsightSharesService, get(transportAtom)))
 export const findingsRPCAtom = atom(get => createClient(FindingsService, get(transportAtom)))
 export const activityRPCAtom = atom(get => createClient(ActivityService, get(transportAtom)))
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))

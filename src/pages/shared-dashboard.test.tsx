@@ -162,7 +162,7 @@ it('never says a link is no longer available before its answer', () => {
       </Route>
     </Router>,
   )
-  expect(html).not.toContain('Dashboard not available')
+  expect(html).not.toContain("This page isn't available")
   expect(html).toContain('Loading dashboard')
 })
 
@@ -416,10 +416,10 @@ it.each([
 // Only the server's "not found" says the link is no good. A dashboard saved by the hour over a month asks twice, and
 // either request can fail.
 it.each([
-  ['first', Code.NotFound, 'Dashboard not available'],
-  ['second', Code.NotFound, 'Dashboard not available'],
-  ['first', Code.Unavailable, 'Failed to load dashboard'],
-  ['second', Code.Unavailable, 'Failed to load dashboard'],
+  ['first', Code.NotFound, "This page isn't available"],
+  ['second', Code.NotFound, "This page isn't available"],
+  ['first', Code.Unavailable, "Couldn't load this page"],
+  ['second', Code.Unavailable, "Couldn't load this page"],
 ])('when the %s request fails with code %i, says "%s"', async (request, code, message) => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.HOUR)
@@ -509,7 +509,7 @@ it('says a link unshared while an old answer is up is no longer available', asyn
     throw new ConnectError('gone', Code.NotFound)
   })
   await act(async () => mount())
-  expect(await screen.findByText('Dashboard not available')).toBeTruthy()
+  expect(await screen.findByText("This page isn't available")).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
 })
 
@@ -746,8 +746,8 @@ describe('in another language', () => {
   })
 
   it.each([
-    [Code.NotFound, 'Dashboard not available'],
-    [Code.Unavailable, 'Failed to load dashboard'],
+    [Code.NotFound, "This page isn't available"],
+    [Code.Unavailable, "Couldn't load this page"],
   ])('marks its own text for a link that shows nothing, code %i', async (code, title) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     query.mockRejectedValue(new ConnectError('no', code))
