@@ -39,6 +39,45 @@
     "q": "S4S9_Qo9CAESCgoICgZzaWdudXAqLQoUCgUkY2l0eRABGgdaw7xyaWNoKAEKFQoEcGxhbhALIgNwcm8iBHRlYW0oAxIQCgYIgJy42AYSBgiYvdHZBhgD"
   },
   {
+    "name": "all events in one line",
+    "question": {
+      "spec": {
+        "insightType": "INSIGHT_TYPE_TRENDS",
+        "events": [
+          {
+            "event": {},
+            "combineKinds": true
+          }
+        ]
+      },
+      "timeRange": {
+        "from": "2026-12-01T00:00:00Z",
+        "to": "2026-12-30T01:30:00Z"
+      },
+      "granularity": "GRANULARITY_DAY"
+    },
+    "q": "VbbRfwoICAESBAoAMAESEAoGCICcuNgGEgYImL3R2QYYAw"
+  },
+  {
+    "name": "a line for each kind of event",
+    "question": {
+      "spec": {
+        "insightType": "INSIGHT_TYPE_TRENDS",
+        "events": [
+          {
+            "event": {}
+          }
+        ]
+      },
+      "timeRange": {
+        "from": "2026-12-01T00:00:00Z",
+        "to": "2026-12-30T01:30:00Z"
+      },
+      "granularity": "GRANULARITY_DAY"
+    },
+    "q": "-epVMAoGCAESAgoAEhAKBgiAnLjYBhIGCJi90dkGGAM"
+  },
+  {
     "name": "a sum by category, by the week from a Thursday",
     "question": {
       "spec": {

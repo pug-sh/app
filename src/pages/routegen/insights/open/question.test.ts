@@ -43,6 +43,7 @@ const BY_MINUTE = {
 
 const signup = { event: { kind: 'signup' } }
 const purchase = { event: { kind: 'purchase' } }
+const anyEvent = { event: { kind: '' } }
 const is = (property: string, value: string) => ({
   property,
   source: PropertySource.AUTO,
@@ -173,8 +174,17 @@ describe('openLink', () => {
       { insightType: RETENTION, retentionJoin: RetentionJoin.FIRST_IN_RANGE, events: [signup] },
     ],
     ['bots too', { insightType: TRENDS, events: [signup], includeBots: true }],
-    ['every kind of event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
-    ['one event beside all of them', { insightType: TRENDS, events: [signup, { event: { kind: '' } }] }],
+    ['one event beside all of them', { insightType: TRENDS, events: [signup, anyEvent] }],
+    ['any event by some filters', { insightType: TRENDS, events: [{ event: { filters: [is('$os', 'iOS')] } }] }],
+    ['the hours of a week for any event', { insightType: WEEKDAY_HOUR, events: [{ ...anyEvent, combineKinds: true }] }],
+    [
+      'events of one kind that are to be one line for all kinds',
+      { insightType: TRENDS, events: [{ ...signup, combineKinds: true }] },
+    ],
+    [
+      'a funnel whose steps are to be one line for all kinds',
+      { insightType: FUNNEL, events: [signup, purchase].map(event => ({ ...event, combineKinds: true })) },
+    ],
   ])('opens a question however it is written: %s', (_name, spec) => {
     expect(openLink(questionLink(asking(spec)))).toEqual({ search: expect.any(String) })
   })
@@ -226,7 +236,8 @@ describe('openLink', () => {
       { insightType: SESSION_STATS, session: { metrics: [SessionMetric.SESSIONS, SessionMetric.BOUNCE_RATE] } },
     ],
     ['a usual range', { insightType: USUAL_RANGE, events: [signup] }],
-    ['how often anything happened', { insightType: HOW_OFTEN, events: [{ event: { kind: '' } }] }],
+    ['how often anything happened', { insightType: HOW_OFTEN, events: [anyEvent] }],
+    ['a funnel with any event as a step', { insightType: FUNNEL, events: [signup, anyEvent] }],
     [
       'the pages visits began on',
       {

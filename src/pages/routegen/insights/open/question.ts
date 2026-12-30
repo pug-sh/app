@@ -103,6 +103,7 @@ const spelledOut = (request: QueryRequest) => {
     if (!isMeasured(spec, row)) Object.assign(event, { aggregation: TOTAL, percentile: 0 })
     event.aggregation ||= TOTAL
     if (!PROPERTY_AGGREGATIONS.has(event.aggregation)) event.aggregationProperty = ''
+    if (spec.insightType !== TRENDS || event.event?.kind) event.combineKinds = false
   }
   if (spec.breakdowns.length > 0) spec.breakdownLimit ||= SERVER_BREAKDOWN_LIMIT
   spec.retentionMeasure ||= RetentionMeasure.CAME_BACK
