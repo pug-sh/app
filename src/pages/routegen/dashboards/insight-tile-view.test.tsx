@@ -229,6 +229,30 @@ it.each([
   expect(drawn(DashboardTileViewMode.KPI)).toBe(own)
 })
 
+it("has a split funnel's largest part first, and the rest of them last", () => {
+  const people = { $others: 90, Android: 20, iOS: 30 }
+  const series = Object.entries(people).map(([$os, total]) => ({
+    breakdown: { $os },
+    steps: [{ eventKind: 'visit', total }],
+  }))
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.FUNNEL,
+          events: [{ event: { kind: 'visit' } }],
+          breakdowns: [{ property: '$os' }],
+        })}
+        result={create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } }).result}
+        granularity={Granularity.DAY}
+      />
+    </Provider>,
+  )
+  const names = [...container.querySelectorAll('.group [translate="no"]')].map(({ textContent }) => textContent)
+  expect(names).toEqual(['iOS', 'Android', '(others)'])
+})
+
 // An assistant can store a split without a limit. The server then keeps ten values.
 it.each([
   ['nothing', 9, ''],

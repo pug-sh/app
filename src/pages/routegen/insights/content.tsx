@@ -165,6 +165,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionResult,
   resultSpec,
   spendHas,
+  readOnly,
   onCurrency,
   onFilterSpend,
   userFlow,
@@ -257,6 +258,8 @@ export const InsightsContent = memo(function InsightsContent({
   resultSpec?: InsightQuerySpec
   // What the event a sum is divided by is known to have. A shared dashboard leaves it out: its reader may not ask.
   spendHas?: readonly string[]
+  // Whether nobody can change the chart from here, so it doesn't say what to change.
+  readOnly?: boolean
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
   // Puts the filters on people on the event a sum is divided by too.
@@ -722,6 +725,7 @@ export const InsightsContent = memo(function InsightsContent({
         timeZone={timeZone}
         compact={compact}
         spendHas={spendHas}
+        readOnly={readOnly}
         onCurrency={onCurrency}
         onFilterSpend={onFilterSpend}
       />

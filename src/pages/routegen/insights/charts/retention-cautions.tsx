@@ -79,12 +79,14 @@ export const SpendCautions = ({
   result: { overall, currencyCodes, spendCurrencyCodes },
   spec,
   spendHas,
+  readOnly,
   onCurrency,
   onFilterSpend,
 }: {
   result: RetentionResult
   spec: InsightQuerySpec
   spendHas?: readonly string[]
+  readOnly?: boolean
   onCurrency?: OnCurrency
   onFilterSpend?: () => void
 }) => {
@@ -99,6 +101,21 @@ export const SpendCautions = ({
   const dividedBy = currenciesOf(spec.retentionSpend?.amountProperty, spendCurrencyCodes)
   // Dollars over minutes need no rate, but dollars and euros are still added up there.
   const alone = summed && dividedBy ? [] : (summed ?? dividedBy ?? [])
+  const advice = () => {
+    if (onFilterSpend && missing.filters.length > 0) {
+      return (
+        <Fix onClick={onFilterSpend}>
+          <Trans>Filter it the same way</Trans>
+        </Fix>
+      )
+    }
+    if (readOnly) return null
+    return (
+      <span className="text-muted-foreground">
+        <Trans>Filter that event in its own row too, if it has a property for this.</Trans>
+      </span>
+    )
+  }
   return (
     <>
       {names ? (
@@ -110,15 +127,7 @@ export const SpendCautions = ({
             </Trans>
           }
         >
-          {onFilterSpend && missing.filters.length > 0 ? (
-            <Fix onClick={onFilterSpend}>
-              <Trans>Filter it the same way</Trans>
-            </Fix>
-          ) : (
-            <span className="text-muted-foreground">
-              <Trans>Filter that event in its own row too, if it has a property for this.</Trans>
-            </span>
-          )}
+          {advice()}
         </Caution>
       ) : null}
       {divides && summed && dividedBy && !inOne ? (

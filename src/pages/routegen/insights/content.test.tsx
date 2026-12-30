@@ -3,7 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
@@ -679,6 +679,10 @@ describe('InsightsContent likely range of who came back', () => {
   const start = '2026-11-11T00:00:00Z'
   const points = [{ time: timestampFromDate(new Date(start)), value: 100 }]
   const cohort = create(RetentionCohortSchema, { cohort: start, cohortSize: 4, points })
+
+  // The column's date would say its year in any other.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T12:00:00Z') }))
+  afterEach(() => void vi.useRealTimers())
 
   it.each([
     ['one table', []],

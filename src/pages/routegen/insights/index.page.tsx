@@ -55,7 +55,7 @@ import { useKeptPage } from '@/hooks/use-kept-page'
 import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
-import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
+import { getSeriesColor } from '@/lib/event-colors'
 import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
@@ -115,6 +115,7 @@ import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-ed
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
+import { toFunnelSeriesData } from './funnel-series'
 import { drawsTimes, type TimingPlot } from './funnel-timing'
 import {
   breakdownLabel,
@@ -126,7 +127,6 @@ import {
   resultFor,
   seriesName,
   shareCardTitle,
-  sortFunnelSteps,
   sortTrendSeries,
 } from './helpers'
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
@@ -144,7 +144,6 @@ import {
 } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
-import { askWithTotalAtom } from './session-total'
 import { formType, sessionFormat, sessionQuery } from './sessions'
 import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
@@ -190,7 +189,6 @@ const Insights = () => {
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
-  const askWithTotal = useSetAtom(askWithTotalAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
@@ -597,7 +595,7 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const resp = await askWithTotal(request, sent => insightsRPC.query(sent, { headers, signal }))
+      const resp = await insightsRPC.query(request, { headers, signal })
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
       // filter values: insightType/counts answer "what kinds of insights get run, how complex"
@@ -788,16 +786,10 @@ const Insights = () => {
     return result.value.rows
   }, [result])
 
-  const funnelSeriesData = useMemo(() => {
-    const labels = disambiguateLabels(funnelSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1))))
-    return funnelSeriesList.map((series, si) => ({
-      label: labels[si],
-      breakdown: series.breakdown,
-      steps: sortFunnelSteps(series.steps, resultKinds),
-      // Breakdown funnels: distinct color per split (see getIndexedColor).
-      color: getIndexedColor(si).dot,
-    }))
-  }, [funnelSeriesList, resultKinds, themeRevision])
+  const funnelSeriesData = useMemo(
+    () => toFunnelSeriesData(funnelSeriesList, resultKinds),
+    [funnelSeriesList, resultKinds, themeRevision],
+  )
 
   const retentionLabels = useMemo(
     () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1)))),

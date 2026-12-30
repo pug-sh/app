@@ -1929,6 +1929,7 @@ describe('when a note is', () => {
   })
 
   it('a new range has its bar at once', async () => {
+    at('2026-05-03T12:00:00Z')
     const { container } = await renderChart(OrgRole.MEMBER, [])
     rpc.create.mockReturnValue(new Promise(() => {}))
     await openComposer(container, 1)

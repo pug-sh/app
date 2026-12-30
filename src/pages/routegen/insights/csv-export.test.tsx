@@ -322,13 +322,14 @@ const answer = (result: Answer) => query.mockResolvedValueOnce(create(QueryRespo
 const rowsOf = (...kinds: string[]) => kinds.map(kind => ({ kind, filters: [] }))
 const readLines = async (name: string) => (await readDownload(name)).trimEnd().split('\r\n')
 
-it('exports each step of a funnel, and of every split of it', async () => {
+it('exports each step of a funnel, and of every split of it, the largest first and the rest of them last', async () => {
   const kinds = ['visit', 'signup', 'visit']
   const stepsOf = (...totals: number[]) => totals.map((total, i) => ({ eventKind: kinds[i], total }))
+  // As the server sends them: the rest first, then by value.
   const series = [
-    { breakdown: { plan: '=Pro' }, steps: stepsOf(800, 200, 150) },
-    { breakdown: { plan: '' }, steps: stepsOf(4, 1, 0) },
     { breakdown: { plan: '$others' }, steps: stepsOf(40, 0, 0) },
+    { breakdown: { plan: '' }, steps: stepsOf(4, 1, 0) },
+    { breakdown: { plan: '=Pro' }, steps: stepsOf(800, 200, 150) },
   ]
   answer({ case: 'funnel', value: { series } })
   open(InsightType.FUNNEL, day(8), rowsOf(...kinds))

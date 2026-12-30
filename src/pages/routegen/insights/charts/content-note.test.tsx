@@ -1,7 +1,7 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { findChips, hover, marker, openNotes, personNote, pointAt, renderChart } from '@/test/note-charts'
 import { contentNote } from '@/test/pug-notes'
@@ -34,7 +34,11 @@ const kept = (part?: Element | null) =>
 
 beforeEach(() => {
   vi.resetAllMocks()
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-20T12:00:00Z') })
 })
+
+afterEach(() => void vi.useRealTimers())
 
 describe("a page translator is kept off new content's name", () => {
   it("in its marker's card", async () => {

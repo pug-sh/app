@@ -1,7 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   type FunnelSeriesSchema,
@@ -163,6 +163,66 @@ it('compares breakdown values for the selected transition using the same answer'
 
 const funnelOf = (...series: MessageInitShape<typeof FunnelSeriesSchema>[]) =>
   create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } })
+
+describe('a split funnel', () => {
+  // As the server sends them: the rest of them first, then by value.
+  const PEOPLE = { $others: 900, Brave: 20, Chrome: 300, Edge: 40, Firefox: 40, Opera: 5, Safari: 120 }
+  const LARGEST_FIRST = ['Chrome', 'Safari', 'Edge', 'Firefox', 'Brave', 'Opera']
+  const openSplit = async () => {
+    const series = Object.entries(PEOPLE).map(([$browser, people]) => ({
+      breakdown: { $browser },
+      steps: [
+        { eventKind: 'cart', total: people },
+        // The server measures no times for the rest.
+        { eventKind: 'checkout', total: 3, timing: $browser === '$others' ? undefined : timed([8, 9, 10]) },
+        { eventKind: 'cart', total: 0 },
+      ],
+    }))
+    query.mockResolvedValue(funnelOf(...series))
+    open(true)
+    await screen.findByText('Most conversions')
+  }
+  const inView = (selector: string) => {
+    const view = screen.getByText('Most conversions').closest('.space-y-4')
+    return [...(view?.querySelectorAll<HTMLElement>(selector) ?? [])]
+  }
+  // The name and the colour of each part, in the drawing and in the list under it.
+  const drawn = () => inView('.rounded-full').map(dot => [dot.nextElementSibling?.textContent, dot.style.background])
+  const listed = () =>
+    inView('.group').map(row => [
+      row.querySelector('[translate="no"]')?.textContent,
+      (row.firstElementChild as HTMLElement).style.borderColor,
+    ])
+
+  it('has its largest parts first, and the rest of them last, however it is drawn', async () => {
+    await openSplit()
+    expect(listed().map(([name]) => name)).toEqual([...LARGEST_FIRST, '(others)'])
+    expect(drawn().map(([name]) => name)).toEqual(LARGEST_FIRST.slice(0, 4))
+    await showTiming()
+    expect(rows().map(([name]) => name)).toEqual([...LARGEST_FIRST, '(others)'])
+  })
+
+  it('has each part in one colour, whichever are ticked and however it is drawn', async () => {
+    await openSplit()
+    const parts = listed()
+    expect(drawn()).toEqual(parts.slice(0, 4))
+    const press = (name: string) => fireEvent.click(screen.getAllByText(name).at(-1) as HTMLElement)
+    press('Chrome')
+    press('Brave')
+    expect(drawn()).toEqual(parts.slice(1, 5))
+    expect(listed()).toEqual(parts)
+
+    const plot = await showTiming()
+    const colors = parts.slice(0, LARGEST_FIRST.length).map(([, color]) => color)
+    // So few times are drawn as dots.
+    const violins = [...plot.querySelectorAll('[data-violin] > g')]
+    expect(violins.map(violin => violin.querySelector('circle')?.getAttribute('fill'))).toEqual(colors)
+    fireEvent.click(within(plot).getByRole('button', { name: 'plot Violin plot' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Box plot' }))
+    const boxes = [...plot.querySelectorAll('[data-bar-whisker] > g')]
+    expect(boxes.map(box => box.getAttribute('color'))).toEqual(colors)
+  })
+})
 
 it('asks for a newer server where this one sends no times to draw', async () => {
   const older = [

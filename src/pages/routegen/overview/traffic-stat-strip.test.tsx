@@ -314,6 +314,8 @@ describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
 
   // An average over a day with no session has no value, and a count of none is zero.
   it("leaves an average's empty days out of its sparkline, and draws a count's as zero", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at(7, 20, 10))
     serve({
       stats: () =>
         sessionStats(
