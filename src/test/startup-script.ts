@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Window as HappyDOMWindow } from 'happy-dom'
-import { vi } from 'vitest'
+import { startListening } from './listeners'
 
 // happy-dom loads no file and fires an error at every tag that names one. Only a test's own failures may reach the script.
 ;(window as unknown as HappyDOMWindow).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true
@@ -12,21 +12,7 @@ const script = [...page.scripts].find(({ text }) => text.includes('startup-faile
 export const STARTUP_BODY = page.body.innerHTML
 
 // Returns what takes its listeners off again.
-export const runStartupScript = () => {
-  const added = ([document, window] as EventTarget[]).map(target => ({
-    target,
-    listen: vi.spyOn(target, 'addEventListener'),
-  }))
-  new Function(script)()
-  const removals = added.flatMap(({ target, listen }) => {
-    const calls = [...listen.mock.calls]
-    listen.mockRestore()
-    return calls.map(call => () => target.removeEventListener(...call))
-  })
-  return () => {
-    for (const remove of removals) remove()
-  }
-}
+export const runStartupScript = () => startListening(() => void new Function(script)())
 
 // What a host sends for a file it lacks, the app's page, and for one it has.
 export const wrongAnswer = () =>

@@ -30,8 +30,9 @@ import { jwtAtom } from '@/auth/jwt.atoms'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
-import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { readFilterQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -149,8 +150,7 @@ const spanDays = ({ timeRange }: QueryRequest) =>
     ? (timestampDate(timeRange.to).getTime() - timestampDate(timeRange.from).getTime()) / 86_400_000
     : 0
 
-const open = (url: string, role = OrgRole.VIEWER, store = createStore()) => {
-  window.history.replaceState(null, '', url)
+const load = (role = OrgRole.VIEWER, store = createStore()) => {
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   render(
     <Provider store={store}>
@@ -160,6 +160,10 @@ const open = (url: string, role = OrgRole.VIEWER, store = createStore()) => {
     </Provider>,
   )
   return store
+}
+const open = (url: string, role?: OrgRole, store?: ReturnType<typeof createStore>) => {
+  window.history.replaceState(null, '', url)
+  return load(role, store)
 }
 
 // Opens a dashboard as a click in the list does, on the list's copy of it.
@@ -340,6 +344,7 @@ describe('the range and granularity it opens on', () => {
   beforeEach(() => {
     getDashboard.mockResolvedValue({ dashboard: weekly })
   })
+  afterEach(() => vi.useRealTimers())
 
   it.each(openings)('are the saved defaults, from %s', async (_, openIt) => {
     await openIt()
@@ -354,6 +359,19 @@ describe('the range and granularity it opens on', () => {
     expect(spanDays(request)).toBeLessThan(4)
     expect(request.granularity).toBe(Granularity.DAY)
     expect(urlParam('tf')).toBe(`${DRAGGED.from.getTime()}`)
+  })
+
+  it('are the period picked by its name, up to today, once it is loaded again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 3, 10, 30) })
+    window.history.replaceState(null, '', '/dashboards/d3')
+    const lastWeek = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')
+    writeTimeGranularityQueryParams({ timeRange: lastWeek && { ...lastWeek.resolve(), label: lastWeek.label } })
+    vi.setSystemTime(new Date(2026, 11, 6, 10, 30))
+    load()
+    const { timeRange } = await asked()
+    expect(screen.getByText('Last 7 days')).toBeTruthy()
+    expect(timeRange?.from && timestampDate(timeRange.from)).toEqual(new Date(2026, 10, 29))
+    expect(urlParam('tf')).toBe(`${new Date(2026, 10, 29).getTime()}`)
   })
 
   // The URL of a dashboard on its own range holds the granularity alone, so this is what a reload opens. Hours don't
@@ -1275,6 +1293,19 @@ describe('copying and pasting', () => {
     expect(drawn()).toBe(2)
     expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('form')).toBeNull()
+  })
+
+  // It is in the storage, and this tab hears of it a moment later.
+  it('pastes nothing over what another tab has just changed, and says why', async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    const draft = { ...dashboards.d1, displayName: 'Unsaved' }
+    createStore().set(draftAtomFamily('d1'), { draft, viewSnapshot: dashboards.d1, startedAt: 1 })
+    await paste(clipboard)
+    expect(failure).toHaveBeenCalledExactlyOnceWith('Resume or discard your unsaved edits first.')
+    expect(drawn()).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(nameField().textContent).toBe('Unsaved')
   })
 
   it('copies the dashboard as it is on screen, unsaved edits included', async () => {

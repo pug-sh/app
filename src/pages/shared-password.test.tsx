@@ -15,9 +15,12 @@ import {
   type SharedDashboardsServiceUnlockRequest,
 } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { holdsText } from '@/lib/lazy'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
+import { typeText } from '@/test/type-text'
 import SharedDashboard from './shared-dashboard'
 
 const { query, unlock } = vi.hoisted(() => ({ query: vi.fn(), unlock: vi.fn() }))
@@ -210,6 +213,17 @@ it.each([
   expect(query).toHaveBeenCalledTimes(1)
 })
 
+// A tab never reloads by itself over typed text (`lib/fresh-tab.ts`).
+it('counts as typed text once it is shown, too', async () => {
+  await act(async () => mount())
+  await screen.findByText(NEEDS_PASSWORD)
+  expect(holdsText()).toBe(false)
+  typeText(field(), 'open')
+  expect(holdsText()).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Show password' }))
+  expect(holdsText()).toBe(true)
+})
+
 it('sends no empty password', async () => {
   await act(async () => mount())
   await give('')
@@ -254,6 +268,8 @@ it('goes back to the picked dates after a password that changed meanwhile', asyn
     await choose('time', 'Last 30 days')
     expect(await screen.findByText(NEEDS_PASSWORD)).toBeTruthy()
     expect(screen.queryByText('Traffic')).toBeNull()
+    // Or the tab could reload by itself meanwhile, and the dates would be gone.
+    expect(holdsReloadBack()).toBe(true)
 
     await give('a new password')
     expect(await screen.findByRole('heading', { name: 'Traffic' })).toBeTruthy()

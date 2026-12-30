@@ -1292,6 +1292,23 @@ describe('pasting tiles', () => {
     expect(result.current.incomingBlockedReason(99)).toBe('A dashboard holds at most 100 tiles.')
   })
 
+  // An edit keeps a draft from its first moment on. After a reload, that is the board as an older version knew it.
+  it('offers no draft without a change, however old it is', () => {
+    const store = createStore()
+    const newer = create(DashboardSchema, { ...dashboard, updateTime: timestampFromDate(new Date(2)) })
+    for (const viewSnapshot of [dashboard, { ...newer, updateTime: timestampFromDate(new Date(1)) }]) {
+      act(() => store.set(draftAtomFamily(dashboard.id), { draft: viewSnapshot, viewSnapshot, startedAt: 1 }))
+      const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+      const shown = viewSnapshot === dashboard ? dashboard : newer
+      const { result } = renderHook(
+        () => useDashboardEditor({ dashboardId: dashboard.id, dashboard: shown, setDashboard: vi.fn() }),
+        { wrapper },
+      )
+      expect(result.current.resumeBanner).toBe('none')
+      expect(result.current.incomingBlockedReason(1)).toBeUndefined()
+    }
+  })
+
   // Starting an edit would throw the kept one away.
   it('takes none while a draft waits to be resumed', () => {
     const store = createStore()
@@ -1299,6 +1316,46 @@ describe('pasting tiles', () => {
     store.set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
     const { result } = renderEditor(store)
     expect(result.current.incomingBlockedReason(1)).toBe('Resume or discard your unsaved edits first.')
+  })
+})
+
+// Another tab's change is in the storage at once, but this one hears of it a moment later.
+describe('a draft that another tab has just changed', () => {
+  const stored = () => localStorage.getItem(`pug:dashboard-draft:${dashboard.id}`)
+  const changeElsewhere = () => {
+    const draft = create(DashboardSchema, { ...dashboard, displayName: 'Unsaved' })
+    createStore().set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
+    expect(stored()).toContain('Unsaved')
+    return stored()
+  }
+  const source = create(DashboardsServiceUpsertRequestSchema, {
+    displayName: 'Sales',
+    tiles: [{ displayName: 'Orders', content: { case: 'markdown', value: { body: 'Launch on Monday' } } }],
+  })
+
+  it.each<[string, (editor: ReturnType<typeof useDashboardEditor>) => void]>([
+    ['Edit', editor => editor.enterEditMode()],
+    ['a paste', editor => editor.pasteTiles(source.tiles)],
+    ['an import', editor => editor.importDashboard(source, source.tiles)],
+  ])('is offered on %s, which changes nothing', (_, start) => {
+    const { result } = renderEditor()
+    const changed = changeElsewhere()
+    act(() => start(result.current))
+    expect([result.current.mode, result.current.resumeBanner]).toEqual(['view', 'resume'])
+    expect(stored()).toBe(changed)
+    act(() => result.current.resumeEditing())
+    expect(result.current.effectiveDashboard?.displayName).toBe('Unsaved')
+  })
+
+  // Opened from the list, a board without tiles goes right into an edit.
+  it('is offered on a board that would open in an edit', () => {
+    const changed = changeElsewhere()
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, dashboard.id)
+    const { result } = renderEditor(store)
+    expect([result.current.mode, result.current.resumeBanner]).toEqual(['view', 'resume'])
+    expect(stored()).toBe(changed)
+    expect(store.get(pendingEditDashboardIdAtom)).toBeNull()
   })
 })
 

@@ -5,8 +5,20 @@ import { TilesSkeleton } from './routegen/dashboards/[dashboardId]/dashboard-ske
 // This route renders standalone, outside the <main> that carries the marker in App.tsx, and it is
 // entirely a customer's data: their dashboard, tile titles, and event names, shown to the public.
 // It needs its own boundary or click capture would read all of it back out.
-export const Shell = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-screen overflow-auto" data-slot="shared-dashboard" data-pug-no-capture>
+export const Shell = ({
+  isChanged = false,
+  children,
+}: {
+  // Whether a visitor has picked dates or a granularity, which the address doesn't say.
+  isChanged?: boolean
+  children: ReactNode
+}) => (
+  <div
+    className="min-h-screen overflow-auto"
+    data-slot="shared-dashboard"
+    data-pug-no-capture
+    data-lost-on-reload={isChanged || undefined}
+  >
     {/* `public/_headers` says the same, but only Cloudflare Pages reads that. */}
     <meta name="robots" content="noindex" />
     <div className="mx-auto max-w-6xl px-6 py-8" data-fits-paper>

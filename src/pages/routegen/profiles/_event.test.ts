@@ -123,10 +123,10 @@ describe('addressRange', () => {
     expect(addressRange(defaultRange())).toBeUndefined()
   })
 
-  it("keeps any other preset's times, without its name", () => {
+  it('keeps any other preset, with its name for a reload', () => {
     const week = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!
     const picked = { ...week.resolve(), label: week.label }
-    expect(addressRange(picked)).toEqual({ from: picked.from, to: picked.to })
+    expect(addressRange(picked)).toEqual(picked)
   })
 
   it('keeps dates picked by hand', () => {

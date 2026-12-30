@@ -16,6 +16,7 @@ import {
   EMPTY_JOURNEY,
   eventIdentity,
   formatDuration,
+  LIVE_WINDOW_MS,
   resolveDeviceType,
   sessionStats,
 } from '@/components/live-map/live-visitors'
@@ -254,7 +255,10 @@ const LiveVisitorsPage = () => {
       <span className="sr-only">
         <Trans>Live</Trans>
       </span>
-      <div className="absolute inset-0 overflow-hidden bg-muted/10">
+      <div
+        data-lost-on-reload={hasActiveFilters || windowMs !== LIVE_WINDOW_MS || undefined}
+        className="absolute inset-0 overflow-hidden bg-muted/10"
+      >
         {/* Never unmounted: gating it on the first response serialized the whole MapLibre load
             behind an RPC the basemap doesn't need. */}
         <LiveVisitorMap

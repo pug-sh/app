@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ApiKeyKind, ApiKeySchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { COMPOSING } from '@/test/composing'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
 import { tap } from '@/test/tap'
 
@@ -73,6 +74,25 @@ it('asks before it revokes a key, until something else is tapped', async () => {
   tap(screen.getByText('Web'))
 
   expect(screen.queryByText('Revoke?')).toBeNull()
+})
+
+// It is shown once.
+it('keeps the tab from reloading by itself until a new private key is done with', async () => {
+  listApiKeys.mockResolvedValue({ apiKeys: [] })
+  createApiKey.mockReset().mockResolvedValue({ key: 'prv_1' })
+  mountAsAdmin()
+  await screen.findByText(NONE)
+  fireEvent.click(screen.getByRole('button', { name: 'New key' }))
+  fireEvent.click(screen.getByRole('combobox'))
+  const option = await screen.findByRole('option', { name: /^Private/ })
+  // Base UI commits a mouse pick only when the press started on the item.
+  fireEvent.pointerDown(option)
+  fireEvent.click(option)
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Create key' })))
+  expect(screen.getByText('prv_1')).toBeTruthy()
+  expect(holdsReloadBack()).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(holdsReloadBack()).toBe(false)
 })
 
 // An input method takes the Enter that picks a word, and the Escape that drops one.

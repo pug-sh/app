@@ -42,19 +42,28 @@ const Missing = ({ className }: { className?: string }) => (
 // How often someone did something, or left the page with Back. A double click on a link counts once, or its second click
 // would call off the reload for the page that the first one opened.
 let uses = 0
-const typedIn = new WeakSet<EventTarget>()
+// What a field held before somebody first typed in it. Its defaultValue can't tell: React keeps that in step.
+const textBefore = new WeakMap<Element, unknown>()
+const textIn = (field: Element) => ('value' in field ? field.value : field.textContent)
 const count = (event: Event) => {
-  if (event.type === 'input' && event.target) typedIn.add(event.target)
+  const { target, type } = event
+  // Only text comes as an InputEvent. A paste that the page puts in by itself, as the name of a tile does, has no
+  // beforeinput to say what was there, so then any text counts.
+  if (event instanceof InputEvent && target instanceof Element && !textBefore.has(target)) {
+    textBefore.set(target, type === 'beforeinput' ? textIn(target) : '')
+  }
   if (!(event instanceof UIEvent && event.detail > 1)) uses++
 }
-for (const type of ['click', 'input', 'popstate']) window.addEventListener(type, count, true)
+for (const type of ['beforeinput', 'click', 'input', 'popstate']) window.addEventListener(type, count, true)
 
 // The sidebar and the chat stay up from page to page, and a reload would lose what was typed there, which for the chat
 // can't be seen from here. The page someone left is still in the document, but hidden. Safari before 17.4 can't tell, so
 // it reloads.
-const holdsText = () =>
+export const holdsText = () =>
   chatOpen() ||
-  Array.from(document.querySelectorAll('*')).some(element => typedIn.has(element) && element.checkVisibility?.())
+  Array.from(document.querySelectorAll('*')).some(
+    field => textBefore.has(field) && textIn(field) !== textBefore.get(field) && field.checkVisibility?.(),
+  )
 
 // Where a Content-Security-Policy refuses index.html's script. A tab older than the last deploy needs no more than this.
 let lastReload: number | undefined

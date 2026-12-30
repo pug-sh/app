@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createStore, Provider } from 'jotai'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { noteNeededWidths } from '@/lib/print-width'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { COUNTRIES, nested, REFUNDS } from '@/test/nested-answers'
 import { translatePage } from '@/test/page-translator'
 import { tap } from '@/test/tap'
@@ -99,6 +100,15 @@ it('opens a part from the table by keyboard, and goes back by its path', () => {
   fireEvent.click(within(path()).getByRole('button', { name: 'All' }))
   expect(trail()).toEqual(['All'])
   expect(names()).toEqual(['country', 'Italy', 'France', 'Norway', '(others)'])
+})
+
+it('keeps the tab from reloading by itself while a part is open', () => {
+  draw()
+  expect(holdsReloadBack()).toBe(false)
+  open('Italy')
+  expect(holdsReloadBack()).toBe(true)
+  fireEvent.click(within(path()).getByRole('button', { name: 'All' }))
+  expect(holdsReloadBack()).toBe(false)
 })
 
 it.each([
