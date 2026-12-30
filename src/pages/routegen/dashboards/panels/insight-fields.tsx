@@ -9,7 +9,7 @@ import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { eventCapReason, eventEntryCap } from '../../insights/constants'
-import { rowsMeasure } from '../../insights/event-rows'
+import { askedRows, rowsMeasure, takesAnyEvent } from '../../insights/event-rows'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
@@ -73,7 +73,8 @@ export const InsightFields = ({
   const { propFilters, addFilter, updateFilter, removeFilter } = filterState
 
   const maxEvents = eventEntryCap(insightType)
-  const rows = eventFilters.validEntries.length
+  const sentRows = askedRows(insightType, eventFilters.entries)
+  const rows = sentRows.length
   const formulaEditor = insightType === InsightType.TRENDS ? formulas : undefined
   const getEventColor = (eventName: string) => getSeriesColor(eventName).dot
   const breakdownsOff = () => {
@@ -105,8 +106,9 @@ export const InsightFields = ({
               showLetters={!isTopK && !isMap && !addsUp}
               rowNames={addsUp ? totalsRowNames() : undefined}
               anyEvent={isRetention}
+              allowAnyEvent={takesAnyEvent(insightType)}
               onlyRow={insightType === InsightType.SESSION_STATS}
-              seriesColors={eventRowColors(eventFilters.entries, eventFilters.validEntries, insightType)}
+              seriesColors={eventRowColors(eventFilters.entries, sentRows, insightType)}
               getEventColor={getEventColor}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}

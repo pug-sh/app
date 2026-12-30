@@ -91,6 +91,13 @@ const TRENDS_OF_TWO = spec({
   includeBots: true,
 })
 
+// As one line, or by a line for each kind.
+const anyEventInIndia = (combineKinds: boolean) =>
+  spec({
+    insightType: TRENDS,
+    events: [{ event: { filters: [is('$country', 'IN')] }, aggregation: AggregationType.TOTAL, combineKinds }],
+  })
+
 const RETURNING = spec({
   insightType: RETENTION,
   events: [
@@ -225,6 +232,8 @@ const FOUR_STEPS = spec({
 describe('insightsSearchFromSpec', () => {
   it.each([
     ['trends', TRENDS_OF_TWO],
+    ['one line of any event', anyEventInIndia(true)],
+    ['any event by kind', anyEventInIndia(false)],
     ['retention', RETURNING],
     ['a sum per person', SPENT],
     ['times per person', addedUp(AggregationType.TOTAL)],
@@ -303,6 +312,15 @@ describe('noteChartHref', () => {
     const { eventFilters, insightType } = readFilterQueryParams(noteChartHref(note, 'UTC')?.slice('/insights'.length))
     expect(insightType).toBe(TRENDS)
     expect(eventFilters.map(({ kind }) => kind)).toEqual(['signup', 'purchase'])
+  })
+
+  it('opens a Trends chart of Any event with its event filters', () => {
+    const filters = [is('$country', 'IN')]
+    const note = noteOn({ insightType: TRENDS, events: [{ event: { filters } }] }, '2026-05-02T09:00:00Z')
+    const href = noteChartHref(note, 'UTC') ?? ''
+    expect(href).toMatch(/^\/insights\?/)
+    const chart = opened(href.split('?')[1]).spec
+    expect(chart.events[0].event).toMatchObject({ kind: '', filters })
   })
 
   it('opens the days around a point, three on either side', () => {
@@ -403,7 +421,6 @@ describe('noteChartHref', () => {
         breakdownLimit: 25,
       },
     ],
-    ['every event', { insightType: TRENDS, events: [{ event: { kind: '' } }] }],
     ['an event nobody named', { insightType: TRENDS, events: [{}] }],
     ['no event at all', { insightType: TRENDS }],
     ['one number', { insightType: SEGMENTATION, events: [{ event: { kind: 'signup' } }] }],
@@ -443,7 +460,6 @@ describe('noteChartHref', () => {
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
-    ['a trend of an event that is only filters', { insightType: TRENDS, events: RETURN_BY_FILTERS.events }],
     ['a retention without an event', { insightType: RETENTION }],
     ['a sum after every event', { ...RETURN_BY_FILTERS, events: [{}, ...rowsOf(1)] }],
     ['the spend of every event', { ...RETURN_BY_FILTERS, retentionSpend: { event: {}, amountProperty: 'cost' } }],
@@ -1059,6 +1075,7 @@ describe('partLinks', () => {
       [['signup', 'AUTO $country IN']],
       [],
     ],
+    ['any event, for one line of them', anyEventInIndia(true), { events: [0], kind: '' }, [], ['AUTO $country IN']],
     [
       'a kind of that row beside a named one',
       spec({ insightType: TRENDS, events: [signups, { event: {} }] }),

@@ -728,6 +728,12 @@ describe('a chart of several events', () => {
     await says('Which one?')
     expect(choices()).toEqual(['page_view', 'page_view (2)'])
   })
+
+  it('names any event as the chart does', async () => {
+    show({ chart: { ...CHART, chartQuery: counting(['signup', TOTAL], ['', TOTAL]) } })
+    await says('Which one?')
+    expect(choices()).toEqual(['signup', 'Any event'])
+  })
 })
 
 describe('saving the answer as a note', () => {

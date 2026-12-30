@@ -7,9 +7,11 @@ import {
   AggregationType,
   InsightType,
   type QueryRequest,
+  QueryRequestSchema,
   QueryResponseSchema,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { validator } from '@/network/validator'
 import { eventsAsked } from '@/test/events-asked'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
@@ -41,7 +43,10 @@ let land = (_: unknown) => {}
 
 beforeEach(() => {
   query.mockReset().mockImplementation(() => new Promise(resolve => (land = resolve)))
-  const schema = create(GetFilterSchemaResponseSchema, { autoPropertyKeys: [{ name: '$os' }] })
+  const schema = create(GetFilterSchemaResponseSchema, {
+    autoPropertyKeys: [{ name: '$os' }],
+    events: [{ name: 'page_view' }, { name: 'signup' }],
+  })
   getFilterSchema.mockReset().mockResolvedValue(schema)
 })
 
@@ -162,10 +167,35 @@ it.each<[string, (() => HTMLElement)?]>([
   expect(eventsAsked(link)).toMatchObject({ events: ['page_view'], filters: [['$browser', 'Chrome']] })
 })
 
-it('still asks for an event when none is picked', async () => {
+it('opens on Any event and sends a valid Trends query without waiting for an event to be picked', async () => {
   window.history.replaceState(null, '', '/insights')
-  await act(async () => {
-    render(<Insights />)
+  await act(async () => void render(<Insights />))
+  await vi.waitFor(() => expect(query).toHaveBeenCalledOnce())
+  expect(screen.getByRole('button', { name: 'Any event' })).toBeTruthy()
+  const request: QueryRequest = query.mock.calls[0][0]
+  expect(request.spec).toMatchObject({
+    insightType: InsightType.TRENDS,
+    events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.TOTAL, combineKinds: true }],
   })
-  expect(screen.getByText(NO_DATA)).toBeTruthy()
+  expect(validator.validate(QueryRequestSchema, request).kind).toBe('valid')
+})
+
+it('can switch a named event to Any event and reopen that selection', async () => {
+  window.history.replaceState(null, '', chart(InsightType.TRENDS))
+  const page = render(<Insights />)
+  await vi.waitFor(() => expect(query.mock.lastCall?.[0].spec.events[0].event.kind).toBe('page_view'))
+
+  fireEvent.click(screen.getByRole('button', { name: 'page_view' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Any event' }))
+  await vi.waitFor(() => expect(query.mock.lastCall?.[0].spec.events[0].event.kind).toBe(''))
+  expect(query.mock.lastCall?.[0].spec.events[0].combineKinds).toBe(true)
+  expect(JSON.parse(new URLSearchParams(window.location.search).get('ef') ?? '[]')).toMatchObject([
+    { kind: '', filters: [] },
+  ])
+
+  page.unmount()
+  query.mockClear()
+  render(<Insights />)
+  await vi.waitFor(() => expect(query.mock.lastCall?.[0].spec.events[0].event.kind).toBe(''))
+  expect(screen.getByRole('button', { name: 'Any event' })).toBeTruthy()
 })
