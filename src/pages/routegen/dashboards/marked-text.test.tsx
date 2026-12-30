@@ -16,6 +16,7 @@ import { InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { showEverything } from '@/test/on-screen'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { copyOfDashboard, writeCopied } from './copied'
 import { fetchDashboardsAtom } from './dashboard.atoms'
 
 const { rpc, query, getFilterSchema } = vi.hoisted(() => ({
@@ -145,6 +146,23 @@ it('marks the text of the list', async () => {
   expect(unmarkedTexts()).toEqual([])
 })
 
+it('marks the text of a pasted dashboard, and of what to use for its names', async () => {
+  const tiles = ['sign_up', 'order_paid'].map(kind =>
+    chart(kind, InsightType.TRENDS, DashboardTileViewMode.LINE, {
+      content: {
+        case: 'insight',
+        value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind } }] } },
+      },
+    }),
+  )
+  const text = writeCopied({ dashboard: copyOfDashboard(create(DashboardSchema, { displayName: 'Sales', tiles })) })
+  await open('/dashboards')
+  fireEvent.paste(document.body, { clipboardData: { getData: () => text } })
+  expect(await screen.findByText(wide('In this project'))).toBeTruthy()
+  // Named by the button that goes back to it.
+  expect(unmarkedTexts()).toEqual(['sign_up'])
+})
+
 it('marks the text of an empty list, and of a list that fails', async () => {
   await open('/dashboards', [])
   expect(screen.getByText(wide('No dashboards yet'))).toBeTruthy()
@@ -184,7 +202,7 @@ it('marks the text of editing', async () => {
   await open('/dashboards/d1')
   await press('Edit')
   await press('Keyboard shortcuts')
-  const keys = ['Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+S', 'Ctrl+K', 'Ctrl+D', 'E']
+  const keys = ['Ctrl+Z', 'Ctrl+Shift+Z', 'Ctrl+S', 'Ctrl+K', 'Ctrl+D', 'Ctrl+C', 'Ctrl+V', 'E']
   expect(unmarked()).toEqual([...CHARTS, ...keys].sort())
   await press('Keyboard shortcuts')
 

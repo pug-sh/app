@@ -1,10 +1,13 @@
+import { clone } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { PanelsTopLeft, Plus, Search } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { DashboardsServiceUpsertRequestSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Can } from '@/auth/can'
 import { customerIdAtom } from '@/auth/jwt.atoms'
+import { canAtom } from '@/auth/permissions'
 import Page from '@/components/layout/page'
 import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
@@ -15,19 +18,26 @@ import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
 import { routes } from '@/pages/routes'
-import { newDashboardDraftKey } from './constants'
+import { newDashboardDraftKey, tileCount } from './constants'
+import { arrivingAtom, COPY_TO_PROJECT, type Incoming } from './copy.atoms'
 import {
+  createCopiedAtom,
   dashboardListAtom,
   dashboardListErrorAtom,
+  dashboardName,
   deleteDashboardAtom,
   fetchDashboardsAtom,
+  freeDashboardName,
   pendingEditDashboardIdAtom,
 } from './dashboard.atoms'
 import { readStoredDraft } from './draft-storage'
+import { IncomingPanel } from './incoming-panel'
 import { DashboardsPlaceholder } from './list-placeholder'
 import { DashboardListRow, DashboardRowSkeleton } from './list-row'
 import { AiSetupLink } from './mcp-guide-link'
+import { withMatches } from './names'
 import { useDuplicateDashboard } from './use-duplicate-dashboard'
+import { useIncoming } from './use-incoming'
 
 // Says so when New dashboard will reopen one left unsaved, which the list has no row for.
 const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes: boolean }) => (
@@ -38,6 +48,9 @@ const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes
     </span>
   </Button>
 )
+
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
+const PASTE = { featureId: 'dashboard.paste', featureName: 'Paste dashboard' }
 
 const Dashboards = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -65,6 +78,47 @@ const Dashboards = () => {
   useEffect(() => {
     void routes['/p/:projectId/dashboards/:dashboardId'].component.prefetch()
   }, [])
+
+  // A pasted dashboard waits here for its name, so a stray paste creates nothing. One from another project comes with a
+  // name that is free here, and waits for the names it lacks.
+  const [arriving, setArriving] = useAtom(arrivingAtom)
+  const [incoming, setIncoming] = useState(arriving && arriving.projectId === project?.id ? arriving.incoming : null)
+  const [newName, setNewName] = useState(incoming?.dashboard.displayName ?? '')
+  useEffect(() => setArriving(null), [setArriving])
+  const [creating, setCreating] = useState(false)
+  const createCopied = useSetAtom(createCopiedAtom)
+  const canCreate = useAtomValue(canAtom)('create', 'dashboard')
+  const takeIncoming = (next: Incoming) => {
+    if (creating) return
+    setNewName(freeDashboardName(next.dashboard.displayName, dashboards))
+    setIncoming(next)
+  }
+  useIncoming(canCreate ? takeIncoming : undefined)
+  const isHere = useRef(false)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+    }
+  }, [])
+
+  const handleCreate = async ({ from, dashboard, matches }: Incoming) => {
+    if (!project) return
+    setCreating(true)
+    try {
+      const copy = clone(DashboardsServiceUpsertRequestSchema, dashboard)
+      copy.displayName = dashboardName(newName.trim())
+      copy.tiles = withMatches(copy.tiles, matches)
+      const feature = from === 'project' ? COPY_TO_PROJECT : PASTE
+      const { id } = await createCopied(copy, { feature, matched: matches.size, projectId: project.id })
+      // Somebody who went elsewhere meanwhile stays there.
+      if (isHere.current) navigate(`/dashboards/${id}`)
+    } catch (err) {
+      toastRPCError(err, t`Failed to create dashboard`)
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const filteredDashboards = useMemo(() => {
     if (!dashboards) return []
@@ -175,6 +229,31 @@ const Dashboards = () => {
       }
     >
       <div className="space-y-4">
+        {incoming ? (
+          <IncomingPanel
+            incoming={incoming}
+            onChange={setIncoming}
+            label={incoming.from === 'project' ? t`Copy to project` : t`Paste dashboard`}
+            title={
+              <>
+                <Input
+                  autoFocus
+                  value={newName}
+                  onChange={event => setNewName(event.target.value)}
+                  aria-label={t`Dashboard name`}
+                  className="w-80"
+                />
+                <span className="text-muted-foreground tabular-nums">{tileCount(incoming.dashboard.tiles.length)}</span>
+              </>
+            }
+            action={t`Create dashboard`}
+            disabled={!newName.trim()}
+            busy={creating}
+            onAdd={() => handleCreate(incoming)}
+            onCancel={() => setIncoming(null)}
+          />
+        ) : null}
+
         {showSearch ? (
           <div className="relative max-w-sm">
             <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />

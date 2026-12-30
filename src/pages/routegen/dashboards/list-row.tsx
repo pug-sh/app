@@ -1,20 +1,18 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { plural, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue } from 'jotai'
-import { ArrowRight, Copy, Globe, MoreHorizontal, Trash2 } from 'lucide-react'
+import { ArrowRight, Globe } from 'lucide-react'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { canAtom } from '@/auth/permissions'
 import HoverSwap from '@/components/hover-swap'
 import ProjectLink from '@/components/project-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { formatLocal } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { untitledDashboard } from './constants'
+import { tileCount, untitledDashboard } from './constants'
+import { DashboardMenu } from './dashboard-menu'
 import { DashboardDeleteConfirmation } from './delete-confirmation'
 import { tilePosition } from './draft-state'
 import { STORED_GRID_COLUMNS } from './grid-layout'
@@ -29,8 +27,6 @@ const formatDashboardTime = (date: Date) =>
     minute: '2-digit',
     hour12: false,
   })
-
-const formatTileCount = (count: number) => plural(count, { one: '# tile', other: '# tiles' })
 
 // Relative time by default, absolute on hover (per the time-display convention).
 const TimeStat = ({ label, ts }: { label: string; ts: Timestamp | undefined }) => {
@@ -107,10 +103,6 @@ export const DashboardListRow = ({
   onDuplicate,
   onOpenEmpty,
 }: DashboardListRowProps) => {
-  const can = useAtomValue(canAtom)
-  const canDuplicate = can('create', 'dashboard')
-  const canDelete = can('delete', 'dashboard')
-
   if (pendingDelete) {
     return (
       <div className="py-2 md:col-span-full">
@@ -164,50 +156,35 @@ export const DashboardListRow = ({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-muted-foreground text-xs md:contents">
-        <span className="tabular-nums md:text-right">{formatTileCount(dashboard.tiles.length)}</span>
+        <span className="tabular-nums md:text-right">{tileCount(dashboard.tiles.length)}</span>
         <TimeStat label={t`Updated`} ts={dashboard.updateTime} />
         <span className="hidden lg:block">
           {showCreated ? <TimeStat label={t`Created`} ts={dashboard.createTime} /> : null}
         </span>
         <span className="ml-auto flex items-center justify-end gap-1">
-          {canDuplicate || canDelete ? (
-            // The row is a link, and the menu is inside it for React, though not on the page.
-            <span
-              onClick={event => {
-                event.preventDefault()
-                event.stopPropagation()
-              }}
-            >
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t`Dashboard menu`}
-                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
-                    />
-                  }
-                >
-                  <MoreHorizontal className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto min-w-36">
-                  {canDuplicate ? (
-                    <DropdownMenuItem onClick={onDuplicate}>
-                      <Copy className="size-4" />
-                      <Trans>Duplicate</Trans>
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canDelete ? (
-                    <DropdownMenuItem variant="destructive" onClick={onRequestDelete}>
-                      <Trash2 className="size-4" />
-                      <Trans>Delete</Trans>
-                    </DropdownMenuItem>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
-          ) : null}
+          {/* The row is a link, and the menu is inside it for React, though not on the page. */}
+          <span
+            onClick={event => {
+              event.preventDefault()
+              event.stopPropagation()
+            }}
+          >
+            <DashboardMenu
+              dashboard={dashboard}
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t`Dashboard menu`}
+                  className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
+                />
+              }
+              inRow
+              onDuplicate={onDuplicate}
+              onRequestDelete={onRequestDelete}
+              deleting={deleting}
+            />
+          </span>
           <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" />
         </span>
       </div>

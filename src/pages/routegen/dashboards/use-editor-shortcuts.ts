@@ -1,23 +1,9 @@
 import { useEffect } from 'react'
 import { isComposing } from '@/lib/composing'
+import { letterOf, ownsKeys } from '@/lib/shortcut-keys'
 import type { Nudge } from './grid-layout'
 
 const ARROWS: Record<string, Nudge> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
-
-// Where a key belongs to what has focus: a field, or a menu, list or popup that steps with the arrows.
-const ownsKeys = (target: EventTarget | null) =>
-  target instanceof Element &&
-  !!target.closest(
-    // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
-    'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="slider"]',
-  )
-
-// A layout with letters of its own, such as Russian, sends я for the key a Latin one sends z for.
-const letterOf = ({ key, code }: KeyboardEvent) => {
-  const isOfAnotherScript = /^(?!\p{Script=Latin})[\p{L}\p{M}]$/u.test(key)
-  const place = isOfAnotherScript ? /^Key([A-Z])$/.exec(code)?.[1] : undefined
-  return (place ?? key).toLowerCase()
-}
 
 // Editor keyboard shortcuts and an unsaved-changes guard, in edit mode; E alone works outside it.
 // Esc only deselects: leaving edit mode stays explicit.
@@ -31,6 +17,7 @@ export const useEditorShortcuts = ({
   onRedo,
   selected,
   onRemove,
+  onCopy,
   onDuplicate,
   onNudge,
   onResize,
@@ -46,6 +33,7 @@ export const useEditorShortcuts = ({
   onRedo: () => void
   selected: boolean
   onRemove: () => void
+  onCopy: () => void
   onDuplicate: () => void
   onNudge: (nudge: Nudge) => void
   onResize: (nudge: Nudge) => void
@@ -105,6 +93,13 @@ export const useEditorShortcuts = ({
       }
       // The rest act on the selected tile; without one the keys keep their own meaning, the page's scroll included.
       if (!selected) return
+      if (mod && !event.shiftKey && letterOf(event) === 'c') {
+        // Somebody who marked text means that.
+        if (window.getSelection()?.isCollapsed === false) return
+        event.preventDefault()
+        onCopy()
+        return
+      }
       if (mod && !event.shiftKey && letterOf(event) === 'd') {
         event.preventDefault()
         onDuplicate()
@@ -134,6 +129,7 @@ export const useEditorShortcuts = ({
     onRedo,
     selected,
     onRemove,
+    onCopy,
     onDuplicate,
     onNudge,
     onResize,

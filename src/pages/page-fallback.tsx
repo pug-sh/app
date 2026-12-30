@@ -11,7 +11,7 @@ export const PageFallback = () => {
   const { section, item } = sectionOf(location) ?? { section: 'overview' as const, item: undefined }
 
   if (section === 'dashboards' && item) return <DashboardSkeleton />
-  if (section === 'live' || (section === 'profiles' && item)) return <LoadingSpinner />
+  if (section === 'live' || ((section === 'profiles' || section === 'replays') && item)) return <LoadingSpinner />
   return (
     <Page title={i18n._(SECTION_LABELS[section])} description={sectionDescription(section)}>
       <LoadingSpinner />

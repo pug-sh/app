@@ -1,21 +1,33 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Code } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { routes } from '@/pages/routes'
+import { refusedBecause } from '@/test/rpc-errors'
+import { copyOfDashboard, writeCopied } from './copied'
 
-const { rpc, reportError } = vi.hoisted(() => ({
+const { rpc, getFilterSchema, reportError } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+  getFilterSchema: vi.fn(),
   reportError: vi.fn(),
 }))
 vi.mock('@/analytics/sentry', () => ({ reportError }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), dashboardsRPCAtom: atom(rpc) }
+  return {
+    orgsRPCAtom: atom({}),
+    projectsRPCAtom: atom({}),
+    dashboardsRPCAtom: atom(rpc),
+    insightsRPCAtom: atom({ getFilterSchema }),
+  }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
@@ -39,14 +51,16 @@ const saved = create(DashboardSchema, {
   ],
 })
 
-const open = () =>
-  act(async () => {
+const open = async () => {
+  const [page] = await act(async () => [
     render(
       <Provider store={createStore()}>
         <Dashboards />
       </Provider>,
-    )
-  })
+    ),
+  ])
+  return page
+}
 const choose = async (name: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }))
   fireEvent.click(await screen.findByRole('menuitem', { name }))
@@ -61,7 +75,12 @@ beforeEach(() => {
   }))
   rpc.upsert.mockReset().mockResolvedValue({ dashboard: growth })
   rpc.delete.mockReset().mockResolvedValue({})
+  clearSchemaCache()
+  getFilterSchema
+    .mockReset()
+    .mockResolvedValue(create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup' }, { name: 'order_paid' }] }))
   reportError.mockReset()
+  window.history.replaceState(null, '', '/p/p1/dashboards')
 })
 
 it('loads the code of the page its rows open', async () => {
@@ -113,9 +132,7 @@ it("creates no copy of a dashboard with a chart the server can't read, and says 
   await open()
   await choose('Duplicate')
   await waitFor(() => expect(failure).toHaveBeenCalled())
-  expect(failure.mock.calls[0]?.[0]).toBe(
-    "This dashboard can't be duplicated right now, because Orders can't be shown.",
-  )
+  expect(failure.mock.calls[0]?.[0]).toBe("This dashboard can't be copied right now, because Orders can't be shown.")
   expect(rpc.create).not.toHaveBeenCalled()
   expect(reportError).not.toHaveBeenCalled()
 })
@@ -152,4 +169,155 @@ it('drops a deleted row even when the refresh after it fails', async () => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })))
   expect(rpc.delete).toHaveBeenCalled()
   expect(screen.queryByText('Growth')).toBeNull()
+})
+
+describe('a dashboard from elsewhere', () => {
+  const failure = vi.fn()
+  beforeEach(() => {
+    vi.spyOn(toast, 'error').mockImplementation(failure.mockReset())
+  })
+
+  const sales = create(DashboardSchema, {
+    id: 'd9',
+    displayName: 'Sales',
+    description: 'How the shop does',
+    tiles: [
+      {
+        id: 't9',
+        displayName: 'Signups',
+        content: {
+          case: 'insight',
+          value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'sign_up' } }] } },
+        },
+      },
+    ],
+  })
+  const copied = (projectId?: string, displayName = 'Sales') =>
+    writeCopied({ dashboard: copyOfDashboard(create(DashboardSchema, { ...sales, displayName })), projectId })
+
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20))
+  // Whether the browser is left to paste it too.
+  const paste = async (text: string, target: Element = document.body) => {
+    const [left] = await act(async () => {
+      const isLeft = fireEvent.paste(target, { clipboardData: { getData: () => text } })
+      await settle()
+      return [isLeft]
+    })
+    return left
+  }
+  const panel = () => within(screen.getByRole('form', { name: 'Paste dashboard' }))
+  const createIt = () => act(async () => fireEvent.click(panel().getByRole('button', { name: 'Create dashboard' })))
+  const kinds = () => rpc.upsert.mock.calls.map(([{ tiles }]) => tiles[0].content.value.spec.events[0].event.kind)
+
+  it('is created with an event of this project for the one it lacks, and opened', async () => {
+    await open()
+    await paste(copied())
+    expect(panel().getByText('1 tile')).toBeTruthy()
+    expect(panel().getByRole('button', { name: /^sign_up event signup$/ })).toBeTruthy()
+    expect(rpc.create).not.toHaveBeenCalled()
+
+    fireEvent.change(panel().getByRole('textbox', { name: 'Dashboard name' }), { target: { value: ' Shop ' } })
+    await createIt()
+    expect(rpc.create.mock.calls[0]?.[0]).toMatchObject({ displayName: 'Shop', description: 'How the shop does' })
+    expect(rpc.upsert.mock.calls[0]?.[0]).toMatchObject({ id: 'new', displayName: 'Shop', tiles: [{ id: '' }] })
+    expect(kinds()).toEqual(['signup'])
+    expect(window.location.pathname).toBe('/p/p1/dashboards/new')
+  })
+
+  it('waits for a name before a paste creates anything, and has nothing to ask of its own project', async () => {
+    await open()
+    await paste(copied('p1', 'Growth'))
+    expect(getFilterSchema).not.toHaveBeenCalled()
+    expect(panel().queryByRole('table')).toBeNull()
+    const name = panel().getByRole<HTMLInputElement>('textbox', { name: 'Dashboard name' })
+    // The project has a Growth already.
+    expect(name.value).toBe('Copy of Growth')
+    expect(document.activeElement).toBe(name)
+    fireEvent.change(name, { target: { value: ' ' } })
+    fireEvent.submit(screen.getByRole('form'))
+    expect(panel().getByRole('button', { name: 'Create dashboard' }).getAttribute('aria-disabled')).toBe('true')
+
+    fireEvent.click(panel().getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(rpc.create).not.toHaveBeenCalled()
+  })
+
+  it('stays up when it could not be created, to try again', async () => {
+    rpc.upsert.mockRejectedValueOnce(new Error('down'))
+    await open()
+    await paste(copied())
+    await createIt()
+    expect(failure.mock.calls[0]?.[0]).toBe('Failed to create dashboard')
+    expect(rpc.delete.mock.calls[0]?.[0]).toMatchObject({ id: 'new' })
+    await createIt()
+    expect(window.location.pathname).toBe('/p/p1/dashboards/new')
+  })
+
+  // WebKit goes on with the paste once the name has focus, and all of the text would land in it.
+  it('is pasted only here, not into the name as well', async () => {
+    await open()
+    expect(await paste('{"type":"other"}')).toBe(true)
+    expect(await paste(copied('p1'))).toBe(false)
+    expect(await paste(copied('p1'), panel().getByRole('textbox', { name: 'Dashboard name' }))).toBe(false)
+  })
+
+  it("doesn't bring back somebody who left while it was created", async () => {
+    let answer = (_: unknown) => {}
+    rpc.upsert.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const { unmount } = await open()
+    await paste(copied())
+    await createIt()
+    unmount()
+    window.history.replaceState(null, '', '/p/p1/events')
+    await act(async () => answer({ dashboard: growth }))
+    expect(window.location.pathname).toBe('/p/p1/events')
+  })
+
+  // The words for this reason advise a shorter time range, which a lookup doesn't have.
+  it("says only that the project's own names can't be had, and asks for them again", async () => {
+    const refusal = refusedBecause('QUERY_TOO_MUCH_MEMORY', Code.ResourceExhausted)
+    getFilterSchema.mockRejectedValueOnce(refusal)
+    await open()
+    await paste(copied())
+    expect(failure.mock.calls).toEqual([["Failed to look up this project's events. Try again."]])
+    expect(reportError).toHaveBeenCalledWith(refusal)
+    expect(screen.queryByRole('form')).toBeNull()
+    await paste(copied())
+    expect(panel().getByRole('table')).toBeTruthy()
+  })
+
+  it('says nothing of a lookup that fails once somebody has left', async () => {
+    let fail = (_: unknown) => {}
+    getFilterSchema.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    const { unmount } = await open()
+    await paste(copied())
+    unmount()
+    fail(new Error('down'))
+    await settle()
+    expect(reportError).toHaveBeenCalled()
+    expect(failure).not.toHaveBeenCalled()
+  })
+
+  it("filters by the person's property that is picked for one", async () => {
+    getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup' }], profilePropertyKeys: [{ name: 'tier' }] }),
+    )
+    const plan = { property: 'plan', source: PropertySource.PROFILE, operator: FilterOperator.EQUALS, value: 'pro' }
+    const spec = {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'signup' } }],
+      filterGroups: [{ filters: [plan] }],
+    }
+    const paying = create(DashboardSchema, {
+      displayName: 'Paying',
+      tiles: [{ displayName: 'Signups', content: { case: 'insight', value: { spec } } }],
+    })
+    await open()
+    await paste(writeCopied({ dashboard: copyOfDashboard(paying) }))
+    fireEvent.click(panel().getByRole('button', { name: /^plan profile Keep the name$/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /tier/ }))
+    await createIt()
+    const [{ tiles }] = rpc.upsert.mock.calls[0]
+    expect(tiles[0].content.value.spec.filterGroups[0].filters[0]).toMatchObject({ ...plan, property: 'tier' })
+  })
 })

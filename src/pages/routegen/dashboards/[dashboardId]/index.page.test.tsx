@@ -1,7 +1,7 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,6 +32,8 @@ import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
+import { refusedBecause } from '@/test/rpc-errors'
+import { copyOfDashboard, writeCopied } from '../copied'
 import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 
@@ -1117,6 +1119,327 @@ it('fills an empty dashboard from a template', async () => {
   fireEvent.click(await screen.findByRole('button', { name: /^Product overview/ }))
   await waitFor(() => expect(document.querySelectorAll('[data-tile-stack-item]')).toHaveLength(3))
   expect(nameField().textContent).toBe('Product overview')
+})
+
+describe('copying and pasting', () => {
+  let clipboard = ''
+  const success = vi.fn()
+  const failure = vi.fn()
+  beforeEach(() => {
+    clipboard = ''
+    vi.stubGlobal('navigator', {
+      ...window.navigator,
+      userAgent: window.navigator.userAgent,
+      clipboard: { writeText: async (text: string) => void (clipboard = text) },
+    })
+    vi.spyOn(toast, 'success').mockImplementation(success.mockReset())
+    vi.spyOn(toast, 'error').mockImplementation(failure.mockReset())
+  })
+
+  // Whether the browser is left to paste it too.
+  const paste = async (text: string, target: Element = document.body) => {
+    const [left] = await act(async () => {
+      const isLeft = fireEvent.paste(target, { clipboardData: { getData: () => text } })
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return [isLeft]
+    })
+    return left
+  }
+  const elsewhere = (text: string) => text.replace('"projectId": "p1"', '"projectId": "p2"')
+  const menuItem = async (menu: string, name: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: menu }))
+    await act(async () => fireEvent.click(await screen.findByRole('menuitem', { name })))
+  }
+  const drawn = () => document.querySelectorAll('[data-tile-stack-item]').length
+  const events = (...names: string[]) =>
+    getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 1n })) }),
+    )
+  // The board being edited, with its one tile copied.
+  const edit = async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await act(async () => {})
+  }
+  const select = async () => {
+    fireEvent.mouseDown(document.querySelector('[data-tile-stack-item] > div') as HTMLElement)
+    await screen.findByLabelText('Tile settings')
+  }
+  const holdSave = () => {
+    let answer = (_: unknown) => {}
+    dashboardWrites.upsert.mockReset().mockReturnValue(new Promise(resolve => (answer = resolve)))
+    return () => act(async () => answer({ dashboard: dashboards.d1 }))
+  }
+  const sentKinds = () => {
+    const { tiles } = dashboardWrites.upsert.mock.calls[0][0] as Dashboard
+    return tiles.map(({ content }) => content.case === 'insight' && content.value.spec?.events[0]?.event?.kind)
+  }
+
+  it('pastes a tile of this project right in, and asks for no names', async () => {
+    events('order_paid')
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    expect(success).toHaveBeenCalledWith('Copied Untitled tile', {
+      description: 'Press Ctrl+V on any dashboard to paste it.',
+    })
+    expect(drawn()).toBe(1)
+    await paste(clipboard)
+    expect(drawn()).toBe(2)
+    expect(screen.getAllByRole('button', { name: 'Save' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
+  it('copies the dashboard as it is on screen, unsaved edits included', async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    await paste(clipboard)
+    await menuItem('More actions', 'Copy dashboard')
+    expect(JSON.parse(clipboard).dashboard.tiles).toHaveLength(2)
+  })
+
+  it("asks what to use for the names this project doesn't have, and pastes with those", async () => {
+    events('page_view', 'sign-up', 'order_paid')
+    open('/dashboards/d4', OrgRole.MEMBER)
+    await menuItem('More actions', 'Copy dashboard')
+    await paste(elsewhere(clipboard))
+
+    const form = within(screen.getByRole('form', { name: 'Paste 2 tiles' }))
+    expect(form.getByText(/^2 names used here aren't in this project\./)).toBeTruthy()
+    expect(form.getAllByRole('rowheader').map(head => head.textContent)).toEqual(['signup', 'purchase'])
+    expect(drawn()).toBe(2)
+    // The one written almost the same is picked already.
+    expect(form.getByRole('button', { name: /^signup event sign-up$/ })).toBeTruthy()
+    fireEvent.click(form.getByRole('button', { name: /^purchase event Keep the name$/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /order_paid/ }))
+    expect(drawn()).toBe(2)
+
+    await act(async () => fireEvent.click(form.getByRole('button', { name: 'Paste' })))
+    expect(drawn()).toBe(4)
+    expect(screen.queryByRole('form')).toBeNull()
+    dashboardWrites.upsert.mockReset().mockResolvedValue({ dashboard: dashboards.d4 })
+    await save()
+    expect(sentKinds()).toEqual(['signup', 'purchase', 'sign-up', 'order_paid'])
+  })
+
+  it('goes back to a name of the charts, and pastes with it', async () => {
+    events('sign-up')
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    await paste(elsewhere(clipboard))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep signup' }))
+    expect(screen.getByRole('button', { name: /^signup event Keep the name$/ })).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Paste' })))
+    dashboardWrites.upsert.mockReset().mockResolvedValue({ dashboard: dashboards.d1 })
+    await save()
+    expect(sentKinds()).toEqual(['signup', 'signup'])
+  })
+
+  it('closes on Escape, but from an open picker only the picker', async () => {
+    events('order_paid')
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    await paste(elsewhere(clipboard))
+    fireEvent.click(screen.getByRole('button', { name: /^signup event/ }))
+    await act(async () => fireEvent.keyDown(await screen.findByRole('combobox'), { key: 'Escape' }))
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+    fireEvent.keyDown(screen.getByRole('form'), { key: 'Escape' })
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(drawn()).toBe(1)
+  })
+
+  it('leaves the selected tile alone, whatever key is pressed while it asks', async () => {
+    events('order_paid')
+    await edit()
+    await select()
+    await paste(elsewhere(clipboard))
+    const form = screen.getByRole('form')
+    expect(document.activeElement).toBe(form)
+    fireEvent.keyDown(form, { key: 'Delete' })
+    fireEvent.keyDown(form, { key: 'd', ctrlKey: true })
+    expect(drawn()).toBe(1)
+    fireEvent.keyDown(form, { key: 'Escape' })
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(screen.getByLabelText('Tile settings')).toBeTruthy()
+  })
+
+  // Any other press in the app lets go of the tile, which the pasted one is to go beside.
+  it('keeps the tile selected through a press with the mouse', async () => {
+    events('sign-up')
+    await edit()
+    await select()
+    await paste(elsewhere(clipboard))
+    ;(document.body.firstElementChild as HTMLElement).id = 'root'
+    const keep = screen.getByRole('button', { name: 'Keep signup' })
+    fireEvent.pointerDown(keep)
+    fireEvent.pointerUp(keep)
+    fireEvent.click(keep)
+    expect(screen.getByLabelText('Tile settings')).toBeTruthy()
+  })
+
+  // The board takes no edit then, so the tiles would be gone.
+  it('keeps what waits for its names while the board is being saved', async () => {
+    const answerSave = holdSave()
+    events('order_paid')
+    await edit()
+    rename('Renamed')
+    await paste(elsewhere(clipboard))
+    const add = () => screen.getByRole('button', { name: 'Paste' })
+    expect(add().getAttribute('aria-disabled')).not.toBe('true')
+    await save()
+    expect(add().getAttribute('aria-disabled')).toBe('true')
+    await answerSave()
+    await act(async () => fireEvent.click(add()))
+    expect(drawn()).toBe(2)
+  })
+
+  it('keeps a tile pasted while the board is being saved, to add once it is', async () => {
+    const answerSave = holdSave()
+    await edit()
+    rename('Renamed')
+    await save()
+    await paste(clipboard)
+    const add = screen.getByRole('button', { name: 'Paste' })
+    expect(add.getAttribute('aria-disabled')).toBe('true')
+    await answerSave()
+    await act(async () => fireEvent.click(add))
+    expect(drawn()).toBe(2)
+  })
+
+  // Pasting starts an edit, which would throw the kept one away.
+  it('pastes nothing over unsaved edits, and says to resume or discard those first', async () => {
+    await edit()
+    rename('Kept')
+    cleanup()
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await screen.findByRole('button', { name: 'Resume' })
+    await paste(clipboard)
+    expect(failure).toHaveBeenCalledWith('Resume or discard your unsaved edits first.')
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(nameField().textContent).toBe('Kept')
+    expect(drawn()).toBe(1)
+  })
+
+  it('adds what waits only once the edits that a refused save left are resumed', async () => {
+    events('order_paid')
+    await edit()
+    rename('Kept')
+    await paste(elsewhere(clipboard))
+    dashboardWrites.upsert.mockReset().mockRejectedValue(refusedBecause('DASHBOARD_CHANGED'))
+    getDashboard.mockResolvedValue({
+      dashboard: create(DashboardSchema, { ...dashboards.d1, updateTime: timestampFromDate(new Date()) }),
+    })
+    await save()
+    const add = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Paste' })))
+    await add()
+    expect(failure).toHaveBeenLastCalledWith('Resume or discard your unsaved edits first.')
+    fireEvent.click(screen.getByRole('button', { name: 'Resume anyway' }))
+    await add()
+    expect(nameField().textContent).toBe('Kept')
+    expect(drawn()).toBe(2)
+  })
+
+  // By then the tile is on the board, and only the draft can't be stored.
+  it("doesn't take a full browser storage for a lookup that failed", async () => {
+    const unhandled = vi.fn()
+    await edit()
+    process.on('unhandledRejection', unhandled)
+    vi.stubGlobal('localStorage', {
+      getItem: () => null,
+      removeItem: () => {},
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      },
+    })
+    await paste(clipboard)
+    vi.unstubAllGlobals()
+    process.off('unhandledRejection', unhandled)
+    expect(drawn()).toBe(2)
+    expect(failure).not.toHaveBeenCalled()
+    expect(unhandled).toHaveBeenCalledOnce()
+  })
+
+  it('leaves other text to the browser', async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    expect(await paste('Signups last week')).toBe(true)
+    expect(drawn()).toBe(1)
+    expect(failure).not.toHaveBeenCalled()
+  })
+
+  // A new dashboard opens with its name selected, and the name takes what is pasted by itself.
+  it('takes a tile while the name has focus, and writes nothing in the name', async () => {
+    const insertText = vi.fn()
+    document.execCommand = insertText
+    await edit()
+    expect(await paste(clipboard, nameField())).toBe(false)
+    expect(drawn()).toBe(2)
+    expect(insertText).not.toHaveBeenCalled()
+  })
+
+  it("says so when it can't read a copied dashboard", async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('More actions', 'Copy dashboard')
+    await paste(clipboard.replace('"version": 1', '"version": 2'))
+    expect(failure).toHaveBeenCalledWith("This can't be pasted.", {
+      description: 'It may come from another version of Pug.',
+    })
+    expect(drawn()).toBe(1)
+  })
+
+  it('says so when the copied dashboard has no tiles', async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await screen.findByRole('button', { name: 'Edit' })
+    await paste(writeCopied({ dashboard: copyOfDashboard(create(DashboardSchema, { displayName: 'Empty' })) }))
+    expect(failure).toHaveBeenCalledWith('The copied dashboard has no tiles.')
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy()
+  })
+
+  it('lets a viewer copy, and pastes nothing for them', async () => {
+    open('/dashboards/d1', OrgRole.VIEWER)
+    await menuItem('More actions', 'Copy dashboard')
+    expect(JSON.parse(clipboard)).toMatchObject({ projectId: 'p1', dashboard: { displayName: 'One' } })
+    events('order_paid')
+    await paste(elsewhere(clipboard))
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(drawn()).toBe(1)
+  })
+
+  // Safari takes it only as the key or the item is pressed, so it has to be there before anything can be awaited.
+  it('has written the text by the time the key or the menu item was pressed', async () => {
+    await edit()
+    await select()
+    clipboard = ''
+    fireEvent.keyDown(document.body, { key: 'c', ctrlKey: true })
+    expect(JSON.parse(clipboard)).toMatchObject({ projectId: 'p1', dashboard: { displayName: 'Untitled dashboard' } })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    const copy = await screen.findByRole('menuitem', { name: 'Copy dashboard' })
+    fireEvent.click(copy)
+    expect(JSON.parse(clipboard)).toMatchObject({ projectId: 'p1', dashboard: { displayName: 'One' } })
+    await act(async () => {})
+  })
+
+  it("says why a chart that can't be shown isn't copied", async () => {
+    const orders = { id: 't1', displayName: 'Orders', content: { case: 'unreadable' as const, value: {} } }
+    getDashboard.mockResolvedValue({
+      dashboard: create(DashboardSchema, { id: 'd1', displayName: 'One', tiles: [orders] }),
+    })
+    open('/dashboards/d1', OrgRole.MEMBER)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await act(async () => {})
+    await select()
+    fireEvent.keyDown(document.body, { key: 'c', ctrlKey: true })
+    expect(failure).toHaveBeenCalledWith("Orders can't be copied right now, because it can't be shown.")
+    expect(clipboard).toBe('')
+  })
+
+  it('says how to go on where the browser has no clipboard', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('navigator', { ...window.navigator, userAgent: window.navigator.userAgent, clipboard: undefined })
+    open('/dashboards/d1', OrgRole.VIEWER)
+    await menuItem('More actions', 'Copy dashboard')
+    expect(failure).toHaveBeenCalledWith('Copy failed. Export the dashboard as a template instead.')
+    expect(success).not.toHaveBeenCalled()
+  })
 })
 
 it('duplicates the dashboard from its menu', async () => {

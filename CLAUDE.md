@@ -46,6 +46,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
 | `network.md` | Transports, token refresh, validation, wording and reporting errors |
 | `overview.md` | The usual band, tiles built on scroll, setup snippets |
+| `replays.md` | Playing a recorded visit, and what in one can't be trusted |
 | `settings.md` | Tabs, rows that save on their own, Tracking health |
 | `shell.md` | Tab title, printing, What's new |
 | `tests.md` | What a test here has to do, and what happy-dom can't |

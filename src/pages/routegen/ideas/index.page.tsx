@@ -44,7 +44,7 @@ const Loading = () => (
 )
 
 const NoIdeas = ({ canWrite }: { canWrite: boolean }) => (
-  <div className="flex flex-col items-center justify-center py-24 text-center text-sm text-muted-foreground">
+  <div className="flex flex-col items-center py-4 text-center text-sm text-muted-foreground">
     <Lightbulb className="mb-3 size-8 opacity-20" />
     <p>
       <Trans>No ideas yet.</Trans>
@@ -131,6 +131,8 @@ const ProjectIdeas = () => {
   const ideas = (goals || settled) && !waitsForEvents ? (found?.ideas ?? null) : null
   const nightly = isRecent(found?.nightlyTest, now)
   const isMissing = !!found && !found.available
+  const showEmpty = ideas?.length === 0 && !writing
+  const centerEmpty = showEmpty && !found?.failed && !isMissing
 
   // A link to an idea, as a goal has one, can lead further down than the screen shows.
   const isDrawn = !!ideas
@@ -143,6 +145,7 @@ const ProjectIdeas = () => {
     <Page
       title={i18n._(SECTION_LABELS.ideas)}
       description={sectionDescription('ideas')}
+      className={centerEmpty ? 'grid grid-rows-[minmax(min-content,1fr)_auto_1fr]' : undefined}
       actions={
         canWrite &&
         !isMissing && (
@@ -165,7 +168,7 @@ const ProjectIdeas = () => {
           <Trans>This Pug server doesn't have ideas yet.</Trans>
         </p>
       )}
-      <div ref={list} className="max-w-4xl">
+      <div ref={list} className={centerEmpty ? undefined : 'max-w-4xl'}>
         {found?.failed && (
           <LoadError message={t`Couldn't load the ideas`} retry={retry} disabled={retrying} className="mb-6" />
         )}
@@ -174,7 +177,7 @@ const ProjectIdeas = () => {
           <>
             <TopNotes ideas={ideas} nightly={nightly} now={now} />
             {writing && <IdeaForm start={writing.event} goals={goals ?? []} onClose={closeForm} onWritten={goToRow} />}
-            {ideas.length === 0 && !writing && <NoIdeas canWrite={canWrite} />}
+            {showEmpty && <NoIdeas canWrite={canWrite} />}
             <div className="space-y-10">
               {sectionsOf(ideas, goals ?? []).map(section => (
                 <Section

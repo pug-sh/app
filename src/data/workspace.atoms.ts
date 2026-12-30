@@ -9,6 +9,7 @@ import { type Project, ProjectSchema, UpdateMetaRequestSchema } from '@/api/genp
 import { orgsRPCAtom, projectsRPCAtom } from '@/api/rpc'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { customerIdAtom } from '@/auth/jwt.atoms'
+import { lastAnswersAtom } from '@/hooks/use-last-answer'
 import { browserTimezone } from '@/lib/timezone'
 import { loadValidator } from '@/network/load-validator'
 import { isUrlTarget, parseReference } from '@/theme/reference'
@@ -545,5 +546,6 @@ export const resetWorkspaceAtom = atom(null, (_, set) => {
   set(workspaceErrorAtom, null)
   set(missingProjectAtom, null)
   set(lastOrgIdAtom, '')
+  set(lastAnswersAtom, {})
   set(bootstrapStatusAtom, 'idle')
 })
