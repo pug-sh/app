@@ -234,12 +234,14 @@ export const rowsRead = (node: FormulaNode): number[] => {
   return []
 }
 
-// After rows at `removed` (indices before the change) leave the chart: each later letter moves up with its row, and a
-// letter for a removed row becomes ?.
-export const withoutRows = (expression: string, removed: readonly number[]) =>
-  expression.replace(/[A-Za-z]/g, letter => {
+// After the rows change: each letter follows its row to its new place, and a letter for a removed row becomes ?. One that
+// had no row yet is for the next new row.
+export const reletter = (expression: string, before: readonly unknown[], after: readonly unknown[]) => {
+  const rows = [...before, ...after.filter(row => !before.includes(row))]
+  return expression.replace(/[A-Za-z]/g, letter => {
     const index = LETTERS.indexOf(letter.toUpperCase())
-    if (removed.includes(index)) return '?'
-    const moved = LETTERS[index - removed.filter(row => row < index).length]
+    const place = index < rows.length ? after.indexOf(rows[index]) : index - rows.length + after.length
+    const moved = LETTERS[place] ?? '?'
     return letter === letter.toUpperCase() ? moved : moved.toLowerCase()
   })
+}

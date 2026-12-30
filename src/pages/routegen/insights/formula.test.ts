@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { speak } from '@/test/speak'
-import { cleanExpression, evaluateFormula, parseFormula, withoutRows } from './formula'
+import { cleanExpression, evaluateFormula, parseFormula, reletter } from './formula'
 import cases from './formula-cases.json'
 
 // A copy of the server's internal/core/insights/formula/testdata/cases.json, so the two parsers agree.
@@ -58,13 +58,26 @@ describe('evaluateFormula', () => {
   })
 })
 
-describe('withoutRows', () => {
+describe('reletter', () => {
+  const rows = ['visit', 'signup', 'purchase']
+
   it('moves later letters up with their rows, and marks a removed one', () => {
-    expect(withoutRows('C / B', [0])).toBe('B / A')
-    expect(withoutRows('c / a', [1])).toBe('b / a')
-    expect(withoutRows('B / A * 100', [0])).toBe('A / ? * 100')
+    expect(reletter('C / B', rows, ['signup', 'purchase'])).toBe('B / A')
+    expect(reletter('c / a', rows, ['visit', 'purchase'])).toBe('b / a')
+    expect(reletter('B / A * 100', rows, ['signup', 'purchase'])).toBe('A / ? * 100')
     expect(parseFormula('A / ? * 100', 2)).toEqual({
       error: 'Replace the ? with a row. The row it stood for was removed.',
     })
+  })
+
+  it('goes with rows that change places', () => {
+    expect(reletter('A / b', ['signup', 'purchase'], ['purchase', 'signup'])).toBe('B / a')
+    expect(reletter('A / C', rows, ['signup', 'visit'])).toBe('B / ?')
+  })
+
+  it('keeps a letter that has no row yet for the next new one', () => {
+    expect(reletter('A / C', ['visit', 'signup'], rows)).toBe('A / C')
+    expect(reletter('B / C', ['visit', 'signup'], ['signup'])).toBe('A / B')
+    expect(reletter('A / B / C', ['purchase'], ['signup', 'purchase'])).toBe('B / A / C')
   })
 })
