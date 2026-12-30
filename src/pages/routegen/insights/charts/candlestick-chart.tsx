@@ -28,6 +28,14 @@ const CANDLE_CAPTIONS = {
   [Granularity.MONTH]: msg`One candle per month, using complete days.`,
 }
 
+export const CandleCaption = ({ granularity }: { granularity: CandleGranularity }) => (
+  <p className="text-xs text-faint">
+    {i18n._(CANDLE_CAPTIONS[granularity])}
+    {sentenceGap()}
+    <Trans>The body shows the first and last values. The wicks show the low and high.</Trans>
+  </p>
+)
+
 export function CandlestickChart({
   data,
   seriesNames,
@@ -119,11 +127,7 @@ export function CandlestickChart({
           <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} showDots={false} />
         </VendoredCandlestickChart>
-        <p className="text-xs text-faint">
-          {i18n._(CANDLE_CAPTIONS[granularity])}
-          {sentenceGap()}
-          <Trans>The body shows the first and last values. The wicks show the low and high.</Trans>
-        </p>
+        <CandleCaption granularity={granularity} />
       </ChartNotesProvider>
     </DateLabelProvider>
   )

@@ -173,6 +173,9 @@ it('switches a weekly Trends query to daily values and exports the candles in th
   await screen.findByRole('button', { name: 'Download CSV' })
   fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
   fireEvent.click(screen.getByRole('button', { name: 'Candlestick' }))
+  // The caption is there before the daily values are asked for.
+  expect(screen.getByText(/^One candle per week, using complete days\./)).toBeTruthy()
+  expect(query).toHaveBeenCalledOnce()
   const csv = await readDownload('pug-insights-candlesticks.csv')
   expect(csv).toBe(
     'Period starting,First interval,First value,High,Low,Last interval,Last value\r\n' +

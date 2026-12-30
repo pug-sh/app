@@ -1221,7 +1221,7 @@ const Insights = () => {
                 comparisonEmpty={prior.empty}
                 comparisonFailed={prior.failed}
                 viewMode={viewMode}
-                candlesticks={candles && { data: candles, granularity: candleGranularity }}
+                candlesticks={isCandlestick ? { data: candles, granularity: candleGranularity } : undefined}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
                 breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}

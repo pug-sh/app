@@ -620,8 +620,20 @@ describe('InsightsContent completed but empty', () => {
 
     rerender(<InsightsContent {...candles} chartData={LIVE} candlesticks={{ ...zeros, data: [] }} />)
     expect(container.textContent).toBe('No complete intervals with data in this period')
-    rerender(<InsightsContent {...candles} chartData={LIVE} candlesticks={{ ...zeros, data: [] }} stale />)
-    expect(container.textContent).toBe('Loading')
+  })
+
+  it('has the caption of candles under their loading block, so nothing moves when they come', () => {
+    const waiting = {
+      ...base,
+      viewMode: 'candlestick' as const,
+      candlesticks: { granularity: Granularity.DAY as const },
+    }
+    const loading =
+      'LoadingOne candle per day, using complete hours. The body shows the first and last values. The wicks show the low and high.'
+    const { container, rerender } = render(<InsightsContent {...waiting} chartData={[]} pending />)
+    expect(container.textContent).toBe(loading)
+    rerender(<InsightsContent {...waiting} chartData={LIVE} stale />)
+    expect(container.textContent).toBe(loading)
   })
 
   it('asks for one series to draw candles of, but not while the next answer may have just one', () => {

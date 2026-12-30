@@ -47,7 +47,7 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
-import { CandlestickChart } from './charts/candlestick-chart'
+import { CandleCaption, CandlestickChart } from './charts/candlestick-chart'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
@@ -222,7 +222,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
-  candlesticks?: { data: Candle[]; granularity: CandleGranularity }
+  // Only in the candles' view, and without data until its answer is there.
+  candlesticks?: { data?: Candle[]; granularity: CandleGranularity }
   granularity: Granularity
   breakdowns: string[]
   breakdownResponseLimit: number
@@ -402,16 +403,20 @@ export const InsightsContent = memo(function InsightsContent({
       </p>
     ) : null
 
-  // As tall as one event's line under its legend and figures, unless those are there already.
+  // As tall as one event's line under its legend and figures, unless those are there already. The candles' caption is
+  // known before they are, and wraps where there is little room.
   const renderPending = (height = 'h-88.75') => {
     let size = 'h-full'
     if (!compact) size = isMap ? PAGE_MAP_FRAME : height
     return (
-      <Skeleton className={cn('bg-muted-foreground/8', size)}>
-        <span className="sr-only">
-          <Trans>Loading</Trans>
-        </span>
-      </Skeleton>
+      <>
+        <Skeleton className={cn('bg-muted-foreground/8', size)}>
+          <span className="sr-only">
+            <Trans>Loading</Trans>
+          </span>
+        </Skeleton>
+        {candlesticks && <CandleCaption granularity={candlesticks.granularity} />}
+      </>
     )
   }
 
@@ -468,10 +473,11 @@ export const InsightsContent = memo(function InsightsContent({
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
     if (viewMode === 'candlestick') {
       const isOne = seriesNames.length === 1
-      if (isOne && candlesticks?.data.length) {
+      if (isOne && candlesticks?.data?.length) {
         return (
           <CandlestickChart
-            {...candlesticks}
+            data={candlesticks.data}
+            granularity={candlesticks.granularity}
             seriesNames={seriesNames}
             seriesColors={seriesColors}
             seriesParts={seriesParts}
@@ -480,8 +486,7 @@ export const InsightsContent = memo(function InsightsContent({
           />
         )
       }
-      // The chart with its caption.
-      if (stale) return renderPending('h-74')
+      if (stale) return renderPending('h-70')
       if (!isOne) return renderReason(t`Show one series to draw a candlestick chart`)
       return renderReason(t`No complete intervals with data in this period`)
     }
