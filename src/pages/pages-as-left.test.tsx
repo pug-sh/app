@@ -223,6 +223,19 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     })
   })
 
+  it('Insights, with its timeline of notes', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('notes', 'Timeline')
+    expect(await page().findByRole('region', { name: 'Notes timeline' })).toBeTruthy()
+    await goAway()
+    await go('Insights')
+    expect(page().getByRole('region', { name: 'Notes timeline' })).toBeTruthy()
+
+    // Pressed on the page itself, the entry starts it afresh.
+    await go('Insights')
+    expect(page().queryByRole('region', { name: 'Notes timeline' })).toBeNull()
+  })
+
   it('Insights, with how long the steps of a funnel take', async () => {
     const steps = [
       { eventKind: 'page_view', total: 5 },

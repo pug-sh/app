@@ -1798,14 +1798,6 @@ msgstr "“24小时为一天”需要每天一行"
 msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
 msgstr "“24小时为一天”仅适用于不超过365天的时间范围。请选择更短的时间范围，或使用天数区间。"
 
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "25th percentile"
-msgstr "第25百分位数"
-
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "25th percentile (est.)"
-msgstr "第25百分位数（估算）"
-
 #: src/lib/date-presets.ts
 msgid "3 months"
 msgstr "3个月"
@@ -1838,16 +1830,7 @@ msgstr "之前7天"
 msgid "7 days before it"
 msgstr "激增前7天"
 
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "75th percentile"
-msgstr "第75百分位数"
-
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "75th percentile (est.)"
-msgstr "第75百分位数（估算）"
-
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
-#: src/pages/routegen/insights/funnel-timing.ts
 msgid "95th percentile"
 msgstr "第95百分位数"
 
@@ -1886,10 +1869,6 @@ msgstr "你编辑过的图表目前无法显示。你的修改已保留。"
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "深色版本需要深色背景"
-
-#: src/pages/routegen/insights/index.page.tsx
-msgid "A dashboard can't show this view yet. Switch it back to Conversion first."
-msgstr "看板暂时无法显示此视图。请先切换回“转化”。"
 
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
@@ -2910,14 +2889,6 @@ msgstr "底部"
 msgid "Bounce rate"
 msgstr "跳出率"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Box plot"
-msgstr "箱线图"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Boxes show the middle 50%. Whiskers show the full range."
-msgstr "箱体显示中间50%的数据，须线显示完整范围。"
-
 #: src/components/event-filters/pickers.tsx
 msgid "break by"
 msgstr "细分"
@@ -3329,6 +3300,7 @@ msgstr "剪贴板不可用"
 
 #: src/pages/routegen/dashboards/template-picker.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/insights/explain/explain-panel.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Close"
@@ -3551,7 +3523,6 @@ msgstr "对比度"
 msgid "Control and direction-override characters were removed"
 msgstr "已移除控制字符和方向覆盖字符"
 
-#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "转化"
@@ -3564,18 +3535,6 @@ msgstr "转化率"
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
 msgstr "按顺序完成各步骤的转化情况。"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Conversion time box plot"
-msgstr "转化用时箱线图"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Conversion time distribution"
-msgstr "转化用时分布"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Conversion time violin plot"
-msgstr "转化用时小提琴图"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -5676,10 +5635,6 @@ msgstr "大于等于"
 msgid "greater than"
 msgstr "大于"
 
-#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
-msgid "Group"
-msgstr "分组"
-
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "分组"
@@ -6532,6 +6487,7 @@ msgstr "正在加载路径"
 msgid "Loading members"
 msgstr "正在加载成员"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "Loading notes"
 msgstr "正在加载备注"
@@ -6692,10 +6648,6 @@ msgstr "{property} 的最大值：{label}"
 msgid "Max of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最大值"
 
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "Maximum"
-msgstr "最大值"
-
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "可能的下降原因：减少的{whole}中有{moved}来自“<0>{label}</0>”。"
@@ -6740,7 +6692,6 @@ msgstr "中位数"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
-#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Median"
 msgstr "中位数"
 
@@ -6799,10 +6750,6 @@ msgstr "{property} 的最小值：{label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Min of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最小值"
-
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "Minimum"
-msgstr "最小值"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/insights/funnel-controls.tsx
@@ -7186,10 +7133,6 @@ msgstr "无明显趋势"
 msgid "No conversions"
 msgstr "无转化"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "No conversions in this selection."
-msgstr "当前选择中没有转化。"
-
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
 msgstr "没有找到国家/地区"
@@ -7350,10 +7293,12 @@ msgstr "此时间范围内没有已计量的事件"
 msgid "No new person has their second week behind them yet."
 msgstr "新来的人中还没有人度过第二周。"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes in this period."
 msgstr "此时间范围内没有备注。"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes match these filters."
 msgstr "没有符合这些筛选条件的备注。"
@@ -7610,6 +7555,7 @@ msgstr "JSON 无效"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Note"
 msgstr "备注"
 
@@ -7646,11 +7592,16 @@ msgstr "备注"
 msgid "Notes"
 msgstr "备注"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
+msgid "Notes timeline"
+msgstr "备注时间线"
+
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Notes to list"
 msgstr "要列出的备注"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Notes unavailable"
 msgstr "备注不可用"
 
@@ -8507,10 +8458,6 @@ msgstr "请确认密码"
 msgid "Please try again."
 msgstr "请重试。"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "plot"
-msgstr "图表"
-
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Position in the replay"
 msgstr "回放位置"
@@ -8820,10 +8767,6 @@ msgstr "请在 {before} 和 {after} 之间添加运算符。"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Quarter width"
 msgstr "四分之一宽"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Quartiles for larger groups are estimated from samples."
-msgstr "较大分组的四分位数根据样本估算。"
 
 #: src/hooks/use-debounced-query.ts
 msgid "Query failed"
@@ -9761,10 +9704,6 @@ msgstr "设置指南"
 msgid "shaded band is a usual day"
 msgstr "阴影带为平常范围"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Shapes for larger groups are estimated from samples."
-msgstr "较大分组的形状根据样本估算。"
-
 #: src/components/share-chart-button.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Share"
@@ -9900,6 +9839,7 @@ msgid "Show notes"
 msgstr "显示备注"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgctxt "one press, not a setting"
 msgid "Show notes"
 msgstr "显示备注"
@@ -10129,10 +10069,6 @@ msgstr "其中一些很可能是个人的邮箱地址，你也许不想存储它
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Some came without cookies. Pug can't tell whether those had reached {result} on an earlier day."
 msgstr "有些人来访时没有 Cookie。Pug 无法判断他们在更早的日子是否已达成过“{result}”。"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Some conversion timing data is unavailable."
-msgstr "部分转化用时数据不可用。"
 
 #: src/pages/router.tsx
 msgid "Some of your organizations didn't answer in time."
@@ -11416,22 +11352,13 @@ msgstr "时间"
 msgid "Time"
 msgstr "时间"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Time between steps on a logarithmic scale."
-msgstr "步骤之间的用时以对数刻度显示。"
-
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Time from previous step"
 msgstr "与上一步的时间间隔"
 
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "时间范围过长，不适用于此粒度"
-
-#: src/pages/routegen/insights/index.page.tsx
-msgid "Time to convert"
-msgstr "转化用时"
 
 #: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Time unit"
@@ -11441,10 +11368,7 @@ msgstr "时间单位"
 msgid "Time zone"
 msgstr "时区"
 
-#: src/pages/routegen/insights/funnel-timing.ts
-msgid "Timed conversions"
-msgstr "已测量用时的转化数"
-
+#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
 msgstr "时间线"
@@ -11711,14 +11635,6 @@ msgstr "采集时标记为自动化的流量已隐藏"
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Trained on"
 msgstr "用于训练"
-
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "transition"
-msgstr "步骤间转换"
-
-#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
-msgid "Transition"
-msgstr "步骤间转换"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
@@ -12354,10 +12270,6 @@ msgstr "查看者"
 msgid "Views"
 msgstr "浏览量"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Violin plot"
-msgstr "小提琴图"
-
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "访问时长"
@@ -12679,10 +12591,6 @@ msgstr "为什么有变化？"
 msgid "Why?"
 msgstr "为什么？"
 
-#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
-msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
-msgstr "较宽的部分表示更常见的用时。少于{MIN_VIOLIN_SAMPLES}条用时记录的分组以散点显示。"
-
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Width"
 msgstr "宽度"
@@ -12978,3 +12886,103 @@ msgstr "当前按 Z 到 A 排序，点击改为 A 到 Z"
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "Zoom in"
 msgstr "放大"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile"
+msgstr "第25百分位数"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile (est.)"
+msgstr "第25百分位数（估算）"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile"
+msgstr "第75百分位数"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile (est.)"
+msgstr "第75百分位数（估算）"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A dashboard can't show this view yet. Switch it back to Conversion first."
+msgstr "看板暂时无法显示此视图。请先切换回“转化”。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Boxes show the middle 50%. Whiskers show the full range."
+msgstr "箱体显示中间50%的数据，须线显示完整范围。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time box plot"
+msgstr "转化用时箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time distribution"
+msgstr "转化用时分布"
+
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Group"
+msgstr "分组"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Maximum"
+msgstr "最大值"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Minimum"
+msgstr "最小值"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "No conversions in this selection."
+msgstr "当前选择中没有转化。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Quartiles for larger groups are estimated from samples."
+msgstr "较大分组的四分位数根据样本估算。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Some conversion timing data is unavailable."
+msgstr "部分转化用时数据不可用。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Time between steps on a logarithmic scale."
+msgstr "步骤之间的用时以对数刻度显示。"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Time to convert"
+msgstr "转化用时"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Timed conversions"
+msgstr "已测量用时的转化数"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "transition"
+msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Transition"
+msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Box plot"
+msgstr "箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time violin plot"
+msgstr "转化用时小提琴图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "plot"
+msgstr "图表"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Shapes for larger groups are estimated from samples."
+msgstr "较大分组的形状根据样本估算。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Violin plot"
+msgstr "小提琴图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "较宽的部分表示更常见的用时。少于{MIN_VIOLIN_SAMPLES}条用时记录的分组以散点显示。"
