@@ -163,7 +163,8 @@ const SingleFunnel = ({
     >
       <div translate="no" className="contents">
         <VendoredFunnel
-          className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
+          // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
+          className={cn('isolate [&_.font-semibold]:font-medium', compact && 'h-full')}
           color={color}
           data={stages}
           formatPercentage={pct => formatPercent(pct)}
