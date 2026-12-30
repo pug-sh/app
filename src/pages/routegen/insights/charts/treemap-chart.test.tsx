@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { Window as HappyDOMWindow } from 'happy-dom'
+import { createStore, Provider } from 'jotai'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { noteNeededWidths } from '@/lib/print-width'
+import { wearTheme } from '@/test/wear-theme'
+import { TEXT_FONTS } from '@/theme/fonts'
 import { valuesAddUp } from './range-series-values'
 import Treemap from './treemap-chart'
 
@@ -33,6 +36,7 @@ const draw = async (values: number[], aggregation: AggregationType) => {
   return chart
 }
 const cells = () => screen.getAllByRole('img').map(cell => cell.getAttribute('aria-label'))
+const texts = () => [...document.querySelectorAll('text[font-size]')].map(text => text.textContent).filter(Boolean)
 const point = (name: string) =>
   act(async () => void fireEvent.pointerMove(screen.getByRole('img', { name }), { clientX: 10, clientY: 10 }))
 
@@ -85,10 +89,44 @@ it.each([
   ['/cart', 40, []],
 ])('breaks or cuts a name to fit its cell: %s in %ipx', async (name, width, lines) => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width)
-  const { container } = render(<Treemap values={[{ name, value: 5, color: '#2563eb' }]} addsUp className="h-70" />)
+  render(<Treemap values={[{ name, value: 5, color: '#2563eb' }]} addsUp className="h-70" />)
   await screen.findByRole('img', { name: `${name}: 5 (100.0%)` })
-  const texts = [...container.querySelectorAll('text[font-size]')].map(text => text.textContent)
-  expect(texts.filter(Boolean)).toEqual(lines)
+  expect(texts()).toEqual(lines)
+})
+
+it('fits its names again when a theme brings another font', async ({ onTestFinished }) => {
+  onTestFinished(() => document.body.removeAttribute('style'))
+  const widths = { font: '', measureText: (text: string) => ({ width: text.length * letter() }) }
+  const letter = () => (widths.font.includes(TEXT_FONTS.figtree) ? 12 : 6)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(widths as never)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(90)
+  const store = createStore()
+  render(<Treemap values={[{ name: 'collections', value: 5, color: '#2563eb' }]} addsUp className="h-70" />, {
+    wrapper: ({ children }) => <Provider store={store}>{children}</Provider>,
+  })
+  await vi.waitFor(() => expect(texts()).toEqual(['collections', '5']))
+
+  await act(async () => {
+    document.body.style.fontFamily = TEXT_FONTS.figtree
+    wearTheme(store, {}, {}, { text: 'figtree' })
+  })
+  expect(texts()).toEqual(['colle…', '5'])
+})
+
+it('follows a new name, also one that upstream had given a second series of the old name', async () => {
+  const [first, second] = series(30, 10).map(split => ({ ...split, name: 'sign_up' }))
+  const { rerender } = render(<Treemap values={[first, second]} addsUp className="h-70" />)
+  await vi.waitFor(() => expect(cells()).toEqual(['sign_up: 30 (75.0%)', 'sign_up: 10 (25.0%)']))
+  rerender(<Treemap values={[first, { ...second, name: 'sign_up (2)' }]} addsUp className="h-70" />)
+  await vi.waitFor(() => expect(cells()).toEqual(['sign_up: 30 (75.0%)', 'sign_up (2): 10 (25.0%)']))
+  expect(texts()).toEqual(['sign_up', '30', 'sign_up (2)', '10'])
+})
+
+it('says no share any more once its values stop adding up, though its cells stay', async () => {
+  const { rerender } = render(<Treemap values={series(30)} addsUp className="h-70" />)
+  await vi.waitFor(() => expect(cells()).toEqual(['split 0: 30 (100.0%)']))
+  rerender(<Treemap values={series(30)} addsUp={false} className="h-70" />)
+  await vi.waitFor(() => expect(cells()).toEqual(['split 0: 30']))
 })
 
 it('has its page scaled to the paper, since its cells are placed in pixels', () => {

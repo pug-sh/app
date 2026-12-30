@@ -90,6 +90,8 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ['`${node.name}, ${format(node.value)}, ${share}% of ${parent.name}`', 'speak?.(node) ?? node.name'],
     ['aria-label={`Treemap of ${root.name}`}', ''],
   ],
+  // Of two series called A, the second has the id "A (2)", which stays when that becomes its name.
+  'treemap/treemap-hierarchy.ts': [['node.id === other.id &&', 'node.id === other.id && node.name === other.name &&']],
   // A name breaks after /, - and _ as well as at a space.
   'treemap/treemap-label-fit.ts': [
     ['name.split(" ")', 'name.split(/(?<=[^ /_-][ /_-]+)/)'],
