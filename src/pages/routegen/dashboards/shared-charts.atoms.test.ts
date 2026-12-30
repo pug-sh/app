@@ -118,6 +118,18 @@ describe('the list of links to charts', () => {
     expect(ids(store)).toBeUndefined()
   })
 
+  it("hides a project's links as soon as another is open", async () => {
+    const store = await opened()
+    const arrive = holdNext(rpc.list)
+    open(store, 'proj2')
+    const loading = store.set(fetchSharedChartsAtom)
+    await settle()
+    expect(store.get(sharedChartsAtom)).toBeNull()
+    arrive()
+    await loading
+    expect(ids(store)).toEqual([])
+  })
+
   it('keeps the links it had when it cannot be read again, and says so', async () => {
     const store = await opened()
     rpc.list.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
