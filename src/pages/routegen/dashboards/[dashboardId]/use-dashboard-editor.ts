@@ -75,6 +75,9 @@ const restored = (current: StoredDraft, step: Step): StoredDraft => ({
   draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
 })
 
+const countChanges = (stored: StoredDraft | null) =>
+  stored ? countDashboardChanges(stored.viewSnapshot, stored.draft) : 0
+
 const isNamed = ({ displayName }: Dashboard) => !!displayName.trim() && displayName !== untitledDashboard()
 
 const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || untitledTile()
@@ -257,9 +260,19 @@ export const useDashboardEditor = ({
     [commitDraft],
   )
 
+  // Another tab's change to the draft is in the storage before this tab hears of it. An edit begun meanwhile would
+  // write over it, so the banner offers it at once.
+  const offerWaitingEdits = useCallback(() => {
+    const stored = dashboardId ? readStoredDraft(dashboardId) : null
+    if (countChanges(stored) === 0) return false
+    setStoredDraft(stored)
+    return true
+  }, [dashboardId, setStoredDraft])
+
+  // Answers whether the edit has begun.
   const enterEditMode = useCallback(
     (opts?: { focusName?: boolean; tileId?: string }) => {
-      if (!dashboard || !canEdit) return
+      if (!dashboard || !canEdit || offerWaitingEdits()) return false
       setStoredDraft({
         draft: cloneForDraft(dashboard),
         viewSnapshot: cloneForDraft(dashboard),
@@ -269,8 +282,9 @@ export const useDashboardEditor = ({
       setMode('edit')
       setSelectedTileId(opts?.tileId ?? null)
       setAutoFocusName(opts?.focusName ?? false)
+      return true
     },
-    [dashboard, canEdit, setStoredDraft, resetHistory],
+    [dashboard, canEdit, offerWaitingEdits, setStoredDraft, resetHistory],
   )
 
   const exitEditMode = useCallback(() => {
@@ -316,10 +330,7 @@ export const useDashboardEditor = ({
 
   const effectiveDashboard = mode === 'edit' && storedDraft ? storedDraft.draft : dashboard
 
-  const dirtyCount = useMemo(() => {
-    if (!storedDraft) return 0
-    return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
-  }, [storedDraft])
+  const dirtyCount = useMemo(() => countChanges(storedDraft), [storedDraft])
 
   // The draft stays, and the dashboard shows as it is saved, under a banner that says what Resume anyway goes over.
   const showConflict = useCallback(
@@ -673,14 +684,16 @@ export const useDashboardEditor = ({
 
   const incomingBlockedReason = (count: number) => {
     // Starting to edit would drop the edits that are waiting.
-    if (resumeBanner !== 'none') return t`Resume or discard your unsaved edits first.`
+    if (resumeBanner !== 'none' || (mode === 'view' && offerWaitingEdits())) {
+      return t`Resume or discard your unsaved edits first.`
+    }
     const tiles = (effectiveDashboard?.tiles.length ?? 0) + count
     return tiles > MAX_TILES ? reasonMessage('DASHBOARD_TILE_LIMIT') : undefined
   }
 
   // The draft that tiles from elsewhere go in, begun if need be, and those tiles under names it has free.
   const openDraftFor = (inputs: readonly DashboardTileInput[]) => {
-    if (mode === 'view') enterEditMode()
+    if (mode === 'view' && !enterEditMode()) return null
     const draft = store.get(draftAtom)?.draft
     if (!draft) return null
     const taken = draft.tiles.map(({ displayName }) => displayName)

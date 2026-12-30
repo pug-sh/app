@@ -1295,6 +1295,19 @@ describe('copying and pasting', () => {
     expect(screen.queryByRole('form')).toBeNull()
   })
 
+  // It is in the storage, and this tab hears of it a moment later.
+  it('pastes nothing over what another tab has just changed, and says why', async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    const draft = { ...dashboards.d1, displayName: 'Unsaved' }
+    createStore().set(draftAtomFamily('d1'), { draft, viewSnapshot: dashboards.d1, startedAt: 1 })
+    await paste(clipboard)
+    expect(failure).toHaveBeenCalledExactlyOnceWith('Resume or discard your unsaved edits first.')
+    expect(drawn()).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(nameField().textContent).toBe('Unsaved')
+  })
+
   it('copies the dashboard as it is on screen, unsaved edits included', async () => {
     open('/dashboards/d1', OrgRole.MEMBER)
     await menuItem('Tile menu', 'Copy tile')

@@ -1319,6 +1319,46 @@ describe('pasting tiles', () => {
   })
 })
 
+// Another tab's change is in the storage at once, but this one hears of it a moment later.
+describe('a draft that another tab has just changed', () => {
+  const stored = () => localStorage.getItem(`pug:dashboard-draft:${dashboard.id}`)
+  const changeElsewhere = () => {
+    const draft = create(DashboardSchema, { ...dashboard, displayName: 'Unsaved' })
+    createStore().set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
+    expect(stored()).toContain('Unsaved')
+    return stored()
+  }
+  const source = create(DashboardsServiceUpsertRequestSchema, {
+    displayName: 'Sales',
+    tiles: [{ displayName: 'Orders', content: { case: 'markdown', value: { body: 'Launch on Monday' } } }],
+  })
+
+  it.each<[string, (editor: ReturnType<typeof useDashboardEditor>) => void]>([
+    ['Edit', editor => editor.enterEditMode()],
+    ['a paste', editor => editor.pasteTiles(source.tiles)],
+    ['an import', editor => editor.importDashboard(source, source.tiles)],
+  ])('is offered on %s, which changes nothing', (_, start) => {
+    const { result } = renderEditor()
+    const changed = changeElsewhere()
+    act(() => start(result.current))
+    expect([result.current.mode, result.current.resumeBanner]).toEqual(['view', 'resume'])
+    expect(stored()).toBe(changed)
+    act(() => result.current.resumeEditing())
+    expect(result.current.effectiveDashboard?.displayName).toBe('Unsaved')
+  })
+
+  // Opened from the list, a board without tiles goes right into an edit.
+  it('is offered on a board that would open in an edit', () => {
+    const changed = changeElsewhere()
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, dashboard.id)
+    const { result } = renderEditor(store)
+    expect([result.current.mode, result.current.resumeBanner]).toEqual(['view', 'resume'])
+    expect(stored()).toBe(changed)
+    expect(store.get(pendingEditDashboardIdAtom)).toBeNull()
+  })
+})
+
 describe('editor keys', () => {
   const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
