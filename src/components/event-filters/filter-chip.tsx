@@ -75,22 +75,24 @@ export const FilterChip = ({
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
       {filter.source === PropertySource.PROFILE && (
-        <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs border-r border-border/40">
+        <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs border-r border-border/40">
           <Trans>Profile</Trans>
         </span>
       )}
       <span
         translate="no"
-        className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center font-mono text-xs"
+        className="px-2 min-w-0 text-muted-foreground bg-muted/50 h-full flex items-center font-mono text-xs"
       >
-        {filter.property}
+        <span className="truncate" title={filter.property}>
+          {filter.property}
+        </span>
       </span>
-      <span className="px-1.5 text-faint h-full flex items-center text-xs">{op?.symbol}</span>
+      <span className="px-1.5 shrink-0 text-faint h-full flex items-center text-xs">{op?.symbol}</span>
       {valueLabel !== null && (
         <Popover open={editOpen} onOpenChange={handleEditOpenChange}>
           <PopoverTrigger
             className={cn(
-              'px-2 h-full flex items-center hover:bg-muted/40 transition-colors',
+              'px-2 h-full min-w-0 flex items-center hover:bg-muted/40 transition-colors',
               !filterValueNamed(filter) && 'font-mono',
             )}
           >

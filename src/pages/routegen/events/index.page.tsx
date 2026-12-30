@@ -41,6 +41,7 @@ import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import { isComposing } from '@/lib/composing'
 import { isCookielessId } from '@/lib/cookieless'
@@ -347,15 +348,7 @@ const EventExplorer = () => {
   const queryRangeRef = useRef(timeRange)
   const requestRef = useRef(0)
 
-  const filterRef = useRef<HTMLDivElement>(null)
-  const [filterH, setFilterH] = useState(0)
-  useEffect(() => {
-    const el = filterRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setFilterH(el.offsetHeight))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+  const bar = useStickyBar()
 
   // Fetch schema on project load
   useEffect(() => {
@@ -520,9 +513,12 @@ const EventExplorer = () => {
     <Page title={t`Events`} description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
-        ref={filterRef}
+        ref={bar.watch}
         data-lost-on-reload={userFilter !== '' || !(fixedRange || isDefaultRange) || undefined}
-        className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter pt-4 pb-3 space-y-2 border-b border-border/50"
+        className={cn(
+          'sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter pt-4 pb-3 space-y-2 border-b border-border/50',
+          !bar.sticks && 'static',
+        )}
       >
         <div className="flex items-center gap-2 flex-wrap">
           <DateRangePicker value={timeRange} onChange={handleRangeChange} allowUnset />
@@ -561,15 +557,17 @@ const EventExplorer = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {userFilter && (
             <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+              <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
                 <Trans>user</Trans>
               </span>
               <Popover>
                 <PopoverTrigger
                   translate="no"
-                  className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors"
+                  className="px-2 h-full min-w-0 flex items-center font-mono hover:bg-muted/40 transition-colors"
                 >
-                  {userFilter}
+                  <span className="truncate" title={userFilter}>
+                    {userFilter}
+                  </span>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-52 p-2">
                   <input
@@ -648,7 +646,10 @@ const EventExplorer = () => {
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
           <div className="@container overflow-x-auto xl:overflow-x-clip" data-fits-paper>
             <table className="w-full min-w-[960px] table-fixed">
-              <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
+              <thead
+                className={cn('static z-9 bg-background xl:sticky', !bar.sticks && 'z-10')}
+                style={{ top: bar.below }}
+              >
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <SortHeader label={t`Time`} {...columnHeader('time')} className="pr-2 w-24" />
                   <SortHeader label={t`Event`} {...columnHeader('event')} className="pr-2 w-44" />

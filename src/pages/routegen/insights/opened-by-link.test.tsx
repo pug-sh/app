@@ -215,7 +215,7 @@ describe('Insights, opened by a link', () => {
     expect((await open(search.toString())).spec?.breakdownLimit).toBe(4)
 
     rpc.query.mockClear()
-    fireEvent.click(screen.getByText('$os').nextElementSibling as Element)
+    fireEvent.click(screen.getByText('$os').parentElement?.nextElementSibling as Element)
     await waitFor(() => expect(rpc.query).toHaveBeenCalled())
     expect(rpc.query.mock.lastCall?.[0].spec).toMatchObject({
       breakdowns: [{ property: 'category' }],

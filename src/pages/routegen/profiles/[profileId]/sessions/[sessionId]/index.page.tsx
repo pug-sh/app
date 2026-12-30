@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import {
   browserForPlatform,
@@ -251,6 +252,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
   const [timelineShown, setTimelineShown] = useState(EVENTS_PER_BATCH)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
+  const bar = useStickyBar()
 
   // Timeline at the session's address, Journey at its `/journey`. The route takes any one segment after the session
   // (routes.ts), and one that isn't `journey` draws the timeline.
@@ -366,7 +368,13 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
           ) : (
             <>
               {/* Kind legend, sticky */}
-              <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5 print:static">
+              <div
+                ref={bar.watch}
+                className={cn(
+                  'sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5 print:static',
+                  !bar.sticks && 'static',
+                )}
+              >
                 {!session && <Skeleton className="my-0.5 h-3 w-48 bg-muted-foreground/15" />}
                 {uniqueKinds.map(kind => (
                   <span

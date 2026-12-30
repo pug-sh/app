@@ -173,7 +173,7 @@ it('names the splits of its result until one without them is in', async () => {
   await screen.findByText('Safari')
 
   query.mockReturnValue(new Promise(() => {}))
-  fireEvent.click(screen.getByText('$browser').nextElementSibling as Element)
+  fireEvent.click(screen.getByText('$browser').parentElement?.nextElementSibling as Element)
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   expect(screen.queryByText('$browser')).toBeNull()
   expect(screen.getAllByText(/^(Chrome|Safari)$/)).toHaveLength(2)

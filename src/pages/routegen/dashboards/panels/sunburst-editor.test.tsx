@@ -61,7 +61,7 @@ const pick = (chip: string, option: string) => {
 const button = (name: string) => screen.queryByRole('button', { name })
 const isOff = (name: string) => button(name)?.getAttribute('aria-disabled') === 'true'
 const removeBreakdown = (property: string) => {
-  const chip = screen.getByText(property, { selector: 'span' }).parentElement as HTMLElement
+  const chip = screen.getByText(property, { selector: 'span' }).closest('.h-7') as HTMLElement
   fireEvent.click(chip.querySelector('button') as Element)
 }
 
