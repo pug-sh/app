@@ -33,6 +33,10 @@ export type OncePer = {
   steps: { events: number; skipped: number }[]
 }
 
+/** Rounded down: 100% would say that none of them has it. */
+export const percentWithout = ({ events, skipped }: OncePer['steps'][number]) =>
+  events > 0 ? Math.floor((skipped * 100) / events) : 0
+
 export const oncePerOf = (result: FunnelResult | undefined): OncePer | undefined => {
   const property = result?.sameProperties[0]
   if (!result || !property) return undefined
@@ -69,8 +73,7 @@ export const missingId = (
   const unreached = steps.findIndex((_, step) => !isReached(step))
   if (unreached > 0 && steps[unreached].events > 0) return { case: 'never', step: unreached }
 
-  // Rounded down: 100% would say that none has it.
-  const percents = steps.map(({ events, skipped }) => (events > 0 ? Math.floor((skipped * 100) / events) : 0))
+  const percents = steps.map(percentWithout)
   const percent = Math.max(...percents)
   return percent >= WORTH_SAYING ? { case: 'some', step: percents.indexOf(percent), percent } : undefined
 }

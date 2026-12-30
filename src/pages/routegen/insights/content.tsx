@@ -641,7 +641,7 @@ export const InsightsContent = memo(function InsightsContent({
       const breakdownBody = (
         <>
           {oncePerLine}
-          <FunnelBreakdownView series={funnelSeriesData} />
+          <FunnelBreakdownView series={funnelSeriesData} oncePer={oncePer} />
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
       )
@@ -652,7 +652,7 @@ export const InsightsContent = memo(function InsightsContent({
     const funnelBody = (
       <>
         {oncePerLine}
-        <FunnelChart series={funnelSeriesData} compact={compact} />
+        <FunnelChart series={funnelSeriesData} compact={compact} oncePer={oncePer} />
       </>
     )
     if (compact) return <div className="flex h-full min-h-0 flex-col">{funnelBody}</div>

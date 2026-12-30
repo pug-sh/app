@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
 import { timed } from '@/test/step-timing'
+import type { OncePer } from '../once-per'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
 
 const EMBER = {
@@ -100,16 +101,17 @@ it('prints the shares of a step to a tenth', () => {
 })
 
 // What the box of a step says under its name.
-const linesOf = (at: number, ...counts: number[]) => {
+const linesOf = (at: number, counts: number[], oncePer?: OncePer) => {
   giveSize()
-  const { container } = render(<FunnelChart series={[{ label: 'All', color: '#888888', steps: stepsOf(...counts) }]} />)
+  const series = [{ label: 'All', color: '#888888', steps: stepsOf(...counts) }]
+  const { container } = render(<FunnelChart series={series} oncePer={oncePer} />)
   fireEvent.mouseEnter(container.querySelectorAll('.cursor-pointer.absolute')[at])
   const lines = screen.getByText('Completed').parentElement?.parentElement?.children ?? []
   return [...lines].map(line => [...line.children].map(part => part.textContent).join(' ') || line.textContent)
 }
 
 it('has under each share of a step the range that likely holds the true one', () => {
-  expect(linesOf(2, 300, 200, 100)).toEqual([
+  expect(linesOf(2, [300, 200, 100])).toEqual([
     'Completed 100',
     'From start 33.3%',
     'likely 28.2–38.8%',
@@ -120,11 +122,11 @@ it('has under each share of a step the range that likely holds the true one', ()
 })
 
 it('has no range at the first step, which is always everybody', () => {
-  expect(linesOf(0, 300, 200, 100)).toEqual(['Completed 300', 'From start 100.0%'])
+  expect(linesOf(0, [300, 200, 100])).toEqual(['Completed 300', 'From start 100.0%'])
 })
 
 it('has no range for a share of nobody', () => {
-  expect(linesOf(2, 100, 0, 0)).toEqual([
+  expect(linesOf(2, [100, 0, 0])).toEqual([
     'Completed 0',
     'From start 0.0%',
     'likely 0.0–3.7%',
@@ -181,5 +183,66 @@ describe("a split's word", () => {
     unmount()
     const { container } = render(<FunnelBreakdownView series={[split('Android', 420, 63)]} />)
     expect(container.textContent).not.toMatch(/real|chance/)
+  })
+})
+
+describe('a funnel that counts once per property', () => {
+  const oncePer = {
+    property: 'attempt_id',
+    steps: [
+      { events: 300, skipped: 0 },
+      { events: 210, skipped: 7 },
+      { events: 171, skipped: 70 },
+      { events: 1000, skipped: 1 },
+    ],
+  }
+
+  // Ten tries of one person are no ten people, so what holds for a share of people doesn't hold here.
+  it('has no range under a share, and says how many events of the step lack the property', () => {
+    expect(linesOf(1, [300, 200, 100, 90], oncePer)).toEqual([
+      'Completed 200',
+      'From start 66.7%',
+      'From previous 66.7%',
+      'Drop-off 100',
+      'Without attempt_id 7 events (3%)',
+    ])
+  })
+
+  it('says nothing of events that all have it', () => {
+    expect(linesOf(0, [300, 200, 100, 90], oncePer)).toEqual(['Completed 300', 'From start 100.0%'])
+  })
+
+  // As the line over the chart does.
+  it('rounds the share down', () => {
+    expect(linesOf(2, [300, 200, 100, 90], oncePer).at(-1)).toBe('Without attempt_id 70 events (40%)')
+  })
+
+  it('has a share for the fewest too', () => {
+    expect(linesOf(3, [300, 200, 100, 90], oncePer).at(-1)).toBe('Without attempt_id 1 event (<1%)')
+  })
+
+  // The server counts the events of all parts together.
+  it('says nothing of a part of a split, and nothing of chance', () => {
+    giveSize()
+    const split = (label: string, last: number) => ({
+      label,
+      color: '#888888',
+      steps: stepsOf(400, 300, last),
+      breakdown: { $os: label },
+    })
+    const { container } = render(
+      <FunnelBreakdownView series={[split('Android', 60), split('iOS', 99)]} oncePer={oncePer} />,
+    )
+    const step = () => fireEvent.mouseEnter(container.querySelectorAll('.cursor-pointer.absolute')[1])
+    step()
+    expect(screen.getByText('From previous')).toBeTruthy()
+    expect(container.textContent).not.toMatch(/Without|likely|chance/)
+
+    // The other one alone.
+    fireEvent.click(screen.getAllByText('Android').at(-1) as Element)
+    expect(container.querySelectorAll('.cursor-pointer.absolute')).toHaveLength(3)
+    step()
+    expect(screen.getByText('From previous')).toBeTruthy()
+    expect(container.textContent).not.toMatch(/Without|likely|chance/)
   })
 })

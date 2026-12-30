@@ -271,6 +271,47 @@ describe('what it says of what it counts', () => {
     expect(screen.getAllByText(/counts once per/)).toHaveLength(1)
   })
 
+  it('says how many events of a step lack it in the box of the step, and nothing of chance', async () => {
+    query.mockResolvedValue(
+      answer(
+        byTry({ level_started: 780, level_completed: 203 }, [
+          [780, 0],
+          [210, 7],
+        ]),
+      ),
+    )
+    const { container } = open('fp=attempt_id')
+    const steps = () => container.querySelectorAll('.cursor-pointer.absolute')
+    // The chart measures itself before it draws them.
+    await waitFor(() => expect(steps()).toHaveLength(2))
+    fireEvent.mouseEnter(steps()[1])
+    expect(screen.getByText(sentence('Without attempt_id')).nextElementSibling?.textContent).toBe('7 events (3%)')
+    expect(screen.queryByText(/^likely/)).toBeNull()
+  })
+
+  it('says nothing of chance beside the parts of a split', async () => {
+    const parts = { Chrome: 40, Firefox: 160 }
+    const series = Object.entries(parts).map(([$browser, completed]) => ({
+      ...funnel(400, completed)[0],
+      breakdown: { $browser },
+    }))
+    const { sameProperties, stepEvents } = byTry({}, [
+      [800, 0],
+      [200, 0],
+    ])
+    const split = `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`
+    query.mockResolvedValue(answer({ series }))
+    const page = open(split)
+    // Of people, both rates are real.
+    expect((await screen.findAllByText('likely real')).length).toBeGreaterThan(1)
+    page.unmount()
+
+    query.mockResolvedValue(answer({ sameProperties, stepEvents, series }))
+    open('fp=attempt_id', split)
+    await reads(EACH)
+    expect(screen.queryByText(/likely real|could be chance/)).toBeNull()
+  })
+
   it('says it over the times between the steps too', async () => {
     const { sameProperties, stepEvents } = byTry({}, [
       [780, 0],

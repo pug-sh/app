@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { durationSeconds } from '../funnel-options'
 import { isOthersBreakdown, stepRates } from '../helpers'
 import { likelyText } from '../likely-range'
+import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 import { formatValue } from '../value-format'
 
@@ -42,12 +43,28 @@ const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
 const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: string; children: ReactNode }) => (
   <>
     <div className="flex items-center justify-between gap-4">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="tabular-nums">{children}</span>
+      <span className="min-w-0 text-muted-foreground wrap-anywhere">{label}</span>
+      <span className="shrink-0 tabular-nums">{children}</span>
     </div>
     {likely ? <p className="text-right text-muted-foreground tabular-nums">{likely}</p> : null}
   </>
 )
+
+// How many events of a step lack the property that the funnel counts once per.
+const WithoutLine = ({ property, step }: { property: string; step: OncePer['steps'][number] }) => {
+  const percent = percentWithout(step)
+  const share = percent > 0 ? formatPercent(percent) : `<${formatPercent(1)}`
+  const label = (
+    <Trans>
+      Without <span translate="no">{property}</span>
+    </Trans>
+  )
+  return (
+    <DetailLine label={label}>
+      {plural(step.skipped, { one: `# event (${share})`, other: `# events (${share})` })}
+    </DetailLine>
+  )
+}
 
 const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
   const labels = uniqueStepLabels(steps)
@@ -117,12 +134,14 @@ const SingleFunnel = ({
   colorByStep,
   compact = false,
   showsTiming,
+  oncePer,
 }: {
   steps: FunnelSeriesData['steps']
   color: string
   colorByStep: boolean
   compact?: boolean
   showsTiming: boolean
+  oncePer?: OncePer
 }) => {
   const [hovered, setHovered] = useState<number | null>(null)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -145,6 +164,9 @@ const SingleFunnel = ({
     const before = hovered > 0 ? { start: steps[0].count, previous: steps[hovered - 1].count } : undefined
     return { ...step, ...stepRates(steps, hovered), before }
   }, [hovered, steps])
+  // The range holds for a share of people. The tries of one person are too much alike for it.
+  const likely = (part: number, whole: number) => (oncePer ? undefined : likelyText(part, whole))
+  const events = hovered === null ? undefined : oncePer?.steps[hovered]
 
   // Anchor the tooltip over the hovered segment, biting back at the edges so the
   // panel stays inside the chart instead of overflowing the tile.
@@ -178,10 +200,10 @@ const SingleFunnel = ({
       </div>
       {detail && (
         <div
-          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
+          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-full rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
           style={{ left: `${anchor}%`, transform: `translateX(${anchorShift()})` }}
         >
-          <p translate="no" className="font-medium text-foreground mb-1.5">
+          <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
             {detail.name}
           </p>
           <div className="space-y-0.5">
@@ -190,16 +212,13 @@ const SingleFunnel = ({
             </DetailLine>
             <DetailLine
               label={<Trans>From start</Trans>}
-              likely={detail.before && likelyText(detail.count, detail.before.start)}
+              likely={detail.before && likely(detail.count, detail.before.start)}
             >
               {formatPercent(detail.fromStart, 1)}
             </DetailLine>
             {detail.before && detail.fromPrevious !== undefined && (
               <>
-                <DetailLine
-                  label={<Trans>From previous</Trans>}
-                  likely={likelyText(detail.count, detail.before.previous)}
-                >
+                <DetailLine label={<Trans>From previous</Trans>} likely={likely(detail.count, detail.before.previous)}>
                   {formatPercent(detail.fromPrevious, 1)}
                 </DetailLine>
                 <DetailLine label={<Trans>Drop-off</Trans>}>
@@ -207,6 +226,7 @@ const SingleFunnel = ({
                 </DetailLine>
               </>
             )}
+            {oncePer && events && events.skipped > 0 && <WithoutLine property={oncePer.property} step={events} />}
           </div>
         </div>
       )}
@@ -220,11 +240,13 @@ export const FunnelChart = ({
   series,
   colorByStep,
   compact = false,
+  oncePer,
   className,
 }: {
   series: FunnelSeriesData[]
   colorByStep?: boolean
   compact?: boolean
+  oncePer?: OncePer
   className?: string
 }) => {
   const [first, ...rest] = series
@@ -249,6 +271,7 @@ export const FunnelChart = ({
           compact={compact}
           steps={first.steps}
           showsTiming={showsTiming}
+          oncePer={oncePer}
         />
         {showsTiming && <FunnelTiming steps={first.steps} />}
       </div>
@@ -267,7 +290,13 @@ export const FunnelChart = ({
               {s.label}
             </span>
           </div>
-          <SingleFunnel colorByStep={useStepColors} color={s.color} steps={s.steps} showsTiming={false} />
+          <SingleFunnel
+            colorByStep={useStepColors}
+            color={s.color}
+            steps={s.steps}
+            showsTiming={false}
+            oncePer={oncePer}
+          />
           {s.steps.slice(1).some(({ timing }) => timing) && <FunnelTiming steps={s.steps} />}
         </div>
       ))}
@@ -289,7 +318,7 @@ const Word = ({ word, className }: { word: RealOrChance | undefined; className?:
     </span>
   )
 
-export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) => {
+export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesData[]; oncePer?: OncePer }) => {
   // Visibility tracked by label (not index) so user toggles persist when bucket
   // ordering shifts. null = use default (first DEFAULT_VISIBLE entries).
   const [visibleLabels, setVisibleLabels] = useState<Set<string> | null>(null)
@@ -304,12 +333,13 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
       did: steps.at(-1)?.count ?? 0,
       isRest: isOthersBreakdown(breakdown),
     }))
-    const words = groupsDiffer(groups)
+    // It compares groups of people, and a person's tries can be in several.
+    const words = oncePer ? [] : groupsDiffer(groups)
     return series.map((s, i) => {
       const { people, did } = groups[i]
-      return { ...s, rate: people > 0 ? (did / people) * 100 : 0, completed: did, word: words[i] }
+      return { ...s, rate: people > 0 ? (did / people) * 100 : 0, completed: did, word: words.at(i) }
     })
-  }, [series])
+  }, [series, oncePer])
 
   const highestConv = seriesStats.reduce((best, s) => (s.rate > best.rate ? s : best), seriesStats[0])
   const mostCompleted = seriesStats.reduce((best, s) => (s.completed > best.completed ? s : best), seriesStats[0])
@@ -370,7 +400,14 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
         </div>
       </div>
 
-      {visibleSeries.length > 0 && <FunnelChart series={visibleSeries} colorByStep={false} />}
+      {visibleSeries.length > 0 && (
+        <FunnelChart
+          series={visibleSeries}
+          colorByStep={false}
+          // The events are those of all parts together, so none is said to lack them.
+          oncePer={oncePer && { ...oncePer, steps: [] }}
+        />
+      )}
 
       <div>
         {seriesStats.map(s => {
