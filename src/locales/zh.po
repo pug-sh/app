@@ -3147,6 +3147,10 @@ msgstr "已捕获"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "对色觉障碍者而言，caution 与 positive 或 negative 过于接近"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "单元格的大小表示该值相对于其他值的大小。"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "在账单门户中更改或取消套餐、更新银行卡以及获取账单。"
@@ -3858,6 +3862,10 @@ msgstr "无法加载错误数或 IP 验证结果。"
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "无法加载。主机响应时间过长。"
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "无法加载图表"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "无法加载表情符号。请关闭后重试。如果仍然失败，请先保存内容，再重新加载页面。"
@@ -4185,6 +4193,10 @@ msgstr "看板不可用"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Dashboards"
 msgstr "看板"
+
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "看板尚不支持此视图"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
@@ -6999,6 +7011,7 @@ msgid "Needs a count or a sum"
 msgstr "仅适用于计数或总和指标"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "仅适用于折线图或面积图"
 
@@ -7427,6 +7440,10 @@ msgstr "没有记录到页面或屏幕"
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "此期间没有可绘制的正值"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
@@ -9004,6 +9021,7 @@ msgid "Refresh events"
 msgstr "刷新事件"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "刷新页面"
 
@@ -9698,6 +9716,10 @@ msgstr "请改为发送 Pug 使用的名称。"
 msgid "SEO tools"
 msgstr "SEO 工具"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "系列"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "系列{number}"
@@ -9872,6 +9894,10 @@ msgstr "分享看板"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "占应用访客"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "图中占比"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11798,6 +11824,18 @@ msgstr "步骤间转换"
 msgid "Transition"
 msgstr "步骤间转换"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "矩形树图要求值为非负数"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "趋势"
@@ -12309,6 +12347,7 @@ msgstr "UTM 来源"
 msgid "UTM term"
 msgstr "UTM 关键词"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"

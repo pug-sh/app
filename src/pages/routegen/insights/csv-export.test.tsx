@@ -143,6 +143,21 @@ it('exports the Trends table with the project dates, split labels, and distinct 
   expect(button()).toBeNull()
 })
 
+it.each(['Pie', 'Treemap'])("exports the days' own numbers behind a %s, not the average of a line", async view => {
+  const series = [
+    { eventKind: 'purchase', breakdown: { plan: 'Paid' }, points: [point(5, 2), point(6, 4), point(7, 9)] },
+  ]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+  open(InsightType.TRENDS)
+  fireEvent.click(await screen.findByRole('button', { name: /^analysis/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '7-day average' }))
+  fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+  fireEvent.click(screen.getByRole('button', { name: view }))
+  expect(await readDownload('pug-insights-trends.csv')).toBe(
+    'Date,Paid\r\n2026-12-05,2\r\n2026-12-06,4\r\n2026-12-07,9\r\n',
+  )
+})
+
 it('exports every retention split with a zero for finished buckets and a blank for unfinished ones', async () => {
   query.mockResolvedValueOnce(
     create(QueryResponseSchema, {

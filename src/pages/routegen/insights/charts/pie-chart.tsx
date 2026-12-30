@@ -2,39 +2,16 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
-import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
-import { collapseValues, needsTotal, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
+import { buildRangeSeriesValues, type RangeSeriesValue, valuesAddUp } from './range-series-values'
 import type { ChartPoint } from './types'
-
-export type PieSlice = {
-  name: string
-  value: number
-  color: string
-}
-
-export const buildPieSlices = (
-  data: ChartPoint[],
-  seriesNames: string[],
-  seriesColors: SeriesColor[],
-  aggregations: AggregationType[],
-  totals?: (number | undefined)[],
-) =>
-  seriesNames.map((name, index) => {
-    const values = data.map(point => point.values[index] ?? 0).filter(value => !Number.isNaN(value))
-    const aggregation = aggregations[index] ?? AggregationType.TOTAL
-    return {
-      name,
-      value: totals?.[index] ?? collapseValues(values, SERIES_COLLAPSE[aggregation]),
-      color: seriesColors[index]?.line ?? 'var(--muted-foreground)',
-    }
-  })
 
 const WHITE = fromHex('#ffffff')
 const NEAR_BLACK = fromHex('#171717')
@@ -59,11 +36,11 @@ const labelName = (name: string, room = 16) => {
 // named in the legend, through keyboard focus, and in the donut centre.
 const MIN_LABEL_SHARE = 0.08
 
-const pie = d3Pie<PieSlice>()
+const pie = d3Pie<RangeSeriesValue>()
   .value(slice => slice.value)
   .sort(null)
   .padAngle(0.012)
-const path = d3Arc<PieArcDatum<PieSlice>>().innerRadius(78).outerRadius(138).cornerRadius(3)
+const path = d3Arc<PieArcDatum<RangeSeriesValue>>().innerRadius(78).outerRadius(138).cornerRadius(3)
 
 export const PieChart = ({
   data,
@@ -87,13 +64,11 @@ export const PieChart = ({
   className?: string
 }) => {
   const [activeName, setActiveName] = useState<string | null>(null)
-  const collapsed = buildPieSlices(data, seriesNames, seriesColors, aggregations, totals)
+  const collapsed = buildRangeSeriesValues(data, seriesNames, seriesColors, aggregations, totals)
   const hasNegativeValue = collapsed.some(slice => slice.value < 0)
   const slices = collapsed.filter(slice => slice.value > 0)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
-  // Medians of several splits come to nothing together, so a slice says its median and no share. A split with a median
-  // of 0 is one of them, though it has no slice.
-  const addsUp = collapsed.length < 2 || !aggregations.some(needsTotal)
+  const addsUp = valuesAddUp(collapsed, aggregations)
   const active = slices.find(slice => slice.name === activeName) ?? null
 
   useEffect(() => {

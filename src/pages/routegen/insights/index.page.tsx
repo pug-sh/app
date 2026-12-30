@@ -70,7 +70,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { compareBlockedReason } from '../dashboards/compare-query'
 import { buildInsightSpec } from '../dashboards/query'
-import { tileViewModeFor } from '../dashboards/tile-settings'
+import { isDashboardView, tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
@@ -98,6 +98,7 @@ import {
   type ViewMode,
   viewDrawsNotes,
   viewModes,
+  viewShowsRangeValues,
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
@@ -245,6 +246,7 @@ const Insights = () => {
 
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
+  const isSessions = insightType === InsightType.SESSION_STATS
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
   const ofSpend = retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -259,7 +261,11 @@ const Insights = () => {
   })
   // Drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
-  const viewMode = pickedView === 'weekday-hour' && !isWeekdayHour ? 'line' : pickedView
+  const fallsBack =
+    (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'treemap' && !isTrends && !isSessions)
+  const viewMode = fallsBack ? 'line' : pickedView
+  // The others show the period's own numbers, whatever was picked for a line.
+  const takesAnalysis = !viewShowsRangeValues(viewMode)
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
@@ -317,7 +323,6 @@ const Insights = () => {
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
-  const isSessions = insightType === InsightType.SESSION_STATS
   const isFunnel = insightType === InsightType.FUNNEL
   const canShowFunnelTiming = isFunnel && validEntries.length > 1
   const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
@@ -633,10 +638,11 @@ const Insights = () => {
         savedGroups: undefined,
       })
     : undefined
-  const compareBlocked = compareBlockedReason(
-    tileViewModeFor(insightType, viewMode),
-    resultKey === queryKey ? noteChart : tileSpec,
-  )
+  let compareBlocked: string | null = t`Needs a line or area chart`
+  if (isDashboardView(viewMode)) {
+    const tileViewMode = tileViewModeFor(insightType, viewMode)
+    compareBlocked = compareBlockedReason(tileViewMode, resultKey === queryKey ? noteChart : tileSpec)
+  }
   const comparing = drawsTrends && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
@@ -669,10 +675,20 @@ const Insights = () => {
         resultGranularity,
         reportingTimeZone,
         queried?.fillRange,
-        { rolling, runningTotal },
+        takesAnalysis ? { rolling, runningTotal } : undefined,
         queried?.coveredRange,
       ),
-    [chartSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
+    [
+      chartSeries,
+      draw,
+      resultGranularity,
+      reportingTimeZone,
+      queried,
+      rolling,
+      runningTotal,
+      takesAnalysis,
+      themeRevision,
+    ],
   )
   const trends = useMemo(
     () =>
@@ -987,7 +1003,7 @@ const Insights = () => {
                   isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
-              {drawsTrends && viewMode !== 'pie' && (
+              {drawsTrends && takesAnalysis && (
                 <AnalysisMenu
                   viz={visualization}
                   view={viewMode}

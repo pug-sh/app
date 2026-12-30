@@ -3147,6 +3147,10 @@ msgstr "Tratado"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "caution fica parecido demais com positive ou negative para quem tem daltonismo"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "O tamanho de cada célula representa seu valor em relação aos demais."
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "Mude ou cancele seu plano, atualize seu cartão e baixe faturas no portal de cobrança."
@@ -3858,6 +3862,10 @@ msgstr "Não foi possível carregar as contagens de erros nem as verificações 
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "Não foi possível carregar o arquivo. O servidor demorou demais para responder."
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "Não foi possível carregar o gráfico"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "Não foi possível carregar os emojis. Feche e tente novamente. Se o erro continuar, salve seu trabalho e recarregue a página."
@@ -4185,6 +4193,10 @@ msgstr "Painel indisponível"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Dashboards"
 msgstr "Painéis"
+
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "Os painéis ainda não têm suporte a esta exibição"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
@@ -6999,6 +7011,7 @@ msgid "Needs a count or a sum"
 msgstr "Exige uma contagem ou uma soma"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "Exige um gráfico de linhas ou de áreas"
 
@@ -7427,6 +7440,10 @@ msgstr "Nenhuma página ou tela registrada"
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "Nenhuma pessoa registrada neste período"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "Não há valores positivos para exibir neste período"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
@@ -9004,6 +9021,7 @@ msgid "Refresh events"
 msgstr "Atualizar eventos"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "Atualizar página"
 
@@ -9698,6 +9716,10 @@ msgstr "Passe a enviar o nome usado pelo Pug."
 msgid "SEO tools"
 msgstr "SEO"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "Série"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "Série {number}"
@@ -9872,6 +9894,10 @@ msgstr "Compartilhar painel"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Participação no app"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "Proporção no gráfico"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11798,6 +11824,18 @@ msgstr "transição"
 msgid "Transition"
 msgstr "Transição"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "Mapa de árvore"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "Gráfico de mapa de árvore"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "Mapas de árvore exigem valores não negativos"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "tendência"
@@ -12309,6 +12347,7 @@ msgstr "Origem UTM"
 msgid "UTM term"
 msgstr "Termo UTM"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Valor"

@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AddToDashboard } from '../dashboards/add-to-dashboard'
 import { dashboardName } from '../dashboards/dashboard.atoms'
-import { tileViewModeFor } from '../dashboards/tile-settings'
+import { isDashboardView, tileViewModeFor } from '../dashboards/tile-settings'
 import type { ViewMode } from './constants'
 import { formulaError } from './formula-state'
 
@@ -42,8 +42,10 @@ export const AddToDashboardButton = ({
 }) => {
   const [open, setOpen] = useState(false)
   const error = formulaError(spec)
+  const tileViewMode = isDashboardView(viewMode) ? tileViewModeFor(spec.insightType, viewMode) : undefined
   let blocked: string | undefined
-  if (error) blocked = t`Fix the formula first. ${error}`
+  if (tileViewMode === undefined) blocked = t`Dashboards can't show this view yet`
+  else if (error) blocked = t`Fix the formula first. ${error}`
   else if (limitReason) blocked = t`Fix the query first. ${limitReason}`
   else blocked = viewReason
   return (
@@ -58,7 +60,7 @@ export const AddToDashboardButton = ({
             tile={create(DashboardTileInputSchema, {
               displayName: dashboardName(title),
               content: { case: 'insight', value: { spec } },
-              viewMode: tileViewModeFor(spec.insightType, viewMode),
+              viewMode: tileViewMode,
               visualization,
             })}
             range={range}
