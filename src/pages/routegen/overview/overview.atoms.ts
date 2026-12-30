@@ -23,8 +23,8 @@ const storedOverviewModeAtom = atomWithStorage('pug:overviewMode', 'traffic', un
   getOnInit: true,
 })
 
-// Set once the server refuses SESSION_STATS, as one that predates it does. Until the page loads again, the stat tiles
-// then ask per stat, as they did before it, and a chart of sessions shows the average of its days.
+// Set once the server refuses SESSION_STATS, as one that predates it does. The stat tiles then ask per stat, as they
+// did before it, until the page loads again.
 export const sessionStatsRefusedAtom = atom(false)
 
 // The same for USUAL_RANGE: the chart then asks for nothing beside its own answer.

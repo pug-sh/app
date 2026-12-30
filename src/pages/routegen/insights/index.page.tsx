@@ -144,7 +144,6 @@ import {
 } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
-import { askWithTotalAtom } from './session-total'
 import { formType, sessionFormat, sessionQuery } from './sessions'
 import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
@@ -190,7 +189,6 @@ const Insights = () => {
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
-  const askWithTotal = useSetAtom(askWithTotalAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
@@ -589,7 +587,7 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const resp = await askWithTotal(request, sent => insightsRPC.query(sent, { headers, signal }))
+      const resp = await insightsRPC.query(request, { headers, signal })
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
       // filter values: insightType/counts answer "what kinds of insights get run, how complex"
