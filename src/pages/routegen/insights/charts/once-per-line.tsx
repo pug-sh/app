@@ -1,12 +1,21 @@
 import { Trans } from '@lingui/react/macro'
 import { TrendingUp, TriangleAlert } from 'lucide-react'
 import { formatPercent, sentenceGap } from '@/lib/intl'
+import { cn } from '@/lib/utils'
 import { HowToSendIt } from '../how-to-send-it'
 import type { MissingId } from '../once-per'
 
-// A long one breaks, or it would run out of a small tile.
-const Name = ({ children }: { children: string }) => (
-  <span translate="no" className="wrap-anywhere font-mono text-foreground">
+// A long one breaks, or is cut to one line where the chart needs the room.
+const Name = ({ children, short = false }: { children: string; short?: boolean }) => (
+  <span
+    translate="no"
+    title={short ? children : undefined}
+    className={cn(
+      'font-mono text-foreground',
+      // The full stop after it stays on its line.
+      short ? 'inline-block max-w-[calc(100%-0.5rem)] truncate align-bottom' : 'wrap-anywhere',
+    )}
+  >
     {children}
   </span>
 )
@@ -27,7 +36,7 @@ const WhyLow = ({
   if (missing.case === 'never') {
     return (
       <Trans>
-        Nobody gets to step {number} with the same <Name>{property}</Name>.
+        Nobody gets to step {number} with the same <Name short={short}>{property}</Name>.
       </Trans>
     )
   }
@@ -35,7 +44,7 @@ const WhyLow = ({
     const share = formatPercent(missing.percent)
     return short ? (
       <Trans>
-        {share} of <Name>{event}</Name> events don't have it.
+        {share} of <Name short>{event}</Name> events don't have it.
       </Trans>
     ) : (
       <Trans>
@@ -45,7 +54,7 @@ const WhyLow = ({
   }
   return short ? (
     <Trans>
-      No <Name>{event}</Name> event has it.
+      No <Name short>{event}</Name> event has it.
     </Trans>
   ) : (
     <Trans>
@@ -73,7 +82,7 @@ export const OncePerLine = ({
     {missing && <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0 text-caution" />}
     <p className="min-w-0">
       <Trans>
-        Each person counts once per <Name>{property}</Name>.
+        Each person counts once per <Name short={short}>{property}</Name>.
       </Trans>
       {missing && (
         <>

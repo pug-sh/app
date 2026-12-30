@@ -102,6 +102,18 @@ describe('a tile of a funnel that counts once per property', () => {
     expect(screen.queryByRole('link')).toBeNull()
   })
 
+  // A long one would leave a small tile no room for its chart.
+  it.each<[string, { alone?: boolean }, boolean]>([
+    ['cuts a name to one line', {}, true],
+    ['shows all of a name where it has a page to itself', { alone: true }, false],
+  ])('%s', (_, more, isCut) => {
+    show(SOME, more)
+    for (const text of ['attempt_id', 'level_completed']) {
+      const name = screen.getByText(text, { selector: 'p span' })
+      expect([name.classList.contains('truncate'), name.title]).toEqual([isCut, isCut ? text : ''])
+    }
+  })
+
   it('says in text alone that the first step never has it', () => {
     const { container } = show(NO_START)
     expect(reads('No level_started event has attempt_id in this period')).toBeTruthy()
