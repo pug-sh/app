@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai'
 import { useMemo, useState } from 'react'
 import { OptionChip } from '@/components/option-chip'
 import { themeRevisionAtom } from '@/data/theme.atoms'
-import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
+import { getSeriesColor } from '@/lib/event-colors'
 import { sentenceGap } from '@/lib/intl'
 import { isEstimated, type TimingPlot, timingRow } from '../funnel-timing'
 import { disambiguateLabels } from '../helpers'
@@ -36,7 +36,7 @@ export function FunnelTimingChart({
   const rows = useMemo(
     () =>
       hasBreakdown && picked
-        ? series.map(({ label, steps }, i) => timingRow(steps[picked.value], label, getIndexedColor(i).line))
+        ? series.map(({ label, steps, color }) => timingRow(steps[picked.value], label, color))
         : transitions.map(({ label, value }) =>
             timingRow(steps[value], label, getSeriesColor(steps[value].name, value).line),
           ),
