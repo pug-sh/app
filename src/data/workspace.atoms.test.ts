@@ -4,6 +4,7 @@ import { createStore } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ListResponse, ListResponseSchema, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { lastAnswersAtom } from '@/hooks/use-last-answer'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { jwtFor } from '@/test/jwt'
 
@@ -515,6 +516,15 @@ describe('refreshOrgsAtom', () => {
     expect(store.get(projectsAtom)).toEqual(projectsOfA)
     expect(store.get(workspaceErrorAtom)).toBeNull()
     expect(store.get(orgsAtom)).toEqual([orgA, orgB])
+  })
+})
+
+describe('resetWorkspaceAtom', () => {
+  it('forgets the lists that the account before had open, since the next can open the same project', () => {
+    const store = createStore()
+    store.set(lastAnswersAtom, { replays: { query: 'p1', rows: ['a visit'], nextToken: '', updated: new Date() } })
+    store.set(resetWorkspaceAtom)
+    expect(store.get(lastAnswersAtom)).toEqual({})
   })
 })
 

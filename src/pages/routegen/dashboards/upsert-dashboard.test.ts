@@ -6,6 +6,7 @@ import {
   DashboardSchema,
   DashboardsServiceUpsertRequestSchema,
   DashboardTileInputSchema,
+  type DashboardTileSchema,
   DashboardTileViewMode,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
@@ -13,7 +14,10 @@ import {
   AggregationTypeSchema,
   type InsightQuerySpecSchema,
   InsightType,
+  InsightTypeSchema,
   RetentionMeasure,
+  TopKQuery_Dimension,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
 import { RETURN_ON_SPEND } from '@/test/retention-answers'
@@ -165,6 +169,63 @@ describe('the check of a sum divided by another event', () => {
   ])('says what is missing with %s, as the request validator refuses it', (_, spend, error) => {
     expect(unsavableTile(draft(spend))?.error).toBe(error)
     expect(valid(draft(spend))).toBe(!error)
+  })
+})
+
+describe('the check of an unfinished tile', () => {
+  const { TOTAL, SUM, AVG } = AggregationType
+  const { UNSPECIFIED, TOP_K, MAP, USER_FLOW, SESSION_STATS, USUAL_RANGE } = InsightType
+  const draft = (content: MessageInitShape<typeof DashboardTileSchema>['content']) =>
+    create(DashboardSchema, { id: 'd1', displayName: 'Shop', tiles: [{ id: 't1', displayName: 'Sales', content }] })
+  const text = (body: string) => draft({ case: 'markdown', value: { body } })
+  const chart = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) => draft({ case: 'insight', value: { spec } })
+  const valid = (board: Dashboard) =>
+    validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(board)).kind === 'valid'
+
+  // What the editor writes for a type besides its events.
+  const topK = { dimension: TopKQuery_Dimension.EVENT_KIND, metric: TOTAL, limit: 10 }
+  const map = { metric: TOTAL }
+  const userFlow = { nodeKind: UserFlowQuery_NodeKind.EVENT_KIND }
+  const written: Partial<Record<InsightType, MessageInitShape<typeof InsightQuerySpecSchema>>> = {
+    [TOP_K]: { topK },
+    [MAP]: { map },
+    [USER_FLOW]: { userFlow },
+  }
+  // The server takes none of these in a tile, whatever is in it.
+  const never: number[] = [UNSPECIFIED, SESSION_STATS, USUAL_RANGE]
+  const types = InsightTypeSchema.values.filter(({ number }) => !never.includes(number))
+
+  // A type that is new to the enum fails here if it needs an event and the check doesn't know.
+  it.each(types)('agrees with the request validator on a chart of $localName without an event', ({ number }) => {
+    const board = chart({ insightType: number, ...written[number as InsightType] })
+    expect(unsavableTile(board)?.error).toBe(valid(board) ? undefined : 'Pick an event in Sales')
+  })
+
+  it.each([
+    ['a text without words', text(''), 'Write something in Sales'],
+    [
+      'a ranking by a property that is not picked',
+      chart({ insightType: TOP_K, topK: { ...topK, dimension: TopKQuery_Dimension.PROPERTY } }),
+      'Fix the query in Sales. Select a property to rank.',
+    ],
+    [
+      'a ranking by the sum of one',
+      chart({ insightType: TOP_K, topK: { ...topK, metric: SUM } }),
+      'Fix the query in Sales. Select a numeric property for this measure.',
+    ],
+    [
+      'a map of the average of one',
+      chart({ insightType: MAP, map: { metric: AVG } }),
+      'Fix the query in Sales. Select a numeric property for this measure.',
+    ],
+    [
+      'a flow through the values of one',
+      chart({ insightType: USER_FLOW, userFlow: { nodeKind: UserFlowQuery_NodeKind.PROPERTY } }),
+      'Fix the query in Sales. Select a property to group the flow by.',
+    ],
+  ])('says what is missing in %s, as the request validator refuses it', (_, board, error) => {
+    expect(unsavableTile(board)?.error).toBe(error)
+    expect(valid(board)).toBe(false)
   })
 })
 

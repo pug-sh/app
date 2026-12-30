@@ -29,8 +29,11 @@ export const scrubEvent = (event: ErrorEvent) => {
     delete event.request.query_string
     delete event.request.cookies
   }
+  const onReplay = event.request?.url?.includes('/replays/')
   // An error with no stack gets a frame filed under location.href.
   for (const value of event.exception?.values ?? []) {
+    // It can quote what was recorded.
+    if (onReplay) delete value.value
     for (const frame of value.stacktrace?.frames ?? []) {
       frame.filename = scrubFrameUrl(frame.filename)
       frame.abs_path = scrubFrameUrl(frame.abs_path)

@@ -13,6 +13,7 @@ export const SECTION_LABELS = {
   ideas: msg`Ideas`,
   goals: msg`Goals`,
   profiles: msg`Profiles`,
+  replays: msg`Replays`,
   events: msg`Events`,
   members: msg`Members`,
   settings: msg`Settings`,
@@ -27,6 +28,7 @@ const SECTION_DESCRIPTIONS: Partial<Record<Section, MessageDescriptor>> = {
   ideas: msg`Your ideas about why people come back or reach a goal, and whether they hold up`,
   goals: msg`What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.`,
   profiles: msg`Browse profiles collected for this project`,
+  replays: msg`Watch recorded visits to your site`,
   events: msg`Browse raw events across all users`,
 }
 

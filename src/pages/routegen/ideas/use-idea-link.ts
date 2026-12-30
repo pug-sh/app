@@ -5,7 +5,7 @@ import { useCan } from '@/auth/can'
 import { canBeGoal, ideaHref } from '@/lib/goal-link'
 import { isEveryViewOrClick } from '@/lib/listed-event'
 
-type Place = 'events' | 'profile' | 'session' | 'insights' | 'dashboard'
+type Place = 'events' | 'profile' | 'session' | 'replay' | 'insights' | 'dashboard'
 
 /** Counts a use of such a link, by the page it is on. */
 export const countIdeaLink = (place: Place) =>
