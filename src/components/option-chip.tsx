@@ -34,6 +34,7 @@ export const OptionChip = <T extends string | number>({
   stableWidth = false,
   isOptionDisabled,
   footer,
+  translate,
 }: {
   label: string
   icon?: LucideIcon
@@ -45,6 +46,8 @@ export const OptionChip = <T extends string | number>({
   isOptionDisabled?: (value: T) => string | null
   // Below the options.
   footer?: (close: () => void) => ReactNode
+  // For options that are names of the customer's, such as events.
+  translate?: 'no'
 }) => {
   const [open, setOpen] = useState(false)
   const headingId = useId()
@@ -74,6 +77,7 @@ export const OptionChip = <T extends string | number>({
       <button
         key={String(opt.value)}
         type="button"
+        translate={translate}
         aria-disabled={disabled}
         onClick={({ currentTarget }) => {
           if (disabled) return
@@ -115,7 +119,7 @@ export const OptionChip = <T extends string | number>({
           {Icon && <Icon className="w-3 h-3" />}
           {label}
         </span>
-        <span className="px-2 py-1 flex items-center" style={{ minWidth: valueMinWidth }}>
+        <span translate={translate} className="px-2 py-1 flex items-center" style={{ minWidth: valueMinWidth }}>
           {displayLabel}
         </span>
       </PopoverTrigger>

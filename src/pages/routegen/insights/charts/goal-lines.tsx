@@ -10,22 +10,13 @@ import { computeSeriesBarRevealClipPadding, computeSeriesBarWidth } from '@/comp
 import type { Goal } from '../analysis'
 import { formatValue, type ValueFormat } from '../value-format'
 import { GOAL_HIGH_KEY, GOAL_LOW_KEY } from './common'
-import { labelWidth, rootScale } from './helpers'
+import { labelWidth, rootScale, shorten } from './helpers'
 import { useSpacedBars } from './series-bar'
 
 const LABEL_HEIGHT = 16 // of text-xs, at the browser's default font size
 const LABEL_GAP = 8
 
 type Box = { left: number; right: number; top: number; bottom: number }
-
-const shorten = (text: string, room: number) => {
-  if (labelWidth(text) <= room) return text
-  for (let end = text.length - 1; end > 0; end--) {
-    const cut = `${text.slice(0, end).trimEnd()}…`
-    if (labelWidth(cut) <= room) return cut
-  }
-  return ''
-}
 
 // Where the series are: a box for each bucket's bars, or for a line between two buckets, which SERIES_CURVE keeps
 // between their values.

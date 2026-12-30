@@ -1818,6 +1818,14 @@ msgstr "“24小时为一天”需要每天一行"
 msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
 msgstr "“24小时为一天”仅适用于不超过365天的时间范围。请选择更短的时间范围，或使用天数区间。"
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile"
+msgstr "第25百分位数"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "25th percentile (est.)"
+msgstr "第25百分位数（估算）"
+
 #: src/lib/date-presets.ts
 msgid "3 months"
 msgstr "3个月"
@@ -1850,7 +1858,16 @@ msgstr "之前7天"
 msgid "7 days before it"
 msgstr "激增前7天"
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile"
+msgstr "第75百分位数"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "75th percentile (est.)"
+msgstr "第75百分位数（估算）"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "95th percentile"
 msgstr "第95百分位数"
 
@@ -1889,6 +1906,10 @@ msgstr "你编辑过的图表目前无法显示。你的修改已保留。"
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "深色版本需要深色背景"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A dashboard can't show this view yet. Switch it back to Conversion first."
+msgstr "看板暂时无法显示此视图。请先切换回“转化”。"
 
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
@@ -2913,6 +2934,14 @@ msgstr "底部"
 msgid "Bounce rate"
 msgstr "跳出率"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Box plot"
+msgstr "箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Boxes show the middle 50%. Whiskers show the full range."
+msgstr "箱体显示中间50%的数据，须线显示完整范围。"
+
 #: src/components/event-filters/pickers.tsx
 msgid "break by"
 msgstr "细分"
@@ -3121,6 +3150,10 @@ msgstr "已捕获"
 #: src/theme/validate.ts
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "对色觉障碍者而言，caution 与 positive 或 negative 过于接近"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "单元格的大小表示该值相对于其他值的大小。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 msgid "Change"
@@ -3552,6 +3585,7 @@ msgstr "对比度"
 msgid "Control and direction-override characters were removed"
 msgstr "已移除控制字符和方向覆盖字符"
 
+#: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "转化"
@@ -3564,6 +3598,18 @@ msgstr "转化率"
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
 msgstr "按顺序完成各步骤的转化情况。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time box plot"
+msgstr "转化用时箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time distribution"
+msgstr "转化用时分布"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time violin plot"
+msgstr "转化用时小提琴图"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -3823,6 +3869,10 @@ msgstr "无法加载错误数或 IP 验证结果。"
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "无法加载。主机响应时间过长。"
+
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "无法加载图表"
 
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
@@ -4151,6 +4201,10 @@ msgstr "看板不可用"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Dashboards"
 msgstr "看板"
+
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "看板尚不支持此视图"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
@@ -5679,6 +5733,10 @@ msgstr "大于等于"
 msgid "greater than"
 msgstr "大于"
 
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Group"
+msgstr "分组"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "分组"
@@ -6693,6 +6751,10 @@ msgstr "{property} 的最大值：{label}"
 msgid "Max of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最大值"
 
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Maximum"
+msgstr "最大值"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "可能的下降原因：减少的{whole}中有{moved}来自“<0>{label}</0>”。"
@@ -6737,6 +6799,7 @@ msgstr "中位数"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Median"
 msgstr "中位数"
 
@@ -6795,6 +6858,10 @@ msgstr "{property} 的最小值：{label}"
 #: src/pages/routegen/profiles/_event-label.tsx
 msgid "Min of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最小值"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Minimum"
+msgstr "最小值"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/insights/funnel-controls.tsx
@@ -6955,6 +7022,7 @@ msgid "Needs a count or a sum"
 msgstr "仅适用于计数或总和指标"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "仅适用于折线图或面积图"
 
@@ -7187,6 +7255,10 @@ msgstr "无明显趋势"
 msgid "No conversions"
 msgstr "无转化"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "No conversions in this selection."
+msgstr "当前选择中没有转化。"
+
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "No countries"
 msgstr "没有找到国家/地区"
@@ -7380,6 +7452,10 @@ msgstr "没有记录到页面或屏幕"
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "此期间没有可绘制的正值"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
@@ -8533,6 +8609,10 @@ msgstr "请确认密码"
 msgid "Please try again."
 msgstr "请重试。"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "plot"
+msgstr "图表"
+
 #: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "Position in the replay"
 msgstr "回放位置"
@@ -8845,6 +8925,10 @@ msgstr "请在 {before} 和 {after} 之间添加运算符。"
 msgid "Quarter width"
 msgstr "四分之一宽"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Quartiles for larger groups are estimated from samples."
+msgstr "较大分组的四分位数根据样本估算。"
+
 #: src/hooks/use-debounced-query.ts
 msgid "Query failed"
 msgstr "查询失败"
@@ -8956,6 +9040,7 @@ msgid "Refresh events"
 msgstr "刷新事件"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "刷新页面"
 
@@ -9656,6 +9741,10 @@ msgstr "请改为发送 Pug 使用的名称。"
 msgid "SEO tools"
 msgstr "SEO 工具"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "系列"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "系列{number}"
@@ -9795,6 +9884,10 @@ msgstr "设置指南"
 msgid "shaded band is a usual day"
 msgstr "阴影带为平常范围"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Shapes for larger groups are estimated from samples."
+msgstr "较大分组的形状根据样本估算。"
+
 #: src/components/share-chart-button.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Share"
@@ -9826,6 +9919,10 @@ msgstr "分享看板"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "占应用访客"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "图中占比"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -10159,6 +10256,10 @@ msgstr "其中一些很可能是个人的邮箱地址，你也许不想存储它
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Some came without cookies. Pug can't tell whether those had reached {result} on an earlier day."
 msgstr "有些人来访时没有 Cookie。Pug 无法判断他们在更早的日子是否已达成过“{result}”。"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Some conversion timing data is unavailable."
+msgstr "部分转化用时数据不可用。"
 
 #: src/pages/router.tsx
 msgid "Some of your organizations didn't answer in time."
@@ -11459,13 +11560,22 @@ msgstr "时间"
 msgid "Time"
 msgstr "时间"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Time between steps on a logarithmic scale."
+msgstr "步骤之间的用时以对数刻度显示。"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Time from previous step"
 msgstr "与上一步的时间间隔"
 
 #: src/lib/granularity.ts
 msgid "Time range too wide for this granularity"
 msgstr "时间范围过长，不适用于此粒度"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Time to convert"
+msgstr "转化用时"
 
 #: src/pages/routegen/insights/funnel-controls.tsx
 msgid "Time unit"
@@ -11474,6 +11584,10 @@ msgstr "时间单位"
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
 msgstr "时区"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Timed conversions"
+msgstr "已测量用时的转化数"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
@@ -11747,6 +11861,26 @@ msgstr "采集时标记为自动化的流量已隐藏"
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Trained on"
 msgstr "用于训练"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "transition"
+msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Transition"
+msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "矩形树图"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "矩形树图要求值为非负数"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
@@ -12259,6 +12393,7 @@ msgstr "UTM 来源"
 msgid "UTM term"
 msgstr "UTM 关键词"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"
@@ -12383,6 +12518,10 @@ msgstr "查看者"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "浏览量"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Violin plot"
+msgstr "小提琴图"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
@@ -12708,6 +12847,10 @@ msgstr "为什么有变化？"
 #: src/components/cookieless-note.tsx
 msgid "Why?"
 msgstr "为什么？"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "较宽的部分表示更常见的用时。少于{MIN_VIOLIN_SAMPLES}条用时记录的分组以散点显示。"
 
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Width"

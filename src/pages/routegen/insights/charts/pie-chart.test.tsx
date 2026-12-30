@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
-import { buildPieSlices, PieChart } from './pie-chart'
+import { PieChart } from './pie-chart'
+import { buildRangeSeriesValues } from './range-series-values'
 import type { ChartPoint } from './types'
 
 const COLORS: SeriesColor[] = [
@@ -19,7 +20,7 @@ const data: ChartPoint[] = [
 describe('PieChart', () => {
   it('collapses each series with its aggregation rule', () => {
     expect(
-      buildPieSlices(data, ['loaded', 'answered', 'unused'], COLORS, [
+      buildRangeSeriesValues(data, ['loaded', 'answered', 'unused'], COLORS, [
         AggregationType.TOTAL,
         AggregationType.AVG,
         AggregationType.TOTAL,
@@ -28,7 +29,7 @@ describe('PieChart', () => {
   })
 
   it("takes a formula's slice from its total, not its buckets", () => {
-    const slices = buildPieSlices(
+    const slices = buildRangeSeriesValues(
       data,
       ['loaded', 'rate'],
       COLORS,
@@ -80,7 +81,7 @@ describe('PieChart', () => {
       date: new Date(Date.UTC(2026, 6, day + 1)),
       values: [value],
     }))
-    expect(buildPieSlices(days, ['iOS'], COLORS, [AggregationType.AVG]).map(slice => slice.value)).toEqual([25])
+    expect(buildRangeSeriesValues(days, ['iOS'], COLORS, [AggregationType.AVG]).map(slice => slice.value)).toEqual([25])
   })
 
   it('renders positive series as accessible slices and omits empty ones', () => {
