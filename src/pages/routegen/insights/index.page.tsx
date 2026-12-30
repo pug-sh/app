@@ -70,7 +70,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { compareBlockedReason } from '../dashboards/compare-query'
 import { buildInsightSpec } from '../dashboards/query'
-import { tileViewModeFor } from '../dashboards/tile-settings'
+import { isDashboardView, tileViewModeFor } from '../dashboards/tile-settings'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
@@ -617,11 +617,12 @@ const Insights = () => {
         savedGroups: undefined,
       })
     : undefined
-  const compareBlocked =
-    viewMode === 'candlestick'
-      ? null
-      : compareBlockedReason(tileViewModeFor(insightType, viewMode), resultKey === queryKey ? noteChart : tileSpec)
-  const comparing = drawsTrends && !isCandlestick && comparePrior && !compareBlocked
+  let compareBlocked: string | null = t`Needs a line or area chart`
+  if (isDashboardView(viewMode)) {
+    const tileViewMode = tileViewModeFor(insightType, viewMode)
+    compareBlocked = compareBlockedReason(tileViewMode, resultKey === queryKey ? noteChart : tileSpec)
+  }
+  const comparing = drawsTrends && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
     queried?.coveredRange,
@@ -916,7 +917,7 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec && !isOlder && viewMode !== 'candlestick' ? (
+            {tileSpec && !isOlder ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
@@ -981,7 +982,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && !isCandlestick && (
+              {drawsTrends && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}

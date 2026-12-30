@@ -97,7 +97,10 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
   }
 }
 
-const TILE_VIEW_OF: Record<Exclude<ViewMode, 'candlestick'>, DashboardTileViewMode> = {
+// The views a tile can have as well. The server has no mode to keep the others in.
+export type DashboardInsightView = Exclude<ViewMode, 'candlestick'>
+
+const TILE_VIEW_OF: Record<DashboardInsightView, DashboardTileViewMode> = {
   line: DashboardTileViewMode.LINE,
   area: DashboardTileViewMode.AREA,
   'bar-grouped': DashboardTileViewMode.BAR_GROUPED,
@@ -127,7 +130,9 @@ const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
   [InsightType.TOP_K]: DashboardTileViewMode.TABLE,
 }
 
-export const tileViewModeFor = (insightType: InsightType, viewMode: keyof typeof TILE_VIEW_OF) =>
+export const isDashboardView = (viewMode: ViewMode): viewMode is DashboardInsightView => viewMode in TILE_VIEW_OF
+
+export const tileViewModeFor = (insightType: InsightType, viewMode: DashboardInsightView) =>
   TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
 
 // The view a chart of this type is drawn in. A tile switched from trends keeps the view it had there, for when it is

@@ -415,6 +415,20 @@ it('a pie has no analysis menu, and a line offers no percent stack', async () =>
   expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
 })
 
+it('says of candles that no dashboard has them, and that they have no earlier period to compare', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickView('Candlestick')
+  expect(button()?.disabled).toBe(true)
+  expect(button()?.title).toBe("Dashboards can't show this view yet")
+  expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^compare/ }))
+  expect(await screen.findByText('Needs a line or area chart')).toBeTruthy()
+
+  await pickView('Line')
+  expect(button()?.disabled).toBe(false)
+})
+
 it('the page names windows by the granularity on screen', async () => {
   answerDays(70, [3, 2])
   await open(`${param('ef', [signup])}&gr=${Granularity.WEEK}`)

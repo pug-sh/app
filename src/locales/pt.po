@@ -4020,6 +4020,10 @@ msgstr "Painel indisponível"
 msgid "Dashboards"
 msgstr "Painéis"
 
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "Os painéis ainda não têm suporte a esta exibição"
+
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
 msgstr "a linha tracejada é de 1 mês antes"
@@ -6741,6 +6745,7 @@ msgid "Needs a count or a sum"
 msgstr "Exige uma contagem ou uma soma"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "Exige um gráfico de linhas ou de áreas"
 
