@@ -186,6 +186,7 @@ const Insights = () => {
     timeRange: TimeRange | undefined
     viewMode: ViewMode
     visualization: VisualizationOptions
+    funnelView: 'conversion' | 'timing'
   }>()
 
   useEffect(() => {
@@ -214,7 +215,7 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
-  const [funnelView, setFunnelView] = useState<'conversion' | 'timing'>('conversion')
+  const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -369,7 +370,7 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization }))
+  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization, funnelView }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
