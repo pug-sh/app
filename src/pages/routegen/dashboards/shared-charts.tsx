@@ -98,6 +98,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
   const deleteLink = useSetAtom(deleteSharedChartAtom)
   const { copy } = useCopyToClipboard()
   const [asking, setAsking] = useState<'password' | 'no-password' | 'delete' | null>(null)
+  // One change at a time, or the older of two answers could come last.
   const [busy, setBusy] = useState(false)
   const stopAsking = () => setAsking(null)
 
@@ -244,12 +245,12 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
             )}
             {canChange && (
               <>
-                <DropdownMenuItem onClick={() => setAsking('password')}>
+                <DropdownMenuItem disabled={busy} onClick={() => setAsking('password')}>
                   <Lock className="size-4" />
                   {hasPassword ? t`Change password` : t`Set a password`}
                 </DropdownMenuItem>
                 {hasPassword && (
-                  <DropdownMenuItem onClick={() => setAsking('no-password')}>
+                  <DropdownMenuItem disabled={busy} onClick={() => setAsking('no-password')}>
                     <LockOpen className="size-4" />
                     <Trans>Remove password</Trans>
                   </DropdownMenuItem>
@@ -263,7 +264,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
                   <Calendar className="size-4" />
                   <Trans>Let others change the dates</Trans>
                 </DropdownMenuCheckboxItem>
-                <DropdownMenuItem variant="destructive" onClick={() => setAsking('delete')}>
+                <DropdownMenuItem variant="destructive" disabled={busy} onClick={() => setAsking('delete')}>
                   <Trash2 className="size-4" />
                   <Trans>Delete link</Trans>
                 </DropdownMenuItem>

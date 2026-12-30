@@ -286,3 +286,42 @@ describe('deleting a link', () => {
     expect(titles()).toEqual(['New sign-ups', 'Revenue by category'])
   })
 })
+
+describe('while a change of a link is under way', () => {
+  // Takes each change only once it is let through.
+  const hold = () => {
+    const take = rpc.update.getMockImplementation()
+    let letThrough = () => {}
+    rpc.update.mockImplementation(async change => {
+      await new Promise<void>(resolve => (letThrough = resolve))
+      return take?.(change)
+    })
+    return () => act(async () => letThrough())
+  }
+
+  it('its menu takes no other', async () => {
+    const letThrough = hold()
+    await open()
+    await pick('Let others change the dates')
+    const menu = await openMenu()
+    const taken = () =>
+      Array.from(menu.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"])'), item => item.textContent)
+    expect(taken()).toEqual(['Copy link', 'Open in Insights'])
+    await letThrough()
+    expect(taken()).toHaveLength(6)
+  })
+
+  it('a password waits for it, and stays in its field', async () => {
+    const letThrough = hold()
+    await open()
+    await pick('Change password')
+    type('New password', 'open sesame')
+    await pick('Let others change the dates')
+    await press('Save')
+    expect(rpc.update.mock.calls.map(([change]) => change)).toEqual([{ id: 'l1', allowDateChanges: true }])
+
+    await letThrough()
+    await press('Save')
+    expect(rpc.update.mock.lastCall?.[0]).toEqual({ id: 'l1', password: 'open sesame' })
+  })
+})
