@@ -1393,7 +1393,21 @@ describe('a sum divided by another event', () => {
     it.each<[string, Filters, string[], string | undefined, boolean?]>([
       ['has the same tag', { people: [spring] }, ['cost', 'utm_campaign'], '$utmCampaign', true],
       ['has it by a plain name', { chart: [google] }, ['cost', 'campaign', 'source'], '$utmSource', true],
+      [
+        "has a project's own property",
+        { people: [is('campaign_id', '7')] },
+        ['cost', 'campaign_id'],
+        'campaign_id',
+        true,
+      ],
+      [
+        'is filtered by that, but not by another',
+        { chart: [inIndia], people: [is('campaign_id', '7')], spend: [is('campaign_id', '7')] },
+        ['cost', 'campaign_id'],
+        '$country',
+      ],
       ["names campaigns the ad network's way", { people: [spring] }, ['cost', 'campaign_name'], '$utmCampaign'],
+      ['names campaigns without their IDs', { people: [is('campaign_id', '7')] }, ['cost', 'campaign'], 'campaign_id'],
       [
         'is filtered by that name',
         { people: [spring], spend: [is('campaign_name', 'Spring')] },
@@ -1407,6 +1421,18 @@ describe('a sum divided by another event', () => {
       ['is for people who came by any campaign', { people: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
       ['is all for ads, on a chart of any campaign', { chart: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
       ['is all for ads, on a chart of any source', { chart: [isSet('$utmSource')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any ID of one', { chart: [isSet('campaign_id')] }, ['campaign'], undefined],
+      // Each can mean something else there, such as the button somebody pressed, so that is for the person to say.
+      ['has a plain source too', { people: [is('source', 'navbar')] }, ['cost', 'source'], 'source'],
+      ["has pug's own property too", { people: [is('$pathname', '/offer')] }, ['cost', '$pathname'], '$pathname'],
+      ['has neither', { people: [is('source', 'navbar'), is('$pathname', '/offer')] }, ['cost', 'campaign'], undefined],
+      ["has a person's trait by its name", { people: [ofPeople(is('market', 'IN'))] }, ['cost', 'market'], undefined],
+      [
+        'has an amount and a currency too',
+        { people: [is('amount', '50'), is('currency', 'USD')] },
+        ['amount', 'currency'],
+        undefined,
+      ],
       // Nothing says that what it adds up is spent on ads.
       ['says nothing of ads', { chart: [isSet('$utmCampaign')] }, ['cost'], '$utmCampaign'],
     ])('goes by what any other event has, which %s', (_, filters, spendHas, names, offers = false) => {
