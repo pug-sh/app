@@ -177,7 +177,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
             </p>
             <Badge variant="secondary" className="shrink-0">
               <MarkIcon />
-              {mark}
+              <span>{mark}</span>
             </Badge>
           </div>
           {asking === 'password' ? (
@@ -195,10 +195,10 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
             <p className="mt-1 truncate text-xs text-muted-foreground">
               {dates}
               {allowDateChanges && (
-                <>
+                <span>
                   {dates ? ' · ' : null}
                   <Trans>Others can change the dates</Trans>
-                </>
+                </span>
               )}
             </p>
           )}
@@ -248,7 +248,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
               <>
                 <DropdownMenuItem disabled={busy} onClick={() => setAsking('password')}>
                   <Lock className="size-4" />
-                  {hasPassword ? t`Change password` : t`Set a password`}
+                  <span>{hasPassword ? t`Change password` : t`Set a password`}</span>
                 </DropdownMenuItem>
                 {hasPassword && (
                   <DropdownMenuItem disabled={busy} onClick={() => setAsking('no-password')}>

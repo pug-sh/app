@@ -10,6 +10,7 @@ import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/da
 import { type InsightShare, InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { fetchSharedChartsAtom } from './shared-charts.atoms'
 
@@ -169,6 +170,23 @@ it('has a chart in a view that this version of the app doesn’t know', async ()
   expect(titles()).toEqual(['New sign-ups', 'Revenue by category'])
 })
 
+describe('a row that the browser has translated', () => {
+  beforeEach(async () => {
+    links[1].allowDateChanges = true
+    await open()
+    translatePage(document.body)
+  })
+
+  it('says that the link has a password now', async () => {
+    await pick('Set a password', 1)
+    type('Password', 'open sesame')
+    await press('Save')
+    expect(about('Revenue by category')).toMatch(/^Revenue by categoryPassword/)
+  })
+
+  it('no longer says that others can change the dates', async () => {
+    await pick('Let others change the dates', 1)
+    expect(about('Revenue by category')).toMatch(/^Revenue by categoryPublicDec 1 – Dec 2810d ago/)
   })
 })
 

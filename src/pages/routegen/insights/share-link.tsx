@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { fmtChipRange, pickedRangeIn } from '@/lib/date-presets'
+import { sentenceGap } from '@/lib/intl'
 import { alwaysRange, rollingRange } from '@/lib/rolling-range'
 import { toastRPCError } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -201,18 +202,20 @@ export const ShareLink = ({
         <BusyLabel busy={isSubmitting}>
           <span className="flex items-center gap-1.5">
             {isCopied ? <Check className="size-4" /> : <Link className="size-4" />}
-            {buttonLabel()}
+            <span>{buttonLabel()}</span>
           </span>
         </BusyLabel>
       </Button>
 
       <p className="text-xs text-muted-foreground">
-        {password
-          ? t`Anyone with the link and the password can see this chart.`
-          : t`Anyone with the link can see this chart.`}
+        <span>
+          {password
+            ? t`Anyone with the link and the password can see this chart.`
+            : t`Anyone with the link can see this chart.`}
+        </span>
         {made && (
-          <>
-            {' '}
+          <span>
+            {sentenceGap()}
             <Trans>
               Change or delete it later under{' '}
               <ProjectLink href="/dashboards" className="text-link underline-offset-4 hover:underline">
@@ -220,7 +223,7 @@ export const ShareLink = ({
               </ProjectLink>
               .
             </Trans>
-          </>
+          </span>
         )}
       </p>
     </form>

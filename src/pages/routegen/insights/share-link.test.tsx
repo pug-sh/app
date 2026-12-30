@@ -15,7 +15,9 @@ import {
   InsightType,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { rpc, tracked, project } = vi.hoisted(() => ({
@@ -201,6 +203,22 @@ it('says what a password and other dates mean, and sends both', async () => {
   expect(screen.getByText('They can then see this chart on any dates, back to your first day.')).toBeTruthy()
   await press('Copy link')
   expect(rpc.create.mock.lastCall?.[0]).toMatchObject({ password: 'open sesame', allowDateChanges: true })
+})
+
+it('says what is so after the browser has translated it, too', async () => {
+  open()
+  await press('Copy link')
+  translatePage(document.body)
+  type('open sesame')
+  expect(screen.getByRole('button', { name: 'Save and copy link' })).toBeTruthy()
+  expect(screen.getByText('Anyone with the link and the password can see this chart.')).toBeTruthy()
+})
+
+it('has no space between two sentences in Chinese', async () => {
+  speak('zh')
+  open()
+  await press('复制链接')
+  expect(screen.getByRole('link').closest('p')?.textContent).toMatch(/^\S+。\S+。$/)
 })
 
 it('asks for a longer password before it makes anything', async () => {
