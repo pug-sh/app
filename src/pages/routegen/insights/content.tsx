@@ -370,6 +370,7 @@ export const InsightsContent = memo(function InsightsContent({
   const resolvedLegendPosition = legendPosition ?? (showsRangeValues ? 'bottom' : 'top')
 
   const oncePer = oncePerOf(funnelResult)
+  const ignoresOncePer = !!funnelResult && ignoresProperty(resultSpec, funnelResult)
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
@@ -598,9 +599,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderFunnelContent = () => {
-    if (funnelResult && ignoresProperty(resultSpec, funnelResult)) {
-      return renderReason(t`This server doesn't support this kind of chart yet`)
-    }
+    if (ignoresOncePer) return renderReason(t`This server doesn't support this kind of chart yet`)
     const nameOf = (step: number) => resultSpec?.events[step]?.event?.kind || stepName(step + 1)
     const missing = oncePer && missingId(oncePer, funnelSeriesData)
     if (oncePer && missing?.case === 'start') {
@@ -863,8 +862,8 @@ export const InsightsContent = memo(function InsightsContent({
 
   if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
-  // A funnel by a property says itself why it has none.
-  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer)
+  // A funnel by a property says itself why it has none, or that the server is too old for it.
+  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer && !ignoresOncePer)
   if (needsSeries && resultSeriesCount === 0) return renderNoEvents()
 
   if (showUserFlow) return renderUserFlowContent()

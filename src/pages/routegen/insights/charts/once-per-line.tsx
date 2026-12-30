@@ -80,7 +80,8 @@ export const OncePerLine = ({
 }) => (
   <div className="flex shrink-0 gap-1.5 pb-2 text-xs text-muted-foreground">
     {missing && <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0 text-caution" />}
-    <p className="min-w-0">
+    {/* Keyed by the warning, since a page translator keeps the numbers of the one before. */}
+    <p key={JSON.stringify(missing)} className="min-w-0">
       <Trans>
         Each person counts once per <Name short={short}>{property}</Name>.
       </Trans>
