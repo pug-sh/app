@@ -163,6 +163,7 @@ describe('Sunburst', () => {
     ['two events', asked([row(), row({ kind: 'sign_up' })]), 'Needs one event and two or more breakdowns'],
     ['people', asked([row({ aggregation: UNIQUE_USERS })]), 'Needs total events or a sum'],
     ['a formula', asked([row()], undefined, [{ expression: 'A * 2', name: '' }]), "Doesn't go with a formula"],
+    ['a line for each kind', asked([row({ kind: '', perKind: true })]), 'Needs one event and two or more breakdowns'],
   ])('is off for %s, which it says', async (_, params, reason) => {
     await open(params)
     await waitFor(() => expect(requests()).toHaveLength(1))
@@ -182,6 +183,13 @@ describe('Sunburst', () => {
       expect(lastSpec()).toMatchObject({ breakdowns: [{ property: 'country' }], nestBreakdowns: false }),
     )
     expect(button('view Line')).toBeTruthy()
+  })
+
+  it('splits every kind of event at once', async () => {
+    await open(asked([row({ kind: '' })]))
+    await pick('view Line', 'Sunburst')
+    await waitFor(() => expect(lastSpec()).toMatchObject({ nestBreakdowns: true, events: [{ combineKinds: true }] }))
+    expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
   })
 
   it('adds up a property', async () => {

@@ -83,7 +83,7 @@ export const sunburstBlockedReason = ({
   breakdowns,
   formulas,
 }: {
-  events: readonly { aggregation?: AggregationType }[]
+  events: readonly { aggregation?: AggregationType; perKind?: boolean }[]
   session?: { metric: SessionMetric }
   breakdowns: readonly unknown[]
   formulas: readonly unknown[]
@@ -94,7 +94,8 @@ export const sunburstBlockedReason = ({
     const isCount = session.metric === SessionMetric.SESSIONS
     return isCount && breakdowns.length > 1 ? null : t`Needs the number of sessions and two or more breakdowns`
   }
-  if (events.length !== 1 || breakdowns.length < 2) return needsBreakdowns()
+  // A line for each kind of event is no one total.
+  if (events.length !== 1 || events[0].perKind || breakdowns.length < 2) return needsBreakdowns()
   return events.every(({ aggregation = TOTAL }) => ADDS_UP.has(aggregation)) ? null : t`Needs total events or a sum`
 }
 
