@@ -8,20 +8,22 @@ import { breakdownLabel, disambiguateLabels, isOthersBreakdown, seriesName, sort
  * value.
  */
 export const toFunnelSeriesData = (series: readonly FunnelSeries[], kindOrder: string[]) => {
+  // Numbered in the server's order. In that by size, two that read the same would swap names as their sizes change, and
+  // what somebody has hidden goes by name.
+  const labels = disambiguateLabels(series.map(({ breakdown }, i) => breakdownLabel(breakdown, seriesName(i + 1))))
   const parts = series.map(({ breakdown, steps }, i) => {
     const sorted = sortFunnelSteps(steps, kindOrder)
     return {
+      label: labels[i],
       breakdown,
       steps: sorted,
-      name: breakdownLabel(breakdown, seriesName(i + 1)),
       started: sorted[0]?.count ?? 0,
       isRest: isOthersBreakdown(breakdown),
     }
   })
-  parts.sort((a, b) => Number(a.isRest) - Number(b.isRest) || b.started - a.started || a.name.localeCompare(b.name))
-  const labels = disambiguateLabels(parts.map(({ name }) => name))
-  return parts.map(({ breakdown, steps, isRest }, i) => ({
-    label: labels[i],
+  parts.sort((a, b) => Number(a.isRest) - Number(b.isRest) || b.started - a.started || a.label.localeCompare(b.label))
+  return parts.map(({ label, breakdown, steps, isRest }, i) => ({
+    label,
     breakdown,
     steps,
     // By its place among all of them, so it stays the same whichever are drawn.

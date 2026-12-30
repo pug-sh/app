@@ -26,6 +26,20 @@ it('goes by name where as many people started', () => {
   expect(namesOf({ team: [40, 3], Pro: [40, 1], free: [40, 2] })).toEqual(['free', 'Pro', 'team'])
 })
 
+// What somebody has hidden goes by name.
+it('keeps the names of two parts that read the same as their sizes change', () => {
+  const namePerValue = (plans: Parameters<typeof partsOf>[0]) =>
+    partsOf(plans).map(({ breakdown, label }) => [breakdown.plan, label])
+  expect(namePerValue({ '': [20, 2], '(not set)': [10, 1] })).toEqual([
+    ['', '(not set)'],
+    ['(not set)', '(not set) (2)'],
+  ])
+  expect(namePerValue({ '': [10, 1], '(not set)': [20, 2] })).toEqual([
+    ['(not set)', '(not set) (2)'],
+    ['', '(not set)'],
+  ])
+})
+
 it('colours each part by its place, and the rest in none of those colours', () => {
   const colors = partsOf({ $others: [900, 90], free: [20, 2], pro: [300, 30] }).map(({ color }) => color)
   expect(colors).toEqual([getIndexedColor(0).dot, getIndexedColor(1).dot, OTHERS_SERIES_COLOR.dot])
