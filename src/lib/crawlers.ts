@@ -83,6 +83,11 @@ export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQueryS
       ...scopes.flatMap(scope => scope?.filters ?? []),
       ...(spec.filterGroups ?? []).flatMap(group => group.filters ?? []),
     ],
-    [...(spec.breakdowns ?? []).map(breakdown => breakdown.property), spec.topK?.property, spec.userFlow?.nodeProperty],
+    [
+      ...(spec.breakdowns ?? []).map(breakdown => breakdown.property),
+      ...(spec.sameProperties ?? []),
+      spec.topK?.property,
+      spec.userFlow?.nodeProperty,
+    ],
   )
 }

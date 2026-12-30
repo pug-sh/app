@@ -47,6 +47,7 @@ const specOf = (entries: EventFilterEntry[], insightType = InsightType.TRENDS) =
     includeBots: false,
     breakdownLimit: 0,
     conversionWindow: undefined,
+    sameProperties: [],
     savedGroups: undefined,
   })
 

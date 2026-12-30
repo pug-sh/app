@@ -94,6 +94,10 @@ export const QUERY_LIMITS = {
   splitValues: maxNumber(InsightQuerySpecSchema.field.breakdownLimit),
 }
 
+// Ingest takes any property's name. A query refuses one that is too long or has a space in it.
+export const isQueryable = (property: string) =>
+  PROPERTY_NAME.test(property) && property.length <= (QUERY_LIMITS.propertyLength ?? Infinity)
+
 export const PERCENTILE_RANGE = numberRange(EventQuerySchema.field.percentile)
 
 // The limits no field option holds: they sit in two CEL rules on InsightQuerySpec, `insight_query_spec.funnel_max_steps`

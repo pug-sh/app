@@ -29,6 +29,7 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
+import { byTry } from '@/test/tries'
 import { howOftenCsv, nestedTotalsCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { type NestedPart, nestedParts } from './nested-totals'
@@ -77,10 +78,12 @@ const open = (
   insightType: InsightType,
   to = day(8),
   events: object[] = [PURCHASE],
-  own: Record<string, object | number> = {},
+  own: Record<string, object | number | string> = {},
 ) => {
   const params = new URLSearchParams({
-    ...Object.fromEntries(Object.entries(own).map(([param, value]) => [param, JSON.stringify(value)])),
+    ...Object.fromEntries(
+      Object.entries(own).map(([param, value]) => [param, typeof value === 'string' ? value : JSON.stringify(value)]),
+    ),
     ef: JSON.stringify(events),
     bd: JSON.stringify(['plan']),
     it: String(insightType),
@@ -322,13 +325,14 @@ const answer = (result: Answer) => query.mockResolvedValueOnce(create(QueryRespo
 const rowsOf = (...kinds: string[]) => kinds.map(kind => ({ kind, filters: [] }))
 const readLines = async (name: string) => (await readDownload(name)).trimEnd().split('\r\n')
 
-it('exports each step of a funnel, and of every split of it', async () => {
+it('exports each step of a funnel, and of every split of it, the largest first and the rest of them last', async () => {
   const kinds = ['visit', 'signup', 'visit']
   const stepsOf = (...totals: number[]) => totals.map((total, i) => ({ eventKind: kinds[i], total }))
+  // As the server sends them: the rest first, then by value.
   const series = [
-    { breakdown: { plan: '=Pro' }, steps: stepsOf(800, 200, 150) },
-    { breakdown: { plan: '' }, steps: stepsOf(4, 1, 0) },
     { breakdown: { plan: '$others' }, steps: stepsOf(40, 0, 0) },
+    { breakdown: { plan: '' }, steps: stepsOf(4, 1, 0) },
+    { breakdown: { plan: '=Pro' }, steps: stepsOf(800, 200, 150) },
   ]
   answer({ case: 'funnel', value: { series } })
   open(InsightType.FUNNEL, day(8), rowsOf(...kinds))
@@ -343,6 +347,22 @@ it('exports each step of a funnel, and of every split of it', async () => {
     '$others,1,visit,40,100,',
     '$others,2,signup,0,0,0',
     '$others,3,visit,0,0,0',
+  ])
+})
+
+it('heads the numbers of a funnel by a property with what counts once', async () => {
+  answer({
+    case: 'funnel',
+    value: byTry({ visit: 800, signup: 200 }, [
+      [800, 0],
+      [200, 0],
+    ]),
+  })
+  open(InsightType.FUNNEL, day(8), rowsOf('visit', 'signup'), { fp: 'attempt_id' })
+  expect(await readLines('pug-insights-funnel.csv')).toEqual([
+    'plan,Step,Event,Counted once per attempt_id,From start (%),From previous (%)',
+    ',1,visit,800,100,',
+    ',2,signup,200,25,25',
   ])
 })
 

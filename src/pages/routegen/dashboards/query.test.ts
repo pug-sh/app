@@ -35,6 +35,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     includeBots,
     breakdownLimit: 0,
     conversionWindow: undefined,
+    sameProperties: [],
     savedGroups: undefined,
   })
 
@@ -76,8 +77,8 @@ describe('buildInsightSpec bots', () => {
   })
 })
 
-describe('buildInsightSpec conversion window', () => {
-  it('sends a kept window only with a funnel', () => {
+describe('buildInsightSpec funnel options', () => {
+  it('sends a kept window and property only with a funnel', () => {
     const spec = (insightType: InsightType) =>
       buildInsightSpec({
         insightType,
@@ -91,10 +92,15 @@ describe('buildInsightSpec conversion window', () => {
         includeBots: false,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
+        sameProperties: ['attempt_id'],
         savedGroups: undefined,
       })
-    expect(spec(InsightType.FUNNEL).conversionWindow?.seconds).toBe(3600n)
+    expect(spec(InsightType.FUNNEL)).toMatchObject({
+      conversionWindow: { seconds: 3600n },
+      sameProperties: ['attempt_id'],
+    })
     expect(spec(InsightType.TRENDS).conversionWindow).toBeUndefined()
+    expect(spec(InsightType.TRENDS).sameProperties).toEqual([])
   })
 })
 
@@ -147,6 +153,7 @@ describe('buildInsightSpec formulas', () => {
       includeBots: false,
       breakdownLimit: 0,
       conversionWindow: undefined,
+      sameProperties: [],
       savedGroups: undefined,
     })
   const hidden = (built: ReturnType<typeof spec>) => built.events.map(entry => entry.hidden)
@@ -201,6 +208,7 @@ describe('buildInsightSpec retention', () => {
       includeBots: false,
       breakdownLimit: 0,
       conversionWindow: create(DurationSchema, { seconds: 3600n }),
+      sameProperties: [],
       savedGroups: undefined,
     })
   const built = build(PER_PERSON)

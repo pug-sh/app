@@ -76,6 +76,8 @@ export const DashboardCanvas = ({
   const { asked, setAsked, addAsked, reading, readFile } = useIncomingTiles(editor)
 
   const tileCount = effectiveDashboard?.tiles.length ?? 0
+  // The Edit button is gone while the banner offers earlier edits.
+  const offersEdit = canEdit && resumeBanner === 'none'
   const editTile = useCallback((tileId: string) => enterEditMode({ tileId }), [enterEditMode])
 
   // At every press of Add tile, since the list can be open already and far below, as on an empty dashboard.
@@ -121,7 +123,10 @@ export const DashboardCanvas = ({
       ) : null}
 
       {mode === 'view' && tileCount === 0 ? (
-        <DashboardEmptyState title={t`No tiles yet`} description={t`Click Edit to start adding tiles.`} />
+        <DashboardEmptyState
+          title={t`No tiles yet`}
+          description={offersEdit ? t`Click Edit to start adding tiles.` : undefined}
+        />
       ) : (
         <div className="space-y-4">
           {tileCount > 0 ? (
@@ -139,7 +144,7 @@ export const DashboardCanvas = ({
               onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
               onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
               onRemoveTile={mode === 'edit' ? removeTile : undefined}
-              onEditTile={mode === 'view' && canEdit && resumeBanner === 'none' ? editTile : undefined}
+              onEditTile={mode === 'view' && offersEdit ? editTile : undefined}
               settingsTileId={mode === 'edit' ? selectedTileId : null}
               insertAt={mode === 'edit' ? insertAt : null}
               onInsertAt={mode === 'edit' ? openInsertAt : undefined}

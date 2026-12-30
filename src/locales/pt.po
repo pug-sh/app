@@ -1244,6 +1244,14 @@ msgstr "{sentence}. O que passou de {kept} ficou de fora."
 msgid "{share} of {total} so far"
 msgstr "{share} de {total} até agora"
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "{share} of <0>{event}</0> events don't have it and are left out."
+msgstr "Falta em {share} dos eventos <0>{event}</0>, e esses ficam de fora."
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "{share} of <0>{event}</0> events don't have it."
+msgstr "Falta em {share} dos eventos <0>{event}</0>."
+
 #: src/pages/routegen/notes/what-worked.tsx
 msgid "{share} of the app's visitors"
 msgstr "{share} dos visitantes do app"
@@ -1303,6 +1311,10 @@ msgstr "{size} MB"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{size} TB"
 msgstr "{size} TB"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "{skipped, plural, one {# event ({share})} other {# events ({share})}}"
+msgstr "{skipped, plural, one {# evento ({share})} many {# de eventos ({share})} other {# eventos ({share})}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
@@ -1982,6 +1994,10 @@ msgstr "Um novo emissor desvincula as pessoas que entraram por esta conexão. El
 #: src/components/last-release.tsx
 msgid "A new version of <0>{hostname}</0> went out on {day} around {clock}."
 msgstr "Uma nova versão de <0>{hostname}</0> saiu em {day}, por volta de {clock}."
+
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "A person counts once, however often they try. To count each try, pick the ID that all of its steps share."
+msgstr "Uma pessoa conta uma vez, não importa quantas vezes tente. Para contar cada tentativa, escolha o ID que todas as etapas dela têm em comum."
 
 #: src/lib/error-reasons.ts
 msgid "A project can have at most 100 links to charts. Delete one to add another."
@@ -4115,6 +4131,16 @@ msgstr "Não foi possível registrar a ideia"
 msgid "Count"
 msgstr "Quantidade"
 
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgctxt "a name or \"Person\" follows"
+msgid "Count once per"
+msgstr "Contar uma vez por"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Counted once per {property}"
+msgstr "Contado uma vez por {property}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Counted over its first day on each."
 msgstr "Conta só o primeiro dia em cada sistema."
@@ -4122,6 +4148,10 @@ msgstr "Conta só o primeiro dia em cada sistema."
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Counted over its first day."
 msgstr "Conta só o primeiro dia."
+
+#: src/components/include-cookieless-toggle.tsx
+msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
+msgstr "Contando visitantes que recusaram cookies. O ID deles muda todo dia, então uma tentativa que passa da meia-noite conta como não concluída."
 
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id never recurs after the day it was issued, so they can only read as drop-off: retention and funnel rates fall."
@@ -4654,6 +4684,10 @@ msgstr "Fazendo agora"
 msgid "Domains"
 msgstr "Domínios"
 
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "Don't see one? Send the same ID with each of these events, and it shows up here."
+msgstr "Não encontrou? Envie o mesmo ID com cada um destes eventos, e ele aparecerá aqui."
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Done"
 msgstr "Concluir"
@@ -4754,6 +4788,10 @@ msgstr "Cada mês"
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Each person chooses their own."
 msgstr "Cada pessoa escolhe os seus."
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "Each person counts once per <0>{property}</0>."
+msgstr "Cada pessoa conta uma vez por <0>{property}</0>."
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -5244,6 +5282,7 @@ msgid "Failed to leave organization"
 msgstr "Não foi possível sair da organização"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 #: src/pages/routegen/overview/stat-tile.tsx
 msgid "Failed to load"
 msgstr "Não foi possível carregar"
@@ -6016,6 +6055,10 @@ msgstr "Frequência"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
 msgstr "Como deixá-los de fora"
+
+#: src/pages/routegen/insights/how-to-send-it.tsx
+msgid "How to send it"
+msgstr "Como enviar"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "How users move toward your key outcome."
@@ -6803,6 +6846,7 @@ msgstr "Carregando seu espaço de trabalho…"
 
 #: src/components/event-filters/pickers.tsx
 #: src/components/event-filters/value-editors.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Loading..."
 msgstr "Carregando…"
 
@@ -7389,6 +7433,18 @@ msgstr "Próxima gravação"
 msgid "Next step"
 msgstr "Próximo passo"
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has <1>{property}</1> in this period"
+msgstr "Nenhum evento <0>{event}</0> tem <1>{property}</1> neste período"
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has it in this period, so step {number} stays at 0."
+msgstr "Falta em todos os eventos <0>{event}</0> deste período, então a etapa {number} fica em 0."
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has it."
+msgstr "Falta em todos os eventos <0>{event}</0>."
+
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "No activity for this user"
 msgstr "Nenhuma atividade deste usuário"
@@ -7746,6 +7802,10 @@ msgstr "Ninguém acionou o primeiro evento neste período"
 msgid "Nobody did this in the last 30 days."
 msgstr "Ninguém fez isso nos últimos 30 dias."
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "Nobody gets to step {number} with the same <0>{property}</0>."
+msgstr "Ninguém chega à etapa {number} com o mesmo valor de <0>{property}</0>."
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "Ninguém que já passou da segunda semana fez isso até agora."
@@ -8062,6 +8122,10 @@ msgstr "No gráfico: {chart}, remover"
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "On: <0>{chart}</0>"
 msgstr "No gráfico: <0>{chart}</0>"
+
+#: src/pages/routegen/insights/helpers.ts
+msgid "once per {property}"
+msgstr "uma vez por {property}"
 
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Once there are about {needed} of them, the numbers here will be theirs."
@@ -8626,6 +8690,11 @@ msgstr "Período {offset}"
 msgid "Period {offset} (%)"
 msgstr "Período {offset} (%)"
 
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgctxt "after \"Count once per\""
+msgid "Person"
+msgstr "Pessoa"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "celular"
@@ -8660,6 +8729,7 @@ msgstr "Escolha um evento no bloco “{name}”"
 
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Pick an event to start"
 msgstr "Escolha um evento para começar"
 
@@ -9779,6 +9849,7 @@ msgid "Search projects"
 msgstr "Buscar projetos"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Search properties..."
 msgstr "Buscar propriedades…"
 
@@ -9939,6 +10010,10 @@ msgstr "Envie um ID em vez de um endereço em uma propriedade."
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
 msgstr "Passe a enviar o nome usado pelo Pug."
+
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "Sent with every step"
+msgstr "Enviadas em cada etapa"
 
 #: src/lib/property-values.ts
 msgid "SEO tools"
@@ -10808,6 +10883,7 @@ msgstr "Sugestões, com os visitantes de cada uma nos últimos 30 dias"
 #: src/components/event-filters/value-editors.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
 #: src/pages/routegen/settings/project/timezone-picker.tsx
 msgid "Suggestions"
@@ -10914,6 +10990,7 @@ msgstr "Mudar para o modo claro"
 
 #: src/components/event-details.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "System"
 msgstr "Sistema"
 
@@ -13159,6 +13236,10 @@ msgstr "Por SMS"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "With them"
 msgstr "Com eles"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Without <0>{property}</0>"
+msgstr "Sem <0>{property}</0>"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Without them"

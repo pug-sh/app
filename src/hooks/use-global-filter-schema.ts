@@ -90,6 +90,8 @@ const intersectByName = <T extends { name: string }>(lists: T[][]): T[] => {
   return lists[0].filter(x => presentInAll.has(x.name))
 }
 
+const NO_KINDS: GetFilterSchemaResponse[] = []
+
 const buildCommonSchema = (
   baseSchema: GetFilterSchemaResponse | null,
   scoped: GetFilterSchemaResponse[],
@@ -186,5 +188,9 @@ export const useGlobalFilterSchema = ({
   )
 
   const schemaError = scopedError ?? baseSchemaError
-  return { schema, schemaError }
+  // The properties of each kind by itself, for who has to know that all of them have one. A list of some would say that
+  // the missing kind has them too, so it is null until all are there, and stays so where one failed.
+  let kindSchemas = scopedError ? null : scopedSchemas
+  if (!hasKinds) kindSchemas = NO_KINDS
+  return { schema, schemaError, kindSchemas, kindError: scopedError }
 }

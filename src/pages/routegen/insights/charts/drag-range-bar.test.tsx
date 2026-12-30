@@ -69,11 +69,14 @@ vi.mock('@/components/charts/chart-parent-size', async () => {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-30T12:00:00Z') })
   Object.assign(size, { width: 800, height: 400 })
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 // May 1 to 5, a bucket a day.
@@ -150,8 +153,6 @@ const SEE_PEOPLE = 'See people'
 // What someone who can write notes is offered about several buckets, and about one.
 const FOR_RANGE = [WHY, 'Zoom in', 'Add note for this range']
 const FOR_ONE = [WHY, 'Add note']
-// Its year shows from the next one on.
-const MAY_3 = /^May 3(, 2026)?$/
 // Where the dragged buckets start and end, as parts of the plot's width.
 const covered = (container: HTMLElement) => {
   const fill = container.querySelector('[data-drag-band] rect')
@@ -169,8 +170,8 @@ describe('a drag across a chart', () => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, chart)
     drag(container, 2, 4)
     expect(offers()).toEqual(FOR_RANGE)
-    expect(dates(container)).toMatch(/^May 2(, 2026)? to May 4(, 2026)?, 3\sdays$/)
-    expect(screen.getByRole('group', { name: /^May 2(, 2026)? to May 4(, 2026)?, 3\sdays$/ })).toBe(bar())
+    expect(dates(container)).toMatch(/^May 2 to May 4, 3\sdays$/)
+    expect(screen.getByRole('group', { name: /^May 2 to May 4, 3\sdays$/ })).toBe(bar())
   })
 
   it('tells which they are from its second bucket on, and what to do with them once it ends', async () => {
@@ -179,12 +180,12 @@ describe('a drag across a chart', () => {
     expect([dates(container), covered(container)]).toEqual([undefined, undefined])
 
     moveTo(container, 3)
-    expect(dates(container)).toMatch(/^May 2(, 2026)? to May 3(, 2026)?, 2\sdays$/)
+    expect(dates(container)).toMatch(/^May 2 to May 3, 2\sdays$/)
     expect([bar(), covered(container)]).toEqual([null, [0.25, 0.75]])
 
     moveTo(container, 1)
     fireEvent.mouseUp(plotOf(container))
-    expect(dates(container)).toMatch(/^May 1(, 2026)? to May 2(, 2026)?, 2\sdays$/)
+    expect(dates(container)).toMatch(/^May 1 to May 2, 2\sdays$/)
     expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0, 0.5]])
   })
 
@@ -230,7 +231,7 @@ describe('a drag across a chart', () => {
   it('covers whole bars', async () => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, <BarChart {...series} />)
     drag(container, 2, 3)
-    expect(dates(container)).toMatch(/^May 2(, 2026)? to May 3(, 2026)?, 2\sdays$/)
+    expect(dates(container)).toMatch(/^May 2 to May 3, 2\sdays$/)
     expect(covered(container)).toEqual([0.2, 0.6])
   })
 
@@ -329,7 +330,7 @@ describe('a click on a chart', () => {
     click(container, day)
     expect(offers()).toEqual(FOR_ONE)
     // As the chart's own hover names it.
-    expect(dates(container)).toMatch(MAY_3)
+    expect(dates(container)).toBe('May 3')
     expect(bar()?.getAttribute('aria-label')).toBe(dates(container))
     expect(covered(container)).toEqual(place)
   })
@@ -348,7 +349,7 @@ describe('a click on a chart', () => {
     const { container } = await draw()
     drag(container, 3, 3.3)
     expect(offers()).toEqual(FOR_ONE)
-    expect(dates(container)).toMatch(MAY_3)
+    expect(dates(container)).toBe('May 3')
   })
 
   it('opens the composer as the "+" there does, on a note that has no end', async () => {
@@ -369,7 +370,7 @@ describe('a click on a chart', () => {
     click(container, 3)
     click(container, 4)
     expect(offers()).toEqual(FOR_ONE)
-    expect(dates(container)).toMatch(/^May 4(, 2026)?$/)
+    expect(dates(container)).toBe('May 4')
     click(container, 4)
     expect([bar(), covered(container)]).toEqual([null, undefined])
     click(container, 4)
@@ -382,7 +383,7 @@ describe('a click on a chart', () => {
     drag(container, 3, 4)
     click(container, 3)
     expect(offers()).toEqual(FOR_ONE)
-    expect(dates(container)).toMatch(MAY_3)
+    expect(dates(container)).toBe('May 3')
   })
 
   // The press closes the bar and no click comes of it.
@@ -407,7 +408,7 @@ describe('a click on a chart', () => {
     fireEvent.mouseDown(plotOf(container), at)
     letGo(container, at)
     expect(offers()).toEqual(FOR_ONE)
-    expect(dates(container)).toMatch(/^May 2(, 2026)?$/)
+    expect(dates(container)).toBe('May 2')
   })
 
   // On a Mac that opens the browser's menu.
@@ -1087,7 +1088,7 @@ describe('asking why it moved', () => {
     await ask(container)
     click(container, 4)
     await waitFor(() => expect(panel()).toBeNull())
-    expect([offers(), dates(container)]).toEqual([FOR_ONE, expect.stringMatching(/^May 4(, 2026)?$/)])
+    expect([offers(), dates(container)]).toEqual([FOR_ONE, 'May 4'])
 
     click(container, 3)
     expect([offers(), panel()]).toEqual([FOR_ONE, null])

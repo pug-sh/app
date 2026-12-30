@@ -162,12 +162,17 @@ const menuOf = async (title: string) => {
 }
 
 beforeEach(() => {
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-31T12:00:00Z') })
   showEverything()
   trackFeature.mockReset()
   query.mockReset().mockImplementation(async (request: QueryRequest) => respond(request))
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 describe('overview crawler section', () => {
   it('points a site with no crawler requests at the collector, and queries nothing', async () => {

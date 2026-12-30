@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -144,6 +144,20 @@ describe('insights cookieless visibility', () => {
     open(`it=${InsightType.RETENTION}&cookieless=1`)
     const chip = await screen.findByRole('button', { name: 'Cookieless counted' })
     expect(chip.getAttribute('title')).toContain('drop-off')
+  })
+
+  // The next day it is another person's, and so another try.
+  it('names what a funnel by a property loses at midnight', async () => {
+    const steps = param('ef', [
+      { kind: 'level_started', filters: [] },
+      { kind: 'level_completed', filters: [] },
+    ])
+    const title = async () => (await screen.findByRole('button', { name: 'Cookieless counted' })).title
+    open(`it=${InsightType.FUNNEL}&${steps}&cookieless=1`)
+    expect(await title()).toContain('drop-off')
+    cleanup()
+    open(`it=${InsightType.FUNNEL}&${steps}&cookieless=1&fp=attempt_id`)
+    expect(await title()).toContain('a try that runs past midnight counts as not finished')
   })
 
   // Such a person comes back as somebody else, whose events follow no first one.

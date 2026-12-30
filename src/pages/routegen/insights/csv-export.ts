@@ -133,6 +133,8 @@ export const retentionCsv = (
 export const funnelCsv = (
   series: readonly (Pick<FunnelSeries, 'breakdown'> & Pick<FunnelSeriesData, 'steps'>)[],
   breakdowns: readonly string[],
+  // What it counted once per, where that isn't a person.
+  property?: string,
 ) =>
   csv(
     (function* () {
@@ -141,7 +143,7 @@ export const funnelCsv = (
         ...breakdowns,
         t`Step`,
         t`Event`,
-        t({ context: 'how many', message: 'People' }),
+        property ? t`Counted once per ${property}` : t({ context: 'how many', message: 'People' }),
         t`From start (%)`,
         t`From previous (%)`,
         ...(hasTiming ? [t`Average time (s)`, t`Median time (s)`, t`95th-percentile time (s)`] : []),

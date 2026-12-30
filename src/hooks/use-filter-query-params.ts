@@ -26,7 +26,7 @@ import {
   type WrittenFormula,
   writtenFormulas,
 } from '@/pages/routegen/insights/formula-state'
-import { type FunnelOptions, readConversionWindow } from '@/pages/routegen/insights/funnel-options'
+import { type FunnelOptions, readConversionWindow, readSameProperties } from '@/pages/routegen/insights/funnel-options'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
 import { parseDayRanges } from '@/pages/routegen/insights/retention-days'
 import {
@@ -89,6 +89,7 @@ const NEST_BREAKDOWNS_PARAM = 'nb'
 const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
+const FUNNEL_PROPERTY_PARAM = 'fp'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const RETENTION_PARAM = 'rt'
@@ -438,9 +439,12 @@ export const readFilterQueryParams = (
   const isFunnel = insightType === InsightType.FUNNEL
   const rawWindow = isFunnel ? params.get(FUNNEL_WINDOW_PARAM) : null
   const rawTiming = isFunnel ? params.get(FUNNEL_TIMING_PARAM) : null
+  const rawProperty = isFunnel ? params.get(FUNNEL_PROPERTY_PARAM) : null
   const conversionWindow = rawWindow === null ? undefined : readConversionWindow(rawWindow)
+  const sameProperties = rawProperty === null ? [] : readSameProperties(rawProperty)
   if (rawWindow !== null && !conversionWindow) warnings.push(t`Conversion window`)
   if (rawTiming !== null && rawTiming !== '0' && rawTiming !== '1') warnings.push(t`Step timing`)
+  if (!sameProperties) warnings.push(t({ message: 'Count once per', context: 'a name or "Person" follows' }))
 
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
@@ -469,6 +473,7 @@ export const readFilterQueryParams = (
     userFlowConfig,
     conversionWindow,
     includeStepTiming: rawTiming === '1',
+    sameProperties: sameProperties ?? [],
     topK,
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
@@ -551,6 +556,7 @@ export const filterQuerySearch = (
   const isFunnel = insightType === InsightType.FUNNEL
   setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
   setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)
+  setOrDelete(next, FUNNEL_PROPERTY_PARAM, isFunnel ? opts.sameProperties?.[0] : undefined)
   setOrDelete(
     next,
     RETENTION_PARAM,

@@ -18,13 +18,14 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { getIndexedColor, type SeriesColor } from '@/lib/event-colors'
+import type { SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
   breakdownLabel,
@@ -33,7 +34,6 @@ import {
   isUnknownCase,
   rangeTotal,
   seriesName,
-  sortFunnelSteps,
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
@@ -81,6 +81,7 @@ export const InsightTileView = ({
   onBandDrawn,
   emptyQualifier,
   spendHas,
+  readOnly,
   timeZone: timeZoneProp,
   fillRange,
   coveredRange = fillRange,
@@ -126,6 +127,8 @@ export const InsightTileView = ({
   onBandDrawn?: (drawn: boolean) => void
   emptyQualifier?: EmptyQualifier
   spendHas?: readonly string[]
+  // Whether nobody can change the chart from here, as on a public page.
+  readOnly?: boolean
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
@@ -186,18 +189,10 @@ export const InsightTileView = ({
   )
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
-  const funnelSeriesData = useMemo(() => {
-    const labels = disambiguateLabels(
-      funnelSeriesList.map((series, index) => breakdownLabel(series.breakdown, seriesName(index + 1))),
-    )
-    return funnelSeriesList.map((series, index) => ({
-      label: labels[index],
-      breakdown: series.breakdown,
-      steps: sortFunnelSteps(series.steps, kindOrder),
-      // Breakdown funnels: distinct color per split (see getIndexedColor).
-      color: getIndexedColor(index).dot,
-    }))
-  }, [funnelSeriesList, kindOrder, themeRevision])
+  const funnelSeriesData = useMemo(
+    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
+    [funnelSeriesList, kindOrder, themeRevision],
+  )
   const retentionLabels = useMemo(
     () =>
       disambiguateLabels(
@@ -355,6 +350,7 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
+        funnelResult={result.case === 'funnel' ? result.value : undefined}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
@@ -387,6 +383,7 @@ export const InsightTileView = ({
         onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
         spendHas={spendHas}
+        readOnly={readOnly}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}
         stale={!answersTileSpec}
