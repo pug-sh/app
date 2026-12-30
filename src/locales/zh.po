@@ -7065,6 +7065,10 @@ msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
 
 #: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs the number of sessions and two or more breakdowns"
+msgstr "仅适用于统计会话数且至少有两个细分的图表"
+
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "Needs total events or a sum"
 msgstr "仅适用于事件总数或总和指标"
 

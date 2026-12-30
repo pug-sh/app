@@ -235,23 +235,18 @@ export const eventCapNotice = (insightType: InsightType) => {
 export type ViewMode =
   'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'treemap' | 'sunburst' | 'table' | 'weekday-hour'
 
-// The server has no such answers for sessions.
-const NOT_OF_SESSIONS: ReadonlySet<ViewMode> = new Set(['sunburst', 'weekday-hour'])
-
-export const viewModes = (ofSessions: boolean) => {
-  const views: { label: string; value: ViewMode }[] = [
-    { label: t`Line`, value: 'line' },
-    { label: t`Area`, value: 'area' },
-    { label: t`Bar (grouped)`, value: 'bar-grouped' },
-    { label: t`Bar (stacked)`, value: 'bar-stacked' },
-    { label: t`Pie`, value: 'pie' },
-    { label: t`Treemap`, value: 'treemap' },
-    { label: t`Sunburst`, value: 'sunburst' },
-    { label: t`Table`, value: 'table' },
-    { label: t`Weekday and hour`, value: 'weekday-hour' },
-  ]
-  return ofSessions ? views.filter(({ value }) => !NOT_OF_SESSIONS.has(value)) : views
-}
+export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode }[] => [
+  { label: t`Line`, value: 'line' },
+  { label: t`Area`, value: 'area' },
+  { label: t`Bar (grouped)`, value: 'bar-grouped' },
+  { label: t`Bar (stacked)`, value: 'bar-stacked' },
+  { label: t`Pie`, value: 'pie' },
+  { label: t`Treemap`, value: 'treemap' },
+  { label: t`Sunburst`, value: 'sunburst' },
+  { label: t`Table`, value: 'table' },
+  // The server has no such answer for sessions.
+  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
+]
 
 export const viewShowsRangeValues = (mode: ViewMode) => mode === 'pie' || mode === 'treemap' || mode === 'sunburst'
 

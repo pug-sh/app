@@ -7,6 +7,7 @@ import {
   SessionMetric,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { validator } from '@/network/validator'
 import { CHANNELS, nested, REFUNDS } from '@/test/nested-answers'
 import {
   isSplit,
@@ -20,6 +21,7 @@ import {
 } from './nested-totals'
 
 const { TOTAL, SUM, UNIQUE_USERS, AVG } = AggregationType
+const { SESSIONS, AVG_DURATION, BOUNCE_RATE, AVG_EVENTS_PER_SESSION } = SessionMetric
 const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
 const outline = ({ name, total, parts }: NestedPart): unknown[] =>
   parts.length > 0 ? [name, total, parts.map(outline)] : [name, total]
@@ -138,15 +140,30 @@ describe('what a sunburst needs', () => {
     events: [{ event: { kind: 'purchase' } }],
     breakdowns: two.map(property => ({ property })),
   }
+  const sessions = { ...trend, events: [], session: { metric: SESSIONS } }
+  const byOne = [{ property: 'channel' }]
   const needsBreakdowns = 'Needs one event and two or more breakdowns'
+  const needsSessions = 'Needs the number of sessions and two or more breakdowns'
   it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | null]>([
     ['a trend', trend, null],
-    ['one of every kind of event at once', { ...trend, events: [{ event: {}, combineKinds: true }] }, null],
-    ['one whose event is still to be picked', { ...trend, events: [{ event: {} }] }, needsBreakdowns],
+    ['a trend by one breakdown', { ...trend, breakdowns: byOne }, needsBreakdowns],
+    ['a trend of people', { ...trend, events: [purchase(UNIQUE_USERS)] }, 'Needs total events or a sum'],
+    ['a trend with a formula', { ...trend, formulas: [{ expression: 'A * 2' }] }, "Doesn't go with a formula"],
+    ['a trend of every kind of event at once', { ...trend, events: [{ event: {}, combineKinds: true }] }, null],
+    ['a trend whose event is still to be picked', { ...trend, events: [{ event: {} }] }, needsBreakdowns],
     ['a funnel', { ...trend, insightType: InsightType.FUNNEL }, needsBreakdowns],
-    ['sessions', { ...trend, events: [], session: { metric: SessionMetric.SESSIONS } }, needsBreakdowns],
+    ['a count of sessions', sessions, null],
+    ['sessions by one breakdown', { ...sessions, breakdowns: byOne }, needsSessions],
+    ['the length of sessions', { ...sessions, session: { metric: AVG_DURATION } }, needsSessions],
+    ['the bounce rate of sessions', { ...sessions, session: { metric: BOUNCE_RATE } }, needsSessions],
+    ['the events of sessions', { ...sessions, session: { metric: AVG_EVENTS_PER_SESSION } }, needsSessions],
   ])('is said of a saved query, by the rule that the server has: %s', (_, spec, reason) => {
-    expect(nestBlockedReason(create(InsightQuerySpecSchema, spec))).toBe(reason)
+    const asked = create(InsightQuerySpecSchema, { ...spec, nestBreakdowns: true })
+    expect(nestBlockedReason(asked)).toBe(reason)
+    // The client has that rule too, and holds back a save that breaks it.
+    const { violations = [] } = validator.validate(InsightQuerySpecSchema, asked)
+    const isRefused = violations.some(({ ruleId }) => ruleId === 'insight_query_spec.nest_breakdowns_one_total')
+    expect(isRefused).toBe(reason !== null)
   })
 })
 

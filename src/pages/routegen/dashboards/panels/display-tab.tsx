@@ -72,18 +72,12 @@ const ACCENT_LABELS: Record<AccentToken, MessageDescriptor> = {
   gray: msg`Set accent gray`,
 }
 
-const NOT_OF_SESSIONS: ReadonlySet<DashboardTileViewMode> = new Set([
-  DashboardTileViewMode.SUNBURST,
-  DashboardTileViewMode.WEEKDAY_HOUR,
-])
-
 const tileViews = (spec: InsightQuerySpec | undefined): { label: string; value: DashboardTileViewMode }[] => {
   if (spec?.insightType === InsightType.USER_FLOW) return [...userFlowTileViewModes()]
   if (spec?.insightType === InsightType.MAP) return [...mapTileViewModes()]
   if (spec?.insightType === InsightType.HOW_OFTEN) return [...howOftenTileViewModes()]
-  const views = [...dashboardTileViewModes(), weekdayHourTileViewMode()]
-  // The server has no such answers for sessions.
-  return spec?.session ? views.filter(({ value }) => !NOT_OF_SESSIONS.has(value)) : views
+  // The server has no hours of a week for sessions.
+  return [...dashboardTileViewModes(), ...(spec?.session ? [] : [weekdayHourTileViewMode()])]
 }
 
 export const WidthSection = ({ tile, onWidth }: { tile: DashboardTile; onWidth: (w: number) => void }) => {

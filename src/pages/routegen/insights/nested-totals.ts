@@ -4,6 +4,7 @@ import {
   type InsightQuerySpec,
   InsightType,
   type NestedTotal,
+  SessionMetric,
   type TrendsResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { othersLabel } from './helpers'
@@ -74,14 +75,21 @@ const needsBreakdowns = () => t`Needs one event and two or more breakdowns`
 /** Why a trend can't be drawn as a sunburst, or null where it can. */
 export const sunburstBlockedReason = ({
   events,
+  session,
   breakdowns,
   formulas,
 }: {
   events: readonly { aggregation?: AggregationType }[]
+  session?: { metric: SessionMetric }
   breakdowns: readonly unknown[]
   formulas: readonly unknown[]
 }) => {
   if (formulas.length > 0) return t`Doesn't go with a formula`
+  if (session) {
+    // Lengths and rates don't add up.
+    const isCount = session.metric === SessionMetric.SESSIONS
+    return isCount && breakdowns.length > 1 ? null : t`Needs the number of sessions and two or more breakdowns`
+  }
   if (events.length !== 1 || breakdowns.length < 2) return needsBreakdowns()
   return events.every(({ aggregation = TOTAL }) => ADDS_UP.has(aggregation)) ? null : t`Needs total events or a sum`
 }

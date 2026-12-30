@@ -7065,6 +7065,10 @@ msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Нужна одна формула без разбивки, все события должны быть скрыты"
 
 #: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs the number of sessions and two or more breakdowns"
+msgstr "Нужен показатель «Сессии» и не менее двух разбивок"
+
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "Needs total events or a sum"
 msgstr "Нужен показатель «Всего событий» или «Сумма»"
 

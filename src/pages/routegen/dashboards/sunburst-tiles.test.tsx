@@ -21,6 +21,8 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  SessionMetric,
+  SessionQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { CHANNELS } from '@/test/nested-answers'
 
@@ -115,6 +117,14 @@ it('has its rings and their table, which open in place, in its own number format
   expect(screen.getByRole('row', { name: /^spring/ }).textContent).toBe('spring$300.0060.0%')
   // It compares nothing, whatever is stored.
   expect(query.mock.calls.map(([{ spec }]) => spec.nestBreakdowns)).toEqual([true])
+})
+
+it('draws a count of sessions from one answer', async () => {
+  const session = create(SessionQuerySchema, { metric: SessionMetric.SESSIONS })
+  show({ ...NESTED, events: [], session })
+  expect((await screen.findByRole('row', { name: /^Email/ })).textContent).toBe('Email50050.0%')
+  expect(sunburst()).toBeTruthy()
+  expect(query.mock.calls.map(([{ spec }]) => spec)).toMatchObject([{ session, nestBreakdowns: true }])
 })
 
 it('is a line where its query is not for nested totals', async () => {

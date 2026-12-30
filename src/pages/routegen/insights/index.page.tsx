@@ -263,12 +263,14 @@ const Insights = () => {
   })
   const sunburstBlocked = sunburstBlockedReason({
     events: sentEntries,
+    session: isSessions ? sessionQuery(sentEntries[0]).session : undefined,
     breakdowns,
-    formulas: formulas.formulas,
+    // A trend's stay in the form, unseen, while it asks about sessions.
+    formulas: isTrends ? formulas.formulas : [],
   })
   // Either is drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
-  const isSunburst = isTrends && pickedView === 'sunburst' && !sunburstBlocked
+  const isSunburst = (isTrends || isSessions) && pickedView === 'sunburst' && !sunburstBlocked
   const fallsBack =
     (pickedView === 'weekday-hour' && !isWeekdayHour) ||
     (pickedView === 'sunburst' && !isSunburst) ||
@@ -445,6 +447,7 @@ const Insights = () => {
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: breakdowns.map(property => ({ property })),
         breakdownLimit: breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        nestBreakdowns: isSunburst,
       }
     } else {
       base = {

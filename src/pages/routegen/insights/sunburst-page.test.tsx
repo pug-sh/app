@@ -5,7 +5,11 @@ import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
-import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  DashboardSchema,
+  DashboardsServiceAddTilesRequestSchema,
+  DashboardTileViewMode,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
@@ -13,6 +17,7 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  SessionMetric,
   type TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
@@ -50,6 +55,8 @@ vi.mock('@/lib/capture-chart', async importOriginal => ({
 const Insights = (await import('./index.page')).default
 
 const { UNIQUE_USERS, SUM } = AggregationType
+const { SESSIONS, BOUNCE_RATE } = SessionMetric
+const { SUNBURST } = DashboardTileViewMode
 const trends = (value: MessageInitShape<typeof TrendsResultSchema>) =>
   create(QueryResponseSchema, { result: { case: 'trends', value } })
 const time = (day: number) => timestampFromDate(new Date(Date.UTC(2026, 0, day)))
@@ -202,7 +209,7 @@ describe('Sunburst', () => {
     await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
       {
-        viewMode: DashboardTileViewMode.SUNBURST,
+        viewMode: SUNBURST,
         content: { value: { spec: { nestBreakdowns: true, breakdownLimit: 25, breakdowns: [{}, {}] } } },
       },
     ])
@@ -218,11 +225,37 @@ describe('Sunburst', () => {
     for (const name of ['Download CSV', 'Share']) expect(button(name), name).toBeNull()
   })
 
-  it("isn't a view of sessions", async () => {
+  it('splits a count of sessions too, and goes to a dashboard with it', async () => {
     await openSunburst()
     await pick('insight Trends', 'Sessions')
-    await waitFor(() => expect(lastSpec()?.session).toBeTruthy())
+    const counted = { events: [], session: { metric: SESSIONS }, breakdowns: [{}, {}], nestBreakdowns: true }
+    await waitFor(() => expect(lastSpec()).toMatchObject(counted))
+    expect(await screen.findByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
+    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    const [save] = rpc.addTiles.mock.calls[0] ?? []
+    expect(save.tiles).toMatchObject([{ viewMode: SUNBURST, content: { value: { spec: counted } } }])
+    // The app holds back a save that breaks a rule of its client.
+    expect(validator.validate(DashboardsServiceAddTilesRequestSchema, save).kind).toBe('valid')
+  })
+
+  it('splits no other measure of sessions, and says so', async () => {
+    await openSunburst()
+    await pick('insight Trends', 'Sessions')
+    await pick('measure Sessions', 'Bounce rate')
+    await waitFor(() => expect(lastSpec()).toMatchObject({ session: { metric: BOUNCE_RATE }, nestBreakdowns: false }))
     fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
-    expect([!!button('Area'), !!button('Sunburst')]).toEqual([true, false])
+    expect([isOff('Sunburst'), isOff('Area'), !!button('Weekday and hour')]).toEqual([true, false, false])
+    fireEvent.focus(screen.getByRole('button', { name: 'Sunburst' }))
+    const reason = 'Needs the number of sessions and two or more breakdowns'
+    expect(await screen.findByText(reason, { ignore: '[hidden]' })).toBeTruthy()
+  })
+
+  it("isn't kept from sessions by a trend's formula, which nobody sees there", async () => {
+    await open(asked([row()], undefined, [{ expression: 'A * 2', name: '' }]))
+    await pick('insight Trends', 'Sessions')
+    await pick('view Line', 'Sunburst')
+    await waitFor(() => expect(lastSpec()).toMatchObject({ session: {}, nestBreakdowns: true }))
   })
 })

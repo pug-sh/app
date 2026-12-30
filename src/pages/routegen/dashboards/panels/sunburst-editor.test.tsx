@@ -27,6 +27,7 @@ const by = (...properties: string[]) => ({
   breakdownLimit: properties.length > 0 ? 25 : 0,
 })
 const trend: Spec = { insightType: TRENDS, events: [counted()], ...by('channel', 'campaign') }
+const ofSessions = (metric = SessionMetric.SESSIONS) => ({ ...trend, events: [], session: { metric } })
 const tileOf = (spec: Spec, viewMode: DashboardTileViewMode) =>
   create(DashboardTileSchema, { id: 'tile-1', viewMode, content: { case: 'insight', value: { spec } } })
 
@@ -108,6 +109,7 @@ it.each([
   ],
   ['people', { ...trend, events: [counted(UNIQUE_USERS)] }, 'Needs total events or a sum'],
   ['a formula', { ...trend, formulas: [{ expression: 'A * 2' }] }, "Doesn't go with a formula"],
+  ['a bounce rate', ofSessions(SessionMetric.BOUNCE_RATE), 'Needs the number of sessions and two or more breakdowns'],
 ])('is off beside %s, which it says', async (_, spec, reason) => {
   edit(tileOf(spec, View.LINE))
   fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
@@ -116,8 +118,11 @@ it.each([
   expect(await screen.findByText(reason)).toBeTruthy()
 })
 
-it('is no view of sessions', () => {
-  edit(tileOf({ insightType: TRENDS, session: { metric: SessionMetric.SESSIONS } }, View.LINE))
-  fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
-  expect([!!button('Area'), !!button('Sunburst')]).toEqual([true, false])
+it('splits a count of sessions too, and is a line for another measure of them', () => {
+  const tile = edit(tileOf(ofSessions(), View.LINE))
+  pick('view Line', 'Sunburst')
+  expect([...tile.state(), tile.patches.length]).toEqual([View.SUNBURST, true, 1])
+  pick('measure Sessions', 'Bounce rate')
+  expect(tile.state()).toEqual([View.SUNBURST, false])
+  expect(button('view Line')).toBeTruthy()
 })
