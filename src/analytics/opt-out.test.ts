@@ -71,6 +71,29 @@ it('throws away what waited for the answer, and forgets who it was', async () =>
   expect(allStored().join()).not.toContain('cust-1')
 })
 
+it('forgets who it was, even where the server answers after the opt-out', async () => {
+  let answer!: () => void
+  const onItsWay = new Promise<void>(resolve => {
+    answer = resolve
+  })
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    keep(init.body)
+    await onItsWay
+    return new Response(null, { headers: { 'content-type': 'application/proto' } })
+  })
+  const setItem = vi.spyOn(localStorage, 'setItem')
+
+  const visit = await openPage()
+  visit.identifyCustomer('cust-1', {})
+  await vi.waitFor(async () => expect(await allSent()).toContain('cust-1'))
+  visit.setAnalyticsOptOut(true)
+  answer()
+
+  // The SDK stores the ID once it has the answer, whatever was said in between.
+  await vi.waitFor(() => expect(setItem.mock.calls.join()).toContain('cust-1'))
+  expect(allStored().join()).not.toContain('cust-1')
+})
+
 it('leaves no trace of the question in the browser of anybody else', async () => {
   const visit = await openPage()
   const keys = storedKeys()

@@ -213,6 +213,27 @@ describe('analytics identity', () => {
     expect(onAgain).toBeLessThan(identifyCustomer.mock.invocationCallOrder[0])
   })
 
+  it('identifies an account again that opted out and in again on one page', async () => {
+    getMe.mockResolvedValueOnce(ada).mockResolvedValueOnce(adaOptedOut).mockResolvedValueOnce(ada)
+    const store = mount()
+    await settledWorkspace(store)
+    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledTimes(1))
+
+    // The Account tab asks on every visit.
+    await act(async () => {
+      await store.set(fetchMeAtom)
+    })
+    expect(setAnalyticsOptOut).toHaveBeenLastCalledWith(true)
+    await act(async () => {
+      await store.set(fetchMeAtom)
+    })
+    expect(setAnalyticsOptOut).toHaveBeenLastCalledWith(false)
+
+    // The same traits, but the opt-out has deleted who they belong to.
+    expect(identifyCustomer).toHaveBeenCalledTimes(2)
+    expect(identifyCustomer.mock.calls[1]).toEqual(identifyCustomer.mock.calls[0])
+  })
+
   it('leaves the tracking off when an account that opted out signs out', async () => {
     getMe.mockResolvedValue(adaOptedOut)
     const store = mount()
