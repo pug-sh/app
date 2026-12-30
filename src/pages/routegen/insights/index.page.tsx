@@ -221,6 +221,13 @@ const Insights = () => {
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
+  // Only a link brings these two. One lasts as long as its splits, the other as long as its dates and its bars.
+  const breakdownLimit =
+    breakdowns === initialFilterState.breakdowns ? initialFilterState.breakdownLimit : BREAKDOWN_RESPONSE_LIMIT
+  const exactStart =
+    initialFilterState.exactStart &&
+    timeRange?.from.getTime() === initialFilterState.timeRange?.from.getTime() &&
+    pickedGranularity === getInitialGranularity(initialFilterState.granularity)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
   const [map, setMap] = useState(() => initialFilterState.map ?? DEFAULT_MAP)
   const [includeCookieless, setIncludeCookieless] = useState(() => initialFilterState.includeCookieless)
@@ -334,8 +341,10 @@ const Insights = () => {
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
+      exactStart,
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
+      breakdownLimit,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -353,8 +362,10 @@ const Insights = () => {
     askedType,
     granularity,
     timeRange,
+    exactStart,
     comparePrior,
     breakdowns,
+    breakdownLimit,
     isUserFlow,
     userFlowConfig,
     funnelOptions,
@@ -422,7 +433,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: breakdowns.map(property => ({ property })),
-        breakdownLimit: breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit: breakdowns.length === 0 ? 0 : breakdownLimit,
       }
     } else {
       base = {
@@ -441,7 +452,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
-        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? BREAKDOWN_RESPONSE_LIMIT : 0,
+        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
@@ -466,6 +477,7 @@ const Insights = () => {
     userFlowConfig,
     funnelOptions,
     breakdowns,
+    breakdownLimit,
     includeCookieless,
     includeBots,
   ])
@@ -492,6 +504,7 @@ const Insights = () => {
     granularity,
     propFilters,
     breakdowns,
+    breakdownLimit,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
@@ -512,14 +525,16 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: exactStart
+                  ? timeRange.from
+                  : alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
+    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, exactStart, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -615,7 +630,7 @@ const Insights = () => {
         retention: retentionOptions,
         includeCookieless,
         includeBots,
-        breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit,
         ...funnelOptions,
         savedGroups: undefined,
       })
@@ -1166,7 +1181,7 @@ const Insights = () => {
                 viewMode={viewMode}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
-                breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+                breakdownResponseLimit={resultSpec?.breakdownLimit ?? 0}
                 retentionSeriesList={retentionSeriesList}
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}

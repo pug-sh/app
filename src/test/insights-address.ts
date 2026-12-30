@@ -32,7 +32,6 @@ export const opened = (search: string) => {
       insightType,
       entries: eventFilters,
       includeBots,
-      breakdownLimit: 0,
       savedGroups: undefined,
     }),
   }
