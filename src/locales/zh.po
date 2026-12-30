@@ -2499,6 +2499,10 @@ msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend
 msgstr "任何带有数值的事件都可以。要除以广告支出，请从你的服务器发送 <0>ad_spend</0>，每个营销活动每天一个。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Anyone with the link and the password can view this dashboard."
+msgstr "知道链接和密码的任何人都可以查看此看板。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
 msgstr "知道链接的任何人都可以查看此看板。"
 
@@ -3117,6 +3121,10 @@ msgstr "已捕获"
 #: src/theme/validate.ts
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "对色觉障碍者而言，caution 与 positive 或 negative 过于接近"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Change"
+msgstr "更改"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -4763,6 +4771,10 @@ msgstr "请重新输入客户端密钥。已保存的密钥无法使用。"
 msgid "Enter the issuer's HTTPS URL exactly as its OpenID configuration names it, including any trailing slash."
 msgstr "请输入颁发者的 HTTPS URL，须与其 OpenID 配置中的写法完全一致，末尾如有斜杠也要保留。"
 
+#: src/pages/shared-password.tsx
+msgid "Enter the password"
+msgstr "请输入密码"
+
 #: src/components/event-filters/filter-validation.ts
 msgid "Enter valid numbers"
 msgstr "请输入有效的数字"
@@ -5707,8 +5719,7 @@ msgstr "在图表中隐藏"
 msgid "Hide notes"
 msgstr "隐藏备注"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Hide password"
 msgstr "隐藏密码"
 
@@ -6382,6 +6393,10 @@ msgstr "让 AI 应用以你的身份在 Pug 中执行操作。"
 msgid "Let people on your domains create organizations"
 msgstr "允许你域名下的用户创建组织"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Let people view this dashboard without an account."
+msgstr "让他人无需账号即可查看此看板。"
+
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Lets you sign in without a link by email."
 msgstr "让你无需邮件链接即可登录。"
@@ -6615,10 +6630,6 @@ msgstr "设为我的浅色主题"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my theme"
 msgstr "设为我的主题"
-
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-msgid "Make this dashboard viewable by anyone with the link."
-msgstr "让知道链接的任何人都能查看此看板。"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Makes no difference"
@@ -7087,6 +7098,7 @@ msgstr "新组织名称"
 msgid "New page {path}"
 msgstr "新页面 {path}"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 msgid "New password"
 msgstr "新密码"
@@ -7887,6 +7899,7 @@ msgstr "条件"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
+#: src/pages/shared-password.tsx
 msgid "Open"
 msgstr "打开"
 
@@ -8118,15 +8131,23 @@ msgstr "此文件的部分内容已被忽略。详见下方列表。"
 msgid "Passive"
 msgstr "被动者"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password"
 msgstr "密码"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Password (optional)"
+msgstr "密码（可选）"
 
 #: src/pages/sign-in.tsx
 msgid "Password is required"
 msgstr "请输入密码"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password must be at least 6 characters"
@@ -8690,9 +8711,7 @@ msgstr "属性值"
 msgid "Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
 msgstr "通过 DNS 记录证明某个域名归你的组织所有。如果支持 Google 登录，使用已验证域名的 Google Workspace 账号登录也视为 SSO。"
 
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-#: src/pages/routegen/dashboards/add-to-dashboard.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 msgid "Public"
 msgstr "公开"
 
@@ -8981,6 +9000,10 @@ msgstr "发布"
 msgid "Reload"
 msgstr "重新加载"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Remove"
+msgstr "移除"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"
@@ -9022,6 +9045,7 @@ msgstr "移除此天数区间"
 msgid "Remove threshold rule"
 msgstr "移除阈值规则"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
@@ -9332,6 +9356,7 @@ msgstr "桑基图"
 msgid "Saturdays"
 msgstr "周六"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -9922,8 +9947,7 @@ msgstr "在图表中显示"
 msgid "Show pageviews"
 msgstr "显示浏览量"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Show password"
 msgstr "显示密码"
 
@@ -10149,6 +10173,7 @@ msgid "Something went wrong."
 msgstr "出了点问题。"
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Something went wrong. Please try again."
 msgstr "出了点问题。请重试。"
@@ -10772,6 +10797,10 @@ msgstr "前一周未计入比较：有备注将其标为异常。"
 msgid "The nearest week is left out: it was far off the others."
 msgstr "前一周未计入比较：与其他各周相差太大。"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "The old one stops working at once."
+msgstr "旧密码会立即失效。"
+
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "此项目所属的组织"
@@ -11197,7 +11226,12 @@ msgstr "此备注已被删除。"
 msgid "This organization has no billing account yet."
 msgstr "此组织还没有账单账号。"
 
+#: src/pages/shared-password.tsx
+msgid "This page needs a password"
+msgstr "此页面需要密码"
+
 #: src/lib/error-reasons.ts
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 msgid "This password is too long. Use a shorter one."
 msgstr "此密码过长。请使用更短的密码。"
 
@@ -11305,6 +11339,10 @@ msgstr "此回放无法播放。"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
+msgid "This server can't put a password on a link yet"
+msgstr "此服务器尚不支持为链接设置密码"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11562,6 +11600,10 @@ msgstr "事件过多，无法在此比较。请选择更短的时段。"
 #: src/pages/routegen/insights/explain/use-explain.ts
 msgid "Too many events to compare here. Remove the filters to compare every event."
 msgstr "事件过多，无法在此比较。请移除筛选条件以比较所有事件。"
+
+#: src/lib/error-reasons.ts
+msgid "Too many wrong passwords. Try again later."
+msgstr "密码错误次数过多。请稍后重试。"
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
@@ -12650,6 +12692,10 @@ msgstr "谁在使用产品、用它做什么，以及是否会回来。"
 msgid "Who's showing up and how engaged they are."
 msgstr "谁在使用，参与度如何。"
 
+#: src/pages/shared-password.tsx
+msgid "Whoever sent you the link knows it."
+msgstr "给你发送链接的人知道密码。"
+
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Why did this move?"
@@ -12744,6 +12790,11 @@ msgstr "所在图表：<0>{writtenOn}</0>"
 #: src/pages/select-org.tsx
 msgid "Wrong account?"
 msgstr "账号不对？"
+
+#: src/lib/error-reasons.ts
+#: src/pages/shared-password.tsx
+msgid "Wrong password. Try again."
+msgstr "密码错误。请重试。"
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts
