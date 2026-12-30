@@ -17,6 +17,7 @@ paths:
 - **A percentile, an average without extremes, a most common value, different values, a standard deviation and an average of sessions have a number of their own over the whole range** (`rangeTotal`), never one made from the buckets: a median of medians is no median. An answer to one of the first five without it comes from a server too old to know the measure, which counted the events instead, so it isn't drawn (`lacksTotals`).
 - A funnel ignores it and counts totals, and so does a retention that says who came back. Summary stats follow it rather than always showing totals.
 - **In two charts the form's type isn't the query's.** Sessions is `SESSION_STATS` in the form and the address, and a trend with `session` in the query that a tile and a note keep, since a dashboard takes no `SESSION_STATS`. Weekday and hour is a view of Trends in every menu, and a type of its own in a query, an address and a tile (`askedType`). A tile's view and type change in one write, or an undo would stop between the two.
+- **A sunburst is a trend that asks for `nest_breakdowns`.** Its answer has totals and no series. The view decides, and the flag goes with it in the same write (`specForView`), as the server does on every save. What is drawn goes by the flag (`drawnViewMode`), so a sunburst that can't be nested is a line. An address says it with `nb`.
 - **What a funnel counted once per is read from its answer** (`same_properties`) by the chart and the CSV, never from the question. An older server drops the field and counts people, and the chart then says that the server doesn't support it (`ignoresProperty`).
 
 ## Filters
@@ -114,3 +115,11 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **A list of people can be shorter than the chart's number.** A trend counts IDs, so somebody who looks around and then signs in is two there, and one in the list.
 - **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
 - **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.
+
+## Links from an assistant
+
+`/insights/open#q=...` opens the chart behind an assistant's numbers (`pages/routegen/insights/open`). pug's server packs the question, and knows nothing of Insights' address.
+
+- **The page opens Insights only where it would ask the very same question** (`openLink`). So whatever Insights can't show, or a newer server has added, is refused instead of drawn as something close. A step that Insights takes by itself before it asks belongs in `askedAt` too, such as a line where the hours of a week don't go with a split.
+- **`link-cases.json` is in pug as well**, whose tests make the same links from it (`internal/app/server/rpc/shared/insights/testdata`). Change both.
+- **`bl` and `xf` in the address come only from a link**: how many values a split shows, and a start that isn't moved to the beginning of its bar. They end once somebody changes the splits, or the dates or bars. Until then Compare starts the earlier window inside a bar as well (`buildComparisonQuery`), or a cut bar would stand beside a whole one.
