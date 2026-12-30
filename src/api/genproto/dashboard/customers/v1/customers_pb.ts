@@ -48,6 +48,10 @@ export type GetMeResponse = Message<"dashboard.customers.v1.GetMeResponse"> & {
   emailVerified: boolean;
 
   /**
+   * analytics_opted_out is true for an account that objected to events about its
+   * use of pug, so the dashboard must send none. Only whoever runs the server can
+   * change it, with `pug customers opt-out` and `opt-in`.
+   *
    * @generated from field: bool analytics_opted_out = 4;
    */
   analyticsOptedOut: boolean;
@@ -103,7 +107,8 @@ export const SetPasswordResponseSchema: GenMessage<SetPasswordResponse> = /*@__P
  */
 export const CustomersService: GenService<{
   /**
-   * GetMe returns the calling customer's id, email, and verification status.
+   * GetMe returns the calling customer's id and email, whether the email is
+   * verified, and whether events about the customer are switched off.
    *
    * @generated from rpc dashboard.customers.v1.CustomersService.GetMe
    */
