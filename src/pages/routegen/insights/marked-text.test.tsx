@@ -197,6 +197,14 @@ it.each([
   expect(unmarked()).toEqual(others)
 })
 
+it('marks the text of the list of what a funnel counts once per', async () => {
+  await open(`it=${InsightType.FUNNEL}`, param('ef', rows()))
+  await answered()
+  await press('^Count once per')
+  expect(screen.getByText(new RegExp(wide('see one')))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS)
+})
+
 it('marks the text of a user flow', async () => {
   const flow = {
     nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,

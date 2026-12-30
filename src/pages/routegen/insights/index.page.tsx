@@ -340,7 +340,12 @@ const Insights = () => {
     setInsightType(next)
   }
 
-  const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
+  const {
+    schema: globalSchema,
+    schemaError: globalSchemaError,
+    kindSchemas,
+    kindError,
+  } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
     selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
@@ -1149,6 +1154,8 @@ const Insights = () => {
                   options={funnelOptions}
                   onChange={setFunnelOptions}
                   showStepTiming={!showFunnelTiming}
+                  kindSchemas={kindSchemas}
+                  kindError={kindError}
                 />
               )}
               {isRetention && !addsUp && (

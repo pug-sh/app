@@ -429,7 +429,7 @@ export const readFilterQueryParams = (
   const sameProperties = rawProperty === null ? [] : readSameProperties(rawProperty)
   if (rawWindow !== null && !conversionWindow) warnings.push(t`Conversion window`)
   if (rawTiming !== null && rawTiming !== '0' && rawTiming !== '1') warnings.push(t`Step timing`)
-  if (!sameProperties) warnings.push(t`Count once per`)
+  if (!sameProperties) warnings.push(t({ message: 'Count once per', context: 'a name or "Person" follows' }))
 
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
