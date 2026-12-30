@@ -162,6 +162,16 @@ describe('the list', () => {
   })
 })
 
+// By its name, a view from a later version reads as none. Should one come as a number, the list has to stay.
+it('has a chart in a view that this version of the app doesn’t know', async () => {
+  links[0].viewMode = 99 as DashboardTileViewMode
+  await open()
+  expect(titles()).toEqual(['New sign-ups', 'Revenue by category'])
+})
+
+  })
+})
+
 describe('the menu of a link', () => {
   it('copies the link again', async () => {
     await open()
