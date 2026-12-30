@@ -4,13 +4,10 @@ import type { ReactNode } from 'react'
 export const SharedHeader = ({
   title,
   about,
-  isChanged = false,
   children,
 }: {
   title: string
   about?: ReactNode
-  // Whether a visitor has picked something, which the address doesn't say.
-  isChanged?: boolean
   children?: ReactNode
 }) => (
   <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -20,8 +17,6 @@ export const SharedHeader = ({
       </h1>
       {about}
     </div>
-    <div data-lost-on-reload={isChanged || undefined} className="flex flex-wrap items-center justify-end gap-2">
-      {children}
-    </div>
+    <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
   </div>
 )

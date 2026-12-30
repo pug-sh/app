@@ -125,6 +125,7 @@ const SharedDashboard = () => {
   // What the visitor picked, in the days of their browser.
   const [picked, setPicked] = useState<TimeRange | undefined>(undefined)
   const [granularity, setGranularity] = useState(Granularity.UNSPECIFIED)
+  const isChanged = !!(picked || granularity)
 
   // Keep granularity and range within the backend's per-granularity caps so an
   // over-cap pair never reaches SharedDashboardsService.Query (mirrors the authed
@@ -216,7 +217,7 @@ const SharedDashboard = () => {
 
   // The right password asks again, and the page is on its way from then on.
   if (data?.locked && dataKey === queryKey) {
-    return <SharedPassword shareId={shareId ?? ''} onGone={retry} />
+    return <SharedPassword shareId={shareId ?? ''} isChanged={isChanged} onGone={retry} />
   }
 
   // Null is the server's answer for a link that shows nothing, so only undefined is still on its way.
@@ -262,7 +263,7 @@ const SharedDashboard = () => {
   }
 
   return (
-    <Shell>
+    <Shell isChanged={isChanged}>
       <SharedHeader
         title={dashboard.displayName}
         about={
@@ -272,7 +273,6 @@ const SharedDashboard = () => {
             </p>
           ) : null
         }
-        isChanged={!!(picked || granularity)}
       >
         {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
         <DateRangePicker value={picked} onChange={handleTimeRangeChange} allowUnset unsetLabel={t`Default range`} />

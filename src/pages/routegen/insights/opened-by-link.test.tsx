@@ -63,14 +63,17 @@ const searchOf = (hash: string) => {
   return search
 }
 
-const open = async (search: string) => {
+const load = async () => {
   rpc.query.mockClear()
-  window.history.replaceState(null, '', `/insights?${search}`)
   await act(async () => {
     render(<Insights />, { wrapper: PerEntry })
   })
   await waitFor(() => expect(rpc.query).toHaveBeenCalled())
   return rpc.query.mock.lastCall?.[0] as QueryRequest
+}
+const open = (search: string) => {
+  window.history.replaceState(null, '', `/insights?${search}`)
+  return load()
 }
 const openExample = (name: string) => open(searchOf(`#q=${caseOf(name).q}`))
 const pick = async (chip: string, option: string) => {
@@ -124,9 +127,10 @@ describe('Insights, opened by a link', () => {
       expect(sent.granularity).toBe(asked.granularity)
     }
 
-    const left = window.location.search.slice(1)
+    // Hours later, at the address and with the state that the browser has kept.
     cleanup()
-    expect(await open(left)).toEqual(sent)
+    vi.setSystemTime(new Date('2026-12-30T06:00:00Z'))
+    expect(await load()).toEqual(sent)
   })
 
   it('has the formula of the link, and draws it alone', async () => {

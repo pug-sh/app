@@ -27,6 +27,7 @@ import {
   type InsightQuerySpecSchema,
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
@@ -249,6 +250,17 @@ describe('where others can change the dates', () => {
     await choose('time', 'Default range')
     expect(asked().at(-1)).toEqual(NOTHING)
     expect(await screen.findByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+  })
+
+  it('keeps the tab from reloading by itself while it is on dates or bars that somebody picked', async () => {
+    await opened()
+    expect(holdsReloadBack()).toBe(false)
+    await choose('time', 'Last 7 days')
+    expect(holdsReloadBack()).toBe(true)
+    await choose('time', 'Default range')
+    expect(holdsReloadBack()).toBe(false)
+    await choose('granularity', 'Week')
+    expect(holdsReloadBack()).toBe(true)
   })
 
   it('calls dates that stay by the project’s days on the picker, too', async () => {

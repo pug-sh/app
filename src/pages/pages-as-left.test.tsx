@@ -329,6 +329,7 @@ describe('an entry of the sidebar opens a page as it was left', () => {
 describe('what a page has picked keeps the tab from reloading', () => {
   const insights = `/p/p1/insights?${PAGE_VIEWS}`
   const funnel = `/p/p1/insights?${FUNNEL}`
+  const split = `${insights}&${param('bd', ['$country', '$city'])}`
   const person = '/p/p1/profiles/someone/events'
   const pickBoxPlotAndGoBack = async () => {
     await pickBoxPlot()
@@ -341,6 +342,7 @@ describe('what a page has picked keeps the tab from reloading', () => {
     ['the timeline of notes', insights, () => pick('notes', 'Timeline')],
     ['how long the steps of a funnel take', funnel, () => pick('view', 'Time to convert')],
     ["the box plot of a funnel's times, also once the conversion shows again", funnel, pickBoxPlotAndGoBack],
+    ['a sunburst that a funnel is shown in place of', `${split}&nb=1`, () => pick('insight', 'Funnel')],
     ['the user of Events', '/p/p1/events', () => pickUser('u-1')],
     ['the dates of Events', '/p/p1/events', () => pick('time', 'Last 7 days')],
     ['all time on Events', '/p/p1/events', () => pick('time', 'All time')],
@@ -355,6 +357,7 @@ describe('what a page has picked keeps the tab from reloading', () => {
   it.each([
     ['the dates of a chart', insights, () => pick('time', 'Last 14 days')],
     ['a chart by weekday and hour', insights, () => pick('view', 'Weekday and hour')],
+    ['a sunburst', split, () => pick('view', 'Sunburst')],
     [
       'the dates of a link',
       `/p/p1/events?tf=${Date.UTC(2026, 10, 3)}&tt=${Date.UTC(2026, 10, 5)}`,

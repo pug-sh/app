@@ -417,12 +417,13 @@ const Insights = () => {
   ])
   const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
   useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot }))
-  // The address has the view by weekday and hour, as a kind of chart.
+  // The address has the last two only while they are drawn.
+  const isViewInAddress = pickedView === 'line' || isWeekdayHour || isSunburst
   const hasOwnLook =
     timelineOpen ||
     funnelView !== 'conversion' ||
     timingPlot !== 'violin' ||
-    (pickedView !== 'line' && pickedView !== 'weekday-hour') ||
+    !isViewInAddress ||
     !equals(VisualizationOptionsSchema, visualization, create(VisualizationOptionsSchema))
 
   const hasIncompleteNumericAggregation = useMemo(
