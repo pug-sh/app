@@ -28,6 +28,11 @@ describe('event groups', () => {
     expect(groupOf('ad_spend')).toBe('sharing')
     expect(groupOf('add_to_cart')).toBe('commerce')
   })
+
+  it('files what an assistant does on an MCP server with the integrations', () => {
+    const events = Object.keys(EVENT_COLORS).filter(event => event.startsWith('mcp_'))
+    expect(events.map(groupOf)).toEqual(Array(5).fill('integrations'))
+  })
 })
 
 describe('compileDataPalette', () => {

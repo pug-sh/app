@@ -4,9 +4,10 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
+import { formatDuration } from '@/lib/duration'
 import { resolveKind } from '@/lib/event-aliases'
 import { formatMoney } from '@/lib/format'
-import { formatCount, formatSpan } from '@/lib/intl'
+import { formatCount, formatDecimal, formatSpan } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
@@ -30,6 +31,10 @@ type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edit
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
 type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
 export type AccountAction = 'signup' | 'signin' | 'signout' | 'verified' | 'reset-requested' | 'reset-done'
+
+// How an assistant's call of a tool ended. Where the tool asked the person first, they can have said no (`declined`) or
+// closed the question (`canceled`).
+export type McpOutcome = 'done' | 'failed' | 'declined' | 'canceled'
 
 export type CardHero =
   // `device` is what a page view's own page is drawn on. The page the other card leads with, which only says where an
@@ -181,6 +186,12 @@ export type CardHero =
   | { type: 'feature'; name: string; id?: string }
   | { type: 'ad-spend'; cost: string; campaign?: string; shown?: number; clicks?: number }
   | { type: 'ad'; device: DeviceKind; earned?: string; format?: string; placement?: string }
+  // `client` is the assistant, by the name it gives itself.
+  | { type: 'mcp-tool'; name: string; outcome: McpOutcome; took?: string; error?: string; client?: string }
+  | { type: 'mcp-tools'; count: number; client?: string }
+  | { type: 'mcp-resource'; name: string; failed: boolean; took?: string; error?: string; client?: string }
+  | { type: 'mcp-prompt'; name: string; client?: string }
+  | { type: 'mcp-question'; tool?: string; client?: string }
   // A well-known kind whose own drawing the event didn't send enough for: the kind in words, beside its family's icon.
   | { type: 'family'; family: EventFamily; name: string }
 
@@ -1188,6 +1199,84 @@ const adHero = (r: Reader, autoProperties: JsonObject | undefined) => {
   return { type: 'ad' as const, device: deviceKindOf(autoProperties), earned, format, placement }
 }
 
+// --- AI assistants ----------------------------------------------------------
+
+// The assistant by the name and version it gives itself. A version alone names nobody, so it stays a row.
+const assistantOf = (r: Reader) => {
+  const name = r.take('client_name')
+  const version = name && r.take('client_version')
+  return version ? `${name} ${version}` : name
+}
+
+// How long a call took. Most take less than a second, so this is finer than the clock of a video or a chat call.
+const tookOf = (r: Reader) => {
+  const sent = secondsOf(r.fields.get('duration'))
+  if (sent === undefined) return undefined
+  r.take('duration')
+  if (sent < 0.001) return t`< 1ms`
+  const ms = Math.round(sent * 1000)
+  if (ms < 1000) return t`${ms}ms`
+  // Rounded first, so 59.96 seconds is a minute and not 60s.
+  if (Math.round(sent * 10) >= 600) return formatDuration(Math.round(sent) * 1000)
+  const seconds = formatDecimal(sent, 1)
+  return t`${seconds}s`
+}
+
+// Whether a call failed. A sender that only names the kind of error means that it did.
+const failedOf = (r: Reader) => {
+  const sent = r.fields.get('is_error')
+  if (sent !== 'true' && sent !== 'false') return Boolean(r.fields.get('error_type'))
+  r.take('is_error')
+  return sent === 'true'
+}
+
+// What came of a call. The kind of error is only worth its line beside a failure.
+const resultOf = (r: Reader) => {
+  const failed = failedOf(r)
+  return { failed, took: tookOf(r), error: failed ? r.take('error_type') : undefined, client: assistantOf(r) }
+}
+
+const REFUSALS = new Map<string, McpOutcome>([
+  ['decline', 'declined'],
+  ['cancel', 'canceled'],
+])
+
+const mcpToolHero = (r: Reader) => {
+  const name = r.take('tool_name')
+  if (!name) return undefined
+  const type = 'mcp-tool' as const
+  const refusal = REFUSALS.get(r.fields.get('user_action') ?? '')
+  if (refusal) {
+    r.take('user_action')
+    return { type, name, outcome: refusal, client: assistantOf(r) }
+  }
+  const { failed, ...result } = resultOf(r)
+  const outcome: McpOutcome = failed ? 'failed' : 'done'
+  return { type, name, outcome, ...result }
+}
+
+const mcpResourceHero = (r: Reader) => {
+  const name = r.take('resource_name')
+  return name ? { type: 'mcp-resource' as const, name, ...resultOf(r) } : undefined
+}
+
+const mcpToolsHero = (r: Reader) => {
+  const count = r.takeCount('tool_count')
+  return count === undefined ? undefined : { type: 'mcp-tools' as const, count, client: assistantOf(r) }
+}
+
+const mcpPromptHero = (r: Reader) => {
+  const name = r.take('prompt_name')
+  return name ? { type: 'mcp-prompt' as const, name, client: assistantOf(r) } : undefined
+}
+
+// A prompt or a resource can ask as well, and then there is no tool to name.
+const mcpQuestionHero = (r: Reader) => ({
+  type: 'mcp-question' as const,
+  tool: r.take('tool_name'),
+  client: assistantOf(r),
+})
+
 // --- Properties card --------------------------------------------------------
 
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
@@ -1342,6 +1431,16 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return adSpendHero(r)
     case 'ad_impression':
       return adHero(r, autoProperties)
+    case 'mcp_tool_called':
+      return mcpToolHero(r)
+    case 'mcp_tools_listed':
+      return mcpToolsHero(r)
+    case 'mcp_resource_read':
+      return mcpResourceHero(r)
+    case 'mcp_prompt_used':
+      return mcpPromptHero(r)
+    case 'mcp_user_input_requested':
+      return mcpQuestionHero(r)
   }
 
   const account = ACCOUNT_ACTIONS.get(kind)
@@ -1363,7 +1462,7 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
 }
 
 // Initialisms in kind names, which read in capitals.
-const INITIALISMS = new Set(['api', 'mfa', 'nps'])
+const INITIALISMS = new Set(['api', 'mcp', 'mfa', 'nps'])
 
 // The picture a well-known event's card falls back on when its own drawing can't use what it sent, named for the kind
 // Pug reads it as: `addToCart` reads "Add to cart", and `api_key_created` "API key created".

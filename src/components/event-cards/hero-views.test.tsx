@@ -158,6 +158,74 @@ describe('Hero: ads', () => {
   })
 })
 
+describe('Hero: AI assistants', () => {
+  const call = { type: 'mcp-tool', name: 'search_orders' } as const
+
+  it.each([
+    ['done', 'lucide-check', 'Answered'],
+    ['failed', 'lucide-x', 'Failed'],
+    ['declined', 'lucide-hand', 'The person said no'],
+    ['canceled', 'lucide-x', 'The person closed the question'],
+  ] as const)('marks a call that ended %s, and says so', (outcome, mark, words) => {
+    const drawn = draw({ ...call, outcome })
+    expect(drawn.querySelector(`.${mark}`)).not.toBeNull()
+    expect(drawn.textContent).toBe(`search_orders${words}`)
+  })
+
+  it('says how long a call took, what kind of error it ended in, and which assistant made it', () => {
+    const client = 'Acme Assistant 2.1'
+    expect(draw({ ...call, outcome: 'done', took: '840ms', client }).textContent).toBe(
+      'search_ordersAnswered in 840msAcme Assistant 2.1',
+    )
+    expect(draw({ ...call, outcome: 'failed', took: '30.2s', error: 'timeout', client }).textContent).toBe(
+      'search_ordersFailed after 30.2stimeoutAcme Assistant 2.1',
+    )
+  })
+
+  it('breaks the line to a tool that the person kept the assistant from', () => {
+    const broken = (['done', 'failed', 'declined', 'canceled'] as const).map(
+      outcome => !!draw({ ...call, outcome }).querySelector('line[stroke-dasharray]'),
+    )
+    expect(broken).toEqual([false, false, true, true])
+  })
+
+  it('breaks a name after its underscores, and a kind of error after its dots', () => {
+    const name = 'list_open_orders'
+    const drawings: CardHero[] = [
+      { type: 'mcp-tool', name, outcome: 'done' },
+      { type: 'mcp-tool', name, outcome: 'failed', error: 'com.example.NotFound' },
+      { type: 'mcp-resource', name, failed: false },
+      { type: 'mcp-prompt', name },
+      { type: 'mcp-question', tool: name },
+    ]
+    expect(drawings.map(hero => draw(hero).querySelectorAll('wbr').length)).toEqual([2, 4, 2, 2, 2])
+  })
+
+  it('lists as many tools as the assistant got, up to four', () => {
+    const rows = [0, 1, 3, 12].map(count => draw({ type: 'mcp-tools', count }).querySelectorAll('g').length)
+    expect(rows).toEqual([0, 1, 3, 4])
+    expect(draw({ type: 'mcp-tools', count: 1 }).textContent).toBe('1 toolShown to the assistant')
+    expect(draw({ type: 'mcp-tools', count: 12 }).textContent).toBe('12 toolsShown to the assistant')
+  })
+
+  it('marks a resource that could not be read', () => {
+    const page = { type: 'mcp-resource', name: 'Refund policy' } as const
+    const failed = draw({ ...page, failed: true, took: '2s', error: 'not_found' })
+    expect(failed.querySelector('.lucide-x')).not.toBeNull()
+    expect(failed.textContent).toBe('Refund policyFailed after 2snot_found')
+    const read = draw({ ...page, failed: false, took: '120ms' })
+    expect(read.querySelector('.lucide-x')).toBeNull()
+    expect(read.textContent).toBe('Refund policyRead in 120ms')
+  })
+
+  it('leads a question with its tool, or with the question itself', () => {
+    expect(draw({ type: 'mcp-question', tool: 'cancel_order' }).textContent).toBe('cancel_orderAsked the person first')
+    expect(draw({ type: 'mcp-question', client: 'Acme Assistant' }).textContent).toBe(
+      'Asked the person firstAcme Assistant',
+    )
+  })
+})
+
 describe('Hero: a kind by its family', () => {
   it("draws a well-known kind its fields can't draw as its family's icon, beside its name", () => {
     const drawn = draw({ type: 'family', family: 'commerce', name: 'Add to cart' })
