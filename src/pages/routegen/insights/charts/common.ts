@@ -10,6 +10,7 @@ import type { LineProps } from '@/components/charts/line'
 import {
   niceYDomain,
   resolveComposedBarValueDomain,
+  resolveFloatingYDomain,
   resolveTimeSeriesYDomain,
   type YDomain,
 } from '@/components/charts/y-domain-utils'
@@ -57,6 +58,14 @@ export const Y_TICK_COUNT = 6
 // A bucket's shares can add up to a hair over 1, which would round the axis up to 120%.
 export const shareDomain = ([low]: YDomain): YDomain => [low < 0 ? -1 : 0, 1]
 
+// What the axis of a candle chart is labelled at: it starts near the lowest value, not at 0, and its shell rounds it at
+// d3's own ten ticks.
+export const candleTicks = (candles: Record<string, unknown>[]) =>
+  scaleLinear()
+    .domain(resolveFloatingYDomain(candles, ['low', 'high']))
+    .nice()
+    .ticks(Y_TICK_COUNT)
+
 // A fixed y label column indents a short axis ("8") and clips a long one ("100,000"), so this reruns the shell's
 // target domain and the axis's ticks to fit the widest label.
 export const useChartMargin = (
@@ -68,6 +77,7 @@ export const useChartMargin = (
     band = false,
     goals = false,
     bars = false,
+    candles = false,
     stacked = false,
     shares = false,
     row = 0,
@@ -78,19 +88,22 @@ export const useChartMargin = (
 ) => {
   const { text: font } = useAtomValue(themeFontsAtom)
   const left = useMemo(() => {
-    const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
-    if (compare) keys.push(COMPARE_KEY)
-    if (band) keys.push(BAND_LOW_KEY, BAND_HIGH_KEY)
-    const goalKeys = goals ? [GOAL_LOW_KEY, GOAL_HIGH_KEY] : []
-    const auto = bars
-      ? resolveComposedBarValueDomain(rows, keys, goalKeys, stacked)
-      : resolveTimeSeriesYDomain(rows, [...keys, ...goalKeys], undefined)
-    const ticks = scaleLinear()
-      .domain(niceYDomain(shares ? shareDomain(auto) : auto))
-      .ticks(Y_TICK_COUNT)
+    const seriesTicks = () => {
+      const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
+      if (compare) keys.push(COMPARE_KEY)
+      if (band) keys.push(BAND_LOW_KEY, BAND_HIGH_KEY)
+      const goalKeys = goals ? [GOAL_LOW_KEY, GOAL_HIGH_KEY] : []
+      const auto = bars
+        ? resolveComposedBarValueDomain(rows, keys, goalKeys, stacked)
+        : resolveTimeSeriesYDomain(rows, [...keys, ...goalKeys], undefined)
+      return scaleLinear()
+        .domain(niceYDomain(shares ? shareDomain(auto) : auto))
+        .ticks(Y_TICK_COUNT)
+    }
+    const ticks = candles ? candleTicks(rows) : seriesTicks()
     const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick), font)))
     return Math.ceil(widest * rootScale()) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares, font])
+  }, [rows, seriesCount, formatTick, compare, band, goals, bars, candles, stacked, shares, font])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)

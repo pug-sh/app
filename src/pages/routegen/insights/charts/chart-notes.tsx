@@ -28,6 +28,8 @@ interface ChartNotes extends PlacedNotes {
   during: (bucket: Date) => Annotation[]
   // The ids of those written on a chart of other events.
   muted: ReadonlySet<string>
+  // Whether each bucket is drawn as a whole, as a bar or a candle, and not as a point on a line.
+  wholeBuckets: boolean
   // What they take of the chart's height, in px: the row of markers over the plot, the rail under it and the pill over
   // both. While notes are on the row and the rail have theirs whether or not there are any yet, so nothing moves when
   // they come but for ranges that overlap or cover the window.
@@ -46,6 +48,7 @@ const NO_NOTES: ChartNotes = {
   byBucket: new Map(),
   during: () => [],
   muted: new Set(),
+  wholeBuckets: false,
   room: { row: 0, rail: 0, pill: 0 },
 }
 
@@ -85,6 +88,7 @@ export const useChartNotes = (
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
       muted,
+      wholeBuckets,
       room: {
         row: on ? MARKER_ROW : 0,
         rail: on ? railHeight(places.lanes) : 0,
@@ -209,33 +213,32 @@ export const useHoveredRange = () => {
 
 // Where in the plot of the chart this is called in what covers some of it starts or ends, in px.
 const useEdgeX = () => {
-  const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
-  const { starts } = usePlacedNotes()
+  const { xScale, innerWidth } = useChartStable()
+  const { starts, wholeBuckets } = usePlacedNotes()
   return useCallback(
     (edge: Date) => {
-      if (!composedBarDataKeys) return Math.min(Math.max(xScale(edge), 0), innerWidth)
+      if (!wholeBuckets) return Math.min(Math.max(xScale(edge), 0), innerWidth)
       // A bar stands centred on its bucket's start, so one bucket gives way to the next halfway between their bars.
       const i = lastStartAtOrBefore(starts, edge.getTime())
       if (starts[i] < edge) return innerWidth
       return i === 0 ? 0 : (xScale(starts[i - 1]) + xScale(starts[i])) / 2
     },
-    [xScale, innerWidth, composedBarDataKeys, starts],
+    [xScale, innerWidth, wholeBuckets, starts],
   )
 }
 
 // Where in the plot of the chart this is called in the buckets picked or dragged across are, in px, and whether they are
 // only one. A line has a point for that one, and a bar chart its bar.
 export const usePlaceOf = () => {
-  const { composedBarDataKeys } = useChartStable()
-  const { buckets } = usePlacedNotes()
+  const { buckets, wholeBuckets } = usePlacedNotes()
   const x = useEdgeX()
   return useCallback(
     (range: Bucket) => {
       const isOne = buckets.some(each => isSameSpan(each, range))
       const left = x(range.start)
-      return { isOne, left, right: isOne && !composedBarDataKeys ? left : x(range.end) }
+      return { isOne, left, right: isOne && !wholeBuckets ? left : x(range.end) }
     },
-    [composedBarDataKeys, buckets, x],
+    [wholeBuckets, buckets, x],
   )
 }
 

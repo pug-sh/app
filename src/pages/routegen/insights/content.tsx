@@ -465,12 +465,25 @@ export const InsightsContent = memo(function InsightsContent({
   const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
 
   const renderChart = () => {
-    if (viewMode === 'candlestick') {
-      if (seriesNames.length !== 1) return renderReason(t`Show one series to draw a candlestick chart`)
-      if (!candlesticks?.data.length) return renderReason(t`No complete intervals with data in this period`)
-      return <CandlestickChart {...candlesticks} timeZone={timeZone} valueFormat={valueFormat} />
-    }
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
+    if (viewMode === 'candlestick') {
+      const isOne = seriesNames.length === 1
+      if (isOne && candlesticks?.data.length) {
+        return (
+          <CandlestickChart
+            {...candlesticks}
+            seriesNames={seriesNames}
+            seriesColors={seriesColors}
+            seriesParts={seriesParts}
+            timeZone={timeZone}
+            valueFormat={valueFormat}
+          />
+        )
+      }
+      if (stale) return renderPending()
+      if (!isOne) return renderReason(t`Show one series to draw a candlestick chart`)
+      return renderReason(t`No complete intervals with data in this period`)
+    }
     if (viewMode === 'line')
       return (
         <LineChart

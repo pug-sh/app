@@ -59,12 +59,12 @@ const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground
 
 function DraggedRange({ annotations, names, colors, parts }: { annotations: ChartAnnotations } & DrawnSeries) {
   const { chartQuery, figure, granularity, range, timeZone, canWrite, zoom } = annotations
-  const { containerRef, margin, width, innerHeight, xScale, composedBarDataKeys } = useChartStable()
+  const { containerRef, margin, width, innerHeight, xScale } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { selection } = useChartHover()
   const labels = useDateLabels()
   const placeOf = usePlaceOf()
-  const { chips, bucketAt } = usePlacedNotes()
+  const { chips, bucketAt, wholeBuckets } = usePlacedNotes()
   const bucketUnder = useBucketAt()
   const seriesUnder = useSeriesUnder(names.length)
   const keys = names.map((name, i) => JSON.stringify([name, parts?.[i]]))
@@ -220,11 +220,11 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
   const openNote = useCallback(
     (id: string) => {
       const at = chips.find(({ note }) => note.id === id)?.at
-      const from = (at && noteButtonAt(xScale(composedBarDataKeys ? bucketAt(at) : at))) ?? container
+      const from = (at && noteButtonAt(xScale(wholeBuckets ? bucketAt(at) : at))) ?? container
       close()
       if (from) annotations.open([id], from)
     },
-    [annotations, bucketAt, chips, close, composedBarDataKeys, container, noteButtonAt, xScale],
+    [annotations, bucketAt, chips, close, container, noteButtonAt, wholeBuckets, xScale],
   )
   const saveNote = useCallback(
     (note: NoteDraft) => {

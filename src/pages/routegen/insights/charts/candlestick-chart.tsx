@@ -1,19 +1,23 @@
 import { msg, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Candlestick } from '@/components/charts/candlestick'
 import { CandlestickChart as VendoredCandlestickChart } from '@/components/charts/candlestick-chart'
+import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { nextZoneBucket } from '@/lib/timezone'
 import { CANDLE_SOURCE_GRANULARITY, type Candle, type CandleGranularity } from '../candlesticks'
+import { fillBucketGrid } from '../helpers'
 import { formatAxisValue, formatValue, type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { useChartMargin } from './common'
+import { candleTicks, useChartMargin } from './common'
 import { ChartTooltip, type DateLabelFormatters, DateLabelProvider, XAxis } from './date-labels'
+import { DragRangeBar } from './drag-range-bar'
 import { formatAxisDate, formatTooltipDate, formatTooltipTitle, formatWithinBucket, spansMultipleDays } from './helpers'
 import { Grid, YAxis } from './y-axis'
 
@@ -26,16 +30,22 @@ const CANDLE_CAPTIONS = {
 
 export function CandlestickChart({
   data,
+  seriesNames,
+  seriesColors,
+  seriesParts,
   granularity,
   timeZone,
   valueFormat,
 }: {
   data: Candle[]
+  // Of the one series the candles are of.
+  seriesNames: string[]
+  seriesColors: SeriesColor[]
+  seriesParts?: readonly ChartPart[]
   granularity: CandleGranularity
   timeZone: string
   valueFormat?: ValueFormat
 }) {
-  const rows = useMemo(() => data.map(candle => ({ ...candle, series0: candle.low, series1: candle.high })), [data])
   const dates = useMemo<DateLabelFormatters>(() => {
     const withDay =
       granularity === Granularity.HOUR &&
@@ -52,9 +62,19 @@ export function CandlestickChart({
       bucketEnd: start => nextZoneBucket(start, granularity, timeZone),
     }
   }, [data, granularity, timeZone])
-  const formatTick = useCallback((value: number) => formatAxisValue(value, valueFormat), [valueFormat])
-  const notes = useChartNotes(rows, dates)
-  const margin = useChartMargin(rows, 2, formatTick, notes.room)
+  // Far from 0 the short form can read alike all the way up: 34.2K for both 34,215 and 34,216.
+  const formatTick = useMemo(() => {
+    const ticks = candleTicks(data)
+    const isShort = new Set(ticks.map(tick => formatAxisValue(tick, valueFormat))).size === ticks.length
+    return (value: number) => (isShort ? formatAxisValue(value, valueFormat) : formatValue(value, valueFormat, 'full'))
+  }, [data, valueFormat])
+  // A bucket with no value has no candle, and keeps its place between those that have one.
+  const buckets = useMemo(() => {
+    const starts = data.map(({ date }) => date.getTime())
+    return fillBucketGrid(starts, granularity, timeZone, Number.NEGATIVE_INFINITY).map(ms => ({ date: new Date(ms) }))
+  }, [data, granularity, timeZone])
+  const notes = useChartNotes(buckets, dates, true)
+  const margin = useChartMargin(data, 0, formatTick, { candles: true, ...notes.room })
   const xDomain = useMemo<[Date, Date] | undefined>(() => {
     const first = data[0]?.date
     const last = data.at(-1)?.date
@@ -83,10 +103,10 @@ export function CandlestickChart({
         <VendoredCandlestickChart
           aspectRatio="auto"
           className="h-70 w-full"
-          data={rows}
+          data={data}
           margin={margin}
           xDomain={xDomain}
-          xDomainSlotCount={Math.max(22, data.length)}
+          xDomainSlotCount={Math.max(22, buckets.length)}
           candleGap={0.45}
           animationDuration={350}
         >
@@ -96,6 +116,7 @@ export function CandlestickChart({
           <AnnotationBands />
           <Candlestick positiveFill="var(--positive)" negativeFill="var(--negative)" showHoverFade={false} />
           <AnnotationLayer />
+          <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} showDots={false} />
         </VendoredCandlestickChart>
         <p className="text-xs text-faint">

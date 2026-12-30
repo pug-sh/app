@@ -14,6 +14,7 @@ import { sessionFormat } from '../sessions'
 import type { ValueFormat } from '../value-format'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { CandlestickChart } from './candlestick-chart'
 import { CHART_MARGIN, Y_LABEL_GAP } from './common'
 import { ChartTooltip } from './date-labels'
 import { axisLabelWidth, yAxisLabelWidth } from './helpers'
@@ -388,6 +389,27 @@ describe('chart edges', () => {
     expect(pill?.style.getPropertyValue('--pill-x')).toBe(`${margin.left + innerWidth}`)
     expect(pill?.style.translate).toContain(`clamp(calc(var(--pill-x) * -1px), -50%, calc(${WIDTH}px`)
   })
+})
+
+// Its axis starts near the lowest value, so its labels are none of those that an axis from 0 would have.
+it.each([
+  ['a half between two counts', 369, 369],
+  ['counts that shorten alike', 34_215, 34_216],
+  ['a drop below zero', -1234, 5],
+])('candles: fits the y labels to %s, and has no two alike', (_name, low, high) => {
+  const date = HOURLY[0].date
+  const { container } = render(
+    <CandlestickChart
+      data={[{ date, firstAt: date, lastAt: date, open: low, high, low, close: high }]}
+      seriesNames={['page_view']}
+      seriesColors={COLORS}
+      granularity={Granularity.HOUR}
+      timeZone="UTC"
+    />,
+  )
+  fitsYLabels(container)
+  const { labels } = yLabelColumn(container)
+  expect(new Set(labels).size).toBe(labels.length)
 })
 
 it('a percent stack with a loss runs from -100% to 100%', () => {

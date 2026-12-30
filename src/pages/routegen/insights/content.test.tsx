@@ -610,6 +610,35 @@ describe('InsightsContent completed but empty', () => {
     expect(container.textContent).toBe('Loading')
   })
 
+  it('draws no candles of a period without events, nor without a whole interval', () => {
+    const candles = { ...base, viewMode: 'candlestick' as const }
+    const at = new Date(0)
+    const flat = { date: at, firstAt: at, lastAt: at, open: 0, high: 0, low: 0, close: 0 }
+    const zeros = { data: [flat], granularity: Granularity.DAY as const }
+    const { container, rerender } = render(<InsightsContent {...candles} chartData={ZERO} candlesticks={zeros} />)
+    expect(container.textContent).toBe(EMPTY)
+
+    rerender(<InsightsContent {...candles} chartData={LIVE} candlesticks={{ ...zeros, data: [] }} />)
+    expect(container.textContent).toBe('No complete intervals with data in this period')
+    rerender(<InsightsContent {...candles} chartData={LIVE} candlesticks={{ ...zeros, data: [] }} stale />)
+    expect(container.textContent).toBe('Loading')
+  })
+
+  it('asks for one series to draw candles of, but not while the next answer may have just one', () => {
+    const two = {
+      ...base,
+      viewMode: 'candlestick' as const,
+      chartData: LIVE.map(({ date, values }) => ({ date, values: [...values, 1] })),
+      seriesNames: ['page_view', 'signup'],
+      seriesColors: [...COLORS, ...COLORS],
+      seriesAggregations: [AggregationType.TOTAL, AggregationType.TOTAL],
+    }
+    const { container, rerender } = render(<InsightsContent {...two} />)
+    expect(container.textContent).toBe('Show one series to draw a candlestick chart')
+    rerender(<InsightsContent {...two} stale />)
+    expect(container.textContent).toBe('Loading')
+  })
+
   it('says the map has no data in this period, and under what condition when the caller has one', () => {
     const map = { ...base, isTrends: false, isMap: true, resultCase: 'topK', chartData: [] }
     expect(shows(render(<InsightsContent {...map} />).container, 'No location data in this period')).toBe(true)

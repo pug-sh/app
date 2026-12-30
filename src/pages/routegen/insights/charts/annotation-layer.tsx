@@ -149,12 +149,12 @@ const lookOf = ({ x, notes }: RailChip, held: RangeSpan[], startOf: (range: Rang
 type OpenCard = { key: string; close: () => void }
 
 const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormatters, spans: RangeSpan[]) => {
-  const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
-  const { chips: placed, bucketAt, muted } = usePlacedNotes()
+  const { xScale, innerWidth } = useChartStable()
+  const { chips: placed, bucketAt, muted, wholeBuckets } = usePlacedNotes()
   return useMemo(() => {
     // A bar stands centred on its bucket's start, so at its own time a note from after noon would sit nearer the next
     // day's bar.
-    const x = (time: Date) => xScale(composedBarDataKeys ? bucketAt(time) : time)
+    const x = (time: Date) => xScale(wholeBuckets ? bucketAt(time) : time)
     const at = new Map(placed.map(each => [each.note, each.at]))
     const spanOf = new Map(spans.map(span => [span.note, span]))
     const chips: Chip[] = []
@@ -195,7 +195,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
       })
     }
     return chips
-  }, [keyOf, labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt, muted, spans])
+  }, [keyOf, labels, timeZone, xScale, innerWidth, wholeBuckets, placed, bucketAt, muted, spans])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
