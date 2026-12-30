@@ -17,7 +17,7 @@ import { QUERY_LIMITS } from '@/lib/query-limits'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
 import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
-import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
+import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, reletter } from '@/pages/routegen/insights/formula'
 import {
   createFormula,
   type FormulaEntry,
@@ -335,16 +335,13 @@ export const readFilterQueryParams = (
   })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
   // A row that fails to parse moves the later formulas' letters up.
-  const droppedRows = parsedEvents
-    .filter((_, index) => countsAsEvent(rawEvents[index], allEventRows))
-    .flatMap((entry, row) => (entry ? [] : [row]))
+  const writtenRows = parsedEvents.filter((_, index) => countsAsEvent(rawEvents[index], allEventRows))
+  const keptRows = writtenRows.filter(Boolean)
   const rawFormulas = parseJSONParam(params.get(FORMULAS_PARAM))
   const formulas = Array.isArray(rawFormulas)
     ? (rawFormulas.map(parseFormulaEntry).filter(Boolean) as FormulaEntry[])
         .slice(0, MAX_FORMULAS)
-        .map(formula =>
-          droppedRows.length > 0 ? { ...formula, expression: withoutRows(formula.expression, droppedRows) } : formula,
-        )
+        .map(formula => ({ ...formula, expression: reletter(formula.expression, writtenRows, keptRows) }))
     : []
   const propFilters = Array.isArray(rawPropFilters)
     ? (rawPropFilters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[])
