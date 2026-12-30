@@ -402,10 +402,10 @@ export const InsightsContent = memo(function InsightsContent({
       </p>
     ) : null
 
-  const renderPending = () => {
+  // As tall as one event's line under its legend and figures, unless those are there already.
+  const renderPending = (height = 'h-88.75') => {
     let size = 'h-full'
-    // As tall as one event's line under its legend and figures.
-    if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
+    if (!compact) size = isMap ? PAGE_MAP_FRAME : height
     return (
       <Skeleton className={cn('bg-muted-foreground/8', size)}>
         <span className="sr-only">
@@ -480,7 +480,8 @@ export const InsightsContent = memo(function InsightsContent({
           />
         )
       }
-      if (stale) return renderPending()
+      // The chart with its caption.
+      if (stale) return renderPending('h-74')
       if (!isOne) return renderReason(t`Show one series to draw a candlestick chart`)
       return renderReason(t`No complete intervals with data in this period`)
     }

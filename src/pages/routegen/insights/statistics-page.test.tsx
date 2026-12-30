@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -49,7 +49,7 @@ vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => <spa
 
 const Insights = (await import('./index.page')).default
 
-const { PERCENTILE, DISTINCT } = AggregationType
+const { AVG, PERCENTILE, DISTINCT } = AggregationType
 const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
 // From a Wednesday to a Friday, so that the three days before them are the previous period.
 const DAYS = [`gr=${Granularity.DAY}`, `tf=${jan(7).getTime()}`, `tt=${jan(10).getTime() - 1}`]
@@ -92,6 +92,21 @@ beforeEach(() => {
     }),
   )
   query.mockReset().mockResolvedValue(answer([4, 90, 5], 7))
+})
+
+// A day without purchases has no average, so it must not count as a 0 in one view only.
+it('has the same average over candles as over a line', async () => {
+  query.mockResolvedValue(answer([40], undefined, 8))
+  open({ aggregation: AVG })
+  const figures = () => screen.getByText('min').closest('.min-w-0')?.textContent
+  await screen.findByText('min')
+  const overLine = figures()
+  expect(overLine).toContain('purchase40')
+
+  fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Candlestick' }))
+  expect(await screen.findByText(/^One candle per week/)).toBeTruthy()
+  expect(figures()).toBe(overLine)
 })
 
 describe('a measure that only the server can total', () => {

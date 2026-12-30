@@ -666,7 +666,7 @@ const Insights = () => {
         draw,
         resultGranularity,
         reportingTimeZone,
-        isCandlestick ? queried?.coveredRange : queried?.fillRange,
+        queried?.fillRange,
         isCandlestick ? undefined : { rolling, runningTotal },
         queried?.coveredRange,
       ),
