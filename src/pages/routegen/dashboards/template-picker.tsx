@@ -8,7 +8,7 @@ import { nameComma } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
-import { type DashboardTemplate, dashboardTemplatesFor } from './dashboard-templates'
+import type { DashboardTemplate, dashboardTemplatesFor } from './dashboard-templates'
 import { TileSectionHeader } from './editor-shared'
 import { TEMPLATE_GROUPS, type TemplateContext, TILE_TEMPLATES, type TileTemplate } from './templates'
 
@@ -23,6 +23,8 @@ type InlineTemplatePickerProps = {
   // directly and there is nothing to collapse back to.
   onCancel?: () => void
   hint?: ReactNode
+  // At the end of the title's line.
+  action?: ReactNode
 }
 
 // The project's own events a suggestion opens with, so it reads as this project's and not a stock one.
@@ -69,42 +71,43 @@ const TemplateOption = ({
 
 // Whole dashboards for an empty one to start from, each with the tiles this project's events can fill.
 export const DashboardTemplatePicker = ({
-  context,
+  templates,
   onSelect,
+  action,
 }: {
-  context: TemplateContext
+  templates: ReturnType<typeof dashboardTemplatesFor>
   onSelect: (template: DashboardTemplate) => void
-}) => {
-  const templates = dashboardTemplatesFor(context)
-  if (templates.length === 0) return null
-  return (
-    <div className="rounded-lg border border-border/60 p-4">
-      <p className="mb-3 font-medium text-sm">
+  action?: ReactNode
+}) => (
+  <div className="rounded-lg border border-border/60 p-4">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <p className="font-medium text-sm">
         <Trans>Start from a template</Trans>
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {templates.map(({ template, tiles }) => (
-          <TemplateOption
-            key={template.id}
-            icon={template.icon}
-            displayName={i18n._(template.displayName)}
-            description={i18n._(template.description)}
-            onClick={() => onSelect(template)}
-          >
-            <span className="mt-1.5 block text-muted-foreground text-xs">
-              {tiles.map(tile => tile.displayName).join(nameComma())}
-            </span>
-          </TemplateOption>
-        ))}
-      </div>
+      {action}
     </div>
-  )
-}
+    <div className="grid gap-2 sm:grid-cols-2">
+      {templates.map(({ template, tiles }) => (
+        <TemplateOption
+          key={template.id}
+          icon={template.icon}
+          displayName={i18n._(template.displayName)}
+          description={i18n._(template.description)}
+          onClick={() => onSelect(template)}
+        >
+          <span className="mt-1.5 block text-muted-foreground text-xs">
+            {tiles.map(tile => tile.displayName).join(nameComma())}
+          </span>
+        </TemplateOption>
+      ))}
+    </div>
+  </div>
+)
 
 // Inline add-tile picker: renders the tile templates as a grid of light bordered
 // option tiles directly in the canvas flow (no popover). Grouped under the shared
 // section-divider headers to match the rest of the editor.
-export const InlineTemplatePicker = ({ ref, onSelect, onCancel, context, hint }: InlineTemplatePickerProps) => {
+export const InlineTemplatePicker = ({ ref, onSelect, onCancel, context, hint, action }: InlineTemplatePickerProps) => {
   return (
     // Scrolled to, it stops below the floating edit bar.
     <div ref={ref} className="scroll-mt-40 rounded-lg border border-border/60 p-4 md:scroll-mt-20">
@@ -113,6 +116,7 @@ export const InlineTemplatePicker = ({ ref, onSelect, onCancel, context, hint }:
           <span className="font-medium text-sm">
             <Trans>Add a tile</Trans>
           </span>
+          {action}
           {onCancel ? (
             <Button size="icon-xs" variant="ghost" onClick={onCancel} aria-label={t`Close`}>
               <X className="size-4" />

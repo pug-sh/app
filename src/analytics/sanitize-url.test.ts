@@ -32,6 +32,12 @@ describe('maskEvent', () => {
     expect(masked.autoProperties.$referrer).toBe('https://app.pug.sh/p/42/dashboards/:dashboardId')
   })
 
+  it("masks a replay's session", () => {
+    const masked = maskEvent(event({ $url: 'https://app.pug.sh/p/42/replays/01J2', $referrer: '' }))
+
+    expect(masked.autoProperties.$url).toBe('https://app.pug.sh/p/42/replays/:sessionId')
+  })
+
   it('keeps /dashboards/new under a /p/:projectId prefix', () => {
     const masked = maskEvent(event({ $url: 'https://app.pug.sh/p/42/dashboards/new', $referrer: '' }))
 

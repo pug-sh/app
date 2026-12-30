@@ -28,6 +28,7 @@ import {
   resolveDeviceIcon,
   resolveOsIcon,
 } from '@/lib/brand-icons'
+import { formatDuration } from '@/lib/duration'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
 import { i18n } from '@/lib/language'
@@ -41,7 +42,6 @@ import { JourneySkeleton, JourneyView } from './journey'
 import { loadSession, SESSION_EVENT_CAP } from './load'
 import { SavedOn, SavePdfButton } from './save-pdf'
 import { type Row, storyOf } from './story'
-import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
 
