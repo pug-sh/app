@@ -61,6 +61,12 @@ it.each([
   expect(document.body.textContent).not.toContain('%')
 })
 
+it('has all of its cells in the table', async () => {
+  await draw(Array(101).fill(10), TOTAL)
+  expect(screen.getAllByRole('row')).toHaveLength(1 + 101)
+  expect(document.body.textContent).not.toContain('Showing')
+})
+
 it('writes nothing smaller than 12px', async () => {
   const { container } = await draw(Array(32).fill(10), TOTAL)
   const names = [...container.querySelectorAll('text[font-size]')].filter(text => text.textContent.startsWith('split'))

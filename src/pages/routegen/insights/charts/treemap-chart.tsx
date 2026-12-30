@@ -40,6 +40,8 @@ export default function InsightsTreemap({
           label: t`Treemap chart`,
           summary: t`Cell size shows each value relative to the others.`,
           rowLabel: name,
+          // Upstream leaves out what is past 100, and says so in English.
+          maxRows: values.length,
           valueLabel: t`Value`,
           formatValue: print,
           // Names a cell, by a patch in vite.config.ts.
