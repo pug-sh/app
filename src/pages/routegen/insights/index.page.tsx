@@ -256,10 +256,8 @@ const Insights = () => {
   })
   // Drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
-  const viewMode =
-    (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'candlestick' && !isTrends)
-      ? 'line'
-      : pickedView
+  const fallsBack = (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'candlestick' && !isTrends)
+  const viewMode = fallsBack ? 'line' : pickedView
   const isCandlestick = viewMode === 'candlestick'
   const candlestickRangeReason = granularityDisabledReason(Granularity.DAY, timeRange)
   const candleGranularity = candleGranularityFor(pickedCandleGranularity, timeRange)
@@ -799,12 +797,9 @@ const Insights = () => {
   const drawnCsv = () => {
     if (!resultSpec || resultKey !== queryKey || !asks || loading || error) return undefined
     if (isCandlestick) {
-      return drawnCase === 'trends' && candles?.length
-        ? {
-            name: 'pug-insights-candlesticks.csv',
-            write: () => candlesticksCsv(candles, candleGranularity, reportingTimeZone),
-          }
-        : undefined
+      if (drawnCase !== 'trends' || !candles?.length) return undefined
+      const write = () => candlesticksCsv(candles, candleGranularity, reportingTimeZone)
+      return { name: 'pug-insights-candlesticks.csv', write }
     }
     if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
       const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)

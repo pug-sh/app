@@ -241,12 +241,9 @@ export const viewModes = (ofSessions: boolean): { label: string; value: ViewMode
   { label: t`Bar (stacked)`, value: 'bar-stacked' },
   { label: t`Pie`, value: 'pie' },
   { label: t`Table`, value: 'table' },
-  ...(ofSessions
-    ? EMPTY_ARRAY
-    : ([
-        { label: t`Candlestick`, value: 'candlestick' },
-        { label: t`Weekday and hour`, value: 'weekday-hour' },
-      ] as const)),
+  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Candlestick`, value: 'candlestick' as const }]),
+  // The server has no such answer for sessions.
+  ...(ofSessions ? EMPTY_ARRAY : [{ label: t`Weekday and hour`, value: 'weekday-hour' as const }]),
 ]
 
 // Whether a view draws its trends over time, as the only charts with notes do.
