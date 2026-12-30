@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { Calendar, Check, Link } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -18,8 +18,9 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { fmtChipRange } from '@/lib/date-presets'
+import { fmtChipRange, pickedRangeIn } from '@/lib/date-presets'
 import { alwaysRange, rollingRange } from '@/lib/rolling-range'
 import { toastRPCError } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -67,6 +68,7 @@ export const ShareLink = ({
   range: TimeRange
 }) => {
   const id = useId()
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const createLink = useSetAtom(createSharedChartAtom)
   const updateLink = useSetAtom(updateSharedChartAtom)
   const { copied, copy } = useCopyToClipboard()
@@ -87,6 +89,8 @@ export const ShareLink = ({
   if (blocked || !isDashboardView(viewMode)) return <p className="text-xs text-muted-foreground">{blocked}</p>
 
   const rolling = rollingRange(range.label)
+  // The link's page and the list name the project's days, so days that were picked go out as those.
+  const dates = pickedRangeIn(range, timeZone)
   const save = async (given: Required<SharedChartChange>) => {
     let link = made?.link
     if (!link) {
@@ -98,7 +102,7 @@ export const ShareLink = ({
         granularity,
         dates: rolling
           ? { case: 'rollingRange', value: rolling }
-          : { case: 'timeRange', value: toProtoTimeRange(range) ?? {} },
+          : { case: 'timeRange', value: toProtoTimeRange(dates) ?? {} },
       })
     } else if (isChanged) {
       link = await updateLink({
@@ -150,7 +154,7 @@ export const ShareLink = ({
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Calendar className="size-3.5 shrink-0" aria-hidden />
-        {rolling ? alwaysRange(rolling) : fmtChipRange(range)}
+        {rolling ? alwaysRange(rolling) : fmtChipRange(dates, timeZone)}
       </p>
 
       <div className="space-y-1">

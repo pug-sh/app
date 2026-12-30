@@ -139,6 +139,24 @@ export const refreshTimeRange = (range: TimeRange | undefined, { exactEnd = fals
   return fromPreset(preset, exactEnd ? new Date() : undefined)
 }
 
+const isSame = (a: Date, b: Date) => a.getTime() === b.getTime()
+
+// A day of the browser's calendar, or the one that is `daysOn` later, as it starts in a zone.
+const startIn = (timeZone: string, d: Date, daysOn = 0) =>
+  civilToInstant(
+    {
+      year: d.getFullYear(),
+      month: d.getMonth() + 1,
+      day: d.getDate() + daysOn,
+      hour: 0,
+      minute: 0,
+      second: 0,
+      ms: 0,
+    },
+    timeZone,
+  )
+const endIn = (timeZone: string, d: Date) => new Date(startIn(timeZone, d, 1).getTime() - 1)
+
 /** A preset's dates as they stood at a moment, in a zone's days rather than the browser's. */
 export const presetRangeAt = (label: string, at: Date, timeZone: string): TimeRange | undefined => {
   const preset = TIME_RANGE_PRESETS.find(item => item.label === label)
@@ -148,21 +166,17 @@ export const presetRangeAt = (label: string, at: Date, timeZone: string): TimeRa
   // browser's calendar, so it gets the zone's time as if it were the browser's.
   const { year, month, day, hour, minute, second, ms } = zonedCivil(at, timeZone)
   const { from, to } = preset.resolve(new Date(year, month - 1, day, hour, minute, second, ms))
-  const startInZone = (d: Date, daysOn = 0) =>
-    civilToInstant(
-      {
-        year: d.getFullYear(),
-        month: d.getMonth() + 1,
-        day: d.getDate() + daysOn,
-        hour: 0,
-        minute: 0,
-        second: 0,
-        ms: 0,
-      },
-      timeZone,
-    )
-  const isDayEnd = to.getTime() === endOfDay(to).getTime()
-  return { from: startInZone(from), to: isDayEnd ? new Date(startInZone(to, 1).getTime() - 1) : at, label }
+  const start = startIn(timeZone, from)
+  return { from: start, to: isSame(to, endOfDay(to)) ? endIn(timeZone, to) : endingNow(start, at), label }
+}
+
+/** What was picked in the browser, in a zone's days: a preset's there, or the same whole days. Hours stay as they are. */
+export const pickedRangeIn = (range: TimeRange, timeZone: string): TimeRange => {
+  const { from, to, label } = range
+  const preset = label ? presetRangeAt(label, presetNow(), timeZone) : undefined
+  if (preset) return preset
+  const isWholeDays = isSame(from, startOfDay(from)) && isSame(to, endOfDay(to))
+  return isWholeDays ? { ...range, from: startIn(timeZone, from), to: endIn(timeZone, to) } : range
 }
 
 // Named, not TIME_RANGE_PRESETS[0], so reordering the list can't move Insights' landing window. Labelled, so that window
@@ -257,8 +271,7 @@ const TWO_DAYS_MS = 48 * 60 * MINUTE_MS
 export const fmtChipRange = (range: TimeRange, timeZone?: string) => {
   const { from, to } = range
   const { write, startOfDay, endOfDay } = calendarOf(timeZone)
-  const same = (a: Date, b: Date) => a.getTime() === b.getTime()
-  const wholeDays = same(from, startOfDay(from)) && (same(to, startOfDay(to)) || same(to, endOfDay(to)))
+  const wholeDays = isSame(from, startOfDay(from)) && (isSame(to, startOfDay(to)) || isSame(to, endOfDay(to)))
   if (wholeDays || to.getTime() - from.getTime() >= TWO_DAYS_MS) return fmtDateRange(range, timeZone)
   // h23, since older browsers print midnight as 24:00 with hour12: false.
   const fmtClock = (d: Date) => write(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -267,7 +280,7 @@ export const fmtChipRange = (range: TimeRange, timeZone?: string) => {
     const clock = fmtClock(d)
     return t`${day}, ${clock}`
   }
-  return `${fmtMoment(from)} – ${same(startOfDay(from), startOfDay(to)) ? fmtClock(to) : fmtMoment(to)}`
+  return `${fmtMoment(from)} – ${isSame(startOfDay(from), startOfDay(to)) ? fmtClock(to) : fmtMoment(to)}`
 }
 
 // Labelled so refreshTimeRange re-resolves it; rolling because 'This month' shrinks to hours on the 1st.

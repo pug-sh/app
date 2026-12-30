@@ -16,7 +16,7 @@ import { sharedDashboardsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
+import { pickedRangeIn, resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
 import { errorReason } from '@/lib/rpc-error'
@@ -122,7 +122,8 @@ const SharedDashboard = () => {
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
   const viewer = useAtomValue(viewerTokensAtom)[shareId ?? '']
 
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(undefined)
+  // What the visitor picked, in the days of their browser.
+  const [picked, setPicked] = useState<TimeRange | undefined>(undefined)
   const [granularity, setGranularity] = useState(Granularity.UNSPECIFIED)
 
   // Keep granularity and range within the backend's per-granularity caps so an
@@ -130,12 +131,12 @@ const SharedDashboard = () => {
   // dashboard header; see src/lib/granularity.ts). Clearing the range brings the saved one back.
   const handleTimeRangeChange = (range: TimeRange | undefined) => {
     const clamped = clampRange(range)
-    setTimeRange(clamped)
+    setPicked(clamped)
     setGranularity(g => (g ? fit(g, clamped ?? savedRange) : g))
   }
 
   // A new token asks again. Its end stands for it here, since a failure writes the key to the console.
-  const queryKey = stringifyQueryKey({ shareId, granularity, timeRange, viewerUntil: viewer?.until })
+  const queryKey = stringifyQueryKey({ shareId, granularity, picked, viewerUntil: viewer?.until })
   const { data, dataKey, error, loading, retry } = useDebouncedQuery(
     queryKey,
     async (signal, show): Promise<SharedAnswer | null> => {
@@ -175,7 +176,7 @@ const SharedDashboard = () => {
         if (errorReason(err) === 'SHARE_PASSWORD_REQUIRED') return { ...data, locked: true }
         // Its owner has just fixed the dates. Without any picked it asks again, and that answer has no controls.
         if (errorReason(err) === 'SHARE_DATES_FIXED') {
-          setTimeRange(undefined)
+          setPicked(undefined)
           setGranularity(Granularity.UNSPECIFIED)
           return data ?? null
         }
@@ -188,6 +189,8 @@ const SharedDashboard = () => {
   const timeZone = data?.timeZone ?? 'UTC'
   const savedRange = data ? ownRange(data, timeZone) : undefined
   const { fit, start } = askingFor(data ?? {})
+  // A chart's page names its dates in the project's days, so it asks for them in those, too.
+  const timeRange = picked && data?.singleChart ? pickedRangeIn(picked, timeZone) : picked
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
   // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
   // when the range is too long for it. So a picked range goes out with one that fits.
@@ -251,7 +254,7 @@ const SharedDashboard = () => {
         drawnAt={drawnAt}
         age={data.age}
         loading={loading}
-        picked={{ timeRange, granularity: askedGranularity }}
+        picked={{ timeRange: picked, granularity: askedGranularity }}
         onTimeRangeChange={handleTimeRangeChange}
         onGranularityChange={setGranularity}
       />
@@ -271,7 +274,7 @@ const SharedDashboard = () => {
         }
       >
         {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
-        <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} allowUnset unsetLabel={t`Default range`} />
+        <DateRangePicker value={picked} onChange={handleTimeRangeChange} allowUnset unsetLabel={t`Default range`} />
         <OptionChip
           label={t`granularity`}
           icon={Clock}

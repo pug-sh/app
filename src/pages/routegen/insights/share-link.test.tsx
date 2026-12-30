@@ -18,8 +18,9 @@ import {
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { rpc, tracked } = vi.hoisted(() => ({
+const { rpc, tracked, project } = vi.hoisted(() => ({
   rpc: { create: vi.fn(), update: vi.fn(), list: vi.fn() },
+  project: { zone: 'UTC' },
   tracked: vi.fn(),
 }))
 vi.mock('@/api/rpc', async () => ({ insightSharesRPCAtom: (await import('jotai')).atom(rpc) }))
@@ -34,6 +35,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
     ...(await importOriginal<typeof import('@/data/workspace.atoms')>()),
     activeProjectAtom: atom({ id: 'p1' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom(() => project.zone),
   }
 })
 
@@ -53,6 +55,7 @@ const write = vi.fn(async ([item]: { data: Record<string, Promise<Blob>> }[]) =>
 
 beforeEach(() => {
   written = []
+  project.zone = 'UTC'
   vi.clearAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(toast, 'error')
@@ -139,6 +142,35 @@ it('keeps dates that were picked by hand as they are', async () => {
   expect(rpc.create.mock.lastCall?.[0].dates).toEqual({
     case: 'timeRange',
     value: { from: timestampFromDate(picked.from), to: timestampFromDate(picked.to) },
+  })
+})
+
+// The browser is in UTC here. The page and the list name the project's days.
+it.each([
+  [
+    'days',
+    '2026-12-01T00:00:00Z',
+    '2026-12-28T23:59:59.999Z',
+    'Dec 1 – Dec 28',
+    '2026-11-30T18:30:00Z',
+    '2026-12-28T18:29:59.999Z',
+  ],
+  [
+    'hours',
+    '2026-12-04T03:30:00Z',
+    '2026-12-04T16:00:00Z',
+    'Dec 4, 09:00 – 21:30',
+    '2026-12-04T03:30:00Z',
+    '2026-12-04T16:00:00Z',
+  ],
+])('takes %s that were picked for those of a project in another zone', async (_, from, to, named, sentFrom, sentTo) => {
+  project.zone = 'Asia/Kolkata'
+  open({ range: { from: new Date(from), to: new Date(to) } })
+  expect(screen.getByText(named)).toBeTruthy()
+  await press('Copy link')
+  expect(rpc.create.mock.lastCall?.[0].dates.value).toEqual({
+    from: timestampFromDate(new Date(sentFrom)),
+    to: timestampFromDate(new Date(sentTo)),
   })
 })
 

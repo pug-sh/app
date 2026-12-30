@@ -231,6 +231,34 @@ describe('where others can change the dates', () => {
     })
   })
 
+  const pickDays = async (...days: string[]) => {
+    fireEvent.click(screen.getByText('time'))
+    for (const day of days) {
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: new RegExp(day) })))
+    }
+  }
+
+  // Half past one in the night of the 15th in Kolkata, and noon on the 14th in Los Angeles.
+  it.each([
+    ['a name', () => choose('time', 'Yesterday'), [istDay(14), istDay(15)], 'Yesterday · Nov 14', 'Yesterday'],
+    [
+      'the calendar',
+      () => pickDays('November 3rd', 'November 5th'),
+      [istDay(3), istDay(6)],
+      'Nov 3 – Nov 5',
+      'Nov 3 – Nov 5',
+    ],
+  ])('takes dates picked by %s elsewhere for the project’s days', async (_, pick, [from, next], line, name) => {
+    vi.setSystemTime('2026-11-14T20:00:00Z')
+    await inZoneAsync('America/Los_Angeles', async () => {
+      await opened()
+      await pick()
+      expect(await screen.findByText(line, { selector: 'p' })).toBeTruthy()
+      expect(chip('time')).toBe(`time${name}`)
+      expect(query.mock.lastCall?.[0].timeRange).toMatchObject(dates(from, new Date(next.getTime() - 1)))
+    })
+  })
+
   it('offers only bars that fit the link’s own dates', async () => {
     await opened()
     fireEvent.click(screen.getByText('granularity'))

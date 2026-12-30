@@ -5,6 +5,7 @@ import { inZone } from '@/test/timezone'
 import {
   defaultRange,
   fmtChipRange,
+  pickedRangeIn,
   refreshTimeRange,
   resolveDashboardTimeRangePreset,
   TIME_RANGE_PRESETS,
@@ -291,6 +292,44 @@ describe('minute floor', () => {
       const range = resolvePreset('Last 24 hours')
       expect(range.to).toEqual(new Date(2025, 10, 2, 10, 17))
       expect(range.to.getTime() - range.from.getTime()).toBe(24 * HOUR_MS)
+    })
+  })
+})
+
+describe('a range picked in the browser, in the days of a zone', () => {
+  const inKolkata = (from: Date, to: Date, label?: string) => {
+    const range = pickedRangeIn({ from, to, label }, 'Asia/Kolkata')
+    return [range.from, range.to].map(date => date.toISOString())
+  }
+
+  it('has the same days, across a change of the clocks on either side', () => {
+    inZone('America/New_York', () => {
+      // New York sets its clocks back on November 1, 2026.
+      expect(inKolkata(new Date(2026, 9, 31), new Date(new Date(2026, 10, 3).getTime() - 1))).toEqual([
+        '2026-10-30T18:30:00.000Z',
+        '2026-11-02T18:29:59.999Z',
+      ])
+    })
+  })
+
+  it('stays as it is when it is not whole days', () => {
+    inZone('America/New_York', () => {
+      const [from, to] = [new Date(2026, 11, 1), new Date(2026, 11, 4, 9)]
+      expect(inKolkata(from, to)).toEqual([from.toISOString(), to.toISOString()])
+      expect(inKolkata(to, new Date(new Date(2026, 11, 6).getTime() - 1))[0]).toBe(to.toISOString())
+    })
+  })
+
+  it.each([
+    // Half past one in the night of the 15th in Kolkata, and afternoon on the 14th in New York.
+    ['Yesterday', '2026-11-14T20:00:40Z', '2026-11-13T18:30:00.000Z', '2026-11-14T18:29:59.999Z'],
+    ['Last 7 days', '2026-11-14T20:00:40Z', '2026-11-07T18:30:00.000Z', '2026-11-14T20:00:00.000Z'],
+    // The first minute of the 15th there. Up to its start there would be nothing.
+    ['Today', '2026-11-14T18:30:40Z', '2026-11-14T18:30:00.000Z', '2026-11-14T18:30:40.000Z'],
+  ])('is what its name says there: %s at %s', (label, now, from, to) => {
+    inZone('America/New_York', () => {
+      vi.useFakeTimers({ now: Date.parse(now) })
+      expect(inKolkata(new Date(), new Date(), label)).toEqual([from, to])
     })
   })
 })
