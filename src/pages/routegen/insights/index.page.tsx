@@ -118,6 +118,7 @@ import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-ed
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
+import { drawsTimes, type TimingPlot } from './funnel-timing'
 import {
   breakdownLabel,
   canShareInsight,
@@ -188,6 +189,8 @@ const Insights = () => {
     timelineOpen: boolean
     viewMode: ViewMode
     visualization: VisualizationOptions
+    funnelView: 'conversion' | 'timing'
+    timingPlot: TimingPlot
   }>()
 
   useEffect(() => {
@@ -216,6 +219,8 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
+  const [timingPlot, setTimingPlot] = useState(() => kept?.timingPlot ?? 'violin')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -319,6 +324,8 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
+  const canShowFunnelTiming = isFunnel && validEntries.length > 1
+  const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -373,7 +380,7 @@ const Insights = () => {
     includeBots,
   ])
   const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
-  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization }))
+  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -442,7 +449,9 @@ const Insights = () => {
               ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
-        ...(isFunnel ? funnelOptions : undefined),
+        ...(isFunnel
+          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
@@ -460,6 +469,7 @@ const Insights = () => {
     isSessions,
     isUserFlow,
     isFunnel,
+    showFunnelTiming,
     takesBreakdowns,
     insightType,
     askedType,
@@ -581,8 +591,13 @@ const Insights = () => {
 
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
-  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
-  const pending = asks && !error && formType(resultSpec) !== askedType
+  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. Or it has no
+  // times between steps, like one about a single event.
+  const pending =
+    asks &&
+    !error &&
+    (formType(resultSpec) !== askedType ||
+      (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1)))
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -708,7 +723,6 @@ const Insights = () => {
   }, [result])
 
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? EMPTY_ARRAY, [retentionSeriesList])
-  const kindOrder = useMemo(() => validEntries.map(e => e.kind), [validEntries])
 
   const funnelSeriesList = useMemo(() => {
     if (result.case !== 'funnel') return EMPTY_ARRAY
@@ -725,11 +739,11 @@ const Insights = () => {
     return funnelSeriesList.map((series, si) => ({
       label: labels[si],
       breakdown: series.breakdown,
-      steps: sortFunnelSteps(series.steps, kindOrder),
+      steps: sortFunnelSteps(series.steps, resultKinds),
       // Breakdown funnels: distinct color per split (see getIndexedColor).
       color: getIndexedColor(si).dot,
     }))
-  }, [funnelSeriesList, kindOrder, themeRevision])
+  }, [funnelSeriesList, resultKinds, themeRevision])
 
   const retentionLabels = useMemo(
     () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1)))),
@@ -767,6 +781,7 @@ const Insights = () => {
   }
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
+  if (result.case === 'funnel' && showFunnelTiming) drawnCount = funnelSeriesData.filter(drawsTimes).length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
@@ -900,7 +915,7 @@ const Insights = () => {
           {canShare ? (
             <ShareChartButton
               targetRef={chartRef}
-              defaultTitle={chartTitle}
+              defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
             />
@@ -912,6 +927,11 @@ const Insights = () => {
                 title={chartTitle}
                 spec={tileSpec}
                 limitReason={limitReason}
+                viewReason={
+                  showFunnelTiming
+                    ? t`A dashboard can't show this view yet. Switch it back to Conversion first.`
+                    : undefined
+                }
                 viewMode={viewMode}
                 visualization={drawsTrends ? visualization : undefined}
                 range={timeRange}
@@ -937,6 +957,18 @@ const Insights = () => {
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
           {isMap && <MapControls map={map} onChange={setMap} schema={globalSchema} schemaError={globalSchemaError} />}
+          {canShowFunnelTiming && (
+            <OptionChip
+              label={t`view`}
+              icon={BarChart3}
+              options={[
+                { label: t`Conversion`, value: 'conversion' },
+                { label: t`Time to convert`, value: 'timing' },
+              ]}
+              value={funnelView}
+              onChange={setFunnelView}
+            />
+          )}
           {isWeekdayHour && viewChip}
           {isTimeSeriesInsight && (
             <>
@@ -1039,7 +1071,13 @@ const Insights = () => {
                   ) : null
                 }
               />
-              {isFunnel && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
+              {isFunnel && (
+                <FunnelControls
+                  options={funnelOptions}
+                  onChange={setFunnelOptions}
+                  showStepTiming={!showFunnelTiming}
+                />
+              )}
               {isRetention && !addsUp && (
                 <RowsHint
                   more={
@@ -1188,6 +1226,8 @@ const Insights = () => {
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
+                timingPlot={showFunnelTiming ? timingPlot : undefined}
+                onTimingPlot={setTimingPlot}
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
