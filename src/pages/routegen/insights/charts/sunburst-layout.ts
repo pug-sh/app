@@ -87,23 +87,34 @@ const inTwoLines = (name: string) => {
   return best ? [best.lines] : []
 }
 
+// Where a label can stand between the middle of its slice, at 0, and an end, at 1 or -1. The nearest place comes first.
+// Text is level, so a ring has the least room for it at the sides, and a wide slice has more further along.
+const ALONG = [0, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(tenths => [tenths / 10, -tenths / 10])]
+
 /** The fullest label that stays inside its slice, or none: the name with its share, or the name alone. */
 export const sliceLabel = (slice: Slice, share: string) => {
   const line = LINE * rootScale()
   const { startAngle, endAngle, innerRadius, outerRadius, part } = slice
   // Most of a long tail has no room for a letter.
   if ((endAngle - startAngle) * outerRadius < line || outerRadius - innerRadius < line) return undefined
-  const [x, y] = path.centroid(slice)
-  const fits = (lines: string[]) => {
-    const w = Math.max(...lines.map(labelWidth)) / 2
-    const h = (lines.length * line) / 2 - 1
-    return [-w, 0, w].every(dx => [-h, 0, h].every(dy => isInside(x + dx, y + dy, slice)))
-  }
   const names = [[part.name], ...inTwoLines(part.name)]
-  const lines = names.map(name => [...name, share]).find(fits)
-  if (lines) return { x, y, line, lines, hasShare: true }
-  const nameOnly = names.find(fits)
-  return nameOnly && { x, y, line, lines: nameOnly, hasShare: false }
+  const labels = [
+    ...names.map(name => ({ lines: [...name, share], hasShare: true })),
+    ...names.map(lines => ({ lines, hasShare: false })),
+  ].map(label => ({
+    ...label,
+    w: Math.max(...label.lines.map(labelWidth)) / 2,
+    h: (label.lines.length * line) / 2 - 1,
+  }))
+  const radius = (innerRadius + outerRadius) / 2
+  for (const along of ALONG) {
+    const angle = (startAngle + endAngle + along * (endAngle - startAngle)) / 2
+    const [x, y] = [radius * Math.sin(angle), -radius * Math.cos(angle)]
+    const label = labels.find(({ w, h }) =>
+      [-w, 0, w].every(dx => [-h, 0, h].every(dy => isInside(x + dx, y + dy, slice))),
+    )
+    if (label) return { x, y, line, lines: label.lines, hasShare: label.hasShare }
+  }
 }
 
 /** How large a total is written in the hole, or undefined where even the smallest type would reach the rings. */

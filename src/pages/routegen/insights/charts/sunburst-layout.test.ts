@@ -76,6 +76,16 @@ describe('the label of a slice', () => {
     },
   )
 
+  it('stands in the middle, or as near to that as a level name has room along the ring', () => {
+    // The left half of an inner ring, whose middle is 54px wide.
+    const left = { startAngle: FULL / 2, endAngle: FULL, innerRadius: 66, outerRadius: 120 }
+    const degreesOf = (name: string) => {
+      const label = sliceLabel({ ...left, part: { ...whole.parts[0], name } }, '25.0%')
+      return label && Math.round((Math.atan2(label.x, -label.y) / FULL) * 360 + 360)
+    }
+    expect(['Spain', 'Germany', 'Netherlands'].map(degreesOf)).toEqual([270, 333, undefined])
+  })
+
   it('stays inside its slice, whatever the names and sizes', () => {
     const names = ['Email', 'Paid Search', 'spring-sale', '/category/new-arrivals', 'a', 'Newsletters of the year']
     const rows = Array.from({ length: 24 }, (_, i) => {

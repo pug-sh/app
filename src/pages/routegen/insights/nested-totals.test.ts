@@ -46,6 +46,15 @@ describe('the rows of nested totals', () => {
     expect([whole.at, whole.parts[1].at, whole.parts[0].parts[2].at]).toEqual([[], [1], [0, 2]])
   })
 
+  it('have the names that a value has in every chart', () => {
+    const rows = [nested([], 90), nested(['US'], 60), nested(['US', ''], 60), nested([''], 30)]
+    const named = ({ name, parts }: NestedPart): unknown[] => [name, ...parts.map(named)]
+    expect(nestedParts(rows, ['$country', '$referrerDomain'])?.parts.map(named)).toEqual([
+      ['United States', ['(no referrer)']],
+      ['(not set)'],
+    ])
+  })
+
   it('are nothing where nothing was counted', () => {
     expect(nestedParts([], ['channel', 'campaign'])).toBeUndefined()
   })
