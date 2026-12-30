@@ -28,7 +28,7 @@ import { rowsFor } from '../event-rows'
 import { weekdayHourBlockedReason } from '../weekday-hour-view'
 
 // An assistant links its numbers to /insights/open, with the question they answer behind the #. Pug's server packs it
-// (internal/app/server/rpc/shared/insights): a QueryRequest in its binary form, then four bytes of check sum. The server
+// (internal/app/server/rpc/shared/insights): four bytes of checksum, then a QueryRequest in its binary form. The server
 // can be newer than this page, and a person can cut the link short. So a chart opens only where Insights, at the address
 // worked out for it here, asks the very same question.
 
@@ -41,16 +41,15 @@ const { TOTAL } = AggregationType
 
 const SUM_BYTES = 4
 
-// FNV-1a, of 32 bits.
+// FNV-1a, of 32 bits. It stands in front, so that no link ends in _. Many apps leave that out of a link in a text.
 const checkSum = (bytes: Uint8Array) => bytes.reduce((sum, byte) => Math.imul(sum ^ byte, 0x01000193) >>> 0, 0x811c9dc5)
 
 // Undefined where something of the link is missing or wrong.
 const readQuestion = (hash: string) => {
   try {
     const packed = base64Decode(new URLSearchParams(hash.slice(1)).get('q') ?? '')
-    const end = packed.length - SUM_BYTES
-    const sum = new DataView(packed.buffer, packed.byteOffset).getUint32(end)
-    const question = packed.subarray(0, end)
+    const sum = new DataView(packed.buffer, packed.byteOffset).getUint32(0)
+    const question = packed.subarray(SUM_BYTES)
     return sum === checkSum(question) ? fromBinary(QueryRequestSchema, question) : undefined
   } catch {
     return undefined

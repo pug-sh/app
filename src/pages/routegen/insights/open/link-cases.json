@@ -36,7 +36,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "Cj0IARIKCggKBnNpZ251cCotChQKBSRjaXR5EAEaB1rDvHJpY2goAQoVCgRwbGFuEAsiA3BybyIEdGVhbSgDEhAKBgiAnLjYBhIGCJi90dkGGANLhL39"
+    "q": "S4S9_Qo9CAESCgoICgZzaWdudXAqLQoUCgUkY2l0eRABGgdaw7xyaWNoKAEKFQoEcGxhbhALIgNwcm8iBHRlYW0oAxIQCgYIgJy42AYSBgiYvdHZBhgD"
   },
   {
     "name": "a sum by category, by the week from a Thursday",
@@ -64,7 +64,7 @@
       },
       "granularity": "GRANULARITY_WEEK"
     },
-    "q": "CiYIARIWCgoKCHB1cmNoYXNlEAQaBmFtb3VudBoKCghjYXRlZ29yeRIQCgYIgMX21QYSBgiYvdHZBhgEHrHOyg"
+    "q": "HrHOygomCAESFgoKCghwdXJjaGFzZRAEGgZhbW91bnQaCgoIY2F0ZWdvcnkSEAoGCIDF9tUGEgYImL3R2QYYBA"
   },
   {
     "name": "a formula by channel",
@@ -107,7 +107,7 @@
       },
       "granularity": "GRANULARITY_MONTH"
     },
-    "q": "Cl8IARIRCgsKCXBhZ2VfdmlldxACIAESDgoICgZzaWdudXAQAiABGgoKCCRjaGFubmVsIAVgAXooCgtCIC8gQSAqIDEwMBIZU2lnbi11cHMgcGVyIDEwMCB2aXNpdG9ycxIQCgYIqJaQ0gYSBgiYvdHZBhgFYPoQIg"
+    "q": "YPoQIgpfCAESEQoLCglwYWdlX3ZpZXcQAiABEg4KCAoGc2lnbnVwEAIgARoKCggkY2hhbm5lbCAFYAF6KAoLQiAvIEEgKiAxMDASGVNpZ24tdXBzIHBlciAxMDAgdmlzaXRvcnMSEAoGCKiWkNIGEgYImL3R2QYYBQ"
   },
   {
     "name": "a funnel within a week",
@@ -143,7 +143,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "Cj8IAxISChAKDnByb2R1Y3Rfdmlld2VkEh8KHQoIcHVyY2hhc2USEQoGYW1vdW50EAoaAzEwMCgCOgQIgPUkQAESEAoGCKjesdgGEgYImL3R2QYYA6wfseo"
+    "q": "rB-x6go_CAMSEgoQCg5wcm9kdWN0X3ZpZXdlZBIfCh0KCHB1cmNoYXNlEhEKBmFtb3VudBAKGgMxMDAoAjoECID1JEABEhAKBgio3rHYBhIGCJi90dkGGAM"
   },
   {
     "name": "who came back on days 1, 7 and 30",
@@ -184,7 +184,7 @@
       },
       "granularity": "GRANULARITY_WEEK"
     },
-    "q": "CjUIBBIKCggKBnNpZ251cBINCgsKCXBhZ2Vfdmlld5ABAqIBBAgBEAGiAQQIBxAHogEECB4QHhIQCgYIgMX21QYSBgiYvdHZBhgEEPW6MQ"
+    "q": "EPW6MQo1CAQSCgoICgZzaWdudXASDQoLCglwYWdlX3ZpZXeQAQKiAQQIARABogEECAcQB6IBBAgeEB4SEAoGCIDF9tUGEgYImL3R2QYYBA"
   },
   {
     "name": "what each new person has spent since",
@@ -213,7 +213,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "CikIBBIKCggKBnNpZ251cBIWCgoKCHB1cmNoYXNlEAQaBmFtb3VudIABAhIQCgYIqN6x2AYSBgiYvdHZBhgDW7eC_w"
+    "q": "W7eC_wopCAQSCgoICgZzaWdudXASFgoKCghwdXJjaGFzZRAEGgZhbW91bnSAAQISEAoGCKjesdgGEgYImL3R2QYYAw"
   },
   {
     "name": "the return on what ads cost",
@@ -254,7 +254,7 @@
       },
       "granularity": "GRANULARITY_MONTH"
     },
-    "q": "CloIBBIKCggKBnNpZ251cBIWCgoKCHB1cmNoYXNlEAQaBmFtb3VudBoOCgwkdXRtQ2FtcGFpZ26AAQSKAR4KCgoIYWRfc3BlbmQSBmFtb3VudBoIY2FtcGFpZ24SEAoGCKiq9dUGEgYImL3R2QYYBdvYRU4"
+    "q": "29hFTgpaCAQSCgoICgZzaWdudXASFgoKCghwdXJjaGFzZRAEGgZhbW91bnQaDgoMJHV0bUNhbXBhaWdugAEEigEeCgoKCGFkX3NwZW5kEgZhbW91bnQaCGNhbXBhaWduEhAKBgioqvXVBhIGCJi90dkGGAU"
   },
   {
     "name": "a flow of pages",
@@ -276,7 +276,7 @@
       },
       "granularity": "GRANULARITY_HOUR"
     },
-    "q": "CiAIBVIcCAISCSRwYXRobmFtZSILCglwYWdlX3ZpZXcoAxIQCgYIqIOr2QYSBgiYvdHZBhgCe961Aw"
+    "q": "e961AwogCAVSHAgCEgkkcGF0aG5hbWUiCwoJcGFnZV92aWV3KAMSEAoGCKiDq9kGEgYImL3R2QYYAg"
   },
   {
     "name": "a ranking of products",
@@ -298,7 +298,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "CiEIBlodCAESC3Byb2R1Y3ROYW1lGgoKCHB1cmNoYXNlIAISEAoGCKjesdgGEgYImL3R2QYYAxmiUzM"
+    "q": "GaJTMwohCAZaHQgBEgtwcm9kdWN0TmFtZRoKCghwdXJjaGFzZSACEhAKBgio3rHYBhIGCJi90dkGGAM"
   },
   {
     "name": "a map",
@@ -317,7 +317,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "Cg4IB2oKCggKBnNpZ251cBIQCgYIqN6x2AYSBgiYvdHZBhgDOtHK_w"
+    "q": "OtHK_woOCAdqCgoICgZzaWdudXASEAoGCKjesdgGEgYImL3R2QYYAw"
   },
   {
     "name": "how often people buy",
@@ -338,7 +338,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "ChAIChIMCgoKCHB1cmNoYXNlEhAKBgiAnLjYBhIGCJi90dkGGANxEfEu"
+    "q": "cRHxLgoQCAoSDAoKCghwdXJjaGFzZRIQCgYIgJy42AYSBgiYvdHZBhgD"
   },
   {
     "name": "the hours people sign up in",
@@ -360,7 +360,7 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "ChAICxIMCggKBnNpZ251cBACEhAKBgio3rHYBhIGCJi90dkGGANJJE9h"
+    "q": "SSRPYQoQCAsSDAoICgZzaWdudXAQAhIQCgYIqN6x2AYSBgiYvdHZBhgD"
   },
   {
     "name": "the length of visits by platform",
@@ -383,6 +383,6 @@
       },
       "granularity": "GRANULARITY_DAY"
     },
-    "q": "ChUIARoLCgkkcGxhdGZvcm1KAggCYAESEAoGCKjesdgGEgYImL3R2QYYAx1uPaA"
+    "q": "HW49oAoVCAEaCwoJJHBsYXRmb3JtSgIIAmABEhAKBgio3rHYBhIGCJi90dkGGAM"
   }
 ]

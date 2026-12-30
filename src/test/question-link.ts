@@ -7,8 +7,8 @@ export const linkOf = (bytes: Uint8Array) => {
   let sum = 0x811c9dc5
   for (const byte of bytes) sum = Math.imul(sum ^ byte, 0x01000193) >>> 0
   const packed = new Uint8Array(bytes.length + 4)
-  packed.set(bytes)
-  new DataView(packed.buffer).setUint32(bytes.length, sum)
+  new DataView(packed.buffer).setUint32(0, sum)
+  packed.set(bytes, 4)
   return `#q=${base64Encode(packed, 'url')}`
 }
 
