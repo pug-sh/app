@@ -591,11 +591,13 @@ const Insights = () => {
 
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
-  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
+  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. Or it has no
+  // times between steps, like one about a single event.
   const pending =
     asks &&
     !error &&
-    (formType(resultSpec) !== askedType || (showFunnelTiming && resultSpec?.includeStepTiming !== true))
+    (formType(resultSpec) !== askedType ||
+      (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1)))
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {

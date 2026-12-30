@@ -31,10 +31,11 @@ export function FunnelTimingChart({
     const names = disambiguateLabels(steps.map(({ name }) => name))
     return names.slice(1).map((name, i) => ({ label: `${names[i]} → ${name}`, value: i + 1 }))
   }, [steps])
-  const picked = transitions[step - 1] ?? transitions[0]
+  // A funnel of one step has none.
+  const picked = transitions.at(step - 1) ?? transitions.at(0)
   const rows = useMemo(
     () =>
-      hasBreakdown
+      hasBreakdown && picked
         ? series.map(({ label, steps }, i) => timingRow(steps[picked.value], label, getIndexedColor(i).line))
         : transitions.map(({ label, value }) =>
             timingRow(steps[value], label, getSeriesColor(steps[value].name, value).line),
@@ -42,7 +43,7 @@ export function FunnelTimingChart({
     [hasBreakdown, series, steps, transitions, picked, themeRevision],
   )
   const isDrawn = rows.some(({ times }) => times)
-  const picksStep = hasBreakdown && transitions.length > 1
+  const picksStep = hasBreakdown && !!picked && transitions.length > 1
   const isViolin = plot === 'violin'
   const plots: { label: string; value: TimingPlot }[] = [
     { label: t`Violin plot`, value: 'violin' },
@@ -109,7 +110,9 @@ export function FunnelTimingChart({
           </figcaption>
           <FunnelTimingTable
             rows={rows}
-            caption={hasBreakdown ? <span translate="no">{picked.label}</span> : <Trans>Time from previous step</Trans>}
+            caption={
+              hasBreakdown ? <span translate="no">{picked?.label}</span> : <Trans>Time from previous step</Trans>
+            }
             hasBreakdown={hasBreakdown}
             short={isViolin}
           />

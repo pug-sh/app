@@ -46,9 +46,14 @@ vi.mock('@/analytics/pug', () => ({
 const Insights = (await import('./index.page')).default
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
-const open = (breakdown = false) => {
+const open = (breakdown = false, ...more: string[]) => {
   const events = ['cart', 'checkout', 'cart'].map(kind => ({ kind, filters: [] }))
-  const search = [`it=${InsightType.FUNNEL}`, param('ef', events), ...(breakdown ? [param('bd', ['$browser'])] : [])]
+  const search = [
+    `it=${InsightType.FUNNEL}`,
+    param('ef', events),
+    ...(breakdown ? [param('bd', ['$browser'])] : []),
+    ...more,
+  ]
   window.history.replaceState(null, '', `/insights?${search.join('&')}`)
   return render(<Insights />)
 }
@@ -222,4 +227,28 @@ it('names the steps of an answer as they were asked for, while others are', asyn
   fireEvent.click(document.querySelectorAll('button:has(.lucide-x)')[1])
   await waitFor(() => expect(query).toHaveBeenCalled())
   expect(rows().map(([name]) => name)).toEqual(['cart → checkout', 'checkout → cart (2)'])
+})
+
+it('waits for times where the answer that is still up is about one event', async () => {
+  const answer = (events: number) =>
+    funnelOf({ breakdown: { $browser: 'Chrome' }, steps: steps(true, 10).slice(0, events) })
+  const asked = (events: number) => waitFor(() => expect(query.mock.lastCall?.[0].spec.events).toHaveLength(events))
+  getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, { events: [{ name: 'checkout' }] }))
+  // With step timing on, the question about one event asks for times too.
+  open(true, 'ft=1')
+  await showTiming()
+  let land = (_: unknown) => {}
+  query.mockImplementation(() => new Promise(resolve => (land = resolve)))
+  for (const at of [2, 1]) fireEvent.click(document.querySelectorAll('button:has(.lucide-x)')[at])
+  await asked(1)
+  await act(async () => land(answer(1)))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Event' }))
+  fireEvent.click(await screen.findByRole('option', { name: /checkout/ }))
+  await asked(2)
+  expect(screen.queryByRole('group', { name: 'Conversion time distribution' })).toBeNull()
+  expect(screen.getByText('Loading')).toBeTruthy()
+
+  await act(async () => land(answer(2)))
+  expect(rows()).toEqual([['Chrome', '200', expect.stringMatching(/^9s 98\dms$/)]])
 })

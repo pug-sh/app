@@ -142,6 +142,12 @@ it('says when nobody got to the step, and offers another step but no other plot'
   expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'transition visit → signup' })])
 })
 
+it('says the same of a funnel of one step, which has none before it', () => {
+  draw([funnel('Chrome', step('visit', 300))], true)
+  expect(screen.getByRole('status').textContent).toBe('No conversions in this selection.')
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
 it('marks all of its text, and leaves the names of events alone', async () => {
   speakTestLanguage()
   const split = drawSplit(['Chrome', 700, timed(TIMES, 700)], ['(others)', 40])
@@ -233,6 +239,13 @@ describe('the names beside the boxes', () => {
     expect(lines(word.repeat(3))).toEqual([['visit →', 'abcdefghijkabc', 'defghijkabcd…']])
   })
 
+  it('keep a flag whole, at the end of a line and where they are cut', () => {
+    vi.stubGlobal('innerWidth', 320)
+    const flag = '\u{1F1EB}\u{1F1F7}'
+    expect(lines(`abcdefghijkl${flag}`)).toEqual([['visit →', 'abcdefghijkl', flag]])
+    expect(lines(`abcdefghijkabcdefghijka${flag}bc`)).toEqual([['visit →', 'abcdefghijkabc', 'defghijka…']])
+  })
+
   it('stay apart from the next where they take more lines, beside boxes as high as ever', () => {
     const [first, second] = names('checkout', 'pay')
     const height = boxHeight()
@@ -303,6 +316,14 @@ describe('the violin', () => {
     expect(thickest('30s', '30m')).toBe(1)
     expect(thickest('30m', '3h')).toBeLessThan(0.05)
     expect(thickest('1d', '90d')).toBeGreaterThan(0.5)
+  })
+
+  it('is thickest where nearly everybody is, beside one who took no time and one who took a day', () => {
+    const together = Array.from({ length: 126 }, (_, i) => 600 + i / 1000)
+    const container = drawViolin(step('signup', 128, timed([0, ...together, DAY])))
+    const thickest = outline(container).find(({ thickness }) => thickness === 1)
+    const median = container.querySelector('[data-violin] circle')?.getAttribute('cx')
+    expect(Math.abs(Number(thickest?.x) - Number(median))).toBeLessThan(2)
   })
 
   it.each([

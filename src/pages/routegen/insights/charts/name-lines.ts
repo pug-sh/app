@@ -1,4 +1,4 @@
-import { labelWidth, shorten } from './helpers'
+import { labelWidth, lettersOf, shorten } from './helpers'
 
 // The arrow between two steps stays with the first.
 const WORDS = /(?<=\s)(?!→)/
@@ -23,7 +23,7 @@ export const nameLines = (name: string, room: number) => {
       if (fits(part)) add(part)
       else {
         lines.push('')
-        for (const letter of part) add(letter)
+        for (const letter of lettersOf(part)) add(letter)
       }
     }
   }
