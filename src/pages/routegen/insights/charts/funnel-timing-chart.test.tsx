@@ -135,11 +135,11 @@ it('says which numbers are estimated, and names the row, over a box', () => {
   expect(screen.getByText(ESTIMATED)).toBeTruthy()
 })
 
-it('says when nobody got to the step', () => {
-  drawSteps(step('signup', 0), step('pay', 0))
+it('says when nobody got to the step, and offers another step but no other plot', () => {
+  drawSplit(['Chrome', 0], ['Safari', 0])
   expect(screen.getByRole('status').textContent).toBe('No conversions in this selection.')
   expect(screen.queryByRole('figure')).toBeNull()
-  expect(screen.queryByRole('button', { name: /^plot/ })).toBeNull()
+  expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'transition visit → signup' })])
 })
 
 it('marks all of its text, and leaves the names of events alone', async () => {
