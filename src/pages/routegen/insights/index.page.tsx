@@ -238,6 +238,7 @@ const Insights = () => {
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
+    sameProperties: initialFilterState.sameProperties,
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
@@ -550,6 +551,7 @@ const Insights = () => {
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
+    sameProperties: askedSpec.sameProperties,
     topK: isTopK ? topK : undefined,
     map: isMap ? map : undefined,
     retention: isRetention ? retentionOptions : undefined,

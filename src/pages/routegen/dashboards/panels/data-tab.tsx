@@ -101,6 +101,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const [funnelOptions, setFunnelOptions] = useState({
     conversionWindow: defaults.conversionWindow,
     includeStepTiming: defaults.includeStepTiming,
+    sameProperties: defaults.sameProperties,
   })
   const [kept] = useState({
     breakdownLimit: defaults.breakdownLimit,
