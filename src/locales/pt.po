@@ -2911,6 +2911,10 @@ msgid "Bounce rate"
 msgstr "Taxa de rejeição"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Box plot"
+msgstr "Diagrama de caixa"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Boxes show the middle 50%. Whiskers show the full range."
 msgstr "As caixas mostram os 50% centrais. Os bigodes mostram o intervalo completo."
 
@@ -3568,6 +3572,10 @@ msgstr "Diagrama de caixa do tempo de conversão"
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Conversion time distribution"
 msgstr "Distribuição dos tempos de conversão"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time violin plot"
+msgstr "Gráfico de violino do tempo de conversão"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -8499,6 +8507,10 @@ msgstr "Confirme sua senha"
 msgid "Please try again."
 msgstr "Tente novamente."
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "plot"
+msgstr "gráfico"
+
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Position in the replay"
 msgstr "Posição na gravação"
@@ -9748,6 +9760,10 @@ msgstr "Guia de configuração"
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "shaded band is a usual day"
 msgstr "a faixa sombreada é um dia normal"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Shapes for larger groups are estimated from samples."
+msgstr "As formas dos grupos maiores são estimadas a partir de amostras."
 
 #: src/components/share-chart-button.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
@@ -12338,6 +12354,10 @@ msgstr "Leitor"
 msgid "Views"
 msgstr "Visualizações"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Violin plot"
+msgstr "Gráfico de violino"
+
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "Tempo de visita"
@@ -12659,6 +12679,10 @@ msgstr "Por que isso mudou?"
 msgid "Why?"
 msgstr "Por quê?"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "As áreas mais largas indicam durações mais frequentes. Grupos com menos de {MIN_VIOLIN_SAMPLES} durações aparecem como pontos."
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Width"
 msgstr "Largura"
@@ -12954,39 +12978,3 @@ msgstr "De Z a A, trocar para A a Z"
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "Zoom in"
 msgstr "Ampliar"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "All converters"
-msgstr "Todas as pessoas que converteram"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Box plot"
-msgstr "Diagrama de caixa"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Conversion durations are unavailable for this selection."
-msgstr "Os tempos de conversão não estão disponíveis para esta seleção."
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Conversion time summary"
-msgstr "Resumo do tempo de conversão"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Conversion time violin plot"
-msgstr "Gráfico de violino do tempo de conversão"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "P95"
-msgstr "P95"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "plot"
-msgstr "gráfico"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Time between steps on a logarithmic scale. Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
-msgstr "Tempo entre etapas em escala logarítmica. As áreas mais largas indicam durações mais frequentes. Grupos com menos de {MIN_VIOLIN_SAMPLES} durações aparecem como pontos."
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Violin plot"
-msgstr "Gráfico de violino"

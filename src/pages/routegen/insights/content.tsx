@@ -50,7 +50,7 @@ import {
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
-import { lacksSamples } from './funnel-timing'
+import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
@@ -152,7 +152,8 @@ export const InsightsContent = memo(function InsightsContent({
   retentionCohorts,
   coveredRange,
   funnelSeriesData,
-  funnelTiming = false,
+  timingPlot,
+  onTimingPlot,
   retentionLacks,
   retentionResult,
   resultSpec,
@@ -232,7 +233,8 @@ export const InsightsContent = memo(function InsightsContent({
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
   // Draws how long its steps took instead, which the answer has to hold.
-  funnelTiming?: boolean
+  timingPlot?: TimingPlot
+  onTimingPlot?: (plot: TimingPlot) => void
   // What keeps a retention from being added up (see totalsMissing).
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
@@ -549,11 +551,16 @@ export const InsightsContent = memo(function InsightsContent({
     if (funnelSeriesData.length === 0) return renderLoadingEmptyState()
     if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
 
-    if (funnelTiming) {
+    if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return (
         <>
-          <FunnelTimingChart series={funnelSeriesData} hasBreakdown={breakdowns.length > 0} />
+          <FunnelTimingChart
+            series={funnelSeriesData}
+            hasBreakdown={breakdowns.length > 0}
+            plot={timingPlot}
+            onPlotChange={plot => onTimingPlot?.(plot)}
+          />
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
       )

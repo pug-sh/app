@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { timed } from '@/test/step-timing'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
+import type { TimingPlot } from '../funnel-timing'
 import type { FunnelSeriesData } from './funnel-chart'
 import { FunnelTimingChart } from './funnel-timing-chart'
 import { axisLabelWidth } from './helpers'
@@ -35,8 +36,8 @@ const funnel = (label: string, ...steps: FunnelSeriesData['steps']): FunnelSerie
   color: '#888888',
   steps,
 })
-const draw = (series: FunnelSeriesData[], hasBreakdown = false) =>
-  render(<FunnelTimingChart series={series} hasBreakdown={hasBreakdown} />).container
+const draw = (series: FunnelSeriesData[], hasBreakdown = false, plot: TimingPlot = 'box') =>
+  render(<FunnelTimingChart series={series} hasBreakdown={hasBreakdown} plot={plot} onPlotChange={vi.fn()} />).container
 const drawSteps = (...steps: FunnelSeriesData['steps']) => draw([funnel('Series 1', step('visit', 300), ...steps)])
 const drawSplit = (...signups: [label: string, count: number, timing?: StepTiming][]) =>
   draw(
@@ -97,7 +98,12 @@ describe('the table of how long people took', () => {
 
   it('is about the first step where an answer no longer has the one that was picked', async () => {
     const split = (...steps: FunnelSeriesData['steps']) => (
-      <FunnelTimingChart series={[funnel('Chrome', step('visit', 300), ...steps)]} hasBreakdown />
+      <FunnelTimingChart
+        series={[funnel('Chrome', step('visit', 300), ...steps)]}
+        hasBreakdown
+        plot="box"
+        onPlotChange={vi.fn()}
+      />
     )
     const { container, rerender } = render(split(step('signup', 5, timed(TIMES)), step('pay', 1, timed([4]))))
     fireEvent.click(screen.getByRole('button', { name: 'transition visit → signup' }))
@@ -132,13 +138,14 @@ it('says when nobody got to the step', () => {
   drawSteps(step('signup', 0), step('pay', 0))
   expect(screen.getByRole('status').textContent).toBe('No conversions in this selection.')
   expect(screen.queryByRole('figure')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^plot/ })).toBeNull()
 })
 
 it('marks all of its text, and leaves the names of events alone', async () => {
   speakTestLanguage()
   const split = drawSplit(['Chrome', 700, timed(TIMES, 700)], ['(others)', 40])
   drawSteps(step('signup', 5, timed(TIMES)), step('pay', 0))
-  fireEvent.click(within(split).getByRole('button'))
+  fireEvent.click(within(split).getAllByRole('button')[1])
   await screen.findByRole('button', { name: 'signup → pay' })
   expect(unmarkedTexts()).toEqual([])
 })
@@ -189,5 +196,44 @@ describe('the axis of times', () => {
 
   it('has only 0s where nobody took any time', () => {
     expect(labels(drawSteps(step('signup', 2, timed([0, 0])))).map(({ text }) => text)).toEqual(['0s'])
+  })
+})
+
+describe('the violin', () => {
+  // 10 s, 20 s and so on to 5 minutes.
+  const EVEN = Array.from({ length: 30 }, (_, i) => 10 * (i + 1))
+  const drawViolin = (...steps: FunnelSeriesData['steps']) =>
+    draw([funnel('Series 1', step('visit', 900), ...steps)], false, 'violin')
+
+  it('has a row for every step, with the numbers that it draws nowhere', () => {
+    drawViolin(step('signup', 700, timed(EVEN, 700, 140)), step('pay', 0))
+    expect(rows()).toEqual([
+      ['Transition', 'Timed conversions', 'Median', '95th percentile'],
+      ['visit → signup', '700', '2m 20s', '4m 50s'],
+      ['signup → pay', '0', '–', '–'],
+    ])
+    expect(screen.getByText('Shapes for larger groups are estimated from samples.')).toBeTruthy()
+  })
+
+  it('is no longer than the times, and marks the median of everybody', () => {
+    const container = drawViolin(step('signup', 700, timed(EVEN, 700, 120)))
+    const [start, ...times] = labels(container)
+    const at = (time: string) => (times.find(({ text }) => text === time)?.x ?? 0) - start.x
+    const outline = container.querySelector('[data-violin] path')?.getAttribute('d') ?? ''
+    const xs = [...outline.matchAll(/(-?[\d.]+)[ ,]-?[\d.]+/g)].map(([, x]) => Number(x))
+    expect(Math.min(...xs)).toBeCloseTo(at('10s'), 0)
+    expect(Math.max(...xs)).toBeCloseTo(at('5m'), 0)
+    expect(Number(container.querySelector('[data-violin] circle')?.getAttribute('cx'))).toBeCloseTo(at('2m'), 0)
+  })
+
+  it('draws the times of a few people as dots', () => {
+    const container = drawViolin(step('signup', 5, timed(TIMES)))
+    expect(container.querySelectorAll('[data-violin] circle')).toHaveLength(TIMES.length)
+    expect(container.querySelector('[data-violin] path')).toBeNull()
+  })
+
+  it('has only 0s under it where nobody took any time', () => {
+    const container = drawViolin(step('signup', 30, timed(Array.from({ length: 30 }, () => 0))))
+    expect(labels(container).map(({ text }) => text)).toEqual(['0s'])
   })
 })

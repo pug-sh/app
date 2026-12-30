@@ -68,7 +68,7 @@ const rows = () =>
   within(screen.getByRole('table'))
     .getAllByRole('row')
     .slice(1)
-    .map(row => [0, 1, 4].map(at => row.children[at].textContent))
+    .map(row => [0, 1, 2].map(at => row.children[at].textContent))
 
 const pickTiming = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'view Conversion' }))
@@ -101,7 +101,7 @@ beforeEach(() => {
   })
 })
 
-it('requests timing for the box plot and draws repeated events in order', async () => {
+it('draws a violin first, and a box plot from the same answer', async () => {
   open()
   await waitFor(() => expect(query).toHaveBeenCalledTimes(1))
   expect(query.mock.calls[0][0].spec.includeStepTiming).toBe(false)
@@ -114,13 +114,19 @@ it('requests timing for the box plot and draws repeated events in order', async 
       spec: { ...query.mock.calls[0][0].spec, includeStepTiming: true },
     }),
   )
-  const box = within(plot).getByRole('figure', { name: 'Conversion time box plot' })
-  expect(box.querySelector('[data-bar-whisker]')).toBeTruthy()
+  const violin = within(plot).getByRole('figure', { name: 'Conversion time violin plot' })
+  const [many, few] = violin.querySelector('[data-violin]')?.children ?? []
+  expect(many.querySelector('path')).toBeTruthy()
+  expect(few.querySelectorAll('circle')).toHaveLength(3)
   expect(rows()).toEqual([
     ['cart → checkout', '200', expect.stringMatching(/^9s 98\dms$/)],
     ['checkout → cart (2)', '3', '20s'],
   ])
 
+  fireEvent.click(within(plot).getByRole('button', { name: 'plot Violin plot' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Box plot' }))
+  const box = within(plot).getByRole('figure', { name: 'Conversion time box plot' })
+  expect(box.querySelector('[data-bar-whisker]')).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(2)
 
   fireEvent.click(screen.getByRole('button', { name: 'view Time to convert' }))

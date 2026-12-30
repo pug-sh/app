@@ -6,10 +6,12 @@ export const FunnelTimingTable = ({
   rows,
   caption,
   hasBreakdown,
+  short,
 }: {
   rows: TimingRow[]
   caption: ReactNode
   hasBreakdown: boolean
+  short: boolean
 }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-left text-xs">
@@ -19,7 +21,7 @@ export const FunnelTimingTable = ({
           <th scope="col" className="py-1 pr-2 font-medium">
             {hasBreakdown ? <Trans>Group</Trans> : <Trans>Transition</Trans>}
           </th>
-          {timingNumbers(rows[0]).map(({ label }) => (
+          {timingNumbers(rows[0], { short }).map(({ label }) => (
             // Without break-keep, Chinese would break between two letters.
             <th key={label} scope="col" className="px-2 py-1 text-right font-medium break-keep last:pr-0">
               {label}
@@ -33,7 +35,7 @@ export const FunnelTimingTable = ({
             <th scope="row" translate="no" className="min-w-28 py-1.5 pr-2 font-normal [overflow-wrap:anywhere]">
               {row.label}
             </th>
-            {timingNumbers(row).map(({ label, value }) => (
+            {timingNumbers(row, { short }).map(({ label, value }) => (
               <td key={label} className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums last:pr-0">
                 {value}
               </td>

@@ -2911,6 +2911,10 @@ msgid "Bounce rate"
 msgstr "跳出率"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Box plot"
+msgstr "箱线图"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Boxes show the middle 50%. Whiskers show the full range."
 msgstr "箱体显示中间50%的数据，须线显示完整范围。"
 
@@ -3568,6 +3572,10 @@ msgstr "转化用时箱线图"
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Conversion time distribution"
 msgstr "转化用时分布"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Conversion time violin plot"
+msgstr "转化用时小提琴图"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion trend"
@@ -8499,6 +8507,10 @@ msgstr "请确认密码"
 msgid "Please try again."
 msgstr "请重试。"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "plot"
+msgstr "图表"
+
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Position in the replay"
 msgstr "回放位置"
@@ -9748,6 +9760,10 @@ msgstr "设置指南"
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "shaded band is a usual day"
 msgstr "阴影带为平常范围"
+
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Shapes for larger groups are estimated from samples."
+msgstr "较大分组的形状根据样本估算。"
 
 #: src/components/share-chart-button.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
@@ -12338,6 +12354,10 @@ msgstr "查看者"
 msgid "Views"
 msgstr "浏览量"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Violin plot"
+msgstr "小提琴图"
+
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"
 msgstr "访问时长"
@@ -12659,6 +12679,10 @@ msgstr "为什么有变化？"
 msgid "Why?"
 msgstr "为什么？"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
+msgstr "较宽的部分表示更常见的用时。少于{MIN_VIOLIN_SAMPLES}条用时记录的分组以散点显示。"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Width"
 msgstr "宽度"
@@ -12954,39 +12978,3 @@ msgstr "当前按 Z 到 A 排序，点击改为 A 到 Z"
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "Zoom in"
 msgstr "放大"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "All converters"
-msgstr "所有完成转化的用户"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Box plot"
-msgstr "箱线图"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Conversion durations are unavailable for this selection."
-msgstr "当前选择没有可用的转化用时数据。"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Conversion time summary"
-msgstr "转化耗时摘要"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Conversion time violin plot"
-msgstr "转化耗时小提琴图"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "P95"
-msgstr "P95"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "plot"
-msgstr "图表"
-
-#: src/pages/routegen/insights/charts/funnel-timing-violin.tsx
-msgid "Time between steps on a logarithmic scale. Wider sections show more common durations. Groups with fewer than {MIN_VIOLIN_SAMPLES} durations appear as dots."
-msgstr "步骤之间的耗时以对数刻度显示。较宽的部分表示更常见的耗时。少于 {MIN_VIOLIN_SAMPLES} 条耗时记录的分组以散点显示。"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Violin plot"
-msgstr "小提琴图"

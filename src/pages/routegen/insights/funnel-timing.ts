@@ -7,6 +7,7 @@ import { durationSeconds } from './funnel-options'
 import { formatValue } from './value-format'
 
 type FunnelStep = FunnelSeriesData['steps'][number]
+export type TimingPlot = 'violin' | 'box'
 
 /** How long people took to one step, in seconds. */
 export type TimingRow = {
@@ -59,17 +60,24 @@ export const formatSeconds = (seconds: number) =>
 
 const orDash = (seconds: number | undefined) => (seconds === undefined ? '–' : formatSeconds(seconds))
 
-/** What the table says of a row, and a hover card, which has room to say which of them are estimated. */
-export const timingNumbers = (row: TimingRow, { saysEstimated = false } = {}) => {
+/**
+ * What the table says of a row, and a hover card, which has room to say which of them are estimated. `short` is for a plot
+ * that shows neither ends nor quartiles.
+ */
+export const timingNumbers = (row: TimingRow, { saysEstimated = false, short = false } = {}) => {
   const { timed, times } = row
   const estimated = saysEstimated && isEstimated(row)
+  const people = { label: t`Timed conversions`, value: timed === undefined ? '–' : formatCount(timed) }
+  const median = { label: t`Median`, value: orDash(times?.median) }
+  const p95 = { label: t`95th percentile`, value: orDash(times?.p95) }
+  if (short) return [people, median, p95]
   return [
-    { label: t`Timed conversions`, value: timed === undefined ? '–' : formatCount(timed) },
+    people,
     { label: t`Minimum`, value: orDash(times?.min) },
     { label: estimated ? t`25th percentile (est.)` : t`25th percentile`, value: orDash(times?.q1) },
-    { label: t`Median`, value: orDash(times?.median) },
+    median,
     { label: estimated ? t`75th percentile (est.)` : t`75th percentile`, value: orDash(times?.q3) },
-    { label: t`95th percentile`, value: orDash(times?.p95) },
+    p95,
     { label: t`Maximum`, value: orDash(times?.max) },
   ]
 }

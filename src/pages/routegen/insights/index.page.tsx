@@ -116,7 +116,7 @@ import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-ed
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
-import { drawsTimes } from './funnel-timing'
+import { drawsTimes, type TimingPlot } from './funnel-timing'
 import {
   breakdownLabel,
   canShareInsight,
@@ -187,6 +187,7 @@ const Insights = () => {
     viewMode: ViewMode
     visualization: VisualizationOptions
     funnelView: 'conversion' | 'timing'
+    timingPlot: TimingPlot
   }>()
 
   useEffect(() => {
@@ -216,6 +217,7 @@ const Insights = () => {
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
   const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
+  const [timingPlot, setTimingPlot] = useState(() => kept?.timingPlot ?? 'violin')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -370,7 +372,7 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization, funnelView }))
+  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization, funnelView, timingPlot }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -1197,7 +1199,8 @@ const Insights = () => {
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
                 funnelSeriesData={funnelSeriesData}
-                funnelTiming={showFunnelTiming}
+                timingPlot={showFunnelTiming ? timingPlot : undefined}
+                onTimingPlot={setTimingPlot}
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
