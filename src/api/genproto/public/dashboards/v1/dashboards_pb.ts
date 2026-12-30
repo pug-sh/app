@@ -11,8 +11,8 @@ import type { TimeRange } from "../../../common/v1/time_pb";
 import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { RenderedDashboard } from "../../../dashboard/dashboards/v1/dashboards_pb";
 import { file_dashboard_dashboards_v1_dashboards } from "../../../dashboard/dashboards/v1/dashboards_pb";
-import type { Duration } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Granularity } from "../../../shared/insights/v1/insights_pb";
 import { file_shared_insights_v1_insights } from "../../../shared/insights/v1/insights_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file public/dashboards/v1/dashboards.proto.
  */
 export const file_public_dashboards_v1_dashboards: GenFile = /*@__PURE__*/
-  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSKYAwojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAESOgoHbWF4X2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIOukgLqgEIIgQIgKMFMgA6rgG6SKoBGqcBCjhxdWVyeV9zaGFyZWRfZGFzaGJvYXJkX3JlcXVlc3QudmFsaWRfdGltZV9yYW5nZV9vdmVycmlkZRIndGltZV9yYW5nZSBvdmVycmlkZSBtdXN0IGhhdmUgZnJvbSA8IHRvGkIhaGFzKHRoaXMudGltZV9yYW5nZSkgfHwgdGhpcy50aW1lX3JhbmdlLmZyb20gPCB0aGlzLnRpbWVfcmFuZ2UudG9YAiKDAQokU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlc3BvbnNlEj0KCWRhc2hib2FyZBgBIAEoCzIqLmRhc2hib2FyZC5kYXNoYm9hcmRzLnYxLlJlbmRlcmVkRGFzaGJvYXJkEhoKEnJlcG9ydGluZ190aW1lem9uZRgCIAEoCVgCMpwBChdTaGFyZWREYXNoYm9hcmRzU2VydmljZRKAAQoFUXVlcnkSOS5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVF1ZXJ5UmVxdWVzdBo6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZSIAQmBaUGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vcHVibGljL2Rhc2hib2FyZHMvdjE7cHVibGljZGFzaGJvYXJkc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_google_protobuf_duration, file_shared_insights_v1_insights]);
+  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSKuAwojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAESOgoHbWF4X2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIOukgLqgEIIgQIgKMFMgASFAoMdmlld2VyX3Rva2VuGAUgASgJOq4BukiqARqnAQo4cXVlcnlfc2hhcmVkX2Rhc2hib2FyZF9yZXF1ZXN0LnZhbGlkX3RpbWVfcmFuZ2Vfb3ZlcnJpZGUSJ3RpbWVfcmFuZ2Ugb3ZlcnJpZGUgbXVzdCBoYXZlIGZyb20gPCB0bxpCIWhhcyh0aGlzLnRpbWVfcmFuZ2UpIHx8IHRoaXMudGltZV9yYW5nZS5mcm9tIDwgdGhpcy50aW1lX3JhbmdlLnRvWAIigwEKJFNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZRI9CglkYXNoYm9hcmQYASABKAsyKi5kYXNoYm9hcmQuZGFzaGJvYXJkcy52MS5SZW5kZXJlZERhc2hib2FyZBIaChJyZXBvcnRpbmdfdGltZXpvbmUYAiABKAlYAiJiCiRTaGFyZWREYXNoYm9hcmRzU2VydmljZVVubG9ja1JlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIeCghwYXNzd29yZBgCIAEoCUIMukgJyAEBcgQQAShIWAIicAolU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VVbmxvY2tSZXNwb25zZRIUCgx2aWV3ZXJfdG9rZW4YASABKAkSLwoLZXhwaXJlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIyogIKF1NoYXJlZERhc2hib2FyZHNTZXJ2aWNlEoABCgVRdWVyeRI5LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXF1ZXN0GjoucHVibGljLmRhc2hib2FyZHMudjEuU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlc3BvbnNlIgASgwEKBlVubG9jaxI6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlVW5sb2NrUmVxdWVzdBo7LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlVW5sb2NrUmVzcG9uc2UiAEJgWlBnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3B1YmxpYy9kYXNoYm9hcmRzL3YxO3B1YmxpY2Rhc2hib2FyZHN2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_google_protobuf_duration, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
 
 /**
  * @generated from message public.dashboards.v1.SharedDashboardsServiceQueryRequest
@@ -52,6 +52,13 @@ export type SharedDashboardsServiceQueryRequest = Message<"public.dashboards.v1.
    * @generated from field: google.protobuf.Duration max_age = 4;
    */
   maxAge?: Duration | undefined;
+
+  /**
+   * What Unlock gave for the link's password. A link without one ignores it.
+   *
+   * @generated from field: string viewer_token = 5;
+   */
+  viewerToken: string;
 };
 
 /**
@@ -88,16 +95,81 @@ export const SharedDashboardsServiceQueryResponseSchema: GenMessage<SharedDashbo
   messageDesc(file_public_dashboards_v1_dashboards, 1);
 
 /**
+ * @generated from message public.dashboards.v1.SharedDashboardsServiceUnlockRequest
+ */
+export type SharedDashboardsServiceUnlockRequest = Message<"public.dashboards.v1.SharedDashboardsServiceUnlockRequest"> & {
+  /**
+   * @generated from field: string share_id = 1;
+   */
+  shareId: string;
+
+  /**
+   * At most 72 bytes, as long as a link's password can be.
+   *
+   * @generated from field: string password = 2;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message public.dashboards.v1.SharedDashboardsServiceUnlockRequest.
+ * Use `create(SharedDashboardsServiceUnlockRequestSchema)` to create a new message.
+ */
+export const SharedDashboardsServiceUnlockRequestSchema: GenMessage<SharedDashboardsServiceUnlockRequest> = /*@__PURE__*/
+  messageDesc(file_public_dashboards_v1_dashboards, 2);
+
+/**
+ * @generated from message public.dashboards.v1.SharedDashboardsServiceUnlockResponse
+ */
+export type SharedDashboardsServiceUnlockResponse = Message<"public.dashboards.v1.SharedDashboardsServiceUnlockResponse"> & {
+  /**
+   * Opens the link until expire_time, or until its password changes. Whoever has it needs no
+   * password, so keep it as you would one.
+   *
+   * @generated from field: string viewer_token = 1;
+   */
+  viewerToken: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expire_time = 2;
+   */
+  expireTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message public.dashboards.v1.SharedDashboardsServiceUnlockResponse.
+ * Use `create(SharedDashboardsServiceUnlockResponseSchema)` to create a new message.
+ */
+export const SharedDashboardsServiceUnlockResponseSchema: GenMessage<SharedDashboardsServiceUnlockResponse> = /*@__PURE__*/
+  messageDesc(file_public_dashboards_v1_dashboards, 3);
+
+/**
  * @generated from service public.dashboards.v1.SharedDashboardsService
  */
 export const SharedDashboardsService: GenService<{
   /**
+   * A link with a password takes the viewer_token that Unlock gave for it. Without a valid one the
+   * answer is PermissionDenied with SHARE_PASSWORD_REQUIRED, and says nothing else about the link.
+   *
    * @generated from rpc public.dashboards.v1.SharedDashboardsService.Query
    */
   query: {
     methodKind: "unary";
     input: typeof SharedDashboardsServiceQueryRequestSchema;
     output: typeof SharedDashboardsServiceQueryResponseSchema;
+  },
+  /**
+   * Trades a link's password for a viewer_token. A wrong one is PermissionDenied with
+   * SHARE_PASSWORD_WRONG. After 5 wrong ones in 15 minutes from one address, or 50 in a day from
+   * all of them, the link takes no password, not even the right one, and the answer is
+   * ResourceExhausted with SHARE_UNLOCK_LIMIT. A link without a password takes any.
+   *
+   * @generated from rpc public.dashboards.v1.SharedDashboardsService.Unlock
+   */
+  unlock: {
+    methodKind: "unary";
+    input: typeof SharedDashboardsServiceUnlockRequestSchema;
+    output: typeof SharedDashboardsServiceUnlockResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_public_dashboards_v1_dashboards, 0);
