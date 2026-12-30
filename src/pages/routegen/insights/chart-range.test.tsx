@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
+import { trackFeature } from '@/analytics/pug'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -235,6 +236,7 @@ it('opens a timeline of the chart window and opens its notes in the drawer', asy
   expect(holiday.querySelector<HTMLElement>('[aria-hidden] > :last-child')?.style.width).toContain('3 /')
 
   await waitFor(() => expect(document.activeElement).toBe(panel))
+  expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
   const filter = (await notesMenu()).getByRole('checkbox', { name: 'Release' })
   fireEvent.click(filter)
   expect(timeline.queryByRole('button', { name: /^Holiday sale/ })).toBeNull()
