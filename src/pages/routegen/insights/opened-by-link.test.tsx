@@ -1,6 +1,7 @@
 import { create, fromJsonString, toJson } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -63,10 +64,16 @@ const searchOf = (hash: string) => {
   return search
 }
 
+// With a store of its own, or a second load would find the page as it was left.
 const load = async () => {
   rpc.query.mockClear()
   await act(async () => {
-    render(<Insights />, { wrapper: PerEntry })
+    render(
+      <Provider store={createStore()}>
+        <Insights />
+      </Provider>,
+      { wrapper: PerEntry },
+    )
   })
   await waitFor(() => expect(rpc.query).toHaveBeenCalled())
   return rpc.query.mock.lastCall?.[0] as QueryRequest
