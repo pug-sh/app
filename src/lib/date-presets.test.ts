@@ -71,6 +71,15 @@ describe('lastNMonths', () => {
 
 const HOUR_MS = 60 * 60 * 1000
 
+// Cairo set its clocks back at midnight on October 30, 2026, so the hour before came twice.
+it('counts a day to its very end, where its last hour comes twice', () => {
+  inZone('Africa/Cairo', () => {
+    at(2026, 9, 30, 15)
+    const { from, to } = resolvePreset('Yesterday')
+    expect([from, to].map(date => date.toISOString())).toEqual(['2026-10-28T21:00:00.000Z', '2026-10-29T21:59:59.999Z'])
+  })
+})
+
 // setHours counted wall-clock hours, so the preset queried a window its own label disagreed with.
 describe('lastNHours', () => {
   it('spans 24 elapsed hours across the fall-back transition', () => {
@@ -297,4 +306,16 @@ describe('fmtChipRange', () => {
     ['whole days, midnight to midnight', march(4), march(5), 'Mar 4 – Mar 5'],
     ['two days', march(4, 9), march(6, 9), 'Mar 4 – Mar 6'],
   ])('names %s', (_, from, to, label) => expect(fmtChipRange({ from, to })).toBe(label))
+
+  it.each([
+    ['whole days', '2026-11-30T18:30:00Z', '2026-12-28T18:29:59.999Z', 'Dec 1 – Dec 28'],
+    ['days up to now', '2026-11-28T18:30:00Z', '2026-12-29T20:34:00Z', 'Nov 29 – Dec 30'],
+    ['part of a day', '2026-12-04T03:30:00Z', '2026-12-04T16:00:00Z', 'Dec 4, 09:00 – 21:30'],
+    ['the end of last year', '2025-12-30T18:30:00Z', '2026-01-02T18:29:59.999Z', 'Dec 31, 2025 – Jan 2'],
+  ])('names %s of a zone, wherever the browser is', (_, from, to, label) => {
+    inZone('America/Los_Angeles', () => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-30T06:00:00Z'), toFake: ['Date'] })
+      expect(fmtChipRange({ from: new Date(from), to: new Date(to) }, 'Asia/Kolkata')).toBe(label)
+    })
+  })
 })

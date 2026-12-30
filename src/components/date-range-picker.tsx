@@ -5,13 +5,11 @@ import { useEffect, useState } from 'react'
 import { FocusableDayButton } from '@/components/focusable-day-button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { fmtChipRange, fmtDate, presetName, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { endOfDay, fmtChipRange, fmtDate, presetName, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { calendarWords } from '@/lib/languages'
 import { cn } from '@/lib/utils'
 
 const CALENDAR_PARTS = { DayButton: FocusableDayButton }
-
-const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
 
 export interface TimeRange {
   from: Date

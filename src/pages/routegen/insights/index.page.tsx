@@ -55,13 +55,7 @@ import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
-import {
-  alignRangeStart,
-  clampGranularity,
-  clampRange,
-  granularityDisabledReason,
-  isGranularityAllowed,
-} from '@/lib/granularity'
+import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
@@ -75,6 +69,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { barsOver, firstBar, hasNoBars } from './bars'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -135,7 +130,7 @@ import {
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { compareWithPrior } from './period-change'
-import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
+import { datesBlockedReason, rowsBlockedReason } from './retention-days'
 import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
@@ -269,16 +264,8 @@ const Insights = () => {
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
-  // Neither has buckets, but a request names a size for them, and each size has a longest range.
-  const hasNoBuckets = isWeekdayHour || isHowOften
-  const ownGranularity = () => {
-    if (hasNoBuckets) return clampGranularity(Granularity.DAY, timeRange)
-    // 24-hour days and day ranges don't go with every size of the rows.
-    return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
-  }
-  const granularity = ownGranularity()
-  // They start on a whole hour, as a tile does on a board by hour, and on a day over a range too long for such a board.
-  const startsOn = isGranularityAllowed(Granularity.HOUR, timeRange) ? Granularity.HOUR : Granularity.DAY
+  const hasNoBuckets = hasNoBars(askedType)
+  const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -526,15 +513,12 @@ const Insights = () => {
         granularity,
         timeRange: toProtoTimeRange(
           timeRange
-            ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
-                to: timeRange.to,
-              }
+            ? { from: firstBar(askedType, timeRange, granularity, reportingTimeZone), to: timeRange.to }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
+    [askedSpec, askedType, granularity, timeRange, reportingTimeZone],
   )
 
   // Remote query execution.
