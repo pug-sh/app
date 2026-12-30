@@ -24,6 +24,7 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { insightsRPCAtom } from '@/api/rpc'
+import { useCan } from '@/auth/can'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -136,6 +137,7 @@ import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, tot
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { askWithTotalAtom } from './session-total'
 import { formType, sessionFormat, sessionQuery } from './sessions'
+import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
@@ -169,6 +171,7 @@ const getInitialGranularity = (initialGranularity: Granularity | undefined) => {
 const Insights = () => {
   // Project and RPC context.
   const project = useAtomValue(activeProjectAtom)
+  const can = useCan()
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -861,6 +864,22 @@ const Insights = () => {
     topK,
     sessionMetric: askedSpec.session?.metric,
   })
+  const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
+  const shareLink = (title: string) =>
+    tileSpec &&
+    timeRange && (
+      <ShareLink
+        title={title}
+        spec={tileSpec}
+        viewMode={viewMode}
+        viewReason={
+          showFunnelTiming ? t`A link can't show this view yet. Switch it back to Conversion first.` : undefined
+        }
+        visualization={drawsTrends ? visualization : undefined}
+        granularity={granularity}
+        range={timeRange}
+      />
+    )
   const viewChip = (
     <OptionChip
       label={t`view`}
@@ -896,12 +915,14 @@ const Insights = () => {
               <Trans>Download CSV</Trans>
             </Button>
           ) : null}
-          {canShare ? (
+          {canShare && (canLink || !isMap) ? (
             <ShareChartButton
-              targetRef={chartRef}
+              // The map paints into a WebGL canvas, which a DOM snapshot copies as a blank rectangle.
+              targetRef={isMap ? undefined : chartRef}
               defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
+              link={canLink ? shareLink : undefined}
             />
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}

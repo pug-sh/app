@@ -11,6 +11,7 @@ import PasswordInput from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { rpcErrorMessage } from '@/lib/rpc-error'
+import { savedPasswordName } from './routegen/dashboards/link-password'
 import { unlockSharedAtom } from './shared-dashboard.atoms'
 import { Shell } from './shared-dashboard-skeleton'
 
@@ -54,7 +55,7 @@ export const SharedPassword = ({ shareId, onGone }: { shareId: string; onGone: (
           <Field data-invalid={!!errors.password} className="flex-1 text-left">
             <PasswordInput
               {...form.register('password')}
-              shareId={shareId}
+              savedAs={savedPasswordName(shareId)}
               autoComplete="current-password"
               placeholder={t`Password`}
               aria-label={t`Password`}

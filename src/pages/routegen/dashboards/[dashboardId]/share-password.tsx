@@ -13,34 +13,35 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
 import type { ShareChange } from '../dashboard.atoms'
+import { linkPassword, savedPasswordName } from '../link-password'
 
-// Counted as the server does: characters for the least, and bytes for the most, where a Russian letter takes two and a
-// Chinese one three.
-const schema = () =>
-  z.object({
-    password: z
-      .string()
-      .refine(password => [...password].length >= 6, t`Password must be at least 6 characters`)
-      .refine(
-        password => new TextEncoder().encode(password).length <= 72,
-        t`This password is too long. Use a shorter one.`,
-      ),
-  })
-
-const PasswordForm = ({
+/** Asks for a link's new password, and keeps what was typed when it couldn't be saved. */
+export const PasswordForm = ({
   shareId,
   replaces,
+  inRow = false,
   onSave,
   onClose,
 }: {
   shareId: string
   replaces: boolean
+  // In a row of a list, where somebody has asked for it and can leave it again.
+  inRow?: boolean
   onSave: (password: string) => Promise<boolean>
   onClose: () => void
 }) => {
   const id = useId()
-  const form = useForm({ resolver: zodResolver(schema()), defaultValues: { password: '' } })
+  const form = useForm({
+    resolver: zodResolver(z.object({ password: linkPassword() })),
+    defaultValues: { password: '' },
+  })
   const { errors, isDirty, isSubmitting } = form.formState
+
+  const wasAskedFor = replaces || inRow
+  const label = () => {
+    if (replaces) return t`New password`
+    return inRow ? t`Password` : t`Password (optional)`
+  }
 
   const save = async ({ password }: { password: string }) => {
     if (await onSave(password)) onClose()
@@ -50,26 +51,26 @@ const PasswordForm = ({
     <form
       onSubmit={form.handleSubmit(save)}
       onKeyDown={event => {
-        if (event.key !== 'Escape' || !replaces || isComposing(event)) return
-        // Goes back to the password there is, and the box around it stays open.
+        if (event.key !== 'Escape' || !wasAskedFor || isComposing(event)) return
+        // Goes back to what was there, and the box around it stays open.
         event.stopPropagation()
         if (!isSubmitting) onClose()
       }}
     >
       <Field data-invalid={!!errors.password} className="gap-1.5">
         <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
-          {replaces ? t`New password` : t`Password (optional)`}
+          {label()}
         </FieldLabel>
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <PasswordInput
               {...form.register('password')}
               id={id}
-              shareId={shareId}
+              savedAs={savedPasswordName(shareId)}
               autoComplete="new-password"
               aria-invalid={!!errors.password}
               readOnly={isSubmitting}
-              autoFocus={replaces}
+              autoFocus={wasAskedFor}
             />
           </div>
           {isDirty && (
@@ -78,6 +79,11 @@ const PasswordForm = ({
               <BusyLabel busy={isSubmitting}>
                 <Trans>Save</Trans>
               </BusyLabel>
+            </Button>
+          )}
+          {inRow && (
+            <Button variant="ghost" onClick={onClose} disabled={isSubmitting} className="text-foreground">
+              <Trans>Cancel</Trans>
             </Button>
           )}
         </div>

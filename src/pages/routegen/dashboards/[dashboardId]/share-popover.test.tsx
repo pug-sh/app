@@ -45,6 +45,36 @@ it('offers a password only once there is a link', async () => {
   expect(screen.getByText(WITH_LINK)).toBeTruthy()
 })
 
+it("says that a formula's hidden lines go along", async () => {
+  const WORDS = /^A formula here uses hidden lines\./
+  const chart = (expression: string) => ({
+    content: {
+      case: 'insight' as const,
+      value: {
+        spec: {
+          events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' }, hidden: true }],
+          formulas: [{ expression }],
+        },
+      },
+    },
+  })
+  const show = (expression: string) =>
+    render(
+      <ShareControl
+        dashboard={create(DashboardSchema, { id: 'd1', shareId: 's1', tiles: [chart(expression)] })}
+        onShare={vi.fn()}
+      />,
+    )
+  const { unmount } = show('A * 2')
+  await act(async () => fireEvent.click(screen.getByRole('button')))
+  expect(screen.queryByText(WORDS)).toBeNull()
+  unmount()
+
+  show('A / B')
+  await act(async () => fireEvent.click(screen.getByRole('button')))
+  expect(screen.getByText(WORDS)).toBeTruthy()
+})
+
 it('sets a password, and says who can open the link then', async () => {
   const onShare = await open({ shareId: 's1' })
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
