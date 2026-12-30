@@ -70,6 +70,14 @@ const IN_INDIA = [
 const FROM_INDIA = param('pf', IN_INDIA)
 const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
 const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
+const STEPS = [
+  { eventKind: 'page_view', total: 5 },
+  { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
+]
+const FUNNEL = `it=${InsightType.FUNNEL}&${param(
+  'ef',
+  STEPS.map(({ eventKind: kind }) => ({ kind, filters: [] })),
+)}`
 
 // A page that isn't kept, with a link like a tile's.
 vi.mock('./routegen/members/index.page', async () => {
@@ -165,6 +173,14 @@ const pick = async (label: string, option: string) => {
   await click(chip(label))
   await click(await screen.findByText(option))
 }
+// How long the steps of a funnel take, as box plots.
+const pickBoxPlot = async () => {
+  const value = { series: [{ steps: STEPS }] }
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value } }))
+  await pick('view', 'Time to convert')
+  await waitFor(() => chip('plot'))
+  await pick('plot', 'Box plot')
+}
 const column = (name: string) => page().getByRole('columnheader', { name })
 const sortBy = (name: string) => click(within(column(name)).getByRole('button'))
 const userChip = (user: string) => page().queryByText(user)
@@ -254,16 +270,8 @@ describe('an entry of the sidebar opens a page as it was left', () => {
   })
 
   it('Insights, with how long the steps of a funnel take', async () => {
-    const steps = [
-      { eventKind: 'page_view', total: 5 },
-      { eventKind: 'sign_up', total: 3, timing: timed([8, 9, 10]) },
-    ]
-    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'funnel', value: { series: [{ steps }] } } }))
-    const events = steps.map(({ eventKind: kind }) => ({ kind, filters: [] }))
-    await open(`/p/p1/insights?it=${InsightType.FUNNEL}&${param('ef', events)}`)
-    await pick('view', 'Time to convert')
-    await waitFor(() => chip('plot'))
-    await pick('plot', 'Box plot')
+    await open(`/p/p1/insights?${FUNNEL}`)
+    await pickBoxPlot()
     await goAway()
     await go('Insights')
     expect(says('view')).toBe('Time to convert')
@@ -320,12 +328,19 @@ describe('an entry of the sidebar opens a page as it was left', () => {
 // A tab reloads by itself for a newer version, which would lose what its address leaves out.
 describe('what a page has picked keeps the tab from reloading', () => {
   const insights = `/p/p1/insights?${PAGE_VIEWS}`
+  const funnel = `/p/p1/insights?${FUNNEL}`
   const person = '/p/p1/profiles/someone/events'
+  const pickBoxPlotAndGoBack = async () => {
+    await pickBoxPlot()
+    await pick('view', 'Conversion')
+  }
 
   it.each([
     ['the view of a chart', insights, () => pick('view', 'Bar (stacked)')],
     ['the analysis of a chart', insights, () => pick('analysis', 'Running total')],
     ['the timeline of notes', insights, () => pick('notes', 'Timeline')],
+    ['how long the steps of a funnel take', funnel, () => pick('view', 'Time to convert')],
+    ["the box plot of a funnel's times, also once the conversion shows again", funnel, pickBoxPlotAndGoBack],
     ['the user of Events', '/p/p1/events', () => pickUser('u-1')],
     ['the dates of Events', '/p/p1/events', () => pick('time', 'Last 7 days')],
     ['all time on Events', '/p/p1/events', () => pick('time', 'All time')],

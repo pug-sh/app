@@ -384,6 +384,8 @@ const Insights = () => {
   // The address has the view by weekday and hour, as a kind of chart.
   const hasOwnLook =
     timelineOpen ||
+    funnelView !== 'conversion' ||
+    timingPlot !== 'violin' ||
     (pickedView !== 'line' && pickedView !== 'weekday-hour') ||
     !equals(VisualizationOptionsSchema, visualization, create(VisualizationOptionsSchema))
 
