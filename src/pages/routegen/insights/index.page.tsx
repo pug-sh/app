@@ -116,6 +116,7 @@ import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
+import { FunnelControls } from './funnel-controls'
 import {
   breakdownLabel,
   canShareInsight,
@@ -214,6 +215,10 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  const [funnelOptions, setFunnelOptions] = useState(() => ({
+    conversionWindow: initialFilterState.conversionWindow,
+    includeStepTiming: initialFilterState.includeStepTiming,
+  }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
@@ -308,6 +313,7 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isSessions = insightType === InsightType.SESSION_STATS
+  const isFunnel = insightType === InsightType.FUNNEL
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
@@ -331,6 +337,7 @@ const Insights = () => {
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
+      ...funnelOptions,
       topK: isTopK ? topK : undefined,
       map: isMap ? map : undefined,
       retention: retentionOptions,
@@ -350,6 +357,7 @@ const Insights = () => {
     breakdowns,
     isUserFlow,
     userFlowConfig,
+    funnelOptions,
     isTopK,
     topK,
     isMap,
@@ -429,6 +437,7 @@ const Insights = () => {
               ...rowMeasure(askedType, entry),
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
+        ...(isFunnel ? funnelOptions : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
@@ -445,6 +454,7 @@ const Insights = () => {
     isMap,
     isSessions,
     isUserFlow,
+    isFunnel,
     takesBreakdowns,
     insightType,
     askedType,
@@ -454,6 +464,7 @@ const Insights = () => {
     sentEntries,
     retentionOptions,
     userFlowConfig,
+    funnelOptions,
     breakdowns,
     includeCookieless,
     includeBots,
@@ -482,6 +493,8 @@ const Insights = () => {
     propFilters,
     breakdowns,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
+    conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
+    includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
     topK: isTopK ? topK : undefined,
     map: isMap ? map : undefined,
     retention: isRetention ? retentionOptions : undefined,
@@ -603,7 +616,7 @@ const Insights = () => {
         includeCookieless,
         includeBots,
         breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
-        conversionWindow: undefined,
+        ...funnelOptions,
         savedGroups: undefined,
       })
     : undefined
@@ -1010,6 +1023,7 @@ const Insights = () => {
                   ) : null
                 }
               />
+              {isFunnel && <FunnelControls options={funnelOptions} onChange={setFunnelOptions} />}
               {isRetention && !addsUp && (
                 <RowsHint
                   more={

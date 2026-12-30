@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { EventActions } from '@/components/event-actions'
@@ -18,14 +18,17 @@ import { resolveInlineProps } from '@/lib/well-known-events'
 const TimelineEventItem = ({
   event,
   timeLabel,
+  aside,
   place,
   range,
   rail = true,
 }: {
   event: ActivityEvent
   timeLabel: { primary: string; secondary: string } | null
+  // What the list itself says about it, beside its name.
+  aside?: ReactNode
   // Where it stands, and that page's dates if it has any: what an open event leads to is over the same ones.
-  place: 'profile' | 'session'
+  place: 'profile' | 'session' | 'replay'
   range?: TimeRange
   // The line and dot that join a timeline's rows. A short list of recent events, like the profile overview's, has no
   // timeline to draw.
@@ -74,6 +77,7 @@ const TimelineEventItem = ({
                 <HoverSwap primary={timeLabel.primary} secondary={timeLabel.secondary} />
               </span>
             )}
+            {aside}
           </div>
           <div className="min-w-0 flex-1">
             <InlineEventProps {...inlineResult} />

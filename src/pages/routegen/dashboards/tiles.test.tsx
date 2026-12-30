@@ -125,7 +125,7 @@ const items = () => screen.getAllByRole('menuitem').map(item => item.textContent
 // The one setting for every chart, which the page's toolbar has too.
 it("a tile's menu hides the notes, and shows them again", async () => {
   const store = await openMenu(DashboardTileViewMode.LINE)
-  expect(items()).toEqual(['Duplicate', 'Hide notes'])
+  expect(items()).toEqual(['Duplicate', 'Copy tile', 'Hide notes'])
 
   fireEvent.click(screen.getByRole('menuitem', { name: 'Hide notes' }))
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
@@ -141,7 +141,7 @@ it("a tile's menu goes on saying what it did while it fades out", async () => {
   keepFading()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Hide notes' }))
   await waitFor(() => expect(screen.getByRole('menu').dataset).toHaveProperty('closed'))
-  expect(items()).toEqual(['Duplicate', 'Hide notes'])
+  expect(items()).toEqual(['Duplicate', 'Copy tile', 'Hide notes'])
 })
 
 // The grid around a tile selects it on a press, and the menu is inside the tile for React, though not on the page.
@@ -154,7 +154,7 @@ it("a press in a tile's menu leaves the tile alone", async () => {
 
 it('the menu of a tile that draws no notes has nothing for them', async () => {
   await openMenu(DashboardTileViewMode.KPI)
-  expect(items()).toEqual(['Duplicate'])
+  expect(items()).toEqual(['Duplicate', 'Copy tile'])
 })
 
 // As on the Overview: a heading to a screen reader and a label to the eye, so a theme's title font is for its figure.
@@ -248,7 +248,7 @@ it('an edited tile has every action of its own in its menu, Delete last', async 
   )
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   await screen.findByRole('menu')
-  expect(items()).toEqual(['Duplicate', 'Open in Insights', 'Hide notes', 'Delete'])
+  expect(items()).toEqual(['Duplicate', 'Open in Insights', 'Copy tile', 'Hide notes', 'Delete'])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
   expect(onRemove).toHaveBeenCalledWith('t1')
 })
@@ -276,6 +276,7 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
     'See events',
     'See people',
     'Refresh this tile',
+    'Copy tile',
     'Edit tile',
     'Hide notes',
   ])
@@ -573,7 +574,7 @@ it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no lin
   )
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   await screen.findByRole('menu')
-  expect(items()).toEqual(['Refresh this tile', 'Hide notes'])
+  expect(items()).toEqual(['Refresh this tile', 'Copy tile', 'Hide notes'])
 })
 
 describe("a tile the server can't read", () => {

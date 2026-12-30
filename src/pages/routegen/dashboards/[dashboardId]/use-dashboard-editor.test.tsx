@@ -7,19 +7,27 @@ import { createStore, Provider } from 'jotai'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
+  ComparePeriod,
   type Dashboard,
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
+  DashboardsServiceUpsertRequestSchema,
   DashboardTileInputSchema,
   DashboardTileViewMode,
   GridPositionSchema,
   InsightTileContentSchema,
+  ThresholdRule_Operator,
+  ThresholdRuleSchema,
+  TileHeaderSchema,
   UnreadableTileContentSchema,
+  VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
+  Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
@@ -29,12 +37,12 @@ import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { refusedBecause } from '@/test/rpc-errors'
 import { createFormula } from '../../insights/formula-state'
-import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
+import { fetchDashboardsAtom, pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { buildTemplateContext, TILE_TEMPLATES } from '../templates'
 
-const { upsert, get } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn() }))
+const { upsert, get, list } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn(), list: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -43,7 +51,7 @@ vi.mock('@/api/rpc', async () => {
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
-    dashboardsRPCAtom: atom({ upsert, get }),
+    dashboardsRPCAtom: atom({ upsert, get, list }),
     insightsRPCAtom: atom({ getFilterSchema: async () => create(GetFilterSchemaResponseSchema) }),
   }
 })
@@ -942,6 +950,97 @@ describe('starting from a dashboard template', () => {
   })
 })
 
+describe('importing a dashboard', () => {
+  const sales = create(DashboardsServiceUpsertRequestSchema, {
+    displayName: 'Sales',
+    description: 'How the shop does',
+    defaultTimeRange: TimeRangePreset.LAST_30_DAYS,
+    defaultGranularity: Granularity.WEEK,
+    tiles: ['Orders', 'Refunds'].map((displayName, i) => ({
+      displayName,
+      position: { x: 0, y: i * 9, w: 36, h: 9 },
+      content: { case: 'markdown' as const, value: { body: 'Launch on Monday' } },
+    })),
+  })
+  const { displayName, description, defaultTimeRange, defaultGranularity } = sales
+  const untitled = 'Untitled dashboard'
+  const start = (
+    before?: (editor: ReturnType<typeof useDashboardEditor>) => void,
+    { store = createStore(), source = sales, empty = create(DashboardSchema, { displayName: untitled }) } = {},
+  ) => {
+    const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+    const editor = renderHook(
+      () => useDashboardEditor({ dashboardId: 'd1', dashboard: empty, setDashboard: vi.fn(), fresh: !empty.id }),
+      { wrapper },
+    ).result
+    if (empty.id) act(() => editor.current.enterEditMode())
+    act(() => before?.(editor.current))
+    act(() => editor.current.importDashboard(source, source.tiles))
+    return editor
+  }
+
+  it('brings all of it to a new dashboard, and goes in one undo', () => {
+    const editor = start()
+    expect(editor.current.effectiveDashboard).toMatchObject({
+      displayName,
+      description,
+      defaultTimeRange,
+      defaultGranularity,
+    })
+    expect(editor.current.effectiveDashboard?.tiles.map(tile => [tile.displayName, tile.position?.y])).toEqual([
+      ['Orders', 0],
+      ['Refunds', 9],
+    ])
+    expect(editor.current.lastChange).toMatchObject({ label: 'Imported Sales' })
+    act(() => editor.current.undo())
+    expect(editor.current.effectiveDashboard).toMatchObject({ displayName: untitled, tiles: [] })
+    expect(editor.current.dirtyCount).toBe(0)
+  })
+
+  // The server stores these where none was picked, so nobody can tell them from a choice.
+  it('leaves a saved dashboard its own time range', () => {
+    const own = { defaultTimeRange: TimeRangePreset.LAST_30_DAYS, defaultGranularity: Granularity.DAY }
+    const source = create(DashboardsServiceUpsertRequestSchema, {
+      ...sales,
+      defaultTimeRange: TimeRangePreset.LAST_90_DAYS,
+    })
+    const editor = start(undefined, {
+      source,
+      empty: create(DashboardSchema, { id: 'd1', displayName: untitled, ...own }),
+    })
+    expect(editor.current.effectiveDashboard).toMatchObject({ displayName, description, ...own })
+    expect(editor.current.effectiveDashboard?.tiles).toHaveLength(2)
+  })
+
+  it('leaves what someone filled in', () => {
+    const own = { displayName: 'Q4 goals', description: 'For Monday', defaultTimeRange: TimeRangePreset.LAST_7_DAYS }
+    const editor = start(({ patchDraftMeta }) => patchDraftMeta(own))
+    expect(editor.current.effectiveDashboard).toMatchObject({ ...own, defaultGranularity })
+    expect(editor.current.effectiveDashboard?.tiles).toHaveLength(2)
+  })
+
+  it('takes a description someone emptied again for none', () => {
+    const editor = start(({ patchDraftMeta }) => patchDraftMeta({ description: '\n' }))
+    expect(editor.current.effectiveDashboard?.description).toBe(description)
+  })
+
+  it('brings its name when it has no tiles', () => {
+    const editor = start(undefined, { source: create(DashboardsServiceUpsertRequestSchema, { displayName }) })
+    expect(editor.current.effectiveDashboard).toMatchObject({ displayName, tiles: [] })
+  })
+
+  it('is called a copy where the project has one of its name', async () => {
+    const store = createStore()
+    list.mockResolvedValue({ dashboards: [create(DashboardSchema, { id: 'd7', displayName })] })
+    await store.set(fetchDashboardsAtom)
+    expect(start(undefined, { store }).current.effectiveDashboard?.displayName).toBe('Copy of Sales')
+  })
+
+  it('closes a tile picker opened on the empty board', () => {
+    expect(start(({ openPicker }) => openPicker()).current.showPicker).toBe(false)
+  })
+})
+
 describe('adding a tile between rows', () => {
   it('puts it on the line it was asked for, under the rows above and over the rest', () => {
     const { result } = renderEditor()
@@ -1126,6 +1225,80 @@ describe('placing a new tile', () => {
     act(() => result.current.setTileWidth('t1', 12))
     expect(position(result, 't1')).toEqual({ x: 0, y: 0, w: 72, h: 18 })
     expect(result.current.lastChange).toMatchObject({ label: 'Resized Signups' })
+  })
+})
+
+describe('pasting tiles', () => {
+  const note = (displayName: string, y = 0) =>
+    create(DashboardTileInputSchema, {
+      displayName,
+      position: { x: 0, y, w: 36, h: 9 },
+      content: { case: 'markdown', value: { body: 'Launch on Monday' } },
+    })
+  const tiles = (result: ReturnType<typeof renderEditor>['result']) => result.current.effectiveDashboard?.tiles ?? []
+  const placed = (result: ReturnType<typeof renderEditor>['result']) =>
+    tiles(result).map(({ displayName, position }) => [displayName, position?.x, position?.y])
+
+  it('starts an edit from view mode, with the tile selected under a name of its own', () => {
+    const { result } = renderEditor()
+    act(() => result.current.pasteTiles([note('signups')]))
+    expect(result.current.mode).toBe('edit')
+    const [, , added] = tiles(result)
+    expect(added.displayName).toBe('signups (2)')
+    expect(result.current.selectedTileId).toBe(added.id)
+    expect(result.current.lastChange).toMatchObject({ label: 'Pasted signups (2)' })
+    act(() => result.current.undo())
+    expect(tiles(result).map(({ id }) => id)).toEqual(['t1', 't2'])
+  })
+
+  it('keeps how a tile is drawn', () => {
+    const look = {
+      viewMode: DashboardTileViewMode.KPI,
+      compare: ComparePeriod.PRIOR,
+      thresholds: [create(ThresholdRuleSchema, { operator: ThresholdRule_Operator.GTE, value: 10 })],
+      header: create(TileHeaderSchema, { icon: '🚀' }),
+      visualization: create(VisualizationOptionsSchema, { logScale: true }),
+    }
+    const { result } = renderEditor()
+    act(() => result.current.pasteTiles([{ ...note('Launch'), ...look }]))
+    expect(tiles(result).at(-1)).toMatchObject(look)
+  })
+
+  it('puts one tile beside the selected one', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode({ tileId: 't1' }))
+    act(() => result.current.pasteTiles([note('Launch')]))
+    expect(placed(result).at(-1)).toEqual(['Launch', 36, 0])
+  })
+
+  it('puts several below the rest as they were arranged, in one step and with none selected', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode({ tileId: 't1' }))
+    act(() => result.current.pasteTiles([note('Launch'), note('Purchases', 9)]))
+    expect(placed(result).slice(2)).toEqual([
+      ['Launch', 0, 37],
+      ['Purchases (2)', 0, 46],
+    ])
+    expect(result.current.selectedTileId).toBeNull()
+    expect(result.current.highlightTileId).toBe(tiles(result)[2].id)
+    expect(result.current.lastChange).toMatchObject({ label: 'Pasted 2 tiles' })
+    act(() => result.current.undo())
+    expect(tiles(result)).toHaveLength(2)
+  })
+
+  it('takes none that would make more than a dashboard holds', () => {
+    const { result } = renderEditor()
+    expect(result.current.incomingBlockedReason(98)).toBeUndefined()
+    expect(result.current.incomingBlockedReason(99)).toBe('A dashboard holds at most 100 tiles.')
+  })
+
+  // Starting an edit would throw the kept one away.
+  it('takes none while a draft waits to be resumed', () => {
+    const store = createStore()
+    const draft = create(DashboardSchema, { ...dashboard, displayName: 'Unsaved' })
+    store.set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
+    const { result } = renderEditor(store)
+    expect(result.current.incomingBlockedReason(1)).toBe('Resume or discard your unsaved edits first.')
   })
 })
 
