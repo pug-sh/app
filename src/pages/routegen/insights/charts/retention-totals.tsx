@@ -382,7 +382,9 @@ export const RetentionTotals = ({
   granularity,
   timeZone,
   compact = false,
+  spendHas,
   onCurrency,
+  onFilterSpend,
 }: {
   result: RetentionResult
   spec: InsightQuerySpec
@@ -390,8 +392,10 @@ export const RetentionTotals = ({
   timeZone: string
   // In a tile, where the lines that are always true stay out.
   compact?: boolean
+  spendHas?: readonly string[]
   // Offers to look at one currency alone, where the second event can be filtered.
   onCurrency?: (code: string) => void
+  onFilterSpend?: () => void
 }) => {
   const titleId = useId()
   const [opened, setOpened] = useState<string[]>([])
@@ -621,7 +625,15 @@ export const RetentionTotals = ({
           {top > 0 ? <ShadeKey className="@max-2xl:hidden" /> : null}
         </div>
       </div>
-      {ofSpend ? <SpendCautions result={result} spec={spec} onCurrency={onCurrency} /> : null}
+      {ofSpend ? (
+        <SpendCautions
+          result={result}
+          spec={spec}
+          spendHas={spendHas}
+          onCurrency={onCurrency}
+          onFilterSpend={onFilterSpend}
+        />
+      ) : null}
       {mixed && !ofSpend ? <CurrencyLine codes={currencyCodes} onCurrency={onCurrency} /> : null}
       <PointedValues describe={describe}>
         <div className="min-w-min print:min-w-0">

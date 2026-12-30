@@ -5379,9 +5379,17 @@ msgstr "Filtro"
 msgid "Filter by property..."
 msgstr "Filtrar por propiedad…"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter it the same way"
+msgstr "Filtrarlo de la misma manera"
+
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "No se pudieron cargar las propiedades de {failed}. La lista de propiedades para filtrar puede estar incompleta."
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter that event in its own row too, if it has a property for this."
+msgstr "Filtra también ese evento en su propia fila, si tiene una propiedad para ello."
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "filtered by {property}"
@@ -5390,10 +5398,6 @@ msgstr "filtro: {property}"
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
 msgstr "Filtros"
-
-#: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
-msgstr "Los filtros eligen personas, no el evento divisor, así que estos números pueden quedar demasiado bajos. Filtra también ese evento en su propia fila."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
@@ -8318,6 +8322,10 @@ msgstr "Personas"
 msgctxt "how many"
 msgid "People"
 msgstr "Personas"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "People are filtered by <0>{names}</0>, but the event you divide by isn't, so these numbers can read too low."
+msgstr "Las personas están filtradas por <0>{names}</0>, pero el evento divisor no, así que estos números pueden quedar demasiado bajos."
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People count once they have done the second event, so a number falls when somebody joins with less."

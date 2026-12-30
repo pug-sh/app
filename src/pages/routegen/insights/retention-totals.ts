@@ -231,7 +231,7 @@ export const totalsFall = (totals: number[][], over: number[][] = []) =>
     }),
   )
 
-const CURRENCY = 'currency'
+export const CURRENCY = 'currency'
 
 /**
  * The event in one currency. The server reads a code in either case, and a filter goes by the letter. One on what a
