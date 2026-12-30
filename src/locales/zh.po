@@ -1798,13 +1798,13 @@ msgstr "“24小时为一天”需要每天一行"
 msgid "24-hour days need a time range of at most 365 days. Pick a shorter one, or use day ranges."
 msgstr "“24小时为一天”仅适用于不超过365天的时间范围。请选择更短的时间范围，或使用天数区间。"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "25th percentile"
-msgstr "第 25 百分位数"
+msgstr "第25百分位数"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "25th percentile (est.)"
-msgstr "第 25 百分位数（估算）"
+msgstr "第25百分位数（估算）"
 
 #: src/lib/date-presets.ts
 msgid "3 months"
@@ -1838,16 +1838,16 @@ msgstr "之前7天"
 msgid "7 days before it"
 msgstr "激增前7天"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "75th percentile"
-msgstr "第 75 百分位数"
+msgstr "第75百分位数"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "75th percentile (est.)"
-msgstr "第 75 百分位数（估算）"
+msgstr "第75百分位数（估算）"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "95th percentile"
 msgstr "第95百分位数"
 
@@ -1886,6 +1886,10 @@ msgstr "你编辑过的图表目前无法显示。你的修改已保留。"
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "深色版本需要深色背景"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A dashboard can't show this view yet. Switch it back to Conversion first."
+msgstr "看板暂时无法显示此视图。请先切换回“转化”。"
 
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
@@ -2286,10 +2290,6 @@ msgstr "全部"
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "All continued"
 msgstr "全部继续"
-
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "All converters"
-msgstr "所有完成转化的用户"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "All countries"
@@ -2910,9 +2910,9 @@ msgstr "底部"
 msgid "Bounce rate"
 msgstr "跳出率"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Boxes show the middle 50%. Whiskers show the full range."
-msgstr "箱体显示中间 50% 的数据，须线显示完整范围。"
+msgstr "箱体显示中间50%的数据，须线显示完整范围。"
 
 #: src/components/event-filters/pickers.tsx
 msgid "break by"
@@ -3557,19 +3557,15 @@ msgctxt "a funnel's rate"
 msgid "Conversion"
 msgstr "转化率"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
-msgid "Conversion durations are unavailable for this selection."
-msgstr "当前选择没有可用的转化用时数据。"
-
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
 msgstr "按顺序完成各步骤的转化情况。"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Conversion time box plot"
 msgstr "转化用时箱线图"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Conversion time distribution"
 msgstr "转化用时分布"
 
@@ -5672,6 +5668,10 @@ msgstr "大于等于"
 msgid "greater than"
 msgstr "大于"
 
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Group"
+msgstr "分组"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "Grouped"
 msgstr "分组"
@@ -6684,7 +6684,7 @@ msgstr "{property} 的最大值：{label}"
 msgid "Max of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最大值"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Maximum"
 msgstr "最大值"
 
@@ -6731,8 +6731,8 @@ msgid "median"
 msgstr "中位数"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Median"
 msgstr "中位数"
 
@@ -6792,7 +6792,7 @@ msgstr "{property} 的最小值：{label}"
 msgid "Min of <0>{property}</0>"
 msgstr "<0>{property}</0> 的最小值"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/funnel-timing.ts
 msgid "Minimum"
 msgstr "最小值"
 
@@ -7178,7 +7178,7 @@ msgstr "无明显趋势"
 msgid "No conversions"
 msgstr "无转化"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "No conversions in this selection."
 msgstr "当前选择中没有转化。"
 
@@ -8809,7 +8809,7 @@ msgstr "请在 {before} 和 {after} 之间添加运算符。"
 msgid "Quarter width"
 msgstr "四分之一宽"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Quartiles for larger groups are estimated from samples."
 msgstr "较大分组的四分位数根据样本估算。"
 
@@ -10114,7 +10114,7 @@ msgstr "其中一些很可能是个人的邮箱地址，你也许不想存储它
 msgid "Some came without cookies. Pug can't tell whether those had reached {result} on an earlier day."
 msgstr "有些人来访时没有 Cookie。Pug 无法判断他们在更早的日子是否已达成过“{result}”。"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Some conversion timing data is unavailable."
 msgstr "部分转化用时数据不可用。"
 
@@ -11400,7 +11400,12 @@ msgstr "时间"
 msgid "Time"
 msgstr "时间"
 
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
+msgid "Time between steps on a logarithmic scale."
+msgstr "步骤之间的用时以对数刻度显示。"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Time from previous step"
 msgstr "与上一步的时间间隔"
 
@@ -11419,6 +11424,10 @@ msgstr "时间单位"
 #: src/components/event-cards/sections.ts
 msgid "Time zone"
 msgstr "时区"
+
+#: src/pages/routegen/insights/funnel-timing.ts
+msgid "Timed conversions"
+msgstr "已测量用时的转化数"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
@@ -11687,8 +11696,12 @@ msgstr "采集时标记为自动化的流量已隐藏"
 msgid "Trained on"
 msgstr "用于训练"
 
-#: src/pages/routegen/insights/charts/funnel-timing-box-plot.tsx
+#: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "transition"
+msgstr "步骤间转换"
+
+#: src/pages/routegen/insights/charts/funnel-timing-table.tsx
+msgid "Transition"
 msgstr "步骤间转换"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx

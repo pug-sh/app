@@ -1,0 +1,193 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { timed } from '@/test/step-timing'
+import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
+import type { FunnelSeriesData } from './funnel-chart'
+import { FunnelTimingChart } from './funnel-timing-chart'
+import { axisLabelWidth } from './helpers'
+
+const size = vi.hoisted(() => ({ width: 800, height: 160 }))
+afterEach(() => {
+  size.width = 800
+  vi.unstubAllGlobals()
+})
+
+// happy-dom reports every element as 0x0, and an unsized chart draws nothing.
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) => children(size),
+}))
+
+// Stands in for upstream's, which opens under a real pointer only: what it would hold over the first row.
+vi.mock('@/components/charts/tooltip', () => ({
+  ChartTooltip: ({ content }: { content: (hover: { point: object; index: number }) => ReactNode }) => (
+    <foreignObject data-testid="hover">{content({ point: {}, index: 0 })}</foreignObject>
+  ),
+}))
+
+const TIMES = [8, 9, 10, 12, 30]
+const DAY = 86_400
+
+const step = (name: string, count: number, timing?: StepTiming) => ({ name, count, timing })
+const funnel = (label: string, ...steps: FunnelSeriesData['steps']): FunnelSeriesData => ({
+  label,
+  color: '#888888',
+  steps,
+})
+const draw = (series: FunnelSeriesData[], hasBreakdown = false) =>
+  render(<FunnelTimingChart series={series} hasBreakdown={hasBreakdown} />).container
+const drawSteps = (...steps: FunnelSeriesData['steps']) => draw([funnel('Series 1', step('visit', 300), ...steps)])
+const drawSplit = (...signups: [label: string, count: number, timing?: StepTiming][]) =>
+  draw(
+    signups.map(([label, count, timing]) =>
+      funnel(label, step('visit', 300), step('signup', count, timing), step('pay', 0)),
+    ),
+    true,
+  )
+
+const rows = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .map(row => [...row.children].map(({ textContent }) => textContent))
+// Of the axis.
+const labels = (container: HTMLElement) =>
+  [...container.querySelectorAll<HTMLElement>('div[style*="bottom: 12px"]')].map(({ style, textContent }) => ({
+    text: textContent ?? '',
+    x: Number.parseFloat(style.left),
+  }))
+const NOTHING = ['–', '–', '–', '–', '–', '–']
+const ESTIMATED = 'Quartiles for larger groups are estimated from samples.'
+
+describe('the table of how long people took', () => {
+  it('has a row for every step, also for one that nobody got to', () => {
+    drawSteps(step('signup', 5, timed(TIMES)), step('pay', 0))
+    expect(rows()).toEqual([
+      [
+        'Transition',
+        'Timed conversions',
+        'Minimum',
+        '25th percentile',
+        'Median',
+        '75th percentile',
+        '95th percentile',
+        'Maximum',
+      ],
+      ['visit → signup', '5', '8s', '9s', '10s', '12s', '30s', '30s'],
+      ['signup → pay', '0', ...NOTHING],
+    ])
+    expect(screen.queryByText(ESTIMATED)).toBeNull()
+  })
+
+  it('has a row for every value of a split, and no number for the rest, whose times the server never sends', () => {
+    drawSplit(['Chrome', 5, timed(TIMES)], ['Safari', 0], ['(others)', 40])
+    expect(rows().slice(1)).toEqual([
+      ['Chrome', '5', '8s', '9s', '10s', '12s', '30s', '30s'],
+      ['Safari', '0', ...NOTHING],
+      ['(others)', '–', ...NOTHING],
+    ])
+    expect(screen.getByText('Some conversion timing data is unavailable.')).toBeTruthy()
+  })
+
+  it('names the step a split is about, which a picture of the chart would otherwise leave out', () => {
+    const container = drawSplit(['Chrome', 5, timed(TIMES)])
+    expect(container.querySelector('caption')?.textContent).toBe('visit → signup')
+    expect(screen.getByRole('button', { name: 'transition visit → signup' }).closest('.print\\:hidden')).toBeTruthy()
+  })
+
+  it('is about the first step where an answer no longer has the one that was picked', async () => {
+    const split = (...steps: FunnelSeriesData['steps']) => (
+      <FunnelTimingChart series={[funnel('Chrome', step('visit', 300), ...steps)]} hasBreakdown />
+    )
+    const { container, rerender } = render(split(step('signup', 5, timed(TIMES)), step('pay', 1, timed([4]))))
+    fireEvent.click(screen.getByRole('button', { name: 'transition visit → signup' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'signup → pay' }))
+    expect(container.querySelector('caption')?.textContent).toBe('signup → pay')
+    rerender(split(step('signup', 5, timed(TIMES))))
+    expect(container.querySelector('caption')?.textContent).toBe('visit → signup')
+  })
+})
+
+it('says which numbers are estimated, and names the row, over a box', () => {
+  // Of everybody's median the server knows more than the sample does.
+  const container = drawSteps(step('signup', 700, timed(TIMES, 700, 11)))
+  const card = screen.getByTestId('hover')
+  expect(within(card).getByText('visit → signup')).toBeTruthy()
+  const numbers = [...card.querySelectorAll('.justify-between')]
+  expect(numbers.map(({ children: [label, value] }) => [label.textContent, value.textContent])).toEqual([
+    ['Timed conversions', '700'],
+    ['Minimum', '8s'],
+    ['25th percentile (est.)', '9s'],
+    ['Median', '11s'],
+    ['75th percentile (est.)', '12s'],
+    ['95th percentile', '30s'],
+    ['Maximum', '30s'],
+  ])
+  expect(container.querySelector('caption')?.textContent).toBe('Time from previous step')
+  expect(rows()[0]).toContain('25th percentile')
+  expect(screen.getByText(ESTIMATED)).toBeTruthy()
+})
+
+it('says when nobody got to the step', () => {
+  drawSteps(step('signup', 0), step('pay', 0))
+  expect(screen.getByRole('status').textContent).toBe('No conversions in this selection.')
+  expect(screen.queryByRole('figure')).toBeNull()
+})
+
+it('marks all of its text, and leaves the names of events alone', async () => {
+  speakTestLanguage()
+  const split = drawSplit(['Chrome', 700, timed(TIMES, 700)], ['(others)', 40])
+  drawSteps(step('signup', 5, timed(TIMES)), step('pay', 0))
+  fireEvent.click(within(split).getByRole('button'))
+  await screen.findByRole('button', { name: 'signup → pay' })
+  expect(unmarkedTexts()).toEqual([])
+})
+
+describe('the axis of times', () => {
+  // Most within a minute, and one after weeks: the usual case, since a funnel's window is the whole date range.
+  const LONG_TAIL = [2, 5, 8, 10, 20, 60, 40 * DAY]
+  const medians = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-bar-tick="median"] line')].map(line => Number(line.getAttribute('x1')))
+
+  it.each([320, 800, 1600])('has round ones, with room between them, in %i px', width => {
+    size.width = width
+    vi.stubGlobal('innerWidth', width)
+    const [first, ...rest] = labels(drawSteps(step('signup', 7, timed(LONG_TAIL))))
+    expect(first.text).toBe('0s')
+    expect(rest.length).toBeGreaterThan(0)
+    let last = first
+    for (const label of rest) {
+      expect(label.text).toMatch(/^[\d,]+(ms|s|m|h|d)$/)
+      expect(label.x - last.x).toBeGreaterThanOrEqual((axisLabelWidth(label.text) + axisLabelWidth(last.text)) / 2 + 8)
+      last = label
+    }
+    expect(last.x).toBeLessThanOrEqual(width - 24)
+  })
+
+  it('keeps short times apart beside a very long one', () => {
+    const container = drawSteps(step('signup', 7, timed(LONG_TAIL)), step('pay', 3, timed([100, 120, 140])))
+    const [signup, pay] = medians(container)
+    expect(signup).toBeGreaterThan(40)
+    expect(pay - signup).toBeGreaterThan(40)
+  })
+
+  it('stands where the boxes do', () => {
+    const container = drawSteps(step('signup', 3, timed([1, 60, 300])))
+    // The labels are placed in the whole chart, and the boxes in its plot.
+    const [start] = labels(container)
+    const plot = container.querySelector('figure svg g[transform^="translate"]')?.getAttribute('transform')
+    expect(plot).toMatch(new RegExp(`^translate\\(${start.x}\\D`))
+    expect(labels(container).find(({ text }) => text === '1m')?.x).toBeCloseTo(start.x + medians(container)[0])
+  })
+
+  it('leaves the names of the rows less room on a phone', () => {
+    const start = () => labels(drawSteps(step('signup', 5, timed(TIMES))))[0].x
+    const wide = start()
+    vi.stubGlobal('innerWidth', 320)
+    expect(start()).toBeLessThan(wide)
+  })
+
+  it('has only 0s where nobody took any time', () => {
+    expect(labels(drawSteps(step('signup', 2, timed([0, 0])))).map(({ text }) => text)).toEqual(['0s'])
+  })
+})
