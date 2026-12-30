@@ -77,9 +77,15 @@ it('re-letters its formulas when a row is removed, so each reads the rows it did
 })
 
 it('keeps its letters when another type of chart had one more row for a while', () => {
-  // A retention that adds up needs two: the first waits for its event, and is gone again on a trend.
+  // A retention that adds up needs two: the first waits for its event, and is gone again on a trend. B has no row yet.
   const purchase = createEntry('purchase', { retentionMeasure: RetentionMeasure.PER_PERSON })
-  expect(throughType(InsightType.RETENTION, 'A * 2', [purchase])).toEqual({ between: ['', 'purchase'], after: 'A * 2' })
+  expect(throughType(InsightType.RETENTION, 'A / B', [purchase])).toEqual({ between: ['', 'purchase'], after: 'A / B' })
+})
+
+it('follows its rows when another type of chart put them in another order', () => {
+  // A retention has the event that it adds up second.
+  const rows = [createEntry('purchase', { retentionMeasure: RetentionMeasure.PER_PERSON }), createEntry('signup')]
+  expect(throughType(InsightType.RETENTION, 'A / B', rows)).toEqual({ between: ['signup', 'purchase'], after: 'B / A' })
 })
 
 it('re-letters its formulas when another type of chart took a row away', () => {

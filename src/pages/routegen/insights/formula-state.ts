@@ -2,7 +2,7 @@ import { type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useState } from 'react'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type EventFilterEntry, newEntryId } from '@/hooks/use-event-filters'
-import { MAX_FORMULAS, parseFormula, withoutRows } from './formula'
+import { MAX_FORMULAS, parseFormula, reletter } from './formula'
 
 export type FormulaEntry = { readonly id: string; readonly expression: string; readonly name: string }
 
@@ -27,8 +27,8 @@ export const formulaError = (spec: InsightQuerySpec | undefined) => {
   return undefined
 }
 
-// Adding the first formula hides every row, and removing the last shows them all again. Removing a row re-letters the
-// formulas, so each keeps reading the rows it did.
+// Adding the first formula hides every row, and removing the last shows them all again. Rows that go or change places
+// re-letter the formulas, so each keeps reading the rows it did.
 export const useFormulas = (
   initial: readonly FormulaEntry[],
   filtersAtom: PrimitiveAtom<EventFilterEntry[]>,
@@ -43,10 +43,9 @@ export const useFormulas = (
   // Other query types can keep placeholders. Recheck the formulas once their Trends rows are back.
   if (isTrends && rowIds.join() !== lastRowIds.join()) {
     setLastRowIds(rowIds)
-    const removed = lastRowIds.flatMap((id, index) => (rowIds.includes(id) ? [] : [index]))
-    if (removed.length > 0) {
-      setFormulas(prev => prev.map(formula => ({ ...formula, expression: withoutRows(formula.expression, removed) })))
-    }
+    setFormulas(prev =>
+      prev.map(formula => ({ ...formula, expression: reletter(formula.expression, lastRowIds, rowIds) })),
+    )
   }
 
   const add = useCallback(() => {
