@@ -88,6 +88,13 @@ const drawn = (spec: MessageInitShape<typeof InsightQuerySpecSchema> = COUNT, vi
     },
   })
 
+const madeHoursAgo = (hours: number, tile = drawn()) => {
+  if (tile.outcome.case === 'result') {
+    tile.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - hours * HOUR_MS))
+  }
+  return tile
+}
+
 // A link as its owner has set it. Its server asks nothing of a visitor that the real one doesn't.
 type Link = MessageInitShape<typeof SingleChartSchema> & { granularity?: Granularity; tile?: RenderedTile }
 let link: Link
@@ -185,11 +192,7 @@ describe('the line under the title', () => {
 })
 
 it('asks for a newer answer without naming dates or bars either', async () => {
-  const stored = drawn()
-  if (stored.outcome.case === 'result') {
-    stored.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * HOUR_MS))
-  }
-  query.mockResolvedValueOnce(answer({ ...link, tile: stored }))
+  query.mockResolvedValueOnce(answer({ ...link, tile: madeHoursAgo(3) }))
   await opened()
   await waitFor(() => expect(asked()).toEqual([NOTHING, NOTHING]))
   expect(await screen.findByText('Updated just now')).toBeTruthy()
@@ -263,7 +266,7 @@ describe('where others can change the dates', () => {
     await opened()
     fireEvent.click(screen.getByText('granularity'))
     fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
-    expect(asked()).toEqual([NOTHING])
+    expect(chip('granularity')).toBe('granularityDay')
     fireEvent.click(screen.getByRole('button', { name: 'Week' }))
     await waitFor(() => expect(asked().at(-1)).toEqual({ from: undefined, granularity: 'WEEK' }))
     expect(chip('granularity')).toBe('granularityWeek')
@@ -300,6 +303,19 @@ describe('where others can change the dates', () => {
     expect(axisDays()).not.toEqual([])
     expect(asked()).toHaveLength(3)
   })
+
+  it('does so, too, when they get fixed while a newer answer is on its way', async () => {
+    await opened()
+    query.mockImplementationOnce(async () => {
+      link.allowDateChanges = false
+      return answer({ ...link, allowDateChanges: true, tile: madeHoursAgo(3) })
+    })
+    await choose('time', 'Last 7 days')
+    await waitFor(() => expect(chip('time')).toBeUndefined())
+    expect(screen.getByText('Last 30 days · Oct 15 – Nov 14')).toBeTruthy()
+    // The link's own dates, the picked ones twice, and the link's own again.
+    expect(asked().map(({ from }) => !!from)).toEqual([false, true, true, false])
+  })
 })
 
 // As on Insights, which knows the dates it asked for as well.
@@ -312,10 +328,9 @@ it('draws a count over all of the link’s dates', async () => {
 it('averages a stored answer over the dates as they stood when it was made', async () => {
   const averaged = drawn(COUNT, DashboardTileViewMode.TABLE)
   Object.assign(averaged.tile!, { visualization: { rollingWindow: 7 } })
-  if (averaged.outcome.case === 'result') {
-    averaged.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 20 * HOUR_MS))
-  }
-  query.mockResolvedValueOnce(answer({ ...link, tile: averaged })).mockImplementation(() => new Promise(() => {}))
+  query
+    .mockResolvedValueOnce(answer({ ...link, tile: madeHoursAgo(20, averaged) }))
+    .mockImplementation(() => new Promise(() => {}))
   await inZoneAsync('America/Los_Angeles', async () => {
     await opened()
     expect(cells().slice(0, 2)).toEqual(['Oct 14', '0'])
