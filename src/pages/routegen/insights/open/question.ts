@@ -5,6 +5,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { EventFilterSchema, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
+  EventQuerySchema,
   FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
@@ -173,6 +174,10 @@ export const openLink = (hash: string): OpenedLink => {
   const { spec, timeRange, granularity } = question
   if (!spec || !timeRange?.from || !timeRange.to) return { refusal: 'damaged' }
   if (takesEither(spec)) return { refusal: 'either_or' }
+  // A trend that names no event counts them all, with a line for each kind.
+  if (spec.insightType === TRENDS && !spec.session && spec.events.length === 0) {
+    spec.events.push(create(EventQuerySchema, { event: {} }))
+  }
 
   const range = { from: timestampDate(timeRange.from), to: timestampDate(timeRange.to) }
   const search = insightsSearchFromSpec(spec, range, granularity, { exactStart: true })

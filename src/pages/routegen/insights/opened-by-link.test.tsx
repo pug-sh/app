@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PerEntry } from '@/lib/page-entry'
 import { questionLink } from '@/test/question-link'
+import { inZoneAsync } from '@/test/timezone'
 import cases from './open/link-cases.json'
 import { openLink } from './open/question'
 
@@ -150,6 +151,35 @@ describe('Insights, opened by a link', () => {
     // From here on, a whole day of the project's.
     expect(startOf(await pick('time', 'Last 7 days'))).toMatch(/T18:30:00\.000Z$/)
     expect(address().has('xf')).toBe(false)
+  })
+
+  // The browser is in UTC here, and the project ahead of it.
+  it('starts with a whole day once only the last day is another', async () => {
+    await inZoneAsync('UTC', async () => {
+      await openExample('a trend from midnight UTC')
+      rpc.query.mockClear()
+      fireEvent.click(screen.getByText('time'))
+      fireEvent.click(screen.getByRole('button', { name: 'Dec 30' }))
+      fireEvent.click(screen.getByRole('button', { name: /December 20th/ }))
+      await waitFor(() => expect(rpc.query).toHaveBeenCalled())
+      expect(startOf(rpc.query.mock.lastCall?.[0])).toBe('2026-11-30T18:30:00.000Z')
+      expect(address().has('xf')).toBe(false)
+    })
+  })
+
+  it('starts with a whole day once its own dates are picked by their name', async () => {
+    await inZoneAsync('UTC', async () => {
+      const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
+      const november = {
+        from: timestampFromDate(new Date('2026-11-01T00:00:00Z')),
+        to: timestampFromDate(new Date('2026-11-30T23:59:59.999Z')),
+      }
+      await open(searchOf(questionLink({ spec, timeRange: november, granularity: DAY })))
+      const sent = await pick('time', 'Last month')
+      expect(startOf(sent)).toBe('2026-10-31T18:30:00.000Z')
+      expect(sent.timeRange?.to).toEqual(november.to)
+      expect(address().has('xf')).toBe(false)
+    })
   })
 
   it('starts where the link does until somebody picks other bars', async () => {
