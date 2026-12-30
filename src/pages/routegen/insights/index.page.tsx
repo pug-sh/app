@@ -4,9 +4,9 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { BarChart3, Clock, Download, History, Loader2, TrendingUp } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { trackEvent } from '@/analytics/pug'
+import { trackEvent, trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -79,6 +79,7 @@ import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
+import { NotesTimeline } from './charts/notes-timeline'
 import { PartLinksProvider } from './charts/part-links'
 import { ColumnsMenu } from './columns-menu'
 import {
@@ -184,6 +185,7 @@ const Insights = () => {
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
+    timelineOpen: boolean
     viewMode: ViewMode
     visualization: VisualizationOptions
     funnelView: 'conversion' | 'timing'
@@ -370,7 +372,8 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
-  useEffect(() => keep({ timeRange, viewMode: pickedView, visualization, funnelView }))
+  const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
+  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -750,6 +753,12 @@ const Insights = () => {
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
   const chartRef = useRef<HTMLDivElement>(null)
+  const timelineId = useId()
+  const hasNotes = drawsTrends && viewDrawsNotes(viewMode)
+  const toggleTimeline = () => {
+    if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
+    setTimelineOpen(!timelineOpen)
+  }
   let drawnCount = resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'funnel' && showFunnelTiming) drawnCount = funnelSeriesData.filter(drawsTimes).length
@@ -991,7 +1000,7 @@ const Insights = () => {
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
               )}
-              {drawsTrends && viewDrawsNotes(viewMode) && <NotesControl />}
+              {hasNotes && <NotesControl timeline={{ id: timelineId, open: timelineOpen, toggle: toggleTimeline }} />}
             </>
           )}
         </div>
@@ -1137,23 +1146,23 @@ const Insights = () => {
         </div>
       </div>
 
-      {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
-          object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
-          box's width. */}
-      <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
-        {((loading && !pending) || prior.loading) && (
-          <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
-        )}
-        {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
-        <div ref={chartRef} className="flow-root">
-          {/* Its notes are read over the window and granularity of the result it draws, so while the next query
-              runs they stay on the buckets on screen. */}
-          <AnnotationsProvider
-            range={queried?.range ?? timeRange}
-            granularity={resultGranularity}
-            chartQuery={noteChart}
-            onZoom={handleTimeRangeChange}
-          >
+      {/* Its notes are read over the window and granularity of the result it draws, so while the next query runs they
+          stay on the buckets on screen. */}
+      <AnnotationsProvider
+        range={queried?.range ?? timeRange}
+        granularity={resultGranularity}
+        chartQuery={noteChart}
+        onZoom={handleTimeRangeChange}
+      >
+        {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
+            object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
+            box's width. */}
+        <div className={cn('@container relative rounded-lg p-4', TILE_SURFACE)}>
+          {((loading && !pending) || prior.loading) && (
+            <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
+          )}
+          {/* A shared picture is cut to this box, so it holds the chart's top margin too. */}
+          <div ref={chartRef} className="flow-root">
             <PartLinksProvider spec={noteChart} range={queried?.range}>
               <InsightsContent
                 limitReason={limitReason}
@@ -1216,9 +1225,18 @@ const Insights = () => {
                 userFlowIncompleteReason={userFlowIncomplete}
               />
             </PartLinksProvider>
-          </AnnotationsProvider>
+          </div>
         </div>
-      </div>
+        {hasNotes && timelineOpen && (
+          <NotesTimeline
+            id={timelineId}
+            onClose={() => {
+              document.getElementById(`${timelineId}-trigger`)?.focus()
+              setTimelineOpen(false)
+            }}
+          />
+        )}
+      </AnnotationsProvider>
       <NotesPrint />
     </Page>
   )
