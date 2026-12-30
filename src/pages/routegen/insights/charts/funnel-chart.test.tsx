@@ -77,6 +77,18 @@ it('puts the times of a step right under their heads', () => {
   expect(cells).toEqual(heads)
 })
 
+// The vendored chart has its numbers on a higher layer than the page has its filter bar.
+it('passes under the filter bar as the page scrolls, and only the box of a step lies over it', () => {
+  giveSize()
+  const { container } = render(
+    <FunnelChart series={[{ label: 'All', color: '#888888', steps: stepsOf(300, 200, 100) }]} />,
+  )
+  const steps = [...container.querySelectorAll('.cursor-pointer.absolute')]
+  expect(steps.map(step => !!step.closest('.isolate'))).toEqual([true, true, true])
+  fireEvent.mouseEnter(steps[1])
+  expect(screen.getByText('Completed').closest('.isolate')).toBeNull()
+})
+
 it('prints the shares of a step to a tenth', () => {
   giveSize()
   const { container } = render(
