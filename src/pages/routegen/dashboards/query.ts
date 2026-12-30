@@ -48,6 +48,7 @@ export type InsightEditorState = {
   includeBots: boolean
   breakdownLimit: number
   conversionWindow: Duration | undefined
+  includeStepTiming: boolean
   savedGroups: FilterGroups | undefined
 }
 
@@ -138,6 +139,8 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     map: parseMapFromSpec(spec),
     retention: parseSpecRetention(spec),
     includeCookieless: spec?.includeCookieless ?? false,
+    conversionWindow: spec?.conversionWindow,
+    includeStepTiming: spec?.includeStepTiming ?? false,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
   }
@@ -150,7 +153,6 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
     description: tile?.description ?? '',
     ...parseSpec(spec),
     breakdownLimit: spec?.breakdownLimit ?? 0,
-    conversionWindow: spec?.conversionWindow,
     savedGroups: spec,
   }
 }
@@ -176,9 +178,10 @@ type InsightSpecInput = {
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
   includeBots: boolean
-  // The editor has no control for these, so a saved tile's own values ride through an edit. Required, as above.
+  // The editor has no control for this, so a saved tile's own limit rides through an edit.
   breakdownLimit: number
   conversionWindow: Duration | undefined
+  includeStepTiming?: boolean
   // The same, while the list of filters reads as it was saved (see filterGroupsFor).
   savedGroups: FilterGroups | undefined
 }
@@ -230,6 +233,7 @@ const buildSpecBody = ({
   includeCookieless,
   breakdownLimit,
   conversionWindow,
+  includeStepTiming,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
@@ -295,6 +299,6 @@ const buildSpecBody = ({
     ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,
     includeCookieless,
-    includeStepTiming: false,
+    includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true,
   })
 }

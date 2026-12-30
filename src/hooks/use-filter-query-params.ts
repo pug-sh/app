@@ -23,6 +23,7 @@ import {
   type WrittenFormula,
   writtenFormulas,
 } from '@/pages/routegen/insights/formula-state'
+import { type FunnelOptions, readConversionWindow } from '@/pages/routegen/insights/funnel-options'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
 import { parseDayRanges } from '@/pages/routegen/insights/retention-days'
 import {
@@ -80,6 +81,8 @@ export const TIME_FROM_PARAM = 'tf'
 export const TIME_TO_PARAM = 'tt'
 const BREAKDOWNS_PARAM = 'bd'
 const USER_FLOW_PARAM = 'uf'
+const FUNNEL_WINDOW_PARAM = 'fw'
+const FUNNEL_TIMING_PARAM = 'ft'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const RETENTION_PARAM = 'rt'
@@ -405,6 +408,13 @@ export const readFilterQueryParams = (
   // used to sit below it, so a warning pushed here could never reach the toast.
   if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push(t`user flow`)
 
+  const isFunnel = insightType === InsightType.FUNNEL
+  const rawWindow = isFunnel ? params.get(FUNNEL_WINDOW_PARAM) : null
+  const rawTiming = isFunnel ? params.get(FUNNEL_TIMING_PARAM) : null
+  const conversionWindow = rawWindow === null ? undefined : readConversionWindow(rawWindow)
+  if (rawWindow !== null && !conversionWindow) warnings.push(t`Conversion window`)
+  if (rawTiming !== null && rawTiming !== '0' && rawTiming !== '1') warnings.push(t`Step timing`)
+
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
@@ -427,6 +437,8 @@ export const readFilterQueryParams = (
     comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
     userFlowConfig,
+    conversionWindow,
+    includeStepTiming: rawTiming === '1',
     topK,
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
@@ -437,7 +449,7 @@ export const readFilterQueryParams = (
   }
 }
 
-type FilterQueryOptions = {
+type FilterQueryOptions = Partial<FunnelOptions> & {
   insightType?: InsightType
   formulas?: readonly WrittenFormula[]
   granularity?: Granularity
@@ -497,6 +509,9 @@ export const filterQuerySearch = (
   setOrDelete(next, TOP_K_PARAM, opts.topK ? JSON.stringify(opts.topK) : undefined)
   setOrDelete(next, MAP_PARAM, opts.map ? JSON.stringify(opts.map) : undefined)
   const { insightType = InsightType.UNSPECIFIED, retention, breakdowns = [] } = opts
+  const isFunnel = insightType === InsightType.FUNNEL
+  setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
+  setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)
   setOrDelete(
     next,
     RETENTION_PARAM,

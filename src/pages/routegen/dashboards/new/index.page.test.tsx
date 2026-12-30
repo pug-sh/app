@@ -1,23 +1,31 @@
 import { create } from '@bufbuild/protobuf'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route, Switch } from 'wouter'
+import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { jwtFor } from '@/test/jwt'
+import { copyOfDashboard, writeCopied } from '../copied'
 
-const { createRPC, upsert, get, list, trackEvent } = vi.hoisted(() => ({
+const { createRPC, upsert, get, list, getFilterSchema, trackEvent } = vi.hoisted(() => ({
   createRPC: vi.fn(),
   upsert: vi.fn(),
   get: vi.fn(),
   list: vi.fn(),
+  getFilterSchema: vi.fn(),
   trackEvent: vi.fn(),
 }))
 
@@ -28,7 +36,7 @@ vi.mock('@/api/rpc', async () => {
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ create: createRPC, upsert, get, list }),
     annotationsRPCAtom: atom({ list: async () => ({ annotations: [] }) }),
-    insightsRPCAtom: atom({ getFilterSchema: async () => create(GetFilterSchemaResponseSchema) }),
+    insightsRPCAtom: atom({ getFilterSchema }),
   }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -48,20 +56,17 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 
 const NewDashboard = (await import('./index.page')).default
+const SavedDashboard = (await import('../[dashboardId]/index.page')).default
 
 const project = (id: string) => create(ProjectSchema, { id, displayName: id })
 
-const open = async (projectId = 'p1', role = OrgRole.MEMBER, customerId = 'c1') => {
+const open = async (projectId = 'p1', role = OrgRole.MEMBER, customerId = 'c1', page = <NewDashboard />) => {
   const store = createStore()
   store.set(jwtAtom, jwtFor(customerId))
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   store.set(activeProjectAtom, project(projectId))
   await act(async () => {
-    render(
-      <Provider store={store}>
-        <NewDashboard />
-      </Provider>,
-    )
+    render(<Provider store={store}>{page}</Provider>)
   })
   return store
 }
@@ -89,6 +94,8 @@ const nameField = (name: string) => screen.queryByText(name, { selector: '[conte
 
 beforeEach(() => {
   localStorage.clear()
+  clearSchemaCache()
+  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
   trackEvent.mockReset()
   window.history.replaceState(null, '', '/p/p1/dashboards/new')
   createRPC.mockReset().mockResolvedValue({ dashboard: create(DashboardSchema, { id: 'd9', displayName: 'Revenue' }) })
@@ -306,5 +313,143 @@ describe('a new dashboard', () => {
     await open('p1', OrgRole.VIEWER)
     expect(screen.getByText("Your role can't create dashboards")).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  })
+})
+
+describe('importing a file', () => {
+  const sales = create(DashboardSchema, {
+    id: 'd7',
+    displayName: 'Sales',
+    description: 'How the shop does',
+    defaultTimeRange: TimeRangePreset.LAST_30_DAYS,
+    tiles: [
+      {
+        id: 't7',
+        displayName: 'Signups',
+        content: {
+          case: 'insight',
+          value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'sign_up' } }] } },
+        },
+      },
+    ],
+  })
+  const exported = writeCopied({ dashboard: copyOfDashboard(sales) })
+  const input = () => screen.getByLabelText('Dashboard file')
+  const pick = (text: string, target = input()) =>
+    act(async () => {
+      fireEvent.change(target, { target: { files: [new File([text], 'sales.json')] } })
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+  const schema = (...names: string[]) =>
+    create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 1n })) })
+
+  it('fills it, with an event of this project for the one it lacks, and creates nothing before Save', async () => {
+    getFilterSchema.mockResolvedValue(schema('signup'))
+    await open()
+    await pick(exported)
+    const panel = within(screen.getByRole('form', { name: 'Import dashboard' }))
+    expect(panel.getByRole('button', { name: /^sign_up event signup$/ })).toBeTruthy()
+    expect(nameField('Sales')).toBeNull()
+
+    await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Import' })))
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(nameField('Sales')).toBeTruthy()
+    expect(nameField('How the shop does')).toBeTruthy()
+    expect(document.querySelectorAll('[data-tile-stack-item]')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Import a file' })).toBeNull()
+    expect(createRPC).not.toHaveBeenCalled()
+
+    await save()
+    const saved: DashboardsServiceUpsertRequest = upsert.mock.calls[0]?.[0]
+    expect(saved).toMatchObject({ id: 'd9', displayName: 'Sales', defaultTimeRange: TimeRangePreset.LAST_30_DAYS })
+    expect(
+      saved.tiles.map(({ content }) => content.case === 'insight' && content.value.spec?.events[0]?.event?.kind),
+    ).toEqual(['signup'])
+  })
+
+  it('is offered beside the templates, and beside the tiles where the project has no events for those', async () => {
+    const heads = () =>
+      screen.getAllByRole('button', { name: 'Import a file' }).map(link => link.parentElement?.textContent)
+    await open()
+    expect(heads()).toEqual(['Add a tileImport a file'])
+    cleanup()
+    clearSchemaCache()
+    getFilterSchema.mockResolvedValue(schema('page_view'))
+    await open()
+    expect(heads()).toEqual(['Start from a templateImport a file'])
+  })
+
+  // The link moves when they arrive, and the browser's own picker can be open by then.
+  it('takes a file someone began to pick before the templates arrived', async () => {
+    let answer = (_: unknown) => {}
+    getFilterSchema.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    await open()
+    const before = input()
+    await act(async () => answer(schema('page_view', 'sign_up')))
+    expect(screen.getByText('Start from a template')).toBeTruthy()
+    await pick(exported, before)
+    expect(nameField('Sales')).toBeTruthy()
+  })
+
+  // The save takes the dashboard to a page of its own.
+  describe('while something waits at the first save', () => {
+    const openWithRoutes = () =>
+      open(
+        'p1',
+        OrgRole.MEMBER,
+        'c1',
+        <Switch>
+          <Route path="/p/:projectId/dashboards/new" component={NewDashboard} />
+          <Route path="/p/:projectId/dashboards/:dashboardId" component={SavedDashboard} />
+        </Switch>,
+      )
+    const onItsOwnPage = () => waitFor(() => expect(window.location.pathname).toBe('/p/p1/dashboards/d9'))
+
+    it('goes on asking for the names of an import, and adds its tiles', async () => {
+      getFilterSchema.mockResolvedValue(schema('order_paid'))
+      await openWithRoutes()
+      rename('Revenue')
+      await pick(exported)
+      await save()
+      await onItsOwnPage()
+      const panel = within(await screen.findByRole('form', { name: 'Import dashboard' }))
+      await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Import' })))
+      expect(document.querySelectorAll('[data-tile-stack-item]')).toHaveLength(1)
+      expect(nameField('Revenue')).toBeTruthy()
+    })
+
+    it('still has a tile pasted during that save, and only until it is answered', async () => {
+      const answerCreate = holdCreate()
+      await openWithRoutes()
+      rename('Revenue')
+      fireEvent.keyDown(window, { key: 's', metaKey: true })
+      await act(async () => {
+        const text = writeCopied({ dashboard: copyOfDashboard(sales), projectId: 'p1' })
+        fireEvent.paste(document.body, { clipboardData: { getData: () => text } })
+        await new Promise(resolve => setTimeout(resolve, 20))
+      })
+      await answerCreate()
+      await onItsOwnPage()
+      const panel = within(await screen.findByRole('form', { name: 'Paste 1 tile' }))
+      fireEvent.click(panel.getByRole('button', { name: 'Cancel' }))
+
+      await act(async () => navigate('/p/p1/dashboards/new'))
+      await act(async () => navigate('/p/p1/dashboards/d9'))
+      expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy()
+      expect(screen.queryByRole('form')).toBeNull()
+    })
+  })
+
+  it.each([
+    ["This file isn't a dashboard from Pug.", '{"name":"other"}'],
+    ["This file can't be read.", exported.replace('"version": 1', '"version": 2')],
+  ])('says %s', async (message, text) => {
+    const failure = vi.spyOn(toast, 'error').mockReturnValue(1)
+    failure.mockClear()
+    await open()
+    await pick(text)
+    expect(failure.mock.calls[0]?.[0]).toBe(message)
+    expect(screen.queryByRole('form')).toBeNull()
+    expect(nameField('Untitled dashboard')).toBeTruthy()
   })
 })

@@ -247,7 +247,11 @@ export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[
   return kindOrder.map((kind, i) => {
     const at = left.findIndex(({ eventKind }) => eventKind === kind)
     const [step] = at < 0 ? [] : left.splice(at, 1)
-    return { name: kind || stepName(i + 1), count: Number(step?.total) || 0 }
+    return {
+      name: kind || stepName(i + 1),
+      count: Number(step?.total) || 0,
+      ...(step?.timing ? { timing: step.timing } : undefined),
+    }
   })
 }
 

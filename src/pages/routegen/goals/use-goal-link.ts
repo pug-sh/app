@@ -9,7 +9,7 @@ import { goalsAtom, loadGoalNamesAtom, MAX_GOALS } from './goals.atoms'
 import { sameEvent } from './same-event'
 
 /** Counts a use of such a link, by the page it is on. */
-export const countGoalLink = (place: 'events' | 'profile' | 'session' | 'insights', isGoal: boolean) =>
+export const countGoalLink = (place: 'events' | 'profile' | 'session' | 'replay' | 'insights', isGoal: boolean) =>
   trackFeature(
     isGoal
       ? { featureId: `${place}.see_goal`, featureName: "See an event's goal" }

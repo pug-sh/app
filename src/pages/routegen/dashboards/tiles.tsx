@@ -1,18 +1,19 @@
 import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue } from 'jotai'
-import { Copy, MoreHorizontal, PanelsTopLeft, Pencil, RefreshCw, Share, Trash2, TrendingUp } from 'lucide-react'
+import { useAtomValue, useSetAtom } from 'jotai'
 import {
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+  ClipboardCopy,
+  Copy,
+  MoreHorizontal,
+  PanelsTopLeft,
+  Pencil,
+  RefreshCw,
+  Share,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -39,10 +40,12 @@ import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
 import { TileAnswerAge } from './answer-age'
+import { copyTileAtom } from './copy.atoms'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
 import { buildDuplicateTileInput } from './duplicate-tile'
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent, type ShownAnswer } from './insight-tile-content'
+import { MenuList, menuListPopup } from './menu-list'
 import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
@@ -300,21 +303,8 @@ const DashboardTileLinks = ({
   )
 }
 
-// The menu's keys move between its items and find one by its first letters, so they stay out of the list's search. Esc
-// still closes it.
-const keepKeys = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape') event.stopPropagation()
-}
-
-// The list opens under the pointer, so a double-click's second click would pick its first dashboard.
-const dropSecondClick = (event: MouseEvent) => {
-  if (event.detail > 1) event.stopPropagation()
-}
-
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
 const COPY_FEATURE = { featureId: 'dashboard.tile_copy', featureName: 'Copy tile to dashboard' }
-// With the list in it the popup is no menu, and it shows names someone gave.
-const copyPopup = () => ({ role: 'dialog', 'aria-label': t`Copy to dashboard`, 'data-pug-no-capture': true })
 
 const CORNER_BUTTON =
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
@@ -349,7 +339,9 @@ export const DashboardTileBody = ({
   const chartRef = useRef<HTMLDivElement>(null)
   const insight = tile.content.case === 'insight'
   const canShare = !editing && insight
-  const canDuplicate = !!editing && !!onDuplicate && !isUnreadableTile(tile)
+  const readable = !isUnreadableTile(tile)
+  const canDuplicate = !!editing && !!onDuplicate && readable
+  const copyTile = useSetAtom(copyTileAtom)
 
   // This tile's own Refreshes, on top of the board's, and the range and buckets the last one moved it to while the
   // board's stand.
@@ -386,7 +378,7 @@ export const DashboardTileBody = ({
   }
 
   const notes = tileDrawsNotes(tile)
-  const menu = editing ? canDuplicate || !!onRemove : insight || !!onEdit
+  const menu = readable || !!(editing ? onRemove : onEdit)
 
   return (
     <div className="group @container relative h-full min-h-0">
@@ -455,12 +447,12 @@ export const DashboardTileBody = ({
           {/* The tile is around the menu for React, and a press that reached it would select it. */}
           <DropdownMenuContent
             align="end"
-            className={copying ? 'w-72 p-0' : 'w-auto min-w-44'}
+            className="w-auto min-w-44"
             onMouseDown={event => event.stopPropagation()}
-            {...(copying ? copyPopup() : {})}
+            {...(copying ? menuListPopup(t`Copy to dashboard`) : {})}
           >
             {copying ? (
-              <div onKeyDown={keepKeys} onClickCapture={dropSecondClick}>
+              <MenuList>
                 <AddToDashboard
                   tile={buildDuplicateTileInput(tile)}
                   range={tileRange(tile, drawn.range)}
@@ -468,7 +460,7 @@ export const DashboardTileBody = ({
                   excludeId={tile.dashboardId}
                   onClose={() => setMenuOpen(false)}
                 />
-              </div>
+              </MenuList>
             ) : (
               <>
                 {canDuplicate ? (
@@ -500,6 +492,12 @@ export const DashboardTileBody = ({
                   >
                     <RefreshCw className="size-4" />
                     <Trans>Refresh this tile</Trans>
+                  </DropdownMenuItem>
+                ) : null}
+                {readable ? (
+                  <DropdownMenuItem onClick={() => copyTile(tile)}>
+                    <ClipboardCopy className="size-4" />
+                    <Trans>Copy tile</Trans>
                   </DropdownMenuItem>
                 ) : null}
                 {!editing && onEdit ? (

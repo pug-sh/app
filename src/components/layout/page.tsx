@@ -7,6 +7,7 @@ const Page = ({
   actions,
   actionsWrap = false,
   header,
+  className,
   children,
 }: {
   title: string
@@ -15,10 +16,11 @@ const Page = ({
   /** Puts the actions below the title where there is no room for both. */
   actionsWrap?: boolean
   header?: ReactNode
+  className?: string
   children: ReactNode
 }) => {
   return (
-    <div className="flex-1 py-8 px-page-gutter print:box-decoration-clone">
+    <div className={cn('flex-1 py-8 px-page-gutter print:box-decoration-clone', className)}>
       {header ? (
         <div className="mb-8">{header}</div>
       ) : (

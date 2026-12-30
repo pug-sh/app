@@ -1,8 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
   Granularity,
@@ -31,15 +33,17 @@ import { DEFAULT_MAP, type MapState } from './map'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
 
-const { query, getFilterSchema, downloadBlob } = vi.hoisted(() => ({
+const { query, getFilterSchema, downloadBlob, list, addTiles } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   downloadBlob: vi.fn(),
+  list: vi.fn(),
+  addTiles: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }) }
+  return { insightsRPCAtom: atom({ query, getFilterSchema }), dashboardsRPCAtom: atom({ list, addTiles }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -47,6 +51,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   const { atom } = await import('jotai')
   return {
     ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.MEMBER }),
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
     activeProjectTimezoneAtom: atom('Asia/Kolkata'),
@@ -70,7 +75,7 @@ const open = (
   insightType: InsightType,
   to = day(8),
   events: object[] = [PURCHASE],
-  own: Record<string, object> = {},
+  own: Record<string, object | number> = {},
 ) => {
   const params = new URLSearchParams({
     ...Object.fromEntries(Object.entries(own).map(([param, value]) => [param, JSON.stringify(value)])),
@@ -301,6 +306,69 @@ it('exports each step of a funnel, and of every split of it', async () => {
     '$others,1,visit,40,100,',
     '$others,2,signup,0,0,0',
     '$others,3,visit,0,0,0',
+  ])
+})
+
+it('opens a timed funnel, then queries, saves and exports the edited window', async () => {
+  const kinds = ['visit', 'signup', 'purchase']
+  const timing = {
+    avg: { seconds: 12n, nanos: 500_000_000 },
+    median: { seconds: 0n },
+    p95: { seconds: 30n },
+  }
+  query.mockResolvedValue(
+    create(QueryResponseSchema, {
+      result: {
+        case: 'funnel',
+        value: {
+          series: [
+            {
+              breakdown: { plan: 'Trial' },
+              steps: [
+                { eventKind: 'visit', total: 10 },
+                { eventKind: 'signup', total: 3, timing },
+                { eventKind: 'purchase', total: 0, timing: {} },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  )
+  list.mockReset().mockResolvedValue({ dashboards: [create(DashboardSchema, { id: 'd1', displayName: 'Growth' })] })
+  addTiles.mockReset().mockResolvedValue({ tiles: [] })
+  open(InsightType.FUNNEL, day(8), rowsOf(...kinds), { fw: 3600, ft: 1 })
+  const table = await screen.findByRole('table', { name: 'Time from previous step' })
+  expect(within(table).getByText('0s')).toBeTruthy()
+  expect(within(table).getByText('No conversions')).toBeTruthy()
+  expect(within(table).queryByRole('rowheader', { name: 'visit' })).toBeNull()
+  expect(query.mock.lastCall?.[0].spec).toMatchObject({
+    conversionWindow: { seconds: 3600n },
+    includeStepTiming: true,
+  })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Conversion window 1 hour' }))
+  const custom = screen.getByRole('textbox', { name: 'Custom window' })
+  fireEvent.change(custom, { target: { value: '0' } })
+  expect(screen.getByRole('button', { name: 'Apply' }).hasAttribute('disabled')).toBe(true)
+  fireEvent.change(custom, { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+  await waitFor(() => expect(query.mock.lastCall?.[0].spec?.conversionWindow?.seconds).toBe(7200n))
+  expect(new URLSearchParams(window.location.search).get('fw')).toBe('7200')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Growth' }))
+  await waitFor(() =>
+    expect(addTiles.mock.lastCall?.[0].tiles[0].content.value.spec).toMatchObject({
+      conversionWindow: { seconds: 7200n },
+      includeStepTiming: true,
+    }),
+  )
+  expect(await readLines('pug-insights-funnel.csv')).toEqual([
+    'plan,Step,Event,People,From start (%),From previous (%),Average time (s),Median time (s),95th-percentile time (s)',
+    'Trial,1,visit,10,100,,,,',
+    'Trial,2,signup,3,30,30,12.5,0,30',
+    'Trial,3,purchase,0,0,0,,,',
   ])
 })
 

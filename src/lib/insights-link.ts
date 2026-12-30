@@ -91,7 +91,7 @@ const isOver = (items: readonly unknown[], most: number | undefined) => most !==
 
 // Whether the insights page has controls for all of a chart's query. Where it hasn't, it would draw other numbers.
 const drawnByInsights = (spec: InsightQuerySpec) => {
-  if (spec.conversionWindow || takesEither(spec)) return false
+  if (takesEither(spec)) return false
   // It draws as many events at a step of a flow, and as many links, as the server does by itself.
   const { maxNodes, maxLinks } = spec.userFlow ?? {}
   if (maxNodes || maxLinks) return false

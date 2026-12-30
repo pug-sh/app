@@ -6,6 +6,7 @@ import BusyLabel from '@/components/busy-label'
 import { DemoSignUpLink } from '@/components/demo-banner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { MAC, withMod } from '@/lib/shortcut-keys'
 import { cn } from '@/lib/utils'
 
 import { McpGuideLink } from './mcp-guide-link'
@@ -56,19 +57,14 @@ const LastChangeLine = ({
   </span>
 )
 
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
-const mod = (key: string, shift = false) => {
-  if (MAC) return `${shift ? '⇧' : ''}⌘${key}`
-  // oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of keys
-  return `Ctrl+${shift ? 'Shift+' : ''}${key}`
-}
-
 const shortcuts = () => [
-  [t`Undo`, mod('Z')],
-  [t`Redo`, mod('Z', true)],
-  [t`Save`, mod('S')],
-  [t`Add a tile`, mod('K')],
-  [t`Duplicate the tile`, mod('D')],
+  [t`Undo`, withMod('Z')],
+  [t`Redo`, withMod('Z', true)],
+  [t`Save`, withMod('S')],
+  [t`Add a tile`, withMod('K')],
+  [t`Copy the tile`, withMod('C')],
+  [t`Paste tiles`, withMod('V')],
+  [t`Duplicate the tile`, withMod('D')],
   [t`Delete the tile`, t({ message: 'Delete', context: 'the key' })],
   [t`Move the tile`, t`Arrow keys`],
   [t`Resize the tile`, MAC ? t`⇧ Arrow keys` : t`Shift+Arrow keys`],
@@ -104,7 +100,7 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
         ))}
       </dl>
       <p className="text-faint text-xs">
-        <Trans>The tile ones act on the selected tile. E works outside edit mode.</Trans>
+        <Trans>The tile ones act on the selected tile. Pasting and E also work outside edit mode.</Trans>
       </p>
     </PopoverContent>
   </Popover>

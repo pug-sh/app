@@ -416,10 +416,6 @@ describe('noteChartHref', () => {
     ['no event at all', { insightType: TRENDS }],
     ['one number', { insightType: SEGMENTATION, events: [{ event: { kind: 'signup' } }] }],
     [
-      'a funnel with a time limit of its own',
-      { insightType: FUNNEL, events: steps, conversionWindow: { seconds: 3600n } },
-    ],
-    [
       'either of two filters',
       {
         insightType: TRENDS,
@@ -864,6 +860,18 @@ describe('tileLinks', () => {
       expect(asks(opened(searchOf(tileLinks(TRENDS_OF_TWO, WINDOW).insights).slice(1)).spec)).toEqual(
         asks(TRENDS_OF_TWO),
       )
+    })
+
+    it("keeps a funnel's conversion window and step timing", () => {
+      const funnel = spec({
+        insightType: FUNNEL,
+        events: steps,
+        conversionWindow: { seconds: 5400n },
+        includeStepTiming: true,
+      })
+      const { insights } = tileLinks(funnel, WINDOW)
+      expect(insights).toBeDefined()
+      expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(funnel))
     })
 
     it("keeps a ranking's own limit", () => {
