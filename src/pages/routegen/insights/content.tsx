@@ -164,7 +164,9 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks,
   retentionResult,
   resultSpec,
+  spendHas,
   onCurrency,
+  onFilterSpend,
   userFlow,
   hideLegend,
   legendPosition,
@@ -199,7 +201,8 @@ export const InsightsContent = memo(function InsightsContent({
   // still held from an earlier query no longer answers this one.
   limitReason?: string | null
   error: string | null
-  retry: () => void
+  // Unset where nothing can ask again, as on a shared page.
+  retry?: () => void
   unknownResultCase: boolean
   resultCase?: string
   resultSeriesCount: number
@@ -251,8 +254,12 @@ export const InsightsContent = memo(function InsightsContent({
   // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
   // one event is about.
   resultSpec?: InsightQuerySpec
+  // What the event a sum is divided by is known to have. A shared dashboard leaves it out: its reader may not ask.
+  spendHas?: readonly string[]
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
+  // Puts the filters on people on the event a sum is divided by too.
+  onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
   // Hides the shared series-summary legend. The traffic-analytics
@@ -711,7 +718,9 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         compact={compact}
+        spendHas={spendHas}
         onCurrency={onCurrency}
+        onFilterSpend={onFilterSpend}
       />
     )
   }
@@ -802,9 +811,11 @@ export const InsightsContent = memo(function InsightsContent({
       <div className="flex flex-col items-center justify-center py-16">
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error}</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
-          <Trans>Retry</Trans>
-        </Button>
+        {retry ? (
+          <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
       </div>
     )
   }

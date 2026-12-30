@@ -50,7 +50,7 @@ type ActivityMapViewProps = {
   countries: readonly CountryActivity[]
   loading: boolean
   error: string | null
-  retry: () => void
+  retry?: () => void
   className?: string
   onCountrySelect?: (alpha2: string, at: { x: number; y: number }) => void
   selected?: readonly string[]
@@ -89,9 +89,11 @@ export const ActivityMapView = ({
       <div className={`${stateClass} flex flex-col items-center justify-center gap-2 text-center`}>
         <Globe className="size-7 opacity-15" />
         <p className="text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" size="sm" onClick={() => retry()}>
-          <Trans>Retry</Trans>
-        </Button>
+        {retry ? (
+          <Button variant="outline" size="sm" onClick={() => retry()}>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
       </div>
     )
   }

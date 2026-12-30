@@ -263,13 +263,23 @@ it('marks the text of a sum divided by another event, and of one that lacks the 
   const paid = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
   const events = param('ef', [first, { ...second, ...paid, retentionMeasure: spec.retentionMeasure }])
   const spend = { kind: 'ad_spend', filters: [], aggregationProperty: 'amount' }
-  const country = createFilter('$country', PropertySource.AUTO, FilterOperator.IS_SET, [])
+  const is = (property: string, value: string) =>
+    param('pf', [createFilter(property, PropertySource.AUTO, FilterOperator.EQUALS, value)])
+  const customPropertyKeys = [{ name: 'campaign', count: 9n }]
+  getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, { customPropertyKeys }))
 
-  await open(`it=${InsightType.RETENTION}`, events, param('pf', [country]), param('rt', { spend }))
+  await open(`it=${InsightType.RETENTION}`, events, is('$utmCampaign', 'spring'), param('rt', { spend }))
   await answered()
+  expect(screen.getByRole('button', { name: wide('Filter it the same way') })).toBeTruthy()
   fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="0"]') as Element, { pointerType: 'mouse' })
   await screen.findByText(wide('Sum divided by another event: 33.3%'))
   // The codes read the same in every language.
+  expect(unmarked()).toEqual(['EUR、USD', 'USD'])
+  cleanup()
+
+  await open(`it=${InsightType.RETENTION}`, events, is('$country', 'IN'), param('rt', { spend }))
+  await answered(2)
+  expect(screen.getByText(new RegExp(wide('Filter that event in its own row too')))).toBeTruthy()
   expect(unmarked()).toEqual(['EUR、USD', 'USD'])
   cleanup()
 

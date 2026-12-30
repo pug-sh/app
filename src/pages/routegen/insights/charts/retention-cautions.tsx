@@ -4,6 +4,7 @@ import { TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { InsightQuerySpec, RetentionResult } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { formatList } from '@/lib/intl'
+import { missingInSpend } from '../retention-options'
 import { hasSpend, holdsMoney } from '../retention-totals'
 
 // How many currencies a line names, and how many it offers a button each.
@@ -13,7 +14,7 @@ const OFFERED = 6
 type OnCurrency = (code: string) => void
 
 /** A line over a table whose numbers can mislead, and what to do about it. */
-const Caution = ({ text, children }: { text: string; children?: ReactNode }) => (
+const Caution = ({ text, children }: { text: ReactNode; children?: ReactNode }) => (
   <div className="flex shrink-0 gap-1.5 border-b border-border/50 px-3 py-2 text-xs">
     <TriangleAlert aria-hidden className="mt-0.5 size-3 shrink-0 text-caution" />
     <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -23,16 +24,17 @@ const Caution = ({ text, children }: { text: string; children?: ReactNode }) => 
   </div>
 )
 
+const Fix = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <button type="button" onClick={onClick} className="text-link underline-offset-4 hover:underline print:hidden">
+    {children}
+  </button>
+)
+
 const OnlyCurrency = ({ codes, onCurrency }: { codes: string[]; onCurrency: OnCurrency }) =>
   codes.map(code => (
-    <button
-      key={code}
-      type="button"
-      onClick={() => onCurrency(code)}
-      className="text-link underline-offset-4 hover:underline print:hidden"
-    >
+    <Fix key={code} onClick={() => onCurrency(code)}>
       <Trans>Only {code}</Trans>
-    </button>
+    </Fix>
   ))
 
 /** Of a sum in several currencies. */
@@ -76,15 +78,18 @@ const currenciesOf = (property: string | undefined, codes: string[]) => {
 export const SpendCautions = ({
   result: { overall, currencyCodes, spendCurrencyCodes },
   spec,
+  spendHas,
   onCurrency,
+  onFilterSpend,
 }: {
   result: RetentionResult
   spec: InsightQuerySpec
+  spendHas?: readonly string[]
   onCurrency?: OnCurrency
+  onFilterSpend?: () => void
 }) => {
-  // Not the first event's own, which can be what makes the two match: only visits with a campaign, say.
-  const filtersPeople = spec.filterGroups.some(({ filters }) => filters.length > 0)
-  const filtersSpend = !!spec.retentionSpend?.event?.filters.length
+  const missing = missingInSpend(spec, spendHas)
+  const names = formatList(missing.names)
   // Without a payment there is no currency either.
   const paid = currencyCodes.length > 0 || !!overall?.values.some(value => value !== 0)
   const divides = paid && hasSpend(overall?.spend)
@@ -96,10 +101,25 @@ export const SpendCautions = ({
   const alone = summed && dividedBy ? [] : (summed ?? dividedBy ?? [])
   return (
     <>
-      {filtersPeople && !filtersSpend ? (
+      {names ? (
         <Caution
-          text={t`Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too.`}
-        />
+          text={
+            <Trans>
+              People are filtered by <span translate="no">{names}</span>, but the event you divide by isn't, so these
+              numbers can read too low.
+            </Trans>
+          }
+        >
+          {onFilterSpend && missing.filters.length > 0 ? (
+            <Fix onClick={onFilterSpend}>
+              <Trans>Filter it the same way</Trans>
+            </Fix>
+          ) : (
+            <span className="text-muted-foreground">
+              <Trans>Filter that event in its own row too, if it has a property for this.</Trans>
+            </span>
+          )}
+        </Caution>
       ) : null}
       {divides && summed && dividedBy && !inOne ? (
         <Caution text={dividedText(summed, dividedBy)}>

@@ -59,3 +59,17 @@ it("offers a refresh in the map's place when its code fails to load, instead of 
   fireEvent.click(screen.getByRole('button', { name: 'Refresh page' }))
   expect(reload).toHaveBeenCalledOnce()
 })
+
+it('offers Retry on a failure only where something can run again', () => {
+  const failed = (retry?: () => void) => (
+    <ActivityMapView countries={[]} loading={false} error="It didn't load" retry={retry} />
+  )
+  const { rerender } = render(failed())
+  expect(screen.getByText("It didn't load")).toBeTruthy()
+  expect(screen.queryByRole('button')).toBeNull()
+
+  const retry = vi.fn()
+  rerender(failed(retry))
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(retry).toHaveBeenCalledOnce()
+})

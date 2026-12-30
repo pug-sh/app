@@ -18,6 +18,7 @@ import {
   RetentionMeasure,
   type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import {
   DAY_RANGES,
   FIRST_TIME_EVER,
@@ -87,18 +88,11 @@ const NO_EVENTS = [
 ]
 
 const EVENTS = [{ name: 'signup' }, { name: 'purchase' }]
-const PROPERTIES: Record<string, { name: string; valueType: PropertyValueType }[]> = {
-  signup: [{ name: 'plan', valueType: STRING }],
-  purchase: [
-    { name: 'amount', valueType: FLOAT },
-    { name: 'tax', valueType: FLOAT },
-  ],
-  ad_spend: [
-    { name: 'amount', valueType: FLOAT },
-    { name: 'clicks', valueType: INTEGER },
-    { name: 'campaign', valueType: STRING },
-    { name: 'campaign_name', valueType: STRING },
-  ],
+const sent = (name: string, valueType: PropertyValueType) => ({ name, valueType, count: 9n })
+const PROPERTIES: Record<string, ReturnType<typeof sent>[]> = {
+  signup: [sent('plan', STRING)],
+  purchase: [sent('amount', FLOAT), sent('tax', FLOAT)],
+  ad_spend: [sent('amount', FLOAT), sent('clicks', INTEGER), sent('campaign', STRING), sent('campaign_name', STRING)],
 }
 
 const answer = (more: Exclude<MessageInitShape<typeof RetentionResultSchema>, Message> = {}) => {
@@ -862,6 +856,60 @@ describe('a sum divided by another event', () => {
       events: [{ event: { filters: [] } }, { event: { kind: 'purchase', filters } }],
       retentionSpend: { event: { kind: 'ad_spend', filters }, amountProperty: 'amount' },
     })
+  })
+
+  const isSpring = { operator: FilterOperator.EQUALS, value: 'spring' }
+  const spring = { ...isSpring, kind: 'single', property: '$utmCampaign', source: PropertySource.AUTO }
+
+  it('takes the filters that choose people, by its own names for them', async () => {
+    open([{ ...VISIT, filters: [spring] }, PAID], RETENTION, chosen())
+    const same = await screen.findByRole('button', { name: 'Filter it the same way' })
+    await pick(inRow('Divided by').getByText('amount'), /^clicks/)
+    // The table and its button stay until the next answer.
+    fireEvent.click(same)
+    fireEvent.click(same)
+    await asked(2)
+    const filters = [{ ...isSpring, property: 'campaign', source: PropertySource.CUSTOM }]
+    expect(lastSpec().retentionSpend).toMatchObject({ event: { kind: 'ad_spend', filters }, amountProperty: 'clicks' })
+    expect(inRow('Divided by').getByText('spring')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText(sentence(/can read too low\.$/))).toBeNull())
+    expect(screen.getByRole('table')).toBeTruthy()
+  })
+
+  // Its button would leave nothing to divide by.
+  it('says where to filter that event by what none of it has', async () => {
+    const cpc = { ...spring, property: '$utmMedium', value: 'cpc' }
+    open([VISIT, PAID], RETENTION, { ...chosen(), pf: JSON.stringify([cpc]) })
+    expect(await screen.findByText(sentence(/can read too low\.$/))).toBeTruthy()
+    expect(screen.getByText(/^Filter that event in its own row too/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Filter it the same way' })).toBeNull()
+  })
+
+  it('takes them only once it is known what that event has', async () => {
+    clearSchemaCache()
+    const listed = getFilterSchema.getMockImplementation()
+    let list = () => {}
+    getFilterSchema.mockImplementation(request => {
+      if (request.eventKind !== 'ad_spend') return listed?.(request)
+      return new Promise(resolve => {
+        list = () => resolve(listed?.(request))
+      })
+    })
+    open([{ ...VISIT, filters: [spring] }, PAID], RETENTION, chosen())
+    expect(await screen.findByText(/^Filter that event in its own row too/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Filter it the same way' })).toBeNull()
+    await act(async () => list())
+    expect(screen.getByRole('button', { name: 'Filter it the same way' })).toBeTruthy()
+  })
+
+  // The table stays until the next answer, and a sum per person is divided by no event.
+  it('takes them no longer once the form asks for a sum per person', async () => {
+    open([{ ...VISIT, filters: [spring] }, PAID], RETENTION, chosen())
+    await screen.findByRole('button', { name: 'Filter it the same way' })
+    query.mockReturnValue(new Promise(() => {}))
+    await measureTo('Sum per person')
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Filter it the same way' })).toBeNull()
   })
 
   it('leaves a sum per person as it was, once that is asked for instead', async () => {

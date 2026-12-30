@@ -49,8 +49,6 @@ import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
-const noop = () => {}
-
 // Presentational core of an insight tile: given an already-resolved query result
 // (from a live fetch OR a server-pre-rendered RenderedTile) plus the tile's spec,
 // derive the chart series and render either a KPI or the full InsightsContent.
@@ -81,6 +79,7 @@ export const InsightTileView = ({
   usualHours,
   onBandDrawn,
   emptyQualifier,
+  spendHas,
   timeZone: timeZoneProp,
   fillRange,
   coveredRange = fillRange,
@@ -123,6 +122,7 @@ export const InsightTileView = ({
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
   emptyQualifier?: EmptyQualifier
+  spendHas?: readonly string[]
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
@@ -319,7 +319,7 @@ export const InsightTileView = ({
       <InsightsContent
         limitReason={limitReason}
         error={error ?? null}
-        retry={onRetry ?? noop}
+        retry={onRetry}
         unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
@@ -383,6 +383,7 @@ export const InsightTileView = ({
         band={band}
         onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
+        spendHas={spendHas}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}
         stale={!answersTileSpec}

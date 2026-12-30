@@ -52,9 +52,7 @@ const mount = (
         onDuplicate={noop}
         onRequestDelete={noop}
         deleting={false}
-        shareId=""
-        sharing={false}
-        onTogglePublic={noop}
+        onShare={async () => true}
       />
     </Provider>,
   )

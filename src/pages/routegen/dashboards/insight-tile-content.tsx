@@ -120,6 +120,7 @@ export const DashboardInsightContent = ({
   onBandDrawn,
   onUsualMatch,
   emptyQualifier,
+  spendHas,
   refreshes,
   onAnswerAge,
   onShown,
@@ -156,6 +157,7 @@ export const DashboardInsightContent = ({
   // stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
   emptyQualifier?: EmptyQualifier
+  spendHas?: readonly string[]
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
   // Overview stays live.
   refreshes?: number
@@ -165,8 +167,8 @@ export const DashboardInsightContent = ({
   onShown?: (shown: ShownAnswer | undefined) => void
   // Its board is, so nothing in the chart leads away from it.
   editing?: boolean
-  // The page hasn't scrolled near it, so it asks for no answer yet, and looks as it does while it waits for one. Held in
-  // here rather than mounted later, so that it knows of a Refresh that came before.
+  // The page hasn't scrolled near it, or its query isn't settled, so it asks for no answer yet, and looks as it does while
+  // it waits for one. Held in here rather than mounted later, so that it knows of a Refresh that came before.
   held?: boolean
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
@@ -436,6 +438,7 @@ export const DashboardInsightContent = ({
           usualHours={usualShown?.hours}
           onBandDrawn={onBandDrawn}
           emptyQualifier={emptyQualifier}
+          spendHas={spendHas}
         />
       </PartLinksProvider>
     </AnnotationsProvider>

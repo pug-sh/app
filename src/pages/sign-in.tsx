@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { msg, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Eye, EyeOff, Loader2, Lock, Mail, MailCheck } from 'lucide-react'
+import { Loader2, Lock, Mail, MailCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'wouter'
@@ -32,6 +32,7 @@ import { SavedAccountsScreen } from '@/auth/saved-accounts-screen'
 import { ssoBlockAtom } from '@/auth/sso-required'
 import { SSORequiredScreen } from '@/auth/sso-required-screen'
 import { useTurnstile } from '@/auth/use-turnstile'
+import PasswordInput from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -81,7 +82,6 @@ const SignIn = () => {
   const [error, setError] = useState('')
   // One in-flight action at a time: an email method or a sign-in button's key, so every button shares the gate.
   const [pending, setPending] = useState<string | null>(null)
-  const [showPassword, setShowPassword] = useState(false)
   // Doubles as the "link sent" flag; a separate boolean lets sent-with-no-email be represented.
   const [magicLinkEmail, setMagicLinkEmail] = useState('')
   // Also set by the transport when a session refresh is refused for the same reason.
@@ -524,31 +524,19 @@ const SignIn = () => {
                   </button>
                 </div>
                 <div className="relative">
+                  <PasswordInput
+                    {...authForm.register('password')}
+                    id="password"
+                    placeholder="••••••••"
+                    className={`${controlHeight} pl-9`}
+                    aria-invalid={!!authForm.formState.errors.password}
+                    autoComplete="current-password"
+                  />
+                  {/* After the field, which would cover it. */}
                   <Lock
                     className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-faint"
                     aria-hidden
                   />
-                  <Input
-                    {...authForm.register('password')}
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    className={`${controlHeight} pr-9 pl-9`}
-                    aria-invalid={!!authForm.formState.errors.password}
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                    aria-label={showPassword ? t`Hide password` : t`Show password`}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden />
-                    )}
-                  </button>
                 </div>
                 {authForm.formState.errors.password && <FieldError errors={[authForm.formState.errors.password]} />}
               </Field>
