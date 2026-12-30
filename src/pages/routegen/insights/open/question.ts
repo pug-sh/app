@@ -26,6 +26,7 @@ import { SERVER_BREAKDOWN_LIMIT } from '../../dashboards/constants'
 import { buildInsightSpec } from '../../dashboards/query'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
 import { rowsFor } from '../event-rows'
+import { nestBlockedReason } from '../nested-totals'
 import { weekdayHourBlockedReason } from '../weekday-hour-view'
 
 // An assistant links its numbers to /insights/open, with the question they answer behind the #. Pug's server packs it
@@ -154,6 +155,7 @@ const askedAt = (search: string) => {
     includeBots: readIncludeBotsParam(`?${search}`),
     savedGroups: undefined,
   })
+  spec.nestBreakdowns = state.nestBreakdowns && !nestBlockedReason(spec)
   joinFilters(spec)
   // Its page writes its filters as one group, and asks nothing where they are more than a group takes.
   if (limitViolation(InsightQuerySpecSchema, spec)) return undefined

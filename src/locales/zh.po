@@ -2301,6 +2301,11 @@ msgctxt "everybody"
 msgid "All"
 msgstr "所有人"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgctxt "everything, above the parts that a chart is opened to"
+msgid "All"
+msgstr "全部"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -4505,6 +4510,7 @@ msgstr "触发 {name}"
 msgid "Do an event"
 msgstr "触发事件"
 
+#: src/pages/routegen/insights/nested-totals.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with a formula"
 msgstr "不能与公式一起使用"
@@ -7073,9 +7079,21 @@ msgstr "仅适用于没有细分的图表"
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
 
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs one event and two or more breakdowns"
+msgstr "仅适用于只有一个事件且至少有两个细分的图表"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs the number of sessions and two or more breakdowns"
+msgstr "仅适用于统计会话数且至少有两个细分的图表"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs total events or a sum"
+msgstr "仅适用于事件总数或总和指标"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -7466,6 +7484,7 @@ msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "No positive values to draw in this period"
 msgstr "此期间没有可绘制的正值"
 
@@ -8027,6 +8046,10 @@ msgstr "已在新标签页中打开"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "opened in a new tab at {openedAt}"
 msgstr "于{openedAt}在新标签页中打开"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Opened part"
+msgstr "当前层级"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
@@ -9910,6 +9933,7 @@ msgid "Share"
 msgstr "分享"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
@@ -10079,6 +10103,10 @@ msgstr "显示浏览量"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "显示默认主题"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Show the parts of {name}"
+msgstr "显示“{name}”的组成部分"
 
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show users"
@@ -10674,6 +10702,19 @@ msgstr "人均值：{amount}"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum: {amount}"
 msgstr "总和：{amount}"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "Sunburst"
+msgstr "旭日图"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Sunburst chart"
+msgstr "旭日图"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Sunburst charts require non-negative values"
+msgstr "旭日图要求数值不为负"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
@@ -11802,6 +11843,7 @@ msgid "Tor network"
 msgstr "Tor 网络"
 
 #: src/pages/routegen/insights/charts/pie-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "total"
 msgstr "合计"
 
@@ -12421,7 +12463,9 @@ msgstr "UTM 来源"
 msgid "UTM term"
 msgstr "UTM 关键词"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"

@@ -58,6 +58,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | Appearance | Apariencia | |
 | trends | tendencias | |
 | funnel | embudo | |
+| sunburst | proyección solar | the chart, as Excel calls it |
 | retention | retención | |
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
@@ -246,6 +247,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Appearance | Aparência | |
 | trends | tendências | |
 | funnel | funil | |
+| sunburst | explosão solar | the chart, as Excel calls it |
 | retention | retenção | |
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
@@ -419,6 +421,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Appearance | Оформление | |
 | trends | тренды | |
 | funnel | воронка | |
+| sunburst | солнечные лучи | the chart, as Excel calls it |
 | retention | удержание | |
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
@@ -553,6 +556,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Appearance | 外观 | |
 | trends | 趋势 | |
 | funnel | 漏斗 | |
+| sunburst | 旭日图 | the chart, as Excel calls it |
 | retention | 留存 | |
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
