@@ -19,6 +19,7 @@ export const EventFilterBar = ({
   showLetters,
   rowNames,
   anyEvent = false,
+  allowAnyEvent = false,
   onlyRow = false,
   seriesColors,
   renderRowExtra,
@@ -37,6 +38,7 @@ export const EventFilterBar = ({
   rowNames?: string[]
   // Whether filters alone ask about any event. Without it, a row with only those still waits for its event.
   anyEvent?: boolean
+  allowAnyEvent?: boolean
   // Whether the chart has one row and no other: it stays when its event goes, and asks about any then.
   onlyRow?: boolean
   seriesColors?: { dot: string }[]
@@ -61,10 +63,10 @@ export const EventFilterBar = ({
   const addEvent = useCallback(
     (kind: string) => {
       const trimmed = kind.trim()
-      if (!trimmed) return
+      if (!trimmed && !allowAnyEvent) return
       setEntries(prev => [...prev, createEntry(trimmed)])
     },
-    [setEntries],
+    [allowAnyEvent, setEntries],
   )
 
   let addControl: ReactNode = null
@@ -72,9 +74,8 @@ export const EventFilterBar = ({
     addControl = (
       <EventChip
         value=""
-        onChange={kind => {
-          if (kind) addEvent(kind)
-        }}
+        allowAnyEvent={allowAnyEvent}
+        onChange={addEvent}
         events={safeEvents}
         eventsLoaded={eventsLoaded}
         schemaError={schemaError}
@@ -98,7 +99,8 @@ export const EventFilterBar = ({
           schemaError={schemaError}
           letter={showLetters ? SERIES_LETTERS[i] : undefined}
           rowName={rowNames?.[i]}
-          anyEvent={onlyRow || (anyEvent && entry.filters.length > 0)}
+          anyEvent={allowAnyEvent || onlyRow || (anyEvent && entry.filters.length > 0)}
+          allowAnyEvent={allowAnyEvent}
           onlyRow={onlyRow}
           color={showLetters && seriesColors ? seriesColors[i % seriesColors.length]?.dot : undefined}
           renderExtra={renderRowExtra}

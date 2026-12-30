@@ -1,0 +1,43 @@
+import { t } from '@lingui/core/macro'
+import { Eye, EyeOff } from 'lucide-react'
+import { type ComponentProps, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
+
+/** A field for a password, with an eye that shows what is in it. */
+const PasswordInput = ({
+  savedAs,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof Input>, 'type'> & {
+  /**
+   * A name for the browser to save it under, for a password that isn't an account's. Without one the browser would fill
+   * in the visitor's own password for Pug, and offer to save this one over it.
+   */
+  savedAs?: string
+}) => {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      {savedAs && <input type="text" autoComplete="username" value={savedAs} readOnly hidden />}
+      <Input
+        {...props}
+        type={visible ? 'text' : 'password'}
+        // Shown, it is a text like any other, and some browsers check its spelling on a server.
+        spellCheck={false}
+        autoCapitalize="none"
+        className={cn('pr-9', className)}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible(!visible)}
+        aria-label={visible ? t`Hide password` : t`Show password`}
+        className="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+      </button>
+    </div>
+  )
+}
+
+export default PasswordInput

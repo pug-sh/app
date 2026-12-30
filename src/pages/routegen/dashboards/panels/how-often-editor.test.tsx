@@ -132,19 +132,15 @@ describe('the hours of a week, in the tile editor', () => {
     expect([tile.type(), tile.view()]).toEqual([TRENDS, View.LINE])
   })
 
-  // Retention can ask about any event with a filter. In a trend that row waits for its event, and isn't in the query.
-  it('are a line again once a row that waited for its event has one', async () => {
+  it('keeps a filtered Any event row when switching from Retention and needs one row for the hours of a week', () => {
     const filters = [{ property: 'plan', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value: 'pro' }]
     const tile = edit(tileOf({ insightType: RETENTION, events: [{ event: { filters } }, counted(TOTAL)] }, View.LINE))
-    const schema = create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup' }] })
-    await act(async () => getDefaultStore().set(filterSchemaAtom, schema))
     pick('insight Retention', 'Trends')
-    pick('view Line', 'Weekday and hour')
-    expect([tile.type(), tile.spec()?.events.length]).toEqual([WEEKDAY_HOUR, 1])
-
-    fireEvent.click(screen.getByRole('button', { name: 'Event' }))
-    fireEvent.click(screen.getByRole('option', { name: /signup/ }))
     expect([tile.type(), tile.view(), tile.spec()?.events.length]).toEqual([TRENDS, View.LINE, 2])
+    expect(tile.spec()?.events[0].event).toMatchObject({ kind: '', filters })
+
+    fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+    expect(screen.getByRole('button', { name: 'Weekday and hour' }).getAttribute('aria-disabled')).toBe('true')
   })
 
   // The query has no formula without an event for it to read, though its row stays in the form.

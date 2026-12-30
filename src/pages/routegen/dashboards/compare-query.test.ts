@@ -377,6 +377,15 @@ describe('buildComparisonQuery', () => {
     )
   })
 
+  // A chart opened by a link can start inside a bucket. The earlier window is then as long as its own.
+  it("starts a chart's window inside a bucket where the current one does", () => {
+    const daily = create(QueryRequestSchema, { granularity: Granularity.DAY })
+    const linked = win({ from: at(2026, 11, 1, 5, 30), to: at(2026, 11, 30, 7) })
+    expect(buildComparisonQuery(daily, { ...linked, byBucket: true }, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 10, 2, 4), to: at(2026, 11, 1, 5, 30) })),
+    )
+  })
+
   it("starts a weekly chart's window on a Sunday", () => {
     const weekly = create(QueryRequestSchema, { granularity: Granularity.WEEK })
     // Last 30 days from a Wednesday, sent from the Sunday before.

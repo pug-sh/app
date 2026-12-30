@@ -106,6 +106,14 @@ describe('an address of an earlier demo', () => {
   })
 })
 
+it("has a page of its own for a link to a chart, under Insights' heading", async () => {
+  await open('/p/p1/insights/open')
+
+  expect(await screen.findByText("Couldn't open this chart")).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Insights' })).toBeTruthy()
+  expect(screen.queryByText('insights page')).toBeNull()
+})
+
 it('opens a page at its top, wherever the last one was scrolled to', async () => {
   const { panel, navigate } = await open('/p/p1/events')
   await screen.findByText('events page')

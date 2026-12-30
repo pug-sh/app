@@ -2,7 +2,7 @@ import { type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useState } from 'react'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type EventFilterEntry, newEntryId } from '@/hooks/use-event-filters'
-import { MAX_FORMULAS, parseFormula, withoutRows } from './formula'
+import { MAX_FORMULAS, parseFormula, rowsRead, withoutRows } from './formula'
 
 export type FormulaEntry = { readonly id: string; readonly expression: string; readonly name: string }
 
@@ -27,16 +27,28 @@ export const formulaError = (spec: InsightQuerySpec | undefined) => {
   return undefined
 }
 
+/** Whether a formula takes the numbers of a hidden row. A shared page gets those too, since it works formulas out. */
+export const readsHiddenRow = (spec: InsightQuerySpec | undefined) =>
+  !!spec?.formulas.some(({ expression }) => {
+    const parsed = parseFormula(expression, spec.events.length)
+    return 'node' in parsed && rowsRead(parsed.node).some(row => spec.events[row].hidden)
+  })
+
 // Adding the first formula hides every row, and removing the last shows them all again. Removing a row re-letters the
 // formulas, so each keeps reading the rows it did.
-export const useFormulas = (initial: readonly FormulaEntry[], filtersAtom: PrimitiveAtom<EventFilterEntry[]>) => {
+export const useFormulas = (
+  initial: readonly FormulaEntry[],
+  filtersAtom: PrimitiveAtom<EventFilterEntry[]>,
+  isTrends = true,
+) => {
   const [formulas, setFormulas] = useState(initial)
   const [entries, setEntries] = useAtom(filtersAtom)
   const count = formulas.length
 
-  const rowIds = entries.flatMap(entry => (entry.kind ? [entry.id] : []))
+  const rowIds = entries.map(entry => entry.id)
   const [lastRowIds, setLastRowIds] = useState(rowIds)
-  if (rowIds.join() !== lastRowIds.join()) {
+  // Other query types can keep placeholders. Recheck the formulas once their Trends rows are back.
+  if (isTrends && rowIds.join() !== lastRowIds.join()) {
     setLastRowIds(rowIds)
     const removed = lastRowIds.flatMap((id, index) => (rowIds.includes(id) ? [] : [index]))
     if (removed.length > 0) {

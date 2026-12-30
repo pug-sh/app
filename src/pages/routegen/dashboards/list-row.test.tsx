@@ -15,7 +15,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 const { DashboardListRow } = await import('./list-row')
 
-const mount = (role: OrgRole) => {
+const mount = (role: OrgRole, share: { shareId?: string; hasSharePassword?: boolean } = {}) => {
   org.role = role
   const actions = { onDuplicate: vi.fn(), onRequestDelete: vi.fn(), onOpenEmpty: vi.fn() }
   const { hook, history } = memoryLocation({ path: '/dashboards', record: true })
@@ -23,7 +23,7 @@ const mount = (role: OrgRole) => {
     <Provider store={createStore()}>
       <Router hook={hook}>
         <DashboardListRow
-          dashboard={create(DashboardSchema, { id: 'd1', displayName: 'Growth', tiles: [{ id: 't1' }] })}
+          dashboard={create(DashboardSchema, { id: 'd1', displayName: 'Growth', tiles: [{ id: 't1' }], ...share })}
           pendingDelete={false}
           deleting={false}
           onCancelDelete={vi.fn()}
@@ -55,4 +55,13 @@ it('lets a viewer copy and export, and nothing else', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }))
   await screen.findByRole('menu')
   expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Copy', 'Export as template'])
+})
+
+it.each([
+  ['not shared', {}, null],
+  ['open to anyone with the link', { shareId: 's1' }, 'Public'],
+  ['behind a password', { shareId: 's1', hasSharePassword: true }, 'Password'],
+])('marks a dashboard that is %s', (_, share, mark) => {
+  mount(OrgRole.VIEWER, share)
+  expect(document.querySelector('[data-slot="badge"]')?.textContent ?? null).toBe(mark)
 })

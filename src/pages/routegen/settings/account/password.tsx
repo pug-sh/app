@@ -2,12 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { customersRPCAtom } from '@/api/rpc'
 import BusyLabel from '@/components/busy-label'
+import PasswordInput from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -37,7 +37,6 @@ const Password = () => {
   const customersRPC = useAtomValue(customersRPCAtom)
   const { saved, flashSaved } = useSaved()
   const [open, setOpen] = useState(false)
-  const [visible, setVisible] = useState(false)
   const form = useForm<PasswordFormData>({
     resolver: zodResolver(passwordSchema()),
     defaultValues: { password: '', confirm: '' },
@@ -47,7 +46,6 @@ const Password = () => {
   // Don't leave the plaintext password sitting in controlled inputs/state.
   const close = () => {
     setOpen(false)
-    setVisible(false)
     form.reset()
   }
 
@@ -80,27 +78,14 @@ const Password = () => {
               <FieldLabel htmlFor="new-password">
                 <Trans>New password</Trans>
               </FieldLabel>
-              <div className="relative">
-                <Input
-                  {...form.register('password')}
-                  id="new-password"
-                  type={visible ? 'text' : 'password'}
-                  className="pr-9"
-                  autoFocus
-                  readOnly={isSubmitting}
-                  aria-invalid={!!errors.password}
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setVisible(!visible)}
-                  aria-label={visible ? t`Hide password` : t`Show password`}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                  tabIndex={-1}
-                >
-                  {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
+              <PasswordInput
+                {...form.register('password')}
+                id="new-password"
+                autoFocus
+                readOnly={isSubmitting}
+                aria-invalid={!!errors.password}
+                autoComplete="new-password"
+              />
               {errors.password && <FieldError errors={[errors.password]} />}
             </Field>
             <Field data-invalid={!!errors.confirm}>

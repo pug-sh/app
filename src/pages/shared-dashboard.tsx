@@ -5,7 +5,7 @@ import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { InsightTileContentSchema, type RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   SharedDashboardsServiceQueryRequestSchema,
@@ -16,9 +16,10 @@ import { sharedDashboardsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
+import { pickedRangeIn, resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
+import { errorReason } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
 import { globalGranularities } from './routegen/dashboards/[dashboardId]/controls-helpers'
@@ -34,7 +35,13 @@ import {
   replaceIfOld,
 } from './routegen/dashboards/stored-answers'
 import { DashboardEmptyState } from './routegen/dashboards/tiles'
+import { barsOver, firstBar } from './routegen/insights/bars'
+import { daysOf } from './routegen/insights/retention-days'
+import { linkRange, SharedChart, specOf } from './shared-chart'
+import { viewerTokensAtom } from './shared-dashboard.atoms'
 import { SharedDashboardSkeleton, Shell } from './shared-dashboard-skeleton'
+import { SharedHeader } from './shared-header'
+import { SharedPassword } from './shared-password'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -49,9 +56,30 @@ const serverRange = (preset: TimeRangePreset, timeZone: string, at?: Date): Time
   return { from: floorToZoneBucket(new Date(end.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to: end }
 }
 
+type Shared = Pick<SharedDashboardsServiceQueryResponse, 'dashboard' | 'singleChart'>
+
+/** The dates there are until a visitor picks some. The server names a chart's. */
+const ownRange = ({ dashboard, singleChart }: Shared, timeZone: string) => {
+  if (singleChart) return linkRange(singleChart)
+  return dashboard && serverRange(dashboard.defaultTimeRange, timeZone)
+}
+
+/** How a range is asked for: one chart as Insights asks for it, a dashboard's by its one granularity. */
+const askingFor = ({ dashboard, singleChart }: Shared) => {
+  const spec = singleChart && specOf(dashboard?.tiles[0])
+  if (!spec) return { fit: clampGranularity, start: alignRangeStart }
+  const { insightType } = spec
+  return {
+    fit: (picked: Granularity, range: TimeRange | undefined) =>
+      barsOver({ insightType, ...daysOf(spec) }, picked, range),
+    start: (range: TimeRange, granularity: Granularity, timeZone: string) =>
+      firstBar(insightType, range, granularity, timeZone),
+  }
+}
+
 // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
 const sharedAnswer = (
-  { dashboard }: SharedDashboardsServiceQueryResponse,
+  { dashboard, singleChart }: SharedDashboardsServiceQueryResponse,
   drawnAt: { timeZone: string; granularity: Granularity; timeRange: TimeRange | undefined; live: boolean },
 ) => {
   const { timeZone, granularity, timeRange, live } = drawnAt
@@ -61,10 +89,11 @@ const sharedAnswer = (
       outcome.case === 'result' ? answerAge(outcome.value.computedAt, granularity, live, timeZone) : undefined,
     ]),
   )
-  return { dashboard, timeZone, granularity, timeRange, ages, age: oldestAge([...ages.values()]) }
+  return { dashboard, singleChart, timeZone, granularity, timeRange, ages, age: oldestAge([...ages.values()]) }
 }
 
-type SharedAnswer = ReturnType<typeof sharedAnswer>
+// Locked, it is what the page knew before the server asked for a password, and none of it shows.
+type SharedAnswer = Partial<ReturnType<typeof sharedAnswer>> & { locked?: boolean }
 
 const sameQuestion = (a: RenderedTile, b: RenderedTile) => {
   const [x, y] = [a, b].map(({ tile }) => (tile?.content.case === 'insight' ? tile.content.value : undefined))
@@ -91,8 +120,10 @@ const keepAnswered = (
 const SharedDashboard = () => {
   const { shareId } = useRouteParams<{ shareId: string }>()
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
+  const viewer = useAtomValue(viewerTokensAtom)[shareId ?? '']
 
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(undefined)
+  // What the visitor picked, in the days of their browser.
+  const [picked, setPicked] = useState<TimeRange | undefined>(undefined)
   const [granularity, setGranularity] = useState(Granularity.UNSPECIFIED)
 
   // Keep granularity and range within the backend's per-granularity caps so an
@@ -100,16 +131,16 @@ const SharedDashboard = () => {
   // dashboard header; see src/lib/granularity.ts). Clearing the range brings the saved one back.
   const handleTimeRangeChange = (range: TimeRange | undefined) => {
     const clamped = clampRange(range)
-    setTimeRange(clamped)
-    setGranularity(g => clampGranularity(g, clamped ?? savedRange))
+    setPicked(clamped)
+    setGranularity(g => (g ? fit(g, clamped ?? savedRange) : g))
   }
 
-  const queryKey = stringifyQueryKey({ shareId, granularity, timeRange })
-  const { data, error, loading } = useDebouncedQuery<SharedAnswer | null>(
+  // A new token asks again. Its end stands for it here, since a failure writes the key to the console.
+  const queryKey = stringifyQueryKey({ shareId, granularity, picked, viewerUntil: viewer?.until })
+  const { data, dataKey, error, loading, retry } = useDebouncedQuery(
     queryKey,
-    async (signal, show) => {
+    async (signal, show): Promise<SharedAnswer | null> => {
       try {
-        const live = !timeRange || endsNow(timeRange.to)
         const ask = (granularity: Granularity, maxAgeMs: number): Promise<SharedDashboardsServiceQueryResponse> =>
           sharedRPC.query({ ...request, granularity, maxAge: durationFromMs(maxAgeMs) }, { signal })
         let resp = await ask(request.granularity, ANY_AGE_MS)
@@ -118,19 +149,22 @@ const SharedDashboard = () => {
         // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
         // refused, so ask again with one that fits.
         const drawn = askedGranularity || resp.dashboard.defaultGranularity
-        const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
+        // A link to a chart answers with bars that fit, and it refuses to be asked for any while its dates are fixed.
+        const asIs = !!resp.singleChart && !timeRange && !askedGranularity
+        const range = timeRange ?? ownRange(resp, reportingZone)
+        const fitted = asIs ? drawn : askingFor(resp).fit(drawn, range)
         if (fitted !== drawn) resp = await ask(fitted, ANY_AGE_MS)
         const drawnAt = (answered: SharedDashboardsServiceQueryResponse) => ({
           timeZone: answered.reportingTimezone || 'UTC',
           granularity: fitted,
           timeRange,
-          live,
+          live: !range || endsNow(range.to),
         })
         // Awaited, so the catch below sees a not found from the second ask.
         return await replaceIfOld(
           sharedAnswer(resp, drawnAt(resp)),
           async () => {
-            const next = await ask(fitted, oldAfterMs(fitted))
+            const next = await ask(asIs ? request.granularity : fitted, oldAfterMs(fitted))
             return sharedAnswer(keepAnswered(resp, next, timeRange), drawnAt(next))
           },
           { signal, show },
@@ -138,6 +172,14 @@ const SharedDashboard = () => {
       } catch (err) {
         // The server's answer to a link that is wrong or no longer shared. Any other failure may pass.
         if (err instanceof ConnectError && err.code === Code.NotFound) return null
+        // Keeps the project's zone, for the dates picked before.
+        if (errorReason(err) === 'SHARE_PASSWORD_REQUIRED') return { ...data, locked: true }
+        // Its owner has just fixed the dates. Without any picked it asks again, and that answer has no controls.
+        if (errorReason(err) === 'SHARE_DATES_FIXED') {
+          setPicked(undefined)
+          setGranularity(Granularity.UNSPECIFIED)
+          return data ?? null
+        }
         throw err
       }
     },
@@ -145,24 +187,23 @@ const SharedDashboard = () => {
   )
   const dashboard = data?.dashboard
   const timeZone = data?.timeZone ?? 'UTC'
-  const savedRange = dashboard && serverRange(dashboard.defaultTimeRange, timeZone)
+  const savedRange = data ? ownRange(data, timeZone) : undefined
+  const { fit, start } = askingFor(data ?? {})
+  // A chart's page names its dates in the project's days, so it asks for them in those, too.
+  const timeRange = picked && data?.singleChart ? pickedRangeIn(picked, timeZone) : picked
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
   // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
   // when the range is too long for it. So a picked range goes out with one that fits.
-  const askedGranularity: Granularity = timeRange
-    ? clampGranularity(granularity || defaultGranularity, timeRange)
-    : granularity
+  const askedGranularity: Granularity = timeRange ? fit(granularity || defaultGranularity, timeRange) : granularity
 
   // A picked range starts on one of the share's buckets, as in-app tiles' ranges do, or the first comes back partial.
   // It needs the response, so it follows the query that sends it: the picker only renders once a response is in.
-  const request = useMemo(() => {
-    const range = timeRange && { from: alignRangeStart(timeRange, askedGranularity, timeZone), to: timeRange.to }
-    return create(SharedDashboardsServiceQueryRequestSchema, {
-      shareId: shareId ?? '',
-      granularity: askedGranularity,
-      timeRange: range ? create(TimeRangeSchema, toProtoTimeRange(range)) : undefined,
-    })
-  }, [shareId, askedGranularity, timeRange, timeZone])
+  const request = create(SharedDashboardsServiceQueryRequestSchema, {
+    shareId: shareId ?? '',
+    granularity: askedGranularity,
+    timeRange: toProtoTimeRange(timeRange && { from: start(timeRange, askedGranularity, timeZone), to: timeRange.to }),
+    viewerToken: viewer?.token,
+  })
 
   // Tiles paired with their pre-rendered results, keyed for the grid's renderTile.
   const { tiles, renderedById } = useMemo(() => {
@@ -173,15 +214,20 @@ const SharedDashboard = () => {
     }
   }, [dashboard])
 
+  // The right password asks again, and the page is on its way from then on.
+  if (data?.locked && dataKey === queryKey) {
+    return <SharedPassword shareId={shareId ?? ''} onGone={retry} />
+  }
+
   // Null is the server's answer for a link that shows nothing, so only undefined is still on its way.
-  if (data === undefined && !error) {
+  if ((data === undefined || data?.locked) && !error) {
     return <SharedDashboardSkeleton />
   }
 
   if (error) {
     return (
       <Shell>
-        <DashboardEmptyState title={t`Failed to load dashboard`} description={t`Try reloading this dashboard.`} />
+        <DashboardEmptyState title={t`Couldn't load this page`} description={t`Try reloading it.`} />
       </Shell>
     )
   }
@@ -190,47 +236,55 @@ const SharedDashboard = () => {
     return (
       <Shell>
         <DashboardEmptyState
-          title={t`Dashboard not available`}
-          description={t`This link may be invalid or the dashboard is no longer shared.`}
+          title={t`This page isn't available`}
+          description={t`The link may be wrong, or the page is no longer shared.`}
         />
       </Shell>
     )
   }
 
+  // What the answer on screen was drawn at. It stays up while the next one loads.
+  const drawnAt = { granularity: data?.granularity ?? defaultGranularity, timeRange: data?.timeRange, timeZone }
+
+  if (data?.singleChart) {
+    return (
+      <SharedChart
+        dashboard={dashboard}
+        chart={data.singleChart}
+        drawnAt={drawnAt}
+        age={data.age}
+        loading={loading}
+        picked={{ timeRange, granularity: askedGranularity }}
+        onTimeRangeChange={handleTimeRangeChange}
+        onGranularityChange={setGranularity}
+      />
+    )
+  }
+
   return (
     <Shell>
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0 flex-1">
-          <h1 translate="no" className="text-3xl tracking-tight">
-            {dashboard.displayName}
-          </h1>
-          {dashboard.description ? (
+      <SharedHeader
+        title={dashboard.displayName}
+        about={
+          dashboard.description ? (
             <p translate="no" className="mt-2 max-w-3xl text-sm text-muted-foreground">
               {dashboard.description}
             </p>
-          ) : null}
-        </div>
-        <div
-          data-lost-on-reload={!!timeRange || granularity !== Granularity.UNSPECIFIED || undefined}
-          className="flex flex-wrap items-center justify-end gap-2"
-        >
-          {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
-          <DateRangePicker
-            value={timeRange}
-            onChange={handleTimeRangeChange}
-            allowUnset
-            unsetLabel={t`Default range`}
-          />
-          <OptionChip
-            label={t`granularity`}
-            icon={Clock}
-            options={globalGranularities()}
-            value={granularity}
-            onChange={setGranularity}
-            isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
-          />
-        </div>
-      </div>
+          ) : null
+        }
+        isChanged={!!(picked || granularity)}
+      >
+        {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
+        <DateRangePicker value={picked} onChange={handleTimeRangeChange} allowUnset unsetLabel={t`Default range`} />
+        <OptionChip
+          label={t`granularity`}
+          icon={Clock}
+          options={globalGranularities()}
+          value={granularity}
+          onChange={setGranularity}
+          isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
+        />
+      </SharedHeader>
 
       {tiles.length === 0 ? (
         <DashboardEmptyState title={t`No tiles yet`} description={t`This dashboard has no tiles to display.`} />
@@ -241,15 +295,20 @@ const SharedDashboard = () => {
           renderTile={tile => {
             const rendered = renderedById.get(tile.id)
             if (!rendered) return null
-            const age = data?.ages.get(tile.id)
+            const age = data?.ages?.get(tile.id)
+            const { granularity, timeRange: range } = drawnAt
             return (
               <SharedTileBody
                 renderedTile={rendered}
-                granularity={data?.granularity ?? defaultGranularity}
+                granularity={granularity}
                 timeZone={timeZone}
-                timeRange={data?.timeRange}
-                // As it stood when the answer was made: a stored one can be from the day before.
-                savedRange={serverRange(dashboard.defaultTimeRange, timeZone, age?.computedAt)}
+                asked={
+                  range
+                    ? { from: alignRangeStart(range, granularity, timeZone), to: range.to }
+                    : // As it stood when the answer was made: a stored one can be from the day before.
+                      serverRange(dashboard.defaultTimeRange, timeZone, age?.computedAt)
+                }
+                isGuess={!range}
                 age={age && { ...age, updating: loading }}
               />
             )

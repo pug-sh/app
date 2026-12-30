@@ -139,12 +139,15 @@ export const fetchDashboardAtom = atom(null, async (get, set, id: string) => {
   return resp.dashboard
 })
 
-// Toggle public sharing. The backend mints/clears Dashboard.shareId based on
-// isPublic. Update overwrites the name and defaults too, so the dashboard is read
-// again first: the page's copy can be older than what is saved.
-export const setDashboardVisibilityAtom = atom(
+// What it leaves out stays as it is, and an empty password takes the password away.
+export type ShareChange = { isPublic?: boolean; sharePassword?: string }
+
+// Changes who can open the dashboard's public page. The backend mints/clears
+// Dashboard.shareId based on isPublic. Update overwrites the name and defaults too,
+// so the dashboard is read again first: the page's copy can be older than what is saved.
+export const shareDashboardAtom = atom(
   null,
-  async (get, set, { id, isPublic }: { id: string; isPublic: boolean }) => {
+  async (get, set, { id, isPublic, sharePassword }: { id: string } & ShareChange) => {
     const headers = get(projectHeaderAtom)
     if (!headers) throw noProject()
 
@@ -159,10 +162,18 @@ export const setDashboardVisibilityAtom = atom(
         defaultTimeRange: saved.defaultTimeRange,
         defaultGranularity: saved.defaultGranularity,
         isPublic,
+        sharePassword,
       }),
       { headers },
     )
     if (!resp.dashboard) throw noDashboard('update')
+    // Counted once it took: an older server leaves a password out of its answer.
+    if (sharePassword !== undefined && resp.dashboard.hasSharePassword === (sharePassword !== '')) {
+      trackFeature(
+        { featureId: 'dashboard.share_password', featureName: 'Password of a shared dashboard' },
+        { change: sharePassword ? 'set' : 'remove' },
+      )
+    }
     set(keepListedAtom, resp.dashboard)
     return resp.dashboard
   },
@@ -175,8 +186,11 @@ export const upsertDashboardAtom = atom(null, async (get, set, draft: Dashboard,
   const dashboardsRPC = get(dashboardsRPCAtom)
   const resp = await dashboardsRPC.upsert(buildUpsertRequest(draft, base), { headers })
   if (!resp.dashboard) throw noDashboard('upsert')
-  // Upsert's answer leaves out the share. The base has it: sharing changed since would have refused the save.
-  if (base.shareId) resp.dashboard.shareId ||= base.shareId
+  // An older server's answer leaves out the share. The base has it: sharing changed since would have refused the save.
+  if (!resp.dashboard.shareId) {
+    resp.dashboard.shareId = base.shareId
+    resp.dashboard.hasSharePassword = base.hasSharePassword
+  }
   set(keepListedAtom, resp.dashboard)
   return resp.dashboard
 })

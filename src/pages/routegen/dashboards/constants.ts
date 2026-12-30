@@ -6,6 +6,8 @@ import { plural, t } from '@lingui/core/macro'
 export const BREAKPOINTS = { lg: 0 } as const
 export const TILE_MIN_H = 9
 export const BREAKDOWN_RESPONSE_LIMIT = 25
+// How many values the server keeps of a split that names no limit, which is a 0 (`breakdown_limit` in insights.proto).
+export const SERVER_BREAKDOWN_LIMIT = 10
 // Per account, so the next one to sign in on this browser doesn't pick up someone else's unsaved dashboard.
 export const newDashboardDraftKey = (projectId: string, customerId = '') => `new:${customerId}:${projectId}`
 

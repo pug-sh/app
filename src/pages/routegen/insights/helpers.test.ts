@@ -360,6 +360,15 @@ describe('trendSeriesColor', () => {
     expect(trendSeriesColor(eventSeries(2, 'purchase'), 1, kinds)).toEqual(getIndexedColor(2))
     expect(trendSeriesColor(eventSeries(1, 'signup'), 2, kinds)).toEqual(getSeriesColor('signup', 2))
   })
+
+  // The first of them sent no series.
+  it('has a line of any event in the colour of its row', () => {
+    const rows = [{ kind: 'signup' }, { kind: '' }, { kind: '' }]
+    const kinds = rows.map(({ kind }) => kind)
+    const lines = [eventSeries(1, ''), eventSeries(2, '')].map((line, index) => trendSeriesColor(line, index, kinds))
+    expect(lines).toEqual([getIndexedColor(1), getIndexedColor(2)])
+    expect(eventRowColors(rows, rows, InsightType.TRENDS).slice(1)).toEqual(lines)
+  })
 })
 
 describe('eventRowColors', () => {
@@ -525,8 +534,8 @@ describe('canShareInsight', () => {
     expect(canShareInsight({ ...shareable, drawnCount: 0 })).toBe(false)
   })
 
-  it('refuses a map, which snapshots blank from its WebGL canvas', () => {
-    expect(canShareInsight({ ...shareable, insightType: InsightType.MAP, resultCase: 'topK' })).toBe(false)
+  it("takes a map's countries, which come as a ranking does", () => {
+    expect(canShareInsight({ ...shareable, insightType: InsightType.MAP, resultCase: 'topK' })).toBe(true)
   })
 
   it('refuses a failed query', () => {
@@ -636,6 +645,18 @@ describe('trendSeriesNames', () => {
         eventSeries(1, 'click', { $os: '$others' }),
       ]),
     ).toEqual(['click · Linux', 'click · (others)', 'click (2) · Linux', 'click (2) · (others)'])
+  })
+
+  it('calls a line of any event that, and numbers a second one', () => {
+    const names = (...rows: [kind: string, breakdown?: Record<string, string>][]) =>
+      trendSeriesNames(
+        rows.map(([kind, breakdown], index) => eventSeries(index, kind, breakdown)),
+        rows.map(([kind]) => kind),
+      )
+    expect(names([''])).toEqual(['Any event'])
+    expect(names(['signup'], [''], [''])).toEqual(['signup', 'Any event', 'Any event (2)'])
+    expect(names(['', { $os: 'Linux' }])).toEqual(['Linux'])
+    expect(names(['signup', { $os: 'Linux' }], ['', { $os: 'Linux' }])).toEqual(['signup · Linux', 'Any event · Linux'])
   })
 
   it("names an all-events row's series by their kinds", () => {

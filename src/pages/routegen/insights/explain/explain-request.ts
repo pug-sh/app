@@ -32,7 +32,7 @@ export const explainableEvents = ({ insightType, events }: InsightQuerySpec) =>
 
 // The same with the names the chart gives them: a second event of one kind is numbered among all of the chart's.
 export const namedEvents = (spec: InsightQuerySpec) => {
-  const names = disambiguateLabels(spec.events.map(({ event }) => event?.kind || t`All events`))
+  const names = disambiguateLabels(spec.events.map(({ event }) => event?.kind || t`Any event`))
   return explainableEvents(spec).map(event => ({ event, name: names[spec.events.indexOf(event)] }))
 }
 

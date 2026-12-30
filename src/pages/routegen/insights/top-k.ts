@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro'
 import {
   AggregationType,
   type InsightQuerySpec,
+  InsightType,
   type TopKQuery,
   TopKQuery_Dimension,
   TopKQuerySchema,
@@ -52,6 +53,10 @@ export const topKLimits = (own: number) =>
 // UNIQUE_USERS / PER_USER_AVG are degenerate when each group is a single user;
 // the backend rejects them for DIMENSION_USER.
 export const TOP_K_USER_FORBIDDEN_METRICS = new Set([AggregationType.UNIQUE_USERS, AggregationType.PER_USER_AVG])
+
+// Whether the answer names single people. A shared page never shows one of these: ListsPeople in pug decides it.
+export const listsPeople = (spec: InsightQuerySpec | undefined) =>
+  spec?.insightType === InsightType.TOP_K && spec.topK?.dimension === TopKQuery_Dimension.USER
 
 export const DEFAULT_TOP_K: TopKState = {
   dimension: TopKQuery_Dimension.EVENT_KIND,

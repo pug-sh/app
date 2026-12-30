@@ -7,12 +7,14 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
+import type { RollingRange } from "../../../common/v1/rolling_range_pb";
+import { file_common_v1_rolling_range } from "../../../common/v1/rolling_range_pb";
 import type { TimeRange } from "../../../common/v1/time_pb";
 import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { RenderedDashboard } from "../../../dashboard/dashboards/v1/dashboards_pb";
 import { file_dashboard_dashboards_v1_dashboards } from "../../../dashboard/dashboards/v1/dashboards_pb";
-import type { Duration } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Granularity } from "../../../shared/insights/v1/insights_pb";
 import { file_shared_insights_v1_insights } from "../../../shared/insights/v1/insights_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -21,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file public/dashboards/v1/dashboards.proto.
  */
 export const file_public_dashboards_v1_dashboards: GenFile = /*@__PURE__*/
-  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSKYAwojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAESOgoHbWF4X2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIOukgLqgEIIgQIgKMFMgA6rgG6SKoBGqcBCjhxdWVyeV9zaGFyZWRfZGFzaGJvYXJkX3JlcXVlc3QudmFsaWRfdGltZV9yYW5nZV9vdmVycmlkZRIndGltZV9yYW5nZSBvdmVycmlkZSBtdXN0IGhhdmUgZnJvbSA8IHRvGkIhaGFzKHRoaXMudGltZV9yYW5nZSkgfHwgdGhpcy50aW1lX3JhbmdlLmZyb20gPCB0aGlzLnRpbWVfcmFuZ2UudG9YAiKDAQokU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlc3BvbnNlEj0KCWRhc2hib2FyZBgBIAEoCzIqLmRhc2hib2FyZC5kYXNoYm9hcmRzLnYxLlJlbmRlcmVkRGFzaGJvYXJkEhoKEnJlcG9ydGluZ190aW1lem9uZRgCIAEoCVgCMpwBChdTaGFyZWREYXNoYm9hcmRzU2VydmljZRKAAQoFUXVlcnkSOS5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVF1ZXJ5UmVxdWVzdBo6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZSIAQmBaUGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vcHVibGljL2Rhc2hib2FyZHMvdjE7cHVibGljZGFzaGJvYXJkc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_google_protobuf_duration, file_shared_insights_v1_insights]);
+  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSKuAwojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAESOgoHbWF4X2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIOukgLqgEIIgQIgKMFMgASFAoMdmlld2VyX3Rva2VuGAUgASgJOq4BukiqARqnAQo4cXVlcnlfc2hhcmVkX2Rhc2hib2FyZF9yZXF1ZXN0LnZhbGlkX3RpbWVfcmFuZ2Vfb3ZlcnJpZGUSJ3RpbWVfcmFuZ2Ugb3ZlcnJpZGUgbXVzdCBoYXZlIGZyb20gPCB0bxpCIWhhcyh0aGlzLnRpbWVfcmFuZ2UpIHx8IHRoaXMudGltZV9yYW5nZS5mcm9tIDwgdGhpcy50aW1lX3JhbmdlLnRvWAIivAEKJFNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZRI9CglkYXNoYm9hcmQYASABKAsyKi5kYXNoYm9hcmQuZGFzaGJvYXJkcy52MS5SZW5kZXJlZERhc2hib2FyZBIaChJyZXBvcnRpbmdfdGltZXpvbmUYAiABKAkSNwoMc2luZ2xlX2NoYXJ0GAMgASgLMiEucHVibGljLmRhc2hib2FyZHMudjEuU2luZ2xlQ2hhcnRYAiKFAQoLU2luZ2xlQ2hhcnQSKAoKdGltZV9yYW5nZRgBIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USLgoNcm9sbGluZ19yYW5nZRgCIAEoDjIXLmNvbW1vbi52MS5Sb2xsaW5nUmFuZ2USGgoSYWxsb3dfZGF0ZV9jaGFuZ2VzGAMgASgIWAIiYgokU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VVbmxvY2tSZXF1ZXN0EhgKCHNoYXJlX2lkGAEgASgJQga6SAPIAQESHgoIcGFzc3dvcmQYAiABKAlCDLpICcgBAXIEEAEoSFgCInAKJVNoYXJlZERhc2hib2FyZHNTZXJ2aWNlVW5sb2NrUmVzcG9uc2USFAoMdmlld2VyX3Rva2VuGAEgASgJEi8KC2V4cGlyZV90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCMqICChdTaGFyZWREYXNoYm9hcmRzU2VydmljZRKAAQoFUXVlcnkSOS5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVF1ZXJ5UmVxdWVzdBo6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZSIAEoMBCgZVbmxvY2sSOi5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVVubG9ja1JlcXVlc3QaOy5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVVubG9ja1Jlc3BvbnNlIgBCYFpQZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9wdWJsaWMvZGFzaGJvYXJkcy92MTtwdWJsaWNkYXNoYm9hcmRzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_v1_rolling_range, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_google_protobuf_duration, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
 
 /**
  * @generated from message public.dashboards.v1.SharedDashboardsServiceQueryRequest
@@ -52,6 +54,13 @@ export type SharedDashboardsServiceQueryRequest = Message<"public.dashboards.v1.
    * @generated from field: google.protobuf.Duration max_age = 4;
    */
   maxAge?: Duration | undefined;
+
+  /**
+   * What Unlock gave for the link's password. A link without one ignores it.
+   *
+   * @generated from field: string viewer_token = 5;
+   */
+  viewerToken: string;
 };
 
 /**
@@ -78,6 +87,14 @@ export type SharedDashboardsServiceQueryResponse = Message<"public.dashboards.v1
    * @generated from field: string reporting_timezone = 2;
    */
   reportingTimezone: string;
+
+  /**
+   * Set for a link to one chart, whose dashboard then has one tile, the link's title, no
+   * default_time_range, and as its default_granularity the one the chart has on its own dates.
+   *
+   * @generated from field: public.dashboards.v1.SingleChart single_chart = 3;
+   */
+  singleChart?: SingleChart | undefined;
 };
 
 /**
@@ -88,16 +105,121 @@ export const SharedDashboardsServiceQueryResponseSchema: GenMessage<SharedDashbo
   messageDesc(file_public_dashboards_v1_dashboards, 1);
 
 /**
+ * @generated from message public.dashboards.v1.SingleChart
+ */
+export type SingleChart = Message<"public.dashboards.v1.SingleChart"> & {
+  /**
+   * The dates the link was made with, as they are now. The chart starts at the first bar that
+   * holds the first of them. Unset when this version of the server can't read them.
+   *
+   * @generated from field: common.v1.TimeRange time_range = 1;
+   */
+  timeRange?: TimeRange | undefined;
+
+  /**
+   * Their name, if they move along.
+   *
+   * @generated from field: common.v1.RollingRange rolling_range = 2;
+   */
+  rollingRange: RollingRange;
+
+  /**
+   * Whether a question may ask for other dates and another granularity.
+   *
+   * @generated from field: bool allow_date_changes = 3;
+   */
+  allowDateChanges: boolean;
+};
+
+/**
+ * Describes the message public.dashboards.v1.SingleChart.
+ * Use `create(SingleChartSchema)` to create a new message.
+ */
+export const SingleChartSchema: GenMessage<SingleChart> = /*@__PURE__*/
+  messageDesc(file_public_dashboards_v1_dashboards, 2);
+
+/**
+ * @generated from message public.dashboards.v1.SharedDashboardsServiceUnlockRequest
+ */
+export type SharedDashboardsServiceUnlockRequest = Message<"public.dashboards.v1.SharedDashboardsServiceUnlockRequest"> & {
+  /**
+   * @generated from field: string share_id = 1;
+   */
+  shareId: string;
+
+  /**
+   * At most 72 bytes, as long as a link's password can be.
+   *
+   * @generated from field: string password = 2;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message public.dashboards.v1.SharedDashboardsServiceUnlockRequest.
+ * Use `create(SharedDashboardsServiceUnlockRequestSchema)` to create a new message.
+ */
+export const SharedDashboardsServiceUnlockRequestSchema: GenMessage<SharedDashboardsServiceUnlockRequest> = /*@__PURE__*/
+  messageDesc(file_public_dashboards_v1_dashboards, 3);
+
+/**
+ * @generated from message public.dashboards.v1.SharedDashboardsServiceUnlockResponse
+ */
+export type SharedDashboardsServiceUnlockResponse = Message<"public.dashboards.v1.SharedDashboardsServiceUnlockResponse"> & {
+  /**
+   * Opens the link until expire_time, or until its password changes. Whoever has it needs no
+   * password, so keep it as you would one.
+   *
+   * @generated from field: string viewer_token = 1;
+   */
+  viewerToken: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expire_time = 2;
+   */
+  expireTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message public.dashboards.v1.SharedDashboardsServiceUnlockResponse.
+ * Use `create(SharedDashboardsServiceUnlockResponseSchema)` to create a new message.
+ */
+export const SharedDashboardsServiceUnlockResponseSchema: GenMessage<SharedDashboardsServiceUnlockResponse> = /*@__PURE__*/
+  messageDesc(file_public_dashboards_v1_dashboards, 4);
+
+/**
+ * SharedDashboardsService answers whoever has a link to a dashboard, or to one chart
+ * (dashboard.insightshares.v1). A chart comes as a dashboard with one tile.
+ *
  * @generated from service public.dashboards.v1.SharedDashboardsService
  */
 export const SharedDashboardsService: GenService<{
   /**
+   * A link to a chart keeps its own dates and granularity unless it lets others change them. A
+   * time_range or a granularity then gets FailedPrecondition with SHARE_DATES_FIXED, whatever it
+   * says.
+   * A link with a password takes the viewer_token that Unlock gave for it. Without a valid one the
+   * answer is PermissionDenied with SHARE_PASSWORD_REQUIRED, and says nothing else about the link.
+   *
    * @generated from rpc public.dashboards.v1.SharedDashboardsService.Query
    */
   query: {
     methodKind: "unary";
     input: typeof SharedDashboardsServiceQueryRequestSchema;
     output: typeof SharedDashboardsServiceQueryResponseSchema;
+  },
+  /**
+   * Trades a link's password for a viewer_token. A wrong one is PermissionDenied with
+   * SHARE_PASSWORD_WRONG. After 5 wrong ones in 15 minutes from one address, or 50 in a day from
+   * all of them, the link takes no password, not even the right one, and the answer is
+   * ResourceExhausted with SHARE_UNLOCK_LIMIT. A link without a password takes any.
+   *
+   * @generated from rpc public.dashboards.v1.SharedDashboardsService.Unlock
+   */
+  unlock: {
+    methodKind: "unary";
+    input: typeof SharedDashboardsServiceUnlockRequestSchema;
+    output: typeof SharedDashboardsServiceUnlockResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_public_dashboards_v1_dashboards, 0);

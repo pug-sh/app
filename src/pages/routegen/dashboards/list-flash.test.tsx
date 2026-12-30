@@ -15,6 +15,7 @@ vi.mock('@/api/rpc', async () => {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ list: () => listCall.promise }),
+    insightSharesRPCAtom: atom({ list: async () => ({ insightShares: [] }) }),
   }
 })
 

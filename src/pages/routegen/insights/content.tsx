@@ -8,6 +8,7 @@ import {
   type Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
+  type NestedTotal,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
@@ -43,6 +44,7 @@ import {
   RetentionTotals,
   SankeyChart,
   SummaryStats,
+  SunburstChart,
   TopKList,
   WeekdayHourGrid,
 } from './charts'
@@ -61,6 +63,7 @@ import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
+const SUNBURST_HEIGHT = 'h-88.75 @3xl:h-106'
 
 export type CompareCaption = 'line' | 'empty'
 
@@ -147,6 +150,7 @@ export const InsightsContent = memo(function InsightsContent({
   lacksTotals = false,
   recorded,
   viewMode,
+  nestedTotals = EMPTY_ARRAY,
   granularity,
   breakdowns,
   breakdownResponseLimit,
@@ -160,7 +164,9 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks,
   retentionResult,
   resultSpec,
+  spendHas,
   onCurrency,
+  onFilterSpend,
   userFlow,
   hideLegend,
   legendPosition,
@@ -184,6 +190,7 @@ export const InsightsContent = memo(function InsightsContent({
   topKIncompleteReason = null,
   userFlowIncompleteReason = null,
   compact = false,
+  alone = false,
   lightNumbers = false,
   emptyQualifier,
   awaitingEvent = false,
@@ -195,7 +202,8 @@ export const InsightsContent = memo(function InsightsContent({
   // still held from an earlier query no longer answers this one.
   limitReason?: string | null
   error: string | null
-  retry: () => void
+  // Unset where nothing can ask again, as on a shared page.
+  retry?: () => void
   unknownResultCase: boolean
   resultCase?: string
   resultSeriesCount: number
@@ -226,6 +234,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
   recorded?: boolean
   viewMode: ViewMode
+  // What a sunburst draws, in place of the series.
+  nestedTotals?: readonly NestedTotal[]
   granularity: Granularity
   breakdowns: string[]
   breakdownResponseLimit: number
@@ -245,8 +255,12 @@ export const InsightsContent = memo(function InsightsContent({
   // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
   // one event is about.
   resultSpec?: InsightQuerySpec
+  // What the event a sum is divided by is known to have. A shared dashboard leaves it out: its reader may not ask.
+  spendHas?: readonly string[]
   // Adds up one currency alone, where a person can change the chart.
   onCurrency?: (code: string) => void
+  // Puts the filters on people on the event a sum is divided by too.
+  onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
   // Hides the shared series-summary legend. The traffic-analytics
@@ -291,6 +305,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Why the user-flow query isn't running, when it isn't. Mirrors topKIncompleteReason.
   userFlowIncompleteReason?: string | null
   compact?: boolean
+  // Whether it is compact, and still the one chart of its page.
+  alone?: boolean
   lightNumbers?: boolean
   emptyQualifier?: EmptyQualifier
   // A tile with no event never sends a request, so it must not claim to be loading.
@@ -705,7 +721,9 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         compact={compact}
+        spendHas={spendHas}
         onCurrency={onCurrency}
+        onFilterSpend={onFilterSpend}
       />
     )
   }
@@ -761,6 +779,17 @@ export const InsightsContent = memo(function InsightsContent({
     return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }
 
+  const renderSunburst = () => {
+    if (resultCase !== 'trends') return renderLoadingEmptyState()
+    if (nestedTotals.length > 0) {
+      return <SunburstChart rows={nestedTotals} breakdowns={breakdowns} valueFormat={valueFormat} compact={compact} />
+    }
+    // An older server sends the lines that it always has.
+    return resultSeriesCount > 0
+      ? renderReason(t`This server doesn't support this kind of chart yet`)
+      : renderNoEvents()
+  }
+
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
   if (limitReason) {
@@ -778,16 +807,18 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  if (pending) return renderPending()
+  if (pending) return renderPending(viewMode === 'sunburst' ? SUNBURST_HEIGHT : undefined)
 
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center py-16">
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error}</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
-          <Trans>Retry</Trans>
-        </Button>
+        {retry ? (
+          <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
+            <Trans>Retry</Trans>
+          </Button>
+        ) : null}
       </div>
     )
   }
@@ -805,6 +836,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)
   if (lacksTotals) return renderReason(t`This server doesn't support this kind of chart yet`)
+  if (viewMode === 'sunburst') return renderSunburst()
   if (resultCase === 'trends' && resultSeriesCount === 0) return renderNoEvents()
 
   if (chartData.length > 0 || (viewMode === 'treemap' && collapsedValues.length > 0)) {
@@ -818,6 +850,7 @@ export const InsightsContent = memo(function InsightsContent({
         totals={showsRangeValues ? undefined : seriesTotals}
         ofSessions={ofSessions}
         compact={compact}
+        alone={alone}
         showSeriesNames={showsRangeValues || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
@@ -827,15 +860,23 @@ export const InsightsContent = memo(function InsightsContent({
         trends={trends}
       />
     )
-    const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>
+    // Alone on a page, the chart keeps its room: a legend that is too long for the rest scrolls. A legend's last line
+    // reaches 2px out of its box, and without the padding every one would scroll by those.
+    const legend = () =>
+      alone ? <div className="-mb-0.5 min-h-0 overflow-y-auto pb-0.5">{renderLegend()}</div> : renderLegend()
+    const chart = (
+      <div className={compact ? cn('h-full min-w-0 flex-1', alone ? 'min-h-45' : 'min-h-0') : 'min-w-0'}>
+        {renderChart()}
+      </div>
+    )
 
     return (
       <div className={compact ? 'flex h-full min-h-0 flex-col gap-3' : undefined}>
         {legendHidden || resolvedLegendPosition !== 'right' ? (
           <>
-            {legendHidden || resolvedLegendPosition !== 'top' ? null : renderLegend()}
+            {legendHidden || resolvedLegendPosition !== 'top' ? null : legend()}
             {chart}
-            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : renderLegend()}
+            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : legend()}
           </>
         ) : (
           <div

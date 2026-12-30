@@ -15,9 +15,10 @@ import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { refreshTimeRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { clampGranularity } from '@/lib/granularity'
 import { formatList } from '@/lib/intl'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
-import { isChosen } from '@/pages/routegen/insights/event-rows'
+import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
   createFormula,
@@ -81,7 +82,10 @@ const COMPARE_PARAM = 'compare'
 export const GRANULARITY_PARAM = 'gr'
 export const TIME_FROM_PARAM = 'tf'
 export const TIME_TO_PARAM = 'tt'
+const EXACT_START_PARAM = 'xf'
 const BREAKDOWNS_PARAM = 'bd'
+const BREAKDOWN_LIMIT_PARAM = 'bl'
+const NEST_BREAKDOWNS_PARAM = 'nb'
 const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
@@ -158,9 +162,9 @@ const parseActiveFilter = (value: unknown): ActiveFilter | null => {
   return null
 }
 
-const namesKind = (value: unknown) => {
+const countsAsEvent = (value: unknown, allowEmptyKind: boolean) => {
   const kind = value && typeof value === 'object' ? (value as Record<string, unknown>).kind : undefined
-  return typeof kind === 'string' && kind.trim() !== ''
+  return typeof kind === 'string' && (allowEmptyKind || kind.trim() !== '')
 }
 
 // Of an event that Retention adds up. One without it asks who came back.
@@ -174,7 +178,6 @@ const parseSessionMetric = (value: object) => {
   return isSessionMeasure(sessionMetric) ? sessionMetric : undefined
 }
 
-// Profiles can ask about any event, and so can a retention and a chart of sessions.
 const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -192,6 +195,7 @@ const parseEventFilterEntry = (value: unknown, allowEmptyKind: boolean): EventFi
     hidden: v.hidden === true,
     retentionMeasure: parseRetentionMeasure(value),
     sessionMetric: parseSessionMetric(value),
+    perKind: v.perKind === true,
   })
 }
 
@@ -285,6 +289,13 @@ export const readTimeGranularityQueryParams = (search?: string) => {
   return { granularity: granularity && clampGranularity(granularity, timeRange), timeRange }
 }
 
+// Any other number means the page's own, so that the rest of a chart is still read.
+const readBreakdownLimit = (params: URLSearchParams) => {
+  const limit = Number(params.get(BREAKDOWN_LIMIT_PARAM))
+  const isLimit = Number.isInteger(limit) && limit >= 1 && limit <= (QUERY_LIMITS.splitValues ?? 0)
+  return isLimit ? limit : BREAKDOWN_RESPONSE_LIMIT
+}
+
 const setTimeGranularityParams = (
   url: URL,
   opts?: {
@@ -310,7 +321,10 @@ export const writeTimeGranularityQueryParams = (opts?: { granularity?: Granulari
   replaceUrlIfChanged(url, stateWithName(opts?.timeRange))
 }
 
-export const readFilterQueryParams = (search?: string, { anyEvent = false } = {}) => {
+export const readFilterQueryParams = (
+  search?: string,
+  { anyEvent = false, defaultInsightType }: { anyEvent?: boolean; defaultInsightType?: InsightType } = {},
+) => {
   const params = new URLSearchParams(search ?? window.location.search)
   const rawEventFilters = parseJSONParam(params.get(EVENT_FILTERS_PARAM))
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
@@ -329,17 +343,18 @@ export const readFilterQueryParams = (search?: string, { anyEvent = false } = {}
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
   const isRetention = insightType === InsightType.RETENTION
   const isSessions = insightType === InsightType.SESSION_STATS
+  const allEventRows = takesAnyEvent(insightType ?? defaultInsightType)
   // A retention that adds up can keep a place for an event that has yet to be picked. A chart of sessions keeps its
   // measure in the row.
-  const keepsPlaces = anyEvent || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
+  const keepsPlaces = anyEvent || allEventRows || isSessions || (isRetention && rawEvents.some(parseRetentionMeasure))
   const parsedEvents = rawEvents.map(event => {
-    const entry = parseEventFilterEntry(event, anyEvent || isRetention || isSessions)
+    const entry = parseEventFilterEntry(event, keepsPlaces || isRetention)
     return keepsPlaces || isChosen(entry) ? entry : null
   })
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
-  // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
+  // A row that fails to parse moves the later formulas' letters up.
   const droppedRows = parsedEvents
-    .filter((_, index) => namesKind(rawEvents[index]))
+    .filter((_, index) => countsAsEvent(rawEvents[index], allEventRows))
     .flatMap((entry, row) => (entry ? [] : [row]))
   const rawFormulas = parseJSONParam(params.get(FORMULAS_PARAM))
   const formulas = Array.isArray(rawFormulas)
@@ -449,8 +464,11 @@ export const readFilterQueryParams = (search?: string, { anyEvent = false } = {}
     insightType,
     granularity,
     timeRange,
+    exactStart: params.get(EXACT_START_PARAM) === '1',
     comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
+    breakdownLimit: readBreakdownLimit(params),
+    nestBreakdowns: params.get(NEST_BREAKDOWNS_PARAM) === '1',
     userFlowConfig,
     conversionWindow,
     includeStepTiming: rawTiming === '1',
@@ -469,8 +487,13 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   formulas?: readonly WrittenFormula[]
   granularity?: Granularity
   timeRange?: TimeRange
+  // Whether the chart starts where its dates do, and not with the whole bar that is in.
+  exactStart?: boolean
   comparePrior?: boolean
   breakdowns?: string[]
+  breakdownLimit?: number
+  // Whether each breakdown splits the one before it, as a sunburst draws them.
+  nestBreakdowns?: boolean
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
   map?: MapState
@@ -524,6 +547,10 @@ export const filterQuerySearch = (
   setOrDelete(next, TOP_K_PARAM, opts.topK ? JSON.stringify(opts.topK) : undefined)
   setOrDelete(next, MAP_PARAM, opts.map ? JSON.stringify(opts.map) : undefined)
   const { insightType = InsightType.UNSPECIFIED, retention, breakdowns = [] } = opts
+  const { breakdownLimit = BREAKDOWN_RESPONSE_LIMIT } = opts
+  const hasOwnLimit = breakdowns.length > 0 && breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT
+  setOrDelete(next, BREAKDOWN_LIMIT_PARAM, hasOwnLimit ? String(breakdownLimit) : undefined)
+  setOrDelete(next, NEST_BREAKDOWNS_PARAM, opts.nestBreakdowns ? '1' : undefined)
   const isFunnel = insightType === InsightType.FUNNEL
   setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
   setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)
@@ -538,6 +565,7 @@ export const filterQuerySearch = (
   setOrDelete(next, PROFILE_SORT_PARAM, profileSort && profileSortParamValue(profileSort, eventFilters.length > 0))
   setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(next, opts)
+  setOrDelete(next, EXACT_START_PARAM, opts.exactStart ? '1' : undefined)
 
   return next.search
 }

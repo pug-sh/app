@@ -1,7 +1,6 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
-import { ArrowRight, Globe } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import HoverSwap from '@/components/hover-swap'
 import ProjectLink from '@/components/project-link'
@@ -16,6 +15,7 @@ import { DashboardMenu } from './dashboard-menu'
 import { DashboardDeleteConfirmation } from './delete-confirmation'
 import { tilePosition } from './draft-state'
 import { STORED_GRID_COLUMNS } from './grid-layout'
+import { shareMark } from './share-mark'
 
 // 2-digit day keeps every row's absolute time one width, so the labels line up.
 const formatDashboardTime = (date: Date) =>
@@ -29,12 +29,12 @@ const formatDashboardTime = (date: Date) =>
   })
 
 // Relative time by default, absolute on hover (per the time-display convention).
-const TimeStat = ({ label, ts }: { label: string; ts: Timestamp | undefined }) => {
+export const TimeStat = ({ label, ts }: { label?: string; ts: Timestamp | undefined }) => {
   const date = tsToDate(ts)
   if (!date) return null
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums md:justify-end">
-      <span>{label}</span>
+      {label && <span>{label}</span>}
       <HoverSwap primary={formatRelative(date)} secondary={formatDashboardTime(date)} />
     </span>
   )
@@ -120,6 +120,7 @@ export const DashboardListRow = ({
   const updatedAt = tsToDate(dashboard.updateTime)
   // Hide the redundant "Created" when it matches "Updated" (never edited).
   const showCreated = createdAt && (!updatedAt || createdAt.getTime() !== updatedAt.getTime())
+  const { Icon, label } = shareMark(dashboard)
 
   return (
     <ProjectLink
@@ -142,8 +143,8 @@ export const DashboardListRow = ({
             </p>
             {dashboard.shareId ? (
               <Badge variant="secondary" className="shrink-0">
-                <Globe />
-                <Trans>Public</Trans>
+                <Icon />
+                {label}
               </Badge>
             ) : null}
           </div>

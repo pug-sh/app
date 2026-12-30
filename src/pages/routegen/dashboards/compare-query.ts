@@ -180,7 +180,7 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 // count or sum is, and so is anything said of sessions. An average of events starts at its first bucket with data. A KPI
 // compares one figure, whatever makes it up. With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
-  const drawn = drawnViewMode(spec?.insightType, viewMode)
+  const drawn = drawnViewMode(spec, viewMode)
   if (drawn === DashboardTileViewMode.KPI) return null
   if (!drawsComparisonLine(drawn)) return t`Needs a line or area chart`
   if (spec && spec.formulas.length > 0) {
@@ -219,7 +219,8 @@ export const compareToFromPeriod = (period: ComparePeriod | undefined): CompareT
   period === ComparePeriod.PRIOR ? 'prior' : 'off'
 
 // The server counts from the exact start it's sent. A chart pairs the two windows bucket for bucket, so `byBucket`
-// starts the earlier one on a whole bucket, like the current one; a total keeps the current window's length instead.
+// starts the earlier one on a whole bucket, like the current one; a total keeps the current window's length instead,
+// and so does a chart that a link starts inside a bucket.
 export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
@@ -232,7 +233,9 @@ export const buildComparisonQuery = (
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 
   const range = comparisonRange(compareWindow, compareTo)
-  const from = byBucket ? alignRangeStart(range, query.granularity, timeZone) : range.from
+  const wholeStart = (window: TimeRange) => alignRangeStart(window, query.granularity, timeZone)
+  const startsWhole = wholeStart(queried).getTime() === queried.from.getTime()
+  const from = byBucket && startsWhole ? wholeStart(range) : range.from
   return create(QueryRequestSchema, {
     ...query,
     timeRange: create(TimeRangeSchema, toProtoTimeRange({ from, to: range.to })),

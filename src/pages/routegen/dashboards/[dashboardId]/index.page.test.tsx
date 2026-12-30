@@ -1,10 +1,11 @@
-import { clone, create } from '@bufbuild/protobuf'
+import { inspect } from 'node:util'
+import { clone, create, isFieldSet } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Route } from 'wouter'
 import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -14,6 +15,7 @@ import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/a
 import {
   type Dashboard,
   DashboardSchema,
+  DashboardsServiceUpdateRequestSchema,
   DashboardTileViewMode,
   UnreadableTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -38,15 +40,20 @@ import { copyOfDashboard, writeCopied } from '../copied'
 import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 
-const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
+const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws, trackFeature } = vi.hoisted(() => ({
   dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
   query: vi.fn(),
   getDashboard: vi.fn(),
   list: vi.fn(),
   getFilterSchema: vi.fn(),
   tileDraws: { count: 0 },
+  trackFeature: vi.fn(),
 }))
 
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
+}))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return {
@@ -381,6 +388,10 @@ describe('the range and granularity it opens on', () => {
   })
 })
 
+// Whether the first Update says anything about a field: what it leaves out stays as it is.
+const sent = (field: 'isPublic' | 'sharePassword') =>
+  isFieldSet(dashboardWrites.update.mock.calls[0]?.[0], DashboardsServiceUpdateRequestSchema.field[field])
+
 const version = (minute: number, fields: Partial<Dashboard>) =>
   Object.assign(clone(DashboardSchema, dashboards.d4), {
     projectId: 'p1',
@@ -514,26 +525,102 @@ describe('a dashboard opened from the list', () => {
       defaultGranularity: Granularity.WEEK,
       isPublic: true,
     })
+    expect(sent('sharePassword')).toBe(false)
     await answer(newer)
     expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
     expect(store.get(dashboardListAtom)?.[1].shareId).toBe('s1')
   })
 
   // The answer to a save has no share_id, and the read behind the next open is no newer than it.
-  it('stays public after a save, opened again too', async () => {
-    getDashboard.mockResolvedValue({ dashboard: version(0, { shareId: 's1' }) })
+  it.each([
+    ['Public', { shareId: 's1' }],
+    ['Password', { shareId: 's1', hasSharePassword: true }],
+  ])('stays shared as it was after a save, opened again too: %s', async (mark, share) => {
+    getDashboard.mockResolvedValue({ dashboard: version(0, share) })
     dashboardWrites.upsert.mockResolvedValue({ dashboard: clone(DashboardSchema, newer) })
-    const store = await openListed(version(0, { shareId: 's1' }), OrgRole.MEMBER)
+    const store = await openListed(version(0, share), OrgRole.MEMBER)
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     rename('Newer')
     await save()
-    expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: mark })).toBeTruthy()
 
     cleanup()
-    getDashboard.mockResolvedValue({ dashboard: version(1, { displayName: 'Newer', shareId: 's1' }) })
+    getDashboard.mockResolvedValue({ dashboard: version(1, { displayName: 'Newer', ...share }) })
     open('/dashboards/d4', OrgRole.MEMBER, store)
     await settle()
-    expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: mark })).toBeTruthy()
+  })
+
+  const shareBox = async (share: { shareId: string; hasSharePassword?: boolean }) => {
+    getDashboard.mockResolvedValue({ dashboard: version(0, share) })
+    const store = await openListed(version(0, share), OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: share.hasSharePassword ? 'Password' : 'Public' }))
+    await screen.findByText('Share dashboard')
+    return store
+  }
+  const setPassword = async (password: string) => {
+    fireEvent.change(screen.getByLabelText('Password (optional)'), { target: { value: password } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })))
+  }
+
+  // Sent along, the switch would open a link again that somebody has closed meanwhile.
+  it('sets a password without touching the switch, and counts no more than that', async () => {
+    dashboardWrites.update.mockResolvedValue({ dashboard: version(1, { shareId: 's1', hasSharePassword: true }) })
+    const store = await shareBox({ shareId: 's1' })
+    trackFeature.mockClear()
+    await setPassword('open sesame')
+
+    expect(await screen.findByRole('button', { name: 'Password' })).toBeTruthy()
+    expect(dashboardWrites.update.mock.calls[0]?.[0]).toMatchObject({ id: 'd4', sharePassword: 'open sesame' })
+    expect(sent('isPublic')).toBe(false)
+    expect(store.get(dashboardListAtom)?.[1].hasSharePassword).toBe(true)
+    expect(trackFeature.mock.calls).toEqual([
+      [{ featureId: 'dashboard.share_password', featureName: 'Password of a shared dashboard' }, { change: 'set' }],
+    ])
+  })
+
+  it('takes a password away with an empty one', async () => {
+    dashboardWrites.update.mockResolvedValue({ dashboard: version(1, { shareId: 's1' }) })
+    await shareBox({ shareId: 's1', hasSharePassword: true })
+    trackFeature.mockClear()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove' })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Remove?' })))
+
+    expect(await screen.findByRole('button', { name: 'Public' })).toBeTruthy()
+    expect(sent('sharePassword')).toBe(true)
+    expect(dashboardWrites.update.mock.calls[0]?.[0].sharePassword).toBe('')
+    expect(trackFeature.mock.lastCall?.[1]).toEqual({ change: 'remove' })
+  })
+
+  // It drops a field it doesn't know, and answers as if all went well.
+  it('says so when the server is too old to keep a password, since the link stays open to all', async () => {
+    const error = vi.spyOn(toast, 'error').mockReturnValue(1)
+    onTestFinished(() => error.mockRestore())
+    dashboardWrites.update.mockResolvedValue({ dashboard: version(1, { shareId: 's1' }) })
+    const store = await shareBox({ shareId: 's1' })
+    trackFeature.mockClear()
+    await setPassword('open sesame')
+
+    expect(error).toHaveBeenCalledExactlyOnceWith("This server can't put a password on a link yet")
+    expect(trackFeature).not.toHaveBeenCalled()
+    expect(screen.getByText('Anyone with the link can view this dashboard.')).toBeTruthy()
+    // It was saved all the same, and an edit has to begin from that.
+    expect(store.get(dashboardListAtom)?.[1].updateTime).toEqual(version(1, {}).updateTime)
+  })
+
+  it('leaves the link as it is when the password could not be saved', async () => {
+    const error = vi.spyOn(toast, 'error').mockReturnValue(1)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => [error, log].forEach(spy => spy.mockRestore()))
+    dashboardWrites.update.mockRejectedValue(new ConnectError('internal error', Code.Internal))
+    await shareBox({ shareId: 's1' })
+    trackFeature.mockClear()
+    await setPassword('open sesame')
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('Failed to update sharing')
+    expect(screen.getByLabelText<HTMLInputElement>('Password (optional)').value).toBe('open sesame')
+    expect(inspect(log.mock.calls, { depth: 9 })).not.toContain('open sesame')
+    expect(trackFeature).not.toHaveBeenCalled()
   })
 
   it('keeps a granularity picked before the newer version is read', async () => {

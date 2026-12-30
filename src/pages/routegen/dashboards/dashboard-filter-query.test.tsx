@@ -1,22 +1,30 @@
-import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'jotai'
+import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ComparePeriod, DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { showEverything } from '@/test/on-screen'
+import { RETURN_BY_CAMPAIGN } from '@/test/retention-answers'
+import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
+import type { InsightTileView } from './insight-tile-view'
 
-const { queryRPC, emptyQualifiers, shareMeta } = vi.hoisted(() => ({
+const { queryRPC, getFilterSchema, emptyQualifiers, shareMeta, spendProperties } = vi.hoisted(() => ({
   queryRPC: vi.fn(async (_query: QueryRequest) => ({ result: { case: undefined } })),
+  getFilterSchema: vi.fn(),
   emptyQualifiers: new Map<string, string | undefined>(),
   shareMeta: new Map<string, string>(),
+  spendProperties: new Map<string, readonly string[] | undefined>(),
 }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query: queryRPC }) }
+  return { insightsRPCAtom: atom({ query: queryRPC, getFilterSchema }) }
 })
 // Partial: each tile's notes provider reads the active project and role, and with none set reads no notes.
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -32,8 +40,10 @@ vi.mock('@/components/share-chart-button', () => ({
   },
 }))
 vi.mock('./insight-tile-view', () => ({
-  InsightTileView: ({ tile, emptyQualifier }: { tile: { id: string }; emptyQualifier?: string }) => {
+  InsightTileView: ({ tile, emptyQualifier, spendHas }: ComponentProps<typeof InsightTileView>) => {
+    if (!tile) return null
     emptyQualifiers.set(tile.id, emptyQualifier)
+    spendProperties.set(tile.id, spendHas)
     return null
   },
 }))
@@ -90,6 +100,116 @@ describe('dashboard filters in tile RPCs', () => {
       expect(query.spec?.filterGroups.flatMap(group => group.filters).map(filter => filter.property)).toEqual(['saved'])
     }
     expect(tiles).toEqual(before)
+  })
+})
+
+// The server lists pug's own properties for every event, with a count of 0 where none has them.
+describe('a tile that divides by another event', () => {
+  const LISTED = {
+    autoPropertyKeys: [{ name: '$country' }, { name: '$utmMedium' }],
+    customPropertyKeys: [
+      { name: 'amount', count: 20n },
+      { name: 'campaign', count: 20n },
+    ],
+  }
+  // Split by country, which pug takes that event to call the same.
+  const { retentionSpend } = RETURN_BY_CAMPAIGN.spec
+  const spec = {
+    ...RETURN_BY_CAMPAIGN.spec,
+    breakdowns: [{ property: '$country' }],
+    breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+    retentionSpend: { ...retentionSpend, breakdownProperties: ['$country'] },
+  }
+  const tile = create(DashboardTileSchema, {
+    id: 'return',
+    displayName: 'Return',
+    content: { case: 'insight', value: { spec } },
+  })
+  const is = (property: string, value: string) =>
+    createFilter(property, PropertySource.AUTO, FilterOperator.EQUALS, value)
+  const board = [is('$utmCampaign', 'spring'), is('$country', 'IN'), is('$utmMedium', 'cpc')]
+  const view = (globalFilters: typeof board) => (
+    <Provider>
+      <DashboardGrid
+        tiles={[tile]}
+        globalTimeRange={range}
+        globalGranularity={Granularity.DAY}
+        globalFilters={globalFilters}
+      />
+    </Provider>
+  )
+  const onSpend = () =>
+    queryRPC.mock.lastCall?.[0].spec?.retentionSpend?.event?.filters.map(({ property, value }) => [property, value])
+
+  let answer: { list: (listed: MessageInitShape<typeof GetFilterSchemaResponseSchema>) => void; fail: () => void }
+  beforeEach(() => {
+    clearSchemaCache()
+    queryRPC.mockClear()
+    getFilterSchema.mockReset().mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = {
+            list: listed => resolve(create(GetFilterSchemaResponseSchema, listed)),
+            fail: () => reject(new Error('down')),
+          }
+        }),
+    )
+  })
+  const settle = () => act(async () => {})
+
+  it('waits until it is known what that event has, and filters it by nothing else', async () => {
+    render(view(board))
+    await settle()
+    expect(getFilterSchema.mock.calls.map(([request]) => request)).toEqual([{ eventKind: 'ad_spend' }])
+    expect(queryRPC).not.toHaveBeenCalled()
+
+    await act(async () => answer.list(LISTED))
+    await waitFor(() => expect(queryRPC).toHaveBeenCalledTimes(1))
+    expect(onSpend()).toEqual([['campaign', 'spring']])
+    expect(spendProperties.get('return')).toEqual(['amount', 'campaign'])
+  })
+
+  const openMenu = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    await screen.findByRole('menu')
+  }
+  const link = () => screen.queryByRole<HTMLAnchorElement>('menuitem', { name: 'Open in Insights' })
+  const linked = () => readFilterQueryParams(new URL(link()?.href ?? '').search).retention.spend.filters
+
+  it('leads to Insights once it asks, with the same filters', async () => {
+    render(view(board))
+    await settle()
+    await openMenu()
+    expect(link()).toBeNull()
+    await act(async () => answer.list(LISTED))
+    expect(linked()).toMatchObject([{ property: 'campaign', value: 'spring' }])
+  })
+
+  // The list is kept for five minutes. A menu that asked for it again would lead to other numbers meanwhile.
+  it('leads there with the same filters later on, without asking again', async () => {
+    render(view(board))
+    await settle()
+    await act(async () => answer.list(LISTED))
+    clearSchemaCache()
+    await openMenu()
+    expect(linked()).toMatchObject([{ property: 'campaign', value: 'spring' }])
+    expect(getFilterSchema).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves that event whole where the list fails, and asks all the same', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(view(board))
+    await act(async () => answer.fail())
+    await waitFor(() => expect(queryRPC).toHaveBeenCalledTimes(1))
+    expect(onSpend()).toEqual([])
+    expect(spendProperties.get('return')).toBeUndefined()
+  })
+
+  it('asks at once where the board has no filters, and not again once that is known', async () => {
+    render(view([]))
+    await waitFor(() => expect(queryRPC).toHaveBeenCalledTimes(1))
+    await act(async () => answer.list(LISTED))
+    expect(queryRPC).toHaveBeenCalledTimes(1)
   })
 })
 

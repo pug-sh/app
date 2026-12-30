@@ -16,7 +16,7 @@ import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/
 const { rpc, org } = vi.hoisted(() => ({ rpc: { list: vi.fn(), addTiles: vi.fn() }, org: { role: 0 } }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), dashboardsRPCAtom: atom(rpc) }
+  return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}), dashboardsRPCAtom: atom(rpc) }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()

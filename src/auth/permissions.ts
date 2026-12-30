@@ -34,6 +34,7 @@ export type Resource =
   | 'idea'
   | 'dashboard'
   | 'insight'
+  | 'insight_share'
   | 'activity'
   | 'profile'
   | 'usage'
@@ -73,6 +74,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     idea: ['read'],
     dashboard: ['read'],
     insight: ['read'],
+    insight_share: ['read'],
     activity: ['read'],
     profile: ['read'],
     // Read-only for every role: the meter writes the usage tables, no RPC does, and UsageService
@@ -95,6 +97,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     idea: 'all',
     dashboard: 'all',
     insight: 'all',
+    insight_share: 'all',
     activity: 'all',
     profile: 'all',
   },

@@ -44,12 +44,10 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
-import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
+import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, drawnViewMode, resolveDashboardLegendPosition } from './tile-settings'
-
-const noop = () => {}
 
 // Presentational core of an insight tile: given an already-resolved query result
 // (from a live fetch OR a server-pre-rendered RenderedTile) plus the tile's spec,
@@ -72,6 +70,7 @@ export const InsightTileView = ({
   compare,
   comparePrior = false,
   compact = false,
+  alone,
   kpiMetadata,
   lightMetrics = false,
   hideSummary = false,
@@ -81,6 +80,7 @@ export const InsightTileView = ({
   usualHours,
   onBandDrawn,
   emptyQualifier,
+  spendHas,
   timeZone: timeZoneProp,
   fillRange,
   coveredRange = fillRange,
@@ -108,6 +108,8 @@ export const InsightTileView = ({
   // Whether a line or area chart may draw `compare`: an offset shorter than a bucket can't (drawsByBucket).
   comparePrior?: boolean
   compact?: boolean
+  // Whether it is the one chart of its page.
+  alone?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
   // Suppress the chart's value, average and peak summary row, folded into the hideLegend gate that renders it.
@@ -123,6 +125,7 @@ export const InsightTileView = ({
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
   emptyQualifier?: EmptyQualifier
+  spendHas?: readonly string[]
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
@@ -131,7 +134,7 @@ export const InsightTileView = ({
   // who came back run to its end.
   coveredRange?: TimeRange
 }) => {
-  const resolvedViewMode = drawnViewMode(spec?.insightType, tile?.viewMode ?? viewMode)
+  const resolvedViewMode = drawnViewMode(spec, tile?.viewMode ?? viewMode)
   const effectiveViewMode = useMemo(() => dashboardTileViewModeToViewMode(resolvedViewMode), [resolvedViewMode])
 
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
@@ -319,7 +322,7 @@ export const InsightTileView = ({
       <InsightsContent
         limitReason={limitReason}
         error={error ?? null}
-        retry={onRetry ?? noop}
+        retry={onRetry}
         unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
@@ -343,9 +346,10 @@ export const InsightTileView = ({
         lacksTotals={drawing.lacksTotals}
         recorded={drawing.recorded}
         viewMode={effectiveViewMode}
+        nestedTotals={result.case === 'trends' ? result.value.nestedTotals : undefined}
         granularity={granularity}
         breakdowns={breakdowns}
-        breakdownResponseLimit={spec?.breakdownLimit ?? BREAKDOWN_RESPONSE_LIMIT}
+        breakdownResponseLimit={spec?.breakdownLimit || SERVER_BREAKDOWN_LIMIT}
         retentionSeriesList={retentionSeriesList}
         retentionLabels={retentionLabels}
         retentionCohorts={retentionCohorts}
@@ -382,10 +386,12 @@ export const InsightTileView = ({
         band={band}
         onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
+        spendHas={spendHas}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}
         stale={!answersTileSpec}
         compact={compact}
+        alone={alone}
         lightNumbers={lightMetrics}
         timeZone={timeZone}
       />

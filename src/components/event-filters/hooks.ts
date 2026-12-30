@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
@@ -81,4 +81,16 @@ export const useScopedSchema = (kindFilter?: string) => {
   const schema = kind && isCurrent ? result.schema : null
   const schemaError = kind && isCurrent ? result.error : null
   return { schema, schemaError, retry: () => setRetryCount(c => c + 1) }
+}
+
+// The properties that events of a kind have had, or undefined where that isn't known: not yet, or the list failed.
+export const useSentProperties = (kind = '') => {
+  const { schema, schemaError } = useScopedSchema(kind)
+  const properties = useMemo(() => {
+    if (!schema) return undefined
+    // The server lists pug's own for every kind, with a count of 0 where no event has them.
+    const listed = [...schema.autoPropertyKeys, ...schema.customPropertyKeys]
+    return listed.filter(({ count }) => count > 0n).map(({ name }) => name)
+  }, [schema])
+  return { properties, loading: !!kind && !schema && !schemaError }
 }

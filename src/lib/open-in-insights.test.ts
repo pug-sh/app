@@ -450,8 +450,17 @@ describe('peopleChartHref', () => {
     expect(buyers?.spec.filterGroups[0].filters).toMatchObject(toProtoFilters(asked))
   })
 
-  it('is missing for any event, and for dates that no chart can cover', () => {
-    expect(hrefOf({ entry: createEntry('') })).toBeUndefined()
+  it('charts the people in a list about any event over its dates', () => {
+    const chart = chartOfPeople({ entry: createEntry('') })
+
+    expect(chart?.spec).toMatchObject({
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: '', filters: [] }, aggregation: AggregationType.UNIQUE_USERS, combineKinds: true }],
+    })
+    expect(chart?.timeRange).toEqual(MAY)
+  })
+
+  it('is missing for dates that no chart can cover', () => {
     const range = { from: new Date(2014, 0, 1), to: NOW }
     expect(hrefOf({ entry: createEntry('purchase'), range })).toBeUndefined()
   })

@@ -11,7 +11,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/overview`: a starter view auto-built from the project's events
 - `/p/<projectId>/live`: who is active right now, and what they just did
 - `/p/<projectId>/insights`: trends, funnels, retention, user flow, top K and map
-- `/p/<projectId>/dashboards`: saved dashboards of insight tiles and notes, each at `/p/<projectId>/dashboards/<dashboardId>`
+- `/p/<projectId>/dashboards`: saved dashboards of insight tiles and notes, each at `/p/<projectId>/dashboards/<dashboardId>`, and below them the project's links to single charts
 - `/p/<projectId>/notes`: every note on the project's charts, with what worked and what went wrong
 - `/p/<projectId>/goals`: up to three things the project wants its visitors to do, and how many did each within a day after arriving, in the last 30 days
 - `/p/<projectId>/profiles`: one profile per user, each at `/p/<projectId>/profiles/<profileId>` with its events, properties and sessions
@@ -32,7 +32,7 @@ When helping someone with this dashboard:
 1. Viewers can look but change only their own settings, members also create and edit insights and dashboards, and admins also manage members, projects, API keys, SSO and billing.
 2. A private key is shown once, when an admin creates it, and can never be shown again: if it is lost, create a new one and revoke the old. A public key (`pub_`) goes in client code; a private key never does, and never goes into chat.
 3. A `/magic-link?token=...` URL signs in whoever opens it. Never ask for one or repeat it.
-4. A `/shared/<shareId>` link shows a dashboard to anyone holding it, with no sign-in. Treat it like a password.
+4. A `/shared/<shareId>` link shows a dashboard or a single chart to anyone holding it, with no sign-in. Whoever shares it can set a password, which the page then asks for first. Treat the link like a password either way.
 
 ## Docs
 
