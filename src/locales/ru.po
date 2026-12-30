@@ -936,6 +936,10 @@ msgstr "{minutes} мин назад"
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещё #}}"
 
+#: src/auth/link-question-screen.tsx
+msgid "{more, plural, one {# other} other {# others}}"
+msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещё #}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -944,6 +948,14 @@ msgstr "{more, plural, other {и ещё #}}"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
 msgstr "{ms} мс"
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited {address}."
+msgstr "{name} ({sender}) приглашает {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited you."
+msgstr "{name} ({sender}) приглашает вас."
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "{name} {what}: {now} instead of {before}"
@@ -1235,6 +1247,14 @@ msgstr "{seconds} с"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{seconds}s {ms}ms"
 msgstr "{seconds} с {ms} мс"
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited {address}."
+msgstr "{sender} приглашает {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited you."
+msgstr "{sender} приглашает вас."
 
 #: src/pages/routegen/insights/constants.ts
 msgid "{sentence}. Kept the first {kept}."
@@ -6100,6 +6120,10 @@ msgstr "identity-ink при оттенке {h}: {has}, нужно {needs}"
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "Если их отправляет сервер, его часы должны идти верно, а время должно быть в UTC или со смещением."
 
+#: src/auth/link-question-screen.tsx
+msgid "If someone else sent you this link, you'd be working in their account."
+msgstr "Если эту ссылку вам прислал кто-то другой, после входа по ней вы окажетесь в чужом аккаунте."
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
 msgstr "Если знаете причину, напишите её в первой строке. Она станет заголовком."
@@ -6355,6 +6379,22 @@ msgstr "Ей нужен WebGL2, а он здесь выключен или не 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "It stops working at once and never comes back."
 msgstr "Она сразу перестанет работать, и вернуть её будет нельзя."
+
+#: src/auth/link-question-screen.tsx
+msgid "Join"
+msgstr "Присоединиться"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org} on Pug"
+msgstr "Присоединяйтесь к организации «{org}» в Pug"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org}?"
+msgstr "Присоединиться к организации «{org}»?"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join as {address}"
+msgstr "Присоединиться как {address}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Joined"
@@ -7890,6 +7930,10 @@ msgstr "не в списке"
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Ещё не загружено. Прокрутите до этого места и напечатайте снова."
 
+#: src/auth/link-question-screen.tsx
+msgid "Not now"
+msgstr "Не сейчас"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Not over yet"
 msgstr "Ещё идёт"
@@ -8228,7 +8272,7 @@ msgstr "Открыть график"
 msgid "Open in Insights"
 msgstr "Открыть в Аналитике"
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "Откройте эту страницу в отдельной вкладке"
 
@@ -9099,6 +9143,10 @@ msgstr "Pug не может узнать, возвращаются ли посе
 msgid "Pug can't tell who comes back here, because visitors haven't accepted cookies."
 msgstr "Pug не может узнать, кто сюда возвращается, потому что посетители не приняли cookie."
 
+#: src/auth/link-question-screen.tsx
+msgid "Pug can't tell who sent this invite."
+msgstr "Pug не может определить, кто отправил это приглашение."
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Пока неясно. Pug нужны четыре недели данных о событии, которое отправляет достаточно людей."
@@ -9123,7 +9171,7 @@ msgstr "Кто пришёл, откуда и какие страницы отк�
 msgid "Pug does it tonight."
 msgstr "Pug проверит её ночью."
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug не показывает эту страницу внутри других сайтов, чтобы никто не мог обманом получить ваше согласие."
 
@@ -10379,9 +10427,18 @@ msgstr "Показан топ-{breakdownResponseLimit}. Другие значе�
 msgid "Showing traffic tagged as automated at ingest"
 msgstr "Показан трафик, помеченный при приёме как автоматический"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Sign in"
 msgstr "Войти"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}"
+msgstr "Войти как {address}"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}?"
+msgstr "Войти как {address}?"
 
 #: src/auth/auth.atoms.ts
 msgid "Sign in failed"
@@ -10448,6 +10505,7 @@ msgstr "Не удалось загрузить способы входа. Поп
 msgid "Signed in"
 msgstr "Вход в аккаунт"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Signed in as {account}."
 msgstr "Вы вошли как {account}."
@@ -10574,6 +10632,7 @@ msgstr "Что-то пошло не так."
 msgid "Something went wrong. Please try again."
 msgstr "Что-то пошло не так. Попробуйте ещё раз."
 
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Something went wrong. Try again."
 msgstr "Что-то пошло не так. Попробуйте ещё раз."
@@ -10800,6 +10859,10 @@ msgstr "Сначала она пустая, а вы в ней администр
 #: src/components/event-cards/sections.ts
 msgid "Status code"
 msgstr "Код статуса"
+
+#: src/auth/link-question-screen.tsx
+msgid "Stay signed in as {account}"
+msgstr "Остаться в аккаунте {account}"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -12267,6 +12330,7 @@ msgid "Try adjusting filters or check a different time range"
 msgstr "Измените фильтры или выберите другой период"
 
 #: src/pages/demo.tsx
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -13365,6 +13429,14 @@ msgstr "Вы увидите её в тёмном режиме."
 msgid "You’ll see it in light mode."
 msgstr "Вы увидите её в светлом режиме."
 
+#: src/auth/link-question-screen.tsx
+msgid "You'll sign in as {address}."
+msgstr "Вы войдёте как {address}."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're already in {orgNames}. This is a different organization."
+msgstr "Ваши организации: {orgNames}. Это приглашение в другую организацию."
+
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
 msgstr "Это демо Pug с живыми данными, только для просмотра."
@@ -13384,6 +13456,14 @@ msgstr "Бесплатный лимит этого периода исчерпа
 #: src/components/billing/usage-banner.tsx
 msgid "You're past your {included, plural, one {# free event} other {# free events}} ({used, plural, other {#}} so far this period, across every project in {org}). Nothing is being dropped."
 msgstr "Лимит превышен: {included, plural, one {# бесплатное событие} few {# бесплатных события} many {# бесплатных событий} other {# бесплатного события}} (за этот период уже {used, plural, other {#}} во всех проектах организации «{org}»). Данные при этом не теряются."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}."
+msgstr "Вы вошли как {account}."
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
+msgstr "Вы вошли как {account}. Если эту ссылку вам прислал кто-то другой, после входа по ней вы окажетесь в чужом аккаунте."
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."

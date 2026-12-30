@@ -936,6 +936,10 @@ msgstr "{minutes}分钟前"
 msgid "{more, plural, one {# more} other {# more}}"
 msgstr "{more, plural, other {另外#条}}"
 
+#: src/auth/link-question-screen.tsx
+msgid "{more, plural, one {# other} other {# others}}"
+msgstr "{more, plural, other {另外#个}}"
+
 #: src/pages/routegen/insights/charts/annotation-note.tsx
 #: src/pages/routegen/insights/charts/note-hover-card.tsx
 msgid "{more, plural, other {and # more}}"
@@ -944,6 +948,14 @@ msgstr "{more, plural, other {还有#条}}"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
 msgstr "{ms}毫秒"
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited {address}."
+msgstr "{name}（{sender}）邀请了 {address}。"
+
+#: src/auth/link-question-screen.tsx
+msgid "{name} ({sender}) invited you."
+msgstr "{name}（{sender}）邀请了你。"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "{name} {what}: {now} instead of {before}"
@@ -1235,6 +1247,14 @@ msgstr "{seconds}秒"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{seconds}s {ms}ms"
 msgstr "{seconds}秒{ms}毫秒"
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited {address}."
+msgstr "{sender} 邀请了 {address}。"
+
+#: src/auth/link-question-screen.tsx
+msgid "{sender} invited you."
+msgstr "{sender} 邀请了你。"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "{sentence}. Kept the first {kept}."
@@ -6100,6 +6120,10 @@ msgstr "identity-ink 在色相{h}处的对比度为{has}；需要{needs}"
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用 UTC 或带有时区偏移。"
 
+#: src/auth/link-question-screen.tsx
+msgid "If someone else sent you this link, you'd be working in their account."
+msgstr "如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
 msgstr "如果知道原因，请写在第一行。它会成为标题。"
@@ -6355,6 +6379,22 @@ msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持�
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "It stops working at once and never comes back."
 msgstr "它会立即失效，且无法恢复。"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join"
+msgstr "加入"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org} on Pug"
+msgstr "在 Pug 上加入“{org}”"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join {org}?"
+msgstr "加入“{org}”？"
+
+#: src/auth/link-question-screen.tsx
+msgid "Join as {address}"
+msgstr "使用 {address} 加入"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Joined"
@@ -7890,6 +7930,10 @@ msgstr "不属于"
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "尚未加载。请滚动到此处，然后重新打印。"
 
+#: src/auth/link-question-screen.tsx
+msgid "Not now"
+msgstr "以后再说"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Not over yet"
 msgstr "尚未结束"
@@ -8228,7 +8272,7 @@ msgstr "打开图表"
 msgid "Open in Insights"
 msgstr "在“分析”中打开"
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "请在单独的标签页中打开"
 
@@ -9099,6 +9143,10 @@ msgstr "Pug 无法判断未接受 Cookie 的访客是否会回来，因此这里
 msgid "Pug can't tell who comes back here, because visitors haven't accepted cookies."
 msgstr "访客未接受 Cookie，因此 Pug 无法判断谁回来过。"
 
+#: src/auth/link-question-screen.tsx
+msgid "Pug can't tell who sent this invite."
+msgstr "Pug 无法确定这份邀请是谁发送的。"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Pug 暂时无法判断。它需要某个事件连续四周都有足够多的人发送。"
@@ -9123,7 +9171,7 @@ msgstr "Pug 只根据 <0>{PAGE_VIEW}</0> 和 <1>{SCREEN_VIEW}</1> 统计来访�
 msgid "Pug does it tonight."
 msgstr "Pug 今晚会验证。"
 
-#: src/pages/oauth-authorize.tsx
+#: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug 不会在其他网站内显示此页面，以免有网站诱骗你授权。"
 
@@ -10379,9 +10427,18 @@ msgstr "仅显示前{breakdownResponseLimit}个。其他细分值可能未显示
 msgid "Showing traffic tagged as automated at ingest"
 msgstr "正在显示采集时标记为自动化的流量"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Sign in"
 msgstr "登录"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}"
+msgstr "使用 {address} 登录"
+
+#: src/auth/link-question-screen.tsx
+msgid "Sign in as {address}?"
+msgstr "使用 {address} 登录？"
 
 #: src/auth/auth.atoms.ts
 msgid "Sign in failed"
@@ -10448,6 +10505,7 @@ msgstr "无法加载登录选项。请重试。"
 msgid "Signed in"
 msgstr "登录"
 
+#: src/auth/link-question-screen.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Signed in as {account}."
 msgstr "已使用 {account} 登录。"
@@ -10574,6 +10632,7 @@ msgstr "出了点问题。"
 msgid "Something went wrong. Please try again."
 msgstr "出了点问题。请重试。"
 
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Something went wrong. Try again."
 msgstr "出了点问题。请重试。"
@@ -10800,6 +10859,10 @@ msgstr "新组织为空，由你担任管理员。可在侧边栏中切换组织
 #: src/components/event-cards/sections.ts
 msgid "Status code"
 msgstr "状态码"
+
+#: src/auth/link-question-screen.tsx
+msgid "Stay signed in as {account}"
+msgstr "继续使用 {account}"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -12267,6 +12330,7 @@ msgid "Try adjusting filters or check a different time range"
 msgstr "请调整筛选条件或查看其他时间范围"
 
 #: src/pages/demo.tsx
+#: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -13365,6 +13429,14 @@ msgstr "切换到深色模式后即可看到。"
 msgid "You’ll see it in light mode."
 msgstr "切换到浅色模式后即可看到。"
 
+#: src/auth/link-question-screen.tsx
+msgid "You'll sign in as {address}."
+msgstr "你将使用 {address} 登录。"
+
+#: src/auth/link-question-screen.tsx
+msgid "You're already in {orgNames}. This is a different organization."
+msgstr "你已加入的组织：{orgNames}。这份邀请来自另一个组织。"
+
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
 msgstr "你正在浏览 Pug 的在线演示（只读）。"
@@ -13384,6 +13456,14 @@ msgstr "已超出本周期的免费额度。数据不会丢失：所有事件仍
 #: src/components/billing/usage-banner.tsx
 msgid "You're past your {included, plural, one {# free event} other {# free events}} ({used, plural, other {#}} so far this period, across every project in {org}). Nothing is being dropped."
 msgstr "已超出{included, plural, other {#个事件}}的免费额度（{org} 的所有项目本周期已产生{used, plural, other {#}}个）。数据不会丢失。"
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}."
+msgstr "你已使用 {account} 登录。"
+
+#: src/auth/link-question-screen.tsx
+msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
+msgstr "你已使用 {account} 登录。如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."

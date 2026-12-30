@@ -36,6 +36,16 @@ The sign-in page leads with the accounts that signed in on this browser, at most
 - **The saved view keeps a Turnstile container of its own.** Without one, `take()` waits for a token that never comes and the row spins for good.
 - The demo is never saved.
 
+## Email links
+
+`/magic-link` opens sign-in links and invites. It looks a link up with `DescribeMagicLink`, which uses nothing up, and asks before it uses it (`link-question.ts`).
+
+- It doesn't ask about a sign-in link that was asked for in this browser (`requested-link.ts`) or is for the account signed in here, nor about an invite for that account to an org it is in already.
+- **No failure signs in.** Only `Unimplemented` from `DescribeMagicLink` itself does, since that is a server older than the question.
+- Staying comes first where the link would switch the account, and never waits. A button that uses the link is off for its first second.
+- The names on it were typed by other people: each stands in a `<bdi>`, without line breaks or direction marks.
+- It never renders in a frame, like the consent page.
+
 ## The consent page for MCP clients
 
 Claude, ChatGPT and other clients send people to `/oauth/authorize`. The backend publishes that address, so it can't move on this side alone (its `docs/architecture/mcp-oauth.md` has the design). Settings > Account lists and revokes what was approved.

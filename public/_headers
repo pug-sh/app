@@ -6,7 +6,11 @@ https://:project.pages.dev/*
 /shared/*
   X-Robots-Tag: noindex
 
-# The MCP consent page must never load in a frame, where another site could steer a click onto Allow.
+# The MCP consent page must never load in a frame, where another site could steer a click onto Allow. Nor may the page of
+# an email link, onto its sign-in.
 /oauth/authorize
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+/magic-link
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'

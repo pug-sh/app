@@ -15,6 +15,7 @@ import {
 import { mcpGrantsRPCAtom } from '@/api/rpc'
 import { fetchMeAtom, meAtom, meStatusAtom, signOutAtom } from '@/auth/auth.atoms'
 import { AuthPending, AuthStatus } from '@/auth/auth-status'
+import { framedRefusal, isFramed } from '@/auth/framed'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { Button } from '@/components/ui/button'
 import { usePageHeld } from '@/hooks/use-page-held'
@@ -318,18 +319,12 @@ type View =
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'leaving'; host: string }
 
-const framedRefusal = (): Refusal => ({
-  title: t`Open this in its own tab`,
-  description: t`Pug doesn't show this page inside another site, so no site can trick you into approving.`,
-})
-
 const Authorization = () => {
   const search = useSearch()
   const query = useMemo(() => queryFrom(search), [search])
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
-  // Backs up the frame headers, which a self-hosted deployment's web server may not send.
   const [view, setView] = useState<View>(() =>
-    window.self === window.top ? { kind: 'loading' } : { kind: 'refused', refusal: framedRefusal() },
+    isFramed() ? { kind: 'refused', refusal: framedRefusal() } : { kind: 'loading' },
   )
 
   useEffect(() => {

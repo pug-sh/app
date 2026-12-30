@@ -10,6 +10,7 @@ import { DescribeAuthorizationResponseSchema } from '@/api/genproto/dashboard/mc
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetAuthConfigResponseSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { rememberRequestedLink } from '@/auth/requested-link'
 import { routes } from '@/pages/routes'
 import { jwtFor } from '@/test/jwt'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
@@ -21,6 +22,7 @@ const {
   orgsUpdateDisplayName,
   demoSignIn,
   completeMagicLink,
+  describeMagicLink,
   signOut,
   getAuthConfig,
   describeAuthorization,
@@ -32,6 +34,7 @@ const {
   orgsUpdateDisplayName: vi.fn(),
   demoSignIn: vi.fn(),
   completeMagicLink: vi.fn(),
+  describeMagicLink: vi.fn(),
   signOut: vi.fn(),
   getAuthConfig: vi.fn(() => new Promise(() => {})),
   describeAuthorization: vi.fn(),
@@ -44,7 +47,7 @@ vi.mock('@/api/rpc', async () => {
     projectsRPCAtom: atom({ batchGet }),
     orgsRPCAtom: atom({ list: orgsList, get: orgsGet, updateDisplayName: orgsUpdateDisplayName }),
     // Signing out lands on sign-in, which reads its config; unresolved, it stays pending.
-    authRPCAtom: atom({ demoSignIn, completeMagicLink, signOut, getAuthConfig }),
+    authRPCAtom: atom({ demoSignIn, completeMagicLink, describeMagicLink, signOut, getAuthConfig }),
     // The over-quota banner reads both; unresolved, it stays unrendered.
     billingRPCAtom: atom({ getBillingStatus: vi.fn(() => new Promise(() => {})) }),
     usageRPCAtom: atom({ getUsage: vi.fn(() => new Promise(() => {})) }),
@@ -1506,6 +1509,9 @@ describe('signing in as someone else in this tab', () => {
     batchGet.mockImplementation(({ orgId }: { orgId: string }) =>
       Promise.resolve({ projects: orgId === orgB.id ? [projectB] : projects }),
     )
+    // Asked for in this browser, so that it signs in without a question.
+    rememberRequestedLink('b@example.com')
+    describeMagicLink.mockResolvedValue({ email: 'b@example.com' })
     completeMagicLink.mockResolvedValue({ token: jwtFor('cust-2'), refreshToken: 'refresh-2', joinedOrgIds: [] })
   })
 
