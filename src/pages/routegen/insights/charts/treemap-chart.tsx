@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { useCallback, useMemo } from 'react'
-import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
+import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { TreemapCells, TreemapChart, TreemapLabels, TreemapTooltip } from '@/components/charts/treemap'
 import { formatPercent } from '@/lib/intl'
 import { formatValue, type ValueFormat } from '../value-format'
@@ -50,13 +50,17 @@ export default function InsightsTreemap({
         <TreemapLabels minSize={12} />
         <TreemapTooltip
           content={({ name, value, color }) => (
-            <TooltipContent
-              title={name}
-              rows={[
-                { label: t`Value`, color, value: print(value) },
-                ...(addsUp ? [{ label: t`Share of chart`, color, value: shareOf(value) }] : []),
-              ]}
-            />
+            <>
+              <TooltipHeader>
+                <span translate="no">{name}</span>
+              </TooltipHeader>
+              <TooltipContent
+                rows={[
+                  { label: t`Value`, color, value: print(value) },
+                  ...(addsUp ? [{ label: t`Share of chart`, color, value: shareOf(value) }] : []),
+                ]}
+              />
+            </>
           )}
         />
       </TreemapChart>

@@ -44,6 +44,7 @@ it("names its cells and heads its table in the app's words", async () => {
   expect(document.body.innerHTML).not.toContain('of Series')
 
   await point('split 1: 10 (25.0%)')
+  expect(screen.getByText('split 1', { selector: '[translate=no]' })).toBeTruthy()
   expect(screen.getByText('Share of chart')).toBeTruthy()
   expect(screen.getByText('25.0%')).toBeTruthy()
 })
