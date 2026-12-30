@@ -90,6 +90,21 @@ it('passes under the filter bar as the page scrolls, and only the box of a step 
   expect(screen.getByText('Completed').closest('.isolate')).toBeNull()
 })
 
+// It has no size here, so where it begins is worked out from its style, in percent of the chart's width.
+it('keeps the box of a step inside the chart, even one as wide as the chart', () => {
+  giveSize()
+  const { container } = render(
+    <FunnelChart series={[{ label: 'All', color: '#888888', steps: stepsOf(300, 200, 100) }]} />,
+  )
+  for (const step of container.querySelectorAll('.cursor-pointer.absolute')) {
+    fireEvent.mouseEnter(step)
+    const box = screen.getByText('Completed').closest<HTMLElement>('.absolute')
+    expect(box?.className).toContain('max-w-[min(100%,20rem)]')
+    const shift = box?.style.transform.match(/-?[\d.]+(?=%)/)?.[0]
+    expect(Number.parseFloat(box?.style.left ?? '') + Number(shift)).toBeCloseTo(0)
+  }
+})
+
 describe('a name too long for its step', () => {
   const part = (label: string) => ({
     label,

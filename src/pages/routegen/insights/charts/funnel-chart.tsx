@@ -182,14 +182,9 @@ const SingleFunnel = ({
   const likely = (part: number, whole: number) => (oncePer ? undefined : likelyText(part, whole))
   const events = hovered === null ? undefined : oncePer?.steps[hovered]
 
-  // Anchor the tooltip over the hovered segment, biting back at the edges so the
-  // panel stays inside the chart instead of overflowing the tile.
+  // The middle of the hovered step. Its box begins as large a share of its own width before it, so it lies over the
+  // step and never leaves the chart, however wide its names make it.
   const anchor = hovered === null ? 0 : ((hovered + 0.5) / steps.length) * 100
-  const anchorShift = () => {
-    if (anchor < 15) return '0'
-    if (anchor > 85) return '-100%'
-    return '-50%'
-  }
 
   return (
     // Its steps are placed in pixels.
@@ -214,8 +209,8 @@ const SingleFunnel = ({
       </div>
       {detail && (
         <div
-          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-full rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
-          style={{ left: `${anchor}%`, transform: `translateX(${anchorShift()})` }}
+          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-[min(100%,20rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
+          style={{ left: `${anchor}%`, transform: `translateX(-${anchor}%)` }}
         >
           <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
             {detail.name}
