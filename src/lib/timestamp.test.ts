@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { speakTestLanguage } from '@/test/test-language'
-import { formatClock, formatDateTime, formatLocalDate, formatUTCDate, validDate } from './timestamp'
+import { formatClock, formatDateTime, formatDay, formatLocalDate, formatUTCDate, validDate } from './timestamp'
 
 const originalTZ = process.env.TZ
 
@@ -60,6 +60,16 @@ describe('formatClock and formatDateTime', () => {
     expect(formatDateTime(at)).toBe('Jan 15, 10:00')
     speakTestLanguage()
     expect(formatDateTime(at)).toBe('1月15日, 10:00')
+  })
+})
+
+describe('formatDay', () => {
+  it('names the last two days and dates the others, shorter in a column', () => {
+    process.env.TZ = 'UTC'
+    vi.setSystemTime(Date.UTC(2026, 8, 3, 1))
+    const day = (date: number, length?: 'short') => formatDay(new Date(Date.UTC(2026, 8, date, 23)), length)
+    expect([day(3), day(2, 'short'), day(1)]).toEqual(['Today', 'Yesterday', 'Tuesday, September 1'])
+    expect(day(1, 'short')).toBe('Tue, Sep 1')
   })
 })
 
