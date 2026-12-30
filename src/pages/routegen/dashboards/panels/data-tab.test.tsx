@@ -115,6 +115,26 @@ describe('dashboard tile editor on open', () => {
     expect(spec()?.events).toMatchObject([{ event: { kind: '' }, combineKinds: true }])
   })
 
+  it.each([
+    ['Any event', []],
+    [
+      'what only a filter picks',
+      [{ property: 'plan', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value: 'pro' }],
+    ],
+  ])('still asks about %s after a look at a funnel', (_, filters) => {
+    const events = [{ event: { filters }, combineKinds: true }]
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: { case: 'insight', value: { spec: { insightType: InsightType.TRENDS, events } } },
+      }),
+    )
+    pickType('Funnel')
+    expect(spec()).toMatchObject({ insightType: InsightType.FUNNEL, events: [] })
+    pickType('Trends')
+    expect(spec()).toMatchObject({ insightType: InsightType.TRENDS, events })
+  })
+
   it("keeps the tile's own category limit through an edit", () => {
     const spec = renderTile(splitTile())
     fireEvent.click(screen.getByText('Cookieless excluded'))
