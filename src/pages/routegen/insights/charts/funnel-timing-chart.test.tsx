@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -11,6 +11,7 @@ import { axisLabelWidth } from './helpers'
 const size = vi.hoisted(() => ({ width: 800, height: 160 }))
 afterEach(() => {
   size.width = 800
+  size.height = 160
   vi.unstubAllGlobals()
 })
 
@@ -180,14 +181,64 @@ describe('the axis of times', () => {
     expect(labels(container).find(({ text }) => text === '1m')?.x).toBeCloseTo(start.x + medians(container)[0])
   })
 
-  it('leaves the names of the rows less room on a phone', () => {
-    const start = () => labels(drawSteps(step('signup', 5, timed(TIMES))))[0].x
-    const wide = start()
-    vi.stubGlobal('innerWidth', 320)
-    expect(start()).toBeLessThan(wide)
-  })
-
   it('has only 0s where nobody took any time', () => {
     expect(labels(drawSteps(step('signup', 2, timed([0, 0])))).map(({ text }) => text)).toEqual(['0s'])
+  })
+})
+
+describe('the names beside the boxes', () => {
+  // happy-dom measures no text, so a letter counts as 8px here and an arrow as 16px.
+  const names = (...steps: string[]) => {
+    const drawNames = () => drawSteps(...steps.map(name => step(name, 5, timed(TIMES))))
+    // As high as the chart asks to be.
+    size.height = Number.parseFloat(drawNames().querySelector<HTMLElement>('figure > div')?.style.height ?? '')
+    cleanup()
+    return [...drawNames().querySelectorAll<HTMLElement>('span[translate="no"][style*="top"]')].map(
+      ({ children, style }) => ({
+        lines: [...children].map(({ textContent }) => textContent),
+        middle: Number.parseFloat(style.top),
+      }),
+    )
+  }
+  const lines = (...steps: string[]) => names(...steps).map(({ lines }) => lines)
+  const boxHeight = () => {
+    const [median] = document.querySelectorAll('[data-bar-tick="median"] line')
+    return Number(median.getAttribute('y2')) - Number(median.getAttribute('y1'))
+  }
+
+  it('have a line each, and break between their words where that is too long', () => {
+    expect(lines('checkout', 'payment_completed')).toEqual([['visit → checkout'], ['checkout →', 'payment_completed']])
+  })
+
+  it('have less room on a phone', () => {
+    vi.stubGlobal('innerWidth', 320)
+    expect(lines('sign_up_done', '/help/contact', 'done')).toEqual([
+      ['visit →', 'sign_up_done'],
+      ['sign_up_done →', '/help/contact'],
+      ['/help/', 'contact → done'],
+    ])
+  })
+
+  it('break anywhere in a word longer than a line, and are cut after three lines', () => {
+    vi.stubGlobal('innerWidth', 320)
+    const word = 'abcdefghijk'
+    expect(lines(word.repeat(2))).toEqual([['visit →', 'abcdefghijkabc', 'defghijk']])
+    expect(lines(word.repeat(3))).toEqual([['visit →', 'abcdefghijkabc', 'defghijkabcd…']])
+  })
+
+  it('stay apart from the next where they take more lines, beside boxes as high as ever', () => {
+    const [first, second] = names('checkout', 'pay')
+    const height = boxHeight()
+    cleanup()
+    vi.stubGlobal('innerWidth', 320)
+    const [tall, next] = names('sign_up_done', '/help/contact')
+    expect(second.middle - first.middle).toBeGreaterThanOrEqual(16 + 12)
+    expect(next.middle - tall.middle).toBeGreaterThanOrEqual(2 * 16 + 12)
+    expect(boxHeight()).toBeCloseTo(height)
+  })
+
+  it('may break after an underscore in the table too', () => {
+    const container = drawSteps(step('sign_up', 5, timed(TIMES)))
+    expect(container.querySelector('tbody th')?.innerHTML).toContain('sign_<wbr>up')
   })
 })

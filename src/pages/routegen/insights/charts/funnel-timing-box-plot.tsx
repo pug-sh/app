@@ -5,12 +5,11 @@ import { chartCssVars } from '@/components/charts/chart-context'
 import { ChartTooltip } from '@/components/charts/tooltip'
 import { type TimingRow, timingNumbers } from '../funnel-timing'
 import { CardRows } from './card-rows'
-import { placeOfTime, TimingAxes, useTimingMargin } from './funnel-timing-axes'
+import { placeOfTime, TimingAxes, useTimingLayout } from './funnel-timing-axes'
 
 export const BoxPlot = ({ rows }: { rows: TimingRow[] }) => {
-  const margin = useTimingMargin()
-  const boxes = rows.flatMap(row => (row.times ? [{ ...row, times: row.times }] : []))
-  const data = boxes.map(({ label, color, times: { min, q1, median, q3, max } }) => ({
+  const { drawn, names, longest, barGap, margin, height } = useTimingLayout(rows)
+  const data = drawn.map(({ label, color, times: { min, q1, median, q3, max } }) => ({
     label,
     color,
     min: placeOfTime(min),
@@ -20,17 +19,17 @@ export const BoxPlot = ({ rows }: { rows: TimingRow[] }) => {
     max: placeOfTime(max),
   }))
   return (
-    <div aria-hidden="true" style={{ height: Math.max(100, 40 * boxes.length + 36) }}>
+    <div aria-hidden="true" style={{ height }}>
       <BarChart
         aspectRatio="auto"
-        barGap={0.45}
+        barGap={barGap}
         className="h-full"
         data={data}
         margin={margin}
         orientation="horizontal"
         xDataKey="label"
       >
-        <TimingAxes longest={Math.max(...boxes.map(({ times }) => times.max))} />
+        <TimingAxes longest={longest} names={names} />
         <BarWhisker colorKey="color" lowKey="min" highKey="max" />
         <Bar baseKey="q1" colorKey="color" dataKey="q3" lineCap={3} />
         {/* Apart from the box on either side, whatever its colour. */}
@@ -38,7 +37,7 @@ export const BoxPlot = ({ rows }: { rows: TimingRow[] }) => {
         <BarTick valueKey="median" stroke={chartCssVars.foreground} />
         <ChartTooltip
           content={({ index }) => {
-            const box = boxes[index]
+            const box = drawn[index]
             if (!box) return null
             return (
               <CardRows
