@@ -45,6 +45,7 @@
     "@lingui/core": "^6.13.0",
     "@lingui/message-utils": "^6.13.0",
     "@lingui/react": "^6.13.0",
+    "@number-flow/react": "^0.6.2",
     "@pug-sh/browser": "^0.1.14",
     "@rrweb/replay": "^2.4.2",
     "@sentry/react": "^11.28.0",
@@ -121,10 +122,10 @@
   "overrides": {
     "@types/react": "$@types/react",
     "baseline-browser-mapping": "^2.11.35",
-    "brace-expansion": "^5.0.12",
+    "brace-expansion": "^5.1.6",
     "browserslist": "^4.29.5",
     "ip-address": "^10.7.6",
-    "minimatch": "^11.0.10",
+    "minimatch": "^11.0.25",
     "source-map-js": "^1.2.2"
   }
 }

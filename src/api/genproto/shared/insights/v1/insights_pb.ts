@@ -49,9 +49,9 @@ export type InsightQuerySpec = Message<"shared.insights.v1.InsightQuerySpec"> & 
   /**
    * How many breakdown values to keep, 10 when 0; the rest are together under
    * "$others". Trends keeps them per event and kind; with two or more events,
-   * every event keeps only the values the first event counts most. For PERCENTILE
-   * and the types after it, that is where the most events have a value, and for an
-   * average or a rate of sessions, where the most sessions are.
+   * every event keeps only the values the first event counts most. For AVG, MIN,
+   * MAX, PERCENTILE and the types after it, that is where the most events have a
+   * value, and for an average or a rate of sessions, where the most sessions are.
    *
    * @generated from field: int32 breakdown_limit = 4;
    */

@@ -270,6 +270,13 @@ it('waits for a chart over a limit to be fixed', async () => {
   expect(button()?.title).toBe('Fix the query first. A chart can have at most 50 filters.')
 })
 
+it("is off while the page shows how long a funnel's steps take, which no dashboard can", async () => {
+  await open(`it=${FUNNEL}&${param('ef', [signup, amount])}`)
+  await pickView('Time to convert')
+  expect(button()?.disabled).toBe(true)
+  expect(button()?.title).toBe("A dashboard can't show this view yet. Switch it back to Conversion first.")
+})
+
 it('saves the default Any event chart', async () => {
   await open('')
   expect(await addToGrowth()).toMatchObject({
@@ -421,6 +428,20 @@ it('a pie has no analysis menu, and a line offers no percent stack', async () =>
   expect(screen.getByRole('checkbox', { name: 'Percent stack' })).toBeTruthy()
   await pickView('Pie')
   expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
+})
+
+it('says of a treemap that no dashboard has one, and that it has no earlier period to compare', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickView('Treemap')
+  expect(button()?.disabled).toBe(true)
+  expect(button()?.title).toBe("Dashboards can't show this view yet")
+  expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: /^compare/ }))
+  expect(await screen.findByText('Needs a line or area chart')).toBeTruthy()
+
+  await pickView('Line')
+  expect(button()?.disabled).toBe(false)
 })
 
 it('the page names windows by the granularity on screen', async () => {

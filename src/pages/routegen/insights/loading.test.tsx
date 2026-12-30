@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { type ReactNode, useLayoutEffect } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -61,6 +61,35 @@ it('never says a chart opened from a link has no data before its answer', async 
 
   await act(async () => land(create(QueryResponseSchema, { result: { case: 'trends', value: {} } })))
   expect(screen.getByText(NOTHING_RECORDED)).toBeTruthy()
+})
+
+it('draws the range total when switching to Treemap without running the query again', async ({ onTestFinished }) => {
+  if (!document.fonts) {
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } })
+    onTestFinished(() => void Reflect.deleteProperty(document, 'fonts'))
+  }
+  window.history.replaceState(null, '', chart(InsightType.TRENDS))
+  render(<Insights />)
+  await vi.waitFor(() => expect(query).toHaveBeenCalledOnce())
+  const request: QueryRequest = query.mock.calls[0][0]
+  await act(async () => {
+    land(
+      create(QueryResponseSchema, {
+        result: {
+          case: 'trends',
+          value: {
+            series: [{ eventKind: 'page_view', points: [{ time: request.timeRange?.from, value: 4 }], total: 12 }],
+          },
+        },
+      }),
+    )
+  })
+
+  fireEvent.click(screen.getByText('view'))
+  fireEvent.click(screen.getByRole('button', { name: 'Treemap' }))
+  const table = await screen.findByRole('table', { name: /^Treemap chart/ })
+  expect(within(table).getByRole('cell', { name: '12' })).toBeTruthy()
+  expect(query).toHaveBeenCalledOnce()
 })
 
 // A layout effect reads the first commit, before the effect that starts the query.

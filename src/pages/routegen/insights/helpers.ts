@@ -421,10 +421,13 @@ export const canShareInsight = ({
   return drawnCount > 0 && resultCase === RESULT_CASE_BY_TYPE[insightType]
 }
 
+// Numbers the lines that share a name, "click" and "click (2)", past any number that another line is really called by.
 export const disambiguateLabels = (labels: string[]) => {
+  const names = new Set(labels)
   const seen = new Map<string, number>()
   return labels.map(label => {
-    const count = (seen.get(label) ?? 0) + 1
+    let count = (seen.get(label) ?? 0) + 1
+    while (count > 1 && names.has(`${label} (${count})`)) count++
     seen.set(label, count)
     return count > 1 ? `${label} (${count})` : label
   })

@@ -180,6 +180,20 @@ export const labelWidth = (label: string) => {
   return ruler.measureText(label).width
 }
 
+/** The letters of a text as they are read. An accent stays with its letter, and a flag is one, not two. */
+export const lettersOf = (text: string) => Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+
+/** Cuts such a label to `room` px, or to nothing where not even its first letter fits. */
+export const shorten = (text: string, room: number) => {
+  if (labelWidth(text) <= room) return text
+  const letters = lettersOf(text)
+  for (let end = letters.length - 1; end > 0; end--) {
+    const cut = `${letters.slice(0, end).join('').trimEnd()}…`
+    if (labelWidth(cut) <= room) return cut
+  }
+  return ''
+}
+
 // The vendored axis scores tick layouts on how even they look, never on whether the labels fit, and
 // may take one more tick than asked, so neighbours could land closer than a label is wide. This picks
 // the smallest constant stride (at most `maxTicks` ticks) whose labels clear each other at the

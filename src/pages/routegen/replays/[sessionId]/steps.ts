@@ -1,11 +1,16 @@
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { resolveKind } from '@/lib/event-aliases'
+import { structGet } from '@/lib/struct'
 import { foldSteps, type Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { msOf } from '../../profiles/[profileId]/sessions/[sessionId]/time'
+import { pathOf } from '../path-of'
 
 // A place on the seek bar, in ms from the replay's start, and what happened there, the most telling first.
 export type Mark = { at: number; steps: Step[] }
+
+// The stretch of a replay that one page was open for, in ms from the replay's start.
+export type Chapter = { from: number; to: number; path: string }
 
 // A goal, and the ids of the events that reached it.
 export type Reached = { goal: Goal; ids: Set<string> }
@@ -80,4 +85,21 @@ export const marksOf = (steps: Step[], total: number, reached: Reached[]) => {
     goalsOf([step], reached).length > 0 ? -2 : EVERYDAY.indexOf(resolveKind(step.event.kind))
   for (const { steps } of marks) steps.sort((a, b) => rank(a) - rank(b))
   return marks
+}
+
+// Shorter than this part of the bar, a page couldn't be seen on it.
+const LEAST_CHAPTER = 1 / 80
+
+// The pages of a replay, each from its view to the next one's.
+export const chaptersOf = (steps: Step[], total: number, firstUrl: string): Chapter[] => {
+  const opened = [{ from: 0, path: pathOf(firstUrl) }]
+  for (const { event, at } of steps) {
+    if (!isPageView(event)) continue
+    const last = opened[opened.length - 1]
+    const path = pathOf(structGet(event.autoProperties, '$url') ?? '')
+    if (path === last.path || at > total * (1 - LEAST_CHAPTER)) continue
+    if (at - last.from < total * LEAST_CHAPTER) last.path = path
+    else opened.push({ from: at, path })
+  }
+  return opened.map((chapter, i) => ({ ...chapter, to: opened[i + 1]?.from ?? total }))
 }
