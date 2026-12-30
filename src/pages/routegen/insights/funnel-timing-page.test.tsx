@@ -1,9 +1,15 @@
-import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  type FunnelSeriesSchema,
+  InsightType,
+  type QueryRequest,
+  QueryResponseSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { timed, timedBefore } from '@/test/step-timing'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
 
@@ -47,23 +53,29 @@ const open = (breakdown = false) => {
   return render(<Insights />)
 }
 
-const timing = (value: number, count = 200n) => ({
-  median: { seconds: BigInt(value) },
-  p95: { seconds: BigInt(value + 3) },
-  sampleSeconds:
-    count === 3n ? [value - 2, value + 1, value + 3] : Array.from({ length: 128 }, (_, i) => value - 2 + i / 32),
-  distribution: [{ count }],
-})
-
+const times = (value: number) => Array.from({ length: 128 }, (_, i) => value - 2 + i / 32)
 const steps = (withTiming: boolean, value: number) => [
   { eventKind: 'cart', total: 300 },
-  { eventKind: 'checkout', total: 200, timing: withTiming ? timing(value) : undefined },
-  { eventKind: 'cart', total: 3, timing: withTiming ? timing(value * 2, 3n) : undefined },
+  { eventKind: 'checkout', total: 200, timing: withTiming ? timed(times(value), 200) : undefined },
+  {
+    eventKind: 'cart',
+    total: 3,
+    timing: withTiming ? timed([value * 2 - 2, value * 2, value * 2 + 3]) : undefined,
+  },
 ]
+// The name of each row, how many there were and the median.
+const rows = () =>
+  within(screen.getByRole('table'))
+    .getAllByRole('row')
+    .slice(1)
+    .map(row => [0, 1, 4].map(at => row.children[at].textContent))
 
-const showTiming = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'view Conversion' }))
+const pickTiming = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'view Conversion' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Time to convert' }))
+}
+const showTiming = async () => {
+  await pickTiming()
   return screen.findByRole('group', { name: 'Conversion time distribution' })
 }
 
@@ -89,7 +101,7 @@ beforeEach(() => {
   })
 })
 
-it('draws the violin by default, then switches to the box plot using the same timing answer', async () => {
+it('requests timing for the box plot and draws repeated events in order', async () => {
   open()
   await waitFor(() => expect(query).toHaveBeenCalledTimes(1))
   expect(query.mock.calls[0][0].spec.includeStepTiming).toBe(false)
@@ -102,24 +114,11 @@ it('draws the violin by default, then switches to the box plot using the same ti
       spec: { ...query.mock.calls[0][0].spec, includeStepTiming: true },
     }),
   )
-  const violin = within(plot).getByRole('figure', { name: 'Conversion time violin plot' })
-  const violinRows = violin.querySelector('[data-violin]')?.children
-  expect(violinRows?.[0]?.querySelector('path')?.getAttribute('d')).toMatch(/^M/)
-  expect(violinRows?.[1]?.querySelectorAll('circle')).toHaveLength(3)
-  expect(within(violin).getByRole('row', { name: 'cart → checkout 200 10s 13s' })).toBeTruthy()
-  expect(within(violin).getByRole('row', { name: 'checkout → cart (2) 3 20s 23s' })).toBeTruthy()
-
-  fireEvent.click(within(plot).getByRole('button', { name: 'plot Violin plot' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Box plot' }))
   const box = within(plot).getByRole('figure', { name: 'Conversion time box plot' })
-  expect(box.querySelector('[data-bar-whisker="boxMin-boxMax"]')).toBeTruthy()
-  expect(
-    within(box)
-      .getAllByRole('listitem')
-      .map(row => row.textContent),
-  ).toEqual([
-    expect.stringMatching(/^cart → checkout\. Minimum 8s, 25th percentile \(est\.\).*Median 10s/),
-    expect.stringMatching(/^checkout → cart \(2\)\. Minimum 18s, 25th percentile 19s 500ms, Median 20s/),
+  expect(box.querySelector('[data-bar-whisker]')).toBeTruthy()
+  expect(rows()).toEqual([
+    ['cart → checkout', '200', expect.stringMatching(/^9s 98\dms$/)],
+    ['checkout → cart (2)', '3', '20s'],
   ])
 
   expect(query).toHaveBeenCalledTimes(2)
@@ -130,27 +129,91 @@ it('draws the violin by default, then switches to the box plot using the same ti
   expect(query.mock.calls[2][0].spec.includeStepTiming).toBe(false)
 })
 
+const pickStep = async (from: string, to: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `transition ${from}` }))
+  fireEvent.click(await screen.findByRole('button', { name: to }))
+}
+
 it('compares breakdown values for the selected transition using the same answer', async () => {
   open(true)
   await waitFor(() => expect(query).toHaveBeenCalledTimes(1))
-  const plot = await showTiming()
-  expect(within(plot).getByRole('row', { name: 'Chrome 200 10s 13s' })).toBeTruthy()
-  expect(within(plot).getByRole('row', { name: 'Firefox 200 30s 33s' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'transition cart → checkout' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'checkout → cart (2)' }))
-  expect(within(plot).getByRole('row', { name: 'Chrome 3 20s 23s' })).toBeTruthy()
-  expect(within(plot).getByRole('row', { name: 'Firefox 3 1m 1m 3s' })).toBeTruthy()
+  await showTiming()
+  expect(rows()).toEqual([
+    ['Chrome', '200', expect.stringMatching(/^9s 98\dms$/)],
+    ['Firefox', '200', expect.stringMatching(/^29s 98\dms$/)],
+  ])
+  await pickStep('cart → checkout', 'checkout → cart (2)')
+  expect(rows()).toEqual([
+    ['Chrome', '3', '20s'],
+    ['Firefox', '3', '1m'],
+  ])
   expect(query).toHaveBeenCalledTimes(2)
 })
 
-it('shows the empty timing state when the answer contains counts only', async () => {
-  query.mockResolvedValue(
-    create(QueryResponseSchema, {
-      result: { case: 'funnel', value: { series: [{ steps: steps(false, 10) }] } },
-    }),
-  )
+const funnelOf = (...series: MessageInitShape<typeof FunnelSeriesSchema>[]) =>
+  create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } })
+
+it('asks for a newer server where this one sends no times to draw', async () => {
+  const older = [
+    { eventKind: 'cart', total: 300 },
+    { eventKind: 'checkout', total: 3, timing: timedBefore([8, 9, 10]) },
+    { eventKind: 'cart', total: 0 },
+  ]
+  query.mockResolvedValue(funnelOf({ steps: older }))
   open()
+  await pickTiming()
+  expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
+  expect(screen.queryByRole('group', { name: 'Conversion time distribution' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+})
+
+it('has nothing to share where nobody got past the first step', async () => {
+  const nobody = [
+    { eventKind: 'cart', total: 300 },
+    { eventKind: 'checkout', total: 0 },
+    { eventKind: 'cart', total: 0 },
+  ]
+  query.mockResolvedValue(funnelOf({ steps: nobody }))
+  open()
+  await screen.findByRole('button', { name: 'Share' })
   const plot = await showTiming()
-  expect(within(plot).getByRole('status').textContent).toBe('Conversion durations are unavailable for this selection.')
-  expect(within(plot).queryByRole('figure')).toBeNull()
+  expect(within(plot).getByRole('status').textContent).toBe('No conversions in this selection.')
+  expect(screen.queryByRole('button', { name: 'Share' })).toBeNull()
+})
+
+it('says that a split may have more values than it draws', async () => {
+  query.mockResolvedValue(
+    funnelOf(...Array.from({ length: 25 }, (_, i) => ({ breakdown: { $browser: `b${i}` }, steps: steps(true, 10) }))),
+  )
+  open(true)
+  await showTiming()
+  expect(screen.getByText('Showing top 25. Additional breakdown values may be hidden.')).toBeTruthy()
+})
+
+it('stays up, at the step that was picked, while a changed question is asked', async () => {
+  open(true)
+  await showTiming()
+  await pickStep('cart → checkout', 'checkout → cart (2)')
+  let land = (_: unknown) => {}
+  query.mockImplementation(() => new Promise(resolve => (land = resolve)))
+  query.mockClear()
+  fireEvent.click(screen.getByText('Bots hidden'))
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  expect(rows()).toEqual([
+    ['Chrome', '3', '20s'],
+    ['Firefox', '3', '1m'],
+  ])
+
+  await act(async () => land(funnelOf({ breakdown: { $browser: 'Chrome' }, steps: steps(true, 40) })))
+  expect(rows()).toEqual([['Chrome', '3', '1m 20s']])
+})
+
+it('names the steps of an answer as they were asked for, while others are', async () => {
+  open()
+  await showTiming()
+  query.mockClear().mockImplementation(() => new Promise(() => {}))
+  // Leaves cart and cart.
+  fireEvent.click(document.querySelectorAll('button:has(.lucide-x)')[1])
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  expect(rows().map(([name]) => name)).toEqual(['cart → checkout', 'checkout → cart (2)'])
 })

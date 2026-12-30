@@ -222,6 +222,16 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     })
   })
 
+  it('Insights, with how long the steps of a funnel take', async () => {
+    const steps = ['page_view', 'sign_up'].map(kind => ({ kind, filters: [] }))
+    await open(`/p/p1/insights?it=${InsightType.FUNNEL}&${param('ef', steps)}`)
+    await pick('view', 'Time to convert')
+    await goAway()
+    await go('Insights')
+    expect(says('view')).toBe('Time to convert')
+    expect((await asked(query)).spec.includeStepTiming).toBe(true)
+  })
+
   // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.
   it("Insights, with its own choice about bots, not Events'", async () => {
     await open(`/p/p1/insights?${PAGE_VIEWS}`)

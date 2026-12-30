@@ -35,6 +35,7 @@ import {
   FunnelBreakdownView,
   FunnelChart,
   type FunnelSeriesData,
+  FunnelTimingChart,
   HowOftenChart,
   LineChart,
   PieChart,
@@ -49,6 +50,7 @@ import {
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { CountryMap } from './country-map'
+import { lacksSamples } from './funnel-timing'
 import { hasFunnelData } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
@@ -150,6 +152,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionCohorts,
   coveredRange,
   funnelSeriesData,
+  funnelTiming = false,
   retentionLacks,
   retentionResult,
   resultSpec,
@@ -228,6 +231,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The range the answer covers, whose end the columns of who came back run to.
   coveredRange?: TimeRange
   funnelSeriesData: FunnelSeriesData[]
+  // Draws how long its steps took instead, which the answer has to hold.
+  funnelTiming?: boolean
   // What keeps a retention from being added up (see totalsMissing).
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
@@ -543,6 +548,16 @@ export const InsightsContent = memo(function InsightsContent({
   const renderFunnelContent = () => {
     if (funnelSeriesData.length === 0) return renderLoadingEmptyState()
     if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
+
+    if (funnelTiming) {
+      if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
+      return (
+        <>
+          <FunnelTimingChart series={funnelSeriesData} hasBreakdown={breakdowns.length > 0} />
+          {renderTruncationNotice(funnelSeriesData.length)}
+        </>
+      )
+    }
 
     if (breakdowns.length > 0) {
       const breakdownBody = (

@@ -3,6 +3,7 @@ import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { timed } from '@/test/step-timing'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
 
 const EMBER = {
@@ -62,6 +63,19 @@ it('re-colours its steps when switching between two dark themes', () => {
 })
 
 const stepsOf = (...counts: number[]) => counts.map((count, i) => ({ name: `step ${i + 1}`, count }))
+
+it('puts the times of a step right under their heads', () => {
+  giveSize()
+  const steps = [
+    { name: 'page_view', count: 9 },
+    { name: 'click', count: 5, timing: timed([8, 9, 10, 12, 30]) },
+  ]
+  render(<FunnelChart series={[{ label: 'All', color: '#888888', steps }]} />)
+  const [heads, cells] = screen
+    .getAllByRole('row')
+    .map(row => [...row.children].slice(1).map(({ className }) => className.match(/\bp[lrx]-\S+/g)))
+  expect(cells).toEqual(heads)
+})
 
 it('prints the shares of a step to a tenth', () => {
   giveSize()

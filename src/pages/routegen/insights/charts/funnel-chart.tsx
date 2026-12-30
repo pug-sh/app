@@ -62,13 +62,13 @@ const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
             <th scope="col" className="py-1 pr-2 font-medium">
               <Trans>Step</Trans>
             </th>
-            <th scope="col" className="px-2 py-1 text-right font-medium">
+            <th scope="col" className="px-2 py-1 text-right font-medium last:pr-0">
               <Trans>Average</Trans>
             </th>
-            <th scope="col" className="px-2 py-1 text-right font-medium">
+            <th scope="col" className="px-2 py-1 text-right font-medium last:pr-0">
               <Trans>Median</Trans>
             </th>
-            <th scope="col" className="py-1 pl-2 text-right font-medium">
+            <th scope="col" className="px-2 py-1 text-right font-medium last:pr-0">
               <Trans>95th percentile</Trans>
             </th>
           </tr>
@@ -88,7 +88,7 @@ const FunnelTiming = ({ steps }: { steps: FunnelSeriesData['steps'] }) => {
                 [timing?.avg, timing?.median, timing?.p95].map((duration, column) => {
                   const seconds = durationSeconds(duration)
                   return (
-                    <td key={column} className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">
+                    <td key={column} className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums last:pr-0">
                       {seconds === undefined
                         ? '–'
                         : formatValue(seconds, { kind: VisualizationOptions_YAxisFormat.DURATION_SECONDS }, 'full')}
