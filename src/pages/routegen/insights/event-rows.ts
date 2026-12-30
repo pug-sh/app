@@ -72,6 +72,10 @@ export const rowMeasure = (
   }
 }
 
+/** The rows that Insights opens with. A trend whose address names no event has one for any event. */
+export const openingRows = (insightType: InsightType, entries: EventFilterEntry[]) =>
+  insightType === InsightType.TRENDS && entries.length === 0 ? [createEntry('')] : entries
+
 const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
   const added = addedRow(insightType, entries)
   if (added) return [entries.find(entry => entry !== added) ?? createEntry(''), added]

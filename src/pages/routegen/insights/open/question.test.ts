@@ -189,6 +189,13 @@ describe('openLink', () => {
     expect(openLink(questionLink(asking(spec)))).toEqual({ search: expect.any(String) })
   })
 
+  // The server counts all of them then, with a line for each kind.
+  it('opens a trend that names no event as one of any event', () => {
+    const named = openLink(questionLink(asking({ insightType: TRENDS, events: [anyEvent] })))
+    expect(named).toEqual({ search: expect.any(String) })
+    expect(openLink(questionLink(asking({ insightType: TRENDS })))).toEqual(named)
+  })
+
   // An address has milliseconds.
   it('opens dates that are finer than an address can say', () => {
     const timeRange = { ...DECEMBER, to: { ...DECEMBER.to, nanos: 123_456_789 } }

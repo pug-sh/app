@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { createEntry, type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
+import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import {
   BREAKDOWN_MAX,
   BREAKDOWN_RESPONSE_LIMIT,
@@ -112,7 +112,7 @@ import {
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
-import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { askedRows, openingRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -184,10 +184,7 @@ const Insights = () => {
   const themeRevision = useAtomValue(themeRevisionAtom)
   const initialFilterState = useMemo(() => {
     const state = readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS })
-    if (getInitialInsightType(state.insightType) === InsightType.TRENDS && state.eventFilters.length === 0) {
-      return { ...state, eventFilters: [createEntry('')] }
-    }
-    return state
+    return { ...state, eventFilters: openingRows(getInitialInsightType(state.insightType), state.eventFilters) }
   }, [])
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
@@ -214,6 +211,7 @@ const Insights = () => {
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
+  const [openedRange] = useState(timeRange)
   // Clamped, since This month can outgrow hours while the page is left.
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
@@ -233,12 +231,12 @@ const Insights = () => {
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
-  // Only a link brings these two. One lasts as long as its splits, the other as long as its dates and its bars.
+  // Only a link brings these two. One lasts as long as its splits, the other until somebody picks dates or other bars.
   const breakdownLimit =
     breakdowns === initialFilterState.breakdowns ? initialFilterState.breakdownLimit : BREAKDOWN_RESPONSE_LIMIT
   const exactStart =
     initialFilterState.exactStart &&
-    timeRange?.from.getTime() === initialFilterState.timeRange?.from.getTime() &&
+    timeRange === openedRange &&
     pickedGranularity === getInitialGranularity(initialFilterState.granularity)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
   const [map, setMap] = useState(() => initialFilterState.map ?? DEFAULT_MAP)

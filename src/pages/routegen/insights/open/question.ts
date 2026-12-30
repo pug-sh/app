@@ -5,6 +5,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { EventFilterSchema, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
+  EventQuerySchema,
   FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
@@ -24,7 +25,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { SERVER_BREAKDOWN_LIMIT } from '../../dashboards/constants'
 import { buildInsightSpec } from '../../dashboards/query'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
-import { rowsFor } from '../event-rows'
+import { openingRows, rowsFor } from '../event-rows'
 import { weekdayHourBlockedReason } from '../weekday-hour-view'
 
 // An assistant links its numbers to /insights/open, with the question they answer behind the #. Pug's server packs it
@@ -143,7 +144,7 @@ const askedAt = (search: string) => {
     ...state
   } = readFilterQueryParams(`?${search}`)
   if (!timeRange) return undefined
-  const entries = rowsFor(insightType, eventFilters)
+  const entries = rowsFor(insightType, openingRows(insightType, eventFilters))
   // With something that they don't go with, the hours of a week are drawn as a line there.
   if (insightType === WEEKDAY_HOUR && weekdayHourBlockedReason({ ...state, events: entries })) return undefined
   const spec = buildInsightSpec({
@@ -171,6 +172,10 @@ export const openLink = (hash: string): OpenedLink => {
   const { spec, timeRange, granularity } = question
   if (!spec || !timeRange?.from || !timeRange.to) return { refusal: 'damaged' }
   if (takesEither(spec)) return { refusal: 'either_or' }
+  // A trend that names no event counts them all, with a line for each kind.
+  if (spec.insightType === TRENDS && !spec.session && spec.events.length === 0) {
+    spec.events.push(create(EventQuerySchema, { event: {} }))
+  }
 
   const range = { from: timestampDate(timeRange.from), to: timestampDate(timeRange.to) }
   const search = insightsSearchFromSpec(spec, range, granularity, { exactStart: true })
