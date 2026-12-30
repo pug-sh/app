@@ -145,7 +145,8 @@ it('is done with the question while the page is on its way', async () => {
   await act(async () => mount())
   await screen.findByText(NEEDS_PASSWORD)
   let arrive = () => {}
-  query.mockImplementation(() => new Promise(resolve => (arrive = () => resolve(board))))
+  // Made up front: the page asks in a timer, and an answer given before that would be lost.
+  query.mockReturnValue(new Promise(resolve => (arrive = () => resolve(board))))
   await give(PASSWORD)
   expect(screen.queryByText(NEEDS_PASSWORD)).toBeNull()
 
