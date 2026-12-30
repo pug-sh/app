@@ -3304,6 +3304,7 @@ msgstr "Portapapeles no disponible"
 
 #: src/pages/routegen/dashboards/template-picker.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/insights/explain/explain-panel.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Close"
@@ -6523,6 +6524,7 @@ msgstr "Cargando flujo…"
 msgid "Loading members"
 msgstr "Cargando miembros"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "Loading notes"
 msgstr "Cargando notas"
@@ -7338,10 +7340,12 @@ msgstr "No hay eventos medidos en este período"
 msgid "No new person has their second week behind them yet."
 msgstr "Ninguna persona nueva ha terminado aún su segunda semana."
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes in this period."
 msgstr "No hay notas en este período."
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 #: src/pages/routegen/notes/index.page.tsx
 msgid "No notes match these filters."
 msgstr "Ninguna nota coincide con estos filtros."
@@ -7598,6 +7602,7 @@ msgstr "JSON no válido"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Note"
 msgstr "Nota"
 
@@ -7634,11 +7639,16 @@ msgstr "notas"
 msgid "Notes"
 msgstr "Notas"
 
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
+msgid "Notes timeline"
+msgstr "Cronología de notas"
+
 #: src/pages/routegen/notes/list-filter.tsx
 msgid "Notes to list"
 msgstr "Notas que se muestran"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Notes unavailable"
 msgstr "Notas no disponibles"
 
@@ -9896,6 +9906,7 @@ msgid "Show notes"
 msgstr "Mostrar notas"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgctxt "one press, not a setting"
 msgid "Show notes"
 msgstr "Mostrar notas"
@@ -11432,6 +11443,7 @@ msgstr "Unidad de tiempo"
 msgid "Time zone"
 msgstr "Zona horaria"
 
+#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "Timeline"
 msgstr "Cronología"

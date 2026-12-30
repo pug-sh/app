@@ -222,6 +222,19 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     })
   })
 
+  it('Insights, with its timeline of notes', async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await pick('notes', 'Timeline')
+    expect(await page().findByRole('region', { name: 'Notes timeline' })).toBeTruthy()
+    await goAway()
+    await go('Insights')
+    expect(page().getByRole('region', { name: 'Notes timeline' })).toBeTruthy()
+
+    // Pressed on the page itself, the entry starts it afresh.
+    await go('Insights')
+    expect(page().queryByRole('region', { name: 'Notes timeline' })).toBeNull()
+  })
+
   // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.
   it("Insights, with its own choice about bots, not Events'", async () => {
     await open(`/p/p1/insights?${PAGE_VIEWS}`)
