@@ -6079,7 +6079,7 @@ msgstr "Se um servidor os envia, o relógio dele precisa estar certo, e os horá
 
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
-msgstr "Se outra pessoa enviou este link, você trabalharia na conta dela."
+msgstr "Se outra pessoa enviou este link, você vai entrar na conta dela, não na sua."
 
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
@@ -10433,7 +10433,7 @@ msgstr "Entrou na conta"
 #: src/auth/link-question-screen.tsx
 #: src/pages/oauth-authorize.tsx
 msgid "Signed in as {account}."
-msgstr "Você entrou como {account}."
+msgstr "Você está na conta {account}."
 
 #: src/pages/oauth-authorize.tsx
 msgid "Signed in."
@@ -13354,7 +13354,7 @@ msgstr "Você vai entrar como {address}."
 
 #: src/auth/link-question-screen.tsx
 msgid "You're already in {orgNames}. This is a different organization."
-msgstr "Você já faz parte de {orgNames}. Esta é outra organização."
+msgstr "Você já faz parte de {orgNames}. Este convite é de outra organização."
 
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
@@ -13378,11 +13378,11 @@ msgstr "Você passou {included, plural, one {do seu # evento gratuito} many {dos
 
 #: src/auth/link-question-screen.tsx
 msgid "You're signed in as {account}."
-msgstr "Você entrou como {account}."
+msgstr "Você está na conta {account}."
 
 #: src/auth/link-question-screen.tsx
 msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
-msgstr "Você entrou como {account}. Se outra pessoa enviou este link, você trabalharia na conta dela."
+msgstr "Você está na conta {account}. Se outra pessoa enviou este link, você vai entrar na conta dela, não na sua."
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."

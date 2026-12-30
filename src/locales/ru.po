@@ -6079,7 +6079,7 @@ msgstr "Если их отправляет сервер, его часы дол�
 
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
-msgstr "Если эту ссылку вам прислал кто-то другой, вы будете работать в чужом аккаунте."
+msgstr "Если эту ссылку вам прислал кто-то другой, после входа по ней вы окажетесь в чужом аккаунте."
 
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
@@ -13354,7 +13354,7 @@ msgstr "Вы войдёте как {address}."
 
 #: src/auth/link-question-screen.tsx
 msgid "You're already in {orgNames}. This is a different organization."
-msgstr "Ваши организации: {orgNames}. Это другая организация."
+msgstr "Ваши организации: {orgNames}. Это приглашение в другую организацию."
 
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
@@ -13382,7 +13382,7 @@ msgstr "Вы вошли как {account}."
 
 #: src/auth/link-question-screen.tsx
 msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
-msgstr "Вы вошли как {account}. Если эту ссылку вам прислал кто-то другой, вы будете работать в чужом аккаунте."
+msgstr "Вы вошли как {account}. Если эту ссылку вам прислал кто-то другой, после входа по ней вы окажетесь в чужом аккаунте."
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."

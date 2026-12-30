@@ -6079,7 +6079,7 @@ msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用
 
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
-msgstr "如果这个链接是别人发给你的，你将在对方的账号中操作。"
+msgstr "如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
 
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
@@ -13354,7 +13354,7 @@ msgstr "你将使用 {address} 登录。"
 
 #: src/auth/link-question-screen.tsx
 msgid "You're already in {orgNames}. This is a different organization."
-msgstr "你已加入的组织：{orgNames}。这是另一个组织。"
+msgstr "你已加入的组织：{orgNames}。这份邀请来自另一个组织。"
 
 #: src/components/demo-banner.tsx
 msgid "You're exploring a live, read-only demo of Pug."
@@ -13382,7 +13382,7 @@ msgstr "你已使用 {account} 登录。"
 
 #: src/auth/link-question-screen.tsx
 msgid "You're signed in as {account}. If someone else sent you this link, you'd be working in their account."
-msgstr "你已使用 {account} 登录。如果这个链接是别人发给你的，你将在对方的账号中操作。"
+msgstr "你已使用 {account} 登录。如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
 
 #: src/components/billing/usage-banner.tsx
 msgid "You've used {share} of your {included, plural, one {# free event} other {# free events}} this period, across every project in {org}."
