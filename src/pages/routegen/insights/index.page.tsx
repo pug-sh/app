@@ -172,6 +172,12 @@ const getInitialGranularity = (initialGranularity: Granularity | undefined) => {
   return Granularity.DAY
 }
 
+// The view that an address asks for. Most are drawn from the same answer as a line, and are not in it.
+const viewAt = ({ insightType, nestBreakdowns }: ReturnType<typeof readFilterQueryParams>): ViewMode => {
+  if (insightType === InsightType.WEEKDAY_HOUR) return 'weekday-hour'
+  return nestBreakdowns ? 'sunburst' : 'line'
+}
+
 const Insights = () => {
   // Project and RPC context.
   const project = useAtomValue(activeProjectAtom)
@@ -220,9 +226,7 @@ const Insights = () => {
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
-  const [pickedView, setPickedView] = useState<ViewMode>(
-    kept?.viewMode ?? (initialFilterState.insightType === InsightType.WEEKDAY_HOUR ? 'weekday-hour' : 'line'),
-  )
+  const [pickedView, setPickedView] = useState(() => kept?.viewMode ?? viewAt(initialFilterState))
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
@@ -380,6 +384,7 @@ const Insights = () => {
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
       breakdownLimit,
+      nestBreakdowns: isSunburst,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -401,6 +406,7 @@ const Insights = () => {
     comparePrior,
     breakdowns,
     breakdownLimit,
+    isSunburst,
     isUserFlow,
     userFlowConfig,
     funnelOptions,

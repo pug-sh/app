@@ -75,6 +75,7 @@ export const insightsSearchFromSpec = (
     topK: state.insightType === TOP_K ? topK : undefined,
     map: state.insightType === MAP ? map : undefined,
     breakdownLimit: spec.breakdownLimit || SERVER_BREAKDOWN_LIMIT,
+    nestBreakdowns: spec.nestBreakdowns,
     timeRange: range,
     exactStart,
     granularity,

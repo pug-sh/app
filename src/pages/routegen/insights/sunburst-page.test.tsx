@@ -127,6 +127,7 @@ describe('Sunburst', () => {
   it('is a view of Trends that asks for nested totals, and for lines again after it', async () => {
     await openSunburst()
     await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(true))
+    expect(new URLSearchParams(window.location.search).get('nb')).toBe('1')
     expect(lastSpec()).toMatchObject({
       breakdowns: [{ property: 'country' }, { property: 'city' }],
       breakdownLimit: 25,
@@ -138,6 +139,7 @@ describe('Sunburst', () => {
 
     await pick('view Sunburst', 'Line')
     await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(false))
+    expect(new URLSearchParams(window.location.search).get('nb')).toBeNull()
     expect(button('Show the parts of Italy')).toBeNull()
   })
 

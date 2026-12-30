@@ -370,6 +370,7 @@ describe('pageSearch', () => {
       exactStart: true,
       breakdowns: ['plan'],
       breakdownLimit: 10,
+      nestBreakdowns: true,
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       topK: DEFAULT_TOP_K,
       map: DEFAULT_MAP,
@@ -377,7 +378,7 @@ describe('pageSearch', () => {
       profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
       eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
     })
-    const every = 'bd bl bots cookieless ef es fm gr it mp pf sort tf tk tt uf xf'
+    const every = 'bd bl bots cookieless ef es fm gr it mp nb pf sort tf tk tt uf xf'
     expect([...own.searchParams.keys()].sort().join(' ')).toBe(every)
 
     const shared = new URL(own)

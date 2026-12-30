@@ -279,6 +279,16 @@ describe('openLink', () => {
       },
     ],
     [
+      'an average by country, then by city',
+      {
+        insightType: TRENDS,
+        events: [{ ...purchase, aggregation: AggregationType.AVG, aggregationProperty: 'amount' }],
+        breakdowns: [{ property: '$country' }, { property: '$city' }],
+        breakdownLimit: 25,
+        nestBreakdowns: true,
+      },
+    ],
+    [
       'an average that each new person adds up to',
       {
         insightType: RETENTION,
