@@ -12,6 +12,7 @@ import { file_common_events_v1_file_events } from '@/api/genproto/common/events/
 import { file_common_events_v1_form_events } from '@/api/genproto/common/events/v1/form_events_pb'
 import { file_common_events_v1_integration_events } from '@/api/genproto/common/events/v1/integration_events_pb'
 import { file_common_events_v1_invitation_events } from '@/api/genproto/common/events/v1/invitation_events_pb'
+import { file_common_events_v1_mcp_events } from '@/api/genproto/common/events/v1/mcp_events_pb'
 import { file_common_events_v1_media_events } from '@/api/genproto/common/events/v1/media_events_pb'
 import { file_common_events_v1_navigation_events } from '@/api/genproto/common/events/v1/navigation_events_pb'
 import { file_common_events_v1_notification_events } from '@/api/genproto/common/events/v1/notification_events_pb'
@@ -37,6 +38,7 @@ export const EVENT_FAMILY_FILES = {
   form: file_common_events_v1_form_events,
   integration: file_common_events_v1_integration_events,
   invitation: file_common_events_v1_invitation_events,
+  mcp: file_common_events_v1_mcp_events,
   media: file_common_events_v1_media_events,
   navigation: file_common_events_v1_navigation_events,
   notification: file_common_events_v1_notification_events,

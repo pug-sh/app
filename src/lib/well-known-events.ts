@@ -107,6 +107,13 @@ import {
   InviteSentPropertiesSchema,
 } from '@/api/genproto/common/events/v1/invitation_events_pb'
 import {
+  McpPromptUsedPropertiesSchema,
+  McpResourceReadPropertiesSchema,
+  McpToolCalledPropertiesSchema,
+  McpToolsListedPropertiesSchema,
+  McpUserInputRequestedPropertiesSchema,
+} from '@/api/genproto/common/events/v1/mcp_events_pb'
+import {
   AudioCompletedPropertiesSchema,
   AudioPausePropertiesSchema,
   AudioPlayPropertiesSchema,
@@ -692,6 +699,29 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: IntegrationDisconnectedPropertiesSchema,
     headlines: ['integration_type', 'reason'],
     format: fmtJoin(['integration_type', 'reason']),
+  },
+
+  // AI assistants
+  mcp_tool_called: {
+    schema: McpToolCalledPropertiesSchema,
+    headlines: ['tool_name', 'error_type', 'user_action'],
+    format: fmtJoin(['tool_name', 'error_type', 'user_action']),
+  },
+  mcp_tools_listed: { schema: McpToolsListedPropertiesSchema, headlines: ['tool_count'] },
+  mcp_resource_read: {
+    schema: McpResourceReadPropertiesSchema,
+    headlines: ['resource_name', 'error_type'],
+    format: fmtJoin(['resource_name', 'error_type']),
+  },
+  mcp_prompt_used: {
+    schema: McpPromptUsedPropertiesSchema,
+    headlines: ['prompt_name'],
+    format: fmtField('prompt_name'),
+  },
+  mcp_user_input_requested: {
+    schema: McpUserInputRequestedPropertiesSchema,
+    headlines: ['tool_name'],
+    format: fmtField('tool_name'),
   },
 
   // invitations

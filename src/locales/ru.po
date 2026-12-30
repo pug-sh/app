@@ -169,6 +169,11 @@ msgstr "{0, plural, one {# товар} few {# товара} many {# товаро
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, one {Нужно исправить: #} few {Нужно исправить: #} many {Нужно исправить: #} other {Нужно исправить: #}}"
 
+#. placeholder {0}: hero.count
+#: src/components/event-cards/hero-views.tsx
+msgid "{0, plural, one {# tool} other {# tools}}"
+msgstr "{0, plural, one {# инструмент} few {# инструмента} many {# инструментов} other {# инструмента}}"
+
 #. placeholder {0}: series.outOfWindow
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{0, plural, one {# usage row fell outside the requested window and is missing from these totals.} other {# usage rows fell outside the requested window and are missing from these totals.}}"
@@ -945,6 +950,7 @@ msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещ
 msgid "{more, plural, other {and # more}}"
 msgstr "{more, plural, other {и ещё #}}"
 
+#: src/components/event-cards/heroes.ts
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
 msgstr "{ms} мс"
@@ -1237,6 +1243,7 @@ msgstr "{rest, plural, other {ещё #}}"
 msgid "{rest} in {others}"
 msgstr "{rest} приходится на {others}"
 
+#: src/components/event-cards/heroes.ts
 #: src/components/live-map/live-visitors.ts
 #: src/lib/duration.ts
 #: src/pages/routegen/insights/value-format.ts
@@ -1718,6 +1725,10 @@ msgstr "+{minutes} мин {seconds} с"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "+{seconds}s"
 msgstr "+{seconds} с"
+
+#: src/components/event-cards/heroes.ts
+msgid "< 1ms"
+msgstr "< 1 мс"
 
 #: src/lib/duration.ts
 msgid "< 1s"
@@ -2617,9 +2628,17 @@ msgstr "Другая часть события"
 msgid "Another SSO connection already signs in this domain."
 msgstr "Для этого домена уже есть другое SSO-подключение."
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Answered"
+msgstr "Ответ получен"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Answered from"
 msgstr "Для ответов"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Answered in {took}"
+msgstr "Ответ за {took}"
 
 #: src/lib/property-values.ts
 msgid "Antarctica"
@@ -2755,6 +2774,10 @@ msgstr "Попросите администратора пригласить в�
 #: src/auth/sso-required-screen.tsx
 msgid "Ask your administrator how to sign in."
 msgstr "Спросите администратора, как войти."
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Asked the person first"
+msgstr "Сначала вопрос человеку"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "At {start} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
@@ -5245,6 +5268,14 @@ msgstr "Экспортировать как шаблон"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "ext"
 msgstr "внешний ID"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Failed"
+msgstr "Ошибка"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Failed after {took}"
+msgstr "Ошибка через {took}"
 
 #: src/lib/property-values.ts
 #: src/pages/routegen/events/crawler-label.tsx
@@ -8837,6 +8868,10 @@ msgstr "Выберите организацию"
 msgid "Picked"
 msgstr "Выбрано"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Picked as a prompt"
+msgstr "Выбрано как промпт"
+
 #: src/components/share-chart-button.tsx
 msgid "Picture"
 msgstr "Изображение"
@@ -9291,6 +9326,14 @@ msgstr "Достигают цели"
 #: src/components/event-cards/hero-views.tsx
 msgid "Reacted to a message"
 msgstr "Реакция на сообщение"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Read"
+msgstr "Прочитано"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Read in {took}"
+msgstr "Прочитано за {took}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10427,6 +10470,10 @@ msgstr "Показан топ-{breakdownResponseLimit}. Другие значе�
 msgid "Showing traffic tagged as automated at ingest"
 msgstr "Показан трафик, помеченный при приёме как автоматический"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Shown to the assistant"
+msgstr "Показано ассистенту"
+
 #: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Sign in"
@@ -11286,6 +11333,14 @@ msgstr "Старый сразу перестанет действовать."
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "Организация, которой принадлежит этот проект"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "The person closed the question"
+msgstr "Вопрос закрыт без ответа"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "The person said no"
+msgstr "Человек отказался"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "The profile id, IP address, location finer than the city, ad-click ids and URL query strings"

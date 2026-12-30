@@ -18,7 +18,15 @@ const compileIn = (polarity: Polarity, access: AccessMode) =>
   compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access })
 
 // Events that Pug has named since the file was frozen. Their colours are new, and move none of the others.
-const NAMED_SINCE = ['ad_spend', 'ad_impression']
+const NAMED_SINCE = [
+  'ad_spend',
+  'ad_impression',
+  'mcp_tool_called',
+  'mcp_tools_listed',
+  'mcp_resource_read',
+  'mcp_prompt_used',
+  'mcp_user_input_requested',
+]
 
 const frozenData = (data: CompiledDataPalette) => {
   const events = Object.entries(data.events).filter(([event]) => !NAMED_SINCE.includes(event))

@@ -185,6 +185,13 @@ export const EVENT_COLORS: Record<string, string> = {
   integration_connected: '#c026d3',
   integration_disconnected: '#a21caf',
 
+  // AI assistants on an MCP server: fuchsia too
+  mcp_tool_called: '#d946ef',
+  mcp_tools_listed: '#e879f9',
+  mcp_resource_read: '#86198f',
+  mcp_prompt_used: '#f0abfc',
+  mcp_user_input_requested: '#701a75',
+
   // API: purple
   api_key_created: '#9333ea',
   api_key_revoked: '#7e22ce',
@@ -357,7 +364,7 @@ export const groupOf = (event: string): GroupName => {
   if (event.startsWith('workspace_')) return 'workspace'
   if (event.startsWith('invite_')) return 'invitations'
   if (/^(file|export)_/.test(event)) return 'files'
-  if (event.startsWith('integration_')) return 'integrations'
+  if (/^(integration|mcp)_/.test(event)) return 'integrations'
   if (event.startsWith('api_key_')) return 'api'
   if (event === 'share' || event.startsWith('ad_')) return 'sharing'
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
