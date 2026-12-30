@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import TimelineEventItem from './timeline-event-item'
@@ -79,4 +79,13 @@ describe("a timeline row's cards", () => {
 
     expect(screen.queryByRole('button', { name: 'Event details' })).toBeNull()
   })
+})
+
+// happy-dom lays nothing out, so the text is said to end past the row.
+it('cuts what an event is about where the row is short, rather than leave it out', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return new DOMRect(0, 0, this.tagName === 'SPAN' && this.textContent === '/pricing' ? 300 : 100, 20)
+  })
+  renderItem()
+  expect(screen.getByText('/pricing').closest('.invisible')).toBeNull()
 })
