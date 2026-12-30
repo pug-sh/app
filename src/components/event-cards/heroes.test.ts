@@ -1075,9 +1075,9 @@ describe('propertyHero: AI assistants', () => {
     ['decline', 'declined'],
     ['cancel', 'canceled'],
   ])("draws the person's %s as what came of the call", (user_action, outcome) => {
-    expect(call({ user_action, is_error: true, error_type: 'refused', duration: '6.1s' })).toEqual({
-      hero: { type: 'mcp-tool', name: 'search_orders', outcome },
-      keys: ['tool_name', 'user_action'],
+    expect(call({ user_action, is_error: true, error_type: 'refused', duration: '6.1s', ...BY })).toEqual({
+      hero: { type: 'mcp-tool', name: 'search_orders', outcome, client: 'Acme Assistant 2.1' },
+      keys: ['client_name', 'client_version', 'tool_name', 'user_action'],
     })
   })
 
