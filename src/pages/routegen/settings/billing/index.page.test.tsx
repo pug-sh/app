@@ -920,6 +920,8 @@ describe('the checkout return', () => {
 
 describe('in another language', () => {
   const meteredAt = new Date()
+  // The page asks for the usage last, and draws the time stamp only with the answer.
+  const usageIn = () => screen.findByText(new RegExp(wide('Last metered')))
 
   beforeEach(() => {
     speakTestLanguage()
@@ -938,6 +940,7 @@ describe('in another language', () => {
     await screen.findByText('Acme Enterprise')
     fireEvent.click(await screen.findByText(wide('range')))
     await screen.findByText(wide('Last 90 days'))
+    await usageIn()
 
     // The plans' names, which the server writes, and the zone.
     expect(unmarkedTexts()).toEqual(['Free', 'Pay as you go', 'Acme Enterprise', formatUtcStamp(meteredAt)])
@@ -957,6 +960,7 @@ describe('in another language', () => {
     renderPage()
     await screen.findByText(wide('Fixed fee'))
     await screen.findByText(wide('By project'))
+    await usageIn()
 
     expect(unmarkedTexts()).toEqual(['Pay as you go', formatUtcStamp(meteredAt)])
   })
