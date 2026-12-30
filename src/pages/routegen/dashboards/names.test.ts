@@ -84,10 +84,11 @@ const everyName = () => [
     retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
     retentionSpend: { event: { kind: 'e6' }, amountProperty: 'n4', breakdownProperties: ['p6'] },
   }),
+  chart({ insightType: InsightType.FUNNEL, sameProperties: ['p7'] }),
 ]
 
 const EVENTS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6']
-const PROPERTIES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']
+const PROPERTIES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
 const NUMBERS = ['n1', 'n2', 'n3', 'n4']
 
 describe('missingNames', () => {
@@ -228,6 +229,7 @@ const NAMES = [
   'common.v1.PropertyFilter.property',
   'shared.insights.v1.Breakdown.property',
   'shared.insights.v1.EventQuery.aggregation_property',
+  'shared.insights.v1.InsightQuerySpec.same_properties',
   'shared.insights.v1.MapQuery.metric_property',
   'shared.insights.v1.RetentionSpend.amount_property',
   'shared.insights.v1.RetentionSpend.breakdown_properties',
