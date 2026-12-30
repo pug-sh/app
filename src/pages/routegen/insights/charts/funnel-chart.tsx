@@ -182,8 +182,8 @@ const SingleFunnel = ({
   const likely = (part: number, whole: number) => (oncePer ? undefined : likelyText(part, whole))
   const events = hovered === null ? undefined : oncePer?.steps[hovered]
 
-  // The middle of the hovered step. Its box begins as large a share of its own width before it, so it lies over the
-  // step and never leaves the chart, however wide its names make it.
+  // The middle of the hovered step, in percent of the chart. Moving the box back by the same percent of its own width
+  // keeps it at the step and inside the chart, however wide its names make it.
   const anchor = hovered === null ? 0 : ((hovered + 0.5) / steps.length) * 100
 
   return (
