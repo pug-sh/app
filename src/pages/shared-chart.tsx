@@ -5,7 +5,7 @@ import type { SingleChart } from '@/api/genproto/public/dashboards/v1/dashboards
 import { type Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { OptionChip } from '@/components/option-chip'
-import { fmtChipRange, fmtDate, presetName, presetRangeAt } from '@/lib/date-presets'
+import { fmtChipRange, fmtDate, inBrowserDays, presetName, presetRangeAt } from '@/lib/date-presets'
 import { granularityDisabledReason } from '@/lib/granularity'
 import { rollingLabel } from '@/lib/rolling-range'
 import { tsToDate } from '@/lib/timestamp'
@@ -55,6 +55,7 @@ export const SharedChart = ({
   drawnAt: { granularity: Granularity; timeRange?: TimeRange; timeZone: string }
   age?: AnswerAge
   loading: boolean
+  // In the project's days, as the link's own dates are.
   picked: { timeRange?: TimeRange; granularity: Granularity }
   onTimeRangeChange: (range: TimeRange | undefined) => void
   onGranularityChange: (granularity: Granularity) => void
@@ -62,6 +63,7 @@ export const SharedChart = ({
   const [rendered] = dashboard.tiles
   const spec = specOf(rendered)
   const own = linkRange(chart)
+  const chosen = picked.timeRange ?? own
 
   // The server names the link's dates as they are now, and a stored answer can be from the day before.
   const answered =
@@ -72,8 +74,8 @@ export const SharedChart = ({
   const controls = () => (
     <>
       <DateRangePicker
-        // Dates without a name are the project's days here too, so they get theirs from the line below the title.
-        value={picked.timeRange ?? (own && { ...own, label: own.label ?? datesLine(own, timeZone) })}
+        // It reads the browser's calendar. Without a name, its chip says what the line under the title would.
+        value={chosen && { ...inBrowserDays(chosen, timeZone), label: chosen.label ?? datesLine(chosen, timeZone) }}
         onChange={onTimeRangeChange}
         allowUnset
         unsetLabel={t`Default range`}
@@ -85,9 +87,7 @@ export const SharedChart = ({
           options={granularities()}
           value={picked.granularity || granularity}
           onChange={onGranularityChange}
-          isOptionDisabled={size =>
-            rowsBlockedReason(daysOf(spec), size) ?? granularityDisabledReason(size, picked.timeRange ?? own)
-          }
+          isOptionDisabled={size => rowsBlockedReason(daysOf(spec), size) ?? granularityDisabledReason(size, chosen)}
         />
       )}
     </>

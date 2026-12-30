@@ -5,12 +5,14 @@ import { inZone } from '@/test/timezone'
 import {
   defaultRange,
   fmtChipRange,
+  inBrowserDays,
   pickedRangeIn,
+  presetRangeAt,
   refreshTimeRange,
   resolveDashboardTimeRangePreset,
   TIME_RANGE_PRESETS,
 } from './date-presets'
-import { GRANULARITY_MAX_RANGE_MS } from './granularity'
+import { clampRange, GRANULARITY_MAX_RANGE_MS, MAX_SUPPORTED_RANGE_MS } from './granularity'
 
 // lastNMonths is module-private, so these go through the preset list.
 const resolvePreset = (label: string) => {
@@ -320,6 +322,17 @@ describe('a range picked in the browser, in the days of a zone', () => {
     })
   })
 
+  // New York's clocks were ahead on the first of these days and aren't on the last, so they take an hour more there.
+  it('is never longer than the longest range there is', () => {
+    inZone('UTC', () => {
+      const tenYears = { from: new Date(2016, 10, 3), to: new Date(new Date(2026, 10, 3).getTime() - 1) }
+      expect(clampRange(tenYears)).toBe(tenYears)
+      const { from, to } = pickedRangeIn(tenYears, 'America/New_York')
+      expect(to.toISOString()).toBe('2026-11-03T04:59:59.999Z')
+      expect(to.getTime() - from.getTime()).toBe(MAX_SUPPORTED_RANGE_MS)
+    })
+  })
+
   it.each([
     // Half past one in the night of the 15th in Kolkata, and afternoon on the 14th in New York.
     ['Yesterday', '2026-11-14T20:00:40Z', '2026-11-13T18:30:00.000Z', '2026-11-14T18:29:59.999Z'],
@@ -330,6 +343,65 @@ describe('a range picked in the browser, in the days of a zone', () => {
     inZone('America/New_York', () => {
       vi.useFakeTimers({ now: Date.parse(now) })
       expect(inKolkata(new Date(), new Date(), label)).toEqual([from, to])
+    })
+  })
+})
+
+// Nuuk goes from 23:00 on March 28, 2026 straight to midnight.
+describe('a range by its name in a zone, at an hour that the browser’s clocks skip', () => {
+  it.each([
+    ['Yesterday', '2026-03-28T23:30:00Z', '2026-03-27T00:00:00.000Z', '2026-03-27T23:59:59.999Z'],
+    ['Last 7 days', '2026-03-28T23:30:00Z', '2026-03-21T00:00:00.000Z', '2026-03-28T23:30:00.000Z'],
+    // The hour is there that day, and was not on the first of the seven.
+    ['Last 7 days', '2026-04-04T23:30:00Z', '2026-03-28T00:00:00.000Z', '2026-04-04T23:30:00.000Z'],
+  ])('has the zone’s days: %s at %s', (label, now, from, to) => {
+    inZone('America/Nuuk', () => {
+      const range = presetRangeAt(label, new Date(now), 'UTC')
+      expect([range?.from, range?.to].map(date => date?.toISOString())).toEqual([from, to])
+    })
+  })
+})
+
+describe('a range of a zone, in the days of the browser', () => {
+  const inLosAngeles = (from: string, to: string) => {
+    const range = inBrowserDays({ from: new Date(from), to: new Date(to), label: 'Mine' }, 'Asia/Kolkata')
+    return [range.from, range.to].map(date => date.toISOString())
+  }
+
+  // Los Angeles sets its clocks back on November 1, 2026.
+  it.each([
+    [
+      'whole days',
+      '2026-10-31T18:30:00Z',
+      '2026-11-03T18:29:59.999Z',
+      '2026-11-01T07:00:00.000Z',
+      '2026-11-04T07:59:59.999Z',
+    ],
+    // Half past one in the night of the 15th there, and noon on the 14th here.
+    [
+      'days up to now',
+      '2026-11-14T18:30:00Z',
+      '2026-11-14T20:00:00Z',
+      '2026-11-15T08:00:00.000Z',
+      '2026-11-16T07:59:59.999Z',
+    ],
+  ])('has the same days: %s', (_, from, to, first, last) => {
+    inZone('America/Los_Angeles', () => {
+      expect(inLosAngeles(from, to)).toEqual([first, last])
+    })
+  })
+
+  it('goes back to the zone’s days when it is picked', () => {
+    inZone('America/Los_Angeles', () => {
+      const range = { from: new Date('2026-10-31T18:30:00Z'), to: new Date('2026-11-03T18:29:59.999Z') }
+      expect(pickedRangeIn(inBrowserDays(range, 'Asia/Kolkata'), 'Asia/Kolkata')).toEqual(range)
+    })
+  })
+
+  it('stays as it is when it starts within a day', () => {
+    inZone('America/Los_Angeles', () => {
+      const hours = ['2026-11-13T20:00:00.000Z', '2026-11-14T20:00:00.000Z'] as const
+      expect(inLosAngeles(...hours)).toEqual(hours)
     })
   })
 })

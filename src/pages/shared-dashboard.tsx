@@ -254,7 +254,7 @@ const SharedDashboard = () => {
         drawnAt={drawnAt}
         age={data.age}
         loading={loading}
-        picked={{ timeRange: picked, granularity: askedGranularity }}
+        picked={{ timeRange, granularity: askedGranularity }}
         onTimeRangeChange={handleTimeRangeChange}
         onGranularityChange={setGranularity}
       />

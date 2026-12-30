@@ -3,6 +3,7 @@ import { msg, t } from '@lingui/core/macro'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { DatePreset, TimeRange } from '@/components/date-range-picker'
+import { clampRange } from './granularity'
 import { dateFormat, formatLocal } from './intl'
 import { i18n } from './language'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from './timezone'
@@ -156,6 +157,11 @@ const startIn = (timeZone: string, d: Date, daysOn = 0) =>
     timeZone,
   )
 const endIn = (timeZone: string, d: Date) => new Date(startIn(timeZone, d, 1).getTime() - 1)
+// The day that a moment is on in a zone, as a day of the browser's calendar.
+const dayIn = (timeZone: string, at: Date) => {
+  const { year, month, day } = zonedCivil(at, timeZone)
+  return new Date(year, month - 1, day)
+}
 
 /** A preset's dates as they stood at a moment, in a zone's days rather than the browser's. */
 export const presetRangeAt = (label: string, at: Date, timeZone: string): TimeRange | undefined => {
@@ -163,9 +169,9 @@ export const presetRangeAt = (label: string, at: Date, timeZone: string): TimeRa
   // Hours are counted back from the moment, whatever the zone's clocks did meanwhile.
   if (!preset || preset === LAST_24_HOURS_PRESET) return preset && fromPreset(preset, at)
   // Every other one runs from the start of a day up to the moment, or to the end of a day. It finds those days in the
-  // browser's calendar, so it gets the zone's time as if it were the browser's.
-  const { year, month, day, hour, minute, second, ms } = zonedCivil(at, timeZone)
-  const { from, to } = preset.resolve(new Date(year, month - 1, day, hour, minute, second, ms))
+  // browser's calendar, so it gets the zone's day as if it were the browser's, at noon: the browser's clocks can skip
+  // the hour that it is in the zone, and that would be another day.
+  const { from, to } = preset.resolve(new Date(dayIn(timeZone, at).setHours(12)))
   const start = startIn(timeZone, from)
   return { from: start, to: isSame(to, endOfDay(to)) ? endIn(timeZone, to) : endingNow(start, at), label }
 }
@@ -176,7 +182,17 @@ export const pickedRangeIn = (range: TimeRange, timeZone: string): TimeRange => 
   const preset = label ? presetRangeAt(label, presetNow(), timeZone) : undefined
   if (preset) return preset
   const isWholeDays = isSame(from, startOfDay(from)) && isSame(to, endOfDay(to))
-  return isWholeDays ? { ...range, from: startIn(timeZone, from), to: endIn(timeZone, to) } : range
+  if (!isWholeDays) return range
+  // The picker's longest range takes an hour more in a zone that has set its clocks back meanwhile.
+  const days = { ...range, from: startIn(timeZone, from), to: endIn(timeZone, to) }
+  return clampRange(days) ?? days
+}
+
+/** The way back, for a picker to show: a range that starts with a day of a zone, in the same days of the browser. */
+export const inBrowserDays = (range: TimeRange, timeZone: string): TimeRange => {
+  const first = dayIn(timeZone, range.from)
+  if (!isSame(range.from, startIn(timeZone, first))) return range
+  return { ...range, from: first, to: endOfDay(dayIn(timeZone, range.to)) }
 }
 
 // Named, not TIME_RANGE_PRESETS[0], so reordering the list can't move Insights' landing window. Labelled, so that window

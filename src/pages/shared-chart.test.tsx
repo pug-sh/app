@@ -287,6 +287,41 @@ describe('where others can change the dates', () => {
     })
   })
 
+  // The project's first of November begins on the last of October there.
+  it.each([
+    [
+      'days that stay',
+      { rollingRange: undefined, timeRange: dates(istDay(1), new Date(istDay(4).getTime() - 1)) },
+      ['Nov 1', 'Nov 3'],
+      istDay(1),
+    ],
+    ['days up to now', LAST_30_DAYS, ['Oct 15', 'Nov 14'], istDay(15, 9)],
+  ])('keeps the first of %s when somebody elsewhere picks another last one', async (_, settings, days, from) => {
+    await inZoneAsync('America/Los_Angeles', async () => {
+      await opened(settings)
+      fireEvent.click(screen.getByText('time'))
+      const [first, last] = days.map(name => screen.getByRole('button', { name }))
+      expect(first).toBeTruthy()
+      fireEvent.click(last)
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /November 5th/ })))
+      await waitFor(() =>
+        expect(query.mock.lastCall?.[0].timeRange).toMatchObject(dates(from, new Date(istDay(6).getTime() - 1))),
+      )
+    })
+  })
+
+  // Half past one in the night of the 15th in Kolkata, and noon on the 14th in Los Angeles.
+  it('has the same days on the picker as in the line under the title', async () => {
+    vi.setSystemTime('2026-11-14T20:00:00Z')
+    await inZoneAsync('America/Los_Angeles', async () => {
+      await opened()
+      await choose('time', 'Last 7 days')
+      expect(await screen.findByText('Last 7 days · Nov 8 – Nov 15')).toBeTruthy()
+      fireEvent.click(screen.getByText('time'))
+      for (const name of ['Nov 8', 'Nov 15']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    })
+  })
+
   it('offers only bars that fit the link’s own dates', async () => {
     await opened()
     fireEvent.click(screen.getByText('granularity'))
