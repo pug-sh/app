@@ -74,6 +74,23 @@ it('writes nothing smaller than 12px', async () => {
   expect(new Set(names.map(name => name.getAttribute('font-size')))).toEqual(new Set(['12.00']))
 })
 
+// A letter is 6.6px wide here, and a cell keeps 4px clear on each side.
+it.each([
+  ['/category/grooming', 90, ['/category/', 'grooming', '5']],
+  ['new-arrivals', 90, ['new-', 'arrivals', '5']],
+  ['user_signed_up', 90, ['user_', 'signed_up', '5']],
+  ['collections', 60, ['collec…', '5']],
+  ['/category/treats-for-puppies', 90, ['/category/', 'treats-for-…', '5']],
+  ['collections', 40, []],
+  ['/cart', 40, []],
+])('breaks or cuts a name to fit its cell: %s in %ipx', async (name, width, lines) => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width)
+  const { container } = render(<Treemap values={[{ name, value: 5, color: '#2563eb' }]} addsUp className="h-70" />)
+  await screen.findByRole('img', { name: `${name}: 5 (100.0%)` })
+  const texts = [...container.querySelectorAll('text[font-size]')].map(text => text.textContent)
+  expect(texts.filter(Boolean)).toEqual(lines)
+})
+
 it('has its page scaled to the paper, since its cells are placed in pixels', () => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(900)
   render(

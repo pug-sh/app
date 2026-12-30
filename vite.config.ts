@@ -43,6 +43,24 @@ const faviconFromLogo = (): Plugin => {
   }
 }
 
+// For a name that doesn't fit its cell of a treemap, where upstream leaves the cell blank: the longest start of it that
+// does, of four letters or more. On one line, since a patch moves none.
+const CUT_NAME = `export function fitLabel(polygon, options) {
+  const whole = fitWhole(polygon, options);
+  if (whole) return whole;
+  const letters = [...options.name];
+  let longest = null;
+  for (let low = 4, high = letters.length - 1; low <= high; ) {
+    const middle = Math.ceil((low + high) / 2);
+    const name = letters.slice(0, middle).join("").trimEnd() + "…";
+    const cut = fitWhole(polygon, { ...options, name });
+    if (cut) longest = cut;
+    if (cut) low = middle + 1;
+    else high = middle - 1;
+  }
+  return longest;
+}`.replaceAll('\n', ' ')
+
 // bklit pads the y-domain a tenth past the peak, then rounds it at d3's default ten ticks while labelling five, so plots
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
 const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
@@ -71,6 +89,14 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ],
     ['`${node.name}, ${format(node.value)}, ${share}% of ${parent.name}`', 'speak?.(node) ?? node.name'],
     ['aria-label={`Treemap of ${root.name}`}', ''],
+  ],
+  // A name breaks after /, - and _ as well as at a space.
+  'treemap/treemap-label-fit.ts': [
+    ['name.split(" ")', 'name.split(/(?<=[^ /_-][ /_-]+)/)'],
+    ['words.slice(0, i).join(" ")', 'words.slice(0, i).join("").trim()'],
+    ['words.slice(i).join(" ")', 'words.slice(i).join("").trim()'],
+    ['export function fitLabel(', 'function fitWhole('],
+    ['/** Whether every corner', `${CUT_NAME} /** Whether every corner`],
   ],
   // The app has two weights.
   'treemap/treemap-engine.ts': [
