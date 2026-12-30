@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
 import { publicTransportAtom } from '@/network/transport'
 import { rightAnswer, runStartupScript, wrongAnswer } from '@/test/startup-script'
+import { typeText } from '@/test/type-text'
 import { lazyWithRetry } from './lazy'
 
 const reportError = vi.hoisted(() => vi.fn())
@@ -29,10 +30,11 @@ const pass = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 const keep = (event: Event) => event.stopPropagation()
-const addField = () => document.body.appendChild(document.createElement('input'))
+const addField = (over: { type?: string; value?: string } = {}) =>
+  document.body.appendChild(Object.assign(document.createElement('input'), over))
 const typeInField = () => {
   const field = addField()
-  field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  typeText(field, 'zebra')
   return field
 }
 // How often the tab has reloaded for missing files. After five it waits up to nine seconds for them.
@@ -227,10 +229,14 @@ describe('lazyWithRetry', () => {
       expect(screen.getByText(MESSAGE)).toBeTruthy()
     })
 
-    it('is kept although something was typed elsewhere since', async () => {
+    it.each([
+      ['although something was typed elsewhere since', () => (typeInField(), typeInField().remove())],
+      ['where it was all deleted from a field that had some', () => typeText(addField({ value: 'zebra' }), '')],
+      // As a paste into the name of a tile, which the page puts in by itself.
+      ['where nothing announced it', () => fireEvent.input(addField(), { target: { value: 'zebra' } })],
+    ])('is kept %s', async (_, happen) => {
       vi.useFakeTimers()
-      typeInField()
-      typeInField().remove()
+      happen()
       open()
       await pass(60_000)
       expect(reload).not.toHaveBeenCalled()
@@ -238,7 +244,9 @@ describe('lazyWithRetry', () => {
 
     it.each([
       ['once its field is gone', () => typeInField().remove()],
+      ['once it is cleared again', () => typeText(typeInField(), '')],
       ['in a field that is still empty', () => addField()],
+      ['where only a switch was flipped', () => addField({ type: 'checkbox' }).click()],
     ])('stops nothing %s', async (_, happen) => {
       vi.useFakeTimers()
       happen()
@@ -253,7 +261,7 @@ describe('lazyWithRetry', () => {
       const Next = lazyWithRetry(gone)
       const page = (left: boolean) => <Suspense fallback={<p>loading</p>}>{left ? <Next /> : <input />}</Suspense>
       const { rerender } = render(page(false))
-      fireEvent.input(screen.getByRole('textbox'), { target: { value: 'zebra' } })
+      typeText(screen.getByRole('textbox'), 'zebra')
       rerender(page(true))
       expect(document.querySelector('input')?.value).toBe('zebra')
       await pass(0)

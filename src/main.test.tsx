@@ -2,9 +2,14 @@ import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { speak } from './test/speak'
 
-const { initAnalytics, loadLanguage } = vi.hoisted(() => ({ initAnalytics: vi.fn(), loadLanguage: vi.fn() }))
+const { initAnalytics, keepTabFresh, loadLanguage } = vi.hoisted(() => ({
+  initAnalytics: vi.fn(),
+  keepTabFresh: vi.fn(),
+  loadLanguage: vi.fn(),
+}))
 vi.mock('./analytics/pug', () => ({ initAnalytics }))
 vi.mock('./analytics/chatwoot', () => ({ initChat: () => {} }))
+vi.mock('./lib/fresh-tab', () => ({ keepTabFresh }))
 vi.mock('./lib/translated-text', () => ({ tolerateTranslatedText: () => {} }))
 vi.mock('./lib/languages', () => ({ loadLanguage }))
 vi.mock('./App.tsx', () => ({ default: () => <p>the app</p> }))
@@ -18,6 +23,7 @@ describe('main', () => {
   beforeEach(() => {
     vi.resetModules()
     initAnalytics.mockReset()
+    keepTabFresh.mockReset()
     loadLanguage.mockReset().mockResolvedValue(undefined)
     document.body.innerHTML = '<div id="root"></div>'
     vi.spyOn(window, 'addEventListener')
@@ -42,10 +48,12 @@ describe('main', () => {
     await load()
     expect(screen.queryByText('the app')).toBeNull()
     expect(initAnalytics).not.toHaveBeenCalled()
+    expect(keepTabFresh).not.toHaveBeenCalled()
 
     await act(async () => arrive())
     expect(screen.getByText('the app')).toBeTruthy()
     expect(initAnalytics).toHaveBeenCalledOnce()
+    expect(keepTabFresh).toHaveBeenCalledOnce()
   })
 
   // index.css scales the page by it, and the first print can come from the browser's own menu.

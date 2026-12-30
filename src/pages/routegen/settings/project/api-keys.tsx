@@ -92,7 +92,7 @@ const NewPrivateKey = ({ value, onDismiss }: { value: string; onDismiss: () => v
   const { copied, copy } = useCopyToClipboard()
 
   return (
-    <div className="mb-4 rounded-md border border-border bg-muted/40 p-3">
+    <div data-lost-on-reload className="mb-4 rounded-md border border-border bg-muted/40 p-3">
       <div className="mb-2 flex items-center gap-2">
         <KeyRound className="size-3.5 shrink-0 text-muted-foreground" />
         <p className="text-xs font-medium">

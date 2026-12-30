@@ -32,6 +32,7 @@ import {
   TopKQuery_Dimension,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { RETURN_ON_SPEND, ROLLING_DAYS } from '@/test/retention-answers'
 import { refusedBecause } from '@/test/rpc-errors'
 import { sentence } from '@/test/sentence'
@@ -328,6 +329,19 @@ it('keeps the saved granularity for a range that fits it, and goes back to it wi
   await choose('time', 'Last 30 days')
   await choose('time', 'Default range')
   expect(drawnAt()).toBe(Granularity.HOUR)
+})
+
+// The address has the link and nothing else.
+it('keeps the tab from reloading by itself while it is on dates or a granularity of its reader', async () => {
+  serveSaved(TimeRangePreset.LAST_7_DAYS, 7, Granularity.DAY)
+  await act(async () => mount())
+  expect(holdsReloadBack()).toBe(false)
+  await choose('time', 'Last 30 days')
+  expect(holdsReloadBack()).toBe(true)
+  await choose('time', 'Default range')
+  expect(holdsReloadBack()).toBe(false)
+  await choose('granularity', 'Hour')
+  expect(holdsReloadBack()).toBe(true)
 })
 
 const granularityChip = () => screen.getByText('granularity').closest('button')?.textContent

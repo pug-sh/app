@@ -95,6 +95,21 @@ describe('overview mode switch', () => {
     expect(screen.getByTestId('product-body').textContent).toBe(String(expected))
   })
 
+  it('takes a range picked by its name up to today once the page is loaded again, and the address with it', () => {
+    const { unmount } = render(<Overview />)
+    fireEvent.click(screen.getByText('time'))
+    fireEvent.click(screen.getByText('Last 7 days'))
+    unmount()
+
+    vi.setSystemTime(new Date(2026, 6, 17, 12, 34))
+    render(<Overview />)
+    expect(screen.getByText('Last 7 days')).toBeTruthy()
+    switchTo('Product analytics')
+    const from = String(new Date(2026, 6, 10).getTime())
+    expect(screen.getByTestId('product-body').textContent).toBe(from)
+    expect(new URLSearchParams(window.location.search).get('tf')).toBe(from)
+  })
+
   // The 24h default rides through both toggles, so traffic still reads "Last 24 hours" after them,
   // never "Default range" over live data.
   it('keeps the 24h default when switching to product and back', () => {

@@ -8,6 +8,7 @@ import { initAnalytics } from './analytics/pug'
 import { initSentry } from './analytics/sentry'
 import { demoHandoffUrl } from './auth/demo'
 import { TooltipProvider } from './components/ui/tooltip'
+import { keepTabFresh } from './lib/fresh-tab'
 import { i18n } from './lib/language'
 import { loadLanguage } from './lib/languages'
 import { noteNeededWidths } from './lib/print-width'
@@ -106,6 +107,8 @@ const start = () => {
     return
   }
   tolerateTranslatedText()
+  // Not in App, so that it also gets a newer version to a tab whose app has crashed.
+  keepTabFresh()
   window.addEventListener('beforeprint', noteNeededWidths)
   createRoot(document.getElementById('root')!, rootOptions).render(
     <StrictMode>

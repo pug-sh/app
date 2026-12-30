@@ -94,7 +94,7 @@ export const SharedChart = ({
   )
 
   return (
-    <Shell>
+    <Shell isChanged={!!(picked.timeRange || picked.granularity)}>
       <SharedHeader
         title={dashboard.displayName}
         about={answered && <p className="mt-2 text-sm text-muted-foreground">{datesLine(answered, timeZone)}</p>}

@@ -13,6 +13,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { showEverything } from '@/test/on-screen'
 import { speak } from '@/test/speak'
 import { wearTheme } from '@/test/wear-theme'
@@ -307,6 +308,16 @@ describe('overview crawler section', () => {
     )
     renderSection()
     expect(await screen.findByText('12,3 тыс. ошибок сервера')).toBeTruthy()
+  })
+
+  it('keeps the tab from reloading by itself while it is filtered, which the address leaves out', async () => {
+    renderSection()
+    await crawlerTable()
+    expect(holdsReloadBack()).toBe(false)
+    fireEvent.click(crawlerButton('GPTBot'))
+    expect(holdsReloadBack()).toBe(true)
+    fireEvent.click(crawlerButton('GPTBot', true))
+    expect(holdsReloadBack()).toBe(false)
   })
 
   it('leaves errors unknown when no status codes are reported', async () => {

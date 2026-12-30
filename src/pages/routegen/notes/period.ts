@@ -20,7 +20,7 @@ export const noteWindow = (picked: TimeRange | undefined, now = new Date()) => {
 
 // The address has what the period reads, as "Copy link" on a note writes it there too. So one without an end is told
 // from its start, whichever day it is opened on.
-export const readPeriod = (search = window.location.search): TimeRange | undefined => {
+export const readPeriod = (search?: string): TimeRange | undefined => {
   const { timeRange } = readTimeGranularityQueryParams(search)
   if (!timeRange) return last3MonthsRange()
   const { from, to } = timeRange
@@ -40,5 +40,7 @@ export const periodKey = (search: string) => {
 // The one the page opens on stays out of the address, or a shared link would hold on to today's three months.
 export const writePeriod = (picked: TimeRange | undefined) => {
   const opensOnIt = picked?.label === last3MonthsRange().label
-  writeTimeGranularityQueryParams({ timeRange: opensOnIt ? undefined : noteWindow(picked) })
+  writeTimeGranularityQueryParams({
+    timeRange: opensOnIt ? undefined : { ...noteWindow(picked), label: picked?.label },
+  })
 }

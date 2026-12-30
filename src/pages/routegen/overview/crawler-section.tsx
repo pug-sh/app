@@ -352,7 +352,7 @@ export const CrawlerSection = ({
   ]
 
   return (
-    <section className="flex flex-col gap-4">
+    <section data-lost-on-reload={filters.length > 0 || undefined} className="flex flex-col gap-4">
       <OverviewSectionHeader
         title={t`AI and search crawlers`}
         description={description.filter(Boolean).join(sentenceGap())}
