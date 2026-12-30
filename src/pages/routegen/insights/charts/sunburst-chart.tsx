@@ -12,7 +12,16 @@ import { cn } from '@/lib/utils'
 import { isSplit, type NestedPart, nestedParts, openedTrail, sharesBlockedReason } from '../nested-totals'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { labelWidth, rootScale } from './helpers'
-import { cardLeft, holeRadius, layoutSunburst, partShade, type Slice, sliceLabel, slicePath } from './sunburst-layout'
+import {
+  cardLeft,
+  figureSizeIn,
+  holeRadius,
+  layoutSunburst,
+  partShade,
+  type Slice,
+  sliceLabel,
+  slicePath,
+} from './sunburst-layout'
 
 const LARGEST = 408
 const SMALLEST = 140
@@ -94,10 +103,12 @@ export const SunburstChart = ({
   const size = ringsSize(box, isWide, compact)
   const trail = whole ? openedTrail(whole, opened) : []
   const shown = trail.at(-1)
-  const slices = useMemo(
-    () => (shown ? drawSlices(shown, size / 2 - MARGIN, theme) : []),
-    [shown, size, theme, measuredIn],
-  )
+  const radius = size / 2 - MARGIN
+  const slices = useMemo(() => (shown ? drawSlices(shown, radius, theme) : []), [shown, radius, theme, measuredIn])
+  const hole = shown ? holeRadius(shown, radius) : 0
+  const figure = shown ? formatValue(shown.total, valueFormat, 'short') : ''
+  // Without rings, or without the room in their hole, the total stands beside the path.
+  const figureSize = slices.length > 0 ? figureSizeIn(hole, figure) : undefined
 
   const show = (parts: NestedPart[]) => {
     setOpened(parts.map(({ value }) => value))
@@ -141,6 +152,7 @@ export const SunburstChart = ({
                 <Crumb part={part} onOpen={i < trail.length - 1 ? () => show(trail.slice(1, i + 1)) : undefined} />
               </Fragment>
             ))}
+            {figureSize ? null : <span className="ml-auto shrink-0 pl-3 tabular-nums">{figure}</span>}
           </nav>
           <div
             className={cn(
@@ -155,7 +167,9 @@ export const SunburstChart = ({
               slices={slices}
               hovered={hovered}
               size={size}
-              valueFormat={valueFormat}
+              hole={hole}
+              figure={figure}
+              figureSize={figureSize}
               onMouseMove={track}
               onMouseLeave={() => setOver(undefined)}
               onClick={event => {
@@ -233,27 +247,23 @@ const Crumb = ({ part, onOpen }: { part: NestedPart; onOpen?: () => void }) => {
   )
 }
 
-// The start of a name that a line of the hole has room for.
-const cutTo = (name: string, room: number) => {
-  if (labelWidth(name) <= room) return name
-  let cut = name
-  while (cut && labelWidth(`${cut}…`) > room) cut = cut.slice(0, -1)
-  return cut && `${cut}…`
-}
-
 const Rings = ({
   shown,
   slices,
   hovered,
   size,
-  valueFormat,
+  hole,
+  figure,
+  figureSize = 0,
   ...handlers
 }: {
   shown: NestedPart
   slices: readonly DrawnSlice[]
   hovered: DrawnSlice | undefined
   size: number
-  valueFormat: ValueFormat | undefined
+  hole: number
+  figure: string
+  figureSize: number | undefined
   onMouseMove: (event: MouseEvent) => void
   onMouseLeave: () => void
   onClick: (event: MouseEvent) => void
@@ -267,12 +277,10 @@ const Rings = ({
   const lit = hovered
     ? slices.filter(({ part, opens }) => part === hovered.part || part === hovered.opens || opens === hovered.part)
     : []
-  const hole = holeRadius(shown, size / 2 - MARGIN)
-  const figure = formatValue(shown.total, valueFormat, 'short')
-  const figureSize = Math.max(12, Math.min(22, hole / 2, (hole * 1.5 * 12) / labelWidth(figure)))
   const captionTop = Math.max(15, figureSize * 0.86)
   const room = 2 * Math.sqrt(Math.max(0, hole ** 2 - (captionTop + 6) ** 2))
-  const caption = cutTo(shown.at.length === 0 ? t`total` : shown.name, room)
+  const name = shown.at.length === 0 ? t`total` : shown.name
+  const hasCaption = figureSize > 0 && labelWidth(name) <= room
 
   return (
     // Its names are a customer's.
@@ -294,17 +302,21 @@ const Rings = ({
             <Slices slices={lit} />
           </g>
         ) : null}
-        <text
-          textAnchor="middle"
-          y={caption ? 1 : figureSize * 0.35}
-          fontSize={figureSize}
-          className="fill-foreground font-(family-name:--title-font) font-[max(500,var(--title-weight))] tabular-nums"
-        >
-          {figure}
-        </text>
-        <text textAnchor="middle" y={1 + captionTop} className="fill-muted-foreground text-xs">
-          {caption}
-        </text>
+        {figureSize > 0 ? (
+          <text
+            textAnchor="middle"
+            y={hasCaption ? 1 : figureSize * 0.35}
+            fontSize={figureSize}
+            className="fill-foreground font-(family-name:--title-font) font-[max(500,var(--title-weight))] tabular-nums"
+          >
+            {figure}
+          </text>
+        ) : null}
+        {hasCaption ? (
+          <text textAnchor="middle" y={1 + captionTop} className="fill-muted-foreground text-xs">
+            {name}
+          </text>
+        ) : null}
       </svg>
     </div>
   )

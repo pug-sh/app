@@ -74,6 +74,16 @@ it('has its parts in a table, each with its share of what is in the middle', () 
   expect(new Set(fills).size).toBe(4)
 })
 
+it.each([
+  [7, ['1K', 'total'], ['All']],
+  [26, ['1K'], ['All']],
+  [70, [], ['All', '1K']],
+])('has in its middle only what fits there whole, in letters %ipx wide', (px, hole, line) => {
+  letter.px = px
+  draw()
+  expect([inTheHole(), trail()]).toEqual([hole, line])
+})
+
 it('opens a part from the table by keyboard, and goes back by its path', () => {
   draw()
   // Neither the rest nor a channel without a campaign has more to show.
@@ -140,6 +150,7 @@ it('says why a level with a number below 0 has no rings, and still has its table
   const reason = 'Sunburst charts require non-negative values'
   expect(screen.getByText(reason)).toBeTruthy()
   expect(screen.queryByRole('img')).toBeNull()
+  expect(trail()).toEqual(['All', '100'])
   expect(table().slice(1)).toEqual([
     ['Email', '130', '–'],
     ['Direct', '-30', '–'],

@@ -8,7 +8,7 @@ import { compileOnce } from '@/theme/compile'
 import { parseThemeObject } from '@/theme/format'
 import { type NestedPart, nestedParts } from '../nested-totals'
 import { labelWidth } from './helpers'
-import { cardLeft, holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
+import { cardLeft, figureSizeIn, holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
 
 const FULL = 2 * Math.PI
 const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
@@ -102,6 +102,30 @@ describe('the label of a slice', () => {
       }
     }
     expect(labels).toBeGreaterThan(5)
+  })
+})
+
+describe('the total in the hole', () => {
+  it.each([
+    ['1', 66, 22],
+    ['1', 30, 15],
+    ['90.1K', 22, 12],
+    ['$90.1K', 22, undefined],
+    ['90,1 тыс.', 22, undefined],
+    ['90,1 тыс.', 36, 12],
+  ])('writes %s in a hole of %ipx at %s', (figure, hole, size) => {
+    const drawn = figureSizeIn(hole, figure)
+    expect(drawn && Math.floor(drawn)).toBe(size)
+  })
+
+  it('never reaches the rings', () => {
+    for (const figure of ['7', '90.1K', '$90.1K', '90,1 тыс. $']) {
+      for (let hole = 15; hole <= 95; hole++) {
+        const size = figureSizeIn(hole, figure)
+        const corner = size && Math.hypot((labelWidth(figure) * size) / 12 / 2, size * 0.7)
+        expect(corner ?? 0, `${figure} in ${hole}`).toBeLessThan(hole)
+      }
+    }
   })
 })
 

@@ -106,6 +106,16 @@ export const sliceLabel = (slice: Slice, share: string) => {
   return nameOnly && { x, y, line, lines: nameOnly, hasShare: false }
 }
 
+/** How large a total is written in the hole, or undefined where even the smallest type would reach the rings. */
+export const figureSizeIn = (hole: number, figure: string) => {
+  const scale = rootScale()
+  const smallest = 12 * scale
+  const width = labelWidth(figure)
+  // Its upper corners come closest to them.
+  if (Math.hypot(width / 2 + 2, smallest * 0.7) > hole) return undefined
+  return Math.max(smallest, Math.min(22 * scale, hole / 2, (hole * 1.5 * smallest) / width))
+}
+
 // Tailwind's w-48, which has room for an amount with its currency.
 const CARD = 192
 const BESIDE = 16
