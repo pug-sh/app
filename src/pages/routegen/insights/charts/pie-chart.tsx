@@ -9,9 +9,8 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
-import { needsTotal } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
-import { buildRangeSeriesValues, type RangeSeriesValue } from './range-series-values'
+import { buildRangeSeriesValues, type RangeSeriesValue, valuesAddUp } from './range-series-values'
 import type { ChartPoint } from './types'
 
 const WHITE = fromHex('#ffffff')
@@ -69,9 +68,7 @@ export const PieChart = ({
   const hasNegativeValue = collapsed.some(slice => slice.value < 0)
   const slices = collapsed.filter(slice => slice.value > 0)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)
-  // Medians of several splits come to nothing together, so a slice says its median and no share. A split with a median
-  // of 0 is one of them, though it has no slice.
-  const addsUp = collapsed.length < 2 || !aggregations.some(needsTotal)
+  const addsUp = valuesAddUp(collapsed, aggregations)
   const active = slices.find(slice => slice.name === activeName) ?? null
 
   useEffect(() => {

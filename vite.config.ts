@@ -54,12 +54,35 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
   ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
-  // Treemap's accessible table takes a formatter. Use it for the drawn cells and their keyboard labels as well.
+  // Treemap's accessible table takes a formatter. Use it for the drawn cells as well, and name a cell by formatRow,
+  // since upstream says "33% of Series" in every language, and of values that don't add up.
   'treemap/treemap-chart.tsx': [
     [
       'const format = useFormat(formatOptions, prefix, suffix);',
       'const defaultFormat = useFormat(formatOptions, prefix, suffix); const format = (typeof accessibility === "object" && accessibility.formatValue) || defaultFormat;',
     ],
+    [
+      'function markCells(svg: SVGSVGElement | null, scene: Scene) {',
+      'function markCells(svg: SVGSVGElement | null, scene: Scene, speak?: (cell: unknown) => string) {',
+    ],
+    [
+      'markCells(svgRef.current, scene);',
+      'markCells(svgRef.current, scene, typeof accessibility === "object" ? accessibility.formatRow : undefined);',
+    ],
+    ['`${node.name}, ${format(node.value)}, ${share}% of ${parent.name}`', 'speak?.(node) ?? node.name'],
+    ['aria-label={`Treemap of ${root.name}`}', ''],
+  ],
+  // The app has two weights.
+  'treemap/treemap-engine.ts': [
+    ['export const NAME_WEIGHT = 560;', 'export const NAME_WEIGHT = 500;'],
+    ['export const VALUE_WEIGHT = 450;', 'export const VALUE_WEIGHT = 400;'],
+  ],
+  // The table under it for screen readers, of one level: "Part of" and "Share of parent" have no words of ours.
+  'hierarchy-description.ts': [
+    ['{ key: "parent", label: "Part of" },', ''],
+    ['{ key: "share", label: "Share of parent" },', ''],
+    ['node.parent,', ''],
+    ['percent(node.value, node.parentValue),', ''],
   ],
 }
 const patchVendoredCharts = (): Plugin => ({

@@ -3794,6 +3794,10 @@ msgstr "No se pudieron cargar los recuentos de errores ni las comprobaciones de 
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "No se pudo cargar. El servidor tardó demasiado en responder."
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "No se pudo cargar el gráfico"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "No se pudieron cargar los emojis. Cierra esto e inténtalo de nuevo. Si sigue fallando, guarda tu trabajo y recarga la página."
@@ -8887,6 +8891,7 @@ msgid "Refresh events"
 msgstr "Actualizar eventos"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "Actualizar página"
 

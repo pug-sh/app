@@ -3794,6 +3794,10 @@ msgstr "无法加载错误数或 IP 验证结果。"
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "无法加载。主机响应时间过长。"
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "无法加载图表"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "无法加载表情符号。请关闭后重试。如果仍然失败，请先保存内容，再重新加载页面。"
@@ -8887,6 +8891,7 @@ msgid "Refresh events"
 msgstr "刷新事件"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "刷新页面"
 

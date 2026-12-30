@@ -3794,6 +3794,10 @@ msgstr "Не удалось загрузить число ошибок или п
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "Не удалось загрузить. Хост слишком долго не отвечал."
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "Не удалось загрузить график"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "Не удалось загрузить эмодзи. Закройте это окно и попробуйте ещё раз. Если не поможет, сохраните работу и обновите страницу."
@@ -8887,6 +8891,7 @@ msgid "Refresh events"
 msgstr "Обновить события"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "Обновить страницу"
 
@@ -9750,7 +9755,7 @@ msgstr "Доля в приложении"
 
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Share of chart"
-msgstr "Доля на диаграмме"
+msgstr "Доля на графике"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11658,11 +11663,11 @@ msgstr "Древовидная карта"
 
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Treemap chart"
-msgstr "Древовидная диаграмма"
+msgstr "Древовидная карта"
 
 #: src/pages/routegen/insights/content.tsx
 msgid "Treemaps require non-negative values"
-msgstr "На древовидной карте можно отобразить только неотрицательные значения"
+msgstr "Для древовидной карты нужны неотрицательные значения"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"

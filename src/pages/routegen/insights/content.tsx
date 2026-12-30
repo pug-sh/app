@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { lazy, memo, Suspense, useEffect, useMemo } from 'react'
+import { memo, Suspense, useEffect, useMemo } from 'react'
 import {
   AggregationType,
   type Granularity,
@@ -45,7 +45,8 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
-import { buildRangeSeriesValues } from './charts/range-series-values'
+import { TreemapChart } from './charts/lazy-treemap'
+import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
@@ -57,7 +58,7 @@ import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
-const TreemapChart = lazy(() => import('./charts/treemap-chart'))
+const TREEMAP_HEIGHT = 'h-70 sm:h-88'
 
 export type CompareCaption = 'line' | 'empty'
 
@@ -402,10 +403,10 @@ export const InsightsContent = memo(function InsightsContent({
       </p>
     ) : null
 
-  const renderPending = () => {
+  // As tall as one event's line under its legend and figures, unless those are there already.
+  const renderPending = (height = 'h-88.75') => {
     let size = 'h-full'
-    // As tall as one event's line under its legend and figures.
-    if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
+    if (!compact) size = isMap ? PAGE_MAP_FRAME : height
     return (
       <Skeleton className={cn('bg-muted-foreground/8', size)}>
         <span className="sr-only">
@@ -471,9 +472,17 @@ export const InsightsContent = memo(function InsightsContent({
         return allZero ? renderNoEvents() : renderReason(t`No positive values to draw in this period`)
       }
       return (
-        <Suspense fallback={renderPending()}>
-          <TreemapChart values={positiveRangeValues} valueFormat={valueFormat} />
-        </Suspense>
+        // The legend below would touch the cells.
+        <div className="pb-4">
+          <Suspense fallback={renderPending(TREEMAP_HEIGHT)}>
+            <TreemapChart
+              values={positiveRangeValues}
+              addsUp={valuesAddUp(collapsedValues, seriesAggregations)}
+              valueFormat={valueFormat}
+              className={TREEMAP_HEIGHT}
+            />
+          </Suspense>
+        </div>
       )
     }
     if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
