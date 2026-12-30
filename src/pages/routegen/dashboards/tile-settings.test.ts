@@ -237,7 +237,7 @@ describe('a tile of nested totals', () => {
   const split = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
     events: [{ event: { kind: 'purchase' } }],
-    breakdowns: [{ property: 'channel' }, { property: 'campaign' }],
+    breakdowns: [{ property: 'country' }, { property: 'city' }],
   })
   const flagged = { ...split, nestBreakdowns: true }
 

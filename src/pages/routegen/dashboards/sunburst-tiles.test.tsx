@@ -24,7 +24,7 @@ import {
   SessionMetric,
   SessionQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { CHANNELS } from '@/test/nested-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
 
@@ -56,7 +56,7 @@ const RANGE = { from: new Date(Date.UTC(2026, 0, 5)), to: new Date(Date.UTC(2026
 const LINES = create(InsightQuerySpecSchema, {
   insightType: InsightType.TRENDS,
   events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }],
-  breakdowns: [{ property: 'channel' }, { property: 'campaign' }],
+  breakdowns: [{ property: 'country' }, { property: 'city' }],
   breakdownLimit: 25,
 })
 const NESTED = { ...LINES, nestBreakdowns: true }
@@ -66,12 +66,12 @@ const answerOf = (spec: InsightQuerySpec | undefined) =>
     result: {
       case: 'trends',
       value: spec?.nestBreakdowns
-        ? { nestedTotals: CHANNELS }
+        ? { nestedTotals: COUNTRIES }
         : {
             series: [
               {
                 eventKind: 'purchase',
-                breakdown: { channel: 'Print' },
+                breakdown: { country: 'Spain' },
                 points: [{ time: timestampFromDate(RANGE.from), value: 4 }],
               },
             ],
@@ -112,9 +112,9 @@ it('has its rings and their table, which open in place, in its own number format
     compare: ComparePeriod.PRIOR,
     visualization: { yAxisFormat: VisualizationOptions_YAxisFormat.CURRENCY_USD },
   })
-  fireEvent.click(await screen.findByRole('button', { name: 'Show the parts of Email' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Show the parts of Italy' }))
   expect(sunburst()).toBeTruthy()
-  expect(screen.getByRole('row', { name: /^spring/ }).textContent).toBe('spring$300.0060.0%')
+  expect(screen.getByRole('row', { name: /^Naples/ }).textContent).toBe('Naples$300.0060.0%')
   // It compares nothing, whatever is stored.
   expect(query.mock.calls.map(([{ spec }]) => spec.nestBreakdowns)).toEqual([true])
 })
@@ -122,27 +122,27 @@ it('has its rings and their table, which open in place, in its own number format
 it('draws a count of sessions from one answer', async () => {
   const session = create(SessionQuerySchema, { metric: SessionMetric.SESSIONS })
   show({ ...NESTED, events: [], session })
-  expect((await screen.findByRole('row', { name: /^Email/ })).textContent).toBe('Email50050.0%')
+  expect((await screen.findByRole('row', { name: /^Italy/ })).textContent).toBe('Italy50050.0%')
   expect(sunburst()).toBeTruthy()
   expect(query.mock.calls.map(([{ spec }]) => spec)).toMatchObject([{ session, nestBreakdowns: true }])
 })
 
 it('is a line where its query is not for nested totals', async () => {
   show(LINES)
-  expect((await screen.findAllByText(/Print/)).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText(/Spain/)).length).toBeGreaterThan(0)
   expect(sunburst()).toBeNull()
 })
 
 it('keeps its lines until the first nested totals are there', async () => {
   const { rerender } = show(LINES, { viewMode: View.LINE })
-  await screen.findAllByText(/Print/)
+  await screen.findAllByText(/Spain/)
   let answer = () => {}
   query.mockImplementation(
     ({ spec }: QueryRequest) => new Promise(resolve => void (answer = () => resolve(answerOf(spec)))),
   )
   await act(async () => rerender(tile(NESTED)))
   expect(screen.queryByText("This server doesn't support this kind of chart yet")).toBeNull()
-  expect(screen.getAllByText(/Print/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/Spain/).length).toBeGreaterThan(0)
   await act(async () => answer())
   expect(sunburst()).toBeTruthy()
 })
@@ -168,5 +168,5 @@ it('is drawn on a public link as on the board', () => {
     </Provider>,
   )
   expect(sunburst()).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
 })

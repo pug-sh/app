@@ -8,7 +8,7 @@ import {
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
-import { CHANNELS, nested, REFUNDS } from '@/test/nested-answers'
+import { COUNTRIES, nested, REFUNDS } from '@/test/nested-answers'
 import {
   isSplit,
   lacksNesting,
@@ -22,27 +22,27 @@ import {
 
 const { TOTAL, SUM, UNIQUE_USERS, AVG } = AggregationType
 const { SESSIONS, AVG_DURATION, BOUNCE_RATE, AVG_EVENTS_PER_SESSION } = SessionMetric
-const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
+const treeOf = (rows: typeof COUNTRIES) => nestedParts(rows, ['country', 'city', 'device']) as NestedPart
 const outline = ({ name, total, parts }: NestedPart): unknown[] =>
   parts.length > 0 ? [name, total, parts.map(outline)] : [name, total]
 
 describe('the rows of nested totals', () => {
-  const whole = treeOf(CHANNELS)
+  const whole = treeOf(COUNTRIES)
 
   it("are everything and its parts, in the server's order", () => {
     expect([whole.total, ...whole.parts.map(outline)]).toEqual([
       1000,
       [
-        'Email',
+        'Italy',
         500,
         [
-          ['spring', 300],
-          ['winter', 150],
+          ['Naples', 300],
+          ['Verona', 150],
           ['(others)', 50],
         ],
       ],
-      ['Direct', 300, [['(not set)', 300]]],
-      ['Social', 150, [['launch', 150]]],
+      ['France', 300, [['(not set)', 300]]],
+      ['Norway', 150, [['Bergen', 150]]],
       ['(others)', 50],
     ])
     expect([whole.at, whole.parts[1].at, whole.parts[0].parts[2].at]).toEqual([[], [1], [0, 2]])
@@ -58,47 +58,47 @@ describe('the rows of nested totals', () => {
   })
 
   it('are nothing where nothing was counted', () => {
-    expect(nestedParts([], ['channel', 'campaign'])).toBeUndefined()
+    expect(nestedParts([], ['country', 'city'])).toBeUndefined()
   })
 
   it('keep a value that is called as the rest is apart from the rest', () => {
     const { parts } = treeOf([
       nested([], 100),
       nested(['$others'], 60),
-      nested(['$others', 'spring'], 60),
+      nested(['$others', 'Naples'], 60),
       nested(['$others'], 40, true),
     ])
     expect(parts.map(({ isOthers, total, parts }) => [isOthers, total, parts.length])).toEqual([
       [false, 60, 1],
       [true, 40, 0],
     ])
-    expect(openedTrail(treeOf(CHANNELS), ['$others'])).toHaveLength(1)
+    expect(openedTrail(treeOf(COUNTRIES), ['$others'])).toHaveLength(1)
   })
 
   it('go one level down where that says more', () => {
     expect(whole.parts.map(part => [part.name, isSplit(part)])).toEqual([
-      ['Email', true],
-      ['Direct', false],
-      ['Social', true],
+      ['Italy', true],
+      ['France', false],
+      ['Norway', true],
       ['(others)', false],
     ])
-    // Without a campaign, but on two devices.
-    const [direct] = treeOf([
+    // Without a city, but on two devices.
+    const [france] = treeOf([
       nested([], 9),
-      nested(['Direct'], 9),
-      nested(['Direct', ''], 9),
-      nested(['Direct', '', 'phone'], 5),
-      nested(['Direct', '', 'desktop'], 4),
+      nested(['France'], 9),
+      nested(['France', ''], 9),
+      nested(['France', '', 'phone'], 5),
+      nested(['France', '', 'desktop'], 4),
     ]).parts
-    expect([isSplit(direct), isSplit(direct.parts[0]), isSplit(direct.parts[0].parts[0])]).toEqual([true, true, false])
+    expect([isSplit(france), isSplit(france.parts[0]), isSplit(france.parts[0].parts[0])]).toEqual([true, true, false])
   })
 
   it.each([
     ['nothing', [], []],
-    ['a channel', ['Email'], ['Email']],
-    ['one that says no more', ['Direct'], []],
-    ['a campaign that ends there', ['Email', 'spring'], ['Email']],
-    ['a channel that is gone', ['Print', 'spring'], []],
+    ['a country', ['Italy'], ['Italy']],
+    ['one that says no more', ['France'], []],
+    ['a city that ends there', ['Italy', 'Naples'], ['Italy']],
+    ['a country that is gone', ['Spain', 'Naples'], []],
   ])('are opened down to what an answer still has: %s', (_, values, names) => {
     expect(
       openedTrail(whole, values)
@@ -108,8 +108,8 @@ describe('the rows of nested totals', () => {
   })
 
   it('are no shares of a level with a number below 0, or of nothing', () => {
-    const [email] = treeOf(REFUNDS).parts
-    expect([treeOf(REFUNDS), email, whole, treeOf([nested([], 0)])].map(sharesBlockedReason)).toEqual([
+    const [italy] = treeOf(REFUNDS).parts
+    expect([treeOf(REFUNDS), italy, whole, treeOf([nested([], 0)])].map(sharesBlockedReason)).toEqual([
       'Sunburst charts require non-negative values',
       'Sunburst charts require non-negative values',
       null,
@@ -119,7 +119,7 @@ describe('the rows of nested totals', () => {
 })
 
 describe('what a sunburst needs', () => {
-  const two = ['channel', 'campaign']
+  const two = ['country', 'city']
   const purchase = (aggregation?: AggregationType) => ({ event: { kind: 'purchase' }, aggregation })
 
   it.each([
@@ -127,7 +127,7 @@ describe('what a sunburst needs', () => {
     ['a sum by three', [purchase(SUM)], [...two, 'device'], 0, null],
     ['no event yet', [], two, 0, 'Needs one event and two or more breakdowns'],
     ['two events', [purchase(TOTAL), purchase(TOTAL)], two, 0, 'Needs one event and two or more breakdowns'],
-    ['one breakdown', [purchase(TOTAL)], ['channel'], 0, 'Needs one event and two or more breakdowns'],
+    ['one breakdown', [purchase(TOTAL)], ['country'], 0, 'Needs one event and two or more breakdowns'],
     ['people', [purchase(UNIQUE_USERS)], two, 0, 'Needs total events or a sum'],
     ['an average', [purchase(AVG)], two, 0, 'Needs total events or a sum'],
     ['a formula', [purchase(TOTAL)], two, 1, "Doesn't go with a formula"],
@@ -141,7 +141,7 @@ describe('what a sunburst needs', () => {
     breakdowns: two.map(property => ({ property })),
   }
   const sessions = { ...trend, events: [], session: { metric: SESSIONS } }
-  const byOne = [{ property: 'channel' }]
+  const byOne = [{ property: 'country' }]
   const needsBreakdowns = 'Needs one event and two or more breakdowns'
   const needsSessions = 'Needs the number of sessions and two or more breakdowns'
   it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string | null]>([
@@ -170,7 +170,7 @@ describe('what a sunburst needs', () => {
 it('tells an older server by its lines, and not by an answer with nothing in it', () => {
   const asked = create(InsightQuerySpecSchema, { nestBreakdowns: true })
   const lines = create(TrendsResultSchema, { series: [{}] })
-  const totals = create(TrendsResultSchema, { nestedTotals: CHANNELS })
+  const totals = create(TrendsResultSchema, { nestedTotals: COUNTRIES })
   expect([lines, totals, create(TrendsResultSchema)].map(result => lacksNesting(asked, result))).toEqual([
     true,
     false,

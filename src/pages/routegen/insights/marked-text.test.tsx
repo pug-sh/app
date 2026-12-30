@@ -21,7 +21,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SUMS, TIMES } from '@/test/how-often-answers'
-import { CHANNELS } from '@/test/nested-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
@@ -336,10 +336,10 @@ it('marks the text of a sunburst, of its card and of a part that is opened', asy
   // It draws in pixels, once its box has some.
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
-  await open(param('ef', rows().slice(0, 1)), param('bd', ['channel', 'campaign']))
+  await open(param('ef', rows().slice(0, 1)), param('bd', ['country', 'city']))
   await answered()
   query.mockResolvedValue(
-    create(QueryResponseSchema, { result: { case: 'trends', value: { nestedTotals: CHANNELS } } }),
+    create(QueryResponseSchema, { result: { case: 'trends', value: { nestedTotals: COUNTRIES } } }),
   )
   await press('^view')
   await press('^Sunburst$')

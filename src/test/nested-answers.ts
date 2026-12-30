@@ -5,26 +5,26 @@ import { NestedTotalSchema } from '@/api/genproto/shared/insights/v1/insights_pb
 export const nested = (breakdownValues: string[], total: number, isOthers = false) =>
   create(NestedTotalSchema, { breakdownValues, total, isOthers })
 
-/** A thousand by channel, then by campaign. Direct has no campaign, and Social just one. */
-export const CHANNELS = [
+/** A thousand by country, then by city. France has no city, and Norway just one. */
+export const COUNTRIES = [
   nested([], 1000),
-  nested(['Email'], 500),
-  nested(['Email', 'spring'], 300),
-  nested(['Email', 'winter'], 150),
-  nested(['Email', '$others'], 50, true),
-  nested(['Direct'], 300),
-  nested(['Direct', ''], 300),
-  nested(['Social'], 150),
-  nested(['Social', 'launch'], 150),
+  nested(['Italy'], 500),
+  nested(['Italy', 'Naples'], 300),
+  nested(['Italy', 'Verona'], 150),
+  nested(['Italy', '$others'], 50, true),
+  nested(['France'], 300),
+  nested(['France', ''], 300),
+  nested(['Norway'], 150),
+  nested(['Norway', 'Bergen'], 150),
   nested(['$others'], 50, true),
 ]
 
-/** What was given back is more than what came in: all of it, or in one channel alone. */
+/** What was given back is more than what came in: all of it, or in one country alone. */
 export const REFUNDS = [
   nested([], 100),
-  nested(['Email'], 130),
-  nested(['Email', 'spring'], 160),
-  nested(['Email', 'winter'], -30),
-  nested(['Direct'], -30),
-  nested(['Direct', ''], -30),
+  nested(['Italy'], 130),
+  nested(['Italy', 'Naples'], 160),
+  nested(['Italy', 'Verona'], -30),
+  nested(['France'], -30),
+  nested(['France', ''], -30),
 ]

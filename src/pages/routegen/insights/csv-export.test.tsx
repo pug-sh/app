@@ -20,7 +20,7 @@ import {
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
-import { CHANNELS } from '@/test/nested-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -283,20 +283,20 @@ it.each([
 
 // Every number is there once, so a pivot table adds up to the whole.
 it('has a row for each last part of nested totals, with a column for each breakdown', async () => {
-  const breakdowns = ['channel', 'campaign']
-  const csv = await nestedTotalsCsv(nestedParts(CHANNELS, breakdowns) as NestedPart, breakdowns).text()
+  const breakdowns = ['country', 'city']
+  const csv = await nestedTotalsCsv(nestedParts(COUNTRIES, breakdowns) as NestedPart, breakdowns).text()
   expect(
     csv
       .replace(/^\uFEFF/, '')
       .trimEnd()
       .split('\r\n'),
   ).toEqual([
-    'channel,campaign,Value',
-    'Email,spring,300',
-    'Email,winter,150',
-    'Email,(others),50',
-    'Direct,(not set),300',
-    'Social,launch,150',
+    'country,city,Value',
+    'Italy,Naples,300',
+    'Italy,Verona,150',
+    'Italy,(others),50',
+    'France,(not set),300',
+    'Norway,Bergen,150',
     '(others),,50',
   ])
 })

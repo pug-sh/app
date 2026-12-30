@@ -21,7 +21,7 @@ import {
   type TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
-import { CHANNELS } from '@/test/nested-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
   rpc: { query: vi.fn(), getFilterSchema: vi.fn(), list: vi.fn(), addTiles: vi.fn() },
@@ -64,7 +64,7 @@ const LINES = trends({
   series: [
     {
       eventKind: 'purchase',
-      breakdown: { channel: 'Email' },
+      breakdown: { country: 'Italy' },
       points: [6, 7].map(day => ({ time: time(day), value: 4 })),
     },
   ],
@@ -82,7 +82,7 @@ const open = async (params: Record<string, string>) => {
   })
 }
 const row = (more: object = {}) => ({ kind: 'purchase', filters: [], ...more })
-const asked = (rows: object[], breakdowns: string[] = ['channel', 'campaign'], formulas: object[] = []) => ({
+const asked = (rows: object[], breakdowns: string[] = ['country', 'city'], formulas: object[] = []) => ({
   it: String(InsightType.TRENDS),
   ef: JSON.stringify(rows),
   bd: JSON.stringify(breakdowns),
@@ -113,7 +113,7 @@ beforeEach(() => {
   rpc.query
     .mockReset()
     .mockImplementation(async ({ spec }: QueryRequest) =>
-      spec?.nestBreakdowns ? trends({ nestedTotals: CHANNELS }) : LINES,
+      spec?.nestBreakdowns ? trends({ nestedTotals: COUNTRIES }) : LINES,
     )
   rpc.list.mockReset().mockResolvedValue({ dashboards: [create(DashboardSchema, { id: 'd1', displayName: 'Growth' })] })
   rpc.addTiles.mockReset().mockResolvedValue({ tiles: [] })
@@ -128,17 +128,17 @@ describe('Sunburst', () => {
     await openSunburst()
     await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(true))
     expect(lastSpec()).toMatchObject({
-      breakdowns: [{ property: 'channel' }, { property: 'campaign' }],
+      breakdowns: [{ property: 'country' }, { property: 'city' }],
       breakdownLimit: 25,
     })
     expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
-    expect(await screen.findByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
     // Lines, periods and notes have no place in it.
     for (const name of [/^analysis/, /^notes/]) expect(button(name), String(name)).toBeNull()
 
     await pick('view Sunburst', 'Line')
     await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(false))
-    expect(button('Show the parts of Email')).toBeNull()
+    expect(button('Show the parts of Italy')).toBeNull()
   })
 
   it("waits for its own answer, and doesn't call the last one's lines too old", async () => {
@@ -154,12 +154,12 @@ describe('Sunburst', () => {
     expect(said()).toEqual([])
     await waitFor(() => expect(requests()).toHaveLength(2))
     expect(said()).toEqual([])
-    await act(async () => answer(trends({ nestedTotals: CHANNELS })))
-    expect(screen.getByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+    await act(async () => answer(trends({ nestedTotals: COUNTRIES })))
+    expect(screen.getByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
   })
 
   it.each([
-    ['one breakdown', asked([row()], ['channel']), 'Needs one event and two or more breakdowns'],
+    ['one breakdown', asked([row()], ['country']), 'Needs one event and two or more breakdowns'],
     ['two events', asked([row(), row({ kind: 'sign_up' })]), 'Needs one event and two or more breakdowns'],
     ['people', asked([row({ aggregation: UNIQUE_USERS })]), 'Needs total events or a sum'],
     ['a formula', asked([row()], undefined, [{ expression: 'A * 2', name: '' }]), "Doesn't go with a formula"],
@@ -174,12 +174,12 @@ describe('Sunburst', () => {
 
   it('is a line while it lacks a breakdown, and back with it', async () => {
     await openSunburst()
-    await screen.findByRole('button', { name: 'Show the parts of Email' })
+    await screen.findByRole('button', { name: 'Show the parts of Italy' })
     // The button that takes a breakdown away holds an icon alone.
-    const chip = screen.getByText('campaign', { selector: 'span' }).parentElement as HTMLElement
+    const chip = screen.getByText('city', { selector: 'span' }).parentElement as HTMLElement
     await act(async () => fireEvent.click(chip.querySelector('button') as Element))
     await waitFor(() =>
-      expect(lastSpec()).toMatchObject({ breakdowns: [{ property: 'channel' }], nestBreakdowns: false }),
+      expect(lastSpec()).toMatchObject({ breakdowns: [{ property: 'country' }], nestBreakdowns: false }),
     )
     expect(button('view Line')).toBeTruthy()
   })
@@ -199,12 +199,12 @@ describe('Sunburst', () => {
     const [blob, name] = downloadBlob.mock.calls[0] as [Blob, string]
     expect(name).toBe('pug-insights-sunburst.csv')
     const lines = (await blob.text()).replace(/^\uFEFF/, '').split('\r\n')
-    expect(lines.slice(0, 2)).toEqual(['channel,campaign,Value', 'Email,spring,300'])
+    expect(lines.slice(0, 2)).toEqual(['country,city,Value', 'Italy,Naples,300'])
   })
 
   it('goes to a dashboard as it is drawn', async () => {
     await openSunburst()
-    await screen.findByRole('button', { name: 'Show the parts of Email' })
+    await screen.findByRole('button', { name: 'Show the parts of Italy' })
     fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
     await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
     expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
@@ -230,7 +230,7 @@ describe('Sunburst', () => {
     await pick('insight Trends', 'Sessions')
     const counted = { events: [], session: { metric: SESSIONS }, breakdowns: [{}, {}], nestBreakdowns: true }
     await waitFor(() => expect(lastSpec()).toMatchObject(counted))
-    expect(await screen.findByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Show the parts of Italy' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
     await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
-import { CHANNELS, nested, REFUNDS } from '@/test/nested-answers'
+import { COUNTRIES, nested, REFUNDS } from '@/test/nested-answers'
 import clay from '@/theme/__fixtures__/clay.json'
 import { BUILTINS } from '@/theme/builtin'
 import { compileOnce } from '@/theme/compile'
@@ -11,12 +11,12 @@ import { labelWidth } from './helpers'
 import { cardLeft, figureSizeIn, holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
 
 const FULL = 2 * Math.PI
-const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
-const whole = treeOf(CHANNELS)
+const treeOf = (rows: typeof COUNTRIES) => nestedParts(rows, ['country', 'city', 'device']) as NestedPart
+const whole = treeOf(COUNTRIES)
 
 describe('the rings', () => {
   // From and to are thousandths of the circle.
-  const drawn = (rows: typeof CHANNELS) =>
+  const drawn = (rows: typeof COUNTRIES) =>
     layoutSunburst(treeOf(rows), 100).map(({ part, opens, startAngle, endAngle, innerRadius, outerRadius }) => [
       part.name,
       opens?.name,
@@ -26,28 +26,28 @@ describe('the rings', () => {
     ])
 
   it('are the parts and around them theirs, and a part without any reaches the rim', () => {
-    expect(drawn(CHANNELS)).toEqual([
-      ['Email', 'Email', 0, 500, 33, 60],
-      ['spring', 'Email', 0, 300, 62, 100],
-      ['winter', 'Email', 300, 450, 62, 100],
-      ['(others)', 'Email', 450, 500, 62, 100],
-      ['Direct', undefined, 500, 800, 33, 100],
-      ['Social', 'Social', 800, 950, 33, 60],
-      ['launch', 'Social', 800, 950, 62, 100],
+    expect(drawn(COUNTRIES)).toEqual([
+      ['Italy', 'Italy', 0, 500, 33, 60],
+      ['Naples', 'Italy', 0, 300, 62, 100],
+      ['Verona', 'Italy', 300, 450, 62, 100],
+      ['(others)', 'Italy', 450, 500, 62, 100],
+      ['France', undefined, 500, 800, 33, 100],
+      ['Norway', 'Norway', 800, 950, 33, 60],
+      ['Bergen', 'Norway', 800, 950, 62, 100],
       ['(others)', undefined, 950, 1000, 33, 100],
     ])
   })
 
   it('keep a part whole that has a number below 0 in it, which still opens', () => {
-    const [everything, email, ...inEmail] = REFUNDS
-    expect(drawn([{ ...everything, total: 130 }, email, ...inEmail.slice(0, 2)])).toEqual([
-      ['Email', 'Email', 0, 1000, 33, 100],
+    const [everything, italy, ...inItaly] = REFUNDS
+    expect(drawn([{ ...everything, total: 130 }, italy, ...inItaly.slice(0, 2)])).toEqual([
+      ['Italy', 'Italy', 0, 1000, 33, 100],
     ])
   })
 
   it('have no slice for a 0, and a wider hole where there is one ring', () => {
-    const rows = [nested([], 4), nested(['Email'], 4), nested(['Email', ''], 4), nested(['Direct'], 0)]
-    expect(drawn(rows)).toEqual([['Email', undefined, 0, 1000, 46, 100]])
+    const rows = [nested([], 4), nested(['Italy'], 4), nested(['Italy', ''], 4), nested(['France'], 0)]
+    expect(drawn(rows)).toEqual([['Italy', undefined, 0, 1000, 46, 100]])
     expect([whole, treeOf(rows)].map(part => holeRadius(part, 100))).toEqual([33, 46])
   })
 })
@@ -213,7 +213,7 @@ describe('the shades', () => {
   })
 
   it('never end a ring in the colour that it starts in', () => {
-    const fillsOf = (count: number, ...more: typeof CHANNELS) => {
+    const fillsOf = (count: number, ...more: typeof COUNTRIES) => {
       const parts = Array.from({ length: count }, (_, i) => nested([`part ${i}`], 1))
       const ring = treeOf([nested([], count), ...parts, ...more])
       return ring.parts.map(part => partShade(part, ring, theme).fill)

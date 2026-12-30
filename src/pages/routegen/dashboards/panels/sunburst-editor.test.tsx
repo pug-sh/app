@@ -26,7 +26,7 @@ const by = (...properties: string[]) => ({
   breakdowns: properties.map(property => ({ property })),
   breakdownLimit: properties.length > 0 ? 25 : 0,
 })
-const trend: Spec = { insightType: TRENDS, events: [counted()], ...by('channel', 'campaign') }
+const trend: Spec = { insightType: TRENDS, events: [counted()], ...by('country', 'city') }
 const ofSessions = (metric = SessionMetric.SESSIONS) => ({ ...trend, events: [], session: { metric } })
 const tileOf = (spec: Spec, viewMode: DashboardTileViewMode) =>
   create(DashboardTileSchema, { id: 'tile-1', viewMode, content: { case: 'insight', value: { spec } } })
@@ -86,7 +86,7 @@ it('stays through an edit of what is counted', () => {
 
 it('is a line for as long as something that it needs is missing', () => {
   const tile = edit(tileOf({ ...trend, nestBreakdowns: true }, View.SUNBURST))
-  removeBreakdown('campaign')
+  removeBreakdown('city')
   expect(tile.state()).toEqual([View.SUNBURST, false])
   expect(button('view Line')).toBeTruthy()
 })
@@ -101,7 +101,7 @@ it('is back after another type of insight', () => {
 })
 
 it.each([
-  ['one breakdown', { ...trend, ...by('channel') }, 'Needs one event and two or more breakdowns'],
+  ['one breakdown', { ...trend, ...by('country') }, 'Needs one event and two or more breakdowns'],
   [
     'two events',
     { ...trend, events: [counted(), counted(TOTAL, 'signup')] },
