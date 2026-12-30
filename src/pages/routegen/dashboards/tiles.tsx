@@ -540,10 +540,10 @@ export const DashboardTileBody = ({
   )
 }
 
-export const DashboardEmptyState = ({ title, description }: { title: string; description: string }) => (
+export const DashboardEmptyState = ({ title, description }: { title: string; description?: string }) => (
   <div className="flex flex-col items-center justify-center py-16 text-center">
     <TrendingUp className="mb-4 h-10 w-10 opacity-15" />
     <p className="mb-1 text-sm font-medium">{title}</p>
-    <p className="text-xs text-muted-foreground">{description}</p>
+    {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
   </div>
 )

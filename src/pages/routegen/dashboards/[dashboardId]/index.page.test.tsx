@@ -874,6 +874,23 @@ it("isn't empty with nothing but tiles the server can't read", async () => {
 })
 
 it.each([
+  ['leads to Edit', OrgRole.MEMBER, false, true],
+  ['names no Edit to a viewer, who has none,', OrgRole.VIEWER, false, false],
+  ['names no Edit while unsaved edits wait', OrgRole.MEMBER, true, false],
+])('%s on an empty dashboard', async (_, role, waits, leads) => {
+  const empty = version(0, { tiles: [] })
+  const store = createStore()
+  if (waits) store.set(draftAtomFamily('d4'), { draft: older, viewSnapshot: empty, startedAt: Date.now() })
+  getDashboard.mockResolvedValue({ dashboard: empty })
+  open('/dashboards/d4', role, store)
+  expect(await screen.findByText('No tiles yet')).toBeTruthy()
+  expect([
+    screen.queryByRole('button', { name: 'Edit' }) !== null,
+    screen.queryByText('Click Edit to start adding tiles.') !== null,
+  ]).toEqual([leads, leads])
+})
+
+it.each([
   ['Unsaved edits', 'started just now.', partlyRead(older)],
   [
     'Dashboard changed since you started',
