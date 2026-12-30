@@ -1,9 +1,11 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
+import { trackFeature } from '@/analytics/pug'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
@@ -14,7 +16,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PerEntry } from '@/lib/page-entry'
 import { eventsAsked, peopleAsked } from '@/test/events-asked'
-import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
+import { personNote, plotBox, plotOf, rangeNote, trendsOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -201,6 +203,50 @@ it('has a control for notes while it draws the charts that have them', async () 
   const views = ['Area', 'Pie', 'Bar (grouped)', 'Table', 'Bar (stacked)', 'Line']
   expect(views.map(view => pick('view', view))).toEqual([true, false, true, false, true, true])
   expect(['Retention', 'Funnel'].map(type => pick('insight', type))).toEqual([false, false])
+})
+
+it('opens a timeline of the chart window and opens its notes in the drawer', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(jan(7))
+  const annotations = [
+    rangeNote('Holiday sale', '2025-12-30T00:00:00Z', '2026-01-04T00:00:00Z', { category: Category.CAMPAIGN }),
+    rangeNote('Ended before the chart', '2025-12-29T00:00:00Z', '2026-01-01T00:00:00Z'),
+    personNote('Launch', '2026-01-05T09:00:00Z', { category: Category.RELEASE }),
+    personNote('Ongoing incident', '2026-01-06T00:00:00Z', { category: Category.INCIDENT, ongoing: true }),
+    personNote('Outside the chart', '2026-01-08T00:00:00Z'),
+  ]
+  list.mockResolvedValue(create(ListResponseSchema, { annotations }))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const notesMenu = async () => {
+    fireEvent.click(screen.getByText('notes'))
+    return within(await screen.findByRole('dialog', { name: 'Notes' }))
+  }
+  const menu = await notesMenu()
+  const action = menu.getByRole('button', { name: 'Timeline' })
+  act(() => action.focus())
+  fireEvent.click(action)
+  const panel = await screen.findByRole('region', { name: 'Notes timeline' })
+  const timeline = within(panel)
+  const holiday = await timeline.findByRole('button', { name: /^Holiday sale/ })
+  expect(timeline.getAllByText(/^Jan \d$/).map(date => date.textContent)).toEqual(['Jan 1', 'Jan 3', 'Jan 5', 'Jan 7'])
+  expect(timeline.getAllByRole('listitem')).toHaveLength(3)
+  expect(timeline.getByRole('button', { name: /^Launch/ })).toBeTruthy()
+  expect(timeline.getByRole('button', { name: /^Ongoing incident/ })).toBeTruthy()
+  expect(holiday.querySelector<HTMLElement>('[aria-hidden] > :last-child')?.style.width).toContain('3 /')
+
+  await waitFor(() => expect(document.activeElement).toBe(panel))
+  expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
+  const filter = (await notesMenu()).getByRole('checkbox', { name: 'Release' })
+  fireEvent.click(filter)
+  expect(timeline.queryByRole('button', { name: /^Holiday sale/ })).toBeNull()
+  expect(timeline.getAllByRole('listitem')).toHaveLength(1)
+  fireEvent.click(filter)
+  fireEvent.click(screen.getByText('notes'))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notes' })).toBeNull())
+
+  fireEvent.click(timeline.getByRole('button', { name: /^Launch/ }))
+  expect(await screen.findByRole('dialog', { name: 'Launch' })).toBeTruthy()
 })
 
 it('prints the notes of its chart under it', async () => {
