@@ -52,7 +52,7 @@ import {
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
-import { downloadBlob } from '@/lib/capture-chart'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -100,6 +100,7 @@ import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
 import {
+  downloadCsv,
   funnelCsv,
   howOftenCsv,
   mapCsv,
@@ -369,8 +370,9 @@ const Insights = () => {
   // The others have a dimension or a step of their own, or none to be split by.
   const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
+  const bar = useStickyBar()
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
-  const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
+  const stickyClassName = isRetention || !bar.sticks ? 'relative z-auto' : 'sticky top-0 z-10'
   const maxEvents = eventEntryCap(askedType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: sentEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
@@ -1000,7 +1002,7 @@ const Insights = () => {
       actions={
         <>
           {csv ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => downloadBlob(csv.write(), csv.name)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => downloadCsv(csv)}>
               <Download className="size-4" />
               <Trans>Download CSV</Trans>
             </Button>
@@ -1040,6 +1042,7 @@ const Insights = () => {
       }
     >
       <div
+        ref={bar.watch}
         data-lost-on-reload={hasOwnLook || undefined}
         className={cn(
           '-mx-page-gutter px-page-gutter space-y-2 border-b border-border/50 bg-background -mt-4 pt-1 pb-2 mb-4',

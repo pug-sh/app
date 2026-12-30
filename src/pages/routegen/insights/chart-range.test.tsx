@@ -14,6 +14,7 @@ import {
   InsightType,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { PerEntry } from '@/lib/page-entry'
 import { eventsAsked, peopleAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, rangeNote, trendsOf } from '@/test/note-charts'
@@ -79,14 +80,21 @@ const jan = (day: number) => new Date(Date.UTC(2026, 0, day))
 
 const axisDays = () => screen.queryAllByText(/^[A-Z][a-z]{2} \d{1,2}$/).map(el => el.textContent ?? '')
 
-const open = (entry: object, more = '') => {
+// Past the reveal of the page's charts, which their markers wait for.
+const Revealed = ({ children }: { children: ReactNode }) => (
+  <StaticChartPreviewProvider>
+    <PerEntry>{children}</PerEntry>
+  </StaticChartPreviewProvider>
+)
+
+const open = (entry: object, more = '', wrapper = PerEntry) => {
   const ef = encodeURIComponent(JSON.stringify([{ filters: [], ...entry }]))
   window.history.replaceState(
     null,
     '',
     `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}${more}`,
   )
-  return render(<Insights />, { wrapper: PerEntry })
+  return render(<Insights />, { wrapper })
 }
 
 beforeEach(() => {
@@ -173,7 +181,7 @@ it('names the splits of its result until one without them is in', async () => {
   await screen.findByText('Safari')
 
   query.mockReturnValue(new Promise(() => {}))
-  fireEvent.click(screen.getByText('$browser').nextElementSibling as Element)
+  fireEvent.click(screen.getByText('$browser').parentElement?.nextElementSibling as Element)
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   expect(screen.queryByText('$browser')).toBeNull()
   expect(screen.getAllByText(/^(Chrome|Safari)$/)).toHaveLength(2)
@@ -386,7 +394,7 @@ it("opens a note's chart in place of its own, and its own again on the way back"
   const launch = personNote('Launch', '2026-01-05T09:00:00Z', { chartQuery: trendsOf('purchase') })
   list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
   query.mockReset().mockResolvedValue(result('page_view', [[jan(4), 5]]))
-  open({ kind: 'page_view' })
+  open({ kind: 'page_view' }, '', Revealed)
   const own = window.location.href
   const asked = () =>
     query.mock.calls.map(([{ spec, timeRange }]) => [spec.events[0].event.kind, timestampDate(timeRange.from)])

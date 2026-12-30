@@ -570,7 +570,9 @@ describe('changing a goal', () => {
     have(PAID)
     await mount()
     await openEdit('Paid')
-    const plan = within(form() as HTMLElement).getByText('plan').parentElement as HTMLElement
+    const plan = within(form() as HTMLElement)
+      .getByText('plan')
+      .closest('.h-7') as HTMLElement
     await act(async () => fireEvent.click([...plan.querySelectorAll('button')].at(-1) as HTMLElement))
 
     await press('Save')

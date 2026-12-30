@@ -28,6 +28,7 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
+import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
@@ -306,6 +307,8 @@ const UserActivity = () => {
   const queryRangeRef = useRef(timeRange)
   const requestRef = useRef(0)
 
+  const bar = useStickyBar()
+
   useEffect(() => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
@@ -385,8 +388,12 @@ const UserActivity = () => {
   return (
     <>
       <div
+        ref={bar.watch}
         data-lost-on-reload={!!timeRange || undefined}
-        className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
+        className={cn(
+          'sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50',
+          !bar.sticks && 'static',
+        )}
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={setTimeRange} allowUnset />

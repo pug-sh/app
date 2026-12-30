@@ -169,6 +169,11 @@ msgstr "{0, plural, other {#件商品}}"
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, other {#项需要修复}}"
 
+#. placeholder {0}: hero.count
+#: src/components/event-cards/hero-views.tsx
+msgid "{0, plural, one {# tool} other {# tools}}"
+msgstr "{0, plural, other {#个工具}}"
+
 #. placeholder {0}: series.outOfWindow
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{0, plural, one {# usage row fell outside the requested window and is missing from these totals.} other {# usage rows fell outside the requested window and are missing from these totals.}}"
@@ -945,6 +950,7 @@ msgstr "{more, plural, other {另外#个}}"
 msgid "{more, plural, other {and # more}}"
 msgstr "{more, plural, other {还有#条}}"
 
+#: src/components/event-cards/heroes.ts
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
 msgstr "{ms}毫秒"
@@ -1237,6 +1243,7 @@ msgstr "{rest, plural, other {还有#种}}"
 msgid "{rest} in {others}"
 msgstr "{others}占{rest}"
 
+#: src/components/event-cards/heroes.ts
 #: src/components/live-map/live-visitors.ts
 #: src/lib/duration.ts
 #: src/pages/routegen/insights/value-format.ts
@@ -1718,6 +1725,10 @@ msgstr "+{minutes}分{seconds}秒"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "+{seconds}s"
 msgstr "+{seconds}秒"
+
+#: src/components/event-cards/heroes.ts
+msgid "< 1ms"
+msgstr "不到1毫秒"
 
 #: src/lib/duration.ts
 msgid "< 1s"
@@ -2617,9 +2628,17 @@ msgstr "事件的其他部分"
 msgid "Another SSO connection already signs in this domain."
 msgstr "此域名已由另一个 SSO 连接负责登录。"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Answered"
+msgstr "已响应"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Answered from"
 msgstr "用于回答"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Answered in {took}"
+msgstr "已响应，用时{took}"
 
 #: src/lib/property-values.ts
 msgid "Antarctica"
@@ -2755,6 +2774,10 @@ msgstr "请让管理员邀请你。"
 #: src/auth/sso-required-screen.tsx
 msgid "Ask your administrator how to sign in."
 msgstr "请向管理员询问登录方式。"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Asked the person first"
+msgstr "先询问了用户"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "At {start} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
@@ -5245,6 +5268,14 @@ msgstr "导出为模板"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "ext"
 msgstr "外部 ID"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Failed"
+msgstr "失败"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Failed after {took}"
+msgstr "失败，用时{took}"
 
 #: src/lib/property-values.ts
 #: src/pages/routegen/events/crawler-label.tsx
@@ -8837,6 +8868,10 @@ msgstr "选择从哪里开始"
 msgid "Picked"
 msgstr "所选结果"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Picked as a prompt"
+msgstr "已选用该提示词"
+
 #: src/components/share-chart-button.tsx
 msgid "Picture"
 msgstr "图片"
@@ -9291,6 +9326,14 @@ msgstr "达成转化目标"
 #: src/components/event-cards/hero-views.tsx
 msgid "Reacted to a message"
 msgstr "用表情回应了消息"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Read"
+msgstr "已读取"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "Read in {took}"
+msgstr "已读取，用时{took}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10427,6 +10470,10 @@ msgstr "仅显示前{breakdownResponseLimit}个。其他细分值可能未显示
 msgid "Showing traffic tagged as automated at ingest"
 msgstr "正在显示采集时标记为自动化的流量"
 
+#: src/components/event-cards/hero-views.tsx
+msgid "Shown to the assistant"
+msgstr "已展示给助手"
+
 #: src/auth/link-question-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Sign in"
@@ -11286,6 +11333,14 @@ msgstr "旧密码会立即失效。"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "此项目所属的组织"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "The person closed the question"
+msgstr "用户未回答就关闭了询问"
+
+#: src/components/event-cards/hero-views.tsx
+msgid "The person said no"
+msgstr "用户已拒绝"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "The profile id, IP address, location finer than the city, ad-click ids and URL query strings"

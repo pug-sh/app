@@ -140,11 +140,17 @@ const FieldChip = ({
   const value = isText ? filters[field] : duration && durationLabel(duration)
   return (
     <span className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border text-xs">
-      <span className="flex h-full items-center bg-muted/50 px-2 text-muted-foreground">{chipNameOf(field)}</span>
-      <span className="flex h-full items-center px-1.5 text-faint">{SYMBOLS[field]}</span>
+      <span className="flex h-full shrink-0 items-center bg-muted/50 px-2 text-muted-foreground">
+        {chipNameOf(field)}
+      </span>
+      <span className="flex h-full shrink-0 items-center px-1.5 text-faint">{SYMBOLS[field]}</span>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="flex h-full items-center px-2 transition-colors hover:bg-muted/40">
-          <span translate={isText ? 'no' : undefined} className={cn('max-w-56 truncate', isText && 'font-mono')}>
+        <PopoverTrigger className="flex h-full min-w-0 items-center px-2 transition-colors hover:bg-muted/40">
+          <span
+            translate={isText ? 'no' : undefined}
+            className={cn('max-w-56 truncate', isText && 'font-mono')}
+            title={isText ? filters[field] : undefined}
+          >
             {value}
           </span>
         </PopoverTrigger>

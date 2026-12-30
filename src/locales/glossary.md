@@ -110,6 +110,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | automated traffic | tráfico automatizado | |
 | AI | IA | asistente de IA, rastreador de IA |
 | AI answers, AI training, SEO tools | Respuestas IA, Entrenamiento IA, SEO | what a crawler is for, where there is little room |
+| tool, prompt | herramienta, prompt | what an MCP server offers an assistant |
 | visits from AI | visitas vía IA | |
 | referrer | referente | |
 | source, medium, campaign | fuente, medio, campaña | |
@@ -296,6 +297,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | automated traffic | tráfego automatizado | |
 | AI | IA | assistente de IA, crawler de IA |
 | AI answers, AI training, SEO tools | Respostas IA, Treino de IA, SEO | what a crawler is for, where there is little room |
+| tool, prompt | ferramenta, prompt | what an MCP server offers an assistant |
 | visits from AI | visitas via IA | |
 | referrer | referenciador | |
 | source, medium, campaign | origem, mídia, campanha | |
@@ -461,6 +463,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | crawler | краулер | |
 | automated traffic | автоматический трафик | |
 | AI | ИИ | ИИ-ассистент, ИИ-краулер |
+| tool, prompt | инструмент, промпт | what an MCP server offers an assistant |
 | referrer | реферер | |
 | source, medium, campaign | источник, канал, кампания | what comes from a source comes «из»: из поиска, из соцсетей |
 | channel | группа каналов | so that «канал» stays free for the medium |
@@ -601,6 +604,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | crawler | 爬虫 | it 抓取 a site, never 读取 |
 | automated traffic | 自动化流量 | |
 | AI | AI | |
+| tool, prompt | 工具, 提示词 | what an MCP server offers an assistant |
 | referrer | 引荐来源 | |
 | source, medium, campaign | 来源, 媒介, 营销活动 | |
 | channel | 渠道 | |

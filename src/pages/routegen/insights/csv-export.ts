@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { trackEvent } from '@/analytics/pug'
 import {
   AggregationType,
   type FunnelSeries,
@@ -15,7 +16,9 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { CountryActivity } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
+import { downloadBlob } from '@/lib/capture-chart'
 import { formatCountryName } from '@/lib/location'
+import { randomId } from '@/lib/random-id'
 import { zoneOffsetMs } from '@/lib/timezone'
 import { resolveIdentity } from '../profiles/_identity'
 import type { FunnelSeriesData } from './charts/funnel-chart'
@@ -46,6 +49,12 @@ const csv = (rows: Iterable<readonly Cell[]>) => {
   const parts = ['\uFEFF']
   for (const row of rows) parts.push(`${row.map(csvCell).join(',')}\r\n`)
   return new Blob(parts, { type: 'text/csv;charset=utf-8' })
+}
+
+/** Saves a chart's file and counts it. Each download is an export of its own. */
+export const downloadCsv = ({ name, write }: { name: string; write: () => Blob }) => {
+  downloadBlob(write(), name)
+  trackEvent('export_completed', { exportId: randomId(), exportType: 'csv' })
 }
 
 const bucketDate = (date: Date, granularity: Granularity, timeZone: string) => {
