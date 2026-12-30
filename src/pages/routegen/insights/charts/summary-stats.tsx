@@ -54,7 +54,7 @@ export const SummaryStats = ({
   seriesColors,
   aggregations,
   compact = false,
-  named,
+  alone = false,
   showSeriesNames = false,
   lightNumbers = false,
   valueFormat,
@@ -75,9 +75,8 @@ export const SummaryStats = ({
   // Whether the series are of sessions, whose averages say so when the server sent no headline for them.
   ofSessions?: boolean
   compact?: boolean
-  // Whether each figure has its series' name over it. It has by itself where they aren't compact.
-  named?: boolean
-  // Whether they are one line each, with the name behind the number.
+  // Whether it is the one chart of its page, whose title can say what one line is, and not which of several is which.
+  alone?: boolean
   showSeriesNames?: boolean
   lightNumbers?: boolean
   valueFormat?: ValueFormat
@@ -130,7 +129,7 @@ export const SummaryStats = ({
   const growthRoom = longest(growths.map(growth => growth?.value))
   let track = compact ? 9 : 12
   // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
-  if (compact && showSeriesNames) track = 8 + Math.max(0, longest(headlines) - 8) / 2
+  if (compact && showSeriesNames) track = (alone ? 12 : 8) + Math.max(0, longest(headlines) - 8) / 2
   // As wide as a name with its growth.
   const growthTrack = showSeriesNames ? track + 0.35 * growthRoom : track
   return (
@@ -218,7 +217,7 @@ export const SummaryStats = ({
             dot={seriesColors[si]?.dot}
             figures={{ headline: headlines[si] ?? '', unit, stats, growth, change: compared || undefined }}
             name={name}
-            named={named}
+            named={!compact || (alone && series.length > 1)}
             className={series.length === 1 ? 'col-span-full' : undefined}
           />
         )
