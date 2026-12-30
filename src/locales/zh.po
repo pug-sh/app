@@ -1244,6 +1244,14 @@ msgstr "{sentence}。已保留前{kept}个。"
 msgid "{share} of {total} so far"
 msgstr "目前{total}位中的{share}"
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "{share} of <0>{event}</0> events don't have it and are left out."
+msgstr "<0>{event}</0> 事件中有{share}缺少该属性，未计入。"
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "{share} of <0>{event}</0> events don't have it."
+msgstr "<0>{event}</0> 事件中有{share}缺少该属性。"
+
 #: src/pages/routegen/notes/what-worked.tsx
 msgid "{share} of the app's visitors"
 msgstr "占应用访客的{share}"
@@ -1303,6 +1311,10 @@ msgstr "{size} MB"
 #: src/pages/routegen/insights/value-format.ts
 msgid "{size} TB"
 msgstr "{size} TB"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "{skipped, plural, one {# event ({share})} other {# events ({share})}}"
+msgstr "{skipped, plural, other {#个事件（{share}）}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{skipped, plural, one {# event isn't counted: it has no number to add up.} other {# events aren't counted: they have no number to add up.}}"
@@ -1982,6 +1994,10 @@ msgstr "更换颁发者后，通过此连接登录过的用户将被解除关联
 #: src/components/last-release.tsx
 msgid "A new version of <0>{hostname}</0> went out on {day} around {clock}."
 msgstr "<0>{hostname}</0> 的新版本于{day}{clock}左右发布。"
+
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "A person counts once, however often they try. To count each try, pick the ID that all of its steps share."
+msgstr "无论尝试多少次，每人只计一次。要统计每次尝试，请选择其所有步骤共有的 ID。"
 
 #: src/lib/error-reasons.ts
 msgid "A project can have at most 100 links to charts. Delete one to add another."
@@ -4115,6 +4131,16 @@ msgstr "无法保存想法"
 msgid "Count"
 msgstr "次数"
 
+#: src/hooks/use-filter-query-params.ts
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgctxt "a name or \"Person\" follows"
+msgid "Count once per"
+msgstr "去重依据"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Counted once per {property}"
+msgstr "每个 {property} 计一次"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Counted over its first day on each."
 msgstr "按在各平台上的首日统计。"
@@ -4122,6 +4148,10 @@ msgstr "按在各平台上的首日统计。"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Counted over its first day."
 msgstr "按首日统计。"
+
+#: src/components/include-cookieless-toggle.tsx
+msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
+msgstr "已计入拒绝 Cookie 的访客。他们的 ID 每天更换，因此跨过午夜的尝试会被计为未完成。"
 
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id never recurs after the day it was issued, so they can only read as drop-off: retention and funnel rates fall."
@@ -4654,6 +4684,10 @@ msgstr "当前行为"
 msgid "Domains"
 msgstr "域名"
 
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "Don't see one? Send the same ID with each of these events, and it shows up here."
+msgstr "没有找到？在这些事件中都发送同一个 ID，它就会显示在这里。"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Done"
 msgstr "完成"
@@ -4754,6 +4788,10 @@ msgstr "每月"
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Each person chooses their own."
 msgstr "每个人各自选择。"
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "Each person counts once per <0>{property}</0>."
+msgstr "每人的每个 <0>{property}</0> 只计一次。"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -5244,6 +5282,7 @@ msgid "Failed to leave organization"
 msgstr "无法退出组织"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 #: src/pages/routegen/overview/stat-tile.tsx
 msgid "Failed to load"
 msgstr "加载失败"
@@ -6016,6 +6055,10 @@ msgstr "频次"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "How to keep them out"
 msgstr "如何避免采集邮箱地址"
+
+#: src/pages/routegen/insights/how-to-send-it.tsx
+msgid "How to send it"
+msgstr "如何发送"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "How users move toward your key outcome."
@@ -6803,6 +6846,7 @@ msgstr "正在加载工作区…"
 
 #: src/components/event-filters/pickers.tsx
 #: src/components/event-filters/value-editors.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Loading..."
 msgstr "正在加载…"
 
@@ -7389,6 +7433,18 @@ msgstr "下一个回放"
 msgid "Next step"
 msgstr "下一步"
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has <1>{property}</1> in this period"
+msgstr "此时间范围内没有带 <1>{property}</1> 的 <0>{event}</0> 事件"
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has it in this period, so step {number} stays at 0."
+msgstr "此时间范围内的 <0>{event}</0> 事件都缺少该属性，因此第{number}步一直为0。"
+
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "No <0>{event}</0> event has it."
+msgstr "所有 <0>{event}</0> 事件都缺少该属性。"
+
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "No activity for this user"
 msgstr "此用户没有活动"
@@ -7746,6 +7802,10 @@ msgstr "此时间范围内没有人触发第一个事件"
 msgid "Nobody did this in the last 30 days."
 msgstr "最近30天没有人这样做过。"
 
+#: src/pages/routegen/insights/charts/once-per-line.tsx
+msgid "Nobody gets to step {number} with the same <0>{property}</0>."
+msgstr "没有人以相同的 <0>{property}</0> 到达第{number}步。"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "度过第二周的人中，还没有人这样做过。"
@@ -8062,6 +8122,10 @@ msgstr "所在图表：{chart}，移除"
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "On: <0>{chart}</0>"
 msgstr "所在图表：<0>{chart}</0>"
+
+#: src/pages/routegen/insights/helpers.ts
+msgid "once per {property}"
+msgstr "每个 {property} 计一次"
 
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Once there are about {needed} of them, the numbers here will be theirs."
@@ -8626,6 +8690,11 @@ msgstr "第{offset}期"
 msgid "Period {offset} (%)"
 msgstr "第{offset}期（%）"
 
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgctxt "after \"Count once per\""
+msgid "Person"
+msgstr "人"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "phone"
 msgstr "手机"
@@ -8660,6 +8729,7 @@ msgstr "请为“{name}”选择一个事件"
 
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Pick an event to start"
 msgstr "请先选择一个事件"
 
@@ -9779,6 +9849,7 @@ msgid "Search projects"
 msgstr "搜索项目"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Search properties..."
 msgstr "搜索属性…"
 
@@ -9939,6 +10010,10 @@ msgstr "请在属性中发送 ID，而不是邮箱地址。"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
 msgstr "请改为发送 Pug 使用的名称。"
+
+#: src/pages/routegen/insights/count-once-per-chip.tsx
+msgid "Sent with every step"
+msgstr "每一步都发送"
 
 #: src/lib/property-values.ts
 msgid "SEO tools"
@@ -10808,6 +10883,7 @@ msgstr "推荐的转化目标，以及最近30天达成的访客数"
 #: src/components/event-filters/value-editors.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
 #: src/pages/routegen/settings/project/timezone-picker.tsx
 msgid "Suggestions"
@@ -10914,6 +10990,7 @@ msgstr "切换到浅色模式"
 
 #: src/components/event-details.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "System"
 msgstr "系统"
 
@@ -13159,6 +13236,10 @@ msgstr "使用短信"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "With them"
 msgstr "含他们"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Without <0>{property}</0>"
+msgstr "缺少 <0>{property}</0>"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Without them"

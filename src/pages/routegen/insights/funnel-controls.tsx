@@ -1,12 +1,13 @@
 import type { Duration } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useState } from 'react'
+import { type ComponentProps, useState } from 'react'
 import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isComposing } from '@/lib/composing'
 import { formatSpan } from '@/lib/intl'
+import { CountOncePerChip } from './count-once-per-chip'
 import { conversionWindowFromSeconds, type FunnelOptions } from './funnel-options'
 
 const HOUR = 3_600
@@ -67,11 +68,12 @@ export const FunnelControls = ({
   options,
   onChange,
   showStepTiming = true,
+  ...steps
 }: {
   options: FunnelOptions
   onChange: (options: FunnelOptions) => void
   showStepTiming?: boolean
-}) => {
+} & Pick<ComponentProps<typeof CountOncePerChip>, 'kindSchemas' | 'kindError'>) => {
   const value = Number(options.conversionWindow?.seconds ?? 0n)
   const label = (seconds: number) => {
     const unit = units().find(unit => seconds % unit.seconds === 0)
@@ -107,6 +109,11 @@ export const FunnelControls = ({
           onChange={value => onChange({ ...options, includeStepTiming: value === 'on' })}
         />
       )}
+      <CountOncePerChip
+        value={options.sameProperties[0]}
+        onChange={property => onChange({ ...options, sameProperties: property ? [property] : [] })}
+        {...steps}
+      />
     </div>
   )
 }

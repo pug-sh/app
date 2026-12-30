@@ -141,7 +141,7 @@ describe('dashboard tile editor on open', () => {
     expect(spec()?.breakdownLimit).toBe(4)
   })
 
-  it("keeps and edits a funnel's conversion window and step timing", () => {
+  it("keeps a funnel's options, and edits its conversion window and step timing", () => {
     const spec = renderTile(
       create(DashboardTileSchema, {
         id: 'tile-1',
@@ -153,6 +153,7 @@ describe('dashboard tile editor on open', () => {
               events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }],
               conversionWindow: { seconds: 3600n },
               includeStepTiming: true,
+              sameProperties: ['attempt_id'],
             }),
           }),
         },
@@ -160,7 +161,11 @@ describe('dashboard tile editor on open', () => {
     )
     expect(spec.patches).toEqual([])
     fireEvent.click(screen.getByText('Bots hidden'))
-    expect(spec()).toMatchObject({ conversionWindow: { seconds: 3600n }, includeStepTiming: true })
+    expect(spec()).toMatchObject({
+      conversionWindow: { seconds: 3600n },
+      includeStepTiming: true,
+      sameProperties: ['attempt_id'],
+    })
     fireEvent.click(screen.getByRole('button', { name: /conversion window/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Full date range' }))
     expect(spec()?.conversionWindow).toBeUndefined()
@@ -168,6 +173,18 @@ describe('dashboard tile editor on open', () => {
     fireEvent.click(screen.getByRole('button', { name: /step timing/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Off' }))
     expect(spec()?.includeStepTiming).toBe(false)
+    expect(spec()?.sameProperties).toEqual(['attempt_id'])
+  })
+
+  it('says what a funnel by a property loses of the visitors it can count', () => {
+    const spec = {
+      insightType: InsightType.FUNNEL,
+      events: ['level_started', 'level_completed'].map(kind => ({ event: { kind } })),
+      sameProperties: ['attempt_id'],
+      includeCookieless: true,
+    }
+    renderTile(create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } }))
+    expect(screen.getByRole('button', { name: 'Cookieless counted' }).title).toContain('a try that runs past midnight')
   })
 
   it("shows a user flow's own number of steps, and keeps it until another is picked", () => {

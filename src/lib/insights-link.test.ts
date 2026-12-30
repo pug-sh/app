@@ -863,12 +863,13 @@ describe('tileLinks', () => {
       )
     })
 
-    it("keeps a funnel's conversion window and step timing", () => {
+    it("keeps a funnel's conversion window, its step timing and what it counts once per", () => {
       const funnel = spec({
         insightType: FUNNEL,
         events: steps,
         conversionWindow: { seconds: 5400n },
         includeStepTiming: true,
+        sameProperties: ['attempt_id'],
       })
       const { insights } = tileLinks(funnel, WINDOW)
       expect(insights).toBeDefined()

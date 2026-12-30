@@ -330,6 +330,42 @@ describe('the options of a retention', () => {
   })
 })
 
+describe('the property that a funnel counts once per', () => {
+  const { FUNNEL, TRENDS } = InsightType
+  const read = (insightType: InsightType, fp: string) => {
+    const search = new URLSearchParams({ it: String(insightType), fp })
+    const { sameProperties, parseWarning } = readFilterQueryParams(`?${search}`)
+    return { sameProperties, parseWarning }
+  }
+  const written = (insightType: InsightType, sameProperties: string[]) => {
+    const url = new URL('/insights?fp=before', window.location.origin)
+    const search = filterQuerySearch(url, { eventFilters: [], propFilters: [], insightType, sameProperties })
+    return new URLSearchParams(search).get('fp')
+  }
+
+  it('comes back from its address', () => {
+    for (const property of ['attempt_id', '$pathname', 'order.id-2']) {
+      expect(written(FUNNEL, [property])).toBe(property)
+      expect(read(FUNNEL, property)).toEqual({ sameProperties: [property], parseWarning: null })
+    }
+  })
+
+  it('is in no address of a funnel by person, nor of another chart', () => {
+    expect(written(FUNNEL, [])).toBeNull()
+    expect(written(TRENDS, ['attempt_id'])).toBeNull()
+    expect(read(TRENDS, 'attempt_id')).toEqual({ sameProperties: [], parseWarning: null })
+  })
+
+  it('is left out, and said to be, where no query takes it', () => {
+    for (const wrong of ['', 'attempt id', 'attempt_id,level', 'a'.repeat(1025)]) {
+      expect(read(FUNNEL, wrong)).toEqual({
+        sameProperties: [],
+        parseWarning: 'Could not restore Count once per from URL',
+      })
+    }
+  })
+})
+
 describe('filterQuerySearch', () => {
   it("has a page's state beside the params of others, and leaves the url as it was", () => {
     const url = new URL('/insights?bots=1&it=2&bd=%5B%22plan%22%5D', window.location.origin)

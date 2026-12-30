@@ -52,15 +52,15 @@ const Insights = (await import('./index.page')).default
 const { DataTab } = await import('../dashboards/panels/data-tab')
 const { insightsSearchFromSpec } = await import('@/lib/insights-link')
 
-const { TRENDS, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
+const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, USER_FLOW } = InsightType
 const { SUM, PERCENTILE, DISTINCT } = AggregationType
 const WEEK = { from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-08T00:00:00Z') }
 
 // Events carry a browser and an amount. A plan and seats are only known of people.
 const SCHEMA = create(GetFilterSchemaResponseSchema, {
   events: [{ name: 'purchase' }],
-  autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
-  customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+  autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING, count: 9n }],
+  customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT, count: 9n }],
   profilePropertyKeys: [
     { name: 'plan', valueType: PropertyValueType.STRING },
     { name: 'seats', valueType: PropertyValueType.INTEGER },
@@ -112,7 +112,8 @@ const LISTS: {
   spec: MessageInitShape<typeof InsightQuerySpecSchema>
   uses: (spec: InsightQuerySpec) => string | undefined
   opener: string
-  offers: string[]
+  // Without a name where it is no property.
+  offers: (string | undefined)[]
 }[] = [
   {
     list: 'a split',
@@ -150,6 +151,13 @@ const LISTS: {
     uses: spec => spec.events[0].aggregationProperty,
     opener: 'plan',
     offers: ['$browser', 'amount'],
+  },
+  {
+    list: 'what a funnel counts once per',
+    spec: { insightType: FUNNEL, events: [{ event: { kind: 'purchase' } }], sameProperties: ['plan'] },
+    uses: spec => spec.sameProperties[0],
+    opener: 'plan',
+    offers: [undefined, 'amount', '$browser'],
   },
   {
     list: 'a ranking',

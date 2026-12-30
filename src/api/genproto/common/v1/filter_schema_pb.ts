@@ -64,10 +64,9 @@ export type PropertyKeyMeta = Message<"common.v1.PropertyKeyMeta"> & {
   lastSeenAt?: Timestamp | undefined;
 
   /**
-   * For an event property, the value_type it was first seen with
-   * (first-touch), matching the funnel/retention breakdown attribution rule,
-   * so it stays put when values for the same key drift across types. For a
-   * profile property, the type last written longest ago.
+   * For an event property, the value_type it was first seen with, so it stays
+   * put when values for the same key drift across types. For a profile
+   * property, the type last written longest ago.
    *
    * @generated from field: common.v1.PropertyValueType value_type = 4;
    */
