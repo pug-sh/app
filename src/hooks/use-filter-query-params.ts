@@ -13,6 +13,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { formatList } from '@/lib/intl'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
 import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
@@ -79,7 +80,9 @@ const COMPARE_PARAM = 'compare'
 export const GRANULARITY_PARAM = 'gr'
 export const TIME_FROM_PARAM = 'tf'
 export const TIME_TO_PARAM = 'tt'
+const EXACT_START_PARAM = 'xf'
 const BREAKDOWNS_PARAM = 'bd'
+const BREAKDOWN_LIMIT_PARAM = 'bl'
 const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
@@ -264,6 +267,13 @@ const readTimeGranularityFromParams = (params: URLSearchParams) => {
   return { granularity, timeRange }
 }
 
+// Any other number means the page's own, so that the rest of a chart is still read.
+const readBreakdownLimit = (params: URLSearchParams) => {
+  const limit = Number(params.get(BREAKDOWN_LIMIT_PARAM))
+  const isLimit = Number.isInteger(limit) && limit >= 1 && limit <= (QUERY_LIMITS.splitValues ?? 0)
+  return isLimit ? limit : BREAKDOWN_RESPONSE_LIMIT
+}
+
 const setTimeGranularityParams = (
   url: URL,
   opts?: {
@@ -435,8 +445,10 @@ export const readFilterQueryParams = (
     insightType,
     granularity,
     timeRange,
+    exactStart: params.get(EXACT_START_PARAM) === '1',
     comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
+    breakdownLimit: readBreakdownLimit(params),
     userFlowConfig,
     conversionWindow,
     includeStepTiming: rawTiming === '1',
@@ -455,8 +467,11 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   formulas?: readonly WrittenFormula[]
   granularity?: Granularity
   timeRange?: TimeRange
+  // Whether the chart starts where its dates do, and not with the whole bar that is in.
+  exactStart?: boolean
   comparePrior?: boolean
   breakdowns?: string[]
+  breakdownLimit?: number
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
   map?: MapState
@@ -510,6 +525,9 @@ export const filterQuerySearch = (
   setOrDelete(next, TOP_K_PARAM, opts.topK ? JSON.stringify(opts.topK) : undefined)
   setOrDelete(next, MAP_PARAM, opts.map ? JSON.stringify(opts.map) : undefined)
   const { insightType = InsightType.UNSPECIFIED, retention, breakdowns = [] } = opts
+  const { breakdownLimit = BREAKDOWN_RESPONSE_LIMIT } = opts
+  const hasOwnLimit = breakdowns.length > 0 && breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT
+  setOrDelete(next, BREAKDOWN_LIMIT_PARAM, hasOwnLimit ? String(breakdownLimit) : undefined)
   const isFunnel = insightType === InsightType.FUNNEL
   setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
   setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)
@@ -524,6 +542,7 @@ export const filterQuerySearch = (
   setOrDelete(next, PROFILE_SORT_PARAM, profileSort && profileSortParamValue(profileSort, eventFilters.length > 0))
   setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(next, opts)
+  setOrDelete(next, EXACT_START_PARAM, opts.exactStart ? '1' : undefined)
 
   return next.search
 }
