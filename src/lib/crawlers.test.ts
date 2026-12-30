@@ -24,6 +24,7 @@ describe('specReadsBotOnlyData', () => {
     ['a breakdown', { breakdowns: [{ property: '$crawler_category' }] }],
     ['a top-K dimension', { topK: { property: '$bot_reason' } }],
     ['a user-flow node', { userFlow: { nodeProperty: '$crawler_company' } }],
+    ['what a funnel counts once per', { sameProperties: ['$bot_reason'] }],
     [
       'a global filter',
       { filterGroups: [{ filters: [{ property: '$crawler_verified', operator: FilterOperator.IS_SET }] }] },

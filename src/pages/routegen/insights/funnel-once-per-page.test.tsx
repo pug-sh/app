@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   type FunnelResultSchema,
   InsightType,
@@ -30,6 +31,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   const { atom } = await import('jotai')
   return {
     ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.MEMBER }),
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
     activeProjectTimezoneAtom: atom('UTC'),
@@ -44,6 +46,7 @@ const open = (...more: string[]) => {
   window.history.replaceState(null, '', `/insights?${search.join('&')}`)
   return render(<Insights />)
 }
+const SPLIT = `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`
 
 const answer = (result: MessageInitShape<typeof FunnelResultSchema>) =>
   create(QueryResponseSchema, { result: { case: 'funnel', value: result } })
@@ -264,7 +267,7 @@ describe('what it says of what it counts', () => {
     ])
     const parts = ['Chrome', 'Firefox'].map($browser => ({ breakdown: { $browser }, steps: series[0].steps }))
     query.mockResolvedValue(answer({ sameProperties, stepEvents, series: parts }))
-    open('fp=attempt_id', `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`)
+    open('fp=attempt_id', SPLIT)
     expect(
       await reads(`${EACH} 40% of level_completed events don't have it and are left out. How to send it`),
     ).toBeTruthy()
@@ -299,15 +302,14 @@ describe('what it says of what it counts', () => {
       [800, 0],
       [200, 0],
     ])
-    const split = `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`
     query.mockResolvedValue(answer({ series }))
-    const page = open(split)
+    const page = open(SPLIT)
     // Of people, both rates are real.
     expect((await screen.findAllByText('likely real')).length).toBeGreaterThan(1)
     page.unmount()
 
     query.mockResolvedValue(answer({ sameProperties, stepEvents, series }))
-    open('fp=attempt_id', split)
+    open('fp=attempt_id', SPLIT)
     await reads(EACH)
     expect(screen.queryByText(/likely real|could be chance/)).toBeNull()
   })
@@ -330,20 +332,42 @@ describe('what it says of what it counts', () => {
     expect(await reads(EACH)).toBeTruthy()
   })
 
+  const ACTIONS = ['Download CSV', 'Share', 'Add to dashboard']
+
+  it('hands on what it counted that way', async () => {
+    const tries = { level_started: 780, level_completed: 203 }
+    query.mockResolvedValue(
+      answer(
+        byTry(tries, [
+          [780, 0],
+          [203, 0],
+        ]),
+      ),
+    )
+    open('fp=attempt_id')
+    await reads(EACH)
+    for (const name of ACTIONS) expect(await screen.findByRole('button', { name })).toBeTruthy()
+  })
+
   // Such a server drops the property and counts people.
   it('draws nothing from a server too old for it, and hands nothing on', async () => {
     open('fp=attempt_id')
     expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
     expect(screen.queryByText('200')).toBeNull()
-    expect(screen.queryByText('Download CSV')).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Share/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Add to dashboard/ })).toBeNull()
+    for (const name of ACTIONS) expect(screen.queryByRole('button', { name })).toBeNull()
+  })
+
+  // Nobody began, so it has no part.
+  it('says that the server is too old over an empty split too', async () => {
+    query.mockResolvedValue(answer({}))
+    open('fp=attempt_id', SPLIT)
+    expect(await screen.findByText("This server doesn't support this kind of chart yet")).toBeTruthy()
   })
 })
 
 // A split has a part for each value that somebody began with, so it can have none.
 it.each([
-  ['a split is no surprise', [`bd=${encodeURIComponent(JSON.stringify(['$browser']))}`], 0],
+  ['a split is no surprise', [SPLIT], 0],
   ['a funnel in one piece is one', [], 1],
 ])('takes no series for nothing recorded, which of %s', async (_, more, times) => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
