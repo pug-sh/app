@@ -229,6 +229,30 @@ it.each([
   expect(drawn(DashboardTileViewMode.KPI)).toBe(own)
 })
 
+// An assistant can store a split without a limit. The server then keeps ten values.
+it.each([
+  ['nothing', 9, ''],
+  ['that there may be more', 10, 'Showing top 10. Additional breakdown values may be hidden.'],
+])('says %s under a split into %i values that names no limit', (_, count, notice) => {
+  const series = Array.from({ length: count }, (_, i) => ({ breakdown: { $os: `System ${i}` }, steps }))
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.FUNNEL,
+          events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+          breakdowns: [{ property: '$os' }],
+        })}
+        result={create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } }).result}
+        granularity={Granularity.DAY}
+      />
+    </Provider>,
+  )
+  expect(container.textContent).toContain('System 0')
+  expect(container.textContent?.match(/Showing top.*hidden\./)?.[0] ?? '').toBe(notice)
+})
+
 it.each([
   ['a trend', InsightType.TRENDS],
   ['a funnel', InsightType.FUNNEL],
