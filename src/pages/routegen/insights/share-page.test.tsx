@@ -7,14 +7,17 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { RollingRange } from '@/api/genproto/common/v1/rolling_range_pb'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
+import { CreateRequestSchema, InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
   Granularity,
   InsightType,
   QueryResponseSchema,
+  SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { validator } from '@/network/validator'
+import { COUNTRIES as NESTED } from '@/test/nested-answers'
 import { timed } from '@/test/step-timing'
 
 const { rpc, org } = vi.hoisted(() => ({
@@ -58,6 +61,10 @@ const TREND: MessageInitShape<typeof QueryResponseSchema> = {
 const COUNTRIES: MessageInitShape<typeof QueryResponseSchema> = {
   result: { case: 'topK', value: { rows: [{ dimensionValue: 'IN', value: 5 }] } },
 }
+const SUNBURST = `${param('bd', ['$country', '$city'])}&nb=1`
+const PARTS: MessageInitShape<typeof QueryResponseSchema> = {
+  result: { case: 'trends', value: { nestedTotals: NESTED } },
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -92,16 +99,26 @@ const linked = async () => {
 }
 
 it.each([
-  ['a trend', `${SIGNUP}&${param('bd', ['$os'])}`, TREND],
-  ['a map', `${SIGNUP}&it=${InsightType.MAP}`, COUNTRIES],
-])('links to %s as "Add to dashboard" would add it', async (_, search, answer) => {
+  ['a trend', `${SIGNUP}&${param('bd', ['$os'])}`, TREND, { events: [{}] }],
+  ['a map', `${SIGNUP}&it=${InsightType.MAP}`, COUNTRIES, { map: {} }],
+  ['a sunburst of events', `${SIGNUP}&${SUNBURST}`, PARTS, { events: [{}], nestBreakdowns: true }],
+  [
+    'a sunburst of visits',
+    `it=${InsightType.SESSION_STATS}&${SUNBURST}`,
+    PARTS,
+    { session: { metric: SessionMetric.SESSIONS }, nestBreakdowns: true },
+  ],
+])('links to %s as "Add to dashboard" would add it', async (_, search, answer, asked) => {
   await open(search, answer)
-  const { insight, viewMode, visualization } = await linked()
+  const request = await linked()
+  // The app holds back what breaks a rule of its client.
+  expect(validator.validate(CreateRequestSchema, create(CreateRequestSchema, request)).kind).toBe('valid')
+  const { insight, viewMode, visualization } = request
   fireEvent.keyDown(screen.getByLabelText('Title'), { key: 'Escape' })
   await press('Add to dashboard')
   await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
   const [tile] = rpc.addTiles.mock.lastCall?.[0].tiles ?? []
-  expect(tile.content.value.spec.events.length + (tile.content.value.spec.map ? 1 : 0)).toBe(1)
+  expect(tile.content.value.spec).toMatchObject(asked)
   expect({ insight, viewMode, visualization }).toEqual({
     insight: { spec: tile.content.value.spec },
     viewMode: tile.viewMode,
