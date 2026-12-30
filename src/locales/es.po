@@ -3118,6 +3118,10 @@ msgstr "Controlado"
 msgid "caution is too close to positive or negative under a colour deficiency"
 msgstr "caution se ve demasiado parecido a positive o negative con daltonismo"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Cell size shows each value relative to the others."
+msgstr "El tamaño de cada celda representa su valor en relación con los demás."
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "Cambia o cancela tu plan, actualiza tu tarjeta y descarga facturas en el portal de facturación."
@@ -3816,6 +3820,10 @@ msgstr "No se pudieron cargar los recuentos de errores ni las comprobaciones de 
 msgid "Couldn’t load it. The host took too long to answer."
 msgstr "No se pudo cargar. El servidor tardó demasiado en responder."
 
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
+msgid "Couldn't load the chart"
+msgstr "No se pudo cargar el gráfico"
+
 #: src/components/emoji-picker/emoji-button.tsx
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "No se pudieron cargar los emojis. Cierra esto e inténtalo de nuevo. Si sigue fallando, guarda tu trabajo y recarga la página."
@@ -4143,6 +4151,10 @@ msgstr "Panel no disponible"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Dashboards"
 msgstr "Paneles"
+
+#: src/pages/routegen/insights/add-to-dashboard-button.tsx
+msgid "Dashboards can't show this view yet"
+msgstr "Los paneles aún no admiten esta vista"
 
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "dashed line is 1 month earlier"
@@ -6944,6 +6956,7 @@ msgid "Needs a count or a sum"
 msgstr "Necesita un recuento o una suma"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/index.page.tsx
 msgid "Needs a line or area chart"
 msgstr "Necesita un gráfico de líneas o de áreas"
 
@@ -7368,6 +7381,10 @@ msgstr "No se registró ninguna página ni pantalla"
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "No hay personas registradas en este período"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "No positive values to draw in this period"
+msgstr "No hay valores positivos que mostrar en este período"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "no prior data"
@@ -8937,6 +8954,7 @@ msgid "Refresh events"
 msgstr "Actualizar eventos"
 
 #: src/components/activity-map-view.tsx
+#: src/pages/routegen/insights/charts/lazy-treemap.tsx
 msgid "Refresh page"
 msgstr "Actualizar página"
 
@@ -9631,6 +9649,10 @@ msgstr "En su lugar, envía el nombre que usa Pug."
 msgid "SEO tools"
 msgstr "SEO"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Series"
+msgstr "Serie"
+
 #: src/pages/routegen/insights/helpers.ts
 msgid "Series {number}"
 msgstr "Serie {number}"
@@ -9801,6 +9823,10 @@ msgstr "Compartir panel"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Share of app"
 msgstr "Porcentaje de la app"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Share of chart"
+msgstr "Porcentaje del gráfico"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people"
@@ -11702,6 +11728,18 @@ msgstr "El tráfico marcado como automatizado al recibirse está oculto"
 msgid "Trained on"
 msgstr "Para entrenar"
 
+#: src/pages/routegen/insights/constants.ts
+msgid "Treemap"
+msgstr "Mapa de árbol"
+
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
+msgid "Treemap chart"
+msgstr "Gráfico de mapa de árbol"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Treemaps require non-negative values"
+msgstr "Los mapas de árbol no admiten valores negativos"
+
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "trend"
 msgstr "tendencia"
@@ -12213,6 +12251,7 @@ msgstr "Fuente UTM"
 msgid "UTM term"
 msgstr "Término UTM"
 
+#: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Valor"
