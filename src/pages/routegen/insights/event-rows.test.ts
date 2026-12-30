@@ -4,7 +4,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, InsightType, RetentionMeasure } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
-import { measuredAs, openingRows, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
+import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './event-rows'
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
   AggregationType
@@ -200,15 +200,6 @@ describe('what a row asks of its events', () => {
     expect(rowsMeasure(RETENTION, rows)).toBe(PER_PERSON)
     expect(rowsMeasure(TRENDS, rows)).toBeUndefined()
     expect(rowsMeasure(RETENTION, [row('signup'), row('purchase', SUM, 'amount')])).toBeUndefined()
-  })
-})
-
-describe('the rows that Insights opens with', () => {
-  it('have one for any event in a trend that names none', () => {
-    const rows = [row('signup')]
-    expect(read(openingRows(TRENDS, []))).toEqual(['?'])
-    expect(openingRows(TRENDS, rows)).toBe(rows)
-    expect(openingRows(FUNNEL, [])).toEqual([])
   })
 })
 

@@ -273,6 +273,7 @@ describe('openLink', () => {
     // The server refuses these as well, but a later one may not.
     ['a month by the hour', { insightType: TRENDS, events: [signup] }, { granularity: Granularity.HOUR }],
     ['how often for two events', { insightType: HOW_OFTEN, events: [signup, purchase] }],
+    ['the hours of a week for no event', { insightType: WEEKDAY_HOUR }],
     ['the hours of a week for two events', { insightType: WEEKDAY_HOUR, events: [signup, purchase] }],
     [
       'the hours of a week by system',

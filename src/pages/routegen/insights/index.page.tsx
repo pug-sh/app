@@ -112,7 +112,7 @@ import {
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
-import { askedRows, openingRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -182,10 +182,10 @@ const Insights = () => {
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
-  const initialFilterState = useMemo(() => {
-    const state = readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS })
-    return { ...state, eventFilters: openingRows(getInitialInsightType(state.insightType), state.eventFilters) }
-  }, [])
+  const initialFilterState = useMemo(
+    () => readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS }),
+    [],
+  )
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
     timelineOpen: boolean
