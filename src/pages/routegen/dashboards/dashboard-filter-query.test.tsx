@@ -167,12 +167,33 @@ describe('a tile that divides by another event', () => {
     await waitFor(() => expect(queryRPC).toHaveBeenCalledTimes(1))
     expect(onSpend()).toEqual([['campaign', 'spring']])
     expect(spendProperties.get('return')).toEqual(['amount', 'campaign'])
+  })
 
-    // Where it leads has the same filters.
+  const openMenu = async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
-    const link = (await screen.findByRole('menuitem', { name: 'Open in Insights' })) as HTMLAnchorElement
-    const opened = () => readFilterQueryParams(new URL(link.href).search).retention.spend.filters
-    await waitFor(() => expect(opened()).toMatchObject([{ property: 'campaign', value: 'spring' }]))
+    await screen.findByRole('menu')
+  }
+  const link = () => screen.queryByRole<HTMLAnchorElement>('menuitem', { name: 'Open in Insights' })
+  const linked = () => readFilterQueryParams(new URL(link()?.href ?? '').search).retention.spend.filters
+
+  it('leads to Insights once it asks, with the same filters', async () => {
+    render(view(board))
+    await settle()
+    await openMenu()
+    expect(link()).toBeNull()
+    await act(async () => answer.list(LISTED))
+    expect(linked()).toMatchObject([{ property: 'campaign', value: 'spring' }])
+  })
+
+  // The list is kept for five minutes. A menu that asked for it again would lead to other numbers meanwhile.
+  it('leads there with the same filters later on, without asking again', async () => {
+    render(view(board))
+    await settle()
+    await act(async () => answer.list(LISTED))
+    clearSchemaCache()
+    await openMenu()
+    expect(linked()).toMatchObject([{ property: 'campaign', value: 'spring' }])
+    expect(getFilterSchema).toHaveBeenCalledTimes(1)
   })
 
   it('leaves that event whole where the list fails, and asks all the same', async () => {

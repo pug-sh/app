@@ -18,6 +18,7 @@ import {
   RetentionMeasure,
   type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import {
   DAY_RANGES,
   FIRST_TIME_EVER,
@@ -882,6 +883,23 @@ describe('a sum divided by another event', () => {
     expect(await screen.findByText(sentence(/can read too low\.$/))).toBeTruthy()
     expect(screen.getByText(/^Filter that event in its own row too/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Filter it the same way' })).toBeNull()
+  })
+
+  it('takes them only once it is known what that event has', async () => {
+    clearSchemaCache()
+    const listed = getFilterSchema.getMockImplementation()
+    let list = () => {}
+    getFilterSchema.mockImplementation(request => {
+      if (request.eventKind !== 'ad_spend') return listed?.(request)
+      return new Promise(resolve => {
+        list = () => resolve(listed?.(request))
+      })
+    })
+    open([{ ...VISIT, filters: [spring] }, PAID], RETENTION, chosen())
+    expect(await screen.findByText(/^Filter that event in its own row too/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Filter it the same way' })).toBeNull()
+    await act(async () => list())
+    expect(screen.getByRole('button', { name: 'Filter it the same way' })).toBeTruthy()
   })
 
   // The table stays until the next answer, and a sum per person is divided by no event.

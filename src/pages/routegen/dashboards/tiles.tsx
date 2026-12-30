@@ -176,13 +176,13 @@ export const DashboardUnreadableTile = ({ tile, editing, onPatch }: TileContentP
   </TileShell>
 )
 
-// What a tile asks for under the board's filters. Until it's known which of them the event a sum is divided by can take,
-// it waits, or it would show one number and then another.
-const useFilteredSpec = (tile: DashboardTile, filters: readonly ActiveFilter[]) => {
-  const saved = tile.content.case === 'insight' ? tile.content.value.spec : undefined
-  const { properties: spendHas, loading } = useSentProperties(saved?.retentionSpend?.event?.kind)
-  const spec = useMemo(() => applyDashboardFilters(saved, filters, spendHas), [saved, filters, spendHas])
-  return { saved, spec, spendHas, waits: loading && filters.length > 0 }
+const savedSpec = ({ content }: DashboardTile) => (content.case === 'insight' ? content.value.spec : undefined)
+
+// What the event a tile's sum is divided by is known to have, and so which of the board's filters it can take. Until
+// that's known the tile waits, or it would show one number and then another.
+interface Spend {
+  has?: readonly string[]
+  waits: boolean
 }
 
 // A link to a note opens it on the first chart to read it, wherever that is, and its numbers need that chart's answer.
@@ -198,6 +198,7 @@ const DashboardInsightTile = ({
   storedAnswers,
   bodyRef,
   onShown,
+  spend,
 }: TileContentProps & {
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
@@ -205,11 +206,15 @@ const DashboardInsightTile = ({
   storedAnswers?: StoredAnswers
   bodyRef?: RefObject<HTMLDivElement | null>
   onShown?: (shown: ShownAnswer | undefined) => void
+  spend: Spend
 }) => {
   const filters = globalFilters ?? NO_FILTERS
-  const { saved, spec, spendHas, waits } = useFilteredSpec(tile, filters)
-  const query = useMemo(() => (spec ? create(QueryRequestSchema, { spec }) : undefined), [spec])
-  const overlap = dashboardFilterOverlap(saved, filters, spendHas)
+  const saved = savedSpec(tile)
+  const query = useMemo(() => {
+    const spec = applyDashboardFilters(saved, filters, spend.has)
+    return spec ? create(QueryRequestSchema, { spec }) : undefined
+  }, [saved, filters, spend.has])
+  const overlap = dashboardFilterOverlap(saved, filters, spend.has)
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
   const { near, watch } = useNearScreen(opensNote)
 
@@ -248,13 +253,13 @@ const DashboardInsightTile = ({
           granularityOverride={globalGranularity}
           queryKeyPrefix={tile.id}
           emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
-          spendHas={spendHas}
+          spendHas={spend.has}
           refreshes={storedAnswers?.refreshes}
           onAnswerAge={storedAnswers ? setAge : undefined}
           onShown={onShown}
           editing={editing}
           compact
-          held={!near || waits}
+          held={!near || spend.waits}
         />
       </div>
       {near ? null : <NotLoadedPrint />}
@@ -285,16 +290,18 @@ const DashboardTileLinks = ({
   globalTimeRange,
   globalGranularity,
   globalFilters,
+  spend,
 }: {
   tile: DashboardTile
   editing?: boolean
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
+  spend: Spend
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const { spec } = useFilteredSpec(tile, globalFilters ?? NO_FILTERS)
-  if (!spec) return null
+  const spec = applyDashboardFilters(savedSpec(tile), globalFilters ?? NO_FILTERS, spend.has)
+  if (!spec || spend.waits) return null
   const query = create(QueryRequestSchema, { spec })
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
@@ -368,6 +375,10 @@ export const DashboardTileBody = ({
   )
   const canRefresh = !editing && insight && !!storedAnswers
 
+  // Asked for here, since a menu that asked by itself would lead to other numbers until it knew.
+  const { properties: has, loading } = useSentProperties(savedSpec(tile)?.retentionSpend?.event?.kind)
+  const spend = { has, waits: loading && !!globalFilters?.length }
+
   // The demo's viewer can edit, but never saves.
   const canCopy = useAtomValue(canAtom)('update', 'dashboard') && canDuplicate
   const [menuOpen, setMenuOpen] = useState(false)
@@ -403,6 +414,7 @@ export const DashboardTileBody = ({
             storedAnswers={answers}
             bodyRef={chartRef}
             onShown={setShown}
+            spend={spend}
           />
         )}
       </div>
@@ -486,6 +498,7 @@ export const DashboardTileBody = ({
                   globalTimeRange={drawn.range}
                   globalGranularity={drawn.granularity}
                   globalFilters={drawn.filters}
+                  spend={spend}
                 />
                 {canRefresh ? (
                   <DropdownMenuItem

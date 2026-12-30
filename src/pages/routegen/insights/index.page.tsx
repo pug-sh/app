@@ -1211,7 +1211,7 @@ const Insights = () => {
                 valueFormat={sessionFormat(resultSpec)}
                 spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
-                onFilterSpend={ofSpend ? filterSpend : undefined}
+                onFilterSpend={ofSpend && spendHas ? filterSpend : undefined}
                 userFlow={userFlow}
                 isMap={isMap}
                 mapIncompleteReason={mapIncomplete}
