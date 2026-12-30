@@ -17,6 +17,7 @@ import { MCPGrantsService } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrant
 import { OrgsService } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { SharedDashboardsService } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { FindingsService } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { GoalsService } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -428,6 +429,7 @@ describe('the request check', () => {
       GoalsService.method.preview,
       GoalsService.method.suggest,
       IdeasService.method.test,
+      SharedDashboardsService.method.unlock,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
 
