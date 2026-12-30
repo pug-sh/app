@@ -110,22 +110,25 @@ const WHITE = fromHex('#ffffff')
 const NEAR_BLACK = fromHex('#171717')
 
 // How strong a part of the first breakdown is over the ground, and how much of that the parts in it keep, the largest
-// the most. They fade with every level, though never into the ground.
+// the most.
 const STRONGEST = 0.92
 const KEPT = [0.82, 0.64, 0.48, 0.35, 0.26]
 const PALEST = 0.18
 
-/** A part's fill and the text on it. The parts of one breakdown are shades of the part that they lie in. */
-export const partShade = (
-  { at: [place, ...below], isOthers }: Pick<NestedPart, 'at' | 'isOthers'>,
-  { data, tokens, style }: Pick<CompiledTheme, 'data' | 'tokens' | 'style'>,
-) => {
+type Theme = Pick<CompiledTheme, 'data' | 'tokens' | 'style'>
+
+/**
+ * A part's fill and the text on it, within the part that is opened. The parts of a part are shades of its colour. A
+ * second level looks the same before and after it is opened. One further down starts strong again, or all of it would
+ * be too pale to tell apart.
+ */
+export const partShade = ({ at, isOthers }: NestedPart, opened: NestedPart, { data, tokens, style }: Theme) => {
   const ground = style.tiles === 'card' ? tokens.card : tokens.background
   let colour = tokens.faint
   let strength = STRONGEST
   if (!isOthers) {
-    colour = fromHex(indexedColorIn(data, place).dot)
-    for (const each of below) strength *= KEPT[Math.min(each, KEPT.length - 1)]
+    colour = fromHex(indexedColorIn(data, at[0]).dot)
+    for (const place of at.slice(Math.max(1, opened.at.length))) strength *= KEPT[Math.min(place, KEPT.length - 1)]
   }
   const fill = composite(colour, ground, Math.max(strength, PALEST))
   return { fill: toHex(fill), ink: toHex(textOn(fill, [NEAR_BLACK, WHITE])) }

@@ -186,11 +186,11 @@ const layoutClass = (isWide: boolean, compact: boolean) => {
 
 const shareOf = (value: number, { total }: NestedPart) => formatPercent((value / total) * 100, 1)
 
-const drawSlices = (shown: NestedPart, radius: number, theme: Parameters<typeof partShade>[1]): DrawnSlice[] => {
+const drawSlices = (shown: NestedPart, radius: number, theme: Parameters<typeof partShade>[2]): DrawnSlice[] => {
   if (sharesBlockedReason(shown)) return []
   return layoutSunburst(shown, radius).map(slice => ({
     ...slice,
-    ...partShade(slice.part, theme),
+    ...partShade(slice.part, shown, theme),
     key: slice.part.at.join('.'),
     path: slicePath(slice),
     label: sliceLabel(slice, shareOf(slice.part.total, shown)),
@@ -248,7 +248,8 @@ const Rings = ({
   const figure = formatValue(shown.total, valueFormat, 'short')
   const figureSize = Math.max(12, Math.min(22, hole / 2, (hole * 1.7 * 12) / labelWidth(figure)))
   const captionTop = Math.max(15, figureSize * 0.86)
-  const caption = shown.at.length === 0 ? t`total` : shown.name
+  const room = 2 * Math.sqrt(Math.max(0, hole ** 2 - (captionTop + 6) ** 2))
+  const caption = cutTo(shown.at.length === 0 ? t`total` : shown.name, room)
 
   return (
     // Its names are a customer's.
@@ -272,14 +273,14 @@ const Rings = ({
         ) : null}
         <text
           textAnchor="middle"
-          y={1}
+          y={caption ? 1 : figureSize * 0.35}
           fontSize={figureSize}
           className="fill-foreground font-(family-name:--title-font) font-[max(500,var(--title-weight))] tabular-nums"
         >
           {figure}
         </text>
         <text textAnchor="middle" y={1 + captionTop} className="fill-muted-foreground text-xs">
-          {cutTo(caption, 2 * Math.sqrt(Math.max(0, hole ** 2 - (captionTop + 6) ** 2)))}
+          {caption}
         </text>
       </svg>
     </div>
@@ -329,6 +330,7 @@ const PartsTable = ({
   onOpen: (part: NestedPart) => void
 }) => {
   const theme = useAtomValue(compiledThemeAtom)
+  const dots = useMemo(() => shown.parts.map(part => partShade(part, shown, theme).fill), [shown, theme])
   const values = formatValues(
     shown.parts.map(({ total }) => total),
     valueFormat,
@@ -378,7 +380,7 @@ const PartsTable = ({
             >
               <td className="w-full max-w-0">
                 <span className="flex min-w-0 items-center gap-2" translate="no" title={name}>
-                  <span className="size-2 shrink-0 rounded-full" style={{ background: partShade(part, theme).fill }} />
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: dots[i] }} />
                   {opens ? (
                     // Its click is the row's.
                     <button type="button" className="truncate" aria-label={t`Show the parts of ${name}`}>
