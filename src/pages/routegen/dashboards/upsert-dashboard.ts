@@ -10,11 +10,18 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { limitViolation } from '@/lib/query-limits'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
+import { mapSpecIncompleteReason } from '../insights/map'
 import { totalsMissing } from '../insights/retention-totals'
+import { topKSpecIncompleteReason } from '../insights/top-k'
+import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { untitledTile } from './constants'
 import { tilePosition } from './draft-state'
 import { isUnreadableTile } from './tile-settings'
@@ -74,6 +81,39 @@ export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
   return undefined
 }
 
+// The server takes a trend or a segmentation without an event, but none of these.
+const NEEDS_EVENT = new Set([
+  InsightType.FUNNEL,
+  InsightType.RETENTION,
+  InsightType.HOW_OFTEN,
+  InsightType.WEEKDAY_HOUR,
+])
+
+const tileWithoutEvent = (draft: Pick<Dashboard, 'tiles'>) =>
+  draft.tiles.find(({ content }) => {
+    const spec = content.case === 'insight' ? content.value.spec : undefined
+    return spec && NEEDS_EVENT.has(spec.insightType) && spec.events.length === 0
+  })
+
+const tileWithoutText = (draft: Pick<Dashboard, 'tiles'>) =>
+  draft.tiles.find(({ content }) => content.case === 'markdown' && !content.value.body)
+
+const INCOMPLETE_REASON: Partial<Record<InsightType, (spec: InsightQuerySpec) => string | null>> = {
+  [InsightType.TOP_K]: topKSpecIncompleteReason,
+  [InsightType.MAP]: mapSpecIncompleteReason,
+  [InsightType.USER_FLOW]: userFlowSpecIncompleteReason,
+}
+
+// The first ranking, map or flow that can't run, which the server refuses, and why in plain words.
+const tileIncomplete = (draft: Pick<Dashboard, 'tiles'>) => {
+  for (const tile of draft.tiles) {
+    const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+    const reason = spec && INCOMPLETE_REASON[spec.insightType]?.(spec)
+    if (reason) return { tile, reason }
+  }
+  return undefined
+}
+
 // The first tile whose query breaks a limit the server would refuse the save on too, and that limit in plain words.
 export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
   for (const tile of draft.tiles) {
@@ -108,9 +148,19 @@ export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
     const name = nameOf(tile)
     return { tile, error: t`Fix the formula in ${name}. ${error}` }
   }
-  const over = tileOverQueryLimit(draft)
-  if (!over) return undefined
-  const { tile, reason } = over
+  const eventless = tileWithoutEvent(draft)
+  if (eventless) {
+    const name = nameOf(eventless)
+    return { tile: eventless, error: t`Pick an event in ${name}` }
+  }
+  const empty = tileWithoutText(draft)
+  if (empty) {
+    const name = nameOf(empty)
+    return { tile: empty, error: t`Write something in ${name}` }
+  }
+  const refused = tileIncomplete(draft) ?? tileOverQueryLimit(draft)
+  if (!refused) return undefined
+  const { tile, reason } = refused
   const name = nameOf(tile)
   return { tile, error: t`Fix the query in ${name}. ${reason}.` }
 }

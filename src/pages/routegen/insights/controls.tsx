@@ -4,7 +4,7 @@ import { atom, type PrimitiveAtom, useAtom, useAtomValue, useSetAtom } from 'jot
 import { selectAtom } from 'jotai/utils'
 import { Ruler } from 'lucide-react'
 import { memo, useMemo, useState } from 'react'
-import { type GetFilterSchemaResponse, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   AggregationType,
   InsightType,
@@ -31,11 +31,10 @@ import {
   trendMeasures,
 } from './constants'
 import { measuredAs, rowMeasure } from './event-rows'
+import { filterNumericSchema } from './numeric-schema'
 import { formMeasure, type RetentionOptions } from './retention-options'
 import { sessionMeasures } from './sessions'
 import { measureBlockedReason } from './weekday-hour-view'
-
-const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
 type SetAggregation = (id: EntryId, aggregation: AggregationType, percentile?: number) => void
 
@@ -273,15 +272,6 @@ const RetentionMeasurePicker = memo(({ entryId, filtersAtom, optionsAtom, schema
     />
   )
 })
-
-export const filterNumericSchema = (schema: GetFilterSchemaResponse | null): GetFilterSchemaResponse | null => {
-  if (!schema) return null
-  return {
-    ...schema,
-    autoPropertyKeys: schema.autoPropertyKeys.filter(pk => NUMERIC_VALUE_TYPES.has(pk.valueType)),
-    customPropertyKeys: schema.customPropertyKeys.filter(pk => NUMERIC_VALUE_TYPES.has(pk.valueType)),
-  }
-}
 
 const holdsNumbers = (schema: GetFilterSchemaResponse | null, property: string | undefined) => {
   const numeric = filterNumericSchema(schema)

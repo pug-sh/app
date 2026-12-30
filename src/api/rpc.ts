@@ -10,6 +10,7 @@ import { IdeasService } from './genproto/dashboard/ideas/v1/ideas_pb'
 import { MCPGrantsService } from './genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { OrgsService } from './genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from './genproto/dashboard/projects/v1/projects_pb'
+import { RecordingsService } from './genproto/dashboard/recordings/v1/recordings_pb'
 import { TrackingHealthService } from './genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { UsageService } from './genproto/dashboard/usage/v1/usage_pb'
 import { AuthService } from './genproto/public/auth/v1/auth_pb'
@@ -50,4 +51,5 @@ export const goalsRPCAtom = atom(get => createClient(GoalsService, get(transport
 export const ideasRPCAtom = atom(get => createClient(IdeasService, get(transportAtom)))
 // The caller's own choice about the project's alert emails.
 export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))
+export const recordingsRPCAtom = atom(get => createClient(RecordingsService, get(transportAtom)))
 export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))

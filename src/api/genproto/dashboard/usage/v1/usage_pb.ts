@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/usage/v1/usage.proto.
  */
 export const file_dashboard_usage_v1_usage: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYXNoYm9hcmQvdXNhZ2UvdjEvdXNhZ2UucHJvdG8SEmRhc2hib2FyZC51c2FnZS52MSLiAQoPR2V0VXNhZ2VSZXF1ZXN0EhcKBm9yZ19pZBgBIAEoCUIHukgEcgIQARIjCgVyYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2U6jgG6SIoBGocBChNnZXRfdXNhZ2UucmFuZ2VfbWF4EiZyYW5nZSBtdXN0IG5vdCBzcGFuIG1vcmUgdGhhbiA0MDAgZGF5cxpIIWhhcyh0aGlzLnJhbmdlKSB8fCB0aGlzLnJhbmdlLnRvIC0gdGhpcy5yYW5nZS5mcm9tIDw9IGR1cmF0aW9uKCc5NjAwaCcpWAIiXgoIVXNhZ2VEYXkSJwoDZGF5GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpwcm9qZWN0X2lkGAIgASgJEhMKC2V2ZW50X2NvdW50GAMgASgDWAIigAIKEEdldFVzYWdlUmVzcG9uc2USEwoLdXNlZF9ldmVudHMYASABKAMSMAoMcGVyaW9kX3N0YXJ0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpwZXJpb2RfZW5kGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1ChF1c2FnZV9jb21wdXRlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoFZGFpbHkYBSADKAsyHC5kYXNoYm9hcmQudXNhZ2UudjEuVXNhZ2VEYXkSDwoHY291bnRlZBgGIAEoCFgCMmcKDFVzYWdlU2VydmljZRJXCghHZXRVc2FnZRIjLmRhc2hib2FyZC51c2FnZS52MS5HZXRVc2FnZVJlcXVlc3QaJC5kYXNoYm9hcmQudXNhZ2UudjEuR2V0VXNhZ2VSZXNwb25zZSIAQlNaQ2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL3VzYWdlL3YxO3VzYWdldjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_v1_time, file_google_protobuf_timestamp]);
+  fileDesc("Ch5kYXNoYm9hcmQvdXNhZ2UvdjEvdXNhZ2UucHJvdG8SEmRhc2hib2FyZC51c2FnZS52MSLiAQoPR2V0VXNhZ2VSZXF1ZXN0EhcKBm9yZ19pZBgBIAEoCUIHukgEcgIQARIjCgVyYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2U6jgG6SIoBGocBChNnZXRfdXNhZ2UucmFuZ2VfbWF4EiZyYW5nZSBtdXN0IG5vdCBzcGFuIG1vcmUgdGhhbiA0MDAgZGF5cxpIIWhhcyh0aGlzLnJhbmdlKSB8fCB0aGlzLnJhbmdlLnRvIC0gdGhpcy5yYW5nZS5mcm9tIDw9IGR1cmF0aW9uKCc5NjAwaCcpWAIimAEKCFVzYWdlRGF5EicKA2RheRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKcHJvamVjdF9pZBgCIAEoCRITCgtldmVudF9jb3VudBgDIAEoAxIbChN3ZWJfcmVjb3JkaW5nX2NvdW50GAQgASgFEhsKE2FwcF9yZWNvcmRpbmdfY291bnQYBSABKAVYAiLEAgoQR2V0VXNhZ2VSZXNwb25zZRITCgt1c2VkX2V2ZW50cxgBIAEoAxIwCgxwZXJpb2Rfc3RhcnQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnBlcmlvZF9lbmQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEXVzYWdlX2NvbXB1dGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgVkYWlseRgFIAMoCzIcLmRhc2hib2FyZC51c2FnZS52MS5Vc2FnZURheRIPCgdjb3VudGVkGAYgASgIEiAKGHVzZWRfd2ViX3JlY29yZGluZ19jb3VudBgHIAEoBRIgChh1c2VkX2FwcF9yZWNvcmRpbmdfY291bnQYCCABKAVYAjJnCgxVc2FnZVNlcnZpY2USVwoIR2V0VXNhZ2USIy5kYXNoYm9hcmQudXNhZ2UudjEuR2V0VXNhZ2VSZXF1ZXN0GiQuZGFzaGJvYXJkLnVzYWdlLnYxLkdldFVzYWdlUmVzcG9uc2UiAEJTWkNnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC91c2FnZS92MTt1c2FnZXYxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dashboard.usage.v1.GetUsageRequest
@@ -75,6 +75,18 @@ export type UsageDay = Message<"dashboard.usage.v1.UsageDay"> & {
    * @generated from field: int64 event_count = 3;
    */
   eventCount: bigint;
+
+  /**
+   * Session replay recordings counted that day, by where they were made.
+   *
+   * @generated from field: int32 web_recording_count = 4;
+   */
+  webRecordingCount: number;
+
+  /**
+   * @generated from field: int32 app_recording_count = 5;
+   */
+  appRecordingCount: number;
 };
 
 /**
@@ -147,6 +159,19 @@ export type GetUsageResponse = Message<"dashboard.usage.v1.GetUsageResponse"> & 
    * @generated from field: bool counted = 6;
    */
   counted: boolean;
+
+  /**
+   * Session replay recordings counted across the org's projects this period, by
+   * where they were made. Meaningless unless `counted` is true, like used_events.
+   *
+   * @generated from field: int32 used_web_recording_count = 7;
+   */
+  usedWebRecordingCount: number;
+
+  /**
+   * @generated from field: int32 used_app_recording_count = 8;
+   */
+  usedAppRecordingCount: number;
 };
 
 /**

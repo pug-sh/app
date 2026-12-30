@@ -50,7 +50,9 @@ it("duplicates and deletes from the row's menu without opening the dashboard", a
   expect(actions.history).toEqual(['/dashboards'])
 })
 
-it('has no menu for a viewer', () => {
+it('lets a viewer copy and export, and nothing else', async () => {
   mount(OrgRole.VIEWER)
-  expect(screen.queryByRole('button', { name: 'Dashboard menu' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }))
+  await screen.findByRole('menu')
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Copy', 'Export as template'])
 })

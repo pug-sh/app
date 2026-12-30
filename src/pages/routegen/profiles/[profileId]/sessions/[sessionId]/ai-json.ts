@@ -2,10 +2,11 @@
 import type { JsonObject, JsonValue } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { type CardHero, isAddress } from '@/components/event-cards/heroes'
+import { replayClock } from '@/lib/duration'
 import type { Step } from './fold'
 import { SESSION_EVENT_CAP } from './load'
 import type { Chapter, Row, WayIn } from './story'
-import { msOf, replayClock } from './time'
+import { msOf } from './time'
 
 // What the AI reads first: what the document is, and how to read it.
 const ABOUT = [

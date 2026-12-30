@@ -6,8 +6,8 @@ import { AggregationType, TopKQuery_Dimension } from '@/api/genproto/shared/insi
 import { OptionChip } from '@/components/option-chip'
 import { cn } from '@/lib/utils'
 import { aggregations, PROPERTY_AGGREGATIONS } from './constants'
-import { filterNumericSchema } from './controls'
 import { othersLabel } from './helpers'
+import { filterNumericSchema } from './numeric-schema'
 import { InsightPropertyChip } from './property-chip'
 import { TOP_K_USER_FORBIDDEN_METRICS, type TopKState, topKDimensions, topKLimits } from './top-k'
 

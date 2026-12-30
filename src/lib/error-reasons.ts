@@ -87,6 +87,9 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   IDEA_NOT_FOUND: msg`This idea was deleted.`,
   IDEA_LIMIT_REACHED: msg`A project can have at most 50 ideas. Delete one to add another.`,
 
+  RECORDING_NOT_FOUND: msg`We couldn't find this replay. It may be too short, not saved yet, or too old.`,
+  RECORDING_STORAGE_NOT_CONFIGURED: msg`This server has no file storage for replays.`,
+
   DEADLINE_EXCEEDED: msg`The server took too long to answer. Try again in a moment.`,
   UNAVAILABLE: msg`The server isn't available right now. Try again in a few minutes.`,
 
@@ -144,6 +147,7 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   IDENTIFY_TOO_LARGE: null,
   COOKIELESS_IDENTITY_UNAVAILABLE: null,
   CAMPAIGN_NOT_FOUND: null,
+  CAMPAIGN_BEING_SENT: null,
   INVALID_NOTIFICATION_DATA: null,
   INVALID_AUDIENCE: null,
   AUDIENCE_NOT_FOUND: null,
@@ -162,6 +166,9 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   MCP_APPROVAL_OUTDATED: null,
   ALERT_KIND_NOT_SENT: null,
   EMAIL_NOT_VERIFIED: null,
+  RECORDING_UNAVAILABLE: null,
+  RECORDING_REFUSED: null,
+  RECORDING_BUDGET_EXHAUSTED: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

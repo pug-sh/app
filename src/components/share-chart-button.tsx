@@ -19,15 +19,9 @@ import {
   ExportRefused,
   loadBrandLogo,
 } from '@/lib/capture-chart'
+import { slugify } from '@/lib/slugify'
 
 const BRAND_TEXT = 'pug.sh'
-
-const slugify = (value: string) =>
-  value
-    .toLowerCase()
-    .trim()
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
 
 // Previews a share card of the chart, downloadable as a PNG. `targetRef` must point outside this
 // button, or it lands in its own screenshot.
