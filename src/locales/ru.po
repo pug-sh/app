@@ -2260,6 +2260,11 @@ msgctxt "everybody"
 msgid "All"
 msgstr "Все"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgctxt "everything, above the parts that a chart is opened to"
+msgid "All"
+msgstr "Всё"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -4421,6 +4426,7 @@ msgstr "доходят до события {name}"
 msgid "Do an event"
 msgstr "Доходят до события"
 
+#: src/pages/routegen/insights/nested-totals.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with a formula"
 msgstr "Не сочетается с формулой"
@@ -6957,9 +6963,17 @@ msgstr "Работает только без разбивки"
 msgid "Needs one event and no breakdown"
 msgstr "Нужно одно событие без разбивки"
 
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs one event and two or more breakdowns"
+msgstr "Нужно одно событие и не менее двух разбивок"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Нужна одна формула без разбивки, все события должны быть скрыты"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs total events or a sum"
+msgstr "Нужен показатель «Всего событий» или «Сумма»"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -7341,6 +7355,7 @@ msgid "No people recorded in this period"
 msgstr "За этот период нет данных о людях"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "No positive values to draw in this period"
 msgstr "Нет положительных значений за этот период"
 
@@ -7893,6 +7908,10 @@ msgstr "Открыто в новой вкладке"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "opened in a new tab at {openedAt}"
 msgstr "открыто в новой вкладке в {openedAt}"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Opened part"
+msgstr "Открытая часть"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
@@ -9732,6 +9751,7 @@ msgid "Share"
 msgstr "Поделиться"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
@@ -9758,6 +9778,7 @@ msgstr "Поделиться дашбордом"
 msgid "Share of app"
 msgstr "Доля в приложении"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 msgid "Share of chart"
 msgstr "Доля на графике"
@@ -9902,6 +9923,10 @@ msgstr "Показать просмотры"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "Показать тему по умолчанию"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Show the parts of {name}"
+msgstr "Показать части: {name}"
 
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show users"
@@ -10493,6 +10518,19 @@ msgstr "Сумма на человека: {amount}"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Sum: {amount}"
 msgstr "Сумма: {amount}"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "Sunburst"
+msgstr "Солнечные лучи"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Sunburst chart"
+msgstr "Диаграмма «Солнечные лучи»"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Sunburst charts require non-negative values"
+msgstr "Для диаграммы «Солнечные лучи» нужны неотрицательные значения"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
@@ -11574,6 +11612,7 @@ msgid "Tor network"
 msgstr "Сеть Tor"
 
 #: src/pages/routegen/insights/charts/pie-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "total"
 msgstr "всего"
 
@@ -12183,7 +12222,9 @@ msgstr "UTM: источник"
 msgid "UTM term"
 msgstr "UTM: ключевое слово"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Значение"

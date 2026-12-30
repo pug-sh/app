@@ -15,6 +15,7 @@ import {
   drawnViewMode,
   getInitialDashboardTileViewMode,
   resolveDashboardLegendPosition,
+  specForView,
   tileDrawsNotes,
   tileViewModeFor,
 } from './tile-settings'
@@ -101,8 +102,10 @@ describe('the views of How often and of Weekday and hour', () => {
   ])('belong to their types alone, and a trend left on one is a line', (insightType, view) => {
     expect(getInitialDashboardTileViewMode(view)).toBe(view)
     expect(dashboardTileViewModeToViewMode(view)).toBe('line')
-    expect([View.LINE, View.KPI, view].map(stored => drawnViewMode(insightType, stored))).toEqual([view, view, view])
-    expect(drawnViewMode(TRENDS, view)).toBe(View.LINE)
+    const drawn = (type: InsightType, stored: DashboardTileViewMode) =>
+      drawnViewMode(create(InsightQuerySpecSchema, { insightType: type }), stored)
+    expect([View.LINE, View.KPI, view].map(stored => drawn(insightType, stored))).toEqual([view, view, view])
+    expect(drawn(TRENDS, view)).toBe(View.LINE)
   })
 
   it.each([
@@ -110,9 +113,10 @@ describe('the views of How often and of Weekday and hour', () => {
     ['how often people did an event', HOW_OFTEN, TOTAL, false],
     ['what a property adds up to for each of them', HOW_OFTEN, SUM, true],
   ])('offer a number format to %s where it has one, and nothing else', (_, insightType, aggregation, hasFormat) => {
+    const spec = create(InsightQuerySpecSchema, { insightType, events: [{ aggregation }] })
     const tile = create(DashboardTileSchema, {
-      viewMode: drawnViewMode(insightType, View.LINE),
-      content: { case: 'insight', value: { spec: { insightType, events: [{ aggregation }] } } },
+      viewMode: drawnViewMode(spec, View.LINE),
+      content: { case: 'insight', value: { spec } },
     })
     expect(tileOptionApplicability(tile)).toEqual({
       showViewMode: true,
@@ -222,14 +226,56 @@ describe('the view a tile is drawn in', () => {
   it('is a number for a trend alone, of events or of sessions', () => {
     const { KPI } = DashboardTileViewMode
     const { TRENDS, SESSION_STATS } = InsightType
-    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([TRENDS, SESSION_STATS])
+    const drawn = (insightType: InsightType) => drawnViewMode(create(InsightQuerySpecSchema, { insightType }), KPI)
+    expect(INSIGHT_TYPE_VALUES.filter(type => drawn(type) === KPI)).toEqual([TRENDS, SESSION_STATS])
     expect(drawnViewMode(undefined, KPI)).toBe(KPI)
+  })
+})
+
+describe('a tile of nested totals', () => {
+  const { SUNBURST, LINE, PIE, KPI } = DashboardTileViewMode
+  const split = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: [{ event: { kind: 'purchase' } }],
+    breakdowns: [{ property: 'channel' }, { property: 'campaign' }],
+  })
+  const flagged = { ...split, nestBreakdowns: true }
+
+  // The server does it with every tile it saves, and the board would call the tile changed otherwise.
+  it('asks for them exactly while it is a sunburst that can have them', () => {
+    expect(specForView(split, SUNBURST).nestBreakdowns).toBe(true)
+    expect(specForView(flagged, PIE).nestBreakdowns).toBe(false)
+    expect(specForView({ ...flagged, breakdowns: split.breakdowns.slice(1) }, SUNBURST).nestBreakdowns).toBe(false)
+    expect(specForView(flagged, SUNBURST)).toBe(flagged)
+    expect(specForView(split, PIE)).toBe(split)
+  })
+
+  it('is a sunburst by its query, whatever view was stored, and a line without them', () => {
+    expect([SUNBURST, LINE, KPI].map(view => drawnViewMode(flagged, view))).toEqual([SUNBURST, SUNBURST, SUNBURST])
+    expect(drawnViewMode(split, SUNBURST)).toBe(LINE)
+  })
+
+  it('has a number format, and no option of a line or a pie', () => {
+    const tile = create(DashboardTileSchema, {
+      viewMode: SUNBURST,
+      content: { case: 'insight', value: { spec: flagged } },
+    })
+    expect(tileOptionApplicability(tile)).toEqual({
+      showViewMode: true,
+      showKpiOptions: false,
+      showValueFormat: true,
+      showCompareOption: false,
+      showLegendOption: false,
+      showPieLabelOption: false,
+      showAnalysis: false,
+    })
+    expect(tileDrawsNotes(tile)).toBe(false)
   })
 })
 
 describe('the view a chart from Insights takes as a tile', () => {
   it('is the one on screen for trends, and the only one the type has otherwise', () => {
-    const views = ['line', 'area', 'bar-grouped', 'bar-stacked', 'pie', 'table'] as const
+    const views = ['line', 'area', 'bar-grouped', 'bar-stacked', 'pie', 'sunburst', 'table'] as const
     expect(views.map(view => dashboardTileViewModeToViewMode(tileViewModeFor(InsightType.TRENDS, view)))).toEqual(views)
     expect(tileViewModeFor(InsightType.FUNNEL, 'line')).toBe(DashboardTileViewMode.BAR_GROUPED)
     expect(tileViewModeFor(InsightType.RETENTION, 'line')).toBe(DashboardTileViewMode.TABLE)

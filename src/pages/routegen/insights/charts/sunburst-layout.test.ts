@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+import { contrast } from '@/lib/color/contrast'
+import { fromHex } from '@/lib/color/oklch'
+import { CHANNELS, nested, REFUNDS } from '@/test/nested-answers'
+import clay from '@/theme/__fixtures__/clay.json'
+import { BUILTINS } from '@/theme/builtin'
+import { compileOnce } from '@/theme/compile'
+import { parseThemeObject } from '@/theme/format'
+import { type NestedPart, nestedParts } from '../nested-totals'
+import { labelWidth } from './helpers'
+import { holeRadius, layoutSunburst, partShade, sliceLabel } from './sunburst-layout'
+
+const FULL = 2 * Math.PI
+const treeOf = (rows: typeof CHANNELS) => nestedParts(rows, ['channel', 'campaign', 'device']) as NestedPart
+const whole = treeOf(CHANNELS)
+
+describe('the rings', () => {
+  // From and to are thousandths of the circle.
+  const drawn = (rows: typeof CHANNELS) =>
+    layoutSunburst(treeOf(rows), 100).map(({ part, opens, startAngle, endAngle, innerRadius, outerRadius }) => [
+      part.name,
+      opens?.name,
+      ...[startAngle, endAngle].map(angle => Math.round((angle / FULL) * 1000)),
+      innerRadius,
+      outerRadius,
+    ])
+
+  it('are the parts and around them theirs, and a part without any reaches the rim', () => {
+    expect(drawn(CHANNELS)).toEqual([
+      ['Email', 'Email', 0, 500, 33, 60],
+      ['spring', 'Email', 0, 300, 62, 100],
+      ['winter', 'Email', 300, 450, 62, 100],
+      ['(others)', 'Email', 450, 500, 62, 100],
+      ['Direct', undefined, 500, 800, 33, 100],
+      ['Social', 'Social', 800, 950, 33, 60],
+      ['launch', 'Social', 800, 950, 62, 100],
+      ['(others)', undefined, 950, 1000, 33, 100],
+    ])
+  })
+
+  it('keep a part whole that has a number below 0 in it, which still opens', () => {
+    const [everything, email, ...inEmail] = REFUNDS
+    expect(drawn([{ ...everything, total: 130 }, email, ...inEmail.slice(0, 2)])).toEqual([
+      ['Email', 'Email', 0, 1000, 33, 100],
+    ])
+  })
+
+  it('have no slice for a 0, and a wider hole where there is one ring', () => {
+    const rows = [nested([], 4), nested(['Email'], 4), nested(['Email', ''], 4), nested(['Direct'], 0)]
+    expect(drawn(rows)).toEqual([['Email', undefined, 0, 1000, 46, 100]])
+    expect([whole, treeOf(rows)].map(part => holeRadius(part, 100))).toEqual([33, 46])
+  })
+})
+
+describe('the label of a slice', () => {
+  // A letter is about 7px wide here.
+  const slice = (name: string, degrees: number) => ({
+    part: { ...whole.parts[0], name },
+    startAngle: 0,
+    endAngle: (degrees / 360) * FULL,
+    innerRadius: 66,
+    outerRadius: 120,
+  })
+  it.each([
+    ['Email', 90, ['Email', '25.0%']],
+    ['Paid Search', 90, ['Paid', 'Search', '25.0%']],
+    ['spring-sale', 90, ['spring-', 'sale', '25.0%']],
+    ['Email', 25, ['Email']],
+    ['Email', 12, undefined],
+    ['Newsletters', 90, undefined],
+  ])(
+    'is the name with its share, the name alone or nothing, as there is room: %s in %i degrees',
+    (name, degrees, lines) => {
+      expect(sliceLabel(slice(name, degrees), '25.0%')?.lines).toEqual(lines)
+    },
+  )
+
+  it('stays inside its slice, whatever the names and sizes', () => {
+    const names = ['Email', 'Paid Search', 'spring-sale', '/category/new-arrivals', 'a', 'Newsletters of the year']
+    const rows = Array.from({ length: 24 }, (_, i) => {
+      const total = 2 ** (8 - i / 3)
+      const channel = `${names[i % names.length]} ${i}`
+      const parts = [0.6, 0.3, 0.1].map((share, k) => nested([channel, `${names[(i + k) % 6]}`], total * share))
+      return [nested([channel], total), ...parts]
+    }).flat()
+    const total = rows.filter(row => row.breakdownValues.length === 1).reduce((sum, row) => sum + row.total, 0)
+    let labels = 0
+    for (const each of layoutSunburst(treeOf([nested([], total), ...rows]), 200)) {
+      const label = sliceLabel(each, '12.3%')
+      if (!label) continue
+      labels++
+      const halfWidth = Math.max(...label.lines.map(labelWidth)) / 2
+      const halfHeight = (label.lines.length * label.line) / 2 - 1
+      for (const [x, y] of [-1, 1].flatMap(dx => [-1, 1].map(dy => [dx * halfWidth, dy * halfHeight]))) {
+        const at = [label.x + x, label.y + y]
+        const angle = (Math.atan2(at[0], -at[1]) + FULL) % FULL
+        expect(Math.hypot(...at)).toBeGreaterThan(each.innerRadius)
+        expect(Math.hypot(...at)).toBeLessThan(each.outerRadius)
+        expect(angle).toBeGreaterThan(each.startAngle)
+        expect(angle).toBeLessThan(each.endAngle)
+      }
+    }
+    expect(labels).toBeGreaterThan(10)
+  })
+})
+
+describe('the shades', () => {
+  const familyOf = (file: unknown) => {
+    const parsed = parseThemeObject(file)
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues))
+    return parsed.family
+  }
+  const onGround = (colors: object, style: object) =>
+    familyOf({ version: 1, name: 'Cards', variants: { light: { colors, style } } })
+  const compiled = (family: ReturnType<typeof familyOf>, polarity: 'light' | 'dark' = 'light', more: object = {}) =>
+    compileOnce({
+      id: 'test',
+      builtin: false,
+      family,
+      polarity,
+      access: { contrast: 'standard', vision: 'standard', ...more },
+    })
+  const at = (...places: number[]) => ({ ...whole, at: places })
+  const others = { ...whole, at: [3], isOthers: true }
+
+  const EVERY_MODE = (['light', 'dark'] as const).flatMap(polarity =>
+    (['standard', 'high'] as const).flatMap(contrast =>
+      (['standard', 'colourblind'] as const).map(vision => ({ polarity, contrast, vision })),
+    ),
+  )
+  it.each(
+    [BUILTINS.pug, familyOf(clay)].flatMap(family => EVERY_MODE.map(mode => ({ name: family.name, family, ...mode }))),
+  )('carry their text in $name, $polarity, $contrast contrast, $vision vision', ({ family, polarity, ...access }) => {
+    const theme = compiled(family, polarity, access)
+    const parts = Array.from({ length: 24 }, (_, i) => [at(i), ...[0, 1, 2, 3, 4, 5].map(k => at(i, k))]).flat()
+    for (const part of [...parts, others]) {
+      const { fill, ink } = partShade(part, whole, theme)
+      // A hex rounds the ratio by a hair.
+      expect(contrast(fromHex(ink), fromHex(fill)), `${part.at} ${fill} ${ink}`).toBeGreaterThan(4.47)
+    }
+  })
+
+  const theme = compiled(BUILTINS.pug)
+  const lightness = (part: NestedPart, opened: NestedPart) => fromHex(partShade(part, opened, theme).fill).l
+
+  it('get paler from the largest part on, and are the same before a part is opened and after', () => {
+    const places = [0, 1, 2, 3, 4]
+    const shades = [at(0), ...places.map(k => at(0, k))].map(part => lightness(part, whole))
+    expect(shades).toEqual([...shades].sort((a, b) => a - b))
+    expect(new Set(shades).size).toBe(6)
+    for (const k of places) expect(partShade(at(0, k), at(0), theme)).toEqual(partShade(at(0, k), whole, theme))
+  })
+
+  it('start again below, or a third level would be too pale to tell apart', () => {
+    expect(lightness(at(0, 2, 0), at(0, 2))).toBeCloseTo(lightness(at(0, 0), at(0)), 5)
+    expect(lightness(at(0, 2, 0), at(0))).toBeGreaterThan(lightness(at(0, 2, 0), at(0, 2)))
+  })
+
+  it("stand on what they are drawn on, which is a card's colour where a theme's tiles are cards", () => {
+    const onCard = compiled(onGround({ background: '#ffffff', card: '#d5e4ff' }, { tiles: 'card' }))
+    const onPage = compiled(onGround({ background: '#d5e4ff', card: '#ffffff' }, {}))
+    expect(partShade(at(0, 4), whole, onCard)).toEqual(partShade(at(0, 4), whole, onPage))
+  })
+})

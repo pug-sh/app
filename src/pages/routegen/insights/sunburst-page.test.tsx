@@ -1,0 +1,222 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import {
+  AggregationType,
+  InsightType,
+  type QueryRequest,
+  QueryRequestSchema,
+  QueryResponseSchema,
+  type TrendsResultSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { validator } from '@/network/validator'
+import { CHANNELS } from '@/test/nested-answers'
+
+const { rpc, downloadBlob } = vi.hoisted(() => ({
+  rpc: { query: vi.fn(), getFilterSchema: vi.fn(), list: vi.fn(), addTiles: vi.fn() },
+  downloadBlob: vi.fn(),
+}))
+
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 400 }),
+}))
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom(rpc), dashboardsRPCAtom: atom(rpc) }
+})
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.MEMBER }),
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
+})
+vi.mock('@/lib/capture-chart', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/capture-chart')>()),
+  downloadBlob,
+}))
+
+const Insights = (await import('./index.page')).default
+
+const { UNIQUE_USERS, SUM } = AggregationType
+const trends = (value: MessageInitShape<typeof TrendsResultSchema>) =>
+  create(QueryResponseSchema, { result: { case: 'trends', value } })
+const time = (day: number) => timestampFromDate(new Date(Date.UTC(2026, 0, day)))
+const LINES = trends({
+  series: [
+    {
+      eventKind: 'purchase',
+      breakdown: { channel: 'Email' },
+      points: [6, 7].map(day => ({ time: time(day), value: 4 })),
+    },
+  ],
+})
+
+const open = async (params: Record<string, string>) => {
+  const range = { tf: String(Date.UTC(2026, 0, 6)), tt: String(Date.UTC(2026, 0, 11) - 1) }
+  window.history.replaceState(null, '', `/insights?${new URLSearchParams({ ...range, ...params })}`)
+  await act(async () => {
+    render(
+      <Provider store={createStore()}>
+        <Insights />
+      </Provider>,
+    )
+  })
+}
+const row = (more: object = {}) => ({ kind: 'purchase', filters: [], ...more })
+const asked = (rows: object[], breakdowns: string[] = ['channel', 'campaign'], formulas: object[] = []) => ({
+  it: String(InsightType.TRENDS),
+  ef: JSON.stringify(rows),
+  bd: JSON.stringify(breakdowns),
+  fm: JSON.stringify(formulas),
+})
+
+const requests = () => rpc.query.mock.calls.map(([request]) => request as QueryRequest)
+const lastSpec = () => requests().at(-1)?.spec
+const button = (name: string | RegExp) => screen.queryByRole('button', { name })
+const pick = async (chip: string, option: string) => {
+  fireEvent.click(screen.getByRole('button', { name: chip }))
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: option })))
+}
+const isOff = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-disabled') === 'true'
+const openSunburst = async () => {
+  await open(asked([row()]))
+  await waitFor(() => expect(requests()).toHaveLength(1))
+  await pick('view Line', 'Sunburst')
+}
+
+beforeEach(() => {
+  rpc.getFilterSchema.mockReset().mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, {
+      events: [{ name: 'purchase' }],
+      customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+    }),
+  )
+  rpc.query
+    .mockReset()
+    .mockImplementation(async ({ spec }: QueryRequest) =>
+      spec?.nestBreakdowns ? trends({ nestedTotals: CHANNELS }) : LINES,
+    )
+  rpc.list.mockReset().mockResolvedValue({ dashboards: [create(DashboardSchema, { id: 'd1', displayName: 'Growth' })] })
+  rpc.addTiles.mockReset().mockResolvedValue({ tiles: [] })
+  downloadBlob.mockReset()
+  // It draws in pixels, once its box has some.
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+})
+
+describe('Sunburst', () => {
+  it('is a view of Trends that asks for nested totals, and for lines again after it', async () => {
+    await openSunburst()
+    await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(true))
+    expect(lastSpec()).toMatchObject({
+      breakdowns: [{ property: 'channel' }, { property: 'campaign' }],
+      breakdownLimit: 25,
+    })
+    expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
+    expect(await screen.findByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+    // Lines, periods and notes have no place in it.
+    for (const name of [/^analysis/, /^notes/]) expect(button(name), String(name)).toBeNull()
+
+    await pick('view Sunburst', 'Line')
+    await waitFor(() => expect(lastSpec()?.nestBreakdowns).toBe(false))
+    expect(button('Show the parts of Email')).toBeNull()
+  })
+
+  it("waits for its own answer, and doesn't call the last one's lines too old", async () => {
+    let answer = (_: unknown) => {}
+    await open(asked([row()]))
+    await waitFor(() => expect(requests()).toHaveLength(1))
+    rpc.query.mockImplementation(() => new Promise(resolve => void (answer = resolve)))
+    await pick('view Line', 'Sunburst')
+    expect(screen.queryByText("This server doesn't support this kind of chart yet")).toBeNull()
+    expect(screen.queryByText('No events recorded in this period')).toBeNull()
+    await act(async () => answer(trends({ nestedTotals: CHANNELS })))
+    expect(screen.getByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
+  })
+
+  it.each([
+    ['one breakdown', asked([row()], ['channel']), 'Needs one event and two or more breakdowns'],
+    ['two events', asked([row(), row({ kind: 'sign_up' })]), 'Needs one event and two or more breakdowns'],
+    ['people', asked([row({ aggregation: UNIQUE_USERS })]), 'Needs total events or a sum'],
+    ['a formula', asked([row()], undefined, [{ expression: 'A * 2', name: '' }]), "Doesn't go with a formula"],
+  ])('is off for %s, which it says', async (_, params, reason) => {
+    await open(params)
+    await waitFor(() => expect(requests()).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+    expect([isOff('Sunburst'), isOff('Area')]).toEqual([true, false])
+    fireEvent.focus(screen.getByRole('button', { name: 'Sunburst' }))
+    expect(await screen.findByText(reason, { ignore: '[hidden]' })).toBeTruthy()
+  })
+
+  it('is a line while it lacks a breakdown, and back with it', async () => {
+    await openSunburst()
+    await screen.findByRole('button', { name: 'Show the parts of Email' })
+    // The button that takes a breakdown away holds an icon alone.
+    const chip = screen.getByText('campaign', { selector: 'span' }).parentElement as HTMLElement
+    await act(async () => fireEvent.click(chip.querySelector('button') as Element))
+    await waitFor(() =>
+      expect(lastSpec()).toMatchObject({ breakdowns: [{ property: 'channel' }], nestBreakdowns: false }),
+    )
+    expect(button('view Line')).toBeTruthy()
+  })
+
+  it('adds up a property', async () => {
+    await open(asked([row({ aggregation: SUM, aggregationProperty: 'amount' })]))
+    await waitFor(() => expect(requests()).toHaveLength(1))
+    await pick('view Line', 'Sunburst')
+    await waitFor(() => expect(lastSpec()).toMatchObject({ nestBreakdowns: true, events: [{ aggregation: SUM }] }))
+    expect(validator.validate(QueryRequestSchema, requests().at(-1) as QueryRequest).kind).toBe('valid')
+  })
+
+  it('has its parts in a file', async () => {
+    await openSunburst()
+    fireEvent.click(await screen.findByRole('button', { name: 'Download CSV' }))
+    const [blob, name] = downloadBlob.mock.calls[0] as [Blob, string]
+    expect(name).toBe('pug-insights-sunburst.csv')
+    const lines = (await blob.text()).replace(/^\uFEFF/, '').split('\r\n')
+    expect(lines.slice(0, 2)).toEqual(['channel,campaign,Value', 'Email,spring,300'])
+  })
+
+  it('goes to a dashboard as it is drawn', async () => {
+    await openSunburst()
+    await screen.findByRole('button', { name: 'Show the parts of Email' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add to dashboard' }))
+    await act(async () => fireEvent.click(await screen.findByRole('option', { name: 'Growth' })))
+    expect(rpc.addTiles.mock.calls[0]?.[0].tiles).toMatchObject([
+      {
+        viewMode: DashboardTileViewMode.SUNBURST,
+        content: { value: { spec: { nestBreakdowns: true, breakdownLimit: 25, breakdowns: [{}, {}] } } },
+      },
+    ])
+  })
+
+  it.each([
+    ['nothing happened', trends({}), 'No events recorded in this period'],
+    ['the server is older and sends its lines', LINES, "This server doesn't support this kind of chart yet"],
+  ])('says so where %s, with nothing to take away', async (_, answer, message) => {
+    rpc.query.mockResolvedValue(answer)
+    await openSunburst()
+    expect(await screen.findByText(message)).toBeTruthy()
+    for (const name of ['Download CSV', 'Share']) expect(button(name), name).toBeNull()
+  })
+
+  it("isn't a view of sessions", async () => {
+    await openSunburst()
+    await pick('insight Trends', 'Sessions')
+    await waitFor(() => expect(lastSpec()?.session).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
+    expect([!!button('Area'), !!button('Sunburst')]).toEqual([true, false])
+  })
+})

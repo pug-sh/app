@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { ChevronRight } from 'lucide-react'
-import { Fragment, type MouseEvent, memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, type MouseEvent, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { NestedTotal } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
@@ -72,11 +72,32 @@ export const SunburstChart = ({
     return () => observer.disconnect()
   }, [])
 
+  // What names were measured in. A theme's font is on the page only after this is drawn, or later still, when it loads.
+  const [measuredIn, setMeasuredIn] = useState<string>()
+  useEffect(() => {
+    let isCurrent = true
+    void document.fonts?.ready.then(() => isCurrent && setMeasuredIn(theme.fonts.text))
+    return () => void (isCurrent = false)
+  }, [theme.fonts.text])
+
+  // A finger doesn't leave a slice as a mouse does.
+  useEffect(() => {
+    if (!over) return
+    const putAway = ({ pointerType, target }: PointerEvent) => {
+      if (pointerType === 'touch' && !(target as Element).closest('[data-slice]')) setOver(undefined)
+    }
+    document.addEventListener('pointerdown', putAway)
+    return () => document.removeEventListener('pointerdown', putAway)
+  }, [over])
+
   const isWide = box.width >= wideFrom(compact)
   const size = ringsSize(box, isWide, compact)
   const trail = whole ? openedTrail(whole, opened) : []
   const shown = trail.at(-1)
-  const slices = useMemo(() => (shown ? drawSlices(shown, size / 2 - MARGIN, theme) : []), [shown, size, theme])
+  const slices = useMemo(
+    () => (shown ? drawSlices(shown, size / 2 - MARGIN, theme) : []),
+    [shown, size, theme, measuredIn],
+  )
 
   const show = (parts: NestedPart[]) => {
     setOpened(parts.map(({ value }) => value))
@@ -339,9 +360,8 @@ const PartsTable = ({
   const hasShares = !sharesBlockedReason(shown)
   return (
     <table className="w-full text-sm">
-      <caption className="sr-only">
-        {shown.at.length === 0 ? t`total` : <span translate="no">{shown.name}</span>}:{' '}
-        {formatValue(shown.total, valueFormat, 'full')}
+      <caption className="sr-only" translate="no">
+        {`${shown.at.length === 0 ? t`total` : shown.name}: ${formatValue(shown.total, valueFormat, 'full')}`}
       </caption>
       <thead>
         <tr

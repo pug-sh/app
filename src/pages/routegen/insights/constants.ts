@@ -225,7 +225,8 @@ export const eventCapNotice = (insightType: InsightType) => {
   return t`${sentence}. Kept the first ${kept}.`
 }
 
-// Every member here but 'weekday-hour' is a trends chart that `renderChart` can draw. That one is a view in the menu
+// Every member here but two is a chart of a trend's lines that `renderChart` can draw. 'sunburst' is of a trend too, whose
+// answer has nested totals in place of lines, so content.tsx draws it before that. 'weekday-hour' is a view in the menu
 // alone: its question is another one, and so is its insight type (see weekday-hour-view.ts). There is deliberately no
 // 'sankey': content.tsx routes a user-flow chart on its insight type or result case, before the
 // chart switch is reached, so a member for them would be a value that switch has no branch for,
