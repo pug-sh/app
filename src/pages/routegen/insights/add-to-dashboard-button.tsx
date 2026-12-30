@@ -25,6 +25,7 @@ export const AddToDashboardButton = ({
   title,
   spec,
   limitReason,
+  viewReason,
   viewMode,
   visualization,
   range,
@@ -33,6 +34,8 @@ export const AddToDashboardButton = ({
   spec: InsightQuerySpec
   // The limit the chart is over, which keeps the page from drawing it.
   limitReason: string | null
+  // Why no tile can show the page's view.
+  viewReason: string | undefined
   viewMode: ViewMode
   visualization?: VisualizationOptions
   range: TimeRange | undefined
@@ -42,6 +45,7 @@ export const AddToDashboardButton = ({
   let blocked: string | undefined
   if (error) blocked = t`Fix the formula first. ${error}`
   else if (limitReason) blocked = t`Fix the query first. ${limitReason}`
+  else blocked = viewReason
   return (
     <Can action="update" resource="dashboard">
       <Popover open={open} onOpenChange={setOpen}>

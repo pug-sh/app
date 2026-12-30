@@ -890,11 +890,16 @@ const Insights = () => {
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
           <div className="flex items-center gap-2">
-            {tileSpec && !isOlder && !showFunnelTiming ? (
+            {tileSpec && !isOlder ? (
               <AddToDashboardButton
                 title={chartTitle}
                 spec={tileSpec}
                 limitReason={limitReason}
+                viewReason={
+                  showFunnelTiming
+                    ? t`A dashboard can't show this view yet. Switch it back to Conversion first.`
+                    : undefined
+                }
                 viewMode={viewMode}
                 visualization={drawsTrends ? visualization : undefined}
                 range={timeRange}
