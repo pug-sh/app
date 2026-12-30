@@ -12,6 +12,8 @@ type Controls = {
   toggleFull: () => void
   // Only while it fills the screen.
   leaveFull?: () => void
+  // To another replay, by its distance in the list.
+  skip?: (steps: number) => void
 }
 
 const MOVES: Record<string, number> = { arrowleft: -5000, arrowright: 5000, j: -10_000, l: 10_000 }
@@ -19,12 +21,16 @@ const MOVES: Record<string, number> = { arrowleft: -5000, arrowright: 5000, j: -
 const SLIDER_MOVES: Record<string, number> = { arrowdown: -5000, arrowup: 5000 }
 // A Russian keyboard has Б and Ю in the place of the other two.
 const SPEED_STEPS: Record<string, number> = { '<': -1, '>': 1, Б: -1, Ю: 1 }
+// With Shift.
+const SKIPS: Record<string, number> = { p: -1, n: 1 }
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of keys
+export const SKIP_KEYS = { previous: 'Shift+P', next: 'Shift+N' }
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
 const BUTTON = 'button, [role="switch"]'
 
 const actionOf = (event: KeyboardEvent, controls: Controls, onSlider: boolean) => {
   const key = letterOf(event)
-  const { toggle, moveBy, moveTo, changeSpeed, toggleFull, leaveFull } = controls
+  const { toggle, moveBy, moveTo, changeSpeed, toggleFull, leaveFull, skip } = controls
   // Held down, it would go on and off.
   const once = (act: () => void) => () => void (event.repeat || act())
   if (key === ' ' || key === 'k') return once(toggle)
@@ -35,6 +41,8 @@ const actionOf = (event: KeyboardEvent, controls: Controls, onSlider: boolean) =
   if (time) return () => moveBy(time)
   const steps = SPEED_STEPS[event.key]
   if (steps) return () => changeSpeed(steps)
+  const skipped = event.shiftKey && SKIPS[key]
+  if (skipped && skip) return once(() => skip(skipped))
 }
 
 // The keys that every player has, wherever on the page the focus is.
