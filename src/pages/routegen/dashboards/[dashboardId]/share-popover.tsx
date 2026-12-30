@@ -37,14 +37,23 @@ export const ShareControl = ({
   const sendsHiddenLines = tiles.some(({ content }) => content.case === 'insight' && readsHiddenRow(content.value.spec))
   const shareUrl = isPublic ? sharedPageUrl(shareId) : ''
   const [switching, setSwitching] = useState(false)
+  // Whether any change is under way, here or of the password. Of two at once, the older answer could come last and stay.
+  const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const copyResetRef = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(copyResetRef.current), [])
 
+  const share = async (change: ShareChange) => {
+    setBusy(true)
+    const isMade = await onShare(change)
+    setBusy(false)
+    return isMade
+  }
+
   const handleSwitch = async (next: boolean) => {
     setSwitching(true)
-    await onShare({ isPublic: next })
+    await share({ isPublic: next })
     setSwitching(false)
   }
 
@@ -86,7 +95,7 @@ export const ShareControl = ({
             <Trans>Public access</Trans>
             {switching ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : null}
           </label>
-          <Switch id="share-public-toggle" checked={isPublic} disabled={switching} onCheckedChange={handleSwitch} />
+          <Switch id="share-public-toggle" checked={isPublic} disabled={busy} onCheckedChange={handleSwitch} />
         </div>
 
         {isPublic ? (
@@ -97,7 +106,7 @@ export const ShareControl = ({
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               </Button>
             </div>
-            <SharePassword dashboard={dashboard} onShare={onShare} />
+            <SharePassword dashboard={dashboard} busy={busy} onShare={share} />
             <p className="text-xs text-muted-foreground">
               {hasSharePassword
                 ? t`Anyone with the link and the password can view this dashboard.`

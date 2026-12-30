@@ -20,6 +20,7 @@ export const PasswordForm = ({
   shareId,
   replaces,
   inRow = false,
+  busy,
   onSave,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export const PasswordForm = ({
   replaces: boolean
   // In a row of a list, where somebody has asked for it and can leave it again.
   inRow?: boolean
+  // Whether any change of the link is under way, this one or another.
+  busy: boolean
   onSave: (password: string) => Promise<boolean>
   onClose: () => void
 }) => {
@@ -75,7 +78,7 @@ export const PasswordForm = ({
           </div>
           {isDirty && (
             // The field turns all in it red when the password is refused.
-            <Button type="submit" variant="outline" disabled={isSubmitting} className="text-foreground">
+            <Button type="submit" variant="outline" disabled={busy} className="text-foreground">
               <BusyLabel busy={isSubmitting}>
                 <Trans>Save</Trans>
               </BusyLabel>
@@ -101,9 +104,12 @@ export const PasswordForm = ({
 /** The password of a dashboard's link. The server keeps no copy to show again, so a forgotten one is replaced. */
 export const SharePassword = ({
   dashboard: { shareId, hasSharePassword },
+  busy,
   onShare,
 }: {
   dashboard: Dashboard
+  // Whether any change of the sharing is under way, this one's or the switch's.
+  busy: boolean
   onShare: (change: ShareChange) => Promise<boolean>
 }) => {
   const [changing, setChanging] = useState(false)
@@ -116,6 +122,7 @@ export const SharePassword = ({
       <PasswordForm
         shareId={shareId}
         replaces={hasSharePassword}
+        busy={busy}
         onSave={sharePassword => onShare({ sharePassword })}
         onClose={() => setChanging(false)}
       />
@@ -135,14 +142,14 @@ export const SharePassword = ({
       <span className="mr-auto pl-1 text-sm">
         <Trans>Password</Trans>
       </span>
-      <Button variant="ghost" size="xs" disabled={removing} onClick={() => setChanging(true)}>
+      <Button variant="ghost" size="xs" disabled={busy} onClick={() => setChanging(true)}>
         <Trans>Change</Trans>
       </Button>
       <Button
         ref={question}
         variant="ghost"
         size="xs"
-        disabled={removing}
+        disabled={busy}
         onClick={() => (confirming ? remove() : setConfirming(true))}
         className={confirming ? 'text-negative hover:text-negative' : undefined}
       >

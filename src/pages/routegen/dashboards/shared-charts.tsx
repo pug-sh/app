@@ -184,6 +184,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
                 shareId={shareId}
                 replaces={hasPassword}
                 inRow
+                busy={busy}
                 onSave={password => save({ password })}
                 onClose={stopAsking}
               />
