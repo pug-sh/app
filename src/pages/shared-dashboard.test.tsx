@@ -30,6 +30,7 @@ import {
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ROLLING_DAYS } from '@/test/retention-answers'
+import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
@@ -168,6 +169,7 @@ it.each([
   ['loading', () => query.mockImplementation(() => new Promise(() => {}))],
   ['answered', () => query.mockResolvedValue(response)],
   ['no longer shared', () => query.mockRejectedValue(new ConnectError('gone', Code.NotFound))],
+  ['locked', () => query.mockRejectedValue(refusedBecause('SHARE_PASSWORD_REQUIRED', Code.PermissionDenied))],
   ['failed', () => query.mockRejectedValue(new ConnectError('down', Code.Unavailable))],
 ])('asks search engines to leave the page out while it is %s, and no page after it', async (_, answer) => {
   const robots = () => document.querySelector<HTMLMetaElement>('head > meta[name="robots"]')?.content
