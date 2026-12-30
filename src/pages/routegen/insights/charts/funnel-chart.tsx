@@ -53,6 +53,7 @@ const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: st
 
 // How many events of a step lack the property that the funnel counts once per.
 const WithoutLine = ({ property, step }: { property: string; step: OncePer['steps'][number] }) => {
+  const { skipped } = step
   const percent = percentWithout(step)
   const share = percent > 0 ? formatPercent(percent) : `<${formatPercent(1)}`
   const label = (
@@ -62,7 +63,7 @@ const WithoutLine = ({ property, step }: { property: string; step: OncePer['step
   )
   return (
     <DetailLine label={label}>
-      {plural(step.skipped, { one: `# event (${share})`, other: `# events (${share})` })}
+      {plural(skipped, { one: `# event (${share})`, other: `# events (${share})` })}
     </DetailLine>
   )
 }

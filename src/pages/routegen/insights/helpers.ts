@@ -1,6 +1,6 @@
 import { isFieldSet } from '@bufbuild/protobuf'
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { t } from '@lingui/core/macro'
+import { ph, t } from '@lingui/core/macro'
 import {
   AggregationType,
   type FunnelSeries,
@@ -380,7 +380,7 @@ export const shareCardTitle = ({
   })
   if (events.length === 0) return typeLabel
   const title = `${typeLabel} · ${events.join(nameComma())}`
-  return oncePer ? `${title} · ${t`once per ${oncePer}`}` : title
+  return oncePer ? `${title} · ${t`once per ${ph({ property: oncePer })}`}` : title
 }
 
 const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
