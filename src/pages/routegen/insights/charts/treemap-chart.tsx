@@ -1,7 +1,9 @@
 import { t } from '@lingui/core/macro'
+import { useAtomValue } from 'jotai'
 import { useCallback, useMemo } from 'react'
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { TreemapCells, TreemapChart, TreemapLabels, TreemapTooltip } from '@/components/charts/treemap'
+import { themeFontsAtom } from '@/data/theme.atoms'
 import { formatPercent } from '@/lib/intl'
 import { formatValue, type ValueFormat } from '../value-format'
 import type { RangeSeriesValue } from './range-series-values'
@@ -17,6 +19,7 @@ export default function InsightsTreemap({
   valueFormat?: ValueFormat
   className: string
 }) {
+  const { text: font } = useAtomValue(themeFontsAtom)
   const name = t`Series`
   const data = useMemo(() => ({ name, children: values }), [name, values])
   const print = useCallback((value: number) => formatValue(value, valueFormat, 'full'), [valueFormat])
@@ -32,6 +35,8 @@ export default function InsightsTreemap({
     // Its cells are placed in pixels.
     <div data-keeps-width>
       <TreemapChart
+        // Upstream keeps the font it first measured names in, and the words for a cell whose shape stays.
+        key={`${font} ${addsUp}`}
         data={data}
         className={className}
         aspectRatio="auto"
