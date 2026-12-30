@@ -324,6 +324,26 @@ it('draws a count over all of the link’s dates', async () => {
   await waitFor(() => expect(axisDays()[0]).toBe('Oct 15'))
 })
 
+// The title says what one line is, and can't say which of several is which.
+it('names each line where there are several', async () => {
+  const { unmount } = await opened()
+  expect(screen.queryByText('signup')).toBeNull()
+  unmount()
+
+  const total = (kind: string) => ({ event: { kind }, aggregation: AggregationType.TOTAL })
+  const several = drawn({
+    ...COUNT,
+    events: [total('signup'), total('purchase')],
+    formulas: [{ expression: 'B / A', name: 'Bought' }],
+  })
+  if (several.outcome.case === 'result' && several.outcome.value.result.case === 'trends') {
+    const { series } = several.outcome.value.result.value
+    series.push({ ...series[0], eventKind: 'purchase' })
+  }
+  await opened({ tile: several })
+  expect(['signup', 'purchase', 'Bought'].map(name => screen.queryAllByText(name).length)).toEqual([1, 1, 1])
+})
+
 // Yesterday's answer began a day before today's: on the 7th of November, and not the 8th.
 it('averages a stored answer over the dates as they stood when it was made', async () => {
   const averaged = drawn(COUNT, DashboardTileViewMode.TABLE)

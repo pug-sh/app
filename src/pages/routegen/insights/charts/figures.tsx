@@ -22,13 +22,14 @@ const SmallFigure = ({ label, value }: Stat) => (
   </>
 )
 
-// The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already.
-// The small line is cut where it is too long, unless it `wraps`, each figure whole.
+// The figures over one series: what it comes to, and what puts that in context. A tile is headed with the name already,
+// unless it is `named` here. The small line is cut where it is too long, unless it `wraps`, each figure whole.
 export const Figures = ({
   figures: { headline, unit, stats, growth, change },
   name,
   dot,
   compact = false,
+  named = !compact,
   wraps = false,
   className,
 }: {
@@ -36,6 +37,7 @@ export const Figures = ({
   name: string
   dot?: string
   compact?: boolean
+  named?: boolean
   wraps?: boolean
   className?: string
 }) => {
@@ -57,7 +59,7 @@ export const Figures = ({
   )
   return (
     <div className={cn('min-w-0 space-y-1', className)}>
-      {!compact && (
+      {named && (
         <div className="flex items-center gap-1.5">
           <span className="size-2.5 shrink-0 rounded-full" style={{ background: dot }} />
           <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
@@ -66,7 +68,7 @@ export const Figures = ({
         </div>
       )}
       <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>
-        {compact && <span className="size-2 shrink-0 rounded-full" style={{ background: dot }} />}
+        {!named && <span className="size-2 shrink-0 rounded-full" style={{ background: dot }} />}
         <p
           className={cn(
             'whitespace-nowrap tracking-tight tabular-nums text-foreground',

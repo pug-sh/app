@@ -184,6 +184,7 @@ export const InsightsContent = memo(function InsightsContent({
   topKIncompleteReason = null,
   userFlowIncompleteReason = null,
   compact = false,
+  alone = false,
   lightNumbers = false,
   emptyQualifier,
   awaitingEvent = false,
@@ -292,6 +293,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Why the user-flow query isn't running, when it isn't. Mirrors topKIncompleteReason.
   userFlowIncompleteReason?: string | null
   compact?: boolean
+  // Whether it is compact, and still the one chart of its page.
+  alone?: boolean
   lightNumbers?: boolean
   emptyQualifier?: EmptyQualifier
   // A tile with no event never sends a request, so it must not claim to be loading.
@@ -821,6 +824,8 @@ export const InsightsContent = memo(function InsightsContent({
         totals={showsRangeValues ? undefined : seriesTotals}
         ofSessions={ofSessions}
         compact={compact}
+        // The page's title can say what one line is, and not which of several is which.
+        named={alone && seriesNames.length > 1 ? true : undefined}
         showSeriesNames={showsRangeValues || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}

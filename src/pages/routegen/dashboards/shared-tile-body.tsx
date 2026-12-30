@@ -79,6 +79,7 @@ export const SharedTileBody = ({
         fillRange={!isGuess && emptyReadsAsZero(spec) ? coveredRange : undefined}
         coveredRange={coveredRange}
         compact
+        alone={alone}
       />
     </TileShell>
   )

@@ -70,6 +70,7 @@ export const InsightTileView = ({
   compare,
   comparePrior = false,
   compact = false,
+  alone,
   kpiMetadata,
   lightMetrics = false,
   hideSummary = false,
@@ -106,6 +107,8 @@ export const InsightTileView = ({
   // Whether a line or area chart may draw `compare`: an offset shorter than a bucket can't (drawsByBucket).
   comparePrior?: boolean
   compact?: boolean
+  // Whether it is the one chart of its page.
+  alone?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
   // Suppress the chart's value, average and peak summary row, folded into the hideLegend gate that renders it.
@@ -384,6 +387,7 @@ export const InsightTileView = ({
         pending={pending}
         stale={!answersTileSpec}
         compact={compact}
+        alone={alone}
         lightNumbers={lightMetrics}
         timeZone={timeZone}
       />

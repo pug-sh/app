@@ -54,6 +54,7 @@ export const SummaryStats = ({
   seriesColors,
   aggregations,
   compact = false,
+  named,
   showSeriesNames = false,
   lightNumbers = false,
   valueFormat,
@@ -74,6 +75,9 @@ export const SummaryStats = ({
   // Whether the series are of sessions, whose averages say so when the server sent no headline for them.
   ofSessions?: boolean
   compact?: boolean
+  // Whether each figure has its series' name over it. It has by itself where they aren't compact.
+  named?: boolean
+  // Whether they are one line each, with the name behind the number.
   showSeriesNames?: boolean
   lightNumbers?: boolean
   valueFormat?: ValueFormat
@@ -214,6 +218,7 @@ export const SummaryStats = ({
             dot={seriesColors[si]?.dot}
             figures={{ headline: headlines[si] ?? '', unit, stats, growth, change: compared || undefined }}
             name={name}
+            named={named}
             className={series.length === 1 ? 'col-span-full' : undefined}
           />
         )
