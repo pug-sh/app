@@ -6,6 +6,7 @@ import { timed } from '@/test/step-timing'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import type { TimingPlot } from '../funnel-timing'
 import type { FunnelSeriesData } from './funnel-chart'
+import { placeOfTime } from './funnel-timing-axes'
 import { FunnelTimingChart } from './funnel-timing-chart'
 import { axisLabelWidth } from './helpers'
 
@@ -318,12 +319,23 @@ describe('the violin', () => {
     expect(thickest('1d', '90d')).toBeGreaterThan(0.5)
   })
 
+  // Nearly everybody took 10 minutes, one took no time and one a day.
+  const drawTogether = () =>
+    drawViolin(step('signup', 128, timed([0, ...Array.from({ length: 126 }, (_, i) => 600 + i / 1000), DAY])))
+
   it('is thickest where nearly everybody is, beside one who took no time and one who took a day', () => {
-    const together = Array.from({ length: 126 }, (_, i) => 600 + i / 1000)
-    const container = drawViolin(step('signup', 128, timed([0, ...together, DAY])))
+    const container = drawTogether()
     const thickest = outline(container).find(({ thickness }) => thickness === 1)
     const median = container.querySelector('[data-violin] circle')?.getAttribute('cx')
     expect(Math.abs(Number(thickest?.x) - Number(median))).toBeLessThan(2)
+  })
+
+  it('shows next to nobody two minutes away from people who all took as long', () => {
+    const points = outline(drawTogether())
+    const aDay = points.at(-1)?.x ?? 0
+    const at = (minutes: number) => (aDay * placeOfTime(minutes * 60)) / placeOfTime(DAY)
+    const away = points.filter(({ x }) => x < at(8) || x > at(12))
+    expect(Math.max(...away.map(({ thickness }) => thickness))).toBeLessThan(0.05)
   })
 
   it.each([
