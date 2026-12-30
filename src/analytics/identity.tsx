@@ -5,7 +5,7 @@ import { fetchMeAtom, meAtom, meStatusAtom } from '@/auth/auth.atoms'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { activeOrgAtom, activeProjectAtom, workspaceSettledAtom } from '@/data/workspace.atoms'
-import { analyticsEnabled, type CustomerTraits, identifyCustomer, resetIdentity } from './pug'
+import { analyticsEnabled, type CustomerTraits, identifyCustomer, resetIdentity, setAnalyticsOptOut } from './pug'
 
 // Not roleLabel, which follows the app's language: our own reports would split by it.
 /* oxlint-disable lingui/no-unlocalized-strings -- our analytics stay English */
@@ -23,8 +23,8 @@ const ROLE_TRAIT: Record<OrgRole, string> = {
 // awaitWorkspace says whether WorkspaceBootstrap is mounted and therefore whether org/project are
 // still on their way. It has to be told: a workspace that hasn't started and one that will never
 // start look identical from the atoms (both 'idle'), and the difference is a routing fact App
-// already knows. False is the shared-dashboard route: nothing is coming, so identify immediately
-// with whatever traits exist (none).
+// already knows. False is a shared dashboard or the consent page: no workspace is coming, so
+// identify as soon as GetMe answers, with the email alone.
 //
 // A prop rather than an atom WorkspaceBootstrap sets on mount, and that's not a shortcut: this
 // component renders first (App.tsx), so its effect would run before any such atom was written, read
@@ -49,17 +49,17 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
   // trait refresh from an account switch.
   const seenCustomerId = useRef<string | null>(null)
 
-  // True exactly when the effect below issues a GetMe, so the identify gate knows whether there is
-  // an email on its way to wait for. One expression rather than two: state them separately and a
-  // guard added to the fetch leaves the gate waiting for a call that is no longer made.
-  const emailExpected = Boolean(customerId) && awaitWorkspace && !isDemo && analyticsEnabled
+  // Whoever is signed in is asked about first, on every page: only GetMe knows whether this account
+  // opted out, and it brings the email. One expression for both effects: state it twice and a guard
+  // added to the fetch leaves the gate waiting for a call that is no longer made.
+  const asksMe = Boolean(customerId) && !isDemo && analyticsEnabled
 
   // Triggered off 'idle', not a ref of who we last fetched for: a teardown back to the same account
   // (another account and back, re-auth) resets the status, and a ref would skip it for the life of the page.
   useEffect(() => {
-    if (!emailExpected || meStatus !== 'idle') return
+    if (!asksMe || meStatus !== 'idle') return
     fetchMe()
-  }, [emailExpected, meStatus, fetchMe])
+  }, [asksMe, meStatus, fetchMe])
 
   useEffect(() => {
     const previousCustomerId = seenCustomerId.current
@@ -95,6 +95,13 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
       sentTraits.current = null
     }
 
+    // No answer identifies nobody, a failed GetMe included. The visit stays under the ID this browser
+    // holds, and the next answer (the account menu, the Account tab, the next page load) catches up.
+    if (!asksMe || !me) return
+    // Ahead of the settle gate: the SDK holds events back for a few seconds only, and drops them here.
+    setAnalyticsOptOut(me.analyticsOptedOut)
+    if (me.analyticsOptedOut) return
+
     // Bootstrap resolves the org, then the project, a render apart. Each of those states is a real
     // change, so the dedup below (which only catches *repeats*) would let every one of them send.
     // Wait for the traits to stop moving and state them once.
@@ -105,12 +112,8 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
     // before this fires is absorbed by the next one.
     if (awaitWorkspace && !workspaceSettled) return
 
-    // 'error' has to open this, or one failed GetMe leaves the session anonymous until something
-    // else calls fetchMe: the Account tab's mount, or opening the sidebar's account menu.
-    if (emailExpected && meStatus !== 'ready' && meStatus !== 'error') return
-
     const traits: CustomerTraits = {
-      ...(me?.email && { email: me.email }),
+      ...(me.email && { email: me.email }),
       ...(org && { orgId: org.id, orgName: org.displayName, role: ROLE_TRAIT[org.role] ?? '' }),
       ...(project && { projectId: project.id, projectName: project.displayName }),
     }
@@ -123,7 +126,7 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
     sentTraits.current = nextTraits
 
     identifyCustomer(customerId, traits)
-  }, [customerId, org, project, isDemo, awaitWorkspace, workspaceSettled, emailExpected, me, meStatus])
+  }, [customerId, org, project, isDemo, awaitWorkspace, workspaceSettled, asksMe, me])
 
   return null
 }

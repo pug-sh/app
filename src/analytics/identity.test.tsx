@@ -12,17 +12,27 @@ import type { Me } from '@/auth/auth.atoms'
 import { jwtFor } from '@/test/jwt'
 import { speakTestLanguage } from '@/test/test-language'
 
-const { batchGet, orgsList, orgsGet, getMe, demoSignIn, completeMagicLink, identifyCustomer, resetIdentity } =
-  vi.hoisted(() => ({
-    batchGet: vi.fn(),
-    orgsList: vi.fn(),
-    orgsGet: vi.fn(),
-    getMe: vi.fn(),
-    demoSignIn: vi.fn(),
-    completeMagicLink: vi.fn(),
-    identifyCustomer: vi.fn(),
-    resetIdentity: vi.fn(),
-  }))
+const {
+  batchGet,
+  orgsList,
+  orgsGet,
+  getMe,
+  demoSignIn,
+  completeMagicLink,
+  identifyCustomer,
+  resetIdentity,
+  setAnalyticsOptOut,
+} = vi.hoisted(() => ({
+  batchGet: vi.fn(),
+  orgsList: vi.fn(),
+  orgsGet: vi.fn(),
+  getMe: vi.fn(),
+  demoSignIn: vi.fn(),
+  completeMagicLink: vi.fn(),
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  setAnalyticsOptOut: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -39,6 +49,7 @@ vi.mock('./pug', () => ({
   analyticsEnabled: true,
   identifyCustomer,
   resetIdentity,
+  setAnalyticsOptOut,
   trackEvent: vi.fn(),
   trackFeature: vi.fn(),
   initAnalytics: vi.fn(),
@@ -54,8 +65,9 @@ const orgA = create(OrgSchema, { id: 'org-a', displayName: 'Org A' })
 const orgB = create(OrgSchema, { id: 'org-b', displayName: 'Org B' })
 const projects = [create(ProjectSchema, { id: 'p1', displayName: 'First' })]
 
-const ada: Me = { customerId: 'cust-1', email: 'ada@pug.sh', emailVerified: true }
-const bob: Me = { customerId: 'cust-2', email: 'bob@pug.sh', emailVerified: true }
+const ada: Me = { customerId: 'cust-1', email: 'ada@pug.sh', emailVerified: true, analyticsOptedOut: false }
+const bob: Me = { customerId: 'cust-2', email: 'bob@pug.sh', emailVerified: true, analyticsOptedOut: false }
+const adaOptedOut: Me = { ...ada, analyticsOptedOut: true }
 const offline = () => new ConnectError('offline', Code.Unavailable)
 
 // A GetMe the test resolves by hand: the whole question here is what identity does in the window
@@ -92,6 +104,19 @@ const mount = (jwt: string | null = jwtFor('cust-1')) => {
   return store
 }
 
+// A page with no workspace, such as a shared dashboard.
+const mountShared = () => {
+  const store = createStore()
+  store.set(refreshTokenAtom, 'refresh-token')
+  store.set(jwtAtom, jwtFor('cust-1'))
+  render(
+    <Provider store={store}>
+      <AnalyticsIdentity awaitWorkspace={false} />
+    </Provider>,
+  )
+  return store
+}
+
 const settledWorkspace = (store: ReturnType<typeof mount>) =>
   waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
 
@@ -123,21 +148,100 @@ describe('analytics identity', () => {
     expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.objectContaining({ email: 'ada@pug.sh' }))
   })
 
-  it('states the session anyway when GetMe fails', async () => {
+  it('identifies nobody when GetMe fails, and the next answer does', async () => {
     const me = deferredMe()
     const store = mount()
 
     await settledWorkspace(store)
-    // Without this the test also passes against a component that has no gate at all.
-    expect(identifyCustomer).not.toHaveBeenCalled()
-
     await act(async () => {
       me.fail(offline())
     })
+    // Nobody knows yet whether this account opted out.
+    expect(identifyCustomer).not.toHaveBeenCalled()
+    expect(setAnalyticsOptOut).not.toHaveBeenCalled()
 
-    // Without the error escape the gate never opens and the session stays anonymous for good.
-    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledTimes(1))
-    expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.not.objectContaining({ email: expect.anything() }))
+    // Such as from the account menu.
+    getMe.mockResolvedValueOnce(ada)
+    await act(async () => {
+      await store.set(fetchMeAtom)
+    })
+    expect(identifyCustomer).toHaveBeenCalledTimes(1)
+    expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.objectContaining({ email: 'ada@pug.sh' }))
+  })
+
+  it('stops the tracking of an account that opted out before the workspace is there', async () => {
+    batchGet.mockReturnValue(new Promise(() => {}))
+    const me = deferredMe()
+    const store = mount()
+    await waitFor(() => expect(getMe).toHaveBeenCalled())
+    expect(setAnalyticsOptOut).not.toHaveBeenCalled()
+
+    await act(async () => {
+      me.settle(adaOptedOut)
+    })
+    // The workspace is still on its way, and what is held back goes out in a few seconds.
+    expect(store.get(activeProjectAtom)).toBeNull()
+    expect(setAnalyticsOptOut).toHaveBeenCalledWith(true)
+  })
+
+  it('never identifies an account that opted out', async () => {
+    getMe.mockResolvedValue(adaOptedOut)
+    const store = mount()
+    await settledWorkspace(store)
+    await waitFor(() => expect(setAnalyticsOptOut).toHaveBeenCalledWith(true))
+    act(() => {
+      store.set(activeOrgAtom, orgB)
+    })
+    expect(identifyCustomer).not.toHaveBeenCalled()
+  })
+
+  it('tracks somebody else who signs in where an account had opted out', async () => {
+    getMe.mockResolvedValueOnce(adaOptedOut).mockResolvedValueOnce(bob)
+    const store = mount()
+    await settledWorkspace(store)
+    await waitFor(() => expect(setAnalyticsOptOut).toHaveBeenLastCalledWith(true))
+
+    act(() => {
+      store.set(jwtAtom, jwtFor('cust-2'))
+    })
+    await waitFor(() =>
+      expect(identifyCustomer).toHaveBeenCalledWith('cust-2', expect.objectContaining({ email: 'bob@pug.sh' })),
+    )
+    expect(setAnalyticsOptOut).toHaveBeenLastCalledWith(false)
+    // The SDK drops an identify() that comes while it is off.
+    const [onAgain] = setAnalyticsOptOut.mock.invocationCallOrder.slice(-1)
+    expect(onAgain).toBeLessThan(identifyCustomer.mock.invocationCallOrder[0])
+  })
+
+  it('leaves the tracking off when an account that opted out signs out', async () => {
+    getMe.mockResolvedValue(adaOptedOut)
+    const store = mount()
+    await waitFor(() => expect(setAnalyticsOptOut).toHaveBeenCalledWith(true))
+    act(() => {
+      store.set(jwtAtom, '')
+      store.set(refreshTokenAtom, '')
+    })
+    await waitFor(() => expect(resetIdentity).toHaveBeenCalled())
+    expect(setAnalyticsOptOut).not.toHaveBeenCalledWith(false)
+  })
+
+  it('asks on a shared dashboard too before it identifies anybody', async () => {
+    const me = deferredMe()
+    mountShared()
+    await waitFor(() => expect(getMe).toHaveBeenCalledTimes(1))
+    expect(identifyCustomer).not.toHaveBeenCalled()
+
+    await act(async () => {
+      me.settle(ada)
+    })
+    expect(identifyCustomer).toHaveBeenCalledWith('cust-1', { email: 'ada@pug.sh' })
+  })
+
+  it('never identifies an account that opted out on a shared dashboard', async () => {
+    getMe.mockResolvedValue(adaOptedOut)
+    mountShared()
+    await waitFor(() => expect(setAnalyticsOptOut).toHaveBeenCalledWith(true))
+    expect(identifyCustomer).not.toHaveBeenCalled()
   })
 
   it('states the role in English whatever language the app is in', async () => {
@@ -186,37 +290,27 @@ describe('analytics identity', () => {
   })
 
   it('never carries an email onto the next account on the shared-dashboard route', async () => {
-    const store = createStore()
-    store.set(refreshTokenAtom, 'refresh-token')
-    store.set(jwtAtom, jwtFor('cust-1'))
-
-    // The route never fetches for itself, so the address can only be one an earlier visit left.
     getMe.mockResolvedValueOnce(ada)
-    await act(async () => {
-      await store.set(fetchMeAtom)
-    })
-
-    render(
-      <Provider store={store}>
-        <AnalyticsIdentity awaitWorkspace={false} />
-      </Provider>,
-    )
-
+    const store = mountShared()
     // Asserted in both directions: against a meAtom that just always returned null, the switch
     // below would look correct for the wrong reason and this test would pass without the mask.
     await waitFor(() =>
       expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.objectContaining({ email: 'ada@pug.sh' })),
     )
 
-    // A cross-tab sign-in. awaitWorkspace false leaves emailExpected false, so the meStatus gate is
-    // skipped entirely and the keyed read on meAtom is the only thing between cust-1's address and
-    // cust-2's profile: no fetch runs here to clear it, the way one does everywhere else.
+    // A cross-tab sign-in. Until GetMe answers for cust-2, the keyed read on meAtom is the only thing
+    // between cust-1's address and cust-2's profile.
+    const second = deferredMe()
     act(() => {
       store.set(jwtAtom, jwtFor('cust-2'))
     })
+    await waitFor(() => expect(getMe).toHaveBeenCalledTimes(2))
+    expect(identifyCustomer).not.toHaveBeenCalledWith('cust-2', expect.anything())
 
-    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledWith('cust-2', {}))
-    expect(identifyCustomer).not.toHaveBeenCalledWith('cust-2', expect.objectContaining({ email: 'ada@pug.sh' }))
+    await act(async () => {
+      second.settle(bob)
+    })
+    expect(identifyCustomer).toHaveBeenCalledWith('cust-2', { email: 'bob@pug.sh' })
   })
 
   it('does not let a failed lookup for one account state the next', async () => {
@@ -227,7 +321,6 @@ describe('analytics identity', () => {
     await act(async () => {
       first.fail(offline())
     })
-    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledTimes(1))
 
     const second = deferredMe()
     act(() => {
@@ -235,9 +328,8 @@ describe('analytics identity', () => {
     })
     await waitFor(() => expect(getMe).toHaveBeenCalledTimes(2))
 
-    // An unkeyed status let cust-1's failure open the gate for cust-2, and state it with cust-1's
-    // org traits, since the workspace hasn't reset this render either.
-    expect(identifyCustomer).not.toHaveBeenCalledWith('cust-2', expect.anything())
+    // An unkeyed status let cust-1's failure stand for cust-2, who was then never asked about.
+    expect(identifyCustomer).not.toHaveBeenCalled()
 
     await act(async () => {
       second.settle(bob)
@@ -337,6 +429,7 @@ describe('analytics identity', () => {
   })
 
   it('keeps the anonymous ID on a signed-out boot', async () => {
+    getMe.mockResolvedValue(ada)
     const store = createStore()
     render(
       <Provider store={store}>
@@ -347,7 +440,7 @@ describe('analytics identity', () => {
     act(() => {
       store.set(jwtAtom, jwtFor('cust-1'))
     })
-    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledWith('cust-1', {}))
+    await waitFor(() => expect(identifyCustomer).toHaveBeenCalledWith('cust-1', { email: 'ada@pug.sh' }))
     expect(resetIdentity).not.toHaveBeenCalled()
   })
 
