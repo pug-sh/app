@@ -374,7 +374,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderReason = (reason: string) => (
     <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
       <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-      <p className="text-sm">{reason}</p>
+      <p className="text-center text-sm">{reason}</p>
     </div>
   )
 
