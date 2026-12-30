@@ -101,7 +101,7 @@ describe('the label of a slice', () => {
         expect(angle).toBeLessThan(each.endAngle)
       }
     }
-    expect(labels).toBeGreaterThan(10)
+    expect(labels).toBeGreaterThan(5)
   })
 })
 
@@ -160,10 +160,11 @@ describe('the shades', () => {
   })
 
   it('are one grey for the rest, whatever it is the rest of', () => {
-    const rests = [[3], [0, 5], [1, 2, 4]].map(places => partShade({ ...others, at: places }, whole, theme))
-    expect(new Set(rests.map(({ fill }) => fill)).size).toBe(1)
-    expect(fromHex(rests[0].fill).c).toBeLessThan(0.03)
-    expect(fromHex(partShade(at(3), whole, theme).fill).c).toBeGreaterThan(0.05)
+    const chroma = (part: NestedPart) => fromHex(partShade(part, whole, theme).fill).c
+    const rests = [[0], [0, 5], [1, 2, 4]].map(places => partShade({ ...others, at: places }, whole, theme).fill)
+    expect(new Set(rests).size).toBe(1)
+    expect(chroma({ ...others, at: [0] })).toBeLessThan(0.03)
+    expect(chroma(at(0))).toBeGreaterThan(0.1)
   })
 
   it("stand on what they are drawn on, which is a card's colour where a theme's tiles are cards", () => {

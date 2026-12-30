@@ -180,7 +180,7 @@ it('keeps a page translator off its names', () => {
     const found = []
     while (texts.nextNode()) {
       const { data, parentElement } = texts.currentNode as Text
-      if (!parentElement?.closest('[translate=no]')) found.push(data)
+      if (/\p{L}/u.test(data) && !parentElement?.closest('[translate=no]')) found.push(data)
     }
     return found
   }

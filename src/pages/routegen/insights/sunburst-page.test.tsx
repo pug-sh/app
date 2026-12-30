@@ -139,9 +139,14 @@ describe('Sunburst', () => {
     await open(asked([row()]))
     await waitFor(() => expect(requests()).toHaveLength(1))
     rpc.query.mockImplementation(() => new Promise(resolve => void (answer = resolve)))
+    const said = () =>
+      ["This server doesn't support this kind of chart yet", 'No events recorded in this period'].filter(text =>
+        screen.queryByText(text),
+      )
     await pick('view Line', 'Sunburst')
-    expect(screen.queryByText("This server doesn't support this kind of chart yet")).toBeNull()
-    expect(screen.queryByText('No events recorded in this period')).toBeNull()
+    expect(said()).toEqual([])
+    await waitFor(() => expect(requests()).toHaveLength(2))
+    expect(said()).toEqual([])
     await act(async () => answer(trends({ nestedTotals: CHANNELS })))
     expect(screen.getByRole('button', { name: 'Show the parts of Email' })).toBeTruthy()
   })
