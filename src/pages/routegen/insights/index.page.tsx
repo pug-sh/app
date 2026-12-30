@@ -654,13 +654,12 @@ const Insights = () => {
   }, [result, resultKinds])
 
   const funnelResult = result.case === 'funnel' ? result.value : undefined
-  // One with values by position has none where nobody did its first event, and a funnel by a property where no event
-  // has it.
+  // One with values by position has none where nobody did its first event, nor has a split funnel. A funnel by a
+  // property has none where no event has it.
+  const canLackSeries =
+    hasValues(resultSpec) || !!oncePerOf(funnelResult) || (!!funnelResult && resultBreakdowns.length > 0)
   const emptySeriesResult =
-    (result.case === 'retention' || result.case === 'funnel') &&
-    result.value.series.length === 0 &&
-    !hasValues(resultSpec) &&
-    !oncePerOf(funnelResult)
+    (result.case === 'retention' || result.case === 'funnel') && result.value.series.length === 0 && !canLackSeries
 
   useEffect(() => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
@@ -881,7 +880,10 @@ const Insights = () => {
       return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
     }
     if (drawnCase === 'funnel' && hasFunnelData(funnelSeriesData)) {
-      return { name: 'pug-insights-funnel.csv', write: () => funnelCsv(funnelSeriesData, resultBreakdowns) }
+      return {
+        name: 'pug-insights-funnel.csv',
+        write: () => funnelCsv(funnelSeriesData, resultBreakdowns, funnelResult?.sameProperties[0]),
+      }
     }
     // The chart says so where it lacks something, which a file can't.
     if (userFlow && userFlow.links.length > 0 && !sankeyIncompleteReason(userFlow)) {
@@ -942,6 +944,7 @@ const Insights = () => {
     eventKinds: chartEventKinds(),
     topK,
     sessionMetric: askedSpec.session?.metric,
+    oncePer: askedSpec.sameProperties[0],
   })
   const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
   const shareLink = (title: string) =>
@@ -1228,6 +1231,7 @@ const Insights = () => {
               includeCookieless={includeCookieless}
               personBased={cookielessPersonBased}
               addsUp={addsUp}
+              byTry={askedSpec.sameProperties.length > 0}
               onChange={setIncludeCookieless}
             />
           )}

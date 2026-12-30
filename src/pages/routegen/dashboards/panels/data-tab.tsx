@@ -368,6 +368,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
             addsUp={addsUp}
+            byTry={spec.sameProperties.length > 0}
             onChange={setIncludeCookieless}
           />
         ) : null}

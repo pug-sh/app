@@ -341,6 +341,18 @@ describe('what it says of what it counts', () => {
   })
 })
 
+// A split has a part for each value that somebody began with, so it can have none.
+it.each([
+  ['a split is no surprise', [`bd=${encodeURIComponent(JSON.stringify(['$browser']))}`], 0],
+  ['a funnel in one piece is one', [], 1],
+])('takes no series for nothing recorded, which of %s', async (_, more, times) => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  query.mockResolvedValue(answer({}))
+  open(...more)
+  expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+  expect(warn).toHaveBeenCalledTimes(times)
+})
+
 describe('the list of what it can count once per', () => {
   it('waits for the properties of every step', async () => {
     let land = (_: GetFilterSchemaResponse) => {}

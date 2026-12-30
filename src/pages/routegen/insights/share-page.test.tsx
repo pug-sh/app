@@ -19,6 +19,7 @@ import {
 import { validator } from '@/network/validator'
 import { COUNTRIES as NESTED } from '@/test/nested-answers'
 import { timed } from '@/test/step-timing'
+import { byTry } from '@/test/tries'
 
 const { rpc, org } = vi.hoisted(() => ({
   rpc: { query: vi.fn(), getFilterSchema: vi.fn(), list: vi.fn(), addTiles: vi.fn(), create: vi.fn() },
@@ -132,6 +133,19 @@ it('links to the bars and the dates on the page, under the title of its chart', 
     displayName: 'Trends · signup',
     granularity: Granularity.WEEK,
     dates: { case: 'rollingRange', value: RollingRange.LAST_7_DAYS },
+  })
+})
+
+it('has what counts once in the title of a funnel by a property', async () => {
+  const steps = ['level_started', 'level_completed'].map(kind => ({ kind, filters: [] }))
+  const value = byTry({ level_started: 780, level_completed: 203 }, [
+    [780, 0],
+    [203, 0],
+  ])
+  await open(`${param('ef', steps)}&it=${InsightType.FUNNEL}&fp=attempt_id`, { result: { case: 'funnel', value } })
+  expect(await linked()).toMatchObject({
+    displayName: 'Funnel · level_started, level_completed · once per attempt_id',
+    insight: { spec: { sameProperties: ['attempt_id'] } },
   })
 })
 

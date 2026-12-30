@@ -176,6 +176,17 @@ describe('dashboard tile editor on open', () => {
     expect(spec()?.sameProperties).toEqual(['attempt_id'])
   })
 
+  it('says what a funnel by a property loses of the visitors it can count', () => {
+    const spec = {
+      insightType: InsightType.FUNNEL,
+      events: ['level_started', 'level_completed'].map(kind => ({ event: { kind } })),
+      sameProperties: ['attempt_id'],
+      includeCookieless: true,
+    }
+    renderTile(create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } }))
+    expect(screen.getByRole('button', { name: 'Cookieless counted' }).title).toContain('a try that runs past midnight')
+  })
+
   it("shows a user flow's own number of steps, and keeps it until another is picked", () => {
     const spec = renderTile(
       create(DashboardTileSchema, {
