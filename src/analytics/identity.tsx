@@ -100,7 +100,12 @@ const AnalyticsIdentity = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
     if (!asksMe || !me) return
     // Ahead of the settle gate: the SDK holds events back for a few seconds only, and drops them here.
     setAnalyticsOptOut(me.analyticsOptedOut)
-    if (me.analyticsOptedOut) return
+    if (me.analyticsOptedOut) {
+      // The SDK no longer knows who this is, so an opt-in on the same page has to state the same traits again.
+      sentCustomerId.current = null
+      sentTraits.current = null
+      return
+    }
 
     // Bootstrap resolves the org, then the project, a render apart. Each of those states is a real
     // change, so the dedup below (which only catches *repeats*) would let every one of them send.

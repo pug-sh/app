@@ -109,11 +109,13 @@ export type CustomerTraits = {
   readonly projectName?: string
 }
 
-export const identifyCustomer = (customerId: string, traits: CustomerTraits) => {
+// Nobody has to wait for this. It never rejects: the SDK logs a failure itself, and nothing here could react to one.
+export const identifyCustomer = async (customerId: string, traits: CustomerTraits) => {
   if (!analyticsEnabled) return
-  // identify() returns a promise that never rejects: failures are logged inside the SDK. Nothing
-  // here can react to a failed identify anyway, so it's deliberately not awaited.
-  void identify(customerId, traits)
+  await identify(customerId, traits)
+  // The SDK stores the ID once the server has answered, even where the account opted out in between. Told "denied" once
+  // more, it deletes the ID again. setAnalyticsOptOut would skip that, as nothing changes.
+  if (getTrackingConsent() === 'denied') setTrackingConsent('denied')
 }
 
 export const resetIdentity = () => {
