@@ -62,6 +62,11 @@ it('has its parts in a table, each with its share of what is in the middle', () 
     ['(others)', '50', '5.0%'],
   ])
   expect(screen.getByRole('table', { name: 'total: 1,000' })).toBeTruthy()
+  // It is the legend of the rings.
+  const dots = screen.getAllByRole('row').map(row => row.querySelector<HTMLElement>('.rounded-full')?.style.background)
+  const fills = ['0', '1', '2', '3'].map(key => slice(key).querySelector('path')?.getAttribute('fill'))
+  expect(dots).toEqual([undefined, ...fills])
+  expect(new Set(fills).size).toBe(4)
 })
 
 it('opens a part from the table by keyboard, and goes back by its path', () => {
@@ -97,10 +102,13 @@ it('says what is under the pointer, in a card and in the table', async () => {
   const card = screen.getByText('Share of chart').closest('[data-keeps-width] > *') as HTMLElement
   expect(['winter', 'Email', '150', '15.0%'].filter(text => !within(card).queryByText(text))).toEqual([])
   expect(lit()).toEqual(['0', '0.1'])
-  // A row lights its own slice and those around it, without a card.
-  fireEvent.mouseEnter(screen.getAllByRole('row')[1])
+  const [, email, direct] = screen.getAllByRole('row')
+  expect([email, direct].map(row => row.classList.contains('bg-muted/40'))).toEqual([true, false])
+  // A row lights its own slice and those around it, without a card, and goes on doing so when it is pressed.
+  fireEvent.mouseEnter(email)
+  fireEvent.pointerDown(email, { pointerType: 'mouse' })
   expect(lit()).toEqual(['0', '0.0', '0.1', '0.2'])
-  fireEvent.mouseLeave(screen.getAllByRole('row')[1])
+  fireEvent.mouseLeave(email)
   expect(lit()).toEqual([])
 })
 
@@ -167,15 +175,18 @@ it('goes three levels down, one by one', () => {
 
 it('keeps a page translator off its names', () => {
   const { container } = draw()
-  const texts = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
-  const open = []
-  while (texts.nextNode()) {
-    const { data, parentElement } = texts.currentNode as Text
-    if (/Email|Direct|Social|spring|winter|launch|channel/.test(data) && !parentElement?.closest('[translate=no]')) {
-      open.push(data)
+  const translated = () => {
+    const texts = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+    const found = []
+    while (texts.nextNode()) {
+      const { data, parentElement } = texts.currentNode as Text
+      if (!parentElement?.closest('[translate=no]')) found.push(data)
     }
+    return found
   }
-  expect(open).toEqual([])
+  expect(translated()).toEqual(['All', 'Value', 'Share'])
+  open('Email')
+  expect(translated()).toEqual(['All', 'Value', 'Share'])
 })
 
 it('works on a page that a translator has been over', () => {

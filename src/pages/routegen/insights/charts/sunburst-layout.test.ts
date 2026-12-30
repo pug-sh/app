@@ -53,21 +53,22 @@ describe('the rings', () => {
 })
 
 describe('the label of a slice', () => {
-  // A letter is about 7px wide here.
+  // From the hole to the rim. Ten degrees are 23px wide in the middle of it, and most letters here 8px.
   const slice = (name: string, degrees: number) => ({
     part: { ...whole.parts[0], name },
     startAngle: 0,
     endAngle: (degrees / 360) * FULL,
     innerRadius: 66,
-    outerRadius: 120,
+    outerRadius: 200,
   })
   it.each([
-    ['Email', 90, ['Email', '25.0%']],
-    ['Paid Search', 90, ['Paid', 'Search', '25.0%']],
-    ['spring-sale', 90, ['spring-', 'sale', '25.0%']],
+    ['Paid Search', 60, ['Paid Search', '25.0%']],
+    ['Paid Search', 40, ['Paid', 'Search', '25.0%']],
+    ['spring-sale', 40, ['spring-', 'sale', '25.0%']],
+    ['Newsletters', 40, undefined],
+    ['Email', 40, ['Email', '25.0%']],
     ['Email', 25, ['Email']],
     ['Email', 12, undefined],
-    ['Newsletters', 90, undefined],
   ])(
     'is the name with its share, the name alone or nothing, as there is room: %s in %i degrees',
     (name, degrees, lines) => {
@@ -154,6 +155,15 @@ describe('the shades', () => {
   it('start again below, or a third level would be too pale to tell apart', () => {
     expect(lightness(at(0, 2, 0), at(0, 2))).toBeCloseTo(lightness(at(0, 0), at(0)), 5)
     expect(lightness(at(0, 2, 0), at(0))).toBeGreaterThan(lightness(at(0, 2, 0), at(0, 2)))
+    // Around the second level it is paler, and still no part of the ground.
+    expect(lightness(at(0, 9, 9), at(0))).toBeLessThan(0.95)
+  })
+
+  it('are one grey for the rest, whatever it is the rest of', () => {
+    const rests = [[3], [0, 5], [1, 2, 4]].map(places => partShade({ ...others, at: places }, whole, theme))
+    expect(new Set(rests.map(({ fill }) => fill)).size).toBe(1)
+    expect(fromHex(rests[0].fill).c).toBeLessThan(0.03)
+    expect(fromHex(partShade(at(3), whole, theme).fill).c).toBeGreaterThan(0.05)
   })
 
   it("stand on what they are drawn on, which is a card's colour where a theme's tiles are cards", () => {

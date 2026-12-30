@@ -37,8 +37,7 @@ export const nestedParts = (rows: readonly NestedTotal[], breakdowns: readonly s
     const at = parent ? [...parent.at, parent.parts.length] : []
     const part: NestedPart = { value, name, total, isOthers, at, parts: [] }
     parent?.parts.push(part)
-    // A real value can have the name of the rest, which has no parts.
-    if (!isOthers) byPath.set(pathKey(breakdownValues), part)
+    byPath.set(pathKey(breakdownValues), part)
   }
   return byPath.get(pathKey([]))
 }
@@ -53,7 +52,8 @@ export const isSplit = ({ parts }: NestedPart): boolean => {
 export const openedTrail = (whole: NestedPart, values: readonly string[]) => {
   const trail = [whole]
   for (const value of values) {
-    const next = trail[trail.length - 1].parts.find(part => part.value === value && !part.isOthers)
+    // The rest can have the same value. It comes last, and has no parts to open.
+    const next = trail[trail.length - 1].parts.find(part => part.value === value)
     if (!next || !isSplit(next)) break
     trail.push(next)
   }
@@ -88,11 +88,11 @@ export const sunburstBlockedReason = ({
 
 /** The same of a saved query, whose event can be every kind at once. */
 export const nestBlockedReason = (spec: InsightQuerySpec) => {
-  if (spec.insightType !== InsightType.TRENDS || spec.session) return needsBreakdowns()
+  if (spec.insightType !== InsightType.TRENDS) return needsBreakdowns()
   const isOneEvent = spec.events.every(({ event, combineKinds }) => event?.kind || combineKinds)
   return isOneEvent ? sunburstBlockedReason(spec) : needsBreakdowns()
 }
 
 /** Whether an answer has lines in place of the nested totals it was asked for, as an older server sends. */
-export const lacksNesting = (spec: InsightQuerySpec | undefined, { nestedTotals, series }: TrendsResult) =>
-  !!spec?.nestBreakdowns && nestedTotals.length === 0 && series.length > 0
+export const lacksNesting = (spec: InsightQuerySpec | undefined, { series }: TrendsResult) =>
+  !!spec?.nestBreakdowns && series.length > 0
