@@ -9,7 +9,7 @@ const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 
 // Between a colour with dark text and one with light text neither of the two reads. So the theme's own goes towards
 // black or white, only as far as the cell needs: one of those always has 4.5:1.
-const textOn = (cell: Oklch, inks: [Oklch, Oklch]) => {
+export const textOn = (cell: Oklch, inks: [Oklch, Oklch]) => {
   const end = higherContrast(WHITE, BLACK, cell)
   const own = higherContrast(...inks, end === WHITE ? BLACK : WHITE)
   for (let share = 0; share < 1; share += 0.1) {

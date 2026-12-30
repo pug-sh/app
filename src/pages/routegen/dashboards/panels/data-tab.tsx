@@ -43,7 +43,7 @@ import {
   getInsightEditorDefaults,
   specHasIncompleteNumericAggregation,
 } from '../query'
-import { DEFAULT_DASHBOARD_TILE_VIEW_MODE, isPinnedViewMode, PINNED_VIEW_MODE } from '../tile-settings'
+import { DEFAULT_DASHBOARD_TILE_VIEW_MODE, isPinnedViewMode, PINNED_VIEW_MODE, specForView } from '../tile-settings'
 import { InsightFields } from './insight-fields'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
@@ -194,7 +194,10 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     const { spec: written } = tile.content.value
     if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
     const patch: Partial<DashboardTile> = {
-      content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, { spec: specForView(spec, tile.viewMode) }),
+      },
     }
     // Both directions, or the tile strands: a pinned view is the only one its insight type can
     // take, and no other insight type can render it. Switching away used to leave viewMode on SANKEY.

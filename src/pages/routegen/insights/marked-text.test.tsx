@@ -21,6 +21,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SUMS, TIMES } from '@/test/how-often-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
@@ -262,13 +263,23 @@ it('marks the text of a sum divided by another event, and of one that lacks the 
   const paid = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
   const events = param('ef', [first, { ...second, ...paid, retentionMeasure: spec.retentionMeasure }])
   const spend = { kind: 'ad_spend', filters: [], aggregationProperty: 'amount' }
-  const country = createFilter('$country', PropertySource.AUTO, FilterOperator.IS_SET, [])
+  const is = (property: string, value: string) =>
+    param('pf', [createFilter(property, PropertySource.AUTO, FilterOperator.EQUALS, value)])
+  const customPropertyKeys = [{ name: 'campaign', count: 9n }]
+  getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, { customPropertyKeys }))
 
-  await open(`it=${InsightType.RETENTION}`, events, param('pf', [country]), param('rt', { spend }))
+  await open(`it=${InsightType.RETENTION}`, events, is('$utmCampaign', 'spring'), param('rt', { spend }))
   await answered()
+  expect(screen.getByRole('button', { name: wide('Filter it the same way') })).toBeTruthy()
   fireEvent.pointerOver(document.querySelector('[data-row="0"][data-column="0"]') as Element, { pointerType: 'mouse' })
   await screen.findByText(wide('Sum divided by another event: 33.3%'))
   // The codes read the same in every language.
+  expect(unmarked()).toEqual(['EUR、USD', 'USD'])
+  cleanup()
+
+  await open(`it=${InsightType.RETENTION}`, events, is('$country', 'IN'), param('rt', { spend }))
+  await answered(2)
+  expect(screen.getByText(new RegExp(wide('Filter that event in its own row too')))).toBeTruthy()
   expect(unmarked()).toEqual(['EUR、USD', 'USD'])
   cleanup()
 
@@ -328,6 +339,27 @@ it('marks the text of the hours of a week, and of the card over one', async () =
   await answered()
   fireEvent.pointerOver(screen.getAllByRole('gridcell')[0])
   expect(screen.getByText(wide('Average of'))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+})
+
+it('marks the text of a sunburst, of its card and of a part that is opened', async () => {
+  // It draws in pixels, once its box has some.
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+  await open(param('ef', rows().slice(0, 1)), param('bd', ['country', 'city']))
+  await answered()
+  query.mockResolvedValue(
+    create(QueryResponseSchema, { result: { case: 'trends', value: { nestedTotals: COUNTRIES } } }),
+  )
+  await press('^view')
+  await press('^Sunburst$')
+  expect(await screen.findByRole('img', { name: wide('Sunburst chart') })).toBeTruthy()
+  fireEvent.mouseMove(document.querySelector('[data-slice="0.0"]') as Element)
+  // Over the table's column, and in the card.
+  await waitFor(() => expect(screen.getAllByText(wide('Value'))).toHaveLength(2))
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+  fireEvent.click(document.querySelector('[data-slice="0"]') as Element)
+  expect(screen.getByRole('button', { name: wide('All') })).toBeTruthy()
   expect(unmarked()).toEqual(LETTERS.slice(0, 1))
 })
 

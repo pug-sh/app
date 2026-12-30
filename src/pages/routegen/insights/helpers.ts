@@ -388,6 +388,8 @@ const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.HOW_OFTEN]: 'howOften',
   [InsightType.USER_FLOW]: 'userFlow',
   [InsightType.TOP_K]: 'topK',
+  // A row for each country.
+  [InsightType.MAP]: 'topK',
 }
 
 // Whether an answer is of a kind that this app is too old to draw.
@@ -416,8 +418,6 @@ export const canShareInsight = ({
   resultKey?: string
 }) => {
   if (loading || error || resultKey !== queryKey) return false
-  // The map paints into a WebGL canvas, which a DOM snapshot copies as a blank rectangle.
-  if (insightType === InsightType.MAP) return false
   return drawnCount > 0 && resultCase === RESULT_CASE_BY_TYPE[insightType]
 }
 

@@ -5,11 +5,14 @@ import { inZone } from '@/test/timezone'
 import {
   defaultRange,
   fmtChipRange,
+  inBrowserDays,
+  pickedRangeIn,
+  presetRangeAt,
   refreshTimeRange,
   resolveDashboardTimeRangePreset,
   TIME_RANGE_PRESETS,
 } from './date-presets'
-import { GRANULARITY_MAX_RANGE_MS } from './granularity'
+import { clampRange, GRANULARITY_MAX_RANGE_MS, MAX_SUPPORTED_RANGE_MS } from './granularity'
 
 // lastNMonths is module-private, so these go through the preset list.
 const resolvePreset = (label: string) => {
@@ -70,6 +73,15 @@ describe('lastNMonths', () => {
 })
 
 const HOUR_MS = 60 * 60 * 1000
+
+// Cairo set its clocks back at midnight on October 30, 2026, so the hour before came twice.
+it('counts a day to its very end, where its last hour comes twice', () => {
+  inZone('Africa/Cairo', () => {
+    at(2026, 9, 30, 15)
+    const { from, to } = resolvePreset('Yesterday')
+    expect([from, to].map(date => date.toISOString())).toEqual(['2026-10-28T21:00:00.000Z', '2026-10-29T21:59:59.999Z'])
+  })
+})
 
 // setHours counted wall-clock hours, so the preset queried a window its own label disagreed with.
 describe('lastNHours', () => {
@@ -286,6 +298,114 @@ describe('minute floor', () => {
   })
 })
 
+describe('a range picked in the browser, in the days of a zone', () => {
+  const inKolkata = (from: Date, to: Date, label?: string) => {
+    const range = pickedRangeIn({ from, to, label }, 'Asia/Kolkata')
+    return [range.from, range.to].map(date => date.toISOString())
+  }
+
+  it('has the same days, across a change of the clocks on either side', () => {
+    inZone('America/New_York', () => {
+      // New York sets its clocks back on November 1, 2026.
+      expect(inKolkata(new Date(2026, 9, 31), new Date(new Date(2026, 10, 3).getTime() - 1))).toEqual([
+        '2026-10-30T18:30:00.000Z',
+        '2026-11-02T18:29:59.999Z',
+      ])
+    })
+  })
+
+  it('stays as it is when it is not whole days', () => {
+    inZone('America/New_York', () => {
+      const [from, to] = [new Date(2026, 11, 1), new Date(2026, 11, 4, 9)]
+      expect(inKolkata(from, to)).toEqual([from.toISOString(), to.toISOString()])
+      expect(inKolkata(to, new Date(new Date(2026, 11, 6).getTime() - 1))[0]).toBe(to.toISOString())
+    })
+  })
+
+  // New York's clocks were ahead on the first of these days and aren't on the last, so they take an hour more there.
+  it('is never longer than the longest range there is', () => {
+    inZone('UTC', () => {
+      const tenYears = { from: new Date(2016, 10, 3), to: new Date(new Date(2026, 10, 3).getTime() - 1) }
+      expect(clampRange(tenYears)).toBe(tenYears)
+      const { from, to } = pickedRangeIn(tenYears, 'America/New_York')
+      expect(to.toISOString()).toBe('2026-11-03T04:59:59.999Z')
+      expect(to.getTime() - from.getTime()).toBe(MAX_SUPPORTED_RANGE_MS)
+    })
+  })
+
+  it.each([
+    // Half past one in the night of the 15th in Kolkata, and afternoon on the 14th in New York.
+    ['Yesterday', '2026-11-14T20:00:40Z', '2026-11-13T18:30:00.000Z', '2026-11-14T18:29:59.999Z'],
+    ['Last 7 days', '2026-11-14T20:00:40Z', '2026-11-07T18:30:00.000Z', '2026-11-14T20:00:00.000Z'],
+    // The first minute of the 15th there. Up to its start there would be nothing.
+    ['Today', '2026-11-14T18:30:40Z', '2026-11-14T18:30:00.000Z', '2026-11-14T18:30:40.000Z'],
+  ])('is what its name says there: %s at %s', (label, now, from, to) => {
+    inZone('America/New_York', () => {
+      vi.useFakeTimers({ now: Date.parse(now) })
+      expect(inKolkata(new Date(), new Date(), label)).toEqual([from, to])
+    })
+  })
+})
+
+// Nuuk goes from 23:00 on March 28, 2026 straight to midnight.
+describe('a range by its name in a zone, at an hour that the browser’s clocks skip', () => {
+  it.each([
+    ['Yesterday', '2026-03-28T23:30:00Z', '2026-03-27T00:00:00.000Z', '2026-03-27T23:59:59.999Z'],
+    ['Last 7 days', '2026-03-28T23:30:00Z', '2026-03-21T00:00:00.000Z', '2026-03-28T23:30:00.000Z'],
+    // The hour is there that day, and was not on the first of the seven.
+    ['Last 7 days', '2026-04-04T23:30:00Z', '2026-03-28T00:00:00.000Z', '2026-04-04T23:30:00.000Z'],
+  ])('has the zone’s days: %s at %s', (label, now, from, to) => {
+    inZone('America/Nuuk', () => {
+      const range = presetRangeAt(label, new Date(now), 'UTC')
+      expect([range?.from, range?.to].map(date => date?.toISOString())).toEqual([from, to])
+    })
+  })
+})
+
+describe('a range of a zone, in the days of the browser', () => {
+  const inLosAngeles = (from: string, to: string) => {
+    const range = inBrowserDays({ from: new Date(from), to: new Date(to), label: 'Mine' }, 'Asia/Kolkata')
+    return [range.from, range.to].map(date => date.toISOString())
+  }
+
+  // Los Angeles sets its clocks back on November 1, 2026.
+  it.each([
+    [
+      'whole days',
+      '2026-10-31T18:30:00Z',
+      '2026-11-03T18:29:59.999Z',
+      '2026-11-01T07:00:00.000Z',
+      '2026-11-04T07:59:59.999Z',
+    ],
+    // Half past one in the night of the 15th there, and noon on the 14th here.
+    [
+      'days up to now',
+      '2026-11-14T18:30:00Z',
+      '2026-11-14T20:00:00Z',
+      '2026-11-15T08:00:00.000Z',
+      '2026-11-16T07:59:59.999Z',
+    ],
+  ])('has the same days: %s', (_, from, to, first, last) => {
+    inZone('America/Los_Angeles', () => {
+      expect(inLosAngeles(from, to)).toEqual([first, last])
+    })
+  })
+
+  it('goes back to the zone’s days when it is picked', () => {
+    inZone('America/Los_Angeles', () => {
+      const range = { from: new Date('2026-10-31T18:30:00Z'), to: new Date('2026-11-03T18:29:59.999Z') }
+      expect(pickedRangeIn(inBrowserDays(range, 'Asia/Kolkata'), 'Asia/Kolkata')).toEqual(range)
+    })
+  })
+
+  it('stays as it is when it starts within a day', () => {
+    inZone('America/Los_Angeles', () => {
+      const hours = ['2026-11-13T20:00:00.000Z', '2026-11-14T20:00:00.000Z'] as const
+      expect(inLosAngeles(...hours)).toEqual(hours)
+    })
+  })
+})
+
 describe('fmtChipRange', () => {
   const march = (day: number, ...time: number[]) => new Date(new Date().getFullYear(), 2, day, ...(time as [number]))
 
@@ -297,4 +417,16 @@ describe('fmtChipRange', () => {
     ['whole days, midnight to midnight', march(4), march(5), 'Mar 4 – Mar 5'],
     ['two days', march(4, 9), march(6, 9), 'Mar 4 – Mar 6'],
   ])('names %s', (_, from, to, label) => expect(fmtChipRange({ from, to })).toBe(label))
+
+  it.each([
+    ['whole days', '2026-11-30T18:30:00Z', '2026-12-28T18:29:59.999Z', 'Dec 1 – Dec 28'],
+    ['days up to now', '2026-11-28T18:30:00Z', '2026-12-29T20:34:00Z', 'Nov 29 – Dec 30'],
+    ['part of a day', '2026-12-04T03:30:00Z', '2026-12-04T16:00:00Z', 'Dec 4, 09:00 – 21:30'],
+    ['the end of last year', '2025-12-30T18:30:00Z', '2026-01-02T18:29:59.999Z', 'Dec 31, 2025 – Jan 2'],
+  ])('names %s of a zone, wherever the browser is', (_, from, to, label) => {
+    inZone('America/Los_Angeles', () => {
+      vi.useFakeTimers({ now: Date.parse('2026-12-30T06:00:00Z'), toFake: ['Date'] })
+      expect(fmtChipRange({ from: new Date(from), to: new Date(to) }, 'Asia/Kolkata')).toBe(label)
+    })
+  })
 })

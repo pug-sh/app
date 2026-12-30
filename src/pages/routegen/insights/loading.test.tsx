@@ -87,7 +87,8 @@ it('draws the range total when switching to Treemap without running the query ag
 
   fireEvent.click(screen.getByText('view'))
   fireEvent.click(screen.getByRole('button', { name: 'Treemap' }))
-  const table = await screen.findByRole('table', { name: /^Treemap chart/ })
+  // Its code loads on demand, which can take longer than the usual second.
+  const table = await screen.findByRole('table', { name: /^Treemap chart/ }, { timeout: 4000 })
   expect(within(table).getByRole('cell', { name: '12' })).toBeTruthy()
   expect(query).toHaveBeenCalledOnce()
 })

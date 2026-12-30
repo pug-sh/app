@@ -1943,6 +1943,14 @@ msgstr "Значений в фильтре может быть не больше
 msgid "A filter group can have at most {max} filters"
 msgstr "Фильтров в группе может быть не больше {max}"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "A formula here uses hidden lines, and a link would send their numbers along. Show the lines first, or remove the formula."
+msgstr "Формула использует скрытые линии, и по ссылке передавались бы и их числа. Сначала покажите эти линии или удалите формулу."
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "A formula here uses hidden lines. Their numbers are sent along, though the page doesn't show them."
+msgstr "Одна из формул использует скрытые линии. Их числа тоже передаются, хотя на странице их не видно."
+
 #: src/lib/query-limits.ts
 msgid "A funnel can have at most {FUNNEL_MAX_STEPS} steps"
 msgstr "Шагов в воронке может быть не больше {FUNNEL_MAX_STEPS}"
@@ -1955,6 +1963,14 @@ msgstr "Цель с таким названием уже есть."
 msgid "A light variant needs a light background"
 msgstr "Светлому варианту нужен светлый фон"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "A link can't show this view yet."
+msgstr "Ссылка пока не может показать этот вид."
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A link can't show this view yet. Switch it back to Conversion first."
+msgstr "Ссылка пока не может показать этот вид. Сначала вернитесь к виду «Конверсия»."
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "A link to a theme file"
 msgstr "Ссылка на файл темы"
@@ -1966,6 +1982,10 @@ msgstr "После смены издателя люди, которые вход
 #: src/components/last-release.tsx
 msgid "A new version of <0>{hostname}</0> went out on {day} around {clock}."
 msgstr "Новая версия <0>{hostname}</0> вышла {day} около {clock}."
+
+#: src/lib/error-reasons.ts
+msgid "A project can have at most 100 links to charts. Delete one to add another."
+msgstr "В проекте может быть не больше 100 ссылок на графики. Удалите одну, чтобы добавить другую."
 
 #: src/lib/error-reasons.ts
 msgid "A project can have at most 3 goals."
@@ -2301,6 +2321,11 @@ msgctxt "everybody"
 msgid "All"
 msgstr "Все"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgctxt "everything, above the parts that a chart is opened to"
+msgid "All"
+msgstr "Всё"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -2395,9 +2420,65 @@ msgstr "Это отключила и другая организация, под
 msgid "Always dark"
 msgstr "Всегда тёмная"
 
+#: src/lib/rolling-range.ts
+msgid "Always last month"
+msgstr "Всегда прошлый месяц"
+
+#: src/lib/rolling-range.ts
+msgid "Always last week"
+msgstr "Всегда прошлая неделя"
+
 #: src/pages/routegen/settings/theme-mode-control.tsx
 msgid "Always light"
 msgstr "Всегда светлая"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 12 months"
+msgstr "Всегда последние 12 месяцев"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 14 days"
+msgstr "Всегда последние 14 дней"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 24 hours"
+msgstr "Всегда последние 24 часа"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 3 months"
+msgstr "Всегда последние 3 месяца"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 30 days"
+msgstr "Всегда последние 30 дней"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 6 months"
+msgstr "Всегда последние 6 месяцев"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 7 days"
+msgstr "Всегда последние 7 дней"
+
+#: src/lib/rolling-range.ts
+msgid "Always this month"
+msgstr "Всегда текущий месяц"
+
+#: src/lib/rolling-range.ts
+msgid "Always this week"
+msgstr "Всегда текущая неделя"
+
+#: src/lib/rolling-range.ts
+msgid "Always this year"
+msgstr "Всегда текущий год"
+
+#: src/lib/rolling-range.ts
+msgid "Always today"
+msgstr "Всегда сегодняшний день"
+
+#: src/lib/rolling-range.ts
+msgid "Always yesterday"
+msgstr "Всегда вчерашний день"
 
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "Amount"
@@ -2522,6 +2603,22 @@ msgstr "Любое событие"
 #: src/pages/routegen/insights/content.tsx
 msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend</0> from your server, one per campaign and day."
 msgstr "Подойдёт любое событие с числом. Чтобы делить на расходы на рекламу, отправляйте <0>ad_spend</0> со своего сервера: одно событие на кампанию и день."
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Anyone with the link and the password can see this chart."
+msgstr "Этот график может посмотреть любой, у кого есть ссылка и пароль."
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Anyone with the link and the password can view this dashboard."
+msgstr "Этот дашборд может посмотреть любой, у кого есть ссылка и пароль."
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Anyone with the link can see this chart."
+msgstr "Этот график может посмотреть любой, у кого есть ссылка."
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Anyone with the link can then see this chart."
+msgstr "Тогда этот график сможет посмотреть любой, у кого есть ссылка."
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
@@ -3111,8 +3208,9 @@ msgid "Can't tell yet"
 msgstr "Пока неясно"
 
 #: src/pages/oauth-authorize.tsx
-#: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/incoming-panel.tsx
+#: src/pages/routegen/dashboards/row-question.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -3155,9 +3253,21 @@ msgstr "caution слишком похож на positive или negative при �
 msgid "Cell size shows each value relative to the others."
 msgstr "Размер каждой ячейки показывает её значение относительно остальных."
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Change"
+msgstr "Изменить"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "На платёжном портале можно сменить тариф, отменить подписку, обновить карту и получить счета."
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Change or delete it later under <0>Dashboards</0>."
+msgstr "Изменить или удалить её можно позже в разделе <0>Дашборды</0>."
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Change password"
+msgstr "Изменить пароль"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Change plan in the billing portal"
@@ -3192,11 +3302,11 @@ msgstr "График"
 msgid "chart colour {line} is {has} on {ground}; needs {needs}"
 msgstr "цвет графика {line} на {ground}: {has}, нужно {needs}"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Chart copied to clipboard"
 msgstr "График скопирован в буфер обмена"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Chart image downloaded"
 msgstr "Изображение графика скачано"
 
@@ -3352,7 +3462,7 @@ msgstr "ID клиента"
 msgid "Client secret"
 msgstr "Секрет клиента"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Clipboard not available"
 msgstr "Буфер обмена недоступен"
 
@@ -3682,7 +3792,7 @@ msgstr "Не удалось скопировать. Выделите текст 
 msgid "Copy for AI"
 msgstr "Копировать для ИИ"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Copy image"
 msgstr "Копировать изображение"
 
@@ -3695,7 +3805,9 @@ msgid "Copy key {key}"
 msgstr "Копировать ключ {key}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Copy link"
 msgstr "Копировать ссылку"
 
@@ -3744,7 +3856,7 @@ msgstr "возможно, случайность"
 msgid "Could not apply the {property} filter"
 msgstr "Не удалось применить фильтр {property}"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Could not capture chart image"
 msgstr "Не удалось сделать снимок графика"
 
@@ -3756,7 +3868,7 @@ msgstr "Не удалось проверить, есть ли события. П
 msgid "Could not load filters. Retry"
 msgstr "Не удалось загрузить фильтры. Повторить"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Could not render share image"
 msgstr "Не удалось создать изображение"
 
@@ -3834,6 +3946,10 @@ msgstr "Не удалось посчитать прямо сейчас"
 msgid "Couldn't delete the idea"
 msgstr "Не удалось удалить идею"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Couldn't delete the link"
+msgstr "Не удалось удалить ссылку"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Couldn't delete the note."
 msgstr "Не удалось удалить заметку."
@@ -3882,6 +3998,10 @@ msgstr "Не удалось загрузить цели"
 msgid "Couldn't load the ideas"
 msgstr "Не удалось загрузить идеи"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Couldn't load the links to charts."
+msgstr "Не удалось загрузить ссылки на графики."
+
 #: src/components/activity-map-view.tsx
 msgid "Couldn't load the map"
 msgstr "Не удалось загрузить карту"
@@ -3893,6 +4013,10 @@ msgstr "Не удалось загрузить заметки."
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
 msgstr "Не удалось загрузить сводку по этому краулеру."
+
+#: src/pages/shared-dashboard.tsx
+msgid "Couldn't load this page"
+msgstr "Не удалось загрузить эту страницу"
 
 #: src/pages/routegen/settings/appearance/project-theme.ts
 msgid "Couldn’t load this project’s theme. Showing your theme instead."
@@ -3961,6 +4085,11 @@ msgstr "Не удалось сохранить тему по умолчанию"
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
 msgstr "Не удалось сохранить цель"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Couldn't save the link"
+msgstr "Не удалось сохранить ссылку"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Couldn't save the note."
@@ -4185,10 +4314,6 @@ msgstr "Название дашборда"
 msgid "Dashboard name is required"
 msgstr "Укажите название дашборда"
 
-#: src/pages/shared-dashboard.tsx
-msgid "Dashboard not available"
-msgstr "Дашборд недоступен"
-
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Dashboard not found"
 msgstr "Дашборд не найден"
@@ -4315,6 +4440,7 @@ msgstr "период по умолчанию"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "Default range"
 msgstr "Период по умолчанию"
@@ -4325,6 +4451,7 @@ msgstr "По умолчанию: {name}"
 
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -4350,9 +4477,17 @@ msgstr "Удалить дашборд"
 msgid "Delete dashboard?"
 msgstr "Удалить дашборд?"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Delete link"
+msgstr "Удалить ссылку"
+
 #: src/pages/routegen/settings/project/delete-project.tsx
 msgid "Delete project"
 msgstr "Удалить проект"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Delete the link to {name}?"
+msgstr "Удалить ссылку на график «{name}»?"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Delete the tile"
@@ -4497,6 +4632,7 @@ msgstr "доходят до события {name}"
 msgid "Do an event"
 msgstr "Доходят до события"
 
+#: src/pages/routegen/insights/nested-totals.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with a formula"
 msgstr "Не сочетается с формулой"
@@ -4535,7 +4671,7 @@ msgstr "глубина прокрутки"
 msgid "Download CSV"
 msgstr "Скачать CSV"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Download PNG"
 msgstr "Скачать PNG"
 
@@ -4824,6 +4960,10 @@ msgstr "Введите секрет клиента ещё раз. Сохранё
 #: src/lib/error-reasons.ts
 msgid "Enter the issuer's HTTPS URL exactly as its OpenID configuration names it, including any trailing slash."
 msgstr "Введите HTTPS-адрес издателя точно так, как он указан в его конфигурации OpenID, включая косую черту в конце, если она есть."
+
+#: src/pages/shared-password.tsx
+msgid "Enter the password"
+msgstr "Введите пароль"
 
 #: src/components/event-filters/filter-validation.ts
 msgid "Enter valid numbers"
@@ -5121,7 +5261,6 @@ msgid "Failed to load billing"
 msgstr "Не удалось загрузить данные об оплате"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
-#: src/pages/shared-dashboard.tsx
 msgid "Failed to load dashboard"
 msgstr "Не удалось загрузить дашборд"
 
@@ -5379,9 +5518,17 @@ msgstr "Фильтр"
 msgid "Filter by property..."
 msgstr "Фильтр по свойству…"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter it the same way"
+msgstr "Отфильтровать так же"
+
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "Не удалось загрузить для фильтров свойства событий: {failed}. Список свойств может быть неполным."
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter that event in its own row too, if it has a property for this."
+msgstr "Добавьте фильтр и в строке этого события, если у него есть подходящее свойство."
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "filtered by {property}"
@@ -5390,10 +5537,6 @@ msgstr "фильтр: {property}"
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
 msgstr "Фильтры"
-
-#: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
-msgstr "Фильтры отбирают людей, но не событие-делитель, поэтому эти числа могут быть занижены. Добавьте фильтр и в его строке."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
@@ -5459,6 +5602,7 @@ msgid "First visitors from AI assistants"
 msgstr "Первые посетители от ИИ-ассистентов"
 
 #: src/pages/routegen/insights/add-to-dashboard-button.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Fix the formula first. {error}"
 msgstr "Сначала исправьте формулу. {error}"
 
@@ -5717,6 +5861,7 @@ msgstr "Для Google подключение не нужно. Подтверди
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "granularity"
 msgstr "детализация"
@@ -5773,8 +5918,7 @@ msgstr "Скрыть с графика"
 msgid "Hide notes"
 msgstr "Скрыть заметки"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Hide password"
 msgstr "Скрыть пароль"
 
@@ -6165,6 +6309,10 @@ msgstr "Возможно, это из другой версии Pug."
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "Ей нужен WebGL2, а он здесь выключен или не поддерживается."
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "It stops working at once and never comes back."
+msgstr "Она сразу перестанет работать, и вернуть её будет нельзя."
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Joined"
 msgstr "Подключение"
@@ -6444,9 +6592,18 @@ msgstr "меньше"
 msgid "Let an AI app work in Pug as you."
 msgstr "Разрешите ИИ-приложению работать в Pug от вашего имени."
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Let others change the dates"
+msgstr "Разрешить другим менять даты"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Let people on your domains create organizations"
 msgstr "Разрешить людям с почтой на ваших доменах создавать организации"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Let people view this dashboard without an account."
+msgstr "Позвольте другим смотреть этот дашборд без аккаунта."
 
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Lets you sign in without a link by email."
@@ -6494,13 +6651,21 @@ msgstr "лимит"
 msgid "Line"
 msgstr "Линия"
 
+#: src/components/share-chart-button.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Link"
 msgstr "Ссылка"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Link copied"
 msgstr "Ссылка скопирована"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Link menu"
+msgstr "Меню ссылки"
 
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "Links must start with https://"
@@ -6681,10 +6846,6 @@ msgstr "Сделать моей светлой темой"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my theme"
 msgstr "Сделать моей темой"
-
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-msgid "Make this dashboard viewable by anyone with the link."
-msgstr "Открыть этот дашборд для просмотра всем, у кого есть ссылка."
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Makes no difference"
@@ -7058,9 +7219,21 @@ msgstr "Работает только без разбивки"
 msgid "Needs one event and no breakdown"
 msgstr "Нужно одно событие без разбивки"
 
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs one event and two or more breakdowns"
+msgstr "Нужно одно событие и не менее двух разбивок"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Нужна одна формула без разбивки, все события должны быть скрыты"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs the number of sessions and two or more breakdowns"
+msgstr "Нужен показатель «Сессии» и не менее двух разбивок"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs total events or a sum"
+msgstr "Нужен показатель «Всего событий» или «Сумма»"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -7163,6 +7336,7 @@ msgstr "Название новой организации"
 msgid "New page {path}"
 msgstr "Новая страница {path}"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 msgid "New password"
 msgstr "Новый пароль"
@@ -7450,6 +7624,7 @@ msgid "No people recorded in this period"
 msgstr "За этот период нет данных о людях"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "No positive values to draw in this period"
 msgstr "Нет положительных значений за этот период"
 
@@ -7971,6 +8146,7 @@ msgstr "условие"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
+#: src/pages/shared-password.tsx
 msgid "Open"
 msgstr "Открыть"
 
@@ -7978,6 +8154,7 @@ msgstr "Открыть"
 msgid "Open chart"
 msgstr "Открыть график"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-links.tsx
@@ -8010,6 +8187,10 @@ msgstr "Открыто в новой вкладке"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "opened in a new tab at {openedAt}"
 msgstr "открыто в новой вкладке в {openedAt}"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Opened part"
+msgstr "Открытая часть"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
@@ -8111,6 +8292,10 @@ msgstr "Другие проекты"
 msgid "Other, {least} to {most}"
 msgstr "Другой, от {least} до {most}"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Others can change the dates"
+msgstr "Другие могут менять даты"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Others like them"
 msgstr "Похожие на них"
@@ -8202,15 +8387,24 @@ msgstr "Часть этого файла пропущена. Пропущенн�
 msgid "Passive"
 msgstr "Нейтрал"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password"
 msgstr "Пароль"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Password (optional)"
+msgstr "Пароль (необязательно)"
 
 #: src/pages/sign-in.tsx
 msgid "Password is required"
 msgstr "Введите пароль"
 
+#: src/pages/routegen/dashboards/link-password.ts
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password must be at least 6 characters"
@@ -8318,6 +8512,10 @@ msgstr "Люди"
 msgctxt "how many"
 msgid "People"
 msgstr "Люди"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "People are filtered by <0>{names}</0>, but the event you divide by isn't, so these numbers can read too low."
+msgstr "К людям применён фильтр (<0>{names}</0>), а к событию-делителю нет, поэтому эти числа могут быть занижены."
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People count once they have done the second event, so a number falls when somebody joins with less."
@@ -8525,6 +8723,10 @@ msgstr "Выберите организацию"
 msgid "Picked"
 msgstr "Выбрано"
 
+#: src/components/share-chart-button.tsx
+msgid "Picture"
+msgstr "Изображение"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/constants.ts
 msgid "Pie"
@@ -8608,7 +8810,7 @@ msgstr "Позиция в записи"
 msgid "positive and negative are too close under a colour deficiency"
 msgstr "positive и negative слишком похожи при нарушении цветового зрения"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Powered by"
 msgstr "Сделано в"
 
@@ -8778,9 +8980,7 @@ msgstr "Значения свойства"
 msgid "Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
 msgstr "Подтвердите DNS-записью, что домен принадлежит вашей организации. Там, где доступен вход через Google, вход с аккаунтом Google Workspace на подтверждённом домене считается входом через SSO."
 
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-#: src/pages/routegen/dashboards/add-to-dashboard.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 msgid "Public"
 msgstr "Публичный"
 
@@ -9074,6 +9274,11 @@ msgstr "Релиз"
 msgid "Reload"
 msgstr "Перезагрузить"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove"
+msgstr "Удалить"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "Удалить «{name}»"
@@ -9095,6 +9300,10 @@ msgstr "Убрать фильтр"
 msgid "Remove formula"
 msgstr "Удалить формулу"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove password"
+msgstr "Удалить пароль"
+
 #: src/components/sort-controls.tsx
 msgid "Remove sort"
 msgstr "Убрать сортировку"
@@ -9102,6 +9311,10 @@ msgstr "Убрать сортировку"
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Remove target line"
 msgstr "Удалить целевую линию"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove the password of {name}?"
+msgstr "Удалить пароль графика «{name}»?"
 
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Remove theme"
@@ -9115,6 +9328,7 @@ msgstr "Убрать эти дни"
 msgid "Remove threshold rule"
 msgstr "Удалить правило порога"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
@@ -9320,6 +9534,7 @@ msgstr "Для удержания можно выбрать не больше 2 
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/index.page.tsx
 #: src/pages/routegen/dashboards/insight-tile-view.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/live/index.page.tsx
@@ -9425,6 +9640,7 @@ msgstr "Санкей"
 msgid "Saturdays"
 msgstr "Субботы"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -9433,6 +9649,10 @@ msgstr "Субботы"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "Сохранить"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Save and copy link"
+msgstr "Сохранить и скопировать ссылку"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Save as note"
@@ -9786,6 +10006,10 @@ msgstr "Сессии"
 msgid "sessions by referrer · unique visitors by UTM"
 msgstr "сессии по рефереру · уникальные посетители по UTM"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Set a password"
+msgstr "Задать пароль"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Set accent amber"
 msgstr "Акцент: янтарный"
@@ -9877,6 +10101,7 @@ msgid "Share"
 msgstr "Поделиться"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
@@ -9886,7 +10111,7 @@ msgstr "Доля"
 msgid "Share (%)"
 msgstr "Доля (%)"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Share card preview"
 msgstr "Предпросмотр карточки"
 
@@ -9926,6 +10151,14 @@ msgstr "Поделились"
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared {content}"
 msgstr "Поделились: {content}"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Shared by <0>{creatorDisplayName}</0>"
+msgstr "Автор ссылки: <0>{creatorDisplayName}</0>"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Shared charts"
+msgstr "Графики по ссылке"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Shift+Arrow keys"
@@ -10027,12 +10260,11 @@ msgstr "Показать на графике"
 msgid "Show pageviews"
 msgstr "Показать просмотры"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Show password"
 msgstr "Показать пароль"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Show pug.sh branding"
 msgstr "Показывать логотип pug.sh"
 
@@ -10047,6 +10279,10 @@ msgstr "Показать просмотры"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "Показать тему по умолчанию"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Show the parts of {name}"
+msgstr "Показать части: {name}"
 
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show users"
@@ -10258,6 +10494,7 @@ msgid "Something went wrong."
 msgstr "Что-то пошло не так."
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Something went wrong. Please try again."
 msgstr "Что-то пошло не так. Попробуйте ещё раз."
@@ -10642,6 +10879,19 @@ msgstr "Сумма на человека: {amount}"
 msgid "Sum: {amount}"
 msgstr "Сумма: {amount}"
 
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "Sunburst"
+msgstr "Солнечные лучи"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Sunburst chart"
+msgstr "Диаграмма «Солнечные лучи»"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Sunburst charts require non-negative values"
+msgstr "Для диаграммы «Солнечные лучи» нужны неотрицательные значения"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
 msgstr "Воскресенья"
@@ -10852,6 +11102,10 @@ msgstr "Самое позднее: {day}, {time}."
 msgid "The link is incomplete. Copy all of it and try again."
 msgstr "Ссылка неполная. Скопируйте её целиком и попробуйте ещё раз."
 
+#: src/pages/shared-dashboard.tsx
+msgid "The link may be wrong, or the page is no longer shared."
+msgstr "Возможно, ссылка неверна или к странице закрыли доступ."
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "The link's icon"
 msgstr "Значок ссылки"
@@ -10884,6 +11138,10 @@ msgstr "Ближайшая неделя не учитывается: замет�
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "The nearest week is left out: it was far off the others."
 msgstr "Ближайшая неделя не учитывается: она сильно отличалась от остальных."
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "The old one stops working at once."
+msgstr "Старый сразу перестанет действовать."
 
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
@@ -11062,6 +11320,10 @@ msgstr "С {day} эти числа не обновлялись."
 msgid "These shortcuts"
 msgstr "Этот список"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "They can then see this chart on any dates, back to your first day."
+msgstr "Они смогут смотреть этот график за любые даты, начиная с вашего первого дня."
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "They were ahead over the whole time, but not from {from} to {to}, nor from {again} to {until}."
 msgstr "За всё время они впереди, но ни с {from} по {to}, ни с {again} по {until} впереди не были."
@@ -11161,6 +11423,14 @@ msgstr "Сейчас этот график нельзя показать. Он �
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart has something that Insights can't show."
 msgstr "В этом графике есть то, чего нельзя показать в Аналитике."
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "This chart lists people, so it can't have a link."
+msgstr "На этом графике перечислены люди, поэтому ссылку на него создать нельзя."
+
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "На этом графике перечислены люди, поэтому здесь он не показан."
 
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
@@ -11270,9 +11540,9 @@ msgstr "Ссылка недействительна или устарела. З�
 msgid "This link is missing its token. Request a new one."
 msgstr "В ссылке не хватает токена. Запросите новую."
 
-#: src/pages/shared-dashboard.tsx
-msgid "This link may be invalid or the dashboard is no longer shared."
-msgstr "Возможно, ссылка неверна или к дашборду закрыли доступ."
+#: src/lib/error-reasons.ts
+msgid "This link was deleted."
+msgstr "Эта ссылка удалена."
 
 #: src/pages/routegen/insights/top-k.ts
 msgid "This measure isn’t available when ranking users"
@@ -11318,7 +11588,16 @@ msgstr "Эта заметка удалена."
 msgid "This organization has no billing account yet."
 msgstr "У этой организации ещё нет платёжного аккаунта."
 
+#: src/pages/shared-dashboard.tsx
+msgid "This page isn't available"
+msgstr "Эта страница недоступна"
+
+#: src/pages/shared-password.tsx
+msgid "This page needs a password"
+msgstr "Для этой страницы нужен пароль"
+
 #: src/lib/error-reasons.ts
+#: src/pages/routegen/dashboards/link-password.ts
 msgid "This password is too long. Use a shorter one."
 msgstr "Пароль слишком длинный. Придумайте более короткий."
 
@@ -11426,6 +11705,14 @@ msgstr "Эту запись нельзя воспроизвести."
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "Этот сервер пока не умеет отбирать людей по событию"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "This server can't make links to charts yet."
+msgstr "Этот сервер пока не умеет создавать ссылки на графики."
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
+msgid "This server can't put a password on a link yet"
+msgstr "Этот сервер пока не умеет защищать ссылку паролем"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11697,6 +11984,10 @@ msgstr "Слишком много событий для сравнения. Вы
 msgid "Too many events to compare here. Remove the filters to compare every event."
 msgstr "Слишком много событий для сравнения. Уберите фильтры, чтобы сравнить все события."
 
+#: src/lib/error-reasons.ts
+msgid "Too many wrong passwords. Try again later."
+msgstr "Слишком много неверных паролей. Попробуйте позже."
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
 msgstr "Сделали следующий шаг"
@@ -11748,6 +12039,7 @@ msgid "Tor network"
 msgstr "Сеть Tor"
 
 #: src/pages/routegen/insights/charts/pie-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "total"
 msgstr "всего"
 
@@ -11914,8 +12206,11 @@ msgctxt "where there is little room"
 msgid "Try again"
 msgstr "Повторить"
 
-#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 #: src/pages/shared-dashboard.tsx
+msgid "Try reloading it."
+msgstr "Попробуйте обновить её."
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Try reloading this dashboard."
 msgstr "Попробуйте загрузить этот дашборд ещё раз."
 
@@ -12189,6 +12484,7 @@ msgid "Updates"
 msgstr "Обновления"
 
 #: src/pages/routegen/dashboards/answer-age.tsx
+#: src/pages/shared-chart.tsx
 msgid "Updating…"
 msgstr "Обновляем…"
 
@@ -12367,7 +12663,9 @@ msgstr "UTM: источник"
 msgid "UTM term"
 msgstr "UTM: ключевое слово"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Значение"
@@ -12809,6 +13107,10 @@ msgstr "Кто пользуется продуктом, что в нём дел�
 msgid "Who's showing up and how engaged they are."
 msgstr "Кто приходит и насколько вовлечён."
 
+#: src/pages/shared-password.tsx
+msgid "Whoever sent you the link knows it."
+msgstr "Его знает тот, кто прислал вам ссылку."
+
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Why did this move?"
@@ -12907,6 +13209,11 @@ msgstr "Написана на графике: <0>{writtenOn}</0>"
 #: src/pages/select-org.tsx
 msgid "Wrong account?"
 msgstr "Не тот аккаунт?"
+
+#: src/lib/error-reasons.ts
+#: src/pages/shared-password.tsx
+msgid "Wrong password. Try again."
+msgstr "Неверный пароль. Попробуйте ещё раз."
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts

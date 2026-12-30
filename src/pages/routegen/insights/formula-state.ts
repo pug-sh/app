@@ -2,7 +2,7 @@ import { type PrimitiveAtom, useAtom } from 'jotai'
 import { useCallback, useState } from 'react'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type EventFilterEntry, newEntryId } from '@/hooks/use-event-filters'
-import { MAX_FORMULAS, parseFormula, reletter } from './formula'
+import { MAX_FORMULAS, parseFormula, reletter, rowsRead } from './formula'
 
 export type FormulaEntry = { readonly id: string; readonly expression: string; readonly name: string }
 
@@ -26,6 +26,13 @@ export const formulaError = (spec: InsightQuerySpec | undefined) => {
   }
   return undefined
 }
+
+/** Whether a formula takes the numbers of a hidden row. A shared page gets those too, since it works formulas out. */
+export const readsHiddenRow = (spec: InsightQuerySpec | undefined) =>
+  !!spec?.formulas.some(({ expression }) => {
+    const parsed = parseFormula(expression, spec.events.length)
+    return 'node' in parsed && rowsRead(parsed.node).some(row => spec.events[row].hidden)
+  })
 
 // Adding the first formula hides every row, and removing the last shows them all again. Rows that go or change places
 // re-letter the formulas, so each keeps reading the rows it did.

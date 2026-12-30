@@ -24,9 +24,11 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { insightsRPCAtom } from '@/api/rpc'
+import { useCan } from '@/auth/can'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { useSentProperties } from '@/components/event-filters/hooks'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import Page from '@/components/layout/page'
@@ -54,13 +56,7 @@ import { downloadBlob } from '@/lib/capture-chart'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
-import {
-  alignRangeStart,
-  clampGranularity,
-  clampRange,
-  granularityDisabledReason,
-  isGranularityAllowed,
-} from '@/lib/granularity'
+import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
@@ -74,6 +70,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { barsOver, firstBar, hasNoBars } from './bars'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -106,6 +103,7 @@ import {
   funnelCsv,
   howOftenCsv,
   mapCsv,
+  nestedTotalsCsv,
   retentionCsv,
   topKCsv,
   trendsCsv,
@@ -133,13 +131,22 @@ import {
 } from './helpers'
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
+import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
 import { compareWithPrior } from './period-change'
-import { datesBlockedReason, rowsBlockedReason, rowsGranularity } from './retention-days'
-import { asksForValues, formDays, isOpenEnded, retentionFields, useRetentionOptions } from './retention-options'
+import { datesBlockedReason, rowsBlockedReason } from './retention-days'
+import {
+  asksForValues,
+  formDays,
+  isOpenEnded,
+  missingInSpend,
+  retentionFields,
+  useRetentionOptions,
+} from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { askWithTotalAtom } from './session-total'
 import { formType, sessionFormat, sessionQuery } from './sessions'
+import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
@@ -170,9 +177,16 @@ const getInitialGranularity = (initialGranularity: Granularity | undefined) => {
   return Granularity.DAY
 }
 
+// The view that an address asks for. Most are drawn from the same answer as a line, and are not in it.
+const viewAt = ({ insightType, nestBreakdowns }: ReturnType<typeof readFilterQueryParams>): ViewMode => {
+  if (insightType === InsightType.WEEKDAY_HOUR) return 'weekday-hour'
+  return nestBreakdowns ? 'sunburst' : 'line'
+}
+
 const Insights = () => {
   // Project and RPC context.
   const project = useAtomValue(activeProjectAtom)
+  const can = useCan()
   const reportingTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -216,9 +230,7 @@ const Insights = () => {
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
-  const [pickedView, setPickedView] = useState<ViewMode>(
-    kept?.viewMode ?? (initialFilterState.insightType === InsightType.WEEKDAY_HOUR ? 'weekday-hour' : 'line'),
-  )
+  const [pickedView, setPickedView] = useState(() => kept?.viewMode ?? viewAt(initialFilterState))
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
@@ -269,26 +281,28 @@ const Insights = () => {
     breakdowns,
     formulas: formulas.formulas,
   })
-  // Drawn as a line for as long as something that it doesn't go with is there.
+  const sunburstBlocked = sunburstBlockedReason({
+    events: sentEntries,
+    session: isSessions ? sessionQuery(sentEntries[0]).session : undefined,
+    breakdowns,
+    // A trend's stay in the form, unseen, while it asks about sessions.
+    formulas: isTrends ? formulas.formulas : [],
+  })
+  // Either is drawn as a line for as long as something that it doesn't go with is there.
   const isWeekdayHour = isTrends && pickedView === 'weekday-hour' && !weekdayHourBlocked
+  const isSunburst = (isTrends || isSessions) && pickedView === 'sunburst' && !sunburstBlocked
   const fallsBack =
-    (pickedView === 'weekday-hour' && !isWeekdayHour) || (pickedView === 'treemap' && !isTrends && !isSessions)
+    (pickedView === 'weekday-hour' && !isWeekdayHour) ||
+    (pickedView === 'sunburst' && !isSunburst) ||
+    (pickedView === 'treemap' && !isTrends && !isSessions)
   const viewMode = fallsBack ? 'line' : pickedView
   // The others show the period's own numbers, whatever was picked for a line.
   const takesAnalysis = !viewShowsRangeValues(viewMode)
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
-  // Neither has buckets, but a request names a size for them, and each size has a longest range.
-  const hasNoBuckets = isWeekdayHour || isHowOften
-  const ownGranularity = () => {
-    if (hasNoBuckets) return clampGranularity(Granularity.DAY, timeRange)
-    // 24-hour days and day ranges don't go with every size of the rows.
-    return isRetention ? rowsGranularity(retentionDays, pickedGranularity, timeRange) : pickedGranularity
-  }
-  const granularity = ownGranularity()
-  // They start on a whole hour, as a tile does on a board by hour, and on a day over a range too long for such a board.
-  const startsOn = isGranularityAllowed(Granularity.HOUR, timeRange) ? Granularity.HOUR : Granularity.DAY
+  const hasNoBuckets = hasNoBars(askedType)
+  const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
   // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
   const chartEventKinds = () => {
@@ -366,6 +380,7 @@ const Insights = () => {
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
       breakdownLimit,
+      nestBreakdowns: isSunburst,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -387,6 +402,7 @@ const Insights = () => {
     comparePrior,
     breakdowns,
     breakdownLimit,
+    isSunburst,
     isUserFlow,
     userFlowConfig,
     funnelOptions,
@@ -455,6 +471,7 @@ const Insights = () => {
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: breakdowns.map(property => ({ property })),
         breakdownLimit: breakdowns.length === 0 ? 0 : breakdownLimit,
+        nestBreakdowns: isSunburst,
       }
     } else {
       base = {
@@ -476,6 +493,7 @@ const Insights = () => {
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
         breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
+        nestBreakdowns: isSunburst,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
@@ -489,6 +507,7 @@ const Insights = () => {
     isSessions,
     isUserFlow,
     isFunnel,
+    isSunburst,
     showFunnelTiming,
     takesBreakdowns,
     insightType,
@@ -529,6 +548,7 @@ const Insights = () => {
     propFilters,
     breakdowns,
     breakdownLimit,
+    nested: isSunburst || undefined,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
@@ -549,16 +569,14 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: exactStart
-                  ? timeRange.from
-                  : alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: exactStart ? timeRange.from : firstBar(askedType, timeRange, granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, exactStart, reportingTimeZone],
+    [askedSpec, askedType, granularity, timeRange, exactStart, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -615,13 +633,13 @@ const Insights = () => {
 
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
-  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. Or it has no
-  // times between steps, like one about a single event.
-  const pending =
-    asks &&
-    !error &&
-    (formType(resultSpec) !== askedType ||
-      (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1)))
+  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. So does a
+  // line's in a sunburst, and the other way round. Or it has no times between steps, like one about a single event.
+  const answersOther =
+    formType(resultSpec) !== askedType ||
+    resultSpec?.nestBreakdowns !== isSunburst ||
+    (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1))
+  const pending = asks && !error && answersOther
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const resultBreakdowns = useMemo(() => (resultSpec?.breakdowns ?? []).map(({ property }) => property), [resultSpec])
   const trendSeries = useMemo(() => {
@@ -647,22 +665,25 @@ const Insights = () => {
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
   // The page sends the raw events. A saved query also needs the formulas and which rows they hide.
   const tileSpec = queryConfigured()
-    ? buildInsightSpec({
-        insightType: askedType,
-        entries: eventFilters.entries,
-        formulas: formulas.formulas,
-        propFilters,
-        breakdowns,
-        userFlowConfig,
-        topK,
-        map,
-        retention: retentionOptions,
-        includeCookieless,
-        includeBots,
-        breakdownLimit,
-        ...funnelOptions,
-        savedGroups: undefined,
-      })
+    ? {
+        ...buildInsightSpec({
+          insightType: askedType,
+          entries: eventFilters.entries,
+          formulas: formulas.formulas,
+          propFilters,
+          breakdowns,
+          userFlowConfig,
+          topK,
+          map,
+          retention: retentionOptions,
+          includeCookieless,
+          includeBots,
+          breakdownLimit,
+          ...funnelOptions,
+          savedGroups: undefined,
+        }),
+        nestBreakdowns: isSunburst,
+      }
     : undefined
   let compareBlocked: string | null = t`Needs a line or area chart`
   if (isDashboardView(viewMode)) {
@@ -690,6 +711,7 @@ const Insights = () => {
   let resultSeriesCount = 0
   if (result.case === 'trends') resultSeriesCount = chartSeries.length
   if (result.case === 'funnel' || result.case === 'retention') resultSeriesCount = result.value.series.length
+  const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
   const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis
@@ -793,6 +815,15 @@ const Insights = () => {
     [store, filtersAtom, resetFilters, ofSpend, retentionOptions, updateRetention],
   )
 
+  const { properties: spendHas } = useSentProperties(ofSpend ? retentionOptions.spend.kind : '')
+  // From the form, since the answer on screen can be older: a second press then adds nothing.
+  const filterSpend = useCallback(() => {
+    const { spend } = retentionOptions
+    updateRetention({
+      spend: { ...spend, filters: [...spend.filters, ...missingInSpend(askedSpec, spendHas).filters] },
+    })
+  }, [retentionOptions, askedSpec, spendHas, updateRetention])
+
   // Render helpers.
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
@@ -803,13 +834,16 @@ const Insights = () => {
     if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
     setTimelineOpen(!timelineOpen)
   }
-  let drawnCount = resultSeriesCount
+  let drawnCount = isSunburst ? nestedTotals.length : resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'funnel' && showFunnelTiming) drawnCount = funnelSeriesData.filter(drawsTimes).length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
-  const isOlder = drawing.lacksTotals || (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
+  const isOlder =
+    drawing.lacksTotals ||
+    (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
+    (result.case === 'retention' && isOlderAnswer(result.value, resultSpec))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -823,6 +857,10 @@ const Insights = () => {
   // What is on screen, as a file. None where there is nothing to see, or not yet.
   const drawnCsv = () => {
     if (!resultSpec || resultKey !== queryKey || !asks || loading || error) return undefined
+    const whole = isSunburst && nestedParts(nestedTotals, resultBreakdowns)
+    if (whole) {
+      return { name: 'pug-insights-sunburst.csv', write: () => nestedTotalsCsv(whole, resultBreakdowns) }
+    }
     if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
       const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
       return { name: isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv', write }
@@ -901,6 +939,22 @@ const Insights = () => {
     topK,
     sessionMetric: askedSpec.session?.metric,
   })
+  const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
+  const shareLink = (title: string) =>
+    tileSpec &&
+    timeRange && (
+      <ShareLink
+        title={title}
+        spec={tileSpec}
+        viewMode={viewMode}
+        viewReason={
+          showFunnelTiming ? t`A link can't show this view yet. Switch it back to Conversion first.` : undefined
+        }
+        visualization={drawsTrends ? visualization : undefined}
+        granularity={granularity}
+        range={timeRange}
+      />
+    )
   const viewChip = (
     <OptionChip
       label={t`view`}
@@ -908,11 +962,11 @@ const Insights = () => {
       options={viewModes(isSessions)}
       value={viewMode}
       onChange={setPickedView}
-      isOptionDisabled={view =>
-        view === 'weekday-hour'
-          ? (weekdayHourBlocked ?? weekdayHourRangeReason(InsightType.WEEKDAY_HOUR, timeRange))
-          : null
-      }
+      isOptionDisabled={view => {
+        if (view === 'sunburst') return sunburstBlocked
+        if (view !== 'weekday-hour') return null
+        return weekdayHourBlocked ?? weekdayHourRangeReason(InsightType.WEEKDAY_HOUR, timeRange)
+      }}
     />
   )
   const breakdownsOff = () => {
@@ -936,12 +990,14 @@ const Insights = () => {
               <Trans>Download CSV</Trans>
             </Button>
           ) : null}
-          {canShare ? (
+          {canShare && (canLink || !isMap) ? (
             <ShareChartButton
-              targetRef={chartRef}
+              // The map paints into a WebGL canvas, which a DOM snapshot copies as a blank rectangle.
+              targetRef={isMap ? undefined : chartRef}
               defaultTitle={showFunnelTiming ? `${chartTitle} · ${t`Time to convert`}` : chartTitle}
               meta={timeRange ? fmtDateRange(timeRange) : ''}
               fallbackName="insight"
+              link={canLink ? shareLink : undefined}
             />
           ) : null}
           {/* These two wrap together, or a phone would show the menu on a row of its own. */}
@@ -1241,6 +1297,7 @@ const Insights = () => {
                 comparisonEmpty={prior.empty}
                 comparisonFailed={prior.failed}
                 viewMode={viewMode}
+                nestedTotals={nestedTotals}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
                 breakdownResponseLimit={resultSpec?.breakdownLimit ?? 0}
@@ -1255,7 +1312,9 @@ const Insights = () => {
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
                 valueFormat={sessionFormat(resultSpec)}
+                spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
+                onFilterSpend={ofSpend && spendHas ? filterSpend : undefined}
                 userFlow={userFlow}
                 isMap={isMap}
                 mapIncompleteReason={mapIncomplete}

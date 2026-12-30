@@ -1,6 +1,7 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
@@ -1054,7 +1055,6 @@ describe('ranges of days', () => {
 
 describe('a sum divided by another event', () => {
   const inIndia = { property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }
-  const filtered = { filterGroups: [{ operator: LogicalOperator.AND, filters: [inIndia] }] }
 
   it('has what each row is divided by beside its people, and its sum as a share of that', () => {
     drawExample(RETURN_ON_SPEND)
@@ -1239,25 +1239,207 @@ describe('a sum divided by another event', () => {
   })
 
   describe('that can read too low', () => {
-    const LOW =
-      'Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too.'
-    const { retentionSpend } = RETURN_ON_SPEND.spec
+    const SAME = 'Filter it the same way'
+    const OWN_ROW = 'Filter that event in its own row too, if it has a property for this.'
+    const { retentionSpend, events } = RETURN_ON_SPEND.spec
+    const [first, second] = events
+    const { EQUALS, GT, IN, IS_NOT_SET, IS_SET } = FilterOperator
+    type Filter = { property: string; operator: FilterOperator; value?: string; values?: string[]; source?: number }
+    const is = (property: string, value: string): Filter => ({ property, operator: EQUALS, value })
+    const either = (property: string, ...values: string[]): Filter => ({ property, operator: IN, values })
+    const isSet = (property: string): Filter => ({ property, operator: IS_SET })
+    type Filters = Partial<Record<'chart' | 'people' | 'spend', Filter[]>>
 
-    it('says so where the chart has filters and the event it is divided by has none, also in a tile', () => {
+    const drawFiltered = ({ chart = [], people = [], spend = [] }: Filters, shown: Shown = {}, kind = 'ad_spend') =>
+      drawExample(RETURN_ON_SPEND, {}, shown, {
+        filterGroups: [{ operator: LogicalOperator.AND, filters: chart }],
+        events: [{ event: { ...first.event, filters: people } }, second],
+        retentionSpend: { ...retentionSpend, event: { kind, filters: spend } },
+      })
+    const warning = () => screen.queryByText(sentence(/can read too low\.$/))?.textContent
+    const low = (names: string) =>
+      `People are filtered by ${names}, but the event you divide by isn't, so these numbers can read too low.`
+
+    const spring = is('$utmCampaign', 'spring')
+    const google = is('$utmSource', 'google')
+    const seasons = ['spring', 'summer']
+    const ofPeople = (filter: Filter) => ({ ...filter, source: PropertySource.PROFILE })
+
+    it.each<[string, Filters, string]>([
+      ['the chart by what that event may not have', { chart: [inIndia] }, '$country'],
+      ['the chart by having that', { chart: [isSet('$country')] }, '$country'],
+      ['the chart by having a trait', { chart: [ofPeople(isSet('campaign'))] }, 'campaign'],
+      [
+        'the chart by that, and that one by its source',
+        { chart: [inIndia], spend: [is('source', 'google')] },
+        '$country',
+      ],
+      [
+        'the chart by that, and that one by its currency',
+        { chart: [inIndia], spend: [is('currency', 'USD')] },
+        '$country',
+      ],
+      ...['amount', 'clicks', 'impressions'].map<[string, Filters, string]>(count => [
+        `the chart by that, and that one by its ${count}`,
+        { chart: [inIndia], spend: [{ property: count, operator: GT, value: '0' }] },
+        '$country',
+      ]),
+      ['the chart by a campaign', { chart: [spring] }, '$utmCampaign'],
+      ['the first event by a campaign', { people: [spring] }, '$utmCampaign'],
+      ["the first event by a project's own name for it", { people: [is('campaign', 'spring')] }, 'campaign'],
+      [
+        'the first event, and that one by something else',
+        { people: [spring], spend: [is('source', 'google')] },
+        '$utmCampaign',
+      ],
+      [
+        "the first event, and that one by what pug doesn't know",
+        { people: [spring], spend: [is('market', 'India')] },
+        '$utmCampaign',
+      ],
+      [
+        'the first event, and that one by having a campaign',
+        { people: [spring], spend: [isSet('campaign')] },
+        '$utmCampaign',
+      ],
+      [
+        'both by a campaign, and the chart by more',
+        { chart: [spring, inIndia], spend: [is('campaign', 'spring')] },
+        '$country',
+      ],
+      // As a board leaves it, whose own filter goes on both.
+      [
+        'both by two campaigns, and the first event by one of them',
+        { chart: [either('$utmCampaign', ...seasons)], people: [spring], spend: [either('campaign', ...seasons)] },
+        '$utmCampaign',
+      ],
+      ['people by two things', { chart: [google], people: [spring] }, '$utmSource and $utmCampaign'],
+      [
+        'people by having no campaign',
+        { people: [{ property: '$utmCampaign', operator: IS_NOT_SET }] },
+        '$utmCampaign',
+      ],
+    ])('says so with filters on %s', (_, filters, names) => {
       for (const compact of [false, true]) {
-        const { unmount } = drawExample(RETURN_ON_SPEND, {}, { compact }, filtered)
-        expect(screen.getByText(LOW)).toBeTruthy()
+        const { unmount } = drawFiltered(filters, { compact })
+        expect(warning()).toBe(low(names))
         unmount()
       }
     })
 
-    it('says nothing without filters, or where that event has its own', () => {
-      const { unmount } = drawExample(RETURN_ON_SPEND)
-      expect(screen.queryByText(LOW)).toBeNull()
+    it.each<[string, Filters, string[]?]>([
+      ['no filters', {}],
+      ['the same one on both', { people: [spring], spend: [is('campaign', 'spring')] }],
+      [
+        'the same two on both',
+        { chart: [spring], people: [google], spend: [is('source', 'google'), is('campaign', 'spring')] },
+      ],
+      ["a campaign spelled the ad network's way", { chart: [spring], spend: [is('campaign', 'Spring Sale')] }],
+      ["the same one by a name pug doesn't know", { chart: [inIndia], spend: [is('market', 'India')] }],
+      ['that one beside a source', { chart: [inIndia], spend: [is('source', 'google'), is('market', 'India')] }],
+      ['the same one by the same name', { chart: [is('currency', 'USD')], spend: [is('currency', 'USD')] }],
+      ['a currency in either case', { chart: [is('currency', 'USD')], spend: [either('currency', 'USD', 'usd')] }],
+      [
+        "one on people's own trait of that name",
+        { chart: [ofPeople(is('campaign', 'spring'))], spend: [is('campaign', 'spring')] },
+      ],
+      // Each of these can be what makes the two match.
+      ['people who came by any campaign', { people: [isSet('$utmCampaign')] }],
+      ['a chart of people who came by any campaign', { chart: [isSet('$utmCampaign')] }],
+      ['people who came to one page', { people: [is('$pathname', '/offer')] }],
+      ['people who signed up from one place', { people: [is('source', 'navbar')] }],
+      ['people who came by an ad, where that event names no medium', { people: [is('$utmMedium', 'cpc')] }, ['amount']],
+      [
+        'a campaign that it has by another name',
+        { chart: [spring], spend: [is('campaign_name', 'Spring')] },
+        ['amount', 'campaign_name'],
+      ],
+    ])('says nothing with %s', (_, filters, spendHas) => {
+      drawFiltered(filters, { spendHas })
+      expect(warning()).toBeUndefined()
+    })
+
+    it.each<[string, Filters, string[]?]>([
+      ['where nobody knows what it has', { chart: [inIndia], people: [spring] }],
+      ['where it has the property', { chart: [inIndia], people: [spring] }, ['amount', 'campaign']],
+    ])('offers the same filter %s', (_, filters, spendHas) => {
+      const onFilterSpend = vi.fn()
+      const { unmount } = drawFiltered(filters, { onFilterSpend, spendHas })
+      expect(warning()).toBe(low('$country and $utmCampaign'))
+      expect(screen.queryByText(OWN_ROW)).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: SAME }))
+      expect(onFilterSpend).toHaveBeenCalledOnce()
       unmount()
-      const event = { ...retentionSpend.event, filters: [inIndia] }
-      drawExample(RETURN_ON_SPEND, {}, {}, { ...filtered, retentionSpend: { ...retentionSpend, event } })
-      expect(screen.queryByText(LOW)).toBeNull()
+
+      // A tile has no button, and its editor has the row.
+      drawFiltered(filters, { spendHas })
+      expect(warning()).toBe(low('$country and $utmCampaign'))
+      expect(screen.queryByRole('button', { name: SAME })).toBeNull()
+      expect(screen.getByText(OWN_ROW)).toBeTruthy()
+    })
+
+    it.each<[string, Filters, string, string[]?]>([
+      ['it has no name for', { chart: [inIndia] }, '$country'],
+      ['none of its events has', { chart: [is('$utmMedium', 'cpc')] }, '$utmMedium', ['amount', 'campaign']],
+      ['asks for any value', { chart: [isSet('$country')] }, '$country'],
+    ])('says where to filter it by what %s', (_, filters, names, spendHas) => {
+      drawFiltered(filters, { onFilterSpend: vi.fn(), spendHas })
+      expect(warning()).toBe(low(names))
+      expect(screen.queryByRole('button', { name: SAME })).toBeNull()
+      expect(screen.getByText(OWN_ROW)).toBeTruthy()
+    })
+
+    // A project can send what it spends as any event.
+    it.each<[string, Filters, string[], string | undefined, boolean?]>([
+      ['has the same tag', { people: [spring] }, ['cost', 'utm_campaign'], '$utmCampaign', true],
+      ['has it by a plain name', { chart: [google] }, ['cost', 'campaign', 'source'], '$utmSource', true],
+      [
+        "has a project's own property",
+        { people: [is('campaign_id', '7')] },
+        ['cost', 'campaign_id'],
+        'campaign_id',
+        true,
+      ],
+      [
+        'is filtered by that, but not by another',
+        { chart: [inIndia], people: [is('campaign_id', '7')], spend: [is('campaign_id', '7')] },
+        ['cost', 'campaign_id'],
+        '$country',
+      ],
+      ["names campaigns the ad network's way", { people: [spring] }, ['cost', 'campaign_name'], '$utmCampaign'],
+      ['names campaigns without their IDs', { people: [is('campaign_id', '7')] }, ['cost', 'campaign'], 'campaign_id'],
+      [
+        'is filtered by that name',
+        { people: [spring], spend: [is('campaign_name', 'Spring')] },
+        ['cost', 'campaign_name'],
+        undefined,
+      ],
+      ['is filtered by the same tag', { people: [spring], spend: [is('campaign', 'spring')] }, ['campaign'], undefined],
+      // Each of these can be what makes the two match: all of it can be for one source, or for ads.
+      ['names no source', { people: [google] }, ['cost', 'campaign_name'], undefined],
+      ['names no campaign', { people: [spring] }, ['cost'], undefined],
+      ['is for people who came by any campaign', { people: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any campaign', { chart: [isSet('$utmCampaign')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any source', { chart: [isSet('$utmSource')] }, ['campaign_name'], undefined],
+      ['is all for ads, on a chart of any ID of one', { chart: [isSet('campaign_id')] }, ['campaign'], undefined],
+      // Each can mean something else there, such as the button somebody pressed, so that is for the person to say.
+      ['has a plain source too', { people: [is('source', 'navbar')] }, ['cost', 'source'], 'source'],
+      ["has pug's own property too", { people: [is('$pathname', '/offer')] }, ['cost', '$pathname'], '$pathname'],
+      ['has neither', { people: [is('source', 'navbar'), is('$pathname', '/offer')] }, ['cost', 'campaign'], undefined],
+      ["has a person's trait by its name", { people: [ofPeople(is('market', 'IN'))] }, ['cost', 'market'], undefined],
+      [
+        'has an amount and a currency too',
+        { people: [is('amount', '50'), is('currency', 'USD')] },
+        ['amount', 'currency'],
+        undefined,
+      ],
+      // Nothing says that what it adds up is spent on ads.
+      ['says nothing of ads', { chart: [isSet('$utmCampaign')] }, ['cost'], '$utmCampaign'],
+    ])('goes by what any other event has, which %s', (_, filters, spendHas, names, offers = false) => {
+      drawFiltered(filters, { onFilterSpend: vi.fn(), spendHas }, 'marketing_cost')
+      expect(warning()).toBe(names && low(names))
+      expect(!!screen.queryByRole('button', { name: SAME })).toBe(offers)
+      expect(!!screen.queryByText(OWN_ROW)).toBe(!!names && !offers)
     })
   })
 

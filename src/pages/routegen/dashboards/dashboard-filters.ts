@@ -1,16 +1,17 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import {
   type GetFilterSchemaResponse,
   type PropertyKeyMeta,
   PropertySource,
 } from '@/api/genproto/common/v1/filter_schema_pb'
-import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { LogicalOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   FilterGroupSchema,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
+  RetentionSpendSchema,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -18,6 +19,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import { limitViolation } from '@/lib/query-limits'
+import { boardSpendFilters } from '../insights/retention-options'
 import { hasValues } from '../insights/retention-totals'
 
 const scopedQuery = (spec: InsightQuerySpec) => spec.session ?? spec.userFlow ?? spec.topK ?? spec.map
@@ -69,18 +71,41 @@ const splitProperties = (spec: InsightQuerySpec) => {
 // Auto, custom and unspecified sources all name the same event property; only profile traits are separate.
 const isProfile = (source: PropertySource) => source === PropertySource.PROFILE
 
-export const dashboardFilterOverlap = (spec: InsightQuerySpec | undefined, filters: readonly ActiveFilter[]) => {
+// `spendHas` is what the event a sum is divided by is known to have. A filter on anything else would leave none of it.
+export const dashboardFilterOverlap = (
+  spec: InsightQuerySpec | undefined,
+  filters: readonly ActiveFilter[],
+  spendHas: readonly string[] = [],
+) => {
   if (!spec) return { filters: [], splits: [] }
   const isFiltered = (property: string, source = PropertySource.UNSPECIFIED) =>
     filters.some(filter => filter.property === property && isProfile(filter.source) === isProfile(source))
+  const onSpend = boardSpendFilters(spec, filters, spendHas).map(({ property }) => property)
   return {
-    filters: ownFilters(spec).filter(filter => isFiltered(filter.property, filter.source)),
+    filters: [
+      ...ownFilters(spec).filter(filter => isFiltered(filter.property, filter.source)),
+      ...(spec.retentionSpend?.event?.filters ?? []).filter(({ property }) => onSpend.includes(property)),
+    ],
     splits: splitProperties(spec).filter(property => isFiltered(property)),
   }
 }
 
-export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filters: readonly ActiveFilter[]) => {
+// Filters on a whole chart don't reach the event a sum is divided by, and the board's bar has no row for that one.
+const filteredSpend = (spec: InsightQuerySpec, filters: readonly ActiveFilter[], spendHas: readonly string[]) => {
+  if (!spec.retentionSpend) return undefined
+  const spend = clone(RetentionSpendSchema, spec.retentionSpend)
+  const added = toProtoFilters(boardSpendFilters(spec, filters, spendHas))
+  spend.event?.filters.push(...added.map(filter => create(PropertyFilterSchema, filter)))
+  return spend
+}
+
+export const applyDashboardFilters = (
+  spec: InsightQuerySpec | undefined,
+  filters: readonly ActiveFilter[],
+  spendHas: readonly string[] = [],
+) => {
   if (!spec || filters.length === 0) return spec
+  const retentionSpend = filteredSpend(spec, filters, spendHas)
   const dashboardFilters = toProtoFilters(filters)
   const groups = spec.filterGroups.filter(group => group.filters.length > 0)
   // Another group under an outer OR would make the dashboard filters optional, so distribute them:
@@ -88,6 +113,7 @@ export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filter
   if (spec.filterGroupsOperator === LogicalOperator.OR && groups.length > 0) {
     return create(InsightQuerySpecSchema, {
       ...spec,
+      retentionSpend,
       filterGroups: groups.flatMap(group => {
         const terms = group.operator === LogicalOperator.OR ? group.filters.map(filter => [filter]) : [group.filters]
         return terms.map(term =>
@@ -98,6 +124,7 @@ export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filter
   }
   return create(InsightQuerySpecSchema, {
     ...spec,
+    retentionSpend,
     filterGroupsOperator: LogicalOperator.AND,
     filterGroups: [...groups, create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: dashboardFilters })],
   })

@@ -20,6 +20,7 @@ import {
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
+import { COUNTRIES } from '@/test/nested-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -28,8 +29,9 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
-import { howOftenCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
+import { howOftenCsv, nestedTotalsCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
+import { type NestedPart, nestedParts } from './nested-totals'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
 import { DEFAULT_USER_FLOW_CONFIG } from './user-flow'
 
@@ -277,6 +279,26 @@ it.each([
   })
   const [heads] = (await weekdayHourCsv(create(WeekdayHourResultSchema), spec).text()).split('\r\n')
   expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
+})
+
+// Every number is there once, so a pivot table adds up to the whole.
+it('has a row for each last part of nested totals, with a column for each breakdown', async () => {
+  const breakdowns = ['country', 'city']
+  const csv = await nestedTotalsCsv(nestedParts(COUNTRIES, breakdowns) as NestedPart, breakdowns).text()
+  expect(
+    csv
+      .replace(/^\uFEFF/, '')
+      .trimEnd()
+      .split('\r\n'),
+  ).toEqual([
+    'country,city,Value',
+    'Italy,Naples,300',
+    'Italy,Verona,150',
+    'Italy,(others),50',
+    'France,(not set),300',
+    'Norway,Bergen,150',
+    '(others),,50',
+  ])
 })
 
 it('keeps both offsets when a local hour repeats', async () => {

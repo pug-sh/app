@@ -141,6 +141,25 @@ it('gives a name beside a longer value a wider track', () => {
   expect(named(123_456)).toEqual(['US$12.3万', '8.5rem'])
 })
 
+// Whoever has only a link can't look on Insights for the rest of a name.
+it('gives names on a page of their own a track as wide as on Insights', () => {
+  const trackOf = (alone: boolean) => {
+    const { container } = render(
+      <SummaryStats
+        compact
+        alone={alone}
+        showSeriesNames
+        series={['Organic search', 'Organic social']}
+        data={[]}
+        seriesColors={[]}
+        aggregations={[AggregationType.UNIQUE_USERS, AggregationType.UNIQUE_USERS]}
+      />,
+    )
+    return container.querySelector<HTMLElement>('.grid')?.style.getPropertyValue('--track')
+  }
+  expect([trackOf(false), trackOf(true)]).toEqual(['8rem', '12rem'])
+})
+
 describe('of sessions', () => {
   const RATE = { kind: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED, decimals: 1 }
   const DAYS = [[40], [Number.NaN], [10]]

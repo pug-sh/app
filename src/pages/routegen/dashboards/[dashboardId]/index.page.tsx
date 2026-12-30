@@ -39,7 +39,8 @@ import {
   dashboardListAtom,
   deleteDashboardAtom,
   fetchDashboardAtom,
-  setDashboardVisibilityAtom,
+  type ShareChange,
+  shareDashboardAtom,
 } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
@@ -84,7 +85,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const dashboardId = fresh ? (project ? newDashboardDraftKey(project.id, customerId) : undefined) : params.dashboardId
   const fetchDashboard = useSetAtom(fetchDashboardAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
-  const setVisibility = useSetAtom(setDashboardVisibilityAtom)
+  const shareDashboard = useSetAtom(shareDashboardAtom)
   const duplicateDashboard = useDuplicateDashboard()
   const navigate = useProjectNavigate()
 
@@ -295,21 +296,25 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   }, [fresh, dashboard, navigate])
 
   // Sharing flow (view-mode only; operates on the saved dashboard, not the draft).
-  const [sharing, setSharing] = useState(false)
-
-  const handleTogglePublic = useCallback(
-    async (next: boolean) => {
-      if (!dashboard) return
-      setSharing(true)
+  // Answers whether the change was made.
+  const handleShare = useCallback(
+    async (change: ShareChange) => {
+      if (!dashboard) return false
       try {
-        setDashboard(await setVisibility({ id: dashboard.id, isPublic: next }))
+        const shared = await shareDashboard({ id: dashboard.id, ...change })
+        setDashboard(shared)
+        // An older server drops a password without a word, and the link stays open to anyone.
+        if (change.sharePassword && !shared.hasSharePassword) {
+          toast.error(t`This server can't put a password on a link yet`)
+          return false
+        }
+        return true
       } catch (err) {
         toastRPCError(err, t`Failed to update sharing`)
-      } finally {
-        setSharing(false)
+        return false
       }
     },
-    [dashboard, setVisibility, setDashboard],
+    [dashboard, shareDashboard, setDashboard],
   )
 
   // Delete flow
@@ -401,9 +406,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       onDuplicate={() => duplicateDashboard(dashboard)}
       onRequestDelete={requestDeleteDashboard}
       deleting={deleting}
-      shareId={dashboard.shareId}
-      sharing={sharing}
-      onTogglePublic={handleTogglePublic}
+      onShare={handleShare}
       editActions={
         <div ref={setEditBarAnchor} className="min-w-0">
           <EditBar variant="inline" {...editBarProps} />

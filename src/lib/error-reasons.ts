@@ -63,6 +63,11 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   DASHBOARD_TILE_NAME_CONFLICT: msg`Two tiles can't have the same name.`,
   DASHBOARD_TILE_LIMIT: msg`A dashboard holds at most 100 tiles.`,
 
+  SHARE_PASSWORD_WRONG: msg`Wrong password. Try again.`,
+  SHARE_UNLOCK_LIMIT: msg`Too many wrong passwords. Try again later.`,
+  INSIGHT_SHARE_NOT_FOUND: msg`This link was deleted.`,
+  INSIGHT_SHARE_LIMIT_REACHED: msg`A project can have at most 100 links to charts. Delete one to add another.`,
+
   QUERY_TOO_SLOW: msg`This query took too long. Pick a shorter time range or fewer breakdowns.`,
   QUERY_TOO_MUCH_MEMORY: msg`This query needs too much memory. Pick a shorter time range or fewer breakdowns.`,
   QUERY_OUT_OF_TIME: msg`This query didn't finish in time. Try again in a moment.`,
@@ -136,6 +141,8 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   MCP_NO_ORG: null,
   INVALID_TIMEZONE: null,
   DASHBOARD_CHANGED: null,
+  SHARE_PASSWORD_REQUIRED: null,
+  SHARE_DATES_FIXED: null,
   PROFILE_NOT_FOUND: null,
   FINDING_TOO_LARGE: null,
 

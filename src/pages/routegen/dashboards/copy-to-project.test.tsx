@@ -30,7 +30,12 @@ vi.mock('@/analytics/pug', () => ({
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
-  return { ...actual, dashboardsRPCAtom: atom(rpc), insightsRPCAtom: atom({ getFilterSchema }) }
+  return {
+    ...actual,
+    dashboardsRPCAtom: atom(rpc),
+    insightsRPCAtom: atom({ getFilterSchema }),
+    insightSharesRPCAtom: atom({ list: async () => ({ insightShares: [] }) }),
+  }
 })
 const { ProjectSync } = await import('@/pages/router')
 const { activeOrgAtom, activeProjectAtom, commitProjectsAtom } = await import('@/data/workspace.atoms')

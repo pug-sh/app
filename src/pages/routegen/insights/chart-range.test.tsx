@@ -276,6 +276,7 @@ it('shares its chart with the markers of its notes and nothing else of them', as
   }
   vi.stubGlobal('Image', Picture)
   fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Picture' }))
 
   await waitFor(() => expect(pictures.some(picture => picture.includes('<foreignObject'))).toBe(true))
   const page = new DOMParser().parseFromString(

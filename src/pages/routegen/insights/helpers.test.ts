@@ -534,8 +534,8 @@ describe('canShareInsight', () => {
     expect(canShareInsight({ ...shareable, drawnCount: 0 })).toBe(false)
   })
 
-  it('refuses a map, which snapshots blank from its WebGL canvas', () => {
-    expect(canShareInsight({ ...shareable, insightType: InsightType.MAP, resultCase: 'topK' })).toBe(false)
+  it("takes a map's countries, which come as a ranking does", () => {
+    expect(canShareInsight({ ...shareable, insightType: InsightType.MAP, resultCase: 'topK' })).toBe(true)
   })
 
   it('refuses a failed query', () => {

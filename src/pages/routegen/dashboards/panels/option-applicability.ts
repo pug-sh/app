@@ -1,6 +1,6 @@
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { dashboardTileViewModeToViewMode } from '../tile-settings'
+import { dashboardTileViewModeToViewMode, drawnViewMode } from '../tile-settings'
 
 // Which display/format options actually affect a tile depends on its insight type
 // and view mode: see the render branches in insight-tile-view.tsx and
@@ -8,7 +8,8 @@ import { dashboardTileViewModeToViewMode } from '../tile-settings'
 // have fixed renderers that ignore them, and markdown is not an insight at all. The
 // panel uses these flags so it only surfaces options that do something.
 export const tileOptionApplicability = (tile: DashboardTile) => {
-  const insightType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
+  const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  const insightType = spec?.insightType
   const isTrends =
     tile.content.case === 'insight' &&
     (insightType === undefined || insightType === InsightType.UNSPECIFIED || insightType === InsightType.TRENDS)
@@ -25,10 +26,11 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
 
   const isKpi = isTrends && tile.viewMode === DashboardTileViewMode.KPI
   // The view as drawn: a trend left on a user flow's or a map's draws as a line.
-  const drawn = isTrends && !isKpi ? dashboardTileViewModeToViewMode(tile.viewMode) : undefined
+  const drawn = isTrends && !isKpi ? dashboardTileViewModeToViewMode(drawnViewMode(spec, tile.viewMode)) : undefined
   const isPie = drawn === 'pie'
   const isTable = drawn === 'table'
-  const isChart = drawn !== undefined && !isPie && !isTable
+  const isSunburst = drawn === 'sunburst'
+  const isChart = drawn !== undefined && !isPie && !isTable && !isSunburst
   const isLineOrArea = drawn === 'line' || drawn === 'area'
 
   return {
@@ -38,14 +40,14 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
     // KPI big-number tiles: thresholds and the sparkline.
     showKpiOptions: isKpi,
     // Every trends view prints its values in the tile's format, and so do a ranked list, a map and a sum per person.
-    showValueFormat: isKpi || isChart || isPie || isTable || isWeekdayHour || isTopK || isMap || addsUp,
+    showValueFormat: isKpi || isChart || isPie || isSunburst || isTable || isWeekdayHour || isTopK || isMap || addsUp,
     // The KPI's delta, or the dashed previous period on a line or area chart.
     showCompareOption: isKpi || isLineOrArea,
-    // The shared series legend renders for every non-KPI trends visualization.
+    // The shared series legend renders for every non-KPI trends visualization, but a sunburst, which has its table.
     showLegendOption: isChart || isPie || isTable,
     // Slice labels are drawn only by the pie renderer.
     showPieLabelOption: isPie,
-    // Averages, running totals, shares and goals. A pie and a KPI print one figure for the whole range.
+    // Averages, running totals, shares and goals. A pie, a sunburst and a KPI print figures for the whole range.
     showAnalysis: isChart || isTable,
   }
 }

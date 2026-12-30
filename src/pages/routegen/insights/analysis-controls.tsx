@@ -9,6 +9,7 @@ import {
   type VisualizationOptions,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Choice } from '@/components/choice'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -27,7 +28,6 @@ import {
   typedGoal,
   VIEW_ANALYSIS,
 } from './analysis'
-import { Choice } from './choice'
 import type { ViewMode } from './constants'
 import { sessionFormat } from './sessions'
 import { trendBlockedReason, trendNeeds } from './trend'

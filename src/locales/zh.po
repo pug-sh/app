@@ -1943,6 +1943,14 @@ msgstr "一个筛选条件最多可有{max}个值"
 msgid "A filter group can have at most {max} filters"
 msgstr "一组筛选条件最多可有{max}个"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "A formula here uses hidden lines, and a link would send their numbers along. Show the lines first, or remove the formula."
+msgstr "此处的公式使用了已隐藏的线条，链接会一并发送它们的数据。请先显示这些线条，或移除公式。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "A formula here uses hidden lines. Their numbers are sent along, though the page doesn't show them."
+msgstr "此处有公式使用了已隐藏的线条。页面不会显示它们的数据，但会一并发送。"
+
 #: src/lib/query-limits.ts
 msgid "A funnel can have at most {FUNNEL_MAX_STEPS} steps"
 msgstr "一个漏斗最多可有{FUNNEL_MAX_STEPS}个步骤"
@@ -1955,6 +1963,14 @@ msgstr "已有同名的转化目标。"
 msgid "A light variant needs a light background"
 msgstr "浅色版本需要浅色背景"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "A link can't show this view yet."
+msgstr "链接暂时无法显示此视图。"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "A link can't show this view yet. Switch it back to Conversion first."
+msgstr "链接暂时无法显示此视图。请先切换回“转化”。"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "A link to a theme file"
 msgstr "主题文件的链接"
@@ -1966,6 +1982,10 @@ msgstr "更换颁发者后，通过此连接登录过的用户将被解除关联
 #: src/components/last-release.tsx
 msgid "A new version of <0>{hostname}</0> went out on {day} around {clock}."
 msgstr "<0>{hostname}</0> 的新版本于{day}{clock}左右发布。"
+
+#: src/lib/error-reasons.ts
+msgid "A project can have at most 100 links to charts. Delete one to add another."
+msgstr "一个项目最多可以有100个图表链接。删除一个后才能再添加。"
 
 #: src/lib/error-reasons.ts
 msgid "A project can have at most 3 goals."
@@ -2301,6 +2321,11 @@ msgctxt "everybody"
 msgid "All"
 msgstr "所有人"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgctxt "everything, above the parts that a chart is opened to"
+msgid "All"
+msgstr "全部"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
@@ -2395,9 +2420,65 @@ msgstr "另一个已验证 {restrictedDomains} 的组织也已关闭此项。"
 msgid "Always dark"
 msgstr "始终深色"
 
+#: src/lib/rolling-range.ts
+msgid "Always last month"
+msgstr "始终为上个月"
+
+#: src/lib/rolling-range.ts
+msgid "Always last week"
+msgstr "始终为上周"
+
 #: src/pages/routegen/settings/theme-mode-control.tsx
 msgid "Always light"
 msgstr "始终浅色"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 12 months"
+msgstr "始终为最近12个月"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 14 days"
+msgstr "始终为最近14天"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 24 hours"
+msgstr "始终为最近24小时"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 3 months"
+msgstr "始终为最近3个月"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 30 days"
+msgstr "始终为最近30天"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 6 months"
+msgstr "始终为最近6个月"
+
+#: src/lib/rolling-range.ts
+msgid "Always the last 7 days"
+msgstr "始终为最近7天"
+
+#: src/lib/rolling-range.ts
+msgid "Always this month"
+msgstr "始终为本月"
+
+#: src/lib/rolling-range.ts
+msgid "Always this week"
+msgstr "始终为本周"
+
+#: src/lib/rolling-range.ts
+msgid "Always this year"
+msgstr "始终为今年"
+
+#: src/lib/rolling-range.ts
+msgid "Always today"
+msgstr "始终为今天"
+
+#: src/lib/rolling-range.ts
+msgid "Always yesterday"
+msgstr "始终为昨天"
 
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "Amount"
@@ -2522,6 +2603,22 @@ msgstr "任意事件"
 #: src/pages/routegen/insights/content.tsx
 msgid "Any event with a number will do. For what your ads cost, send <0>ad_spend</0> from your server, one per campaign and day."
 msgstr "任何带有数值的事件都可以。要除以广告支出，请从你的服务器发送 <0>ad_spend</0>，每个营销活动每天一个。"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Anyone with the link and the password can see this chart."
+msgstr "知道链接和密码的任何人都可以查看此图表。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Anyone with the link and the password can view this dashboard."
+msgstr "知道链接和密码的任何人都可以查看此看板。"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Anyone with the link can see this chart."
+msgstr "知道链接的任何人都可以查看此图表。"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Anyone with the link can then see this chart."
+msgstr "之后，知道链接的任何人都可以查看此图表。"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
@@ -3111,8 +3208,9 @@ msgid "Can't tell yet"
 msgstr "暂时无法判断"
 
 #: src/pages/oauth-authorize.tsx
-#: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/incoming-panel.tsx
+#: src/pages/routegen/dashboards/row-question.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -3155,9 +3253,21 @@ msgstr "对色觉障碍者而言，caution 与 positive 或 negative 过于接�
 msgid "Cell size shows each value relative to the others."
 msgstr "单元格的大小表示该值相对于其他值的大小。"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "Change"
+msgstr "更改"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "在账单门户中更改或取消套餐、更新银行卡以及获取账单。"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Change or delete it later under <0>Dashboards</0>."
+msgstr "之后可在<0>看板</0>页面更改或删除。"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Change password"
+msgstr "更改密码"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Change plan in the billing portal"
@@ -3192,11 +3302,11 @@ msgstr "图表"
 msgid "chart colour {line} is {has} on {ground}; needs {needs}"
 msgstr "图表颜色 {line} 在 {ground} 上的对比度为{has}；需要{needs}"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Chart copied to clipboard"
 msgstr "图表已复制到剪贴板"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Chart image downloaded"
 msgstr "图表图片已下载"
 
@@ -3352,7 +3462,7 @@ msgstr "客户端 ID"
 msgid "Client secret"
 msgstr "客户端密钥"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Clipboard not available"
 msgstr "剪贴板不可用"
 
@@ -3682,7 +3792,7 @@ msgstr "复制失败。请手动选择并复制文本。"
 msgid "Copy for AI"
 msgstr "复制给 AI"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Copy image"
 msgstr "复制图片"
 
@@ -3695,7 +3805,9 @@ msgid "Copy key {key}"
 msgstr "复制密钥 {key}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Copy link"
 msgstr "复制链接"
 
@@ -3744,7 +3856,7 @@ msgstr "可能只是偶然"
 msgid "Could not apply the {property} filter"
 msgstr "无法应用 {property} 筛选条件"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Could not capture chart image"
 msgstr "无法生成图表图片"
 
@@ -3756,7 +3868,7 @@ msgstr "无法检查是否已收到事件。请重试。"
 msgid "Could not load filters. Retry"
 msgstr "无法加载筛选条件。重试"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Could not render share image"
 msgstr "无法生成分享图片"
 
@@ -3834,6 +3946,10 @@ msgstr "暂时无法统计"
 msgid "Couldn't delete the idea"
 msgstr "无法删除想法"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Couldn't delete the link"
+msgstr "无法删除链接"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Couldn't delete the note."
 msgstr "无法删除备注。"
@@ -3882,6 +3998,10 @@ msgstr "无法加载转化目标"
 msgid "Couldn't load the ideas"
 msgstr "无法加载想法"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Couldn't load the links to charts."
+msgstr "无法加载图表链接。"
+
 #: src/components/activity-map-view.tsx
 msgid "Couldn't load the map"
 msgstr "无法加载地图"
@@ -3893,6 +4013,10 @@ msgstr "无法加载备注。"
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
 msgstr "无法加载此爬虫的摘要。"
+
+#: src/pages/shared-dashboard.tsx
+msgid "Couldn't load this page"
+msgstr "无法加载此页面"
 
 #: src/pages/routegen/settings/appearance/project-theme.ts
 msgid "Couldn’t load this project’s theme. Showing your theme instead."
@@ -3961,6 +4085,11 @@ msgstr "无法保存默认主题"
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
 msgstr "无法保存转化目标"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Couldn't save the link"
+msgstr "无法保存链接"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Couldn't save the note."
@@ -4185,10 +4314,6 @@ msgstr "看板名称"
 msgid "Dashboard name is required"
 msgstr "请输入看板名称"
 
-#: src/pages/shared-dashboard.tsx
-msgid "Dashboard not available"
-msgstr "看板不可用"
-
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Dashboard not found"
 msgstr "找不到看板"
@@ -4315,6 +4440,7 @@ msgstr "默认时间范围"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "Default range"
 msgstr "默认时间范围"
@@ -4325,6 +4451,7 @@ msgstr "默认：{name}"
 
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -4350,9 +4477,17 @@ msgstr "删除看板"
 msgid "Delete dashboard?"
 msgstr "删除看板？"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Delete link"
+msgstr "删除链接"
+
 #: src/pages/routegen/settings/project/delete-project.tsx
 msgid "Delete project"
 msgstr "删除项目"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Delete the link to {name}?"
+msgstr "删除“{name}”的链接？"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Delete the tile"
@@ -4497,6 +4632,7 @@ msgstr "触发 {name}"
 msgid "Do an event"
 msgstr "触发事件"
 
+#: src/pages/routegen/insights/nested-totals.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with a formula"
 msgstr "不能与公式一起使用"
@@ -4535,7 +4671,7 @@ msgstr "滚动深度"
 msgid "Download CSV"
 msgstr "下载 CSV"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Download PNG"
 msgstr "下载 PNG"
 
@@ -4824,6 +4960,10 @@ msgstr "请重新输入客户端密钥。已保存的密钥无法使用。"
 #: src/lib/error-reasons.ts
 msgid "Enter the issuer's HTTPS URL exactly as its OpenID configuration names it, including any trailing slash."
 msgstr "请输入颁发者的 HTTPS URL，须与其 OpenID 配置中的写法完全一致，末尾如有斜杠也要保留。"
+
+#: src/pages/shared-password.tsx
+msgid "Enter the password"
+msgstr "请输入密码"
 
 #: src/components/event-filters/filter-validation.ts
 msgid "Enter valid numbers"
@@ -5121,7 +5261,6 @@ msgid "Failed to load billing"
 msgstr "无法加载账单信息"
 
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
-#: src/pages/shared-dashboard.tsx
 msgid "Failed to load dashboard"
 msgstr "无法加载看板"
 
@@ -5379,9 +5518,17 @@ msgstr "筛选"
 msgid "Filter by property..."
 msgstr "按属性筛选…"
 
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter it the same way"
+msgstr "以同样方式筛选该事件"
+
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "无法加载以下事件的筛选属性：{failed}。可用的筛选属性可能不完整。"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "Filter that event in its own row too, if it has a property for this."
+msgstr "如果该事件有对应的属性，请在它自己的那一行也添加筛选条件。"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "filtered by {property}"
@@ -5390,10 +5537,6 @@ msgstr "按 {property} 筛选"
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
 msgstr "筛选条件"
-
-#: src/pages/routegen/insights/charts/retention-cautions.tsx
-msgid "Filters choose people, not the event you divide by, so these numbers can read too low. Filter that event in its own row too."
-msgstr "筛选条件只筛选人，不筛选作为除数的事件，因此这些数值可能偏低。请在该事件那一行也添加筛选条件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
@@ -5459,6 +5602,7 @@ msgid "First visitors from AI assistants"
 msgstr "首批来自 AI 助手的访客"
 
 #: src/pages/routegen/insights/add-to-dashboard-button.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Fix the formula first. {error}"
 msgstr "请先修正公式。{error}"
 
@@ -5717,6 +5861,7 @@ msgstr "Google 无需添加连接。验证域名后，用户即可使用 Google 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "granularity"
 msgstr "粒度"
@@ -5773,8 +5918,7 @@ msgstr "在图表中隐藏"
 msgid "Hide notes"
 msgstr "隐藏备注"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Hide password"
 msgstr "隐藏密码"
 
@@ -6165,6 +6309,10 @@ msgstr "可能来自其他版本的 Pug。"
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持。"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "It stops working at once and never comes back."
+msgstr "它会立即失效，且无法恢复。"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Joined"
 msgstr "已加入"
@@ -6444,9 +6592,18 @@ msgstr "小于"
 msgid "Let an AI app work in Pug as you."
 msgstr "让 AI 应用以你的身份在 Pug 中执行操作。"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Let others change the dates"
+msgstr "允许他人更改日期"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Let people on your domains create organizations"
 msgstr "允许你域名下的用户创建组织"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+msgid "Let people view this dashboard without an account."
+msgstr "让他人无需账号即可查看此看板。"
 
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Lets you sign in without a link by email."
@@ -6494,13 +6651,21 @@ msgstr "数量"
 msgid "Line"
 msgstr "折线图"
 
+#: src/components/share-chart-button.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Link"
 msgstr "链接"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/insights/share-link.tsx
 msgid "Link copied"
 msgstr "链接已复制"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Link menu"
+msgstr "链接菜单"
 
 #: src/pages/routegen/insights/charts/note-text.ts
 msgid "Links must start with https://"
@@ -6681,10 +6846,6 @@ msgstr "设为我的浅色主题"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my theme"
 msgstr "设为我的主题"
-
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-msgid "Make this dashboard viewable by anyone with the link."
-msgstr "让知道链接的任何人都能查看此看板。"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Makes no difference"
@@ -7058,9 +7219,21 @@ msgstr "仅适用于没有细分的图表"
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
 
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs one event and two or more breakdowns"
+msgstr "仅适用于只有一个事件且至少有两个细分的图表"
+
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs the number of sessions and two or more breakdowns"
+msgstr "仅适用于统计会话数且至少有两个细分的图表"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Needs total events or a sum"
+msgstr "仅适用于事件总数或总和指标"
 
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs total events or unique users"
@@ -7163,6 +7336,7 @@ msgstr "新组织名称"
 msgid "New page {path}"
 msgstr "新页面 {path}"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/settings/account/password.tsx
 msgid "New password"
 msgstr "新密码"
@@ -7450,6 +7624,7 @@ msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/nested-totals.ts
 msgid "No positive values to draw in this period"
 msgstr "此期间没有可绘制的正值"
 
@@ -7971,6 +8146,7 @@ msgstr "条件"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/use-copy-to-project.ts
 #: src/pages/routegen/dashboards/use-duplicate-dashboard.ts
+#: src/pages/shared-password.tsx
 msgid "Open"
 msgstr "打开"
 
@@ -7978,6 +8154,7 @@ msgstr "打开"
 msgid "Open chart"
 msgstr "打开图表"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-links.tsx
@@ -8010,6 +8187,10 @@ msgstr "已在新标签页中打开"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "opened in a new tab at {openedAt}"
 msgstr "于{openedAt}在新标签页中打开"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Opened part"
+msgstr "当前层级"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
@@ -8111,6 +8292,10 @@ msgstr "其他项目"
 msgid "Other, {least} to {most}"
 msgstr "其他，{least}到{most}"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Others can change the dates"
+msgstr "他人可更改日期"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Others like them"
 msgstr "类似的人"
@@ -8202,15 +8387,24 @@ msgstr "此文件的部分内容已被忽略。详见下方列表。"
 msgid "Passive"
 msgstr "被动者"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password"
 msgstr "密码"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Password (optional)"
+msgstr "密码（可选）"
 
 #: src/pages/sign-in.tsx
 msgid "Password is required"
 msgstr "请输入密码"
 
+#: src/pages/routegen/dashboards/link-password.ts
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/sign-in.tsx
 msgid "Password must be at least 6 characters"
@@ -8318,6 +8512,10 @@ msgstr "成员"
 msgctxt "how many"
 msgid "People"
 msgstr "人数"
+
+#: src/pages/routegen/insights/charts/retention-cautions.tsx
+msgid "People are filtered by <0>{names}</0>, but the event you divide by isn't, so these numbers can read too low."
+msgstr "已按 <0>{names}</0> 对人进行筛选，但作为除数的事件未按此筛选，因此这些数值可能偏低。"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People count once they have done the second event, so a number falls when somebody joins with less."
@@ -8525,6 +8723,10 @@ msgstr "选择从哪里开始"
 msgid "Picked"
 msgstr "所选结果"
 
+#: src/components/share-chart-button.tsx
+msgid "Picture"
+msgstr "图片"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/constants.ts
 msgid "Pie"
@@ -8608,7 +8810,7 @@ msgstr "回放位置"
 msgid "positive and negative are too close under a colour deficiency"
 msgstr "对色觉障碍者而言，positive 与 negative 过于接近"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Powered by"
 msgstr "来自"
 
@@ -8778,9 +8980,7 @@ msgstr "属性值"
 msgid "Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
 msgstr "通过 DNS 记录证明某个域名归你的组织所有。如果支持 Google 登录，使用已验证域名的 Google Workspace 账号登录也视为 SSO。"
 
-#: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
-#: src/pages/routegen/dashboards/add-to-dashboard.tsx
-#: src/pages/routegen/dashboards/list-row.tsx
+#: src/pages/routegen/dashboards/share-mark.ts
 msgid "Public"
 msgstr "公开"
 
@@ -9074,6 +9274,11 @@ msgstr "发布"
 msgid "Reload"
 msgstr "重新加载"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove"
+msgstr "移除"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"
@@ -9095,6 +9300,10 @@ msgstr "移除筛选条件"
 msgid "Remove formula"
 msgstr "移除公式"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove password"
+msgstr "移除密码"
+
 #: src/components/sort-controls.tsx
 msgid "Remove sort"
 msgstr "移除排序"
@@ -9102,6 +9311,10 @@ msgstr "移除排序"
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Remove target line"
 msgstr "移除目标线"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Remove the password of {name}?"
+msgstr "移除“{name}”的密码？"
 
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Remove theme"
@@ -9115,6 +9328,7 @@ msgstr "移除此天数区间"
 msgid "Remove threshold rule"
 msgstr "移除阈值规则"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 #: src/pages/routegen/settings/theme-panel.tsx
@@ -9320,6 +9534,7 @@ msgstr "留存最多支持2个事件。"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/index.page.tsx
 #: src/pages/routegen/dashboards/insight-tile-view.tsx
+#: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/live/index.page.tsx
@@ -9425,6 +9640,7 @@ msgstr "桑基图"
 msgid "Saturdays"
 msgstr "周六"
 
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -9433,6 +9649,10 @@ msgstr "周六"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "保存"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "Save and copy link"
+msgstr "保存并复制链接"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Save as note"
@@ -9786,6 +10006,10 @@ msgstr "会话"
 msgid "sessions by referrer · unique visitors by UTM"
 msgstr "引荐来源按会话数 · UTM 按独立访客"
 
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Set a password"
+msgstr "设置密码"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Set accent amber"
 msgstr "强调色设为琥珀色"
@@ -9877,6 +10101,7 @@ msgid "Share"
 msgstr "分享"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/settings/billing/project-breakdown.tsx
 msgctxt "a part of the whole"
 msgid "Share"
@@ -9886,7 +10111,7 @@ msgstr "占比"
 msgid "Share (%)"
 msgstr "占比（%）"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Share card preview"
 msgstr "分享图片预览"
 
@@ -9926,6 +10151,14 @@ msgstr "已分享"
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared {content}"
 msgstr "分享了 {content}"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Shared by <0>{creatorDisplayName}</0>"
+msgstr "分享者：<0>{creatorDisplayName}</0>"
+
+#: src/pages/routegen/dashboards/shared-charts.tsx
+msgid "Shared charts"
+msgstr "已分享的图表"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Shift+Arrow keys"
@@ -10027,12 +10260,11 @@ msgstr "在图表中显示"
 msgid "Show pageviews"
 msgstr "显示浏览量"
 
-#: src/pages/routegen/settings/account/password.tsx
-#: src/pages/sign-in.tsx
+#: src/components/password-input.tsx
 msgid "Show password"
 msgstr "显示密码"
 
-#: src/components/share-chart-button.tsx
+#: src/components/share-picture.tsx
 msgid "Show pug.sh branding"
 msgstr "显示 pug.sh 标志"
 
@@ -10047,6 +10279,10 @@ msgstr "显示浏览量"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "显示默认主题"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Show the parts of {name}"
+msgstr "显示“{name}”的组成部分"
 
 #: src/pages/routegen/overview/traffic-breakdown-panel.tsx
 msgid "Show users"
@@ -10258,6 +10494,7 @@ msgid "Something went wrong."
 msgstr "出了点问题。"
 
 #: src/hooks/use-debounced-query.ts
+#: src/pages/shared-password.tsx
 #: src/pages/sign-in.tsx
 msgid "Something went wrong. Please try again."
 msgstr "出了点问题。请重试。"
@@ -10642,6 +10879,19 @@ msgstr "人均值：{amount}"
 msgid "Sum: {amount}"
 msgstr "总和：{amount}"
 
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "Sunburst"
+msgstr "旭日图"
+
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
+msgid "Sunburst chart"
+msgstr "旭日图"
+
+#: src/pages/routegen/insights/nested-totals.ts
+msgid "Sunburst charts require non-negative values"
+msgstr "旭日图要求数值不为负"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Sundays"
 msgstr "周日"
@@ -10852,6 +11102,10 @@ msgstr "最晚的一个为{day} {time}。"
 msgid "The link is incomplete. Copy all of it and try again."
 msgstr "链接不完整。请复制完整链接后重试。"
 
+#: src/pages/shared-dashboard.tsx
+msgid "The link may be wrong, or the page is no longer shared."
+msgstr "链接可能有误，或此页面已不再分享。"
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "The link's icon"
 msgstr "链接的图标"
@@ -10884,6 +11138,10 @@ msgstr "前一周未计入比较：有备注将其标为异常。"
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "The nearest week is left out: it was far off the others."
 msgstr "前一周未计入比较：与其他各周相差太大。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
+msgid "The old one stops working at once."
+msgstr "旧密码会立即失效。"
 
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
@@ -11062,6 +11320,10 @@ msgstr "这些数字来自{day}。"
 msgid "These shortcuts"
 msgstr "查看快捷键"
 
+#: src/pages/routegen/insights/share-link.tsx
+msgid "They can then see this chart on any dates, back to your first day."
+msgstr "他人可以查看此图表在任意日期的数据，最早可到你的第一天。"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "They were ahead over the whole time, but not from {from} to {to}, nor from {again} to {until}."
 msgstr "从整个期间来看他们领先，但{from} – {to}和{again} – {until}期间并未领先。"
@@ -11161,6 +11423,14 @@ msgstr "此图表目前无法显示，但仍已保存。"
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart has something that Insights can't show."
 msgstr "此图表包含“分析”无法显示的内容。"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "This chart lists people, so it can't have a link."
+msgstr "此图表会列出具体的人，因此无法创建链接。"
+
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart lists people, so it isn't shown here."
+msgstr "此图表会列出具体的人，因此不在此处显示。"
 
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
@@ -11270,9 +11540,9 @@ msgstr "此链接无效或已过期。请重新获取。"
 msgid "This link is missing its token. Request a new one."
 msgstr "此链接缺少令牌。请重新获取。"
 
-#: src/pages/shared-dashboard.tsx
-msgid "This link may be invalid or the dashboard is no longer shared."
-msgstr "此链接可能无效，或看板已不再分享。"
+#: src/lib/error-reasons.ts
+msgid "This link was deleted."
+msgstr "此链接已被删除。"
 
 #: src/pages/routegen/insights/top-k.ts
 msgid "This measure isn’t available when ranking users"
@@ -11318,7 +11588,16 @@ msgstr "此备注已被删除。"
 msgid "This organization has no billing account yet."
 msgstr "此组织还没有账单账号。"
 
+#: src/pages/shared-dashboard.tsx
+msgid "This page isn't available"
+msgstr "此页面不可用"
+
+#: src/pages/shared-password.tsx
+msgid "This page needs a password"
+msgstr "此页面需要密码"
+
 #: src/lib/error-reasons.ts
+#: src/pages/routegen/dashboards/link-password.ts
 msgid "This password is too long. Use a shorter one."
 msgstr "此密码过长。请使用更短的密码。"
 
@@ -11426,6 +11705,14 @@ msgstr "此回放无法播放。"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
+
+#: src/pages/routegen/insights/share-link.tsx
+msgid "This server can't make links to charts yet."
+msgstr "此服务器尚不支持创建图表链接。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
+msgid "This server can't put a password on a link yet"
+msgstr "此服务器尚不支持为链接设置密码"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11697,6 +11984,10 @@ msgstr "事件过多，无法在此比较。请选择更短的时段。"
 msgid "Too many events to compare here. Remove the filters to compare every event."
 msgstr "事件过多，无法在此比较。请移除筛选条件以比较所有事件。"
 
+#: src/lib/error-reasons.ts
+msgid "Too many wrong passwords. Try again later."
+msgstr "密码错误次数过多。请稍后重试。"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
 msgstr "采取了下一步行动"
@@ -11748,6 +12039,7 @@ msgid "Tor network"
 msgstr "Tor 网络"
 
 #: src/pages/routegen/insights/charts/pie-chart.tsx
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "total"
 msgstr "合计"
 
@@ -11914,8 +12206,11 @@ msgctxt "where there is little room"
 msgid "Try again"
 msgstr "重试"
 
-#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 #: src/pages/shared-dashboard.tsx
+msgid "Try reloading it."
+msgstr "请尝试重新加载。"
+
+#: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Try reloading this dashboard."
 msgstr "请尝试重新加载此看板。"
 
@@ -12189,6 +12484,7 @@ msgid "Updates"
 msgstr "更新"
 
 #: src/pages/routegen/dashboards/answer-age.tsx
+#: src/pages/shared-chart.tsx
 msgid "Updating…"
 msgstr "正在更新…"
 
@@ -12367,7 +12663,9 @@ msgstr "UTM 来源"
 msgid "UTM term"
 msgstr "UTM 关键词"
 
+#: src/pages/routegen/insights/charts/sunburst-chart.tsx
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
+#: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"
@@ -12809,6 +13107,10 @@ msgstr "谁在使用产品、用它做什么，以及是否会回来。"
 msgid "Who's showing up and how engaged they are."
 msgstr "谁在使用，参与度如何。"
 
+#: src/pages/shared-password.tsx
+msgid "Whoever sent you the link knows it."
+msgstr "给你发送链接的人知道密码。"
+
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Why did this move?"
@@ -12907,6 +13209,11 @@ msgstr "所在图表：<0>{writtenOn}</0>"
 #: src/pages/select-org.tsx
 msgid "Wrong account?"
 msgstr "账号不对？"
+
+#: src/lib/error-reasons.ts
+#: src/pages/shared-password.tsx
+msgid "Wrong password. Try again."
+msgstr "密码错误。请重试。"
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts
