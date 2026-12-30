@@ -122,11 +122,14 @@ export const SunburstChart = ({
     const key = (target as Element).closest('[data-slice]')?.getAttribute('data-slice')
     return slices.find(slice => slice.key === key)
   }
-  const track = (event: MouseEvent) => {
-    const slice = sliceAt(event.target)
+  const track = ({ target, currentTarget, clientX, clientY }: MouseEvent) => {
+    const rings = currentTarget.getBoundingClientRect()
+    const fromMiddle = Math.hypot(clientX - rings.left - size / 2, clientY - rings.top - size / 2)
+    // In the gap between two slices the last one stays, or the card would blink.
+    const isInGap = fromMiddle > hole && fromMiddle < radius
+    const part = sliceAt(target)?.part ?? (isInGap ? over?.part : undefined)
     const rect = boxRef.current?.getBoundingClientRect()
-    if (!slice || !rect) return setOver(undefined)
-    setOver({ part: slice.part, point: { x: event.clientX - rect.left, y: event.clientY - rect.top } })
+    setOver(part && rect && { part, point: { x: clientX - rect.left, y: clientY - rect.top } })
   }
 
   // Looked up again, since an answer can have moved on under a pointer that rests.

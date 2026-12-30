@@ -136,6 +136,17 @@ it('keeps the card inside a narrow tile, which cuts off what stands out', async 
   await waitFor(() => expect(card()?.style.left).toBe('0px'))
 })
 
+it('stays on a slice in the gap beside it, and leaves it in the hole and past the rim', () => {
+  draw()
+  // The rings are 408px wide.
+  const after = (clientX: number) => {
+    fireEvent.mouseMove(slice('1'))
+    fireEvent.mouseMove(screen.getByRole('img'), { clientX, clientY: 204 })
+    return lit()
+  }
+  expect([300, 230, 407].map(after)).toEqual([['1'], [], []])
+})
+
 it('puts the card of a tapped slice away with a tap beside it', async () => {
   draw()
   fireEvent.mouseMove(slice('1'), { clientX: 40, clientY: 60 })
