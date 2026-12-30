@@ -59,6 +59,7 @@ beforeEach(() => {
   written = []
   project.zone = 'UTC'
   vi.clearAllMocks()
+  vi.useFakeTimers({ now: Date.parse('2026-12-30T10:00:00Z'), toFake: ['Date'] })
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(toast, 'error')
   vi.stubGlobal(
@@ -74,6 +75,7 @@ beforeEach(() => {
   rpc.update.mockReset().mockImplementation(async ({ id }) => answer(id))
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(navigator, 'clipboard')
 })
@@ -136,43 +138,23 @@ it('makes a link to the chart as it stands and copies it, all in one press', asy
   )
 })
 
-it('keeps dates that were picked by hand as they are', async () => {
-  const picked = { from: new Date(2026, 11, 1), to: new Date(new Date(2026, 11, 29).getTime() - 1) }
-  open({ range: picked })
-  expect(screen.getByText('Dec 1 – Dec 28')).toBeTruthy()
+// Whole days of the browser, in whatever zone the tests run.
+const DAYS = { from: new Date(2026, 11, 1), to: new Date(new Date(2026, 11, 29).getTime() - 1) }
+const HOURS = { from: new Date('2026-12-04T03:30:00Z'), to: new Date('2026-12-04T16:00:00Z') }
+
+// The link's page and the list name the project's days.
+it.each([
+  ['days', 'UTC', DAYS, 'Dec 1 – Dec 28', '2026-12-01T00:00:00Z', '2026-12-28T23:59:59.999Z'],
+  ['days', 'Asia/Kolkata', DAYS, 'Dec 1 – Dec 28', '2026-11-30T18:30:00Z', '2026-12-28T18:29:59.999Z'],
+  ['hours', 'Asia/Kolkata', HOURS, 'Dec 4, 09:00 – 21:30', '2026-12-04T03:30:00Z', '2026-12-04T16:00:00Z'],
+])('takes %s that were picked for those of a project in %s', async (_, zone, range, named, from, to) => {
+  project.zone = zone
+  open({ range })
+  expect(screen.getByText(named)).toBeTruthy()
   await press('Copy link')
   expect(rpc.create.mock.lastCall?.[0].dates).toEqual({
     case: 'timeRange',
-    value: { from: timestampFromDate(picked.from), to: timestampFromDate(picked.to) },
-  })
-})
-
-// The browser is in UTC here. The page and the list name the project's days.
-it.each([
-  [
-    'days',
-    '2026-12-01T00:00:00Z',
-    '2026-12-28T23:59:59.999Z',
-    'Dec 1 – Dec 28',
-    '2026-11-30T18:30:00Z',
-    '2026-12-28T18:29:59.999Z',
-  ],
-  [
-    'hours',
-    '2026-12-04T03:30:00Z',
-    '2026-12-04T16:00:00Z',
-    'Dec 4, 09:00 – 21:30',
-    '2026-12-04T03:30:00Z',
-    '2026-12-04T16:00:00Z',
-  ],
-])('takes %s that were picked for those of a project in another zone', async (_, from, to, named, sentFrom, sentTo) => {
-  project.zone = 'Asia/Kolkata'
-  open({ range: { from: new Date(from), to: new Date(to) } })
-  expect(screen.getByText(named)).toBeTruthy()
-  await press('Copy link')
-  expect(rpc.create.mock.lastCall?.[0].dates.value).toEqual({
-    from: timestampFromDate(new Date(sentFrom)),
-    to: timestampFromDate(new Date(sentTo)),
+    value: { from: timestampFromDate(new Date(from)), to: timestampFromDate(new Date(to)) },
   })
 })
 
