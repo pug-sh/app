@@ -565,6 +565,15 @@ it('asks for a sum divided by another event once it has that event, and its prop
   expect(await screen.findByRole('table', { name: 'Sum of amount divided by ad_spend' })).toBeTruthy()
 })
 
+// Its editor has a row for that event, and so has Insights, where the tile's menu leads.
+it('says where to filter the event that a sum is divided by', async () => {
+  const { spec, answer: value } = RETURN_BY_CAMPAIGN
+  query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'retention', value } }))
+  const filterGroups = [{ filters: [{ property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }] }]
+  render(tile(DAY, Granularity.DAY, create(QueryRequestSchema, { spec: { ...spec, filterGroups } })))
+  expect(await screen.findByText(/^Filter that event in its own row/)).toBeTruthy()
+})
+
 // A board has one granularity for all of its tiles, and the server refuses this one at any but Day.
 it("says what to change where a retention's days don't go with its board, and asks for nothing", async () => {
   const { spec, answer: value } = ROLLING_DAYS

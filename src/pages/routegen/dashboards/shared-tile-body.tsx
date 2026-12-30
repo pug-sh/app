@@ -69,6 +69,7 @@ export const SharedTileBody = ({
   return (
     <TileShell tile={tile} flag={age ? <TileAnswerAge age={age} /> : null}>
       <InsightTileView
+        readOnly
         tile={tile}
         spec={spec}
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
