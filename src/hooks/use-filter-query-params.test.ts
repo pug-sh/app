@@ -367,7 +367,9 @@ describe('pageSearch', () => {
       insightType: InsightType.USER_FLOW,
       granularity: Granularity.DAY,
       timeRange: { from: new Date(0), to: new Date(1) },
+      exactStart: true,
       breakdowns: ['plan'],
+      breakdownLimit: 10,
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       topK: DEFAULT_TOP_K,
       map: DEFAULT_MAP,
@@ -375,14 +377,55 @@ describe('pageSearch', () => {
       profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
       eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
     })
-    const every = ['bd', 'bots', 'cookieless', 'ef', 'es', 'fm', 'gr', 'it', 'mp', 'pf', 'sort', 'tf', 'tk', 'tt', 'uf']
-    expect([...own.searchParams.keys()].sort()).toEqual(every)
+    const every = 'bd bl bots cookieless ef es fm gr it mp pf sort tf tk tt uf xf'
+    expect([...own.searchParams.keys()].sort().join(' ')).toBe(every)
 
     const shared = new URL(own)
     shared.searchParams.set('utm_source', 'mail')
     shared.searchParams.set('note', 'n1')
     expect(pageSearch(shared.href)).toBe(own.search)
   })
+})
+
+describe('how many values of a split an address keeps', () => {
+  const written = (breakdownLimit?: number, breakdowns = ['plan']) =>
+    filterQuerySearch(new URL('/insights', window.location.origin), {
+      eventFilters: [],
+      propFilters: [],
+      breakdowns,
+      breakdownLimit,
+    })
+  const read = (search: string) => {
+    const { breakdownLimit, parseWarning } = readFilterQueryParams(search)
+    expect(parseWarning).toBeNull()
+    return breakdownLimit
+  }
+
+  it.each([1, 10, 100])('is still %i after a reload', limit => {
+    expect(read(written(limit))).toBe(limit)
+  })
+
+  it("is the page's own, and not written, unless a chart has another", () => {
+    expect(written(25) + written()).not.toContain('bl=')
+    expect(read(written())).toBe(25)
+  })
+
+  it('is not written without a split', () => {
+    expect(written(10, [])).not.toContain('bl=')
+  })
+
+  it.each(['0', '101', '2.5', '-3', 'ten', ''])("is the page's own where the address says %j", limit => {
+    expect(read(`?bd=["plan"]&bl=${limit}`)).toBe(25)
+  })
+})
+
+it('reads the exact start of a chart only from an address that asks for it', () => {
+  const search = filterQuerySearch(new URL('/insights', window.location.origin), {
+    eventFilters: [],
+    propFilters: [],
+    exactStart: true,
+  })
+  expect(['', '?xf=0', search].map(address => readFilterQueryParams(address).exactStart)).toEqual([false, false, true])
 })
 
 describe('the dates in an address', () => {

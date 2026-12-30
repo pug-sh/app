@@ -38,7 +38,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { createEntry, type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
+import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import {
   BREAKDOWN_MAX,
   BREAKDOWN_RESPONSE_LIMIT,
@@ -182,13 +182,10 @@ const Insights = () => {
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
-  const initialFilterState = useMemo(() => {
-    const state = readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS })
-    if (getInitialInsightType(state.insightType) === InsightType.TRENDS && state.eventFilters.length === 0) {
-      return { ...state, eventFilters: [createEntry('')] }
-    }
-    return state
-  }, [])
+  const initialFilterState = useMemo(
+    () => readFilterQueryParams(undefined, { defaultInsightType: InsightType.TRENDS }),
+    [],
+  )
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
     timelineOpen: boolean
@@ -214,6 +211,7 @@ const Insights = () => {
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
+  const [openedRange] = useState(timeRange)
   // Clamped, since This month can outgrow hours while the page is left.
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
@@ -233,6 +231,13 @@ const Insights = () => {
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
+  // Only a link brings these two. One lasts as long as its splits, the other until somebody picks dates or other bars.
+  const breakdownLimit =
+    breakdowns === initialFilterState.breakdowns ? initialFilterState.breakdownLimit : BREAKDOWN_RESPONSE_LIMIT
+  const exactStart =
+    initialFilterState.exactStart &&
+    timeRange === openedRange &&
+    pickedGranularity === getInitialGranularity(initialFilterState.granularity)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
   const [map, setMap] = useState(() => initialFilterState.map ?? DEFAULT_MAP)
   const [includeCookieless, setIncludeCookieless] = useState(() => initialFilterState.includeCookieless)
@@ -357,8 +362,10 @@ const Insights = () => {
       formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
+      exactStart,
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
+      breakdownLimit,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -376,8 +383,10 @@ const Insights = () => {
     askedType,
     granularity,
     timeRange,
+    exactStart,
     comparePrior,
     breakdowns,
+    breakdownLimit,
     isUserFlow,
     userFlowConfig,
     funnelOptions,
@@ -445,7 +454,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: breakdowns.map(property => ({ property })),
-        breakdownLimit: breakdowns.length === 0 ? 0 : BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit: breakdowns.length === 0 ? 0 : breakdownLimit,
       }
     } else {
       base = {
@@ -466,7 +475,7 @@ const Insights = () => {
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
         breakdowns: takesBreakdowns ? breakdowns.map(property => ({ property })) : [],
-        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? BREAKDOWN_RESPONSE_LIMIT : 0,
+        breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
         includeCookieless,
       }
@@ -492,6 +501,7 @@ const Insights = () => {
     userFlowConfig,
     funnelOptions,
     breakdowns,
+    breakdownLimit,
     includeCookieless,
     includeBots,
   ])
@@ -518,6 +528,7 @@ const Insights = () => {
     granularity,
     propFilters,
     breakdowns,
+    breakdownLimit,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
@@ -538,14 +549,16 @@ const Insights = () => {
         timeRange: toProtoTimeRange(
           timeRange
             ? {
-                from: alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
+                from: exactStart
+                  ? timeRange.from
+                  : alignRangeStart(timeRange, hasNoBuckets ? startsOn : granularity, reportingTimeZone),
                 to: timeRange.to,
               }
             : undefined,
         ),
         spec: askedSpec,
       }),
-    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, reportingTimeZone],
+    [askedSpec, granularity, hasNoBuckets, startsOn, timeRange, exactStart, reportingTimeZone],
   )
 
   // Remote query execution.
@@ -646,7 +659,7 @@ const Insights = () => {
         retention: retentionOptions,
         includeCookieless,
         includeBots,
-        breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+        breakdownLimit,
         ...funnelOptions,
         savedGroups: undefined,
       })
@@ -1230,7 +1243,7 @@ const Insights = () => {
                 viewMode={viewMode}
                 granularity={resultGranularity}
                 breakdowns={resultBreakdowns}
-                breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+                breakdownResponseLimit={resultSpec?.breakdownLimit ?? 0}
                 retentionSeriesList={retentionSeriesList}
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}

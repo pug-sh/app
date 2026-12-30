@@ -3922,6 +3922,10 @@ msgstr "No se pudo cargar tu correo."
 msgid "Couldn't load your plan"
 msgstr "No se pudo cargar tu plan"
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "Couldn't open this chart"
+msgstr "No se pudo abrir este gráfico"
+
 #: src/pages/router.tsx
 msgid "Couldn't open this project"
 msgstr "No se pudo abrir este proyecto"
@@ -10844,6 +10848,10 @@ msgstr "El servidor no devolvió el archivo."
 msgid "The latest is dated {day}, {time}."
 msgstr "El más reciente tiene fecha del {day}, {time}."
 
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "The link is incomplete. Copy all of it and try again."
+msgstr "El enlace está incompleto. Cópialo entero e inténtalo de nuevo."
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "The link's icon"
 msgstr "El icono del enlace"
@@ -11149,6 +11157,14 @@ msgstr "Esta acción no se puede deshacer."
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico no se puede mostrar en este momento. Sigue guardado."
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart has something that Insights can't show."
+msgstr "Este gráfico tiene algo que no se puede mostrar en Análisis."
+
+#: src/pages/routegen/insights/open/index.page.tsx
+msgid "This chart uses events that match any of several filters. Insights can only show those that match all of them."
+msgstr "Este gráfico usa eventos que coinciden con al menos uno de varios filtros. En Análisis solo se pueden mostrar los que coinciden con todos."
 
 #: src/lib/error-reasons.ts
 msgid "This checkout isn't for this organization."

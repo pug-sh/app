@@ -76,13 +76,19 @@ const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
   const added = addedRow(insightType, entries)
   if (added) return [entries.find(entry => entry !== added) ?? createEntry(''), added]
   if (insightType === InsightType.SESSION_STATS) return [entries.find(isChosen) ?? entries[0] ?? createEntry('')]
-  return askedRows(insightType, entries).slice(0, eventEntryCap(insightType))
+  const cap = eventEntryCap(insightType)
+  if (takesAnyEvent(insightType)) return entries.length > 0 ? entries.slice(0, cap) : [createEntry('')]
+  // An event that is filters alone stays, also where the chart can't ask about it, but it makes room for those it can.
+  const chosen = entries.filter(isChosen)
+  const asked = askedRows(insightType, chosen)
+  const staying = [...asked, ...chosen.filter(entry => !asked.includes(entry))].slice(0, cap)
+  return chosen.filter(entry => staying.includes(entry))
 }
 
 /**
  * The form's rows for a kind of chart. A retention that adds up has its two, the one it adds up last, even without an
- * event. A chart of sessions has its one, which holds its measure. The same array comes back when nothing changes, so
- * writing it back ends.
+ * event. A chart of sessions has its one, which holds its measure, and a trend starts on any event. The same array
+ * comes back when nothing changes, so writing it back ends.
  */
 export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[], previousType?: InsightType) => {
   // Unfilled rows of a retention that adds up are placeholders, so they don't become Any event in Trends.
