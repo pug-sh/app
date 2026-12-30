@@ -450,7 +450,7 @@ export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesD
                 />
               </span>
               {/* Below the name where the box is too narrow for both. */}
-              <span className="ml-auto flex items-center gap-3">
+              <span className="ml-auto flex min-w-0 items-center gap-3">
                 <span className="text-xs text-muted-foreground">
                   <Trans context="a funnel's rate">Conversion</Trans>
                 </span>
