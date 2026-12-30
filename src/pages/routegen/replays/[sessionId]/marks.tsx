@@ -29,7 +29,7 @@ const labelOf = ({ at, steps }: Mark, [goal]: Goal[]) => {
   return t`${what}, ${when}`
 }
 
-const StepRow = ({ step }: { step: Step }) => (
+const StepRow = ({ step, withClock }: { step: Step; withClock: boolean }) => (
   <li className="flex items-center gap-1.5">
     <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: getSeriesColor(step.event.kind).dot }} />
     <span translate="no" className="max-w-40 shrink-0 truncate font-medium">
@@ -39,11 +39,19 @@ const StepRow = ({ step }: { step: Step }) => (
     <span translate="no" className="truncate text-muted-foreground">
       {detailOf(step.event)}
     </span>
-    <span className="ml-auto pl-2 tabular-nums text-faint">{replayClock(step.at)}</span>
+    {withClock && <span className="ml-auto pl-2 tabular-nums text-faint">{replayClock(step.at)}</span>}
   </li>
 )
 
-const MarkTooltip = ({ steps, goals }: { steps: Step[]; goals: Goal[] }) => {
+export const MarkTooltip = ({
+  steps,
+  goals,
+  withClock = true,
+}: {
+  steps: Step[]
+  goals: Goal[]
+  withClock?: boolean
+}) => {
   const hidden = steps.length - STEPS_SHOWN
   return (
     <ul className="min-w-0 flex-1 space-y-1">
@@ -53,7 +61,7 @@ const MarkTooltip = ({ steps, goals }: { steps: Step[]; goals: Goal[] }) => {
         </li>
       )}
       {steps.slice(0, STEPS_SHOWN).map(step => (
-        <StepRow key={step.key} step={step} />
+        <StepRow key={step.key} step={step} withClock={withClock} />
       ))}
       {hidden > 0 && <li className="text-muted-foreground">{plural(hidden, { other: '+# more' })}</li>}
     </ul>

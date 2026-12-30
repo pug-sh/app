@@ -332,7 +332,7 @@ msgstr "{clicks, plural, one {# клик} few {# клика} many {# клико�
 msgid "{clock} local"
 msgstr "местное время {clock}"
 
-#: src/pages/routegen/replays/[sessionId]/player.tsx
+#: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "{clock} of {length}"
 msgstr "{clock} из {length}"
 
@@ -382,6 +382,10 @@ msgstr "{count, plural, one {# из {of} визитов} few {# из {of} виз
 msgid "{count, plural, one {# range} other {# ranges}}"
 msgstr "{count, plural, one {# интервал} few {# интервала} many {# интервалов} other {# интервала}}"
 
+#: src/pages/routegen/replays/index.page.tsx
+msgid "{count, plural, one {# replay} other {# replays}}"
+msgstr "{count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}"
+
 #: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, one {# виджет} few {# виджета} many {# виджетов} other {# виджета}}"
@@ -393,6 +397,10 @@ msgstr "{count, plural, one {# посетитель с {domain}} few {# посе
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {# visitor} other {# visitors}}"
 msgstr "{count, plural, one {# посетитель} few {# посетителя} many {# посетителей} other {# посетителя}}"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "{count, plural, one {#+ replay} other {#+ replays}}"
+msgstr "{count, plural, one {#+ записей} few {#+ записей} many {#+ записей} other {#+ записей}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
@@ -544,6 +552,10 @@ msgstr "{days}д {remHours}ч"
 #: src/hooks/use-relative-time.ts
 msgid "{days}d ago"
 msgstr "{days} дн. назад"
+
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{deadClickCount, plural, one {# dead click} other {# dead clicks}}"
+msgstr "{deadClickCount, plural, one {# клик впустую} few {# клика впустую} many {# кликов впустую} other {# клика впустую}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1093,6 +1105,10 @@ msgstr "{others, plural, one {Вы присоединились к новой о
 msgid "{outside}, plus {atSite} at the site's own domain"
 msgstr "{outside} и ещё {atSite} на домене самого сайта"
 
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# страница} few {# страницы} many {# страниц} other {# страницы}}"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "{people, plural, one {# person did this in the last 30 days.} other {# people did this in the last 30 days.}}"
 msgstr "{people, plural, one {За последние 30 дней это сделал # человек.} few {За последние 30 дней это сделали # человека.} many {За последние 30 дней это сделали # человек.} other {За последние 30 дней это сделали # человека.}}"
@@ -1188,6 +1204,10 @@ msgstr "Документация: {platformName}"
 #: src/components/event-cards/hero-views.tsx
 msgid "{priority} priority"
 msgstr "Приоритет: {priority}"
+
+#: src/pages/routegen/replays/replay-row.tsx
+msgid "{rageClickCount, plural, one {# rage click} other {# rage clicks}}"
+msgstr "{rageClickCount, plural, one {# яростный клик} few {# яростных клика} many {# яростных кликов} other {# яростного клика}}"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "{range} (%)"
@@ -3255,6 +3275,7 @@ msgid "Clear default"
 msgstr "Убрать тему по умолчанию"
 
 #: src/pages/routegen/live/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Clear filters"
 msgstr "Сбросить фильтры"
 
@@ -3567,6 +3588,7 @@ msgstr "Посетитель без cookie"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
+#: src/pages/routegen/replays/[sessionId]/player.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Copied"
 msgstr "Скопировано"
@@ -3630,6 +3652,10 @@ msgstr "Копировать ключ {key}"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Copy link"
 msgstr "Копировать ссылку"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Copy link to this moment"
+msgstr "Копировать ссылку на этот момент"
 
 #: src/pages/routegen/dashboards/dashboard.atoms.ts
 msgid "Copy of {name}"
@@ -4221,7 +4247,7 @@ msgstr "Дни с <0/> по <1/>"
 msgid "Days 1–3, 4–7, 8–14, 15–30"
 msgstr "Дни 1–3, 4–7, 8–14, 15–30"
 
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Dead clicks"
 msgstr "Клики впустую"
 
@@ -4501,13 +4527,17 @@ msgstr "Создана копия виджета «{name}»"
 msgid "Duplicating the dashboard"
 msgstr "Создаём копию дашборда…"
 
+#: src/pages/routegen/replays/filter-bar.tsx
+msgid "duration"
+msgstr "длительность"
+
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 #: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Duration"
 msgstr "Длительность"
 
@@ -5056,6 +5086,7 @@ msgstr "Не удалось загрузить домены"
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/replays/[sessionId]/index.page.tsx
 msgid "Failed to load events"
 msgstr "Не удалось загрузить события"
 
@@ -5290,6 +5321,7 @@ msgid "File"
 msgstr "Файл"
 
 #: src/components/event-filters/filter-builder.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Filter"
 msgstr "Фильтр"
 
@@ -5909,6 +5941,7 @@ msgid "Incident"
 msgstr "Инцидент"
 
 #: src/pages/routegen/live/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Include bots"
 msgstr "Учитывать ботов"
 
@@ -6454,6 +6487,7 @@ msgstr "Загрузить ещё сессии"
 #: src/components/skeleton-rows.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/overview/traffic-ranked-list.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Loading"
 msgstr "Загрузка"
 
@@ -6823,6 +6857,10 @@ msgstr "Событий больше обычного: {count}"
 msgid "More pageviews than usual: {count}"
 msgstr "Просмотров страниц больше обычного: {count}"
 
+#: src/pages/routegen/replays/[sessionId]/more-replays.tsx
+msgid "More replays of this visitor"
+msgstr "Другие записи этого посетителя"
+
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More screen views than usual: {count}"
 msgstr "Просмотров экранов больше обычного: {count}"
@@ -7106,6 +7144,10 @@ msgstr "Сначала новые, изменить на «сначала ста
 msgid "Next 24 hours"
 msgstr "Следующие 24 часа"
 
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "Next replay"
+msgstr "Следующая запись"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next step"
 msgstr "Следующий шаг"
@@ -7383,6 +7425,14 @@ msgstr "У этого профиля пока нет свойств."
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "No referrer"
 msgstr "Без реферера"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "No replays match these filters"
+msgstr "Нет записей, подходящих под эти фильтры"
+
+#: src/pages/routegen/replays/index.page.tsx
+msgid "No replays of real visitors yet."
+msgstr "Записей настоящих посетителей пока нет."
 
 #: src/pages/routegen/replays/index.page.tsx
 msgid "No replays yet. A visit shows up here a few minutes after it's recorded."
@@ -8013,11 +8063,16 @@ msgstr "Пересекается с фильтрами дашборда"
 msgid "Overview"
 msgstr "Обзор"
 
+#: src/pages/routegen/replays/filter-bar.tsx
+msgid "page"
+msgstr "страница"
+
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Page"
 msgstr "Страница"
 
@@ -8037,7 +8092,6 @@ msgstr "URL страницы"
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "Pages"
 msgstr "Страницы"
 
@@ -8475,7 +8529,7 @@ msgstr "Повторите пароль"
 msgid "Please try again."
 msgstr "Попробуйте ещё раз."
 
-#: src/pages/routegen/replays/[sessionId]/player.tsx
+#: src/pages/routegen/replays/[sessionId]/seek-bar.tsx
 msgid "Position in the replay"
 msgstr "Позиция в записи"
 
@@ -8511,6 +8565,10 @@ msgstr "Прошлый рекорд"
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Previous period"
 msgstr "Предыдущий период"
+
+#: src/pages/routegen/replays/[sessionId]/header.tsx
+msgid "Previous replay"
+msgstr "Предыдущая запись"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Private"
@@ -8793,7 +8851,7 @@ msgstr "Не удалось выполнить запрос"
 msgid "quietest"
 msgstr "тише всего"
 
-#: src/pages/routegen/replays/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Rage clicks"
 msgstr "Яростные клики"
 
@@ -8904,6 +8962,10 @@ msgstr "Обновить страницу"
 msgid "Refresh profiles"
 msgstr "Обновить профили"
 
+#: src/pages/routegen/replays/index.page.tsx
+msgid "Refresh replays"
+msgstr "Обновить записи"
+
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "Refresh this tile"
 msgstr "Обновить этот виджет"
@@ -8950,6 +9012,7 @@ msgid "Remove end"
 msgstr "Убрать окончание"
 
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "Remove filter"
 msgstr "Убрать фильтр"
 
@@ -9033,7 +9096,6 @@ msgstr "Замените ? строкой. Строка, которая здес
 
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "Replay"
 msgstr "Запись"
 
@@ -9453,6 +9515,10 @@ msgstr "Секунды"
 #: src/components/event-cards/heroes.ts
 msgid "Security key"
 msgstr "Ключ безопасности"
+
+#: src/pages/routegen/replays/[sessionId]/more-replays.tsx
+msgid "See all"
+msgstr "Показать все"
 
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "See all {totalProps} →"
@@ -10284,7 +10350,6 @@ msgstr "Начало"
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgctxt "when a session began"
 msgid "Started"
 msgstr "Начало"
@@ -11466,6 +11531,7 @@ msgid "To step"
 msgstr "На шаг"
 
 #: src/lib/date-presets.ts
+#: src/lib/timestamp.ts
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "Today"
 msgstr "Сегодня"
@@ -11989,6 +12055,7 @@ msgstr "Обновлено"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/replays/index.page.tsx
 msgid "Updated {lastUpdatedLabel}"
 msgstr "Обновлено {lastUpdatedLabel}"
 
@@ -12099,12 +12166,12 @@ msgid "Used in projects without a default"
 msgstr "Действует в проектах без темы по умолчанию"
 
 #: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "user"
 msgstr "пользователь"
 
 #: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/profiles/index.page.tsx
-#: src/pages/routegen/replays/index.page.tsx
 msgid "User"
 msgstr "Пользователь"
 
@@ -12133,6 +12200,7 @@ msgstr "Пути пользователей: {0, plural, one {# переход} 
 #: src/components/event-filters/filter-builder.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/replays/filter-bar.tsx
 msgid "User ID"
 msgstr "ID пользователя"
 
@@ -12717,7 +12785,7 @@ msgid "Wrong account?"
 msgstr "Не тот аккаунт?"
 
 #: src/lib/date-presets.ts
-#: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
+#: src/lib/timestamp.ts
 msgid "Yesterday"
 msgstr "Вчера"
 
