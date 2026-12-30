@@ -47,6 +47,19 @@ beforeEach(() => vi.stubGlobal('IntersectionObserver', ReportingObserver))
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the traffic filter bar', () => {
+  // On a phone the page's edge would cut it off.
+  it('cuts a long value short, never the × that takes it away', () => {
+    const name = 'winter_sale_for_puppies_and_their_people'
+    const campaign = createFilter('$utmCampaign', PropertySource.AUTO, FilterOperator.EQUALS, name)
+    render(<TrafficFilterBar filters={[campaign]} onRemove={() => {}} onClear={() => {}} />)
+    const chip = screen.getByTitle('Remove filter')
+    expect(chip.classList).toContain('max-w-full')
+    const [label, value, cross] = chip.children
+    expect(value.classList).toContain('truncate')
+    expect(label.classList).toContain('shrink-0')
+    expect(cross.classList).toContain('shrink-0')
+  })
+
   // The line under it is drawn on data-stuck. It's there for the panels scrolling beneath the bar, so a bar
   // still in its place has none.
   it('is marked stuck only while it is', () => {

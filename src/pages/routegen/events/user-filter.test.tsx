@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { COMPOSING } from '@/test/composing'
+import { expectToGiveWay } from '@/test/long-name'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -24,15 +25,19 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 
 const EventExplorer = (await import('./index.page')).default
 
-// An input method takes the Enter that picks a word.
-it.each(COMPOSING)('goes on with another user after the Enter pressed while %s', async (_, composing) => {
+const pickUser = async (id: string) => {
   render(<EventExplorer />)
   fireEvent.click(await screen.findByText('Filter'))
   fireEvent.click(await screen.findByText('User ID'))
-  const first = screen.getByPlaceholderText('Type a value...')
-  fireEvent.change(first, { target: { value: 'ada' } })
-  fireEvent.keyDown(first, { key: 'Enter' })
-  const chip = await screen.findByText('ada')
+  const input = screen.getByPlaceholderText('Type a value...')
+  fireEvent.change(input, { target: { value: id } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  return screen.findByText(id)
+}
+
+// An input method takes the Enter that picks a word.
+it.each(COMPOSING)('goes on with another user after the Enter pressed while %s', async (_, composing) => {
+  const chip = await pickUser('ada')
   fireEvent.click(chip)
   const input = await screen.findByPlaceholderText('User ID')
   fireEvent.change(input, { target: { value: 'grace' } })
@@ -42,4 +47,8 @@ it.each(COMPOSING)('goes on with another user after the Enter pressed while %s',
 
   fireEvent.keyDown(input, { key: 'Enter' })
   expect(chip.textContent).toBe('grace')
+})
+
+it('cuts a long ID short, never the × that takes it away', async () => {
+  expectToGiveWay(await pickUser('9f8b6a1e-4c1d-4f0e-9a57-2f6f0d1c7be3-customer'))
 })

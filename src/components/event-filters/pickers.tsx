@@ -275,15 +275,17 @@ export const EventChip = ({
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-      <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+      <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
         <Trans>event</Trans>
       </span>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className="px-2 h-full flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
+        <PopoverTrigger className="px-2 h-full min-w-0 flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
           {value ? (
             <>
               <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
-              <span translate="no">{value}</span>
+              <span translate="no" className="truncate" title={value}>
+                {value}
+              </span>
             </>
           ) : (
             anyLabel
@@ -316,11 +318,13 @@ export const EventChip = ({
 
 export const BreakdownChip = ({ property, onRemove }: { property: string; onRemove: () => void }) => (
   <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-    <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+    <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
       <Trans>break by</Trans>
     </span>
-    <span translate="no" className="px-2 h-full flex items-center font-mono">
-      {property}
+    <span translate="no" className="px-2 h-full min-w-0 flex items-center font-mono">
+      <span className="truncate" title={property}>
+        {property}
+      </span>
     </span>
     <button
       type="button"

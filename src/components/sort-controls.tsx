@@ -80,13 +80,18 @@ export const SortChip = ({
         type="button"
         title={sortFlip(valueKind, direction)}
         onClick={onFlip}
-        className="px-2 h-full flex items-center text-faint bg-muted/50 hover:text-foreground hover:bg-muted transition-colors"
+        className="px-2 shrink-0 h-full flex items-center text-faint bg-muted/50 hover:text-foreground hover:bg-muted transition-colors"
       >
         <span aria-hidden="true">{ARROW[direction]}</span>
       </button>
-      <span translate={mono ? 'no' : undefined} className={cn('px-2 h-full flex items-center', mono && 'font-mono')}>
+      <span
+        translate={mono ? 'no' : undefined}
+        className={cn('px-2 h-full min-w-0 flex items-center', mono && 'font-mono')}
+      >
         {/* In an element of its own, or flex would drop the spaces between a sentence and the name in it. */}
-        <span>{label}</span>
+        <span className="truncate" title={typeof label === 'string' ? label : undefined}>
+          {label}
+        </span>
       </span>
       <button
         type="button"

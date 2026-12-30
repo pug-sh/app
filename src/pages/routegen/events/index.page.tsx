@@ -557,15 +557,17 @@ const EventExplorer = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {userFilter && (
             <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+              <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
                 <Trans>user</Trans>
               </span>
               <Popover>
                 <PopoverTrigger
                   translate="no"
-                  className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors"
+                  className="px-2 h-full min-w-0 flex items-center font-mono hover:bg-muted/40 transition-colors"
                 >
-                  {userFilter}
+                  <span className="truncate" title={userFilter}>
+                    {userFilter}
+                  </span>
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-52 p-2">
                   <input

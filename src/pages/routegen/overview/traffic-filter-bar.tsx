@@ -70,14 +70,14 @@ export const TrafficFilterBar = ({
           key={`${property}:${value}`}
           type="button"
           onClick={() => onRemove(property, value)}
-          className="group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pr-2 pl-2.5 text-xs transition-colors hover:bg-muted"
+          className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pr-2 pl-2.5 text-xs transition-colors hover:bg-muted"
           title={t`Remove filter`}
         >
-          <span className="text-muted-foreground">{filterPropertyLabel(property)}</span>
+          <span className="shrink-0 text-muted-foreground">{filterPropertyLabel(property)}</span>
           <span translate="no" className="max-w-[12rem] truncate font-medium">
             {propertyValueLabel(property, value)}
           </span>
-          <X className="size-3 text-muted-foreground group-hover:text-foreground" />
+          <X className="size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
         </button>
       ))}
       <button
