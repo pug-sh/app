@@ -154,6 +154,7 @@ export const IncomingPanel = ({
       tabIndex={-1}
       aria-label={label}
       data-keeps-tile
+      data-lost-on-reload
       className="flex scroll-mt-40 flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm outline-hidden md:scroll-mt-20 dark:border-foreground/15"
       onSubmit={event => {
         event.preventDefault()

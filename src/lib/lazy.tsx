@@ -52,7 +52,7 @@ for (const type of ['click', 'input', 'popstate']) window.addEventListener(type,
 // The sidebar and the chat stay up from page to page, and a reload would lose what was typed there, which for the chat
 // can't be seen from here. The page someone left is still in the document, but hidden. Safari before 17.4 can't tell, so
 // it reloads.
-const holdsText = () =>
+export const holdsText = () =>
   chatOpen() ||
   Array.from(document.querySelectorAll('*')).some(element => typedIn.has(element) && element.checkVisibility?.())
 

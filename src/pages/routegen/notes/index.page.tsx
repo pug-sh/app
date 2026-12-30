@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Loader2, Plus, StickyNote } from 'lucide-react'
-import { use, useMemo, useState } from 'react'
+import { use, useEffect, useMemo, useState } from 'react'
 import { useSearch } from 'wouter'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
@@ -45,17 +45,21 @@ const NotesPage = () => {
   // Read again once the address has another, as after Back, or a press on Notes in the sidebar, whose link has none.
   const search = useSearch()
   const key = periodKey(search)
-  const [{ period, readAt }, setPeriod] = useState(() => ({ period: readPeriod(search), readAt: key }))
-  if (readAt !== key) setPeriod({ period: readPeriod(search), readAt: key })
+  const [{ period, readAt }, setPeriod] = useState(() => ({ period: readPeriod(), readAt: key }))
+  if (readAt !== key) setPeriod({ period: readPeriod(), readAt: key })
   const range = useMemo(() => noteWindow(period), [period])
-
-  if (!project) return <NoProject title={i18n._(SECTION_LABELS.notes)} icon={StickyNote} />
-
   // It keeps the name it was picked by, which the address doesn't have.
   const pick = (next: TimeRange | undefined) => {
     writePeriod(next)
     setPeriod({ period: next, readAt: periodKey(window.location.search) })
   }
+  // One read from the address by its name has moved on with the clock, and a link copied from there has to as well.
+  useEffect(() => {
+    if (period?.label) pick(period)
+  }, [period])
+
+  if (!project) return <NoProject title={i18n._(SECTION_LABELS.notes)} icon={StickyNote} />
+
   // The charts' own provider: it reads the notes, saves them and opens them in the same panel.
   return (
     <AnnotationsProvider range={range} granularity={undefined} all>
@@ -170,7 +174,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
               count={listed.length < notes.length ? t`${listedCount} of ${allCount}` : allCount}
             />
             {notes.length > FILTER_OVER || isPicked(picked) ? (
-              <div className="mt-3 mb-4 flex">
+              <div data-lost-on-reload={isPicked(picked) || undefined} className="mt-3 mb-4 flex">
                 <NoteListFilter picked={picked} onChange={setPicked} />
               </div>
             ) : null}

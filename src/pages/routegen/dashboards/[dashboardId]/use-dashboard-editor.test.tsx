@@ -1292,6 +1292,23 @@ describe('pasting tiles', () => {
     expect(result.current.incomingBlockedReason(99)).toBe('A dashboard holds at most 100 tiles.')
   })
 
+  // An edit keeps a draft from its first moment on. After a reload, that is the board as an older version knew it.
+  it('offers no draft without a change, however old it is', () => {
+    const store = createStore()
+    const newer = create(DashboardSchema, { ...dashboard, updateTime: timestampFromDate(new Date(2)) })
+    for (const viewSnapshot of [dashboard, { ...newer, updateTime: timestampFromDate(new Date(1)) }]) {
+      act(() => store.set(draftAtomFamily(dashboard.id), { draft: viewSnapshot, viewSnapshot, startedAt: 1 }))
+      const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+      const shown = viewSnapshot === dashboard ? dashboard : newer
+      const { result } = renderHook(
+        () => useDashboardEditor({ dashboardId: dashboard.id, dashboard: shown, setDashboard: vi.fn() }),
+        { wrapper },
+      )
+      expect(result.current.resumeBanner).toBe('none')
+      expect(result.current.incomingBlockedReason(1)).toBeUndefined()
+    }
+  })
+
   // Starting an edit would throw the kept one away.
   it('takes none while a draft waits to be resumed', () => {
     const store = createStore()

@@ -12,6 +12,8 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
+import { refreshTimeRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { clampGranularity } from '@/lib/granularity'
 import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
@@ -239,15 +241,32 @@ export const setOrDelete = (url: URL, key: string, value: string | undefined) =>
   url.searchParams.set(key, value)
 }
 
-export const replaceUrlIfChanged = (url: URL) => {
+export const replaceUrlIfChanged = (url: URL, state = window.history.state) => {
   const next = `${url.pathname}${url.search}${url.hash}`
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-  if (next !== current) {
-    window.history.replaceState(window.history.state, '', next)
+  if (next !== current || state !== window.history.state) {
+    window.history.replaceState(state, '', next)
   }
 }
 
-const readTimeGranularityFromParams = (params: URLSearchParams) => {
+// An address holds a period's two times, not its name. The name stays with them in the page's entry in the browser's
+// history. So "Last 7 days" goes on with the clock once the page is loaded again, while a link means those very days.
+const named = ({ from, to }: TimeRange, label: string) => `${from.getTime()} ${to.getTime()} ${label}`
+
+const stateWithName = (range: TimeRange | undefined) => {
+  const { state } = window.history
+  const namedRange = range?.label && named(range, range.label)
+  return state?.namedRange === namedRange ? state : { ...state, namedRange }
+}
+
+const withName = (range: TimeRange) => {
+  const preset = TIME_RANGE_PRESETS.find(({ label }) => named(range, label) === window.history.state?.namedRange)
+  return preset ? refreshTimeRange({ ...range, label: preset.label }) : range
+}
+
+// Without an address it reads the page's own, whose period can have a name.
+export const readTimeGranularityQueryParams = (search?: string) => {
+  const params = new URLSearchParams(search ?? window.location.search)
   const rawGranularityParam = params.get(GRANULARITY_PARAM)
   const rawTimeFromParam = params.get(TIME_FROM_PARAM)
   const rawTimeToParam = params.get(TIME_TO_PARAM)
@@ -259,9 +278,11 @@ const readTimeGranularityFromParams = (params: URLSearchParams) => {
   const from = new Date(rawTimeFrom)
   const to = new Date(rawTimeTo)
   // Never true of a date that doesn't exist: one left out, or a number past the last day a date can hold.
-  const timeRange: TimeRange | undefined = from <= to ? { from, to } : undefined
+  const inAddress: TimeRange | undefined = from <= to ? { from, to } : undefined
+  const timeRange = inAddress && search === undefined ? withName(inAddress) : inAddress
 
-  return { granularity, timeRange }
+  // The period can have grown since, as this month does.
+  return { granularity: granularity && clampGranularity(granularity, timeRange), timeRange }
 }
 
 const setTimeGranularityParams = (
@@ -283,23 +304,20 @@ const setTimeGranularityParams = (
   setOrDelete(url, TIME_TO_PARAM, opts?.timeRange ? String(opts.timeRange.to.getTime()) : undefined)
 }
 
-export const readTimeGranularityQueryParams = (search = window.location.search) =>
-  readTimeGranularityFromParams(new URLSearchParams(search))
-
 export const writeTimeGranularityQueryParams = (opts?: { granularity?: Granularity; timeRange?: TimeRange }) => {
   const url = new URL(window.location.href)
   setTimeGranularityParams(url, opts)
-  replaceUrlIfChanged(url)
+  replaceUrlIfChanged(url, stateWithName(opts?.timeRange))
 }
 
-export const readFilterQueryParams = (search = window.location.search, { anyEvent = false } = {}) => {
-  const params = new URLSearchParams(search)
+export const readFilterQueryParams = (search?: string, { anyEvent = false } = {}) => {
+  const params = new URLSearchParams(search ?? window.location.search)
   const rawEventFilters = parseJSONParam(params.get(EVENT_FILTERS_PARAM))
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
   const rawInsightTypeParam = params.get(INSIGHT_TYPE_PARAM)
   const rawInsightType = rawInsightTypeParam === null ? NaN : Number(rawInsightTypeParam)
   const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
-  const { granularity, timeRange } = readTimeGranularityFromParams(params)
+  const { granularity, timeRange } = readTimeGranularityQueryParams(search)
 
   const hasEf = params.has(EVENT_FILTERS_PARAM)
   const hasPf = params.has(PROP_FILTERS_PARAM)
@@ -541,7 +559,7 @@ export const writeFilterQueryParams = (
 ) => {
   const url = new URL(window.location.href)
   url.search = filterQuerySearch(url, { ...opts, eventFilters, propFilters })
-  replaceUrlIfChanged(url)
+  replaceUrlIfChanged(url, stateWithName(opts?.timeRange))
 }
 
 // Narrow read/write for just the property-filters (`pf`) param. The Overview traffic-analytics view

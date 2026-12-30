@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import type { SortDirection } from '@/components/event-filters/sort-options'
+import { refreshTimeRange } from '@/lib/date-presets'
 import { createFormula } from '@/pages/routegen/insights/formula-state'
 import { DEFAULT_MAP } from '@/pages/routegen/insights/map'
 import { parseSpecRetention, spendProperty } from '@/pages/routegen/insights/retention-options'
@@ -26,6 +27,8 @@ import {
   readIncludeBotsParam,
   readTimeGranularityQueryParams,
   writeFilterQueryParams,
+  writeIncludeBotsParam,
+  writeTimeGranularityQueryParams,
 } from './use-filter-query-params'
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
@@ -382,6 +385,80 @@ describe('the dates in an address', () => {
       expect(rangeOf(search)).toBeUndefined()
     },
   )
+})
+
+// The address has only its two times. The tab was left at six in the evening, and reloads at nine the next morning.
+// Nothing here reloads: an entry of the browser's history keeps its state across that.
+describe("a period's name, which the address doesn't have", () => {
+  const named = (label: string) => refreshTimeRange({ from: new Date(0), to: new Date(0), label })
+  const label = () => readTimeGranularityQueryParams().timeRange?.label
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 5, 14, 18))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it.each([
+    ['a chart', () => writeFilterQueryParams([], [], { timeRange: named('Last 7 days') })],
+    ['a dashboard', () => writeTimeGranularityQueryParams({ timeRange: named('Last 7 days') })],
+  ])('is kept with the page of %s, and the period goes on with the clock', (_, write) => {
+    write()
+    vi.setSystemTime(new Date(2026, 5, 15, 9))
+    const { timeRange } = readTimeGranularityQueryParams()
+    expect(timeRange).toEqual({ from: new Date(2026, 5, 8), to: new Date(2026, 5, 15, 9), label: 'Last 7 days' })
+  })
+
+  // One that somebody sent the day before means that day.
+  it('is not given to a link with the same two times', () => {
+    const picked = named('Yesterday')
+    writeTimeGranularityQueryParams({ timeRange: picked })
+    window.history.pushState(null, '', window.location.href)
+    expect(readTimeGranularityQueryParams().timeRange).toEqual({ from: picked?.from, to: picked?.to })
+  })
+
+  it('is not given to another address that is read here', () => {
+    writeTimeGranularityQueryParams({ timeRange: named('Last 7 days') })
+    expect(readTimeGranularityQueryParams('?tf=1&tt=2').timeRange).toEqual({ from: new Date(1), to: new Date(2) })
+  })
+
+  it('counts only for the two times it was kept with', () => {
+    writeTimeGranularityQueryParams({ timeRange: named('Last 7 days') })
+    window.history.replaceState(window.history.state, '', '?tf=1&tt=2')
+    expect(readTimeGranularityQueryParams().timeRange).toEqual({ from: new Date(1), to: new Date(2) })
+  })
+
+  it('goes once another period is picked, also one with the same two times', () => {
+    const yesterday = named('Yesterday')
+    writeTimeGranularityQueryParams({ timeRange: yesterday })
+    expect(label()).toBe('Yesterday')
+    writeTimeGranularityQueryParams({ timeRange: yesterday && { from: yesterday.from, to: yesterday.to } })
+    expect(label()).toBeUndefined()
+  })
+
+  it('stays beside what else the page keeps, and as another part of the address changes', () => {
+    window.history.replaceState({ openedChart: 1 }, '')
+    writeTimeGranularityQueryParams({ timeRange: named('Last 7 days') })
+    expect(window.history.state).toMatchObject({ openedChart: 1 })
+    writeIncludeBotsParam(true)
+    expect(label()).toBe('Last 7 days')
+  })
+
+  it('is left out by a version that has no such period', () => {
+    const picked = { from: new Date(2026, 5, 1), to: new Date(2026, 5, 9), label: 'Last 8 days' }
+    writeTimeGranularityQueryParams({ timeRange: picked })
+    expect(readTimeGranularityQueryParams().timeRange).toEqual({ from: picked.from, to: picked.to })
+  })
+
+  // Hours for up to 14 days.
+  it('comes with a granularity that the server takes for the period as it is now', () => {
+    writeTimeGranularityQueryParams({ timeRange: named('This month'), granularity: Granularity.HOUR })
+    expect(readTimeGranularityQueryParams().granularity).toBe(Granularity.HOUR)
+    vi.setSystemTime(new Date(2026, 5, 15, 9))
+    expect(readTimeGranularityQueryParams().granularity).toBe(Granularity.DAY)
+  })
 })
 
 // Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,

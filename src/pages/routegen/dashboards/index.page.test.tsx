@@ -11,6 +11,7 @@ import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { routes } from '@/pages/routes'
+import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
 import { copyOfDashboard, writeCopied } from './copied'
 
@@ -215,6 +216,8 @@ describe('a dashboard from elsewhere', () => {
     expect(panel().getByText('1 tile')).toBeTruthy()
     expect(panel().getByRole('button', { name: /^sign_up event signup$/ })).toBeTruthy()
     expect(rpc.create).not.toHaveBeenCalled()
+    // The browser holds what was pasted nowhere else.
+    expect(holdsReloadBack()).toBe(true)
 
     fireEvent.change(panel().getByRole('textbox', { name: 'Dashboard name' }), { target: { value: ' Shop ' } })
     await createIt()

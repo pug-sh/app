@@ -42,6 +42,9 @@ describe('the notes a period reads', () => {
   })
 })
 
+// The browser keeps a period's name for the tab that picked it, so a link has only the times.
+const openAsLink = () => window.history.pushState(null, '', window.location.href)
+
 describe('the period in the address', () => {
   it('opens on the last 3 months, which never go in it', () => {
     expect(readPeriod()?.label).toBe('Last 3 months')
@@ -63,16 +66,26 @@ describe('the period in the address', () => {
   it('keeps one that has ended', () => {
     const { from, to } = preset('Yesterday')
     writePeriod({ from, to, label: 'Yesterday' })
+    openAsLink()
     expect(readPeriod()).toEqual({ from, to })
   })
 
-  // Its end as a time would make a reload the next day miss what was written since.
+  // Its end as a time would make a link opened the next day miss what was written since.
   it('says since when of one that reached today, and reads what came later too', () => {
     writePeriod(preset('Last 6 months'))
+    openAsLink()
     vi.setSystemTime(new Date(2026, 11, 27, 9))
     const reopened = readPeriod()
     expect(reopened).toMatchObject({ from: new Date(2026, 5, 25), label: 'Since Jun 25' })
     expect(noteWindow(reopened)).toEqual({ from: new Date(2026, 5, 25), to: NO_END })
+  })
+
+  it('keeps its name once the page is loaded again, and stays the same one while the clock moves on', () => {
+    writePeriod(preset('Last 6 months'))
+    const key = periodKey(window.location.search)
+    vi.setSystemTime(new Date(2026, 11, 27, 9))
+    expect(readPeriod()).toEqual(preset('Last 6 months'))
+    expect(periodKey(window.location.search)).toBe(key)
   })
 
   it('stays the same one when a linked note goes from the address', () => {

@@ -368,6 +368,7 @@ const EventExplorer = () => {
     writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort, timeRange: fixedRange })
   }, [eventFilters.entries, propFilters, sort, fixedRange])
   useEffect(() => keep({ userFilter, timeRange }))
+  const isDefaultRange = timeRange?.label === defaultRange().label
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
@@ -520,6 +521,7 @@ const EventExplorer = () => {
       {/* Filter bar */}
       <div
         ref={filterRef}
+        data-lost-on-reload={userFilter !== '' || !(fixedRange || isDefaultRange) || undefined}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter pt-4 pb-3 space-y-2 border-b border-border/50"
       >
         <div className="flex items-center gap-2 flex-wrap">

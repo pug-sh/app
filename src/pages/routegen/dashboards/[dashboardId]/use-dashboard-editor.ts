@@ -450,11 +450,12 @@ export const useDashboardEditor = ({
   }, [exitEditMode, fresh, onDiscardFresh])
 
   // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is a copy, about
-  // to be read again.
+  // to be read again. An edit stores its draft at once, so one that a reload ended can hold no change: resumed, it would
+  // only bring back the dashboard as it was then.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
-    if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
+    if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft || dirtyCount === 0) return 'none'
     return dashboardVersion(dashboard) > dashboardVersion(storedDraft.viewSnapshot) ? 'conflict' : 'resume'
-  }, [fresh, dashboard, canEdit, mode, storedDraft])
+  }, [fresh, dashboard, canEdit, mode, storedDraft, dirtyCount])
   // Whether resuming drops an edit to a chart, which can't be saved where it can't be read.
   const resumeDrops = resumeBanner !== 'none' && !!dashboard && !!storedDraft && losesChange(storedDraft, dashboard)
 

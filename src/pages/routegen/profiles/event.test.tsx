@@ -283,22 +283,34 @@ describe("an event's dates", () => {
     expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange({ from: new Date(2026, 1, 16), to: later }))
   })
 
-  it('stay as picked through a reload', async () => {
-    answer([did('ana', 14)])
-    const { unmount } = await visit(PURCHASE)
-    answer([did('ana', 5)])
-    await pickWeek()
-    const week = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(NOW)
-    expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange(week))
-    unmount()
+  describe('picked by their name', () => {
+    const week = (now: Date) =>
+      toProtoTimeRange(TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(now))
+    const nextDay = new Date(NOW.getTime() + 86_400_000)
+    beforeEach(async () => {
+      answer([did('ana', 14)])
+      const { unmount } = await visit(PURCHASE)
+      answer([did('ana', 5)])
+      await pickWeek()
+      expect(asked().eventCondition.timeRange).toEqual(week(NOW))
+      unmount()
+      vi.setSystemTime(nextDay)
+      answer([did('ana', 5)])
+    })
 
-    vi.setSystemTime(new Date(NOW.getTime() + 86_400_000))
-    answer([did('ana', 5)])
-    await show()
-    const reloaded = asked().eventCondition.timeRange
-    expect(reloaded.from).toEqual(toProtoTimeRange(week)?.from)
-    // The address holds the start of the minute they were picked in.
-    expect(NOW.getTime() / 1000 - Number(reloaded.to.seconds)).toBeLessThan(60)
+    it('stay that through a reload', async () => {
+      await show()
+      expect(asked().eventCondition.timeRange).toEqual(week(nextDay))
+    })
+
+    it('are the same days in a link', async () => {
+      window.history.pushState(null, '', window.location.href)
+      await show()
+      const { from, to } = asked().eventCondition.timeRange
+      expect(from).toEqual(week(NOW)?.from)
+      // The address holds the start of the minute they were picked in.
+      expect(NOW.getTime() / 1000 - Number(to.seconds)).toBeLessThan(60)
+    })
   })
 
   it('move on when the page opens as it was left, under the rows it had', async () => {

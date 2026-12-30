@@ -210,7 +210,10 @@ const SharedDashboard = () => {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div
+          data-lost-on-reload={!!timeRange || granularity !== Granularity.UNSPECIFIED || undefined}
+          className="flex flex-wrap items-center justify-end gap-2"
+        >
           {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
           <DateRangePicker
             value={timeRange}
