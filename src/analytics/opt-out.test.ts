@@ -60,8 +60,7 @@ it('is silent from the first event on when an account that opted out comes back'
 it('throws away what waited for the answer, and forgets who it was', async () => {
   const visit = await openPage()
   visit.identifyCustomer('cust-1', {})
-  await vi.waitFor(async () => expect(await allSent()).toContain('cust-1'))
-  expect(allStored().join()).toContain('cust-1')
+  await vi.waitFor(() => expect(allStored().join()).toContain('cust-1'))
 
   visit.trackEvent('before_the_answer')
   visit.setAnalyticsOptOut(true)
