@@ -18,6 +18,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
 import { nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
+import { nameUnlisted } from '@/lib/saved-events'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { endsNow } from '../dashboards/stored-answers'
@@ -217,12 +218,14 @@ export const answeredRange = (range: TimeRange, computedAt: Timestamp | undefine
 
 // A result stays up while the next one loads, so it carries the query and granularity it was asked for and, where an
 // empty bucket reads as zero, the range its axis is filled out to.
-export const resultFor = (request: QueryRequest, { result, computedAt }: QueryResponse) => {
+export const resultFor = (request: QueryRequest, { result, computedAt, eventNames }: QueryResponse) => {
   const from = tsToDate(request.timeRange?.from)
   const to = tsToDate(request.timeRange?.to)
   const coveredRange = from && to ? answeredRange({ from, to }, computedAt) : undefined
   return {
     result,
+    // Of its saved events.
+    eventNames,
     spec: request.spec,
     granularity: request.granularity,
     fillRange: emptyReadsAsZero(request.spec) ? coveredRange : undefined,
@@ -245,13 +248,15 @@ export const cohortName = (number: number) => t`Cohort ${number}`
 export const stepName = (number: number) => t`Step ${number}`
 
 // An event can be several steps, as with two pages of a site, and each has a number of its own.
-export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[]) => {
+export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[], nameOf = nameUnlisted) => {
   const left = [...steps]
   return kindOrder.map((kind, i) => {
     const at = left.findIndex(({ eventKind }) => eventKind === kind)
     const [step] = at < 0 ? [] : left.splice(at, 1)
+    const name = nameOf(kind) || stepName(i + 1)
     return {
-      name: kind || stepName(i + 1),
+      name,
+      ...(kind && kind !== name ? { kind } : undefined),
       count: Number(step?.total) || 0,
       ...(step?.timing ? { timing: step.timing } : undefined),
     }
@@ -297,8 +302,12 @@ export const breakdownLabel = (breakdown: Record<string, string>, fallback: stri
 // chart already says which event it is, and the prefix only repeats it on every row: "click · Linux",
 // "click · macOS", "click · Android". A second event of one kind reads "click (2)", counted in `kinds`, the spec's
 // event kinds, so it keeps its number when the first sends no series.
-export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: readonly string[] = []) => {
-  const kindNames = disambiguateLabels(kinds.map(kind => kind || t`Any event`))
+export const trendSeriesNames = (
+  trendSeries: readonly TrendSeries[],
+  kinds: readonly string[] = [],
+  nameOf = nameUnlisted,
+) => {
+  const kindNames = disambiguateLabels(kinds.map(kind => nameOf(kind) || t`Any event`))
   const eventKey = (series: TrendSeries) => `${series.eventIndex}:${series.eventKind}`
   const events = new Map<string, string>()
   trendSeries.forEach((series, index) => {
@@ -306,7 +315,7 @@ export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: rea
     if (events.has(key)) return
     const at = seriesEventIndex(series, kinds)
     const named = kinds[at] === series.eventKind
-    events.set(key, named ? kindNames[at] : series.eventKind || seriesName(index + 1))
+    events.set(key, named ? kindNames[at] : nameOf(series.eventKind) || seriesName(index + 1))
   })
   const labels = disambiguateLabels([...events.values()])
   const eventLabel = new Map([...events.keys()].map((key, index) => [key, labels[index]]))

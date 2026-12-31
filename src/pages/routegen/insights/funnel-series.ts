@@ -1,5 +1,6 @@
 import type { FunnelSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import type { NameOf } from '@/lib/saved-events'
 import { breakdownLabel, disambiguateLabels, isOthersBreakdown, seriesName, sortFunnelSteps } from './helpers'
 
 /**
@@ -7,12 +8,12 @@ import { breakdownLabel, disambiguateLabels, isOthersBreakdown, seriesName, sort
  * and by name where as many did. "(others)" is last, whatever its size. The server sends that first, then the rest by
  * value.
  */
-export const toFunnelSeriesData = (series: readonly FunnelSeries[], kindOrder: string[]) => {
+export const toFunnelSeriesData = (series: readonly FunnelSeries[], kindOrder: string[], nameOf: NameOf) => {
   // Numbered in the server's order. In that by size, two that read the same would swap names as their sizes change, and
   // what somebody has hidden goes by name.
   const labels = disambiguateLabels(series.map(({ breakdown }, i) => breakdownLabel(breakdown, seriesName(i + 1))))
   const parts = series.map(({ breakdown, steps }, i) => {
-    const sorted = sortFunnelSteps(steps, kindOrder)
+    const sorted = sortFunnelSteps(steps, kindOrder, nameOf)
     return {
       label: labels[i],
       breakdown,

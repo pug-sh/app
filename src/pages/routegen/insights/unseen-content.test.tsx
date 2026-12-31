@@ -13,6 +13,8 @@ import {
   UserFlowResultSchema,
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { eventNamer } from '@/lib/saved-events'
+import { TRACKED, TRACKED_KIND } from '@/test/saved-events'
 import { sentence } from '@/test/sentence'
 import { InsightsContent } from './content'
 import { buildSankeyData } from './user-flow'
@@ -196,6 +198,33 @@ describe('a chart with nothing to draw', () => {
   ])('says nothing of it while %s', (_, props) => {
     draw(props)
     expect(screen.queryByText(sentence(NONE_YET))).toBeNull()
+  })
+})
+
+describe('a chart of a saved event', () => {
+  const ofSaved = { unseen: [TRACKED_KIND], nameOf: eventNamer([TRACKED]) }
+  const NOT_YET = "“Tracked an order” hasn't happened yet"
+
+  it('says that none of its events has come in', () => {
+    expect(draw({ ...ofSaved, movesOn: true }).textContent).toBe(
+      `${NOT_YET}None of its events has come in. This chart fills by itself once one does.`,
+    )
+    expect(screen.getByText('Tracked an order').getAttribute('translate')).toBe('no')
+  })
+
+  it('makes no promise for a period that is over', () => {
+    expect(draw(ofSaved).textContent).toBe(NOT_YET)
+  })
+
+  it('names it among the others that have not', () => {
+    expect(draw({ ...ofSaved, unseen: ['wishlist_added', TRACKED_KIND] }).textContent).toBe(
+      'No events yet for wishlist_added, Tracked an order',
+    )
+  })
+
+  it('says so in a line below what there is', () => {
+    const alone = draw({ ...purchases, unseen: [] })
+    expect(draw({ ...purchases, ...ofSaved, movesOn: true }).textContent).toBe(`${alone.textContent}${NOT_YET}`)
   })
 })
 

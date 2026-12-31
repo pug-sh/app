@@ -38,7 +38,7 @@ export function FunnelTimingChart({
       hasBreakdown && picked
         ? series.map(({ label, steps, color }) => timingRow(steps[picked.value], label, color))
         : transitions.map(({ label, value }) =>
-            timingRow(steps[value], label, getSeriesColor(steps[value].name, value).line),
+            timingRow(steps[value], label, getSeriesColor(steps[value].kind ?? steps[value].name, value).line),
           ),
     [hasBreakdown, series, steps, transitions, picked, themeRevision],
   )

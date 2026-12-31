@@ -31,6 +31,7 @@ import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data
 import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useChartNamer } from '@/hooks/use-saved-events'
 import { useTakeBack } from '@/hooks/use-take-back'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
@@ -711,7 +712,8 @@ function NoteView({
   const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
   const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
   const chartHref = noteChartHref(note, timeZone)
-  const writtenOn = note.chartQuery && chartQueryLabel(note.chartQuery)
+  const nameOf = useChartNamer(note.chartQuery)
+  const writtenOn = note.chartQuery && chartQueryLabel(note.chartQuery, nameOf)
   const { name: remove, sure } = removal(note)
   return (
     <>

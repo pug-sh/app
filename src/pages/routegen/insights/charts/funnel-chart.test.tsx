@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
-import { setSeriesPalette } from '@/lib/event-colors'
+import { getSeriesColor, setSeriesPalette } from '@/lib/event-colors'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import { timed } from '@/test/step-timing'
 import type { OncePer } from '../once-per'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
@@ -61,6 +62,17 @@ it('re-colours its steps when switching between two dark themes', () => {
   const ember = store.get(compiledThemeAtom).data.events.page_view.line
   expect(ember).not.toBe(pugDark)
   expect(container.innerHTML).toContain(ember)
+})
+
+it('gives the step of a saved event the colour of its row, which goes by its id', () => {
+  giveSize()
+  const steps = [
+    { name: 'page_view', count: 100 },
+    { name: 'Signed up', kind: SIGNED_UP_KIND, count: 40 },
+  ]
+  const { container } = render(<FunnelChart series={[{ label: 'All', color: '#888888', steps }]} />)
+  expect(container.innerHTML).toContain(getSeriesColor(SIGNED_UP_KIND, 1).line)
+  expect(container.innerHTML).not.toContain(getSeriesColor('Signed up', 1).line)
 })
 
 const stepsOf = (...counts: number[]) => counts.map((count, i) => ({ name: `step ${i + 1}`, count }))

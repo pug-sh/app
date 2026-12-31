@@ -20,8 +20,10 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
@@ -33,6 +35,7 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
 import { totalsMissing } from '../insights/retention-totals'
+import { savedEventReason } from '../insights/saved-event-reason'
 import { ofAllSessions } from '../insights/sessions'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
@@ -272,16 +275,19 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  // A tile over a limit, or one that doesn't go with its board's granularity or range, sends nothing, its comparison
-  // included: the server would refuse it.
+  // A tile over a limit, of a deleted saved event, or one that doesn't go with its board's granularity or range, sends
+  // nothing, its comparison included: the server would refuse it.
   const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
-  const limitReason = useMemo(
+  const { events: savedEvents } = useSavedEvents(hasSavedEvent(query?.spec))
+  const ofSaved = savedEventReason(query?.spec, savedEvents)
+  const overLimit = useMemo(
     () =>
       tileLimitReason(savedSpec, query?.spec) ??
       boardBlockedReason(query?.spec, effectiveGranularity) ??
       weekdayHourRangeReason(insightType, alignedTimeRange),
     [savedSpec, query?.spec, insightType, effectiveGranularity, alignedTimeRange],
   )
+  const limitReason = ofSaved?.reason ?? overLimit
   const canRun = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const runs = canRun && !held
   const projectId = headers?.['x-project-id'] ?? ''
@@ -388,8 +394,9 @@ export const DashboardInsightContent = ({
 
   const drawnGranularity = data?.granularity ?? effectiveGranularity
   const shownSpec = data?.spec ?? effectiveQuery?.spec
+  const nameOf = useEventNamer(data?.eventNames)
   // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
-  const draw = useTrendsDraw(shownSpec, query?.spec, answered)
+  const draw = useTrendsDraw(shownSpec, query?.spec, nameOf, answered)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
   // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
   const noteFigure = answered ? ownFigure : data?.figure
@@ -424,11 +431,13 @@ export const DashboardInsightContent = ({
           tileSpec={query?.spec}
           answersTileSpec={answered}
           result={data?.result ?? { case: undefined, value: undefined }}
+          eventNames={data?.eventNames}
           granularity={drawnGranularity}
           fillRange={data?.fillRange}
           coveredRange={data?.coveredRange}
           error={error}
           limitReason={limitReason}
+          limitHint={ofSaved?.hint}
           pending={canRun && data === undefined && error === null}
           onRetry={retry}
           compare={compare}

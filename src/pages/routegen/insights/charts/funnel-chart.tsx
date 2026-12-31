@@ -23,7 +23,13 @@ export interface FunnelSeriesData {
   label: string
   // The values of the split it is for.
   breakdown?: Record<string, string>
-  steps: ReadonlyArray<{ readonly name: string; readonly count: number; readonly timing?: StepTiming }>
+  steps: ReadonlyArray<{
+    readonly name: string
+    // Of its event where that isn't its name, as with a saved one. Its colour goes by it.
+    readonly kind?: string
+    readonly count: number
+    readonly timing?: StepTiming
+  }>
   color: string
 }
 
@@ -166,7 +172,7 @@ const SingleFunnel = ({
       // Two lines break between the parts of a name, as those of the times do.
       label: nameLines === 1 ? labels[i] : labels[i].split(WORD_BREAKS).join('\u200b'),
       value: step.count,
-      color: colorByStep ? getSeriesColor(step.name, i).line : color,
+      color: colorByStep ? getSeriesColor(step.kind ?? step.name, i).line : color,
     }))
   }, [steps, color, colorByStep, nameLines, themeRevision])
 

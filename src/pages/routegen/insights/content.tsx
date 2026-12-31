@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
+import { type NameOf, nameUnlisted } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
 import {
@@ -59,7 +60,7 @@ import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { DidYouMean, NoneYet, NoneYetLine } from './none-yet'
+import { DidYouMean, FillsByItself, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import { MAX_TREND_LINES, type Trends } from './trend'
@@ -128,6 +129,7 @@ const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
 
 export const InsightsContent = memo(function InsightsContent({
   limitReason,
+  limitHint,
   error,
   retry,
   unknownResultCase,
@@ -169,6 +171,7 @@ export const InsightsContent = memo(function InsightsContent({
   retentionLacks,
   retentionResult,
   resultSpec,
+  nameOf = nameUnlisted,
   spendHas,
   readOnly,
   onCurrency,
@@ -211,6 +214,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn before anything else, as a result
   // still held from an earlier query no longer answers this one.
   limitReason?: string | null
+  // What helps, in a line below it.
+  limitHint?: string
   error: string | null
   // Unset where nothing can ask again, as on a shared page.
   retry?: () => void
@@ -267,6 +272,8 @@ export const InsightsContent = memo(function InsightsContent({
   // What the answer was asked with: whether it has values by position, the words of their table, and what a chart of
   // one event is about.
   resultSpec?: InsightQuerySpec
+  // Names its events, saved ones too.
+  nameOf?: NameOf
   // What the event a sum is divided by is known to have. A shared dashboard leaves it out: its reader may not ask.
   spendHas?: readonly string[]
   // Whether nobody can change the chart from here, so it doesn't say what to change.
@@ -489,7 +496,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderWaiting = () => (
     <>
       <p className="text-center text-sm wrap-anywhere">
-        <NoneYet names={unseen} />
+        <NoneYet unseen={unseen} nameOf={nameOf} />
       </p>
       {alike && (
         <p className="text-center text-xs wrap-anywhere">
@@ -498,7 +505,7 @@ export const InsightsContent = memo(function InsightsContent({
       )}
       {!alike && movesOn && (
         <p className="text-center text-xs text-faint">
-          <Trans>This chart fills by itself once they come in</Trans>
+          <FillsByItself unseen={unseen} />
         </p>
       )}
     </>
@@ -533,7 +540,13 @@ export const InsightsContent = memo(function InsightsContent({
 
   const noneYetLine = (lines: 1 | 2) =>
     unseen.length > 0 ? (
-      <NoneYetLine names={unseen} alike={alike} onTake={onTakeAlike} lines={compact ? lines : undefined} />
+      <NoneYetLine
+        unseen={unseen}
+        nameOf={nameOf}
+        alike={alike}
+        onTake={onTakeAlike}
+        lines={compact ? lines : undefined}
+      />
     ) : null
   const withNoneYet = (chart: ReactNode) => {
     if (unseen.length === 0) return chart
@@ -650,11 +663,11 @@ export const InsightsContent = memo(function InsightsContent({
 
   const renderFunnelContent = () => {
     if (ignoresOncePer) return renderReason(t`This server doesn't support this kind of chart yet`)
-    const nameOf = (step: number) => resultSpec?.events[step]?.event?.kind || stepName(step + 1)
+    const nameOfStep = (step: number) => nameOf(resultSpec?.events[step]?.event?.kind ?? '') || stepName(step + 1)
     const missing = oncePer && missingId(oncePer, funnelSeriesData)
     if (oncePer && missing?.case === 'start') {
       if (stale) return renderPending()
-      return <NoIdAtStart property={oncePer.property} event={nameOf(0)} compact={compact} />
+      return <NoIdAtStart property={oncePer.property} event={nameOfStep(0)} compact={compact} />
     }
     // By a property, an answer without a try has no series either.
     if (!oncePer && funnelSeriesData.length === 0) return renderLoadingEmptyState()
@@ -664,7 +677,7 @@ export const InsightsContent = memo(function InsightsContent({
       <OncePerLine
         property={oncePer.property}
         missing={missing}
-        nameOf={nameOf}
+        nameOf={nameOfStep}
         short={compact && !alone}
         saysHow={!compact}
       />
@@ -863,7 +876,15 @@ export const InsightsContent = memo(function InsightsContent({
     const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
     if (over.length === 0) return stale ? renderPending() : renderReason(t`No full hour in this time range yet`)
     if (over.every(({ value }) => value === 0)) return renderNoEvents()
-    return <WeekdayHourGrid result={weekdayHour} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
+    return (
+      <WeekdayHourGrid
+        result={weekdayHour}
+        spec={resultSpec}
+        nameOf={nameOf}
+        valueFormat={valueFormat}
+        compact={compact}
+      />
+    )
   }
 
   const renderSunburst = () => {
@@ -890,6 +911,7 @@ export const InsightsContent = memo(function InsightsContent({
       >
         {compact ? null : <TrendingUp className="w-10 h-10 mb-4 opacity-15" />}
         <p className="max-w-sm text-center text-sm">{limitReason}</p>
+        {limitHint && <p className="mt-1 text-center text-xs">{limitHint}</p>}
       </div>
     )
   }

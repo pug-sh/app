@@ -1,7 +1,9 @@
 import { createContext, type ReactNode, useMemo } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { type ChartPart, type PartLinks, partLinks } from '@/lib/insights-link'
+import { hasSavedEvent } from '@/lib/saved-events'
 
 type Range = { from: Date; to: Date }
 
@@ -22,12 +24,13 @@ export function PartLinksProvider({
   range: Range | undefined
   children: ReactNode
 }) {
+  const { events: saved } = useSavedEvents(hasSavedEvent(spec))
   const [fromMs, toMs] = [range?.from.getTime(), range?.to.getTime()]
   const linksTo = useMemo<LinksTo | null>(() => {
     if (!spec || fromMs === undefined || toMs === undefined) return null
     const all = { from: new Date(fromMs), to: new Date(toMs) }
-    return (part, over = all) => partLinks(spec, over, part)
-  }, [spec, fromMs, toMs])
+    return (part, over = all) => partLinks(spec, over, part, saved)
+  }, [spec, fromMs, toMs, saved])
   return <PartLinksContext value={linksTo}>{children}</PartLinksContext>
 }
 

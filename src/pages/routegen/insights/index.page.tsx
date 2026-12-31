@@ -52,6 +52,7 @@ import {
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
@@ -114,7 +115,7 @@ import {
   weekdayHourCsv,
 } from './csv-export'
 import { drawnEvents } from './drawn-events'
-import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesSavedEvents } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
@@ -149,6 +150,7 @@ import {
 } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
+import { savedEventReason } from './saved-event-reason'
 import { formType, sessionFormat, sessionQuery } from './sessions'
 import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
@@ -359,6 +361,7 @@ const Insights = () => {
   useEffect(() => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
+  const { events: savedEvents } = useSavedEvents()
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
@@ -516,7 +519,7 @@ const Insights = () => {
         includeCookieless,
       }
     }
-    const forced = specReadsBotOnlyData(base)
+    const forced = specReadsBotOnlyData(base, savedEvents)
     return { spec: { ...base, includeBots: includeBots || forced }, botsForced: forced }
   }, [
     propFilters,
@@ -541,6 +544,7 @@ const Insights = () => {
     breakdownLimit,
     includeCookieless,
     includeBots,
+    savedEvents,
   ])
 
   const askedSpec = useMemo(() => create(InsightQuerySpecSchema, spec), [spec])
@@ -551,7 +555,9 @@ const Insights = () => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
+  const ofSaved = savedEventReason(askedSpec, savedEvents)
   const limitReason =
+    ofSaved?.reason ??
     overLimit ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
     weekdayHourRangeReason(askedType, timeRange)
@@ -644,6 +650,7 @@ const Insights = () => {
 
   // Result normalization.
   const result = queried?.result ?? EMPTY_RESULT
+  const nameOf = useEventNamer(queried?.eventNames)
   const resultGranularity = queried?.granularity ?? granularity
   const unknownResultCase = isUnknownCase(result.case)
   useEffect(() => {
@@ -682,7 +689,7 @@ const Insights = () => {
     () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: sentEntries }),
     [isTrends, formulas.formulas, sentEntries],
   )
-  const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
+  const draw = useTrendsDraw(resultSpec, drawnBy, nameOf, resultKey === queryKey)
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
   // The page sends the raw events. A saved query also needs the formulas and which rows they hide.
   const tileSpec = queryConfigured()
@@ -698,7 +705,7 @@ const Insights = () => {
           map,
           retention: retentionOptions,
           includeCookieless,
-          includeBots,
+          includeBots: spec.includeBots,
           breakdownLimit,
           ...funnelOptions,
           savedGroups: undefined,
@@ -825,8 +832,8 @@ const Insights = () => {
   }, [result])
 
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, resultKinds),
-    [funnelSeriesList, resultKinds, themeRevision],
+    () => toFunnelSeriesData(funnelSeriesList, resultKinds, nameOf),
+    [funnelSeriesList, resultKinds, nameOf, themeRevision],
   )
 
   const retentionLabels = useMemo(
@@ -977,7 +984,7 @@ const Insights = () => {
 
   const chartTitle = shareCardTitle({
     insightType: askedType,
-    eventKinds: chartEventKinds(),
+    eventKinds: chartEventKinds().map(nameOf),
     topK,
     sessionMetric: askedSpec.session?.metric,
     oncePer: askedSpec.sameProperties[0],
@@ -1175,6 +1182,7 @@ const Insights = () => {
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
                 unseen={unseen}
+                offersSaved={takesSavedEvents(askedType)}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
                 capReason={eventCapReason(askedType)}
@@ -1316,6 +1324,7 @@ const Insights = () => {
             <PartLinksProvider spec={noteChart} range={queried?.range}>
               <InsightsContent
                 limitReason={limitReason}
+                limitHint={ofSaved?.hint}
                 pending={pending}
                 stale={resultKey !== queryKey}
                 error={error}
@@ -1363,6 +1372,7 @@ const Insights = () => {
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
+                nameOf={nameOf}
                 unseen={unseen}
                 alike={alike}
                 onTakeAlike={alike ? takeAlike : undefined}

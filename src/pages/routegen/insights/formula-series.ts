@@ -13,6 +13,7 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import { fadedSeriesColor, getIndexedColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
+import type { NameOf } from '@/lib/saved-events'
 import { type Analysis, rowTransform } from './analysis'
 import type { ChartComparison } from './charts/common'
 import type { ChartPoint } from './charts/types'
@@ -51,6 +52,8 @@ export type TrendsDraw = {
   rows: readonly { aggregation: AggregationType; hidden: boolean; combineKinds?: boolean }[]
   formulas: readonly DrawnFormula[]
   aggregationFor: SeriesAggregationResolver
+  // Names a saved event.
+  nameOf?: NameOf
   // What a chart of sessions measures. It has no rows.
   session?: SessionMetric
 }
@@ -157,9 +160,10 @@ const partOf = (entry: TrendSeries, kinds: readonly string[]): ChartPart => {
 }
 
 // A chart of sessions is named by what it measures: its event only says which sessions.
-const seriesNames = (series: readonly TrendSeries[], { kinds, session }: TrendsDraw) => {
+const seriesNames = (series: readonly TrendSeries[], { kinds, nameOf, session }: TrendsDraw) => {
   const measure = session === undefined ? undefined : sessionMeasureName(session)
-  return measure ? series.map(entry => breakdownLabel(entry.breakdown, measure)) : trendSeriesNames(series, kinds)
+  if (measure) return series.map(entry => breakdownLabel(entry.breakdown, measure))
+  return trendSeriesNames(series, kinds, nameOf)
 }
 
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
@@ -368,6 +372,7 @@ type DrawSource = { formulas: readonly WrittenFormula[]; events: readonly { hidd
 export const useTrendsDraw = (
   answered: InsightQuerySpec | undefined,
   own: DrawSource | undefined,
+  nameOf: NameOf,
   current = true,
 ): TrendsDraw => {
   const formulas = useDrawnFormulas(own?.formulas ?? EMPTY_ARRAY, own?.events.length ?? 0)
@@ -390,11 +395,12 @@ export const useTrendsDraw = (
       })),
       formulas: drawn,
       aggregationFor: specAggregationResolver(answered),
+      nameOf,
       session: answered?.session?.metric,
     }
     last.current = { answered, draw }
     return draw
-  }, [answered, own, formulas, current])
+  }, [answered, own, formulas, nameOf, current])
 }
 
 // The chart a note is written on: the answer's spec with the formulas `draw` draws over it, and the events they hide.

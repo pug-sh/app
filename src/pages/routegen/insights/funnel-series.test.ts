@@ -10,7 +10,7 @@ const partsOf = (plans: Record<string, [visits: number, signups: number]>) => {
     breakdown: { plan },
     steps: totals.map((total, i) => ({ eventKind: ['visit', 'signup'][i], total })),
   }))
-  return toFunnelSeriesData(create(FunnelResultSchema, { series }).series, ['visit', 'signup'])
+  return toFunnelSeriesData(create(FunnelResultSchema, { series }).series, ['visit', 'signup'], kind => kind)
 }
 const namesOf = (plans: Parameters<typeof partsOf>[0]) => partsOf(plans).map(({ label }) => label)
 
@@ -43,4 +43,15 @@ it('keeps the names of two parts that read the same as their sizes change', () =
 it('colours each part by its place, and the rest in none of those colours', () => {
   const colors = partsOf({ $others: [900, 90], free: [20, 2], pro: [300, 30] }).map(({ color }) => color)
   expect(colors).toEqual([getIndexedColor(0).dot, getIndexedColor(1).dot, OTHERS_SERIES_COLOR.dot])
+})
+
+it('names a step of a saved event, and finds its count by its id', () => {
+  const kinds = ['visit', '@d5l0a1b2c3d4e5f6g7h8']
+  const steps = kinds.map((eventKind, i) => ({ eventKind, total: 100 - 60 * i }))
+  const { series } = create(FunnelResultSchema, { series: [{ steps }] })
+  const [{ steps: drawn }] = toFunnelSeriesData(series, kinds, kind => (kind === 'visit' ? kind : 'Signed up'))
+  expect(drawn).toEqual([
+    { name: 'visit', count: 100 },
+    { name: 'Signed up', kind: '@d5l0a1b2c3d4e5f6g7h8', count: 40 },
+  ])
 })

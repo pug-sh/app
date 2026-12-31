@@ -18,6 +18,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { useEventNamer } from '@/hooks/use-saved-events'
 import type { SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
@@ -63,9 +64,11 @@ export const InsightTileView = ({
   tileSpec = spec,
   answersTileSpec = true,
   result,
+  eventNames,
   granularity,
   error,
   limitReason,
+  limitHint,
   pending = false,
   onRetry,
   compare,
@@ -101,10 +104,14 @@ export const InsightTileView = ({
   // Whether the result was asked for `tileSpec`'s rows as they are: until then its formulas wait for the next one.
   answersTileSpec?: boolean
   result: QueryResponse['result']
+  // What the answer calls its saved events. A public page knows no other names for them.
+  eventNames?: QueryResponse['eventNames']
   granularity: Granularity
   error?: string | null
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn in place of any answer.
   limitReason?: string | null
+  // What helps, in a line below it. A number has no room for one.
+  limitHint?: string
   // No answer yet to a query that has been sent.
   pending?: boolean
   onRetry?: () => void
@@ -180,7 +187,8 @@ export const InsightTileView = ({
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
     [result, flowProperty],
   )
-  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const nameOf = useEventNamer(eventNames)
+  const draw = useTrendsDraw(spec, tileSpec, nameOf, answersTileSpec)
   const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis
@@ -198,8 +206,8 @@ export const InsightTileView = ({
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
-    [funnelSeriesList, kindOrder, themeRevision],
+    () => toFunnelSeriesData(funnelSeriesList, kindOrder, nameOf),
+    [funnelSeriesList, kindOrder, nameOf, themeRevision],
   )
   const retentionLabels = useMemo(
     () =>
@@ -313,7 +321,7 @@ export const InsightTileView = ({
             lowerIsBetter={lowerIsBetter(spec)}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
-            noneYet={unseen && unseen.length > 0 ? <NoneYet names={unseen} /> : undefined}
+            noneYet={unseen && unseen.length > 0 ? <NoneYet unseen={unseen} nameOf={nameOf} /> : undefined}
             pending={pending}
           />
         )}
@@ -325,6 +333,7 @@ export const InsightTileView = ({
     <div className="h-full min-h-0 overflow-hidden">
       <InsightsContent
         limitReason={limitReason}
+        limitHint={limitHint}
         error={error ?? null}
         retry={onRetry}
         unknownResultCase={isUnknownCase(result.case)}
@@ -363,6 +372,7 @@ export const InsightTileView = ({
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
+        nameOf={nameOf}
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}

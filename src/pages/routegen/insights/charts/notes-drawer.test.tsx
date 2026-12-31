@@ -64,6 +64,8 @@ import {
 } from '@/test/note-charts'
 import { appReleaseNote, goalSurgeNote, siteReleaseNote, surgeNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
+import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
 import { tap } from '@/test/tap'
 
@@ -72,7 +74,13 @@ vi.mock('@/api/rpc', async importOriginal => {
   const { atom } = await import('jotai')
   const { rpc } = await import('@/test/annotations-rpc')
   const { goalsRPC } = await import('@/test/goals-rpc')
-  return { ...actual, annotationsRPCAtom: atom(rpc), goalsRPCAtom: atom(goalsRPC) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return {
+    ...actual,
+    annotationsRPCAtom: atom(rpc),
+    goalsRPCAtom: atom(goalsRPC),
+    savedEventsRPCAtom: atom(savedEventsRPC),
+  }
 })
 
 // The vendored charts size themselves off the DOM, which happy-dom reports as 0x0.
@@ -2507,6 +2515,25 @@ describe('the chart a note is written on', () => {
     await openNotes(/^Launch/)
 
     expect(within(drawer()).getByText(sentence('Written on: signup, signup_verified'))).toBeTruthy()
+  })
+
+  it('is named by its saved event, which a page without one has to ask for', async () => {
+    savedEventsRPC.list.mockResolvedValue({ savedEvents: [SIGNED_UP] })
+    const chart = { chartQuery: trendsOf(SIGNED_UP_KIND) }
+    await renderChart(
+      OrgRole.MEMBER,
+      [personNote('Launch', '2026-05-02T09:00:00Z', chart)],
+      undefined,
+      undefined,
+      chart,
+    )
+    expect(savedEventsRPC.list).not.toHaveBeenCalled()
+
+    await openNotes(/^Launch/)
+    expect(await within(drawer()).findByText(sentence('Written on: Signed up'))).toBeTruthy()
+    press('Add note')
+    expect(chip()?.textContent).toBe('On: Signed up')
+    expect(savedEventsRPC.list).toHaveBeenCalledTimes(1)
   })
 
   it('opens around the note, for a viewer as well', async () => {
