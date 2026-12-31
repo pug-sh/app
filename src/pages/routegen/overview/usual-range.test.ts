@@ -1,5 +1,4 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -8,7 +7,6 @@ import {
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
-  UsualRangePointSchema,
   UsualRangeResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -17,7 +15,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
 import { speak } from '@/test/speak'
 import { buildTrafficStatQuery, type NavKind, type TrafficStatId } from './traffic-queries'
-import { USUAL_MAX_MS, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
+import { USUAL_MAX_MS, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
 const ZONE = 'Asia/Kolkata'
 // July 2026 by the clock in Kolkata. The 20th is a Monday.
@@ -73,20 +71,6 @@ describe('usualRangeQuery', () => {
     expect(accepts(lasting(USUAL_MAX_MS))).toBe(true)
     expect(accepts(lasting(USUAL_MAX_MS + 1))).toBe(false)
   })
-})
-
-it('keys each range by the start of its hour', () => {
-  const points = [
-    create(UsualRangePointSchema, { time: timestampFromDate(at(20, 9)), low: 28, high: 41 }),
-    create(UsualRangePointSchema, { time: timestampFromDate(at(20, 11)), low: 30, high: 44 }),
-    create(UsualRangePointSchema, { low: 1, high: 2 }),
-  ]
-  expect(usualHours(points)).toEqual(
-    new Map([
-      [at(20, 9).getTime(), { low: 28, high: 41 }],
-      [at(20, 11).getTime(), { low: 30, high: 44 }],
-    ]),
-  )
 })
 
 describe('usualSentence', () => {

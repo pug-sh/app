@@ -28,6 +28,7 @@ import { totalsMeasure } from '../insights/retention-totals'
 import { formType, sessionQuery, sessionRow } from '../insights/sessions'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
+import { usualRangeNeeds } from '../insights/usual-range'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 
 type FilterGroups = Pick<InsightQuerySpec, 'filterGroups' | 'filterGroupsOperator'>
@@ -46,6 +47,7 @@ export type InsightEditorState = {
   retention: RetentionOptions
   includeCookieless: boolean
   includeBots: boolean
+  includeUsualRange: boolean
   breakdownLimit: number
   conversionWindow: Duration | undefined
   includeStepTiming: boolean
@@ -148,6 +150,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     breakdownStep: spec?.breakdownStep || undefined,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
+    includeUsualRange: spec?.includeUsualRange ?? false,
   }
 }
 
@@ -179,10 +182,12 @@ type InsightSpecInput = {
   map?: MapState
   // Required, or a saved tile would lose them.
   retention: RetentionOptions
-  // Both required for the same reason as userFlowConfig: an omitted flag reads as "exclude", which
+  // All three required for the same reason as userFlowConfig: an omitted flag reads as "exclude", which
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
   includeBots: boolean
+  // Kept only while the chart can have one.
+  includeUsualRange: boolean
   // Required, or a saved funnel that counts each try would count people.
   sameProperties: string[]
   // Required too, or a saved split by a later step would go by the first. None for step 1.
@@ -205,6 +210,7 @@ export const askedFormulas = (
 export const buildInsightSpec = (input: InsightSpecInput) => {
   const spec = buildSpecBody(input)
   spec.includeBots = input.includeBots || specReadsBotOnlyData(spec)
+  spec.includeUsualRange = input.includeUsualRange && !usualRangeNeeds(spec)
   return spec
 }
 

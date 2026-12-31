@@ -1,4 +1,4 @@
-import { create, isFieldSet } from '@bufbuild/protobuf'
+import { create, isFieldSet, type MessageInitShape } from '@bufbuild/protobuf'
 import { DurationSchema } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -9,15 +9,18 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
+  type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   RetentionJoin,
   RetentionMeasure,
+  SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
 import { asks } from '@/test/insights-address'
 import { DAY_RANGES, FIRST_TIME_EVER, ON_OR_AFTER, RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
+import { INSIGHT_TYPE_VALUES } from '../insights/constants'
 import { parseSpecRetention } from '../insights/retention-options'
 import { DEFAULT_USER_FLOW_CONFIG } from '../insights/user-flow'
 import { buildInsightSpec, getInsightEditorDefaults } from './query'
@@ -34,6 +37,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     retention: parseSpecRetention(),
     includeCookieless,
     includeBots,
+    includeUsualRange: false,
     breakdownLimit: 0,
     conversionWindow: undefined,
     sameProperties: [],
@@ -92,6 +96,7 @@ describe('buildInsightSpec funnel options', () => {
         retention: parseSpecRetention(),
         includeCookieless: false,
         includeBots: false,
+        includeUsualRange: false,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
         sameProperties: ['attempt_id'],
@@ -154,6 +159,7 @@ describe('buildInsightSpec formulas', () => {
       retention: parseSpecRetention(),
       includeCookieless: false,
       includeBots: false,
+      includeUsualRange: false,
       breakdownLimit: 0,
       conversionWindow: undefined,
       sameProperties: [],
@@ -195,6 +201,49 @@ describe('a saved row of any event', () => {
   })
 })
 
+describe('the usual range of a saved chart', () => {
+  const { TRENDS, SESSION_STATS } = InsightType
+  const row = (kind: string, hidden = false) => ({ event: { kind }, aggregation: AggregationType.TOTAL, hidden })
+  const saved = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
+    create(InsightQuerySpecSchema, {
+      insightType: TRENDS,
+      filterGroupsOperator: LogicalOperator.AND,
+      includeUsualRange: true,
+      ...spec,
+    })
+  const editorOn = (spec: InsightQuerySpec) => {
+    const tile = create(DashboardTileSchema, { content: { case: 'insight', value: { spec } } })
+    const { eventEntries: entries, ...state } = getInsightEditorDefaults(tile)
+    return { ...state, entries }
+  }
+
+  it.each([
+    ['an event', saved({ events: [row('page_view')] })],
+    ['sessions', saved({ session: { metric: SessionMetric.SESSIONS, scope: {} }, includeCookieless: true })],
+    [
+      'a formula',
+      saved({ events: [row('page_view', true), row('signup', true)], formulas: [{ expression: 'B / A' }] }),
+    ],
+  ])('stays through the editor: %s', (_, spec) => {
+    expect(asks(buildInsightSpec(editorOn(spec)))).toEqual(asks(spec))
+  })
+
+  it('goes with a second event or a breakdown, which the server would refuse beside it', () => {
+    const state = editorOn(saved({ events: [row('page_view')] }))
+    const twoEvents = buildInsightSpec({ ...state, entries: [...state.entries, createEntry('signup')] })
+    const split = buildInsightSpec({ ...state, breakdowns: ['$country'] })
+    expect([twoEvents, split].map(spec => spec.includeUsualRange)).toEqual([false, false])
+  })
+
+  it('is asked for by trends and sessions alone', () => {
+    const state = editorOn(saved({ events: [row('page_view')] }))
+    const asking = INSIGHT_TYPE_VALUES.filter(
+      insightType => buildInsightSpec({ ...state, insightType }).includeUsualRange,
+    )
+    expect(asking).toEqual([TRENDS, SESSION_STATS])
+  })
+})
+
 describe('buildInsightSpec retention', () => {
   const { PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL } = RetentionMeasure
   const purchase = { aggregation: AggregationType.SUM, aggregationProperty: 'amount' }
@@ -210,6 +259,7 @@ describe('buildInsightSpec retention', () => {
       retention: parseSpecRetention(),
       includeCookieless: false,
       includeBots: false,
+      includeUsualRange: false,
       breakdownLimit: 0,
       conversionWindow: create(DurationSchema, { seconds: 3600n }),
       sameProperties: [],

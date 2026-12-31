@@ -186,6 +186,8 @@ const FunnelTiming = ({ steps, className }: { steps: FunnelSeriesData['steps']; 
 // The vendored funnel lets a long name of a step run into the next one, and has no prop for it.
 const NAMES =
   '[&_div:has(>.text-muted-foreground)]:w-full [&_.text-muted-foreground]:w-full [&_.text-muted-foreground]:px-0.5 [&_.text-muted-foreground]:text-center'
+// It gives the counts and the names 16% of its height each, which is less than a line of text in a small tile.
+const LEAST_HEIGHTS = '[&_div:has(>.font-semibold)]:min-h-6 [&_div:has(>.text-muted-foreground)]:min-h-5'
 const NAME_LINES = {
   1: '[&_.text-muted-foreground]:truncate',
   2: '[&_.text-muted-foreground]:line-clamp-2 [&_.text-muted-foreground]:whitespace-normal [&_.text-muted-foreground]:wrap-anywhere',
@@ -284,7 +286,8 @@ const SingleFunnel = ({
             'isolate [&_.font-semibold]:font-medium [&_.rounded-full]:px-(--space) [&_.rounded-full:empty]:hidden',
             NAMES,
             NAME_LINES[nameLines],
-            // Its counts have a sixth of the height, which has to hold a line of them.
+            LEAST_HEIGHTS,
+            // Any lower, a narrow tile would have the counts on the funnel and the names hanging out below it.
             compact ? 'h-full' : 'min-h-32',
           )}
           color={color}

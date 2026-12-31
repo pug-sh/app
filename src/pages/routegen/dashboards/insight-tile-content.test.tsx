@@ -918,6 +918,11 @@ describe('a chart given what is usual', () => {
     await waitFor(() => expect(bands(container)).toHaveLength(1))
   })
 
+  it('draws one behind a line chart too', async () => {
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+  })
+
   // The chart has to know that bands come, or its line waits out the axis's tween and reaches the band a second late.
   it('lands the axis at once under a new line and its band', async () => {
     const onBandDrawn = vi.fn()
@@ -980,18 +985,24 @@ describe('a chart given what is usual', () => {
     })
   })
 
-  it.each([
-    ['no events', []],
-    ['only zeros', [0, 0, 0]],
-  ])('says when a band is drawn, and when it goes with a range that has %s', async (_, counts) => {
+  it('says when a band is drawn, and when it goes with a range that has no events', async () => {
     const onBandDrawn = vi.fn()
     const { rerender } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
     await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
 
-    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, counts))
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, []))
     rerender(chart(PLAIN, usualFor(PLAIN, NEXT_DAY), { timeRangeOverride: NEXT_DAY, onBandDrawn }))
     expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
     expect(onBandDrawn).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps the band over a range that has only zeros, and says so', async () => {
+    const onBandDrawn = vi.fn()
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [0, 0, 0]))
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+    expect(onBandDrawn).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByText('No events recorded in this period')).toBeNull()
   })
 
   const midnights = [DAY.from.getTime(), DAY.to.getTime()]
@@ -1004,7 +1015,6 @@ describe('a chart given what is usual', () => {
       usualAt(PLAIN, TWO_DAYS, ...midnights),
       { granularityOverride: Granularity.DAY, timeRangeOverride: TWO_DAYS },
     ],
-    ['a line chart', usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }],
     ['a chart with no usual at all', undefined],
   ])('draws none for %s', async (_, usual, props) => {
     const onBandDrawn = vi.fn()
