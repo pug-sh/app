@@ -16,10 +16,12 @@ import {
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  SessionMetric,
   TrendSeriesSchema,
   TrendsResultSchema,
   type TrendsUsualRangeSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -48,6 +50,7 @@ const { SharedTileBody } = await import('./shared-tile-body')
 
 const { LINE, AREA, BAR_GROUPED } = DashboardTileViewMode
 const SAID = 'Shaded band is the usual range'
+const EMPTY = 'No events recorded in this period'
 
 // Climbs by five a day, with ups and downs, for long enough to have a trend.
 const CLIMB = Array.from({ length: 20 }, (_, day) => 100 + 5 * day + [6, -9, 4, -2, 8][day % 5])
@@ -67,6 +70,10 @@ const answer = (usualRange: MessageInitShape<typeof TrendsUsualRangeSchema> | un
   value: create(TrendsResultSchema, { series: [series(CLIMB)], usualRange }),
 })
 
+// What the server sends where nothing was counted: no line, and still what is usual.
+const NOTHING = { case: 'trends' as const, value: create(TrendsResultSchema, { usualRange: USUAL }) }
+const ALL_DAYS = { from: new Date(Date.UTC(2026, 6, 1)), to: new Date(Date.UTC(2026, 6, 21) - 1) }
+
 const renderTile = ({
   viewMode = LINE,
   visualization = {} as MessageInitShape<typeof VisualizationOptionsSchema>,
@@ -75,6 +82,7 @@ const renderTile = ({
   result = answer(),
   granularity = Granularity.DAY,
   prior = undefined as number[] | undefined,
+  range = undefined as TimeRange | undefined,
 } = {}) =>
   render(
     <Provider store={createStore()}>
@@ -85,6 +93,7 @@ const renderTile = ({
         result={result}
         granularity={granularity}
         timeZone="UTC"
+        fillRange={range}
         compact
         comparePrior={!!prior}
         compare={prior && { label: 'vs prior', granularity, series: [series(prior)], fillRange: undefined }}
@@ -126,6 +135,40 @@ it.each([
   expect(tile.textContent).not.toMatch(/usual/i)
 })
 
+it.each<[string, MessageInitShape<typeof InsightQuerySpecSchema>, string]>([
+  ['an event', {}, 'signup'],
+  ['any event', { events: [{ event: {}, combineKinds: true }] }, 'Any event'],
+  ['sessions', { events: [], session: { metric: SessionMetric.SESSIONS, scope: {} } }, 'Sessions'],
+  [
+    'a formula',
+    {
+      events: ['signup', 'page_view'].map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression: 'A + B', name: 'Both' }],
+    },
+    'Both',
+  ],
+])('is over a line at zero for %s that has stopped', (_, asked, name) => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: [{ event: { kind: 'signup' } }],
+    includeUsualRange: true,
+    ...asked,
+  })
+  const tile = renderTile({ spec, result: NOTHING, range: ALL_DAYS })
+  expect(bands(tile)).toBe(1)
+  expect(lastBucket(tile)).toMatch(new RegExp(`${name}0Usual99 to 139$`))
+  expect(tile.textContent).toContain(SAID)
+})
+
+it.each([
+  ['bars', { viewMode: BAR_GROUPED }],
+  ['a line whose box was just unticked', { tileSpec: specOf(AggregationType.TOTAL, false) }],
+  ['a running total', { visualization: { runningTotal: true } }],
+  ['a line with nothing usual', { result: { ...NOTHING, value: create(TrendsResultSchema, { usualRange: {} }) } }],
+])('leaves a period without an event empty under %s', (_, options) => {
+  expect(renderTile({ result: NOTHING, range: ALL_DAYS, ...options }).textContent).toBe(EMPTY)
+})
+
 // Visitors aren't added up from day to day, so the chart draws them as they are.
 it('stays under a stored running total that the chart leaves out', () => {
   const tile = renderTile({
@@ -149,14 +192,22 @@ it.each([
   expect(tile.textContent).toMatch(said)
 })
 
-it('is on a public link', () => {
+it.each([
+  ['', answer()],
+  [', for an event that has stopped too', NOTHING],
+])('is on a public link%s', (_, result) => {
   const renderedTile = create(RenderedTileSchema, {
     tile: { content: { case: 'insight', value: { spec: specOf() } }, viewMode: LINE },
-    outcome: { case: 'result', value: { result: answer() } },
+    outcome: { case: 'result', value: { result } },
   })
   const { container } = render(
     <Provider store={createStore()}>
-      <SharedTileBody renderedTile={renderedTile} granularity={Granularity.UNSPECIFIED} timeZone="UTC" />
+      <SharedTileBody
+        renderedTile={renderedTile}
+        granularity={Granularity.UNSPECIFIED}
+        timeZone="UTC"
+        asked={ALL_DAYS}
+      />
     </Provider>,
   )
   expect(bands(container)).toBe(1)

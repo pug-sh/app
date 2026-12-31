@@ -201,6 +201,21 @@ describe('InsightsContent usual range', () => {
     expect(shows(container, SAID)).toBe(false)
     expect(bands(container)).toHaveLength(0)
   })
+
+  it.each(['area', 'line'] as const)('draws a line that stays at zero under it, as %s', viewMode => {
+    const { container } = render(<InsightsContent {...base} viewMode={viewMode} chartData={ZERO} usual={usual} />)
+    expect(bands(container)).toHaveLength(1)
+    expect(shows(container, SAID)).toBe(true)
+    expect(shows(container, EMPTY)).toBe(false)
+  })
+
+  it.each([
+    ['bars, which have no band', { viewMode: 'bar-grouped' as const, usual }],
+    ['a line without one', { viewMode: 'line' as const, usual: { caption: 'No usual range yet' } }],
+  ])('says that a period of zeros is empty over %s', (_, props) => {
+    const { container } = render(<InsightsContent {...base} chartData={ZERO} {...props} />)
+    expect(container.textContent).toBe(EMPTY)
+  })
 })
 
 // A browser's translation keeps the first text of an element that holds more than that text.

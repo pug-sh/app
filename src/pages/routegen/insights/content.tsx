@@ -399,9 +399,12 @@ export const InsightsContent = memo(function InsightsContent({
   const drawsLines = viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
   const drawableBand = drawsLines ? (usual?.band ?? band) : undefined
-  // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
+  // A zero window still draws when the prior one isn't, or usually isn't: a collapse to zero is what both are for.
   const allZero =
-    !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
+    !recorded &&
+    !chartData.some(d => d.values.some(hasValue)) &&
+    !drawableComparison?.values.some(hasValue) &&
+    !drawableBand?.ranges.some(range => range && (hasValue(range.low) || hasValue(range.high)))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
   else if (drawsLines && comparisonEmpty) compareCaption = 'empty'

@@ -164,7 +164,7 @@ import {
   userFlowIncompleteReason,
 } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
-import { useChartUsual, usualRangeNeeds } from './usual-range'
+import { linesAtZero, showsUsualRange, useChartUsual, usualRangeNeeds } from './usual-range'
 import { notWithWeekdayHour, weekdayHourBlockedReason, weekdayHourRangeReason } from './weekday-hour-view'
 
 // The hours of a week are a view of Trends here, so an address that asks for them opens as one.
@@ -736,16 +736,29 @@ const Insights = () => {
     reportingTimeZone,
   )
 
-  // A count with no rows still means zero. If the prior window had data, draw that fall on the current window's axis.
+  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
+  const usualShown = showsUsualRange({
+    answered: resultSpec,
+    wanted: askedSpec,
+    view: viewMode,
+    rolling,
+    runningTotal,
+  })
+  // A count with no rows still means zero. If it usually isn't, or the prior window had data, draw that fall on the
+  // current window's axis.
   const priorSeries = prior.trends?.series
   const fillRange = queried?.fillRange
   const chartSeries = useMemo(() => {
-    if (trendSeries.length > 0 || !priorSeries || !fillRange) return trendSeries
+    if (trendSeries.length > 0 || result.case !== 'trends') return trendSeries
+    const usualLines = usualShown ? linesAtZero(result.value, resultSpec) : EMPTY_ARRAY
+    if (usualLines.length > 0 || !priorSeries || !fillRange) return usualLines
     const time = timestampFromDate(fillRange.from)
     return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>
       create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }], total: 0 }),
     )
-  }, [trendSeries, priorSeries, fillRange])
+  }, [trendSeries, result, resultSpec, usualShown, priorSeries, fillRange])
   let resultSeriesCount = 0
   if (result.case === 'trends') resultSeriesCount = chartSeries.length
   if (result.case === 'funnel' || result.case === 'retention') resultSeriesCount = result.value.series.length
@@ -773,9 +786,6 @@ const Insights = () => {
     updateRetention({ spend: rename(retentionOptions.spend) })
   }
 
-  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
-  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
-  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
     () =>
       drawTrends(
@@ -807,13 +817,9 @@ const Insights = () => {
     [analysis.trendLine, viewMode, drawing, resultGranularity, reportingTimeZone, queried],
   )
   const usual = useChartUsual({
-    answered: resultSpec,
-    wanted: askedSpec,
+    isShown: usualShown,
     result,
     points: drawing.tablePoints,
-    view: viewMode,
-    rolling,
-    runningTotal,
     granularity: resultGranularity,
     timeZone: reportingTimeZone,
     range: queried?.coveredRange,

@@ -985,18 +985,24 @@ describe('a chart given what is usual', () => {
     })
   })
 
-  it.each([
-    ['no events', []],
-    ['only zeros', [0, 0, 0]],
-  ])('says when a band is drawn, and when it goes with a range that has %s', async (_, counts) => {
+  it('says when a band is drawn, and when it goes with a range that has no events', async () => {
     const onBandDrawn = vi.fn()
     const { rerender } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
     await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
 
-    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, counts))
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, []))
     rerender(chart(PLAIN, usualFor(PLAIN, NEXT_DAY), { timeRangeOverride: NEXT_DAY, onBandDrawn }))
     expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
     expect(onBandDrawn).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps the band over a range that has only zeros, and says so', async () => {
+    const onBandDrawn = vi.fn()
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [0, 0, 0]))
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+    expect(onBandDrawn).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByText('No events recorded in this period')).toBeNull()
   })
 
   const midnights = [DAY.from.getTime(), DAY.to.getTime()]
