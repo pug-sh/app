@@ -18,6 +18,7 @@ const NONE: readonly string[] = []
  */
 export const useTileEvents = ({
   answer,
+  compared,
   loading,
   onMissed,
 }: {
@@ -26,10 +27,16 @@ export const useTileEvents = ({
         isNew?: boolean
       })
     | undefined
+  // The answer for the period that the tile is compared with. An event that only this one has is in.
+  compared: Pick<ReturnType<typeof resultFor>, 'spec' | 'result'> | undefined
   loading: boolean
   onMissed: (() => void) | undefined
 }) => {
   const onBoard = !!onMissed
+  const before = useMemo(
+    () => (onBoard && compared ? drawnEvents(compared.spec, compared.result) : NONE),
+    [onBoard, compared],
+  )
   const lacking = useMemo(() => {
     if (!onBoard || !answer?.spec) return NONE
     const drawn = drawnEvents(answer.spec, answer.result)
@@ -44,11 +51,13 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
-  const unseen = useUnseen(lacking)
+  const unseen = useUnseen(lacking, { drawn: before })
   const awaited = useRef(new Set<string>())
   useEffect(() => {
     for (const name of unseen) awaited.current.add(name)
-  }, [unseen])
+    // These are in. The tile can have said otherwise until the answer that has them was there.
+    for (const name of before) awaited.current.delete(name)
+  }, [unseen, before])
 
   const ranFor = useRef(new Set<string>())
   const missed = useMemo(() => {

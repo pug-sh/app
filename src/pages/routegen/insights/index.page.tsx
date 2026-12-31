@@ -736,8 +736,11 @@ const Insights = () => {
   const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
 
   // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
-  // screen ended before the event did.
-  const drawn = useMemo(() => drawnEvents(resultSpec, result), [resultSpec, result])
+  // screen ended before the event did. One that only the period before has is in.
+  const drawn = useMemo(
+    () => [...drawnEvents(resultSpec, result), ...(prior.drawn ?? [])],
+    [resultSpec, result, prior.drawn],
+  )
   const askedKinds = ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds()
   // Those of the answer too: it stays up while the form asks for others.
   const notIn = useUnseen([...askedKinds, ...resultKinds], {

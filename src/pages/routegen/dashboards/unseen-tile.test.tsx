@@ -79,11 +79,14 @@ const OPENED = at('12:00:30')
 // When each event first came in, and when it happened where that was earlier.
 let cameIn: Record<string, Date>
 let happened: Record<string, Date>
+// Those that the period before has.
+let earlier: string[]
 // Those that a phone with a wrong clock dated years ahead.
 let datedAhead: string[]
 // When the server made the answers that it keeps for a board.
 let storedAt: Date | undefined
 const isIn = (kind: string, by: Date) => !!cameIn[kind] && cameIn[kind] <= by
+const isBefore = ({ timeRange }: QueryRequest) => timestampDate(timeRange!.to!) < at('00:00:00')
 const dateOf = (kind: string) => happened[kind] ?? cameIn[kind]
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -159,6 +162,7 @@ beforeEach(() => {
   clearSchemaCache()
   cameIn = { purchase: at('02:00:00') }
   happened = {}
+  earlier = []
   datedAhead = []
   storedAt = undefined
   list.mockReset().mockResolvedValue(create(ListResponseSchema))
@@ -176,12 +180,15 @@ beforeEach(() => {
       ],
     }),
   )
-  query.mockReset().mockImplementation(async ({ spec, timeRange, maxAge }: QueryRequest) => {
+  query.mockReset().mockImplementation(async (request: QueryRequest) => {
+    const { spec, timeRange, maxAge } = request
     const computedAt = storedAt && maxAge && durationMs(maxAge) > 0 ? storedAt : new Date()
     const [start, end] = [timestampDate(timeRange!.from!), timestampDate(timeRange!.to!)]
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
     const isWithin = (date: Date) => date >= start && date <= end
-    const has = (kind: string) => isIn(kind, computedAt) && isWithin(dateOf(kind)) && !spec?.filterGroups.length
+    const has = (kind: string) =>
+      (isBefore(request) && earlier.includes(kind)) ||
+      (isIn(kind, computedAt) && isWithin(dateOf(kind)) && !spec?.filterGroups.length)
     const answer = (result: MessageInitShape<typeof QueryResponseSchema>['result']) =>
       create(QueryResponseSchema, { result, computedAt: timestampFromDate(computedAt) })
     if (spec?.insightType === InsightType.FUNNEL) {
@@ -195,7 +202,7 @@ beforeEach(() => {
       const cohorts = [{ cohort: '2026-12-30T00:00:00Z', cohortSize: 5, values: spend ? [0, 0] : [], spend }]
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
-    const series = trendSeries(kinds, at('00:00:00'), kind => (has(kind) ? 3 : undefined))
+    const series = trendSeries(kinds, isBefore(request) ? start : at('00:00:00'), kind => (has(kind) ? 3 : undefined))
     return answer({ case: 'trends', value: { series } })
   })
 })
@@ -260,6 +267,33 @@ describe("a board's tile", () => {
     expect(screen.queryAllByText('no prior data')).toHaveLength(isMissing ? 0 : 1)
   })
 
+  // As after a history was brought in, until the server lists its names.
+  it.each(LACKING)('compares its number where only the period before has the event: %s', async (_, kinds) => {
+    earlier = ['wishlist_added']
+    await board({ spec: trend(...kinds), viewMode: DashboardTileViewMode.KPI, compare: ComparePeriod.PRIOR })
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(screen.getByText(/^vs prior/)).toBeTruthy()
+  })
+
+  it('stops waiting for an event once the period before has it', async () => {
+    earlier = ['wishlist_added']
+    const answerNow = query.getMockImplementation()
+    let land = () => {}
+    query.mockImplementation(request => {
+      if (!isBefore(request)) return answerNow?.(request)
+      return new Promise(resolve => (land = () => resolve(answerNow?.(request))))
+    })
+    await board({ compare: ComparePeriod.PRIOR })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    land()
+    await runClock(10)
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+
+    cameIn.wishlist_added = new Date('2026-12-20T12:00:00Z')
+    await runClock(120)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
   it('names one that comes in and is written almost the same', async () => {
     await board({ spec: trend('purchse') })
     expect(screen.getByText(sentence('Did you mean purchase?'))).toBeTruthy()
@@ -292,6 +326,15 @@ describe('an event that comes in after the answer of a tile was made', () => {
 
     await runClock(600)
     expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs it also where the period before has the event', async () => {
+    earlier = ['wishlist_added']
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    await board({ compare: ComparePeriod.PRIOR })
+    expect(askedAges()).toEqual([24, 24, 0, 0])
+    expect(screen.queryByText(NOTHING)).toBeNull()
   })
 
   it('runs it for one that a phone sent late', async () => {

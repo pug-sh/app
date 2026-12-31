@@ -66,8 +66,10 @@ const Insights = (await import('./index.page')).default
 const NOW = new Date('2026-12-31T12:00:00Z')
 const YESTERDAY = new Date('2026-12-30T00:00:00Z')
 
-// When each event first came in, and the names that the server lists where that is an older copy.
+// When each event first came in, those that only the period before has, and the names that the server lists where that is
+// an older copy.
 let cameIn: Record<string, Date>
+let earlier: string[]
 let olderList: string[] | undefined
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -98,6 +100,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   clearSchemaCache()
   cameIn = { purchase: YESTERDAY }
+  earlier = []
   olderList = undefined
   getFilterSchema.mockReset().mockImplementation(async () =>
     create(GetFilterSchemaResponseSchema, {
@@ -112,9 +115,11 @@ beforeEach(() => {
       const cohorts = [{ cohort: YESTERDAY.toISOString(), cohortSize: 5, values: [0, 0] }]
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
-    const end = timestampDate(timeRange!.to!)
+    const [start, end] = [timestampDate(timeRange!.from!), timestampDate(timeRange!.to!)]
+    const isBefore = end <= YESTERDAY
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
-    const series = trendSeries(kinds, YESTERDAY, kind => (cameIn[kind] < end ? 3 : undefined))
+    const has = (kind: string) => cameIn[kind] < end || (isBefore && earlier.includes(kind))
+    const series = trendSeries(kinds, isBefore ? start : YESTERDAY, kind => (has(kind) ? 3 : undefined))
     return answer({ case: 'trends', value: { series } })
   })
 })
@@ -228,6 +233,16 @@ describe('a chart of an event that has not come in', () => {
     olderList = undefined
     await pass(300)
     expect(query).toHaveBeenCalledTimes(1)
+  })
+
+  // As after a history was brought in, until the server lists its names.
+  it('is none where the period before has it', async () => {
+    earlier = ['wishlist_added']
+    await open(`${search(about('wishlist_added'))}&compare=prior`)
+    expect(screen.getByText('Dashed line is the previous period')).toBeTruthy()
+    expect(totals()).toEqual(['0'])
+    expect(screen.queryByText('none yet')).toBeNull()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
   })
 
   it('can add up a number that the event will have', async () => {
