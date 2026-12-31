@@ -1,4 +1,4 @@
-import { clone, create } from '@bufbuild/protobuf'
+import { clearField, clone, create } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { useMemo, useRef } from 'react'
 import {
@@ -411,15 +411,24 @@ export const withFormulas = (spec: InsightQuerySpec, { formulas, events }: DrawS
 export const drawnSpec = (answered: InsightQuerySpec | undefined, { formulas, rows }: TrendsDraw) =>
   answered && formulas.length > 0 ? withFormulas(answered, { formulas, events: rows }) : answered
 
+/**
+ * A query without its usual range. The flag is taken out, not turned off: the server keeps the answers of slow tiles
+ * ready, and would take one that is off for another question.
+ */
+export const withoutUsualRange = (spec: InsightQuerySpec) => {
+  const plain = clone(InsightQuerySpecSchema, spec)
+  clearField(plain, InsightQuerySpecSchema.field.includeUsualRange)
+  return plain
+}
+
 // What a query sends. Only a formula's usual range is worked out from the formula: Query ignores formulas and hidden
 // events otherwise. A half-typed one would fail validation, so until it is written the chart has no usual range.
 export const sentSpec = (spec: InsightQuerySpec) => {
   if (spec.formulas.length === 0 && !spec.events.some(entry => entry.hidden)) return spec
   const isWritten = spec.formulas.every(({ expression }) => 'node' in parseFormula(expression, spec.events.length))
   if (spec.includeUsualRange && isWritten) return spec
-  const sent = clone(InsightQuerySpecSchema, spec)
+  const sent = spec.includeUsualRange ? withoutUsualRange(spec) : clone(InsightQuerySpecSchema, spec)
   sent.formulas = []
-  sent.includeUsualRange = false
   for (const entry of sent.events) entry.hidden = false
   return sent
 }

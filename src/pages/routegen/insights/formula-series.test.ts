@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clearField, create, isFieldSet } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -450,6 +450,16 @@ describe('what a query sends', () => {
     const spec = rate('A ^', false)
     expect(sentSpec(spec)).toMatchObject(plain)
     expect(spec.formulas).toHaveLength(1)
+  })
+
+  // The server keeps the answers of slow tiles ready, and takes a flag that is off for another question than none.
+  it('has no word of a usual range, but the one it was saved with', () => {
+    const { includeUsualRange } = InsightQuerySpecSchema.field
+    const older = rate('B / A', false)
+    clearField(older, includeUsualRange)
+    expect(isFieldSet(sentSpec(older), includeUsualRange)).toBe(false)
+    expect(isFieldSet(sentSpec(rate('B / A *', true)), includeUsualRange)).toBe(false)
+    expect(isFieldSet(sentSpec(rate('B / A', false)), includeUsualRange)).toBe(true)
   })
 
   it('has the formula whose usual range it asks for, once that is written', () => {

@@ -369,6 +369,13 @@ describe('buildComparisonQuery', () => {
     })
   })
 
+  // The server keeps the answer to that question ready, and takes a flag that is off for another one.
+  it.each([true, false, undefined])('leaves the usual range out where the chart has it at %s', includeUsualRange => {
+    const events = [{ event: { kind: 'page_view' } }]
+    const chart = create(QueryRequestSchema, { spec: { events, includeUsualRange } })
+    expect(buildComparisonQuery(chart, win(LAST_14), 'prior')?.spec).toEqual(create(InsightQuerySpecSchema, { events }))
+  })
+
   it('queries the offset window', () => {
     expect(buildComparisonQuery(query, win(LAST_14), '4w')?.timeRange).toEqual(
       create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 10, 2), to: at(2026, 10, 16, 20, 57) })),
