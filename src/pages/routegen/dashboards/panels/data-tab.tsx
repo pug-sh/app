@@ -1,4 +1,4 @@
-import { create, equals } from '@bufbuild/protobuf'
+import { clone, create, equals } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
@@ -214,12 +214,13 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     // The Display column went to the hours of a week or away from them, and wrote the query with the view.
     const { spec: written } = tile.content.value
     if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
+    const asked = clone(InsightQuerySpecSchema, spec)
     // It goes for good with a second event, as the query can't hold it beside one.
-    const includeUsualRange = !!written?.includeUsualRange && !usualRangeNeeds(spec)
+    asked.includeUsualRange = !!written?.includeUsualRange && !usualRangeNeeds(spec)
     const patch: Partial<DashboardTile> = {
       content: {
         case: 'insight',
-        value: create(InsightTileContentSchema, { spec: specForView({ ...spec, includeUsualRange }, tile.viewMode) }),
+        value: create(InsightTileContentSchema, { spec: specForView(asked, tile.viewMode) }),
       },
     }
     // Both directions, or the tile strands: a pinned view is the only one its insight type can

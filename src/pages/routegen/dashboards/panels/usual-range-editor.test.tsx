@@ -13,6 +13,7 @@ import {
   Granularity,
   type InsightQuerySpecSchema,
   InsightType,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DataTab } from './data-tab'
 import { DisplayTab } from './display-tab'
@@ -55,8 +56,8 @@ const edit = (saved: DashboardTile, granularity = DAY) => {
     )
   }
   render(<Editor />)
-  const asksForIt = () => draft.content.case === 'insight' && draft.content.value.spec?.includeUsualRange
-  return { patches, state: () => [asksForIt(), patches.length] }
+  const spec = () => (draft.content.case === 'insight' ? draft.content.value.spec : undefined)
+  return { patches, spec, state: () => [spec()?.includeUsualRange, patches.length] }
 }
 const pick = (chip: string, option: string) => {
   fireEvent.click(screen.getByRole('button', { name: chip }))
@@ -87,6 +88,18 @@ it('stays through an edit of what is counted, also when it was ticked just now',
   fireEvent.click(box())
   fireEvent.click(screen.getByText('Bots hidden'))
   expect([isOn(), ...tile.state()]).toEqual([true, true, 2])
+})
+
+// A copy made by spreading would have undefined where the editor reads the default of what was never set.
+it.each([
+  ['its box', () => fireEvent.click(box())],
+  ['what is counted', () => fireEvent.click(screen.getByText('Bots hidden'))],
+  ['the view', () => pick('view Line', 'Bar (grouped)')],
+])('leaves a query with all its defaults after an edit of %s', (_, change) => {
+  const tile = edit(tileOf())
+  change()
+  expect(tile.patches).toHaveLength(1)
+  expect(tile.spec()?.retentionMeasure).toBe(RetentionMeasure.UNSPECIFIED)
 })
 
 // The server takes it off such a tile when it saves it.

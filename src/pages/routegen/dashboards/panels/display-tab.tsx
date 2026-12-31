@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -13,7 +13,12 @@ import {
   VisualizationOptions_LegendPosition,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EmojiPopover } from '@/components/emoji-picker/emoji-button'
 import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
@@ -152,8 +157,9 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
   }
   const setUsualRange = (includeUsualRange: boolean) => {
     if (!spec) return
-    const value = create(InsightTileContentSchema, { spec: { ...spec, includeUsualRange } })
-    onPatch({ content: { case: 'insight', value } })
+    const asked = clone(InsightQuerySpecSchema, spec)
+    asked.includeUsualRange = includeUsualRange
+    onPatch({ content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
   }
   const viewBlockedReason = (view: DashboardTileViewMode) => {
     if (!spec) return null

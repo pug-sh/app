@@ -1,10 +1,15 @@
+import { clone } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import {
   type DashboardTile,
   DashboardTileViewMode,
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ViewMode, viewDrawsNotes } from '../insights/constants'
 import { nestBlockedReason } from '../insights/nested-totals'
 
@@ -167,8 +172,11 @@ const LINE_VIEWS: ReadonlySet<DashboardTileViewMode> = new Set([
 export const specForView = (spec: InsightQuerySpec, viewMode: DashboardTileViewMode): InsightQuerySpec => {
   const nestBreakdowns = viewMode === DashboardTileViewMode.SUNBURST && !nestBlockedReason(spec)
   const includeUsualRange = spec.includeUsualRange && LINE_VIEWS.has(viewMode)
-  const isAsIs = spec.nestBreakdowns === nestBreakdowns && spec.includeUsualRange === includeUsualRange
-  return isAsIs ? spec : { ...spec, nestBreakdowns, includeUsualRange }
+  if (spec.nestBreakdowns === nestBreakdowns && spec.includeUsualRange === includeUsualRange) return spec
+  const asked = clone(InsightQuerySpecSchema, spec)
+  asked.nestBreakdowns = nestBreakdowns
+  asked.includeUsualRange = includeUsualRange
+  return asked
 }
 
 export const isKpiTile = ({ content, viewMode }: DashboardTile) =>
