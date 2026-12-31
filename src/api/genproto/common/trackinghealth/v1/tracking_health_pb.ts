@@ -231,7 +231,9 @@ export type RepeatedPageViewSite = Message<"common.trackinghealth.v1.RepeatedPag
   startTime?: Timestamp | undefined;
 
   /**
-   * The browser SDK's release that sent the most of the repeats. Empty when something else sent them.
+   * The browser SDK's release behind the repeats. If before_fixed_version is true, it is the one from before
+   * first_fixed_version that sent the most of them. If that is false, it never is one of those, however many they sent: it
+   * is what sent the most of the other repeats, and empty when that was no browser SDK.
    *
    * @generated from field: string browser_sdk_version = 5;
    */
@@ -239,7 +241,7 @@ export type RepeatedPageViewSite = Message<"common.trackinghealth.v1.RepeatedPag
 
   /**
    * Whether at least half of the repeats come from releases before first_fixed_version, which repeat page views by
-   * themselves. browser_sdk_version is then one of those.
+   * themselves.
    *
    * @generated from field: bool before_fixed_version = 6;
    */
