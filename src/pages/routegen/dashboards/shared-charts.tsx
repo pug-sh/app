@@ -10,6 +10,7 @@ import {
   ChartLine,
   ChartPie,
   Copy,
+  Diff,
   Grid3x3,
   Hash,
   LifeBuoy,
@@ -73,6 +74,7 @@ const VIEW_ICONS: Record<DashboardTileViewMode, LucideIcon> = {
   [DashboardTileViewMode.HOW_OFTEN]: ChartColumnDecreasing,
   [DashboardTileViewMode.WEEKDAY_HOUR]: Grid3x3,
   [DashboardTileViewMode.SUNBURST]: LifeBuoy,
+  [DashboardTileViewMode.NEW_AND_LOST]: Diff,
 }
 
 // The dates that the link's page has right now. None for dates that only a later version of this app can read.
