@@ -321,11 +321,15 @@ describe('the menu', () => {
     return button
   }
 
-  it('is under the pointer of a mouse, and under the step for a finger', async () => {
-    // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  const withRoom = () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
     onTestFinished(() => void vi.restoreAllMocks())
+  }
+
+  it('is under the pointer of a mouse, and under the step for a finger', async () => {
+    withRoom()
     const { unmount } = render(chart())
     fireEvent.click(laidOut(step('payment_started: 400')), BY_MOUSE)
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(300px, 212px)']))
@@ -333,6 +337,17 @@ describe('the menu', () => {
     render(chart())
     pressWithFinger(laidOut(step('payment_started: 400')))
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 264px)']))
+  })
+
+  it('is under the numbers for a key, where they reach below the step', async () => {
+    withRoom()
+    render(chart())
+    const button = laidOut(step('payment_started: 400'))
+    act(() => button.focus())
+    const numbers = boxOf('payment_started')?.parentElement as HTMLElement
+    numbers.getBoundingClientRect = () => new DOMRect(90, 100, 200, 180)
+    fireEvent.click(button)
+    await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 284px)']))
   })
 
   it('keeps its step in front while the pointer is on it', () => {
