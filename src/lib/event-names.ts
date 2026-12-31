@@ -14,17 +14,18 @@ export const nameRefusal = (name: string) => {
   return limitViolation(EventFilterSchema, create(EventFilterSchema, { kind: name }))
 }
 
-const lettersOf = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
-const digitsOf = (name: string) => name.replace(/\D/g, '')
-
-// A name's words in one order, after the other names Pug knows an event by. So `viewed_product` finds `product_viewed`,
-// and `login` finds `signin`.
-const wordsOf = (name: string) =>
-  resolveKind(name)
+// What is left of a name without its signs, its capitals and the order of its words. The words are those that Pug knows
+// the event by, so that `login` finds `signin`.
+const shapeOf = (name: string) => ({
+  name,
+  letters: name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''),
+  digits: name.replace(/\D/g, ''),
+  words: resolveKind(name)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
     .sort()
-    .join(' ')
+    .join(' '),
+})
 
 // How many letters were added, left out, changed, or swapped with the next one. Infinity where the lengths alone say that
 // it's more than `most`, so that a long name isn't gone through for each of a thousand others.
@@ -51,29 +52,24 @@ const roomForSlips = (letters: number) => {
   return letters < 8 ? 1 : 2
 }
 
-// How far apart two names are that somebody could mean the same by, or undefined for two others. Names that differ only in
-// their signs, their capitals or the order of their words are 0 apart.
-const distance = (a: string, b: string) => {
-  const [first, second] = [lettersOf(a), lettersOf(b)]
+// How far apart two names are that somebody could mean the same by: 0 for two of one shape, Infinity for two others.
+const distance = (a: ReturnType<typeof shapeOf>, b: ReturnType<typeof shapeOf>) => {
   // `step_1` and `step_2` are two steps, never a slip.
-  if (a === b || !first || !second || digitsOf(a) !== digitsOf(b)) return undefined
-  if (first === second || wordsOf(a) === wordsOf(b)) return 0
-  const most = roomForSlips(Math.min(first.length, second.length))
-  const slips = slipsBetween(first, second, most)
-  return slips <= most ? slips : undefined
+  if (a.name === b.name || !a.letters || !b.letters || a.digits !== b.digits) return Infinity
+  if (a.letters === b.letters || a.words === b.words) return 0
+  const most = roomForSlips(Math.min(a.letters.length, b.letters.length))
+  const slips = slipsBetween(a.letters, b.letters, most)
+  return slips <= most ? slips : Infinity
 }
 
-/** Whether somebody who wrote one of two names may have meant the other. */
-export const isAlike = (a: string, b: string) => distance(a, b) !== undefined
-
-/** The name in a list, busiest first, that somebody may have meant by one that isn't in it. */
-export const closestName = (kind: string, events: readonly EventNameMeta[]) => {
-  let closest: { name: string; apart: number } | undefined
-  for (const { name } of events) {
-    const apart = distance(kind, name)
-    if (apart !== undefined && (!closest || apart < closest.apart)) closest = { name, apart }
-  }
-  return closest?.name
+/** The events in a list that somebody may have meant by a name that isn't in it, the closest first. */
+export const eventsAlike = <T extends { name: string }>(kind: string, events: readonly T[]) => {
+  const written = shapeOf(kind)
+  return events
+    .map(event => ({ event, apart: distance(written, shapeOf(event.name)) }))
+    .filter(({ apart }) => apart < Infinity)
+    .sort((a, b) => a.apart - b.apart)
+    .map(({ event }) => event)
 }
 
 // The server lists this many names and no more, the busiest ones (pug's BuildEventNamesQuery). No proto says so.

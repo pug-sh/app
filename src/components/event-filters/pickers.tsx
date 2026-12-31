@@ -1,16 +1,20 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Check, Plus, X } from 'lucide-react'
-import { startTransition, useId, useMemo, useState } from 'react'
+import { type ReactNode, startTransition, useId, useMemo, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getSeriesColor } from '@/lib/event-colors'
+import { asName, isUnseen } from '@/lib/event-names'
 import { compactNumber } from '@/lib/format'
+import { i18n } from '@/lib/language'
 import { isQueryable } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
+import { findEvents, fitOf, offersFor } from './event-offers'
 
 const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaError: string | null): string => {
   if (schemaError) return t`Failed to load`
@@ -143,6 +147,14 @@ export const PropertyPickerList = ({
   )
 }
 
+// An event's dot in its colour, or a ring for one that hasn't come in.
+const EventDot = ({ color, unseen = false }: { color?: string; unseen?: boolean }) =>
+  unseen ? (
+    <span className="-mx-px size-1.5 shrink-0 rounded-full border" style={{ borderColor: color }} />
+  ) : (
+    <span className="size-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+  )
+
 export const EventPopoverList = ({
   events,
   value,
@@ -151,6 +163,7 @@ export const EventPopoverList = ({
   schemaError,
   getEventColor,
   onSelect,
+  offersUnseen = false,
 }: {
   events: EventNameMeta[]
   value?: string
@@ -159,7 +172,12 @@ export const EventPopoverList = ({
   schemaError: string | null
   getEventColor?: (eventName: string) => string
   onSelect: (name: string) => void
+  // Whether a typed name can be picked before its event has come in. Not where the list is of what has happened.
+  offersUnseen?: boolean
 }) => {
+  const [search, setSearch] = useState('')
+  const { alike, standard, own, refusal } = offersFor(events, offersUnseen && loaded ? asName(search) : '')
+
   const getEmptyMessage = () => {
     if (schemaError) return t`Failed to load events`
     if (!loaded) return t`Loading event names...`
@@ -167,47 +185,99 @@ export const EventPopoverList = ({
     return t`No events found`
   }
 
-  return (
-    <Command>
-      <CommandInput placeholder={t`Search events...`} className="text-xs" />
-      <CommandList label={t`Suggestions`}>
-        <CommandEmpty className="py-4 text-xs">{getEmptyMessage()}</CommandEmpty>
-        <CommandGroup>
-          {anyLabel && (
-            <CommandItem
-              value={anyLabel}
-              onSelect={() => onSelect('')}
-              data-checked={value === ''}
-              className="text-xs gap-1.5 py-1.5"
-            >
-              {anyLabel}
-            </CommandItem>
+  const colorOf = (name: string) => getEventColor?.(name) ?? getSeriesColor(name).dot
+
+  const eventRow = ({ name, count }: EventNameMeta) => (
+    <CommandItem
+      key={name}
+      value={name}
+      onSelect={() => onSelect(name)}
+      data-checked={value === name}
+      className="text-xs gap-1.5 py-1.5"
+    >
+      <EventDot color={colorOf(name)} />
+      <span translate="no" className="flex-1 truncate">
+        {name}
+      </span>
+      <span data-slot="command-shortcut" className="text-xs text-faint tabular-nums shrink-0">
+        {compactNumber(count)}
+      </span>
+    </CommandItem>
+  )
+
+  const offerRow = (category: 'standard' | 'own', name: string, line: string) => (
+    <CommandItem
+      key={name}
+      value={`new:${name}`}
+      onSelect={() => {
+        trackFeature({ featureId: 'events.pick_unseen', featureName: 'Pick an event before it comes in' }, { category })
+        onSelect(name)
+      }}
+      className="items-start gap-1.5 py-1.5 text-xs"
+    >
+      <span className="flex h-4 items-center">
+        <EventDot color={colorOf(name)} unseen={isUnseen(events, name)} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex gap-1.5">
+          <span translate="no" className="flex-1 truncate">
+            {name}
+          </span>
+          {isUnseen(events, name) && (
+            <span data-slot="command-shortcut" className="shrink-0 text-faint">
+              <Trans>none yet</Trans>
+            </span>
           )}
-          {events.map(ev => {
-            const colors = getSeriesColor(ev.name)
-            const customColor = getEventColor?.(ev.name)
-            return (
-              <CommandItem
-                key={ev.name}
-                value={ev.name}
-                onSelect={() => onSelect(ev.name)}
-                data-checked={value === ev.name}
-                className="text-xs gap-1.5 py-1.5"
-              >
-                <span
-                  className="w-1 h-1 rounded-full shrink-0"
-                  style={{ backgroundColor: customColor ?? colors.dot }}
-                />
-                <span translate="no" className="flex-1 truncate">
-                  {ev.name}
-                </span>
-                <span data-slot="command-shortcut" className="text-xs text-faint tabular-nums shrink-0">
-                  {compactNumber(ev.count)}
-                </span>
-              </CommandItem>
-            )
-          })}
-        </CommandGroup>
+        </span>
+        <span className="block text-muted-foreground">{line}</span>
+      </span>
+    </CommandItem>
+  )
+
+  const anyRow = anyLabel && fitOf(anyLabel, search) > 0 && (
+    <CommandItem
+      key=""
+      value={anyLabel}
+      onSelect={() => onSelect('')}
+      data-checked={value === ''}
+      className="text-xs gap-1.5 py-1.5"
+    >
+      {anyLabel}
+    </CommandItem>
+  )
+  const found = findEvents(events, search).filter(event => !alike.includes(event))
+  const ownLine = own && isUnseen(events, own) ? t`Use this name before it comes in` : t`Use this name`
+
+  // In the order they are drawn: Enter takes the first row there is.
+  const groups: { heading?: string; rows: ReactNode[] }[] = [
+    { heading: t`Did you mean`, rows: alike.map(eventRow) },
+    { rows: [anyRow, ...found.map(eventRow)].filter(Boolean) },
+    {
+      heading: t`Standard events`,
+      rows: standard.map(({ name, meaning }) => offerRow('standard', name, i18n._(meaning))),
+    },
+    { rows: own ? [offerRow('own', own, ownLine)] : [] },
+  ]
+  const isEmpty = groups.every(({ rows }) => rows.length === 0)
+
+  return (
+    // It finds the rows itself, since cmdk would sort them all by how well they fit, and the typed name goes last.
+    <Command shouldFilter={false}>
+      <CommandInput
+        value={search}
+        onValueChange={setSearch}
+        placeholder={offersUnseen ? t`Search or type a name...` : t`Search events...`}
+        className="text-xs"
+      />
+      <CommandList label={t`Suggestions`}>
+        {groups.map(({ heading, rows }, i) =>
+          rows.length > 0 ? (
+            <CommandGroup key={i} heading={heading}>
+              {rows}
+            </CommandGroup>
+          ) : null,
+        )}
+        {(refusal || isEmpty) && <div className="px-3 py-4 text-center text-xs">{refusal ?? getEmptyMessage()}</div>}
       </CommandList>
     </Command>
   )
@@ -224,6 +294,7 @@ export const EventChip = ({
   schemaError,
   color,
   getEventColor,
+  offersUnseen = false,
 }: {
   value: string
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
@@ -237,9 +308,11 @@ export const EventChip = ({
   schemaError: string | null
   color?: string
   getEventColor?: (eventName: string) => string
+  // Whether an event can be picked before it has come in, and says so until then.
+  offersUnseen?: boolean
 }) => {
   const [open, setOpen] = useState(false)
-  const colors = value ? getSeriesColor(value) : undefined
+  const unseen = offersUnseen && eventsLoaded && isUnseen(events, value)
   const anyOptionLabel = allowAnyEvent ? (anyLabel ?? t`Any event`) : undefined
   const select = (name: string) => {
     setOpen(false)
@@ -267,6 +340,7 @@ export const EventChip = ({
             schemaError={schemaError}
             getEventColor={getEventColor}
             onSelect={select}
+            offersUnseen={offersUnseen}
           />
         </PopoverContent>
       </Popover>
@@ -282,10 +356,15 @@ export const EventChip = ({
         <PopoverTrigger className="px-2 h-full min-w-0 flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
           {value ? (
             <>
-              <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
+              <EventDot color={color ?? getSeriesColor(value).dot} unseen={unseen} />
               <span translate="no" className="truncate" title={value}>
                 {value}
               </span>
+              {unseen && (
+                <span className="shrink-0 text-muted-foreground">
+                  <Trans>none yet</Trans>
+                </span>
+              )}
             </>
           ) : (
             anyLabel
@@ -300,6 +379,7 @@ export const EventChip = ({
             schemaError={schemaError}
             getEventColor={getEventColor}
             onSelect={select}
+            offersUnseen={offersUnseen}
           />
         </PopoverContent>
       </Popover>

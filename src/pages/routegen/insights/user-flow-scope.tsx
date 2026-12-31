@@ -44,6 +44,7 @@ export const UserFlowScopeControls = ({
           eventsLoaded={eventsLoaded}
           schemaError={schemaError}
           getEventColor={eventName => getSeriesColor(eventName).dot}
+          offersUnseen
         />
         {scope.kind
           ? scope.filters.map((filter, index) => (

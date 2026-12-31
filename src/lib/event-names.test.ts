@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { asName, closestName, isAlike, isUnseen, nameRefusal } from './event-names'
+import { asName, eventsAlike, isUnseen, nameRefusal } from './event-names'
 
 const names = (...list: string[]) => list.map(name => create(EventNameMetaSchema, { name, count: 5n }))
 const LETTERS = "An event's name can have the letters A to Z, digits, _ . and -"
@@ -42,6 +42,8 @@ describe('a name the server refuses', () => {
 })
 
 describe('two names alike', () => {
+  const isAlike = (a: string, b: string) => eventsAlike(a, names(b)).length > 0
+
   it.each([
     ['product_veiwed', 'product_viewed'],
     ['product_viewd', 'product_viewed'],
@@ -78,18 +80,27 @@ describe('two names alike', () => {
   })
 })
 
-describe('the name somebody may have meant', () => {
-  it('is the closest that comes in', () => {
-    const events = names('purchase', 'product_views', 'product_viewed')
-    expect(closestName('product_veiwed', events)).toBe('product_viewed')
+describe('the events that somebody may have meant', () => {
+  const meant = (kind: string, ...list: string[]) => eventsAlike(kind, names(...list)).map(({ name }) => name)
+
+  it('are the closest first', () => {
+    expect(meant('product_viewd', 'purchase', 'product_views', 'product_viewed')).toEqual([
+      'product_views',
+      'product_viewed',
+    ])
+    expect(meant('product_veiwed', 'product_view', 'product-viewed', 'product_viewed')).toEqual([
+      'product-viewed',
+      'product_viewed',
+    ])
+    expect(meant('viewed_product', 'product_viewer', 'product_viewed')).toEqual(['product_viewed'])
   })
 
-  it('is the busiest of two that are as close', () => {
-    expect(closestName('checkout_step', names('checkout_steps', 'checkout_stepp'))).toBe('checkout_steps')
+  it('are the busiest first of those that are as close', () => {
+    expect(meant('checkout_step', 'checkout_stepp', 'checkout_steps')).toEqual(['checkout_stepp', 'checkout_steps'])
   })
 
-  it('is none where nothing is like it', () => {
-    expect(closestName('loyalty_card_opened', names('purchase', 'product_viewed'))).toBeUndefined()
+  it('are none where nothing is like it', () => {
+    expect(meant('loyalty_card_opened', 'purchase', 'product_viewed')).toEqual([])
   })
 })
 

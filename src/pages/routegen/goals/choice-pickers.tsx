@@ -161,9 +161,12 @@ const EventPicker = ({
         events={events ?? []}
         eventsLoaded={events !== undefined}
         schemaError={schemaError}
+        offersUnseen
       />
     )
   }
+
+  // An idea compares people who were here already, so it offers no event that hasn't come in.
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

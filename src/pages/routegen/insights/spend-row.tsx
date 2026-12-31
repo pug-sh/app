@@ -33,6 +33,7 @@ export const SpendRow = ({
     anyEvent={options.spend.filters.length > 0}
     withProfile={false}
     getEventColor={getEventColor}
+    offersUnseen
     renderExtra={(spend, rowSchema, rowSchemaError) => (
       <>
         <RowAggregationPropertyPicker

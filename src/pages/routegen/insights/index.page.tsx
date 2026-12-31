@@ -1147,6 +1147,7 @@ const Insights = () => {
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
+                offersUnseen
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
                 capReason={eventCapReason(askedType)}

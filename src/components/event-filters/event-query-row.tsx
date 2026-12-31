@@ -40,6 +40,7 @@ export const EventQueryRow = memo(
     dates,
     renderExtra,
     getEventColor,
+    offersUnseen,
   }: {
     filtersAtom: PrimitiveAtom<EventFilterEntry[]>
     entry: EventFilterEntry
@@ -66,6 +67,7 @@ export const EventQueryRow = memo(
       schemaError: string | null,
     ) => ReactNode
     getEventColor?: (eventName: string) => string
+    offersUnseen?: boolean
   }) => {
     const setEntries = useSetAtom(filtersAtom)
     const {
@@ -150,6 +152,7 @@ export const EventQueryRow = memo(
             schemaError={resolvedSchemaError}
             color={color}
             getEventColor={getEventColor}
+            offersUnseen={offersUnseen}
           />
           {dates}
           {(entry.kind || anyEvent) && (

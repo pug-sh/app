@@ -110,6 +110,7 @@ export const InsightFields = ({
               onlyRow={insightType === InsightType.SESSION_STATS}
               seriesColors={eventRowColors(eventFilters.entries, sentRows, insightType)}
               getEventColor={getEventColor}
+              offersUnseen
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
               capReason={eventCapReason(insightType)}
