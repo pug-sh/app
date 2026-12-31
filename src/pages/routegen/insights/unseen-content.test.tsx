@@ -150,13 +150,13 @@ describe('a chart with nothing to draw', () => {
       },
     ],
   ])('names the event that has not come in: %s', (_, props) => {
-    const container = draw({ ...props, goesOn: true })
+    const container = draw({ ...props, movesOn: true })
     expect(container.textContent).toBe(`${NONE_YET}${FILLS}`)
     expect(screen.getByText('wishlist_added').getAttribute('translate')).toBe('no')
   })
 
   it('names all of them', () => {
-    expect(draw({ unseen: ['wishlist_added', 'gift_opened'], goesOn: true }).textContent).toBe(
+    expect(draw({ unseen: ['wishlist_added', 'gift_opened'], movesOn: true }).textContent).toBe(
       `No events yet for wishlist_added, gift_opened${FILLS}`,
     )
   })
@@ -167,7 +167,7 @@ describe('a chart with nothing to draw', () => {
 
   it('asks whether another event was meant, and puts it there where somebody can', () => {
     const onTakeAlike = vi.fn()
-    draw({ unseen: ['wishlist_add'], alike: 'wishlist_added', onTakeAlike, goesOn: true })
+    draw({ unseen: ['wishlist_add'], alike: 'wishlist_added', onTakeAlike, movesOn: true })
     expect(screen.getByText(sentence('Did you mean wishlist_added?'))).toBeTruthy()
     expect(screen.queryByText(FILLS)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'wishlist_added' }))
@@ -185,7 +185,7 @@ describe('a chart with nothing to draw', () => {
     ['a funnel', steps('purchase', 'wishlist_added', 0, 0)],
     ['a retention', cameBack('purchase', 'wishlist_added')],
   ])('keeps its usual words where the event is not what %s begins with', (_, props) => {
-    expect(draw({ ...props, goesOn: true }).textContent).toBe('No events recorded in this period')
+    expect(draw({ ...props, movesOn: true }).textContent).toBe('No events recorded in this period')
   })
 
   it.each<[string, Partial<Props>]>([
@@ -210,11 +210,16 @@ describe('a chart with something to draw beside it', () => {
     ['a retention', cameBack('purchase', 'wishlist_added', 9, 4)],
     ['a split retention', { ...cameBack('purchase', 'wishlist_added', 9, 4), breakdowns: ['$country'] }],
   ])('says so in a line below: %s', (_, props) => {
+    // Without a size, which happy-dom doesn't have, a funnel draws nothing.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+    const marksOf = (container: Element) => container.querySelectorAll('svg *, td').length
     for (const compact of [false, true]) {
-      const container = draw({ ...props, compact, goesOn: true })
-      expect(container.textContent?.endsWith(NONE_YET)).toBe(true)
-      expect(container.textContent).not.toContain(FILLS)
-      container.remove()
+      const alone = draw({ ...props, compact, unseen: [] })
+      const container = draw({ ...props, compact, movesOn: true })
+      expect(marksOf(alone)).toBeGreaterThan(0)
+      expect(marksOf(container)).toBe(marksOf(alone))
+      expect(container.textContent).toBe(`${alone.textContent}${NONE_YET}`)
     }
   })
 

@@ -202,7 +202,7 @@ export const InsightsContent = memo(function InsightsContent({
   unseen = EMPTY_ARRAY,
   alike,
   onTakeAlike,
-  goesOn = false,
+  movesOn = false,
   awaitingEvent = false,
   pending = false,
   stale = false,
@@ -328,8 +328,8 @@ export const InsightsContent = memo(function InsightsContent({
   // The event that somebody may have meant by such a one, and what puts it there instead.
   alike?: string
   onTakeAlike?: () => void
-  // Whether the answer's range goes on, so what comes in next is in it too.
-  goesOn?: boolean
+  // Whether its period moves on with the clock, as the last seven days do, so that what comes in next is in it too.
+  movesOn?: boolean
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
   // No answer for this chart yet, and "No data yet" would read as one.
@@ -496,7 +496,7 @@ export const InsightsContent = memo(function InsightsContent({
           <DidYouMean name={alike} onTake={onTakeAlike} />
         </p>
       )}
-      {!alike && goesOn && (
+      {!alike && movesOn && (
         <p className="text-center text-xs text-faint">
           <Trans>This chart fills by itself once they come in</Trans>
         </p>

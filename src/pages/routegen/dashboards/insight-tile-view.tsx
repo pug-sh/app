@@ -83,7 +83,7 @@ export const InsightTileView = ({
   emptyQualifier,
   unseen,
   alike,
-  goesOn,
+  movesOn,
   spendHas,
   readOnly,
   timeZone: timeZoneProp,
@@ -133,7 +133,7 @@ export const InsightTileView = ({
   // As InsightsContent has them.
   unseen?: readonly string[]
   alike?: string
-  goesOn?: boolean
+  movesOn?: boolean
   spendHas?: readonly string[]
   // Whether nobody can change the chart from here, as on a public page.
   readOnly?: boolean
@@ -393,7 +393,7 @@ export const InsightTileView = ({
         emptyQualifier={emptyQualifier}
         unseen={unseen}
         alike={alike}
-        goesOn={goesOn}
+        movesOn={movesOn}
         spendHas={spendHas}
         readOnly={readOnly}
         awaitingEvent={specHasNoSubject(spec)}

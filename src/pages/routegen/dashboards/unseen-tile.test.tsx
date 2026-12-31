@@ -128,6 +128,7 @@ const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && duratio
 const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).timeRange!.to!)
 
 const NONE_YET = sentence('No wishlist_added events yet')
+const FILLS = 'This chart fills by itself once they come in'
 const NOTHING = 'No events recorded in this period'
 const inBerlin = createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')
 
@@ -189,7 +190,13 @@ describe("a board's tile", () => {
   it('names the event that has not come in', async () => {
     await board()
     expect(screen.getByText(NONE_YET)).toBeTruthy()
-    expect(screen.getByText('This chart fills by itself once they come in')).toBeTruthy()
+    expect(screen.getByText(FILLS)).toBeTruthy()
+  })
+
+  it('promises nothing for dates that stay where they are', async () => {
+    await board({ globalTimeRange: { from: at('00:00:00'), to: at('12:00:00') } })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.queryByText(FILLS)).toBeNull()
   })
 
   it('never asks for the names while its answers have something of every event', async () => {

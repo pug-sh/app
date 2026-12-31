@@ -445,7 +445,7 @@ export const DashboardInsightContent = ({
           emptyQualifier={emptyQualifier}
           unseen={unseen}
           alike={alike}
-          goesOn={data?.goesOn}
+          movesOn={data?.goesOn && !!data.picked?.label}
           spendHas={spendHas}
         />
       </PartLinksProvider>

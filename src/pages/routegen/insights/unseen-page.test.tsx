@@ -110,6 +110,7 @@ afterEach(() => {
 
 describe('a chart of an event that has not come in', () => {
   const NONE_YET = sentence('No wishlist_added events yet')
+  const FILLS = 'This chart fills by itself once they come in'
 
   it('is picked by its name, and draws itself once the event is in', async () => {
     await open('')
@@ -119,7 +120,7 @@ describe('a chart of an event that has not come in', () => {
     await pass()
     expect(screen.getByText('none yet')).toBeTruthy()
     expect(screen.getByText(NONE_YET)).toBeTruthy()
-    expect(screen.getByText('This chart fills by itself once they come in')).toBeTruthy()
+    expect(screen.getByText(FILLS)).toBeTruthy()
 
     const questions = query.mock.calls.length
     await pass(120)
@@ -150,6 +151,13 @@ describe('a chart of an event that has not come in', () => {
     await act(async () => land())
     expect(total()).toBe('3')
     expect(screen.queryByText('none yet')).toBeNull()
+  })
+
+  // A link's dates stay as they are, and what comes in after them isn't in the chart.
+  it('makes no promise for the dates of a link', async () => {
+    await open(search(about('wishlist_added')))
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.queryByText(FILLS)).toBeNull()
   })
 
   it('asks for nothing in a tab that nobody looks at', async () => {

@@ -1366,7 +1366,7 @@ const Insights = () => {
                 unseen={unseen}
                 alike={alike}
                 onTakeAlike={alike ? takeAlike : undefined}
-                goesOn={queried?.goesOn}
+                movesOn={queried?.goesOn && !!timeRange?.label}
                 valueFormat={sessionFormat(resultSpec)}
                 spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
