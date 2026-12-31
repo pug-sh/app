@@ -10,6 +10,7 @@ import {
   type HowOftenResult,
   type InsightQuerySpec,
   type NestedTotal,
+  type NewAndLostResult,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
@@ -39,6 +40,7 @@ import {
   FunnelTimingChart,
   HowOftenChart,
   LineChart,
+  NewAndLostChart,
   PieChart,
   RetentionCohort,
   RetentionSplits,
@@ -56,10 +58,12 @@ import { retentionBuckets } from './charts/retention-buckets'
 import type { EndCaption } from './charts/still-counting'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
+import { isChosen } from './event-rows'
 import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { barsOf, hasPeople } from './new-and-lost'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import type { Counted } from './still-counting'
@@ -146,6 +150,8 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow,
   isHowOften = false,
   howOften,
+  isNewAndLost = false,
+  newAndLost,
   isWeekdayHour = false,
   weekdayHour,
   hasIncompleteNumericAggregation,
@@ -228,6 +234,8 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow: boolean
   isHowOften?: boolean
   howOften?: HowOftenResult
+  isNewAndLost?: boolean
+  newAndLost?: NewAndLostResult
   isWeekdayHour?: boolean
   weekdayHour?: WeekdayHourResult
   hasIncompleteNumericAggregation: boolean
@@ -311,7 +319,7 @@ export const InsightsContent = memo(function InsightsContent({
   band?: ChartBand
   // True while a band is drawn. As with the caption, its identity has to be stable and silence means none.
   onBandDrawn?: (drawn: boolean) => void
-  // Which of the last buckets weren't over yet. Only the two line-shaped views show it.
+  // Which of the last buckets weren't over yet. Only the two line-shaped views and new and lost show it.
   counted?: Counted
   // Hands up what to say of them, where the chart has no room for it. As with the caption, its identity has to be
   // stable, and silence means nothing to say.
@@ -831,6 +839,22 @@ export const InsightsContent = memo(function InsightsContent({
     return <HowOftenChart result={howOften} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }
 
+  const renderNewAndLost = () => {
+    if (!newAndLost || !resultSpec) return renderLoadingEmptyState()
+    if (!hasPeople(barsOf(newAndLost))) return renderNoEvents()
+    const event = resultSpec.events[0]?.event
+    return (
+      <NewAndLostChart
+        result={newAndLost}
+        name={event?.kind ?? ''}
+        ofAnyEvent={!isChosen(event)}
+        timeZone={timeZone}
+        countedAt={counted?.at}
+        compact={compact}
+      />
+    )
+  }
+
   const renderWeekdayHour = () => {
     if (!weekdayHour || !resultSpec) return renderLoadingEmptyState()
     const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
@@ -894,6 +918,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
   if (isHowOften) return renderHowOften()
+  if (isNewAndLost) return renderNewAndLost()
   if (isWeekdayHour) return renderWeekdayHour()
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)

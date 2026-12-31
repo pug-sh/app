@@ -34,6 +34,7 @@ import {
   drawnViewMode,
   howOftenTileViewModes,
   mapTileViewModes,
+  newAndLostTileViewModes,
   resolveDashboardLegendPosition,
   specForView,
   userFlowTileViewModes,
@@ -76,6 +77,7 @@ const tileViews = (spec: InsightQuerySpec | undefined): { label: string; value: 
   if (spec?.insightType === InsightType.USER_FLOW) return [...userFlowTileViewModes()]
   if (spec?.insightType === InsightType.MAP) return [...mapTileViewModes()]
   if (spec?.insightType === InsightType.HOW_OFTEN) return [...howOftenTileViewModes()]
+  if (spec?.insightType === InsightType.NEW_AND_LOST) return [...newAndLostTileViewModes()]
   // The server has no hours of a week for sessions.
   return [...dashboardTileViewModes(), ...(spec?.session ? [] : [weekdayHourTileViewMode()])]
 }

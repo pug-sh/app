@@ -11,6 +11,7 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
@@ -21,6 +22,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
 import { COUNTRIES } from '@/test/nested-answers'
+import { WEEKS } from '@/test/new-and-lost-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -30,7 +32,7 @@ import {
   ROLLING_DAYS,
 } from '@/test/retention-answers'
 import { byTry } from '@/test/tries'
-import { howOftenCsv, nestedTotalsCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
+import { howOftenCsv, nestedTotalsCsv, newAndLostCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { type NestedPart, nestedParts } from './nested-totals'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
@@ -310,6 +312,17 @@ it.each([
   })
   const [heads] = (await weekdayHourCsv(create(WeekdayHourResultSchema), spec).text()).split('\r\n')
   expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
+})
+
+it('exports who was new, came back, stayed and was lost, and leaves out who a running week will lose', async () => {
+  const lines = (await newAndLostCsv(create(NewAndLostResultSchema, WEEKS), 'UTC').text()).trimEnd().split('\r\n')
+  expect(lines).toEqual([
+    '\uFEFFWeek,New,Back after a break,Stayed,Lost',
+    '2026-11-29,330,55,930,310',
+    '2026-12-06,440,60,1000,315',
+    '2026-12-13,500,60,1200,300',
+    '2026-12-20,270,35,815,',
+  ])
 })
 
 // Every number is there once, so a pivot table adds up to the whole.
