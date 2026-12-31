@@ -62,6 +62,13 @@ export const growthText = (growth: number, granularity: Granularity) => {
   return granularity === Granularity.MONTH ? t`${change} a month` : t`${change} a week`
 }
 
+/** What a figure says of its trend line: how fast it goes, or that there is no telling. */
+export const growthFigure = (trend: Trend | undefined, granularity: Granularity) => {
+  if (trend && !trend.clear) return { value: t`no clear trend` }
+  if (trend?.growth === undefined) return undefined
+  return { label: t`trend`, value: growthText(trend.growth, granularity) }
+}
+
 // Only the two ends of a chart can be cut short.
 export const wholeBuckets = (
   points: readonly ChartPoint[],
@@ -129,7 +136,28 @@ const fitLine = (places: readonly number[], values: readonly number[], season: n
   return { at: (place: number) => height + slope * (place - middle), clear: !byChance && !byStep }
 }
 
-// The gaps of `points` are NaN.
+/**
+ * Where the values of whole buckets in a row go, NaN for one without. It takes `least` of them, and those `season` apart
+ * are alike, as days a week apart. What the line grows by is per season.
+ */
+export const trendThrough = (
+  buckets: readonly { date: Date; value: number }[],
+  least: number,
+  season: number,
+): Trend | undefined => {
+  const places = [...buckets.keys()].filter(i => !Number.isNaN(buckets[i].value))
+  if (places.length < least) return undefined
+  const { at, clear } = fitLine(
+    places,
+    places.map(i => buckets[i].value),
+    season,
+  )
+  const [first, last] = [places[0], places[places.length - 1]]
+  const [start, end] = [at(first), at(last)]
+  const growth = start > 0 && end > 0 ? (end / start) ** (season / (last - first)) - 1 : undefined
+  return { from: buckets[first].date, to: buckets[last].date, start, end, clear, growth }
+}
+
 export const seriesTrends = (
   points: readonly ChartPoint[],
   granularity: Granularity,
@@ -139,17 +167,11 @@ export const seriesTrends = (
   const whole = wholeBuckets(points, granularity, timeZone, range)
   const least = LEAST[asDrawn(granularity)] ?? Number.POSITIVE_INFINITY
   const season = asDrawn(granularity) === Granularity.DAY ? 7 : 1
-  return (points[0]?.values ?? []).map((_, si) => {
-    const places = [...whole.keys()].filter(i => !Number.isNaN(whole[i].values[si]))
-    if (places.length < least) return undefined
-    const { at, clear } = fitLine(
-      places,
-      places.map(i => whole[i].values[si]),
+  return (points[0]?.values ?? []).map((_, si) =>
+    trendThrough(
+      whole.map(({ date, values }) => ({ date, value: values[si] })),
+      least,
       season,
-    )
-    const [first, last] = [places[0], places[places.length - 1]]
-    const [start, end] = [at(first), at(last)]
-    const growth = start > 0 && end > 0 ? (end / start) ** (season / (last - first)) - 1 : undefined
-    return { from: whole[first].date, to: whole[last].date, start, end, clear, growth }
-  })
+    ),
+  )
 }

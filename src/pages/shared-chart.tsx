@@ -79,7 +79,7 @@ export const SharedChart = ({
         allowUnset
         unsetLabel={t`Default range`}
       />
-      {spec && HAS_BARS.includes(spec.insightType) && (
+      {spec && (HAS_BARS.includes(spec.insightType) || spec.includePoints) && (
         <OptionChip
           label={t`granularity`}
           icon={Clock}

@@ -46,14 +46,13 @@ export const usePriorPeriod = (
     if (!request || !compareWindow) return {}
     const label = formatComparePeriodLabel(compareWindow)
     if (error) return { label, failed: { label, retry } }
-    if (dataKey !== key || data?.result.case !== 'trends') return { label, loading }
-    const { series } = data.result.value
-    if (series.every(entry => entry.points.length === 0)) return { label, empty: true }
+    if (dataKey !== key || !data) return { label, loading }
     const { spec, result, granularity, fillRange, coveredRange } = data
-    return {
-      label,
-      trends: { series, label, granularity, fillRange, coveredRange },
-      drawn: drawnEvents(spec, result),
-    }
+    const drawn = drawnEvents(spec, result)
+    if (result.case === 'funnel') return { label, funnel: data, drawn }
+    if (result.case !== 'trends') return { label, loading }
+    const { series } = result.value
+    if (series.every(entry => entry.points.length === 0)) return { label, empty: true }
+    return { label, trends: { series, label, granularity, fillRange, coveredRange }, drawn }
   }, [request, compareWindow, error, data, dataKey, key, loading, retry])
 }

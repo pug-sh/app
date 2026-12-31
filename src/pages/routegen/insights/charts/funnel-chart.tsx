@@ -44,8 +44,8 @@ export interface FunnelSeriesData {
 // ── Single funnel ───────────────────────────────────────────────────────────
 
 // Step names repeat whenever a funnel revisits an event, as in page_view, signup and page_view again. The vendored
-// chart keys its segments by label, so make them unique.
-const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
+// charts key what they draw by label, so make them unique.
+export const uniqueStepLabels = (steps: readonly { readonly name: string; readonly label?: string }[]) => {
   const seen = new Map<string, number>()
   return steps.map(({ name, label = name }) => {
     const count = seen.get(label) ?? 0

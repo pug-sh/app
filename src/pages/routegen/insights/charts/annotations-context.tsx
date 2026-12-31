@@ -72,6 +72,8 @@ export interface ChartAnnotations {
   canWrite: boolean
   // Narrows the page to a part of it, on a page that has a range to change.
   zoom?(range: { from: Date; to: Date }): void
+  // Shows the funnel of one bucket, on a page that draws a funnel over time.
+  showFunnel?(range: { from: Date; to: Date }): void
   // Open the drawer on notes, by id, or to write one, on this chart unless the draft names another. from is what was
   // pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
@@ -208,6 +210,7 @@ export function AnnotationsProvider({
   figure,
   all = false,
   onZoom,
+  onShowFunnel,
   children,
 }: {
   range: { from: Date; to: Date } | undefined
@@ -225,6 +228,8 @@ export function AnnotationsProvider({
   all?: boolean
   // Sets the page's range, to one dragged across a chart.
   onZoom?: (range: { from: Date; to: Date }) => void
+  // Turns a funnel over time into the funnel of one of its buckets.
+  onShowFunnel?: (range: { from: Date; to: Date }) => void
   children: ReactNode
 }) {
   const projectId = useAtomValue(activeProjectAtom)?.id
@@ -308,6 +313,7 @@ export function AnnotationsProvider({
             timeZone,
             canWrite,
             zoom: onZoom,
+            showFunnel: onShowFunnel,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
             compose: (draft, from) =>
               setOpenNotes({ owner, ids: [], ...formOf('compose', { chartQuery, ...draft }), from }),
@@ -363,6 +369,7 @@ export function AnnotationsProvider({
       timeZone,
       canWrite,
       onZoom,
+      onShowFunnel,
       setOpenNotes,
       createNote,
       updateNote,

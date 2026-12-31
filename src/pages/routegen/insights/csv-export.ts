@@ -26,6 +26,7 @@ import { cohortShares, countColumns, retentionBuckets } from './charts/retention
 import type { ChartPoint } from './charts/types'
 import { aggregations } from './constants'
 import { durationSeconds } from './funnel-options'
+import type { OverTime } from './funnel-points'
 import { othersLabel, stepRates } from './helpers'
 import { howOften } from './how-often'
 import type { NestedPart } from './nested-totals'
@@ -139,6 +140,39 @@ export const retentionCsv = (
     })(),
   )
 }
+
+/** A row for each part and bucket. Those that aren't final can still get more people through the funnel. */
+export const overTimeCsv = (
+  { dates, final, from, lines }: Pick<OverTime, 'dates' | 'final' | 'from' | 'lines'>,
+  breakdowns: readonly string[],
+  granularity: Granularity,
+  timeZone: string,
+) =>
+  csv(
+    (function* () {
+      yield [
+        t`Date`,
+        ...breakdowns,
+        from ? t`Got to ${from}` : t({ context: 'how many began a funnel', message: 'Started' }),
+        t({ context: 'how many got through a funnel', message: 'Completed' }),
+        t`Conversion (%)`,
+        t`Final`,
+      ]
+      for (const { breakdown, started, converted } of lines) {
+        const split = breakdowns.map(property => breakdown[property])
+        for (const [i, date] of dates.entries()) {
+          yield [
+            bucketDate(date, granularity, timeZone),
+            ...split,
+            started[i],
+            converted[i],
+            (converted[i] / started[i]) * 100,
+            i < final ? t`Yes` : t`No`,
+          ]
+        }
+      }
+    })(),
+  )
 
 export const funnelCsv = (
   series: readonly Omit<FunnelSeriesData, 'color'>[],

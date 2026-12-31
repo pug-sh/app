@@ -52,6 +52,7 @@ export type InsightEditorState = {
   conversionWindow: Duration | undefined
   includeStepTiming: boolean
   sameProperties: string[]
+  includePoints: boolean
   breakdownStep: number | undefined
   savedGroups: FilterGroups | undefined
 }
@@ -147,6 +148,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     conversionWindow: spec?.conversionWindow,
     includeStepTiming: spec?.includeStepTiming ?? false,
     sameProperties: spec?.sameProperties ?? [],
+    includePoints: spec?.includePoints ?? false,
     breakdownStep: spec?.breakdownStep || undefined,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
@@ -188,8 +190,9 @@ type InsightSpecInput = {
   includeBots: boolean
   // Kept only while the chart can have one.
   includeUsualRange: boolean
-  // Required, or a saved funnel that counts each try would count people.
+  // Both required, or a saved funnel that counts each try would count people, and one over time would lose its line.
   sameProperties: string[]
+  includePoints: boolean
   // Required too, or a saved split by a later step would go by the first. None for step 1.
   breakdownStep: number | undefined
   // The editor has no control for this, so a saved tile's own limit rides through an edit.
@@ -250,6 +253,7 @@ const buildSpecBody = ({
   conversionWindow,
   includeStepTiming,
   sameProperties,
+  includePoints,
   breakdownStep,
   savedGroups,
 }: InsightSpecInput) => {
@@ -301,6 +305,8 @@ const buildSpecBody = ({
   }
 
   const written = askedFormulas(insightType, entries, formulas)
+  // One step converts nobody, so there is no rate to draw.
+  const overTime = insightType === InsightType.FUNNEL && includePoints && rows.length > 1
   return create(InsightQuerySpecSchema, {
     insightType,
     formulas: written,
@@ -318,8 +324,10 @@ const buildSpecBody = ({
     ...filters,
     // Kept in the same way: the server refuses them here.
     includeCookieless: includeCookieless && !isNewAndLost,
-    includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true,
+    // The line shows no times between the steps, and they cost a query of their own.
+    includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true && !overTime,
     sameProperties: insightType === InsightType.FUNNEL ? sameProperties : [],
+    includePoints: overTime,
     breakdownStep: insightType === InsightType.FUNNEL && breakdowns.length > 0 ? breakdownStep : undefined,
   })
 }

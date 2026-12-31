@@ -535,4 +535,18 @@ describe('compareBlockedReason', () => {
     })
     expect(compareBlockedReason(DashboardTileViewMode.KPI, funnel)).toBe('Needs a line or area chart')
   })
+
+  it('compares the one line of a funnel over time, whatever view its tile has', () => {
+    const overTime = (breakdowns: { property: string }[] = []) =>
+      create(InsightQuerySpecSchema, {
+        insightType: InsightType.FUNNEL,
+        includePoints: true,
+        events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+        breakdowns,
+      })
+    for (const viewMode of [DashboardTileViewMode.BAR_GROUPED, DashboardTileViewMode.KPI]) {
+      expect(compareBlockedReason(viewMode, overTime())).toBeNull()
+      expect(compareBlockedReason(viewMode, overTime([{ property: '$os' }]))).toBe('Needs no breakdown')
+    }
+  })
 })

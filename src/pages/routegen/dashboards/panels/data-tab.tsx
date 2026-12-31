@@ -112,6 +112,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     conversionWindow: defaults.conversionWindow,
     includeStepTiming: defaults.includeStepTiming,
     sameProperties: defaults.sameProperties,
+    includePoints: defaults.includePoints,
   })
   const [kept] = useState({
     breakdownLimit: defaults.breakdownLimit,
@@ -121,6 +122,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const isFunnel = insightType === InsightType.FUNNEL
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
+  const hasFunnelViews = isFunnel && eventFilters.validEntries.length > 1
   const isHowOften = insightType === InsightType.HOW_OFTEN
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
@@ -337,6 +339,17 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       <Section label={t`Insight type`}>
         <div className="flex flex-wrap items-center gap-2">
           <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
+          {hasFunnelViews ? (
+            <OptionChip
+              label={t`view`}
+              options={[
+                { label: t`Conversion`, value: 'conversion' },
+                { label: t`Over time`, value: 'over-time' },
+              ]}
+              value={funnelOptions.includePoints ? 'over-time' : 'conversion'}
+              onChange={view => setFunnelOptions(last => ({ ...last, includePoints: view === 'over-time' }))}
+            />
+          ) : null}
           {isRetention ? (
             <ColumnsMenu
               value={formDays(eventFilters.entries, retention.options)}
@@ -398,6 +411,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           <FunnelControls
             options={funnelOptions}
             onChange={setFunnelOptions}
+            overTime={hasFunnelViews && funnelOptions.includePoints ? { granularity } : undefined}
             kindSchemas={kindSchemas}
             kindError={kindError}
           />

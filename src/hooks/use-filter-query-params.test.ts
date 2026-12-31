@@ -374,6 +374,26 @@ describe('the property that a funnel counts once per', () => {
   })
 })
 
+describe('a funnel over time', () => {
+  const { FUNNEL, TRENDS } = InsightType
+  const read = (search: string) => readFilterQueryParams(search).includePoints
+  const written = (insightType: InsightType, includePoints: boolean, before = '') => {
+    const url = new URL(`/insights?${before}`, window.location.origin)
+    return filterQuerySearch(url, { eventFilters: [], propFilters: [], insightType, includePoints })
+  }
+
+  it('comes back from its address', () => {
+    expect(read(written(FUNNEL, true))).toBe(true)
+    expect(read(written(FUNNEL, false))).toBe(false)
+  })
+
+  it('leaves the address with its view, and is in none of another chart', () => {
+    expect(new URLSearchParams(written(FUNNEL, false, 'fo=1')).has('fo')).toBe(false)
+    expect(new URLSearchParams(written(TRENDS, true, 'fo=1')).has('fo')).toBe(false)
+    expect(read(`?it=${TRENDS}&fo=1`)).toBe(false)
+  })
+})
+
 describe('the step that a funnel is split by', () => {
   const { FUNNEL, TRENDS } = InsightType
   const kinds = ['visit', 'cart', 'payment', 'order']

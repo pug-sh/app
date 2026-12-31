@@ -229,6 +229,46 @@ msgstr "{0, plural, other {已启用#项}}"
 msgid "{0, plural, other {Back to # notes}}"
 msgstr "{0, plural, other {返回#条备注}}"
 
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final days}}"
+msgstr "{0, plural, other {需要#天的最终数据}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final months}}"
+msgstr "{0, plural, other {需要#个月的最终数据}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final weeks}}"
+msgstr "{0, plural, other {需要#周的最终数据}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Each hour counts by itself, and everyone gets {limit} to convert.} week {Each week counts by itself, and everyone gets {limit} to convert.} month {Each month counts by itself, and everyone gets {limit} to convert.} other {Each day counts by itself, and everyone gets {limit} to convert.}}"
+msgstr "{0, select, hour {每小时单独统计，每人都有{limit}的时间完成转化。} week {每周单独统计，每人都有{limit}的时间完成转化。} month {每月单独统计，每人都有{limit}的时间完成转化。} other {每天单独统计，每人都有{limit}的时间完成转化。}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Every hour needs the same time to convert} week {Every week needs the same time to convert} month {Every month needs the same time to convert} other {Every day needs the same time to convert}}"
+msgstr "{0, select, hour {每小时的转化窗口必须相同} week {每周的转化窗口必须相同} month {每月的转化窗口必须相同} other {每天的转化窗口必须相同}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {in an average hour} week {in an average week} month {in an average month} other {on an average day}}"
+msgstr "{0, select, hour {每小时平均值} week {每周平均值} month {每月平均值} other {每天平均值}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {No hour has had its {limit} yet} week {No week has had its {limit} yet} month {No month has had its {limit} yet} other {No day has had its {limit} yet}}"
+msgstr "{0, select, hour {还没有任何一小时走完{limit}的转化窗口} week {还没有任何一周走完{limit}的转化窗口} month {还没有任何一个月走完{limit}的转化窗口} other {还没有任何一天走完{limit}的转化窗口}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {This hour's funnel} week {This week's funnel} month {This month's funnel} other {This day's funnel}}"
+msgstr "{0, select, hour {该小时的漏斗} week {该周的漏斗} month {该月的漏斗} other {该日的漏斗}}"
+
 #: src/theme/validate.ts
 msgid "{a} must sit at or below {b}"
 msgstr "{a} 的亮度不能高于 {b}"
@@ -512,6 +552,11 @@ msgstr "{crawlers, plural, other {{total}人中有#个是 AI 爬虫，从不列�
 msgid "{dates} · Filtered"
 msgstr "{dates} · 已筛选"
 
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{dates}, {0, select, hour {{count, plural, one {the hour that is final} other {the hours that are final}}} week {{count, plural, one {the week that is final} other {the weeks that are final}}} month {{count, plural, one {the month that is final} other {the months that are final}}} other {{count, plural, one {the day that is final} other {the days that are final}}}}"
+msgstr "{dates}，{0, select, hour {{count, plural, other {数据已最终确定的小时}}} week {{count, plural, other {数据已最终确定的周}}} month {{count, plural, other {数据已最终确定的月份}}} other {{count, plural, other {数据已最终确定的日期}}}}"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day} to {endDay}"
 msgstr "{day} – {endDay}"
@@ -722,6 +767,10 @@ msgstr "最初24小时{first, plural, =0 {没有访客} other {有#位访客}}�
 #: src/pages/routegen/insights/charts/helpers.ts
 msgid "{first} - {last}"
 msgstr "{first} – {last}"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{first} → {last} within {within}"
+msgstr "{first} → {last}（{within}内）"
 
 #: src/pages/routegen/insights/charts/note-text.ts
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
@@ -1329,6 +1378,10 @@ msgstr "{sender} 邀请了你。"
 msgid "{sentence}. Kept the first {kept}."
 msgstr "{sentence}。已保留前{kept}个。"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{share} of {people}"
+msgstr "{share}（共{people}）"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{share} of {total} so far"
 msgstr "目前{total}位中的{share}"
@@ -1537,6 +1590,22 @@ msgstr "{type}（通过 {method}）"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{uniqueKinds, plural, one {# event type} other {# event types}}"
 msgstr "{uniqueKinds, plural, other {#种事件}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, one {about # person an hour, so its line jumps} other {about # people an hour, so its line jumps}}} week {{count, plural, one {about # person a week, so its line jumps} other {about # people a week, so its line jumps}}} month {{count, plural, one {about # person a month, so its line jumps} other {about # people a month, so its line jumps}}} other {{count, plural, one {about # person a day, so its line jumps} other {about # people a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, other {每小时约#人，因此折线波动较大}}} week {{count, plural, other {每周约#人，因此折线波动较大}}} month {{count, plural, other {每月约#人，因此折线波动较大}}} other {{count, plural, other {每天约#人，因此折线波动较大}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, other {about # an hour, so its line jumps}}} week {{count, plural, other {about # a week, so its line jumps}}} month {{count, plural, other {about # a month, so its line jumps}}} other {{count, plural, other {about # a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, other {每小时约#次，因此折线波动较大}}} week {{count, plural, other {每周约#次，因此折线波动较大}}} month {{count, plural, other {每月约#次，因此折线波动较大}}} other {{count, plural, other {每天约#次，因此折线波动较大}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few an hour for a line: a point needs {fewest}} week {Too few a week for a line: a point needs {fewest}} month {Too few a month for a line: a point needs {fewest}} other {Too few a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {每小时次数太少，无法画出折线：每个点需要{fewest}次} week {每周次数太少，无法画出折线：每个点需要{fewest}次} month {每月次数太少，无法画出折线：每个点需要{fewest}次} other {每天次数太少，无法画出折线：每个点需要{fewest}次}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few people an hour for a line: a point needs {fewest}} week {Too few people a week for a line: a point needs {fewest}} month {Too few people a month for a line: a point needs {fewest}} other {Too few people a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {每小时人数太少，无法画出折线：每个点需要{fewest}人} week {每周人数太少，无法画出折线：每个点需要{fewest}人} month {每月人数太少，无法画出折线：每个点需要{fewest}人} other {每天人数太少，无法画出折线：每个点需要{fewest}人}}"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{unmeteredDays, plural, =1 {Today is unmetered, not zero.} other {The # days through today are unmetered, not zero.}}"
@@ -3301,9 +3370,14 @@ msgstr "身份验证器应用"
 
 #: src/pages/routegen/dashboards/[dashboardId]/controls-helpers.ts
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Auto"
 msgstr "自动"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Auto ({autoText})"
+msgstr "自动（{autoText}）"
 
 #: src/pages/routegen/overview/funnel-tile.tsx
 msgid "Auto funnel"
@@ -3468,6 +3542,10 @@ msgstr "分组柱状图"
 #: src/pages/routegen/insights/constants.ts
 msgid "Bar (stacked)"
 msgstr "堆叠柱状图"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "before"
+msgstr "之前"
 
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "before tax"
@@ -4143,6 +4221,8 @@ msgid "Completed"
 msgstr "已完成"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many got through a funnel"
 msgid "Completed"
 msgstr "完成"
@@ -4249,15 +4329,21 @@ msgstr "对比度"
 msgid "Control and direction-override characters were removed"
 msgstr "已移除控制字符和方向覆盖字符"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "转化"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgctxt "a funnel's rate"
 msgid "Conversion"
 msgstr "转化率"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Conversion (%)"
+msgstr "转化率（%）"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
@@ -5279,6 +5365,10 @@ msgstr "末端点线表示仍在统计"
 msgid "Dotted end is still counting"
 msgstr "末端点线表示仍在统计"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "down from"
+msgstr "低于此前的"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "滚动深度"
@@ -5351,6 +5441,10 @@ msgstr "时长"
 msgid "During:"
 msgstr "期间："
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each <0>{oncePer}</0> once"
+msgstr "每个 <0>{oncePer}</0> 计一次"
+
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."
 msgstr "每一列只统计自己区间内的数据。一天指每个人触发第一个事件后的24小时，最初的24小时是第0天。"
@@ -5367,6 +5461,10 @@ msgstr "每天"
 msgid "Each hour"
 msgstr "每小时"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Each line counts only those who got to <0>{from}</0>, by when they started."
+msgstr "每条线只统计到达了 <0>{from}</0> 的，按开始时间计算。"
+
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each month"
 msgstr "每月"
@@ -5378,6 +5476,10 @@ msgstr "每个人各自选择。"
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Each person counts once per <0>{property}</0>."
 msgstr "每人的每个 <0>{property}</0> 只计一次。"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each person once"
+msgstr "每人计一次"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -6175,6 +6277,10 @@ msgstr "按 {property} 筛选"
 msgid "Filters"
 msgstr "筛选条件"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Final"
+msgstr "已最终确定"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "正常"
@@ -6467,6 +6573,10 @@ msgstr "在账单门户中获取历史账单并更新银行卡。"
 msgid "Get this by email on Mondays"
 msgstr "每周一通过邮件接收"
 
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Give everyone {limit}"
+msgstr "给每人{limit}"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "起个名字"
@@ -6502,6 +6612,15 @@ msgstr "良好"
 #: src/lib/error-reasons.ts
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Google 无需添加连接。验证域名后，用户即可使用 Google 登录。"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how many got to the step that a funnel is split by"
+msgid "Got there"
+msgstr "到达"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Got to {from}"
+msgstr "到达 {from}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
@@ -6597,6 +6716,7 @@ msgstr "高"
 msgid "High contrast"
 msgstr "高对比度"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "highest"
 msgstr "最高"
@@ -7006,6 +7126,7 @@ msgstr "加入了工作区"
 msgid "Journey"
 msgstr "旅程"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "根据各周期内每周本来就有的波动判断"
@@ -7311,6 +7432,10 @@ msgstr "浅色"
 msgid "Light only"
 msgstr "仅浅色"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Likely"
+msgstr "可能范围"
+
 #: src/pages/routegen/insights/likely-range.ts
 msgid "likely {percentages}"
 msgstr "可能在{percentages}之间"
@@ -7522,6 +7647,7 @@ msgctxt "amount"
 msgid "Low"
 msgstr "低"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "lowest"
 msgstr "最低"
@@ -7909,7 +8035,9 @@ msgstr "仅适用于不超过6小时的时间范围"
 msgid "Needs more people"
 msgstr "人数不足"
 
+#: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Needs no breakdown"
 msgstr "仅适用于没有细分的图表"
 
@@ -8129,6 +8257,10 @@ msgstr "下一个回放"
 msgid "Next step"
 msgstr "下一步"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "No"
+msgstr "否"
+
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "No <0>{event}</0> event has <1>{property}</1> in this period"
 msgstr "此时间范围内没有带 <1>{property}</1> 的 <0>{event}</0> 事件"
@@ -8181,7 +8313,7 @@ msgstr "无类别"
 msgid "No changes"
 msgstr "没有修改"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "no clear trend"
 msgstr "无明显趋势"
 
@@ -9140,6 +9272,11 @@ msgstr "类似的人"
 #: src/pages/routegen/ideas/like-them.tsx
 msgid "Others like them came in the same month, on the same system and, on a website, from the same source."
 msgstr "类似的人在同一个月到来，使用相同的操作系统；如果是网站，来源也相同。"
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Over time"
+msgstr "随时间变化"
 
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Overlaps the dashboard filters"
@@ -11024,6 +11161,10 @@ msgstr "阴影带为平常范围，前14天除外"
 msgid "Shaded band is the usual range, after the first 6 weeks"
 msgstr "阴影带为平常范围，前6周除外"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Shaded band is where the rate likely is, with so few people"
+msgstr "阴影带为人数很少时转化率可能所在的范围"
+
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Shapes for larger groups are estimated from samples."
 msgstr "较大分组的形状根据样本估算。"
@@ -11212,6 +11353,14 @@ msgstr "显示浏览量"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "显示默认主题"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 3 months"
+msgstr "显示最近3个月"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 30 days"
+msgstr "显示最近30天"
 
 #: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "Show the parts of {name}"
@@ -11721,6 +11870,12 @@ msgstr "请以行或数字开头，而不是{first}。"
 msgid "Started"
 msgstr "已开始"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "how many began a funnel"
+msgid "Started"
+msgstr "开始"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
@@ -12222,6 +12377,22 @@ msgstr "下方的筛选条件和细分只针对第一个事件。要缩小第二
 #: src/lib/goal-link.ts
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "筛选条件过长。请减少值的数量，或改用更短的值。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final at {clock}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{clock}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day} at {clock}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{day} {clock}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{day}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The funnel counts a person once over all the dates."
+msgstr "漏斗在整个日期范围内每人只计一次。"
 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."
@@ -13125,6 +13296,7 @@ msgstr "显示或隐藏侧边栏"
 msgid "tone"
 msgstr "评价"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few"
 msgstr "太少"
@@ -13132,6 +13304,10 @@ msgstr "太少"
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few came back to say how many it takes."
 msgstr "回来的人太少，还无法判断需要多少人。"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few for a line"
+msgstr "次数太少，无法画出折线"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few got there to say how many it takes."
@@ -13141,6 +13317,14 @@ msgstr "达成的次数太少，还无法判断需要多少次。"
 msgid "Too few others are left to compare them with."
 msgstr "剩下的人太少，无法用来比较。"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people"
+msgstr "人数太少"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people for a line"
+msgstr "人数太少，无法画出折线"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few so far"
 msgstr "目前太少"
@@ -13148,6 +13332,10 @@ msgstr "目前太少"
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Too few: under 100 visitors, and under 10 who did it. The share could be chance."
 msgstr "太少：访客不到100位，且这样做的不到10位。占比可能只是偶然。"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Too little data in the previous period for a line"
+msgstr "上一周期数据太少，无法画出折线"
 
 #: src/pages/routegen/insights/explain/use-explain.ts
 msgid "Too many events to compare here."
@@ -13333,7 +13521,7 @@ msgstr "矩形树图"
 msgid "Treemaps require non-negative values"
 msgstr "矩形树图要求值为非负数"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "trend"
 msgstr "趋势"
 
@@ -13615,6 +13803,10 @@ msgstr "未命名看板"
 #: src/pages/routegen/dashboards/constants.ts
 msgid "Untitled tile"
 msgstr "未命名卡片"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "up from"
+msgstr "高于此前的"
 
 #: src/lib/query-limits.ts
 msgid "Up to {most} events"
@@ -13968,6 +14160,7 @@ msgstr "视频"
 msgid "Video call"
 msgstr "视频通话"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -14392,6 +14585,11 @@ msgstr "含他们"
 msgid "within {limit}"
 msgstr "{limit}内"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how long people had to get through a funnel"
+msgid "within {within}"
+msgstr "{within}内"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"
 msgstr "缺少 <0>{property}</0>"
@@ -14450,6 +14648,10 @@ msgstr "账号不对？"
 #: src/pages/shared-password.tsx
 msgid "Wrong password. Try again."
 msgstr "密码错误。请重试。"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Yes"
+msgstr "是"
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts

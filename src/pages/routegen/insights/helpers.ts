@@ -468,8 +468,28 @@ export const fillBucketGrid = (instants: number[], granularity: Granularity, tim
   return grid
 }
 
-// Trends drop empty buckets, and the vendored chart sizes bars by row count but places them by time, so a gapped
-// axis overlaps them: rebuild a continuous grid, out to the queried range (up to now) when given one.
+// Answers leave out empty buckets, and the vendored chart sizes bars by row count but places them by time, so a gapped
+// axis overlaps them: rebuild a continuous grid from the starts of those that have a point, out to the queried range
+// (up to now) when given one.
+export const bucketStarts = (
+  points: Iterable<number>,
+  granularity: Granularity,
+  timeZone: string,
+  range?: TimeRange,
+) => {
+  const instants = [...new Set(points)].sort((a, b) => a - b)
+  if (instants.length === 0) return []
+
+  let end = Number.NEGATIVE_INFINITY
+  if (range && nextZoneBucket(range.from, granularity, timeZone)) {
+    const first = bucketStart(range.from.getTime(), granularity, timeZone)
+    if (first < bucketStart(instants[0], granularity, timeZone) - BUCKET_REACHED_MS) instants.unshift(first)
+    // A custom range runs to the end of its last day, which may not have happened yet.
+    end = Math.min(range.to.getTime(), Date.now())
+  }
+  return fillBucketGrid(instants, granularity, timeZone, end)
+}
+
 // `empty` is what a series reads in a bucket it has no point for.
 export const buildChartData = (
   trendSeries: readonly TrendSeries[],
@@ -489,18 +509,8 @@ export const buildChartData = (
     return byInstant
   })
 
-  const instants = [...new Set(valuesByInstant.flatMap(byInstant => [...byInstant.keys()]))].sort((a, b) => a - b)
-  if (instants.length === 0) return []
-
-  let end = Number.NEGATIVE_INFINITY
-  if (range && nextZoneBucket(range.from, granularity, timeZone)) {
-    const first = bucketStart(range.from.getTime(), granularity, timeZone)
-    if (first < bucketStart(instants[0], granularity, timeZone) - BUCKET_REACHED_MS) instants.unshift(first)
-    // A custom range runs to the end of its last day, which may not have happened yet.
-    end = Math.min(range.to.getTime(), Date.now())
-  }
-
-  return fillBucketGrid(instants, granularity, timeZone, end).map(ms => ({
+  const instants = valuesByInstant.flatMap(byInstant => [...byInstant.keys()])
+  return bucketStarts(instants, granularity, timeZone, range).map(ms => ({
     date: new Date(ms),
     values: valuesByInstant.map((byInstant, index) => byInstant.get(ms) ?? empty(index)),
   }))

@@ -38,6 +38,7 @@ import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
 import { TestItem } from '../ideas/test-item'
 import { NotesMenuItem } from '../insights/charts/notes-control'
+import { withWholeLimit } from '../insights/funnel-options'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
 import { TileAnswerAge } from './answer-age'
@@ -308,7 +309,8 @@ const DashboardTileLinks = ({
   const query = create(QueryRequestSchema, { spec })
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
-  const links = tileLinks(spec, { range, granularity, timeZone })
+  // The address has the dates without their name, by which a month that grows gets its limit.
+  const links = tileLinks(withWholeLimit(spec, range), { range, granularity, timeZone })
   if (editing) return <TileLinkItems links={{ insights: links.insights }} place="dashboard" />
   return (
     <>

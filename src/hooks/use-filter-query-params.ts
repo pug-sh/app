@@ -94,6 +94,7 @@ const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
 const FUNNEL_PROPERTY_PARAM = 'fp'
+const FUNNEL_POINTS_PARAM = 'fo'
 // Whom of a funnel the people list has. The others that begin with an f are for the funnel that Insights draws.
 const FUNNEL_PEOPLE_PARAM = 'fn'
 const TOP_K_PARAM = 'tk'
@@ -491,6 +492,7 @@ export const readFilterQueryParams = (
     conversionWindow,
     includeStepTiming: rawTiming === '1',
     sameProperties: sameProperties ?? [],
+    includePoints: isFunnel && params.get(FUNNEL_POINTS_PARAM) === '1',
     topK,
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
@@ -580,6 +582,7 @@ export const filterQuerySearch = (
   setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
   setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)
   setOrDelete(next, FUNNEL_PROPERTY_PARAM, isFunnel ? opts.sameProperties?.[0] : undefined)
+  setOrDelete(next, FUNNEL_POINTS_PARAM, isFunnel && opts.includePoints ? '1' : undefined)
   setOrDelete(
     next,
     BREAKDOWN_STEP_PARAM,
