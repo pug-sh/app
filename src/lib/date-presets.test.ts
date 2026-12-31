@@ -3,6 +3,7 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
 import {
+  DASHBOARD_TIME_RANGE_PRESETS,
   defaultRange,
   fmtChipRange,
   inBrowserDays,
@@ -10,6 +11,7 @@ import {
   presetRangeAt,
   refreshTimeRange,
   resolveDashboardTimeRangePreset,
+  runsToNow,
   TIME_RANGE_PRESETS,
 } from './date-presets'
 import { clampRange, GRANULARITY_MAX_RANGE_MS, MAX_SUPPORTED_RANGE_MS } from './granularity'
@@ -428,5 +430,18 @@ describe('fmtChipRange', () => {
       vi.useFakeTimers({ now: Date.parse('2026-12-30T06:00:00Z'), toFake: ['Date'] })
       expect(fmtChipRange({ from: new Date(from), to: new Date(to) }, 'Asia/Kolkata')).toBe(label)
     })
+  })
+})
+
+describe('runsToNow', () => {
+  it('is true of every preset but the three that end with a day', () => {
+    at(2026, 6, 20, 15, 30)
+    const over = TIME_RANGE_PRESETS.filter(({ label, resolve }) => !runsToNow({ ...resolve(), label }))
+    expect(over.map(({ label }) => label)).toEqual(['Yesterday', 'Last week', 'Last month'])
+    expect(DASHBOARD_TIME_RANGE_PRESETS.every(({ resolve }) => runsToNow(resolve()))).toBe(true)
+  })
+
+  it('is false of dates, even ones that end now', () => {
+    expect(runsToNow({ from: new Date(2026, 6, 20), to: new Date() })).toBe(false)
   })
 })

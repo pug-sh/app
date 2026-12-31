@@ -1,5 +1,4 @@
 import { isFieldSet } from '@bufbuild/protobuf'
-import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { ph, t } from '@lingui/core/macro'
 import {
   AggregationType,
@@ -25,6 +24,7 @@ import type { BandRange, ChartBand } from './charts/common'
 import { insightName } from './constants'
 import { takesAnyEvent } from './event-rows'
 import { ANY_SESSION_KIND, sessionMeasureName } from './sessions'
+import type { Counted } from './still-counting'
 import type { TopKState } from './top-k'
 
 // How a series' per-bucket values collapse into the one number a KPI or a summary headline shows.
@@ -209,18 +209,18 @@ export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
 export const sessionMetricReadsAsZero = (metric: SessionMetric) =>
   ZERO_WHEN_EMPTY.has(SESSION_METRIC_AGGREGATION[metric])
 
-// A stored answer holds nothing after the request that made it came in: buckets past that are unknown, not zero.
-export const answeredRange = (range: TimeRange, computedAt: Timestamp | undefined) => {
-  const madeAt = tsToDate(computedAt)
-  return madeAt && madeAt < range.to ? { from: range.from, to: madeAt } : range
-}
+// An answer holds nothing after the request that made it came in: buckets past that are unknown, not zero.
+export const answeredRange = (range: TimeRange, madeAt: Date | undefined) =>
+  madeAt && madeAt < range.to ? { from: range.from, to: madeAt } : range
 
 // A result stays up while the next one loads, so it carries the query and granularity it was asked for and, where an
-// empty bucket reads as zero, the range its axis is filled out to.
-export const resultFor = (request: QueryRequest, { result, computedAt }: QueryResponse) => {
+// empty bucket reads as zero, the range its axis is filled out to. `asked` is the range as it was picked, with its
+// name, and when it was asked for: a page can stay open for hours, and only a stored answer says when it was made.
+export const resultFor = (request: QueryRequest, { result, computedAt }: QueryResponse, asked?: Counted) => {
   const from = tsToDate(request.timeRange?.from)
   const to = tsToDate(request.timeRange?.to)
-  const coveredRange = from && to ? answeredRange({ from, to }, computedAt) : undefined
+  const madeAt = tsToDate(computedAt) ?? asked?.at
+  const coveredRange = from && to ? answeredRange({ from, to }, madeAt) : undefined
   return {
     result,
     spec: request.spec,
@@ -229,6 +229,8 @@ export const resultFor = (request: QueryRequest, { result, computedAt }: QueryRe
     coveredRange,
     // The window the result covers, which a chart drawing it draws.
     range: from && to ? { from, to } : undefined,
+    // What tells which of its buckets weren't over.
+    counted: asked && madeAt ? { range: asked.range, at: madeAt } : undefined,
     // Whether that goes on, so what comes in next is in it too.
     goesOn: !!to && endsNow(to),
   }

@@ -142,6 +142,15 @@ export const refreshTimeRange = (range: TimeRange | undefined, { exactEnd = fals
 
 const isSame = (a: Date, b: Date) => a.getTime() === b.getTime()
 
+const NOON = new Date(2026, 0, 14, 12)
+
+/** Whether a range is named after a period that ends now, as "Last 7 days" is. "Yesterday" ends with a day. */
+export const runsToNow = ({ label }: TimeRange) => {
+  const preset = TIME_RANGE_PRESETS.find(item => item.label === label)
+  // A dashboard has names that aren't in that list, all of them for periods that end now.
+  return preset ? isSame(preset.resolve(NOON).to, NOON) : label !== undefined
+}
+
 // A day of the browser's calendar, or the one that is `daysOn` later, as it starts in a zone.
 const startIn = (timeZone: string, d: Date, daysOn = 0) =>
   civilToInstant(

@@ -396,6 +396,18 @@ it('draws a count over all of the link’s dates', async () => {
   await waitFor(() => expect(axisDays()[0]).toBe('Oct 15'))
 })
 
+// Today is one of 31 days here, a strip too narrow for the words, and there is no board around the chart to crowd.
+it('says that today is still counting, and says nothing of dates that are over', async () => {
+  const { unmount } = await opened()
+  await screen.findByText('Dotted end is still counting')
+  unmount()
+
+  Object.assign(link, { rollingRange: RollingRange.UNSPECIFIED, timeRange: dates(istDay(1), istDay(13)) })
+  const { container } = await opened()
+  await waitFor(() => expect(axisDays()[0]).toBe('Nov 1'))
+  expect(container.querySelector('[data-open-end]')).toBeNull()
+})
+
 // The title says what one line is, and can't say which of several is which.
 it('names each line where there are several', async () => {
   const { unmount } = await opened()

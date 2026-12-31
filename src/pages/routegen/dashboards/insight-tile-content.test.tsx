@@ -1334,3 +1334,73 @@ it("shows a refused query in the server's own words", async () => {
   expect(await screen.findByText(refusal)).toBeTruthy()
   expect(screen.getByText('Retry')).toBeTruthy()
 })
+
+describe('the end of a chart that is still counting', () => {
+  const at = (time: string) => new Date(`2026-01-15T${time}Z`)
+  // Three hours, the last of which is running at 02:20.
+  const LAST_DAY = { from: at('00:00:00'), to: at('02:20:00'), label: 'Last 24 hours' }
+  const PICKED = { from: at('00:00:00'), to: at('02:20:00') }
+
+  const board = (range: typeof PICKED, viewMode = DashboardTileViewMode.LINE) => (
+    <DashboardInsightContent
+      query={create(QueryRequestSchema, { spec: trendsOf('page_view') })}
+      defaultTimeRange={undefined}
+      timeRangeOverride={range}
+      granularityOverride={Granularity.HOUR}
+      viewMode={viewMode}
+      queryKeyPrefix="test-open"
+      compact
+    />
+  )
+  const madeAt = (time: string, counts?: number[]) =>
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      const answer = hoursOf(request, counts)
+      answer.computedAt = timestampFromDate(at(time))
+      return answer
+    })
+  const strip = (container: HTMLElement) => container.querySelector('[data-open-end]')?.textContent
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each<[string, typeof PICKED, string, string, string | undefined]>([
+    ['the running hour', LAST_DAY, '02:20:30', '02:20:30', 'Still counting'],
+    ['an hour that is over by now, but wasn’t in a stored answer', LAST_DAY, '02:20:30', '03:10:00', 'Incomplete'],
+    [
+      'nothing of dates that end at the full hour',
+      { from: LAST_DAY.from, to: at('02:59:59.999') },
+      '04:00:00',
+      '04:00:00',
+      undefined,
+    ],
+  ])('marks %s', async (_, range, made, now, says) => {
+    vi.setSystemTime(at(now))
+    madeAt(made)
+    const { container } = render(board(range))
+    await waitFor(() => expect(container.querySelectorAll('path').length).toBeGreaterThan(0))
+    expect(strip(container)).toBe(says)
+  })
+
+  // The answer goes no further than 01:40, so its hour is the last one there, and the one after isn't a zero.
+  it('is where a stored answer ends, not where its range does', async () => {
+    vi.setSystemTime(at('02:20:30'))
+    madeAt('01:40:00', [3, 5])
+    const { container } = render(board(LAST_DAY))
+    await waitFor(() => expect(strip(container)).toBe('Incomplete'))
+    // Halfway between two hours. With a third one it would start at a quarter.
+    const shade = container.querySelector('[data-open-end] rect')
+    const [x, width] = ['x', 'width'].map(name => Number(shade?.getAttribute(name)))
+    expect(x / (x + width)).toBeCloseTo(1 / 2)
+  })
+
+  it('is on lines only', async () => {
+    vi.setSystemTime(at('02:20:30'))
+    madeAt('02:20:30')
+    const { container } = render(board(LAST_DAY, DashboardTileViewMode.BAR_STACKED))
+    await waitFor(() => expect(barWidths(container).length).toBeGreaterThan(0))
+    expect(strip(container)).toBeUndefined()
+  })
+})

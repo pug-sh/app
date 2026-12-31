@@ -853,10 +853,6 @@ msgstr "{later, plural, other {另有#人距第一个事件的时间还不够长
 msgid "{length} so far"
 msgstr "目前已持续{length}"
 
-#: src/pages/routegen/overview/traffic-chart-tile.tsx
-msgid "{line}, {shade}"
-msgstr "{line}，{shade}"
-
 #: src/pages/routegen/notes/index.page.tsx
 msgid "{listedCount} of {allCount}"
 msgstr "{listedCount} / {allCount}"
@@ -1242,6 +1238,10 @@ msgstr "{rest, plural, other {还有#种}}"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{rest} in {others}"
 msgstr "{others}占{rest}"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "{said}, {next}"
+msgstr "{said}，{next}"
 
 #: src/components/event-cards/heroes.ts
 #: src/components/live-map/live-visitors.ts
@@ -4576,6 +4576,18 @@ msgstr "按在各平台上的首日统计。"
 msgid "Counted over its first day."
 msgstr "按首日统计。"
 
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {clock}"
+msgstr "统计截至{clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}"
+msgstr "统计截至{day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}, {clock}"
+msgstr "统计截至{day} {clock}"
+
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
 msgstr "已计入拒绝 Cookie 的访客。他们的 ID 每天更换，因此跨过午夜的尝试会被计为未完成。"
@@ -5131,6 +5143,22 @@ msgstr "完成"
 msgctxt "a password reset"
 msgid "Done"
 msgstr "已完成"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is incomplete"
+msgstr "末端点线表示数据不完整"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is incomplete"
+msgstr "末端点线表示数据不完整"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is still counting"
+msgstr "末端点线表示仍在统计"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is still counting"
+msgstr "末端点线表示仍在统计"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
@@ -6636,6 +6664,10 @@ msgstr "故障"
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Include bots"
 msgstr "包含机器人"
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Incomplete"
+msgstr "不完整"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Initialize & track"
@@ -11462,6 +11494,26 @@ msgstr "步骤"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "仍在确认你的付款。此页面稍后会更新。"
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Still counting"
+msgstr "仍在统计"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {clock}"
+msgstr "统计持续到{clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}"
+msgstr "统计持续到{day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}, {clock}"
+msgstr "统计持续到{day} {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until midnight"
+msgstr "统计持续到午夜"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "still going"

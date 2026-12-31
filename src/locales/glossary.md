@@ -135,6 +135,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | trend line, trend | línea de tendencia, tendencia | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
 | not seen, not counted | no detectado, no contado | |
+| still counting | sigue contando | an hour, a day or a funnel whose number can still rise. Up to when one was counted is “contado hasta” |
 | to look at, to fix | por revisar, por corregir | |
 | surge | pico | |
 | next step | siguiente paso | |
@@ -325,6 +326,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | trend line, trend | linha de tendência, tendência | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
 | not seen, not counted | não detectado, não contado | |
+| still counting | ainda contando | an hour, a day or a funnel whose number can still rise. Up to when one was counted is “contado até” |
 | to look at | a conferir | |
 | surge | pico | |
 | next step | próximo passo | |
@@ -485,6 +487,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | running total | нарастающий итог | |
 | trend line, trend | линия тренда, тренд | the straight line through a chart, and how fast it grows |
 | usual | обычно | |
+| still counting | подсчёт идёт | an hour, a day or a funnel whose number can still rise. Until a day is «до конца {day}», since «до {day}» can leave that day out. Up to when one was counted is «посчитано до» |
 | goal | цель | what the team wants visitors to do |
 | idea | идея | what the team thinks brings people back or to a goal |
 | test an idea, tested | проверить идею, проверена | what Pug does with it |
@@ -647,6 +650,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | next step | 下一步 | took one is 采取了下一步行动 |
 | what worked, what went wrong | 哪些奏效了, 出了什么问题 | |
 | not seen, not counted | 未检测到, 未统计 | |
+| still counting | 仍在统计 | an hour, a day or a funnel whose number can still rise. Until a time it is 统计持续到, and up to when one was counted 统计截至 |
 | new content | 新内容 | |
 | release, incident, experiment | 发布, 故障, 实验 | the kinds of note |
 | share | 占比 | of a whole. The button is 分享 |

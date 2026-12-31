@@ -286,6 +286,20 @@ it('averages a stored answer over the saved range as it stood when the answer wa
   await waitFor(() => expect(cells()).toEqual(['Nov 11', '0.80', 'Nov 12', '2.00']))
 })
 
+// Its data ends on the 12th. An answer from that afternoon had less than the day, one from the 14th had all of it.
+it.each([
+  ['that wasn’t over when a stored answer was made', '2026-11-12T12:00:00Z', 'Incomplete'],
+  ['only then', '2026-11-14T12:00:00Z', undefined],
+])('marks the day %s', async (_, madeAt, says) => {
+  onNov14()
+  const stored = clone(RenderedTileSchema, tile)
+  if (stored.outcome.case === 'result') stored.outcome.value.computedAt = timestampFromDate(new Date(madeAt))
+  query.mockResolvedValueOnce(overLastWeek(stored)).mockImplementation(() => new Promise(() => {}))
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(tileDays()).toHaveLength(2))
+  expect(container.querySelector('[data-open-end]')?.textContent).toBe(says)
+})
+
 // It was made on the evening of the 13th, so whether anyone came back that day isn't known yet, and the 14th is past it.
 it('has a retention column for each day up to when a stored answer was made', async () => {
   onNov14()

@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { memo, type ReactNode, Suspense, useEffect, useMemo } from 'react'
+import { memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -53,6 +53,7 @@ import { TreemapChart } from './charts/lazy-treemap'
 import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
+import type { EndCaption } from './charts/still-counting'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import { lacksSamples, type TimingPlot } from './funnel-timing'
@@ -62,6 +63,7 @@ import { MapKey } from './map-key'
 import { DidYouMean, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
+import type { Counted } from './still-counting'
 import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
@@ -74,6 +76,9 @@ export type CompareCaption = 'line' | 'empty'
 const compareText = (caption: CompareCaption) =>
   caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
 
+const endText = (caption: EndCaption) =>
+  caption === 'counting' ? t`Dotted end is still counting` : t`Dotted end is incomplete`
+
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
 // each by hand, and silently captions error and empty states when it drifts.
@@ -81,18 +86,22 @@ const Captions = ({
   analysis,
   comparison,
   report,
+  end,
 }: {
   // What each point holds, when that isn't its bucket's own value.
   analysis: string | undefined
   comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
+  end: EndCaption | undefined
 }) => {
   useEffect(() => {
     if (!comparison) return
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && compareText(comparison)].filter(Boolean).join(' · ')
+  const text = [analysis, comparison && !report && compareText(comparison), end && endText(end)]
+    .filter(Boolean)
+    .join(' · ')
   return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
 }
 
@@ -185,6 +194,8 @@ export const InsightsContent = memo(function InsightsContent({
   onComparisonCaption,
   band,
   onBandDrawn,
+  counted,
+  onEndCaption,
   isMap = false,
   mapIncompleteReason = null,
   isTopK = false,
@@ -305,6 +316,11 @@ export const InsightsContent = memo(function InsightsContent({
   band?: ChartBand
   // True while a band is drawn. As with the caption, its identity has to be stable and silence means none.
   onBandDrawn?: (drawn: boolean) => void
+  // Which of the last buckets weren't over yet. Only the two line-shaped views show it.
+  counted?: Counted
+  // Hands up what to say of them, where the chart has no room for it. As with the caption, its identity has to be
+  // stable, and silence means nothing to say.
+  onEndCaption?: (caption: EndCaption | undefined) => void
   // A map reads the same top-k rows, keyed by country. Dispatched on the insight type, so a map
   // never falls through to the ranked list its result shape would otherwise select.
   isMap?: boolean
@@ -343,6 +359,9 @@ export const InsightsContent = memo(function InsightsContent({
   // server-computed bucket boundaries (the server buckets in this same zone).
   const projectTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = timeZoneProp ?? projectTimeZone
+  const [endCaption, setEndCaption] = useState<EndCaption>()
+  // A board has a dozen charts, and a line under each would only repeat what the hover says.
+  const saysEnd = !compact || alone
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
   const drawsLines = viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
@@ -583,6 +602,8 @@ export const InsightsContent = memo(function InsightsContent({
           comparison={drawableComparison}
           goals={analysis?.goals}
           trends={trendLines}
+          counted={counted}
+          onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
           className={chartClassName}
         />
       )
@@ -601,6 +622,8 @@ export const InsightsContent = memo(function InsightsContent({
           takesBand={!!onBandDrawn}
           goals={analysis?.goals}
           trends={trendLines}
+          counted={counted}
+          onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
           className={chartClassName}
         />
       )
@@ -989,6 +1012,7 @@ export const InsightsContent = memo(function InsightsContent({
             analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}
             comparison={compareCaption}
             report={onComparisonCaption}
+            end={endCaption}
           />
         )}
         {drawableBand && !allZero && onBandDrawn ? <BandReport report={onBandDrawn} /> : null}

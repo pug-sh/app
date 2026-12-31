@@ -22,6 +22,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
+import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
@@ -41,6 +42,7 @@ import { NoneYet } from '../insights/none-yet'
 import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
 import { lowerIsBetter, sessionFormat } from '../insights/sessions'
+import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
@@ -80,6 +82,8 @@ export const InsightTileView = ({
   onComparisonCaption,
   usualHours,
   onBandDrawn,
+  counted,
+  onEndCaption,
   emptyQualifier,
   unseen,
   alike,
@@ -129,6 +133,9 @@ export const InsightTileView = ({
   // What is usual for each hour, by its start in ms, asked with the spec the result answers.
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
+  // The dates the result was asked for and when it was made, for the buckets that weren't over.
+  counted?: Counted
+  onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
   // As InsightsContent has them.
   unseen?: readonly string[]
@@ -390,6 +397,8 @@ export const InsightTileView = ({
         onComparisonCaption={onComparisonCaption}
         band={band}
         onBandDrawn={onBandDrawn}
+        counted={counted}
+        onEndCaption={onEndCaption}
         emptyQualifier={emptyQualifier}
         unseen={unseen}
         alike={alike}

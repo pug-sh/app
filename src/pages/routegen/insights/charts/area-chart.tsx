@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai'
-import { memo, type ReactNode, useEffect, useMemo, useState } from 'react'
+import { memo, type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
 import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
@@ -12,6 +12,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import type { Goal } from '../analysis'
+import type { Counted } from '../still-counting'
 import type { Trends } from '../trend'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
@@ -32,6 +33,7 @@ import {
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
+import { type EndCaption, linePaint, OpenDots, OpenShade } from './still-counting'
 import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
@@ -87,6 +89,8 @@ export const AreaChart = memo(function AreaChart({
   takesBand = false,
   goals = [],
   trends,
+  counted,
+  onEndCaption,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -103,19 +107,22 @@ export const AreaChart = memo(function AreaChart({
   takesBand?: boolean
   goals?: readonly Goal[]
   trends?: Trends
+  counted?: Counted
+  onEndCaption?: (caption: EndCaption | undefined) => void
   className?: string
 }) {
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys, open } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, band, goals, trends },
+    { valueFormat, comparison, band, goals, trends, counted },
   )
   const polarity = useAtomValue(resolvedThemeAtom)
   const { contrast } = useAtomValue(accessModeAtom)
   const style = useAtomValue(themeStyleAtom)
+  const paint = useId()
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
@@ -163,6 +170,7 @@ export const AreaChart = memo(function AreaChart({
           <XAxis />
           {/* Its old labels fade out, and a column that narrows under them cuts them. A new key drops them instead. */}
           <YAxis key={takesBand ? margin.left : undefined} formatValue={formatTick} />
+          {open ? <OpenShade open={open} goals={goals} onCaption={onEndCaption} /> : null}
           {band ? (
             <StillBands>
               <Band
@@ -197,10 +205,11 @@ export const AreaChart = memo(function AreaChart({
               dataKey={`series${si}`}
               fill={seriesColors[si]?.line}
               fillOpacity={band ? 0 : wash}
-              stroke={seriesColors[si]?.line}
+              stroke={linePaint(open, paint, si, seriesColors[si])}
               strokeWidth={style.line ?? undefined}
             />
           ))}
+          {open ? <OpenDots open={open} id={paint} colors={seriesColors} dimOpacity={0.6} /> : null}
           {trends?.some(Boolean) ? (
             <TrendLines trends={trends} colors={seriesColors} strokeWidth={quietWidth(style.line)} {...GOAL_KEYS} />
           ) : null}
