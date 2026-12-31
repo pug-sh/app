@@ -12,16 +12,22 @@ const inFunnel = ({ events }: InsightQuerySpec, { series, stepEvents }: FunnelRe
   ...stepEvents.flatMap(({ eventCount }, step) => (eventCount > 0n ? [events[step]?.event?.kind] : [])),
 ]
 
-const inRetention = ({ events, retentionSpend }: InsightQuerySpec, { series }: RetentionResult) => {
-  const cohorts = series.flatMap(({ cohorts }) => cohorts)
+const inRetention = ({ events, retentionSpend }: InsightQuerySpec, result: RetentionResult) => {
+  const cohorts = result.series.flatMap(({ cohorts }) => cohorts)
   const [first, second] = events.map(({ event }) => event?.kind)
   const isBack = cohorts.some(
-    ({ points, values }) => points.some(({ value }) => value !== 0) || values.some(value => value !== 0),
+    ({ points, values, convertedPersonCounts }) =>
+      points.some(({ value }) => value !== 0) ||
+      values.some(value => value !== 0) ||
+      convertedPersonCounts.some(count => count > 0n),
   )
+  // Amounts of 0, and events without one, add nothing to a row. The answer still tells of them.
+  const isCounted = result.currencyCodes.length > 0 || result.skippedEventCount > 0n
+  const isSpent = cohorts.some(({ spend }) => spend !== 0) || result.skippedSpendEventCount > 0n
   return [
     cohorts.some(({ cohortSize }) => cohortSize > 0) && first,
-    isBack && second,
-    cohorts.some(({ spend }) => spend !== 0) && retentionSpend?.event?.kind,
+    (isBack || isCounted) && second,
+    isSpent && retentionSpend?.event?.kind,
   ]
 }
 

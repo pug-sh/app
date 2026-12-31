@@ -6,6 +6,7 @@ import {
   QueryResponseSchema,
   type RetentionCohortSchema,
   RetentionMeasure,
+  type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { drawnEvents } from './drawn-events'
 
@@ -69,8 +70,23 @@ describe('the events that a retention has something of', () => {
     ['nothing paid yet', [{ cohortSize: 5, values: [0, 0] }], ['signup']],
     ['a refund', [{ cohortSize: 5, values: [0, -4] }], ['signup', 'wishlist_added']],
     ['something to divide by', [{ cohortSize: 5, values: [0], spend: 12.5 }], ['signup', 'ad_spend']],
+    [
+      'some who paid nothing',
+      [{ cohortSize: 5, values: [0], convertedPersonCounts: [2n] }],
+      ['signup', 'wishlist_added'],
+    ],
+    ['nobody who paid', [{ cohortSize: 5, values: [0], convertedPersonCounts: [0n] }], ['signup']],
   ])('are told by its rows: %s', (_, cohorts, names) => {
     expect(drawn(spec, { case: 'retention', value: { series: [{ cohorts }] } })).toEqual(names)
+  })
+
+  // They add nothing to the rows, and the chart says how many there were.
+  it.each<[string, MessageInitShape<typeof RetentionResultSchema>, string[]]>([
+    ['events without a number', { skippedEventCount: 4n }, ['wishlist_added']],
+    ['amounts of 0', { currencyCodes: ['EUR'] }, ['wishlist_added']],
+    ['spend without a number', { skippedSpendEventCount: 2n }, ['ad_spend']],
+  ])('are told by what it left out too: %s', (_, value, names) => {
+    expect(drawn(spec, { case: 'retention', value })).toEqual(names)
   })
 })
 

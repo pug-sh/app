@@ -19,6 +19,7 @@ import {
   InsightType,
   type QueryRequest,
   QueryResponseSchema,
+  RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
@@ -89,6 +90,7 @@ const board = async ({
   ComponentProps<typeof DashboardTileBody>
 > = {}) => {
   const store = createStore()
+  let refreshes = 0
   const content = { case: 'insight', value: { spec } } as const
   const tile = create(DashboardTileSchema, { id: 't1', viewMode, compare, content })
   const drawn = (label: string) => {
@@ -100,7 +102,7 @@ const board = async ({
           globalTimeRange={range()}
           globalGranularity={Granularity.DAY}
           storedAnswers={{
-            refreshes: 0,
+            refreshes,
             report: () => {},
             refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
           }}
@@ -111,12 +113,15 @@ const board = async ({
   }
   const { rerender } = render(drawn(period))
   await runClock(10)
-  return {
-    pick: (label: string) => {
-      rerender(drawn(label))
-      return runClock(10)
-    },
+  const pick = (label: string) => {
+    rerender(drawn(label))
+    return runClock(10)
   }
+  const refresh = () => {
+    refreshes++
+    return pick(period)
+  }
+  return { pick, refresh }
 }
 
 const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge) / HOUR)
@@ -124,6 +129,7 @@ const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).t
 
 const NONE_YET = sentence('No wishlist_added events yet')
 const NOTHING = 'No events recorded in this period'
+const inBerlin = createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')
 
 beforeEach(() => {
   vi.useFakeTimers({ now: OPENED })
@@ -159,6 +165,13 @@ beforeEach(() => {
     if (spec?.insightType === InsightType.FUNNEL) {
       const steps = kinds.map((eventKind, i) => ({ eventKind, total: i === 0 && has(eventKind) ? 9 : 0 }))
       return answer({ case: 'funnel', value: { series: [{ steps }] } })
+    }
+    if (spec?.insightType === InsightType.RETENTION) {
+      const spent = spec.retentionSpend?.event?.kind ?? ''
+      // The chart's filters don't reach it.
+      const spend = isIn(spent, computedAt) && isWithin(dateOf(spent)) ? 12.5 : 0
+      const cohorts = [{ cohort: '2026-12-30T00:00:00Z', cohortSize: 5, values: spend ? [0, 0] : [], spend }]
+      return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
     const series = kinds.filter(has).map(eventKind => {
       const points = [{ time: timestampFromDate(at('00:00:00')), value: 3 }]
@@ -246,6 +259,34 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(screen.queryByText(NOTHING)).toBeNull()
   })
 
+  it('runs it for one that a phone sent late, also where the period is over', async () => {
+    await board({ period: 'Yesterday' })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    cameIn.wishlist_added = at('12:02:10')
+    happened.wishlist_added = new Date('2026-12-30T15:00:00Z')
+    await runClock(180)
+    expect(askedAges()).toEqual([24, 0])
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  // The answer of a Refresh ends with the last full minute.
+  it('runs it for one whose name was still on its way as somebody pressed Refresh', async () => {
+    const listNames = getFilterSchema.getMockImplementation()
+    let land = () => {}
+    getFilterSchema.mockImplementationOnce(() => new Promise(resolve => (land = () => resolve(listNames?.()))))
+    const { refresh } = await board()
+    cameIn.wishlist_added = at('12:00:45')
+    await refresh()
+    expect(askedAges()).toEqual([24, 0])
+    land()
+    await runClock(20)
+    expect(askedAges()).toEqual([24, 0, 0])
+    expect(screen.queryByText(NOTHING)).toBeNull()
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(3)
+  })
+
   it('runs it where the board kept an answer from before', async () => {
     storedAt = at('11:20:00')
     cameIn.wishlist_added = at('11:40:00')
@@ -267,6 +308,27 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(4)
   })
 
+  it.each([
+    ['a board without filters', []],
+    ['a board with one, which spend is not counted by', [inBerlin]],
+  ])('runs it for spend that came in after the kept answer: %s', async (_, globalFilters) => {
+    storedAt = at('11:20:00')
+    cameIn.ad_spend = at('11:40:00')
+    const spec = {
+      insightType: InsightType.RETENTION,
+      retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+      events: [
+        { event: { kind: 'purchase' } },
+        { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'total' },
+      ],
+      retentionSpend: { event: { kind: 'ad_spend' }, amountProperty: 'cost' },
+    }
+    await board({ spec, globalFilters })
+    expect(askedAges()).toEqual([24, 0])
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
   it('runs it once for one that is dated years ahead', async () => {
     await board()
     datedAhead.push('wishlist_added')
@@ -276,7 +338,6 @@ describe('an event that comes in after the answer of a tile was made', () => {
   })
 
   it('runs it once and no more where a filter leaves nothing of it', async () => {
-    const inBerlin = createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')
     await board({ globalFilters: [inBerlin] })
     expect(screen.getByText(NONE_YET)).toBeTruthy()
     cameIn.wishlist_added = at('12:02:10')
@@ -295,10 +356,7 @@ describe('an event that comes in after the answer of a tile was made', () => {
     ],
     [
       'a filter that leaves nothing of an event that always came in',
-      {
-        spec: trend('purchase'),
-        globalFilters: [createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')],
-      },
+      { spec: trend('purchase'), globalFilters: [inBerlin] },
     ],
   ])('leaves the kept answer as it is for %s', async (_, props) => {
     storedAt = at('11:20:00')
