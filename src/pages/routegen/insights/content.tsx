@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { Fragment, memo, Suspense, useEffect, useMemo, useState } from 'react'
+import { Fragment, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -61,6 +61,7 @@ import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { DidYouMean, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import type { Counted } from './still-counting'
@@ -239,6 +240,10 @@ export const InsightsContent = memo(function InsightsContent({
   alone = false,
   lightNumbers = false,
   emptyQualifier,
+  unseen = EMPTY_ARRAY,
+  alike,
+  onTakeAlike,
+  movesOn = false,
   awaitingEvent = false,
   pending = false,
   stale = false,
@@ -366,6 +371,13 @@ export const InsightsContent = memo(function InsightsContent({
   alone?: boolean
   lightNumbers?: boolean
   emptyQualifier?: EmptyQualifier
+  // Which of its events haven't come in (see useUnseen).
+  unseen?: readonly string[]
+  // The event that somebody may have meant by such a one, and what puts it there instead.
+  alike?: string
+  onTakeAlike?: () => void
+  // Whether its period moves on with the clock, as the last seven days do, so that what comes in next is in it too.
+  movesOn?: boolean
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
   // No answer for this chart yet, and "No data yet" would read as one.
@@ -521,6 +533,28 @@ export const InsightsContent = memo(function InsightsContent({
     return showUserFlow ? t`No transitions recorded in this period` : t`No events recorded in this period`
   }
 
+  // A funnel and a retention begin with their first event, so without another one they still have something to draw.
+  const beginsWith = isRetention || resultCase === 'funnel' ? resultSpec?.events[0]?.event?.kind : undefined
+  const waits = unseen.length > 0 && (beginsWith === undefined || unseen.includes(beginsWith))
+
+  const renderWaiting = () => (
+    <>
+      <p className="text-center text-sm wrap-anywhere">
+        <NoneYet names={unseen} />
+      </p>
+      {alike && (
+        <p className="text-center text-xs wrap-anywhere">
+          <DidYouMean name={alike} onTake={onTakeAlike} />
+        </p>
+      )}
+      {!alike && movesOn && (
+        <p className="text-center text-xs text-faint">
+          <Trans>This chart fills by itself once they come in</Trans>
+        </p>
+      )}
+    </>
+  )
+
   // An empty period is where the previous one matters most, so a failed one is said here too.
   const renderNoEvents = () => {
     if (stale) return renderPending()
@@ -532,8 +566,8 @@ export const InsightsContent = memo(function InsightsContent({
             : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
         }
       >
-        <p className="text-center text-sm">{emptyMessage()}</p>
-        {listsPeople && <CookielessNote className="text-center" />}
+        {waits ? renderWaiting() : <p className="text-center text-sm">{emptyMessage()}</p>}
+        {listsPeople && !waits && <CookielessNote className="text-center" />}
         {compareFailedRow}
       </div>
     )
@@ -548,7 +582,23 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  const noneYetLine = (lines: 1 | 2) =>
+    unseen.length > 0 ? (
+      <NoneYetLine names={unseen} alike={alike} onTake={onTakeAlike} lines={compact ? lines : undefined} />
+    ) : null
+  const withNoneYet = (chart: ReactNode) => {
+    if (unseen.length === 0) return chart
+    return (
+      <div className={compact ? 'flex h-full min-h-0 flex-col' : undefined}>
+        <div className={compact ? 'min-h-0 flex-1' : undefined}>{chart}</div>
+        {noneYetLine(2)}
+      </div>
+    )
+  }
+
   const trendLines = seriesNames.length <= MAX_TREND_LINES ? trends : undefined
+  // A table lists the buckets of an empty period too.
+  const drawsNothing = allZero && !(viewMode === 'table' && tableData)
 
   const renderChart = () => {
     if (viewMode === 'treemap') {
@@ -570,7 +620,7 @@ export const InsightsContent = memo(function InsightsContent({
         </div>
       )
     }
-    if (allZero && !(viewMode === 'table' && tableData)) return renderNoEvents()
+    if (drawsNothing) return renderNoEvents()
     if (viewMode === 'line')
       return (
         <LineChart
@@ -678,7 +728,7 @@ export const InsightsContent = memo(function InsightsContent({
 
     if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
-      return (
+      return withNoneYet(
         <>
           {oncePerLine}
           <FunnelTimingChart
@@ -688,7 +738,7 @@ export const InsightsContent = memo(function InsightsContent({
             onPlotChange={plot => onTimingPlot?.(plot)}
           />
           {renderTruncationNotice(funnelSeriesData.length)}
-        </>
+        </>,
       )
     }
 
@@ -700,8 +750,8 @@ export const InsightsContent = memo(function InsightsContent({
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
       )
-      if (compact) return <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{breakdownBody}</div>
-      return breakdownBody
+      if (!compact) return withNoneYet(breakdownBody)
+      return withNoneYet(<div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{breakdownBody}</div>)
     }
 
     const funnelBody = (
@@ -710,8 +760,7 @@ export const InsightsContent = memo(function InsightsContent({
         <FunnelChart series={funnelSeriesData} compact={compact} oncePer={oncePer} />
       </>
     )
-    if (compact) return <div className="flex h-full min-h-0 flex-col">{funnelBody}</div>
-    return funnelBody
+    return withNoneYet(compact ? <div className="flex h-full min-h-0 flex-col">{funnelBody}</div> : funnelBody)
   }
 
   const renderUserFlowContent = () => {
@@ -783,6 +832,7 @@ export const InsightsContent = memo(function InsightsContent({
   const renderMapContent = () => {
     if (mapIncompleteReason) return renderReason(mapIncompleteReason)
     const countries = countryCountsFromTopKRows(topKRows)
+    if (waits && resultCase === 'topK' && countries.length === 0) return renderNoEvents()
     const map = (
       <CountryMap
         countries={countries}
@@ -825,7 +875,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (retentionLacks === 'property') return renderReason(t`Pick the property to add up`)
     if (retentionLacks === 'spend') return renderSpendMissing()
     if (retentionLacks || retentionSeriesList.length === 0) return renderLoadingEmptyState()
-    if (resultSpec && byPosition) return renderRetentionTotals(resultSpec)
+    if (resultSpec && byPosition) return withNoneYet(renderRetentionTotals(resultSpec))
     if (breakdowns.length > 0) {
       const splits = (
         <div className="space-y-6 mt-2">
@@ -841,11 +891,11 @@ export const InsightsContent = memo(function InsightsContent({
           {renderTruncationNotice(retentionSeriesList.length)}
         </div>
       )
-      if (compact) return <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{splits}</div>
-      return splits
+      if (!compact) return withNoneYet(splits)
+      return withNoneYet(<div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">{splits}</div>)
     }
     if (retentionCohorts.length === 0) return resultCase === 'retention' ? renderNoEvents() : renderLoadingEmptyState()
-    return (
+    return withNoneYet(
       <RetentionCohort
         cohorts={retentionCohorts}
         buckets={buckets}
@@ -853,7 +903,7 @@ export const InsightsContent = memo(function InsightsContent({
         timeZone={timeZone}
         startIsReturn={startIsReturn(resultSpec)}
         compact={compact}
-      />
+      />,
     )
   }
 
@@ -988,6 +1038,8 @@ export const InsightsContent = memo(function InsightsContent({
             <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>{renderLegend()}</div>
           </div>
         )}
+        {/* Its chart keeps a readable height in the smallest tile. */}
+        {drawsNothing ? null : noneYetLine(1)}
         {allZero ? null : (
           <Captions
             analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}

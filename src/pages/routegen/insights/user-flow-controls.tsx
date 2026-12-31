@@ -16,12 +16,14 @@ export const UserFlowControls = ({
   schema,
   schemaError,
   events,
+  unseen,
 }: {
   config: UserFlowConfig
   onChange: (next: UserFlowConfig) => void
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
   events: EventNameMeta[] | undefined
+  unseen: readonly string[]
 }) => {
   const [propertyOpen, setPropertyOpen] = useState(false)
   const isProperty = config.nodeKind === UserFlowQuery_NodeKind.PROPERTY
@@ -71,7 +73,13 @@ export const UserFlowControls = ({
           onChange={steps => onChange({ ...config, steps })}
         />
       </div>
-      <UserFlowScopeControls scope={config.scope} onChange={setScope} events={events} schemaError={schemaError} />
+      <UserFlowScopeControls
+        scope={config.scope}
+        onChange={setScope}
+        events={events}
+        schemaError={schemaError}
+        unseen={unseen}
+      />
     </div>
   )
 }

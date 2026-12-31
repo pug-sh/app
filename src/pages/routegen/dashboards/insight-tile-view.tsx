@@ -38,6 +38,7 @@ import {
   sortTrendSeries,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
+import { NoneYet } from '../insights/none-yet'
 import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
 import { lowerIsBetter, sessionFormat } from '../insights/sessions'
@@ -85,6 +86,9 @@ export const InsightTileView = ({
   counted,
   onEndCaption,
   emptyQualifier,
+  unseen,
+  alike,
+  movesOn,
   spendHas,
   readOnly,
   timeZone: timeZoneProp,
@@ -134,6 +138,10 @@ export const InsightTileView = ({
   counted?: Counted
   onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
+  // As InsightsContent has them.
+  unseen?: readonly string[]
+  alike?: string
+  movesOn?: boolean
   spendHas?: readonly string[]
   // Whether nobody can change the chart from here, as on a public page.
   readOnly?: boolean
@@ -325,6 +333,7 @@ export const InsightTileView = ({
             lowerIsBetter={lowerIsBetter(spec)}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
+            noneYet={unseen && unseen.length > 0 ? <NoneYet names={unseen} /> : undefined}
             pending={pending}
           />
         )}
@@ -405,6 +414,9 @@ export const InsightTileView = ({
         counted={counted}
         onEndCaption={onEndCaption}
         emptyQualifier={emptyQualifier}
+        unseen={unseen}
+        alike={alike}
+        movesOn={movesOn}
         spendHas={spendHas}
         readOnly={readOnly}
         awaitingEvent={specHasNoSubject(spec)}
