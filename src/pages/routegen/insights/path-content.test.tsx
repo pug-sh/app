@@ -103,6 +103,13 @@ describe('the line under the chart', () => {
     expect(caption(answer)).toBe(says)
   })
 
+  // It's the others who still have time.
+  it('says nothing of time left below those who got there', () => {
+    const result = clone(UserFlowResultSchema, GOT_THERE.result)
+    result.pending = 107n
+    expect(caption({ ...GOT_THERE, result })).not.toContain('107')
+  })
+
   it("says that people count who skipped the funnel's earlier steps", () => {
     draw(DID_NOT, { hasSkippers: true })
     expect(screen.getByText(/^Each person counts once/).textContent).toBe(

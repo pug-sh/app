@@ -153,7 +153,7 @@ describe('the chart of a flow of people', () => {
 
   // Its end is what it is about, and has to be in sight.
   it('opens at the event that the paths lead to, and leaves it there once somebody has scrolled', () => {
-    inBox(300)
+    const { resize } = inBox(300)
     vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
     const data = buildSankeyData(BEFORE.result, BEFORE.query)
     const { container, rerender } = render(<SankeyChart data={data} />)
@@ -162,6 +162,7 @@ describe('the chart of a flow of people', () => {
 
     box.scrollLeft = 10
     rerender(<SankeyChart data={data} className="h-40" />)
+    resize(320)
     expect(box.scrollLeft).toBe(10)
 
     rerender(<SankeyChart data={buildSankeyData(AFTER.result, AFTER.query)} />)

@@ -1467,6 +1467,13 @@ describe('insteadLink', () => {
     })
   })
 
+  it('is there for those who dropped off before a step, and not for those who completed it', () => {
+    const of = (side: 'before' | 'completed') => partLinks(shop(), WEEK, { funnel: { side, step: 3 } })
+    expect(of('before').instead).toEqual(insteadLink(shop(), 3, WEEK))
+    expect(of('completed').people).toBeDefined()
+    expect(of('completed').instead).toBeUndefined()
+  })
+
   // Paths know the step before, and nothing of those before that one.
   it.each([
     [2, false],
