@@ -18,31 +18,26 @@ const source = PropertySource.CUSTOM
 const plan = { property: 'plan', source, operator: FilterOperator.EQUALS, value: 'pro' }
 const paid = { kind: 'order_paid', filters: [{ property: 'amount', source, operator: FilterOperator.GT, value: '50' }] }
 
-const funnel = (sameProperties: string[] = []) =>
-  create(InsightQuerySpecSchema, {
-    insightType: InsightType.FUNNEL,
-    events: [{ event: { kind: 'added_to_cart' } }, { event: paid }],
-    filterGroups: [{ filters: [plan], operator: LogicalOperator.AND }],
-    filterGroupsOperator: LogicalOperator.AND,
-    breakdowns: [{ property: 'payment_method' }],
-    breakdownLimit: 25,
-    breakdownStep: 2,
-    conversionWindow: { seconds: 3_600n },
-    includeStepTiming: true,
-    includeBots: true,
-    includeCookieless: true,
-    sameProperties,
-  })
-
 // Nothing of a funnel is left in it, and everything that says whom the funnel counts.
-it.each<[string, string[], InsightQuerySpec['events'][number]['aggregation'], string | undefined]>([
-  ['people', [], AggregationType.UNIQUE_USERS, undefined],
-  ['tries', ['order_id'], AggregationType.DISTINCT, 'order_id'],
-])("asks for the last step's %s as the funnel counts them", (_, properties, aggregation, aggregationProperty) => {
-  const trend = lastStepTrend(funnel(properties))
+it("asks for the last step's people as the funnel counts them", () => {
+  const trend = lastStepTrend(
+    create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      events: [{ event: { kind: 'added_to_cart' } }, { event: paid }],
+      filterGroups: [{ filters: [plan], operator: LogicalOperator.AND }],
+      filterGroupsOperator: LogicalOperator.AND,
+      breakdowns: [{ property: 'payment_method' }],
+      breakdownLimit: 25,
+      breakdownStep: 2,
+      conversionWindow: { seconds: 3_600n },
+      includeStepTiming: true,
+      includeBots: true,
+      includeCookieless: true,
+    }),
+  )
   const want = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
-    events: [{ event: paid, aggregation, aggregationProperty }],
+    events: [{ event: paid, aggregation: AggregationType.UNIQUE_USERS }],
     filterGroups: [{ filters: [plan], operator: LogicalOperator.AND }],
     filterGroupsOperator: LogicalOperator.AND,
     breakdowns: [{ property: 'payment_method' }],

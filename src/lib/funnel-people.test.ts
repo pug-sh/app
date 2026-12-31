@@ -17,7 +17,8 @@ const funnel = (init: SpecInit = {}) =>
   })
 
 const CHECKOUT = funnel()
-const BY_METHOD = funnel({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 })
+const byMethodAt = (breakdownStep: number) => funnel({ breakdowns: [{ property: 'payment_method' }], breakdownStep })
+const BY_METHOD = byMethodAt(3)
 const BY_COUNTRY = funnel({ breakdowns: [{ property: '$country' }] })
 const UPI = { payment_method: 'UPI' }
 
@@ -137,6 +138,8 @@ describe('an address', () => {
     ['a step that is no number', written({ step: '3' })],
     ['who dropped off before the first step', written({ step: 1 })],
     ['who never got to a step that no split goes by', written({ side: 'never' })],
+    ['who never got to a step that there is none of', written({ side: 'never', step: 99 }, byMethodAt(99))],
+    ['who never got to the last step, which splits nothing', written({ side: 'never', step: 4 }, byMethodAt(4))],
     ['a part of a funnel without parts', written({ part: UPI })],
     ['a part without the value it is of', written({ step: 4, part: {} }, BY_METHOD)],
     ['a part by another property', written({ step: 4, part: { plan: 'pro' } }, BY_METHOD)],

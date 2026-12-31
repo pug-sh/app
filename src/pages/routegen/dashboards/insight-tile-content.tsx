@@ -23,6 +23,7 @@ import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-quer
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import { shortestBars } from '../insights/bars'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
@@ -204,14 +205,14 @@ export const DashboardInsightContent = ({
     // A Refresh resolves the tile's own range again, so a board without a range of its own moves to now too.
     [defaultTimeRange, timeRangeOverride, embeddedFromMs, embeddedToMs, refreshes],
   )
+  const insightType = query?.spec?.insightType
   const effectiveGranularity = useMemo(
-    () => granularityOverride ?? getInitialGranularity(query),
-    [granularityOverride, query],
+    () => shortestBars(insightType, granularityOverride ?? getInitialGranularity(query)),
+    [insightType, granularityOverride, query],
   )
 
   // The window actually sent. Compare-vs-prior derives from this and not the raw range, so the two
   // periods stay equal-length and adjacent rather than overlapping by the flooring slice.
-  const insightType = query?.spec?.insightType
   const alignedTimeRange = useMemo(
     () => ({
       from: boardRangeStart(insightType, effectiveTimeRange, effectiveGranularity, timeZone),
@@ -311,8 +312,6 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  const { unseen, alike } = useTileEvents({ answer: data, loading, onMissed })
-
   // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it. It reads
   // the tile's own spec, as the query's has no formulas.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, query?.spec) ? tile.compare : undefined
@@ -347,6 +346,8 @@ export const DashboardInsightContent = ({
     },
     { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
   )
+
+  const { unseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })
 
   useEffect(() => {
     onShown?.(data?.picked && { range: data.picked, granularity: data.granularity, filters: data.filters })

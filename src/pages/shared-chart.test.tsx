@@ -65,6 +65,7 @@ const COUNT = {
   events: [{ event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }],
 }
 const HOW_OFTEN = { ...COUNT, insightType: InsightType.HOW_OFTEN }
+const NEW_AND_LOST = { ...COUNT, insightType: InsightType.NEW_AND_LOST }
 const RETENTION = { insightType: InsightType.RETENTION, events: [{ event: { kind: 'signup' } }] }
 
 const drawn = (spec: MessageInitShape<typeof InsightQuerySpecSchema> = COUNT, viewMode = DashboardTileViewMode.LINE) =>
@@ -350,6 +351,15 @@ describe('where others can change the dates', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Week' }))
     expect(asked()).toEqual([NOTHING])
     expect(chip('granularity')).toBe('granularityDay')
+  })
+
+  it('has bars of a day at least for New and lost, and says why', async () => {
+    await opened({ tile: drawn(NEW_AND_LOST) })
+    fireEvent.click(screen.getByText('granularity'))
+    fireEvent.focus(screen.getByRole('button', { name: 'Hour' }))
+    expect(await screen.findByText('Too short to say who is lost', { ignore: '[hidden]' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    await waitFor(() => expect(asked().at(-1)).toEqual({ from: undefined, granularity: 'WEEK' }))
   })
 
   it('has no bars to choose for a chart without any, and starts it on a whole hour', async () => {

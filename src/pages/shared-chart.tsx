@@ -12,7 +12,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { AnswerTime } from './routegen/dashboards/answer-age'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
 import type { AnswerAge } from './routegen/dashboards/stored-answers'
-import { firstBar } from './routegen/insights/bars'
+import { barsBlockedReason, firstBar } from './routegen/insights/bars'
 import { granularities } from './routegen/insights/constants'
 import { daysOf, rowsBlockedReason } from './routegen/insights/retention-days'
 import { Shell } from './shared-dashboard-skeleton'
@@ -35,7 +35,7 @@ const datesLine = (range: TimeRange, timeZone: string) => {
   return range.label ? `${presetName(range.label)} · ${said}` : said
 }
 
-const HAS_BARS = [InsightType.TRENDS, InsightType.RETENTION]
+const HAS_BARS = [InsightType.TRENDS, InsightType.RETENTION, InsightType.NEW_AND_LOST]
 
 /** The page of a link to one chart. Its visitor can change the dates only where its owner lets them. */
 export const SharedChart = ({
@@ -86,7 +86,11 @@ export const SharedChart = ({
           options={granularities()}
           value={picked.granularity || granularity}
           onChange={onGranularityChange}
-          isOptionDisabled={size => rowsBlockedReason(daysOf(spec), size) ?? granularityDisabledReason(size, chosen)}
+          isOptionDisabled={size =>
+            barsBlockedReason(spec.insightType, size) ??
+            rowsBlockedReason(daysOf(spec), size) ??
+            granularityDisabledReason(size, chosen)
+          }
         />
       )}
     </>

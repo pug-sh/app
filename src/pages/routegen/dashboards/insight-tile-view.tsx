@@ -25,7 +25,7 @@ import { formatTooltipDate } from '../insights/charts/helpers'
 import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
 import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
@@ -200,7 +200,8 @@ export const InsightTileView = ({
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
     [result, flowProperty],
   )
-  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const asked = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const draw = useMemo(() => (unseen ? withoutUnseen(asked, unseen) : asked), [asked, unseen])
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
@@ -394,6 +395,8 @@ export const InsightTileView = ({
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}
+        isNewAndLost={spec?.insightType === InsightType.NEW_AND_LOST}
+        newAndLost={result.case === 'newAndLost' ? result.value : undefined}
         isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
         weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}

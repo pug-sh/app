@@ -21,7 +21,7 @@ import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
 // Upstream sizes a bar to its bucket, so a chart of a few buckets drew slabs: a lone one filled most of the plot.
-const MAX_BAR_WIDTH = 56
+export const MAX_BAR_WIDTH = 56
 
 const SHARE_DOMAINS = { left: shareDomain }
 

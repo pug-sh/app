@@ -25,8 +25,14 @@ const Page = ({
         <div className="mb-8">{header}</div>
       ) : (
         <div className={cn('mb-8 flex items-start justify-between', actionsWrap && 'flex-wrap gap-x-4 gap-y-3')}>
-          {/* Whole on a wide screen, or the actions landing would wrap the description. */}
-          <div className={cn('xl:max-w-full xl:shrink-0', actionsWrap && 'max-xl:grow max-xl:basis-[min-content]')}>
+          {/* Whole on a wide screen, or the actions landing would wrap the description. On others it has a least width,
+              since Chinese can wrap after every character. */}
+          <div
+            className={cn(
+              'xl:max-w-full xl:shrink-0',
+              actionsWrap && 'max-xl:min-w-40 max-xl:grow max-xl:basis-[min-content]',
+            )}
+          >
             <h1 className="text-2xl tracking-tight">{title}</h1>
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>

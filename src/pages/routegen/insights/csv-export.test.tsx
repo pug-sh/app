@@ -11,6 +11,7 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
@@ -21,6 +22,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
 import { COUNTRIES } from '@/test/nested-answers'
+import { WEEKS } from '@/test/new-and-lost-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -29,8 +31,9 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
+import { sentence } from '@/test/sentence'
 import { byTry } from '@/test/tries'
-import { howOftenCsv, nestedTotalsCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
+import { howOftenCsv, nestedTotalsCsv, newAndLostCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { type NestedPart, nestedParts } from './nested-totals'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
@@ -87,15 +90,15 @@ const open = (
   own: Record<string, object | number | string> = {},
 ) => {
   const params = new URLSearchParams({
-    ...Object.fromEntries(
-      Object.entries(own).map(([param, value]) => [param, typeof value === 'string' ? value : JSON.stringify(value)]),
-    ),
     ef: JSON.stringify(events),
     bd: JSON.stringify(['plan']),
     it: String(insightType),
     gr: String(Granularity.DAY),
     tf: String(day(5).getTime()),
     tt: String(to.getTime()),
+    ...Object.fromEntries(
+      Object.entries(own).map(([param, value]) => [param, typeof value === 'string' ? value : JSON.stringify(value)]),
+    ),
   })
   window.history.replaceState(null, '', `/insights?${params}`)
   render(<Insights />)
@@ -189,6 +192,21 @@ it.each(['Pie', 'Treemap'])("exports the days' own numbers behind a %s, not the 
   expect(await readDownload('pug-insights-trends.csv')).toBe(
     'Date,Paid\r\n2026-12-05,2\r\n2026-12-06,4\r\n2026-12-07,9\r\n',
   )
+})
+
+// The chart says below it that the event hasn't come in, which a file can't.
+it('exports the zeros of an event that the chart leaves out', async () => {
+  const events = [{ name: 'purchase', count: 2n }]
+  getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, { events }))
+  const series = [
+    { eventKind: 'purchase', eventIndex: 0, points: [point(5, 2)] },
+    { eventKind: 'wishlist_added', eventIndex: 1, points: [point(5, 0)] },
+  ]
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+  open(InsightType.TRENDS, day(6), rowsOf('purchase', 'wishlist_added'), { bd: [] })
+  expect(await screen.findByText(sentence('No wishlist_added events yet'))).toBeTruthy()
+  expect(document.querySelectorAll('p.tabular-nums')).toHaveLength(1)
+  expect(await readDownload('pug-insights-trends.csv')).toBe('Date,purchase,wishlist_added\r\n2026-12-05,2,0\r\n')
 })
 
 it('exports every retention split with a zero for finished buckets and a blank for unfinished ones', async () => {
@@ -310,6 +328,17 @@ it.each([
   })
   const [heads] = (await weekdayHourCsv(create(WeekdayHourResultSchema), spec).text()).split('\r\n')
   expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
+})
+
+it('exports who was new, came back, stayed and was lost, and leaves out who a running week will lose', async () => {
+  const lines = (await newAndLostCsv(create(NewAndLostResultSchema, WEEKS), 'UTC').text()).trimEnd().split('\r\n')
+  expect(lines).toEqual([
+    '\uFEFFWeek,New,Back after a break,Stayed,Lost',
+    '2026-11-29,330,55,930,310',
+    '2026-12-06,440,60,1000,315',
+    '2026-12-13,500,60,1200,300',
+    '2026-12-20,270,35,815,',
+  ])
 })
 
 // Every number is there once, so a pivot table adds up to the whole.

@@ -2,9 +2,10 @@ import { create } from '@bufbuild/protobuf'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
-import { firstStepWith, lacking, openedStep, useBreakdownStep } from './breakdown-step'
+import { standardProperties } from '@/lib/well-known-events'
+import { firstStepWith, lacking, onlyStepDiffers, openedStep, useBreakdownStep } from './breakdown-step'
 
 // What the events of a step were sent with. Pug's own are listed for every event, also where none of them has one.
 const sent = (...own: string[]) =>
@@ -46,15 +47,28 @@ it('says what a step was sent without', () => {
 
 // It can bring any property once it comes in.
 describe('an event that has not come in yet', () => {
-  const unseen = { ...sent('payment_type'), unseen: true }
+  // Nothing is counted of it, neither what it always brings nor Pug's own.
+  const unseen = {
+    ...create(GetFilterSchemaResponseSchema, {
+      autoPropertyKeys: [{ name: '$country' }],
+      customPropertyKeys: standardProperties('wishlist_added'),
+    }),
+    unseen: true,
+  }
 
   it('is without a property only where Pug knows', () => {
-    expect(lacking(unseen, ['payment_type', '$country'])).toEqual([])
-    expect(lacking(unseen, ['payment_type', 'cart_id'])).toBeUndefined()
+    expect(lacking(unseen, ['productId', 'price'])).toEqual([])
+    expect(lacking(unseen, ['productId', 'cart_id'])).toBeUndefined()
+    expect(lacking(unseen, ['$country'])).toBeUndefined()
   })
 
   it.each([
-    ['is taken where it always has the property', [SHOP.viewed, unseen, SHOP.paid], ['payment_type'], 2],
+    [
+      'is taken where it always has the property',
+      [SHOP.viewed, unseen, sent('productId'), SHOP.paid],
+      ['productId'],
+      2,
+    ],
     ['is taken where only the last step has it', [SHOP.viewed, unseen, SHOP.paid], ['payment_method'], 2],
     ['is taken where no other step has it', [SHOP.viewed, unseen, SHOP.added], ['payment_method'], 2],
     ['is taken before a last step without it', [unseen, SHOP.viewed], ['payment_method'], 1],
@@ -64,9 +78,20 @@ describe('an event that has not come in yet', () => {
   ])('%s', (_, steps, properties, step) => expect(firstStepWith(steps, properties)).toBe(step))
 })
 
+it('tells a found step from an edit', () => {
+  const split = (breakdownStep?: number, property = 'payment_method') =>
+    create(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, breakdowns: [{ property }], breakdownStep })
+  expect(onlyStepDiffers(split(4), split(3))).toBe(true)
+  expect(onlyStepDiffers(split(4), split())).toBe(true)
+  expect(onlyStepDiffers(split(3), split(3))).toBe(false)
+  expect(onlyStepDiffers(split(4), split(3, 'cart_id'))).toBe(false)
+})
+
 describe('the step of a split', () => {
   const [viewed, added, started, paid] = Object.keys(SHOP).map(kind => createEntry(kind))
-  const FUNNEL = { rows: [viewed, added, started, paid], breakdowns: ['payment_method'], known: true }
+  const READ = { read: Object.keys(SHOP), loading: false }
+  const UNREAD: typeof READ = { read: [], loading: true }
+  const FUNNEL = { rows: [viewed, added, started, paid], breakdowns: ['payment_method'], ...READ }
   // A page whose funnel changes, opened with a split by a step, or as another chart. `split` is what its two controls do.
   const open = (step: number | 'another chart', first: Partial<typeof FUNNEL> = {}) => {
     let page = { ...FUNNEL, ...first }
@@ -74,8 +99,14 @@ describe('the step of a split', () => {
     const breakdownStep = step === 'another chart' || step === 1 ? undefined : step
     const opened = openedStep({ insightType, breakdowns: page.breakdowns, breakdownStep }, page.rows)
     const { result, rerender } = renderHook(
-      ({ rows, breakdowns, known }: typeof FUNNEL) =>
-        useBreakdownStep({ rows, breakdowns, schemaOf: kind => (known ? SHOP[kind] : undefined), opened }),
+      ({ rows, breakdowns, read, loading }: typeof FUNNEL) =>
+        useBreakdownStep({
+          rows,
+          breakdowns,
+          schemaOf: kind => (read.includes(kind) ? SHOP[kind] : undefined),
+          loading,
+          opened,
+        }),
       { initialProps: page },
     )
     const change = (next: Partial<typeof FUNNEL>) => {
@@ -153,19 +184,53 @@ describe('the step of a split', () => {
   })
 
   it('goes on as it was opened while nobody knows what the events have', () => {
-    const page = open(2, { known: false })
+    const page = open(2, UNREAD)
     expect(page.step()).toBe(2)
     page.split('payment_method', '$country')
     expect(page.step()).toBe(2)
-    page.change({ known: true })
+    page.change(READ)
     expect(page.step()).toBe(2)
   })
 
-  it('goes on by the last step while nobody knows whether another has the property', () => {
-    const page = open(4, { known: false })
-    expect(page.step()).toBe(4)
-    page.change({ known: true })
-    expect(page.step()).toBe(3)
+  // No chart is drawn or saved by the last step. So nobody keeps one by a step that is only taken for now.
+  describe('while the properties of its events are read', () => {
+    it.each<[string, number | 'another chart', string[]]>([
+      ['a breakdown that was just added', 1, []],
+      ['a chart that just became a funnel', 'another chart', ['payment_method']],
+      ['one that was opened by it', 4, ['payment_method']],
+    ])('is the last of %s', (_, step, breakdowns) => {
+      const page = open(step, { ...UNREAD, breakdowns })
+      if (breakdowns.length === 0) page.split('payment_method')
+      expect(page.step()).toBe(4)
+      page.change(READ)
+      expect(page.step()).toBe(3)
+    })
+
+    it('is found once no unread one can come before it', () => {
+      const page = open(1, { breakdowns: [], read: ['viewed', 'added', 'started'], loading: true })
+      page.split('payment_method')
+      expect(page.step()).toBe(3)
+      page.split('order_id')
+      expect(page.step()).toBe(4)
+      page.split('product_id')
+      expect(page.step()).toBeUndefined()
+    })
+
+    it('stays found as an event is taken out', () => {
+      const page = open(1, { breakdowns: [] })
+      page.split('plan')
+      expect(page.step()).toBeUndefined()
+      page.change({ rows: [viewed, added, paid], loading: true })
+      expect(page.step()).toBeUndefined()
+    })
+
+    it('is step 1 once they could not be read', () => {
+      const page = open(1, { ...UNREAD, breakdowns: [] })
+      page.split('payment_method')
+      expect(page.step()).toBe(4)
+      page.change({ loading: false })
+      expect(page.step()).toBeUndefined()
+    })
   })
 
   // Only a saved one can have such an event, and the form has no row for it.

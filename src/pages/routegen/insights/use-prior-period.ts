@@ -6,6 +6,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { buildComparisonQuery, formatComparePeriodLabel, untilNow } from '../dashboards/compare-query'
+import { drawnEvents } from './drawn-events'
 import { resultFor } from './helpers'
 
 export const usePriorPeriod = (
@@ -46,11 +47,12 @@ export const usePriorPeriod = (
     const label = formatComparePeriodLabel(compareWindow)
     if (error) return { label, failed: { label, retry } }
     if (dataKey !== key || !data) return { label, loading }
-    if (data.result.case === 'funnel') return { label, funnel: data }
-    if (data.result.case !== 'trends') return { label, loading }
-    const { series } = data.result.value
+    const { spec, result, granularity, fillRange, coveredRange } = data
+    const drawn = drawnEvents(spec, result)
+    if (result.case === 'funnel') return { label, funnel: data, drawn }
+    if (result.case !== 'trends') return { label, loading }
+    const { series } = result.value
     if (series.every(entry => entry.points.length === 0)) return { label, empty: true }
-    const { granularity, fillRange, coveredRange } = data
-    return { label, trends: { series, label, granularity, fillRange, coveredRange } }
+    return { label, trends: { series, label, granularity, fillRange, coveredRange }, drawn }
   }, [request, compareWindow, error, data, dataKey, key, loading, retry])
 }

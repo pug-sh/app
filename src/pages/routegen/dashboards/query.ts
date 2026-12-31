@@ -293,8 +293,9 @@ const buildSpecBody = ({
     })
   }
 
-  // How often people did an event has no breakdown. The editor keeps them for the type it was switched from.
-  const splitBy = insightType === InsightType.HOW_OFTEN ? [] : breakdowns
+  // Neither has a breakdown. The editor keeps them for the type it was switched from.
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
+  const splitBy = insightType === InsightType.HOW_OFTEN || isNewAndLost ? [] : breakdowns
   const splits = {
     breakdowns: splitBy.map(property => ({ property })),
     breakdownLimit: splitBy.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
@@ -321,7 +322,8 @@ const buildSpecBody = ({
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
     ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,
-    includeCookieless,
+    // Kept in the same way: the server refuses them here.
+    includeCookieless: includeCookieless && !isNewAndLost,
     // The line shows no times between the steps, and they cost a query of their own.
     includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true && !overTime,
     sameProperties: insightType === InsightType.FUNNEL ? sameProperties : [],

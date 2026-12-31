@@ -394,6 +394,7 @@ const RESULT_CASE_BY_TYPE: Partial<Record<InsightType, string>> = {
   [InsightType.SESSION_STATS]: 'trends',
   [InsightType.FUNNEL]: 'funnel',
   [InsightType.RETENTION]: 'retention',
+  [InsightType.NEW_AND_LOST]: 'newAndLost',
   [InsightType.HOW_OFTEN]: 'howOften',
   [InsightType.USER_FLOW]: 'userFlow',
   [InsightType.TOP_K]: 'topK',

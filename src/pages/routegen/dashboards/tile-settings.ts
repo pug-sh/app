@@ -57,6 +57,9 @@ export const mapTileViewModes = () => [{ label: t`Map`, value: DashboardTileView
 
 export const howOftenTileViewModes = () => [{ label: t`How often`, value: DashboardTileViewMode.HOW_OFTEN }] as const
 
+export const newAndLostTileViewModes = () =>
+  [{ label: t`New and lost`, value: DashboardTileViewMode.NEW_AND_LOST }] as const
+
 export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | undefined): DashboardTileViewMode => {
   switch (mode) {
     case DashboardTileViewMode.LINE:
@@ -71,6 +74,7 @@ export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | un
     case DashboardTileViewMode.MAP:
     case DashboardTileViewMode.HOW_OFTEN:
     case DashboardTileViewMode.WEEKDAY_HOUR:
+    case DashboardTileViewMode.NEW_AND_LOST:
       return mode
     default:
       return DEFAULT_DASHBOARD_TILE_VIEW_MODE
@@ -96,11 +100,12 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
     // selects the chart for one. It is still read: insight-tile-view computes effectiveViewMode for
     // every tile, and content.tsx uses it for sizing and legend placement above that dispatch.
     // Mapping to the default is what makes a tile left on one of these after switching insight type
-    // degrade to a line chart rather than falling through the switch into bars. So do HOW_OFTEN and WEEKDAY_HOUR.
+    // degrade to a line chart rather than falling through the switch into bars. So do the three after them.
     case DashboardTileViewMode.SANKEY:
     case DashboardTileViewMode.MAP:
     case DashboardTileViewMode.HOW_OFTEN:
     case DashboardTileViewMode.WEEKDAY_HOUR:
+    case DashboardTileViewMode.NEW_AND_LOST:
     case DashboardTileViewMode.LINE:
     default:
       return 'line'
@@ -127,6 +132,7 @@ export const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode
   [InsightType.MAP]: DashboardTileViewMode.MAP,
   [InsightType.HOW_OFTEN]: DashboardTileViewMode.HOW_OFTEN,
   [InsightType.WEEKDAY_HOUR]: DashboardTileViewMode.WEEKDAY_HOUR,
+  [InsightType.NEW_AND_LOST]: DashboardTileViewMode.NEW_AND_LOST,
 }
 
 const PINNED_VIEW_MODES: ReadonlySet<DashboardTileViewMode | undefined> = new Set(Object.values(PINNED_VIEW_MODE))
@@ -192,6 +198,7 @@ export const isUnreadableTile = ({ content }: DashboardTile) =>
 // Whether a tile's chart has notes. A trend's number, pie, sunburst and table have none.
 export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) => {
   const spec = content.case === 'insight' ? content.value.spec : undefined
+  if (spec?.insightType === InsightType.NEW_AND_LOST) return true
   if (spec?.insightType !== InsightType.TRENDS && !spec?.includePoints) return false
   const drawn = drawnViewMode(spec, viewMode)
   return drawn !== DashboardTileViewMode.KPI && viewDrawsNotes(dashboardTileViewModeToViewMode(drawn))

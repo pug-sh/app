@@ -246,6 +246,22 @@ describe('the previous period', () => {
     expect(inAddress('compare')).toBe('prior')
   })
 
+  // As after a history was brought in, until the server lists its names.
+  it('shows that an event was in before', async () => {
+    rpc.getFilterSchema.mockResolvedValue(sent('app_open'))
+    rpc.query.mockImplementationOnce(async (request: QueryRequest) => {
+      const answer = answerByDay(request)
+      for (const { steps, points } of answer.result.case === 'funnel' ? answer.result.value.series : []) {
+        steps[1].total = 0
+        for (const point of points) point.convertedCount = 0n
+      }
+      return answer
+    })
+    await open(OVER_TIME, 'compare=prior')
+    expect(await screen.findByText('Dashed line is the previous period', { exact: false })).toBeTruthy()
+    expect(screen.queryByText(sentence('No purchase events yet'))).toBeNull()
+  })
+
   it('is one line, so it needs a funnel without a breakdown', async () => {
     await open(OVER_TIME, 'compare=prior', param('bd', ['$country']))
     expect(await screen.findByRole('checkbox', { name: /Germany/ })).toBeTruthy()
