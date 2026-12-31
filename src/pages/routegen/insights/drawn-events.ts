@@ -3,8 +3,13 @@ import type {
   InsightQuerySpec,
   QueryResponse,
   RetentionResult,
+  TrendSeries,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventNames } from '../dashboards/names'
+
+// Each of several events has a line, of zeros where only the others have something. How much amounts vary can be 0 in
+// every bucket and still have a total.
+const hasValue = ({ points, total }: TrendSeries) => total !== 0 || points.some(({ value }) => value !== 0)
 
 const inFunnel = ({ events }: InsightQuerySpec, { series, stepEvents }: FunnelResult) => [
   ...series.flatMap(({ steps }) => steps.filter(({ total }) => total > 0).map(({ eventKind }) => eventKind)),
@@ -52,7 +57,9 @@ const hasAnything = (result: QueryResponse['result']) => {
 const inAnswer = (spec: InsightQuerySpec, result: QueryResponse['result']) => {
   if (result.case === 'funnel') return inFunnel(spec, result.value)
   if (result.case === 'retention') return inRetention(spec, result.value)
-  if (result.case === 'trends' && spec.events.length > 1) return result.value.series.map(({ eventKind }) => eventKind)
+  if (result.case === 'trends' && spec.events.length > 1) {
+    return result.value.series.filter(hasValue).map(({ eventKind }) => eventKind)
+  }
   return hasAnything(result) ? eventNames(spec) : []
 }
 
@@ -61,4 +68,13 @@ export const drawnEvents = (spec: InsightQuerySpec | undefined, result: QueryRes
   if (!spec) return []
   const drawn = new Set(inAnswer(spec, result))
   return eventNames(spec).filter(name => drawn.has(name))
+}
+
+/**
+ * The event of a query that has a usual range. That begins with the event's first number, so the event was in before,
+ * though the answer may have nothing of it. Which of a formula's events it was can't be told.
+ */
+export const usualEvents = (spec: InsightQuerySpec | undefined, result: QueryResponse['result']) => {
+  const hasRange = result.case === 'trends' && !!result.value.usualRange?.points.length
+  return spec && spec.events.length < 2 && hasRange ? eventNames(spec) : []
 }

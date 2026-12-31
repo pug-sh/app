@@ -32,6 +32,8 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
     children({ width: 800, height: 400 }),
 }))
+// Its code loads on demand, so it can be there before a test ends, and drawing it takes a browser.
+vi.mock('./charts/treemap-chart', () => ({ default: () => null }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom(rpc), dashboardsRPCAtom: atom(rpc) }
