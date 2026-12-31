@@ -20,7 +20,7 @@ import {
 import { i18n } from '@/lib/language'
 import { validator } from '@/network/validator'
 import { speakTestLanguage } from '@/test/test-language'
-import { comparisonWords, hasOneFigure, isCount, mayCompare } from './note-comparison'
+import { comparisonWords, hasOneFigure, isCount, isOneBucket, mayCompare } from './note-comparison'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from './note-ranges'
 
 const { PERSON, TRAFFIC_SOURCE, BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT, RELEASE } = Origin
@@ -116,6 +116,31 @@ describe('isCount', () => {
   })
 })
 
+describe('isOneBucket', () => {
+  const now = new Date('2026-12-26T12:00Z')
+
+  // December 6 is a Sunday, and a chart's weeks start on one.
+  it.each<[string, string, Origin, string, string | undefined, boolean]>([
+    ['a day', 'UTC', PERSON, '2026-12-04T00:00Z', '2026-12-05T00:00Z', true],
+    ['a day of 23 hours', 'Europe/London', PERSON, '2027-03-28T00:00Z', '2027-03-28T23:00Z', true],
+    ['a day of 25 hours', 'America/New_York', PERSON, '2026-11-01T04:00Z', '2026-11-02T05:00Z', true],
+    ['24 hours of two days', 'UTC', PERSON, '2026-12-04T15:00Z', '2026-12-05T15:00Z', false],
+    ['two days', 'UTC', PERSON, '2026-12-04T00:00Z', '2026-12-06T00:00Z', false],
+    ['an hour', 'Asia/Kolkata', PERSON, '2026-12-04T15:30Z', '2026-12-04T16:30Z', true],
+    ['an hour of two', 'Asia/Kolkata', PERSON, '2026-12-04T15:00Z', '2026-12-04T16:00Z', false],
+    ['a week', 'UTC', PERSON, '2026-12-06T00:00Z', '2026-12-13T00:00Z', true],
+    ['a week from Monday', 'UTC', PERSON, '2026-12-07T00:00Z', '2026-12-14T00:00Z', false],
+    ['the days after a Sunday', 'UTC', PERSON, '2026-12-06T00:00Z', undefined, true],
+    ['the days after a Monday', 'UTC', PERSON, '2026-12-07T00:00Z', undefined, false],
+    ['the days after a Sunday, not over yet', 'UTC', PERSON, '2026-12-20T00:00Z', undefined, false],
+    ['the days after a surge of one day', 'UTC', TRAFFIC_SOURCE, '2026-12-06T00:00Z', '2026-12-07T00:00Z', false],
+    ['the days after a surge on a Saturday', 'UTC', TRAFFIC_SOURCE, '2026-12-05T00:00Z', '2026-12-06T00:00Z', true],
+  ])('%s', (_name, timeZone, origin, start, end, is) => {
+    const note = noted(origin, new Date(start), end ? new Date(end) : undefined)
+    expect(isOneBucket(note, timeZone, now)).toBe(is)
+  })
+})
+
 type Window = MessageInitShape<typeof ComparedWindowSchema>
 
 const START = new Date('2026-12-04T15:00:00Z')
@@ -136,6 +161,8 @@ interface Case {
   // Each week's figure, nearest first, with why where it doesn't count.
   weeks: (number | [figure: number, why: Exclusion])[]
   usual?: boolean
+  // Where the range that the chart draws over the same time starts and ends.
+  range?: [low: number, high: number]
 }
 
 const compared = ({ from = START, to = later(from, 7 * DAY_MS), back = [7, 14, 21, 28], ...rest }: Case) =>
@@ -146,6 +173,8 @@ const compared = ({ from = START, to = later(from, 7 * DAY_MS), back = [7, 14, 2
       return windowOf(later(from, -back[i] * DAY_MS), later(to, -back[i] * DAY_MS), figure, why)
     }),
     usual: rest.usual,
+    usualLow: rest.range?.[0],
+    usualHigh: rest.range?.[1],
   })
 
 const said = (given: Case, timeZone = 'UTC', format?: Parameters<typeof comparisonWords>[3]) => {
@@ -179,6 +208,12 @@ describe('comparisonWords', () => {
       'one with nothing',
       { after: 0, weeks: QUIET, usual: false },
       ['7 days after: 0', '7 days before: 38', 'Fewer than usual: the 4 weeks before had 33 to 47.'],
+    ],
+    // Beside its weeks before, it would read as an ordinary one.
+    [
+      'one in which Pug noted a fall',
+      { after: 36, weeks: QUIET, usual: false },
+      ['7 days after: 36', '7 days before: 38', 'Fewer than usual.'],
     ],
     [
       'weeks all alike',
@@ -478,6 +513,52 @@ describe('comparisonWords', () => {
     })
   })
 
+  describe('by the range that the chart draws there, a day', () => {
+    const from = new Date('2026-12-04T00:00:00Z')
+    const to = later(from, DAY_MS)
+    const fair = { note: noted(PERSON, from, to), from, to }
+
+    it.each<[string, Case, string[]]>([
+      [
+        'inside it, though above every week before',
+        { after: 390, weeks: [307, 324, 299, 272], usual: true, range: [295, 399] },
+        ['Same day a week before: 307', 'Nothing unusual.', 'Usually 295 to 399.'],
+      ],
+      [
+        'above it',
+        { after: 1290, weeks: [940, 1010, 880, 1100], usual: false, range: [812, 1240] },
+        ['Same day a week before: 940', 'More than usual.', 'Usually 812 to 1,240.'],
+      ],
+      [
+        'under it, though above every week before',
+        { after: 300, weeks: [280, 290, 270, 260], usual: false, range: [310, 450] },
+        ['Same day a week before: 280', 'Fewer than usual.', 'Usually 310 to 450.'],
+      ],
+      [
+        'above one that starts at nobody',
+        { after: 3, weeks: [1, 0, 0, 2], usual: false, range: [0, 2] },
+        ['Same day a week before: 1', 'More than usual.', 'Usually 0 to 2.'],
+      ],
+      [
+        'inside it, where Pug noted a fall',
+        { after: 18, weeks: [20, 22, 19, 21], usual: false, range: [2, 30] },
+        ['Same day a week before: 20', 'Fewer than usual.'],
+      ],
+      [
+        'after a week that a note marks',
+        { after: 121, weeks: [[500, NOTE], 98, 130, 110], usual: true, range: [90, 140] },
+        [
+          'Same day 2 weeks before: 98',
+          'Nothing unusual.',
+          'Usually 90 to 140.',
+          'The nearest week is left out: a note marks it as unusual.',
+        ],
+      ],
+    ])('%s', (_name, given, says) => {
+      expect(said({ ...fair, ...given }).says.slice(1)).toEqual(says)
+    })
+  })
+
   it('calls a week over a clock change seven days', () => {
     // London's clocks go back on October 25.
     const from = new Date('2026-10-22T09:00:00Z')
@@ -524,6 +605,8 @@ describe('comparisonWords', () => {
         ],
       }),
       said({ to: later(START, 37 * HOUR_MS), after: 112, weeks: QUIET }),
+      said({ after: 51, weeks: QUIET, usual: true, range: [30, 60] }),
+      said({ after: 36, weeks: QUIET, usual: false }),
     ].flatMap(each => each.says)
     expect(says.join('\n')).not.toMatch(/[a-z]/i)
   })
