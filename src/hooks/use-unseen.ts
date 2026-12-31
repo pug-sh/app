@@ -1,7 +1,9 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
 import { isUnseen } from '@/lib/event-names'
+import { isSavedKind, kindsOf } from '@/lib/saved-events'
 import { askForEventsAtom, knownEventsAtom } from '@/pages/routegen/events/filter-schema.atoms'
+import { useSavedEvents } from './use-saved-events'
 
 const ASK_EVERY_MS = 60_000
 const NONE: readonly string[] = []
@@ -27,7 +29,8 @@ const useStable = (names: string[]) => {
 
 /**
  * Those of a page's events that haven't come in, for the page to say so. While it does, it asks for them once a minute,
- * and never in a tab that nobody looks at. There are none where nobody can tell.
+ * and never in a tab that nobody looks at. There are none where nobody can tell. A saved event is one of them until one
+ * of the events that it counts is in.
  */
 export const useUnseen = (
   kinds: readonly string[],
@@ -49,7 +52,13 @@ export const useUnseen = (
 ) => {
   const known = useAtomValue(knownEventsAtom)
   const ask = useSetAtom(askForEventsAtom)
-  const missing = useStable(known ? [...new Set(kinds)].filter(kind => isUnseen(known, kind)) : [])
+  const { events: saved } = useSavedEvents(kinds.some(isSavedKind))
+  const hasNone = (kind: string) => {
+    const counted = kindsOf(kind, saved) ?? []
+    return counted.length > 0 && counted.every(each => isUnseen(known, each))
+  }
+  const missing = useStable(known ? [...new Set(kinds)].filter(hasNone) : [])
+  const awaited = useStable([...new Set(missing.flatMap(kind => kindsOf(kind, saved) ?? []))])
 
   const said = useRef({ answer, kinds: NONE })
   const stays = (kind: string) => !!answer && said.current.answer === answer && said.current.kinds.includes(kind)
@@ -61,11 +70,11 @@ export const useUnseen = (
   }, [answer, unseen])
 
   useEffect(() => {
-    if (missing.length === 0) return
-    const askNow = () => void ask(missing)
+    if (awaited.length === 0) return
+    const askNow = () => void ask(awaited)
     if (!document.hidden) askNow()
     return everyMinuteInFront(askNow)
-  }, [missing, ask])
+  }, [awaited, ask])
 
   // In by now, though the page's answer is still the one from before.
   const isLate = unseen.some(kind => !missing.includes(kind))

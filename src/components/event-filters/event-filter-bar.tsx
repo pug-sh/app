@@ -27,6 +27,7 @@ export const EventFilterBar = ({
   capReason,
   getEventColor,
   unseen,
+  offersSaved,
   extraRows,
   addActions,
 }: {
@@ -55,6 +56,7 @@ export const EventFilterBar = ({
   getEventColor?: (eventName: string) => string
   // As EventChip has it.
   unseen?: readonly string[]
+  offersSaved?: boolean
   extraRows?: ReactNode
   addActions?: ReactNode
 }) => {
@@ -84,6 +86,7 @@ export const EventFilterBar = ({
         schemaError={schemaError}
         getEventColor={getEventColor}
         unseen={unseen}
+        offersSaved={offersSaved}
       />
     )
   } else if (capReason) {
@@ -110,6 +113,7 @@ export const EventFilterBar = ({
           renderExtra={renderRowExtra}
           getEventColor={getEventColor}
           unseen={unseen}
+          offersSaved={offersSaved}
         />
       ))}
       {extraRows}

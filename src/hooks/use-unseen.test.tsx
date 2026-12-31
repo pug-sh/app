@@ -5,10 +5,13 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { useScopedSchema } from '@/components/event-filters/hooks'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import '@/lib/well-known-events'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
+import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { clearSchemaCache, useGlobalFilterSchema } from './use-global-filter-schema'
 import { useUnseen } from './use-unseen'
 
@@ -16,7 +19,8 @@ const { getFilterSchema } = vi.hoisted(() => ({ getFilterSchema: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ getFilterSchema }) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return { insightsRPCAtom: atom({ getFilterSchema }), savedEventsRPCAtom: atom(savedEventsRPC) }
 })
 
 const ACME = create(ProjectSchema, { id: 'p1', displayName: 'Acme' })
@@ -184,6 +188,50 @@ describe('asking for them', () => {
     await wait(120)
     await look(false)
     expect(asked()).toHaveLength(1)
+  })
+})
+
+describe('a saved event', () => {
+  const LISTED = create(ListResponseSchema, { savedEvents: [SIGNED_UP, TRACKED, OLD_TRIAL] })
+  beforeEach(() => savedEventsRPC.list.mockReset().mockResolvedValue(LISTED))
+
+  it('is asked for by its events, and is in as soon as one of them is', async () => {
+    const { result, onArrival } = await mount({ kinds: ['purchase', TRACKED_KIND] })
+    expect(result.current).toEqual([TRACKED_KIND])
+    expect(asked()).toEqual(['order_tracked', 'parcel_opened'])
+
+    comeIn.p1.parcel_opened = []
+    await wait(60)
+    expect(result.current).toEqual([])
+    expect(onArrival).toHaveBeenCalledTimes(1)
+    await wait(300)
+    expect(asked()).toHaveLength(4)
+    expect(onArrival).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['one of its events is in', SIGNED_UP_KIND],
+    ['it was deleted', OLD_TRIAL_KIND],
+    ['the project has none of that id', '@d5l0a1b2c3d4e5f6g7zz'],
+  ])('is not missing where %s', async (_, kind) => {
+    const { result } = await mount({ kinds: [kind] })
+    expect(result.current).toEqual([])
+    expect(asked()).toEqual([])
+  })
+
+  it('is not missing either while nobody knows its events', async () => {
+    let land = () => {}
+    savedEventsRPC.list.mockReturnValue(new Promise(resolve => (land = () => resolve(LISTED))))
+    const { result, onArrival } = await mount({ kinds: [TRACKED_KIND] })
+    expect(result.current).toEqual([])
+    await act(async () => land())
+    expect(result.current).toEqual([TRACKED_KIND])
+    expect(onArrival).not.toHaveBeenCalled()
+  })
+
+  it('is asked about by nobody who has none', async () => {
+    await mount()
+    expect(savedEventsRPC.list).not.toHaveBeenCalled()
   })
 })
 

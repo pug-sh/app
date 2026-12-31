@@ -1,17 +1,23 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import { ListResponseSchema, SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { savedKind } from '@/lib/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 
 const { getFilterSchema } = vi.hoisted(() => ({ getFilterSchema: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ getFilterSchema }) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return { insightsRPCAtom: atom({ getFilterSchema }), savedEventsRPCAtom: atom(savedEventsRPC) }
 })
 vi.mock('@/data/workspace.atoms', async () => {
   const { atom } = await import('jotai')
-  return { projectHeaderAtom: atom({ 'x-project-id': 'p1' }) }
+  return { activeProjectAtom: atom({ id: 'p1' }), projectHeaderAtom: atom({ 'x-project-id': 'p1' }) }
 })
 
 const { clearSchemaCache, fetchSchemaForKind, useGlobalFilterSchema } = await import('./use-global-filter-schema')
@@ -149,5 +155,49 @@ describe("a whole chart's properties", () => {
   it('are still told apart by event', async () => {
     const { kindSchemas } = await offered('purchase', 'wishlist_added')
     expect(kindSchemas?.map(({ unseen }) => !!unseen)).toEqual([false, true])
+  })
+
+  describe('with a saved event', () => {
+    const SEEN = create(SavedEventSchema, {
+      id: 'd5l0a1b2c3d4e5f6g7ha',
+      displayName: 'Seen or bought',
+      events: [{ kind: 'product_viewed' }, { kind: 'purchase' }],
+    })
+    const LISTED = create(ListResponseSchema, { savedEvents: [SEEN] })
+    const draw = (...kinds: string[]) => {
+      const store = createStore()
+      const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+      return renderHook(
+        () => useGlobalFilterSchema({ baseSchema: null, baseSchemaError: null, selectedEventKinds: kinds }),
+        { wrapper },
+      ).result
+    }
+
+    it('are those that each of its events has', async () => {
+      savedEventsRPC.list.mockReset().mockResolvedValue(LISTED)
+      const result = draw(savedKind(SEEN))
+      await waitFor(() => expect(names(result.current.schema?.customPropertyKeys)).toEqual(['productId']))
+      expect(result.current.kindSchemas).toHaveLength(2)
+      expect(getFilterSchema.mock.calls.map(([{ eventKind }]) => eventKind)).toEqual(['product_viewed', 'purchase'])
+    })
+
+    it('are told by event only once its events are known', async () => {
+      let land = () => {}
+      savedEventsRPC.list.mockReset().mockReturnValue(new Promise(resolve => (land = () => resolve(LISTED))))
+      const result = draw('purchase', savedKind(SEEN))
+      await waitFor(() => expect(result.current.schema).not.toBeNull())
+      expect(result.current.kindSchemas).toBeNull()
+
+      await act(async () => land())
+      await waitFor(() => expect(result.current.kindSchemas).toHaveLength(2))
+    })
+
+    it('say so where its events cannot be read', async () => {
+      vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+      savedEventsRPC.list.mockReset().mockRejectedValue(new Error('down'))
+      const result = draw(savedKind(SEEN))
+      await waitFor(() => expect(result.current.kindError).toBe('Failed to load filter schema'))
+      expect(result.current.kindSchemas).toBeNull()
+    })
   })
 })
