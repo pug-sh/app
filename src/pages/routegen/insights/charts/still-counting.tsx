@@ -1,7 +1,12 @@
 import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
-import { Fragment, useLayoutEffect } from 'react'
-import { useChartHoverSelector, useChartStable, useSettledYScale } from '@/components/charts/chart-context'
+import { useLayoutEffect, useState } from 'react'
+import {
+  useChartHoverSelector,
+  useChartHoverStore,
+  useChartStable,
+  useSettledYScale,
+} from '@/components/charts/chart-context'
 import { Line } from '@/components/charts/line'
 import { SeriesHoverDim } from '@/components/charts/series-hover-dim'
 import { accessModeAtom, themeStyleAtom } from '@/data/theme.atoms'
@@ -72,22 +77,18 @@ const useFloor = ({ from }: OpenEnd, goals: readonly Goal[], room: number) => {
   return floor
 }
 
-/** The strip behind the buckets that can still rise, and the paints that part a line in two there. */
+/** The strip behind the buckets that can still rise. */
 export function OpenShade({
   open,
-  id,
-  colors,
   goals,
   onCaption,
 }: {
   open: OpenEnd
-  id: string
-  colors: readonly SeriesColor[]
   goals: readonly Goal[]
   // Told what to say elsewhere, or undefined where the strip says it. Its identity has to be stable.
   onCaption?: (caption: EndCaption | undefined) => void
 }) {
-  const { innerWidth, innerHeight, solid, left } = useStrip(open)
+  const { innerWidth, innerHeight, left } = useStrip(open)
   const { contrast } = useAtomValue(accessModeAtom)
   const { line: lineWidth } = useAtomValue(themeStyleAtom)
   // A page can stay open past the end of the last one.
@@ -107,24 +108,8 @@ export function OpenShade({
     return () => onCaption?.(undefined)
   }, [onCaption, caption])
 
-  const cut = innerWidth > 0 ? solid / innerWidth : 0
-  const across = { gradientUnits: 'userSpaceOnUse', x1: 0, x2: innerWidth, y1: 0, y2: 0 } as const
   return (
     <g pointerEvents="none" data-open-end>
-      <defs>
-        {colors.map(({ line }, series) => (
-          <Fragment key={series}>
-            <linearGradient id={solidId(id, series)} {...across}>
-              <stop offset={cut} stopColor={line} />
-              <stop offset={cut} stopColor={line} stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id={dotsId(id, series)} {...across}>
-              <stop offset={cut} stopColor={line} stopOpacity={0} />
-              <stop offset={cut} stopColor={line} />
-            </linearGradient>
-          </Fragment>
-        ))}
-      </defs>
       <rect x={left} width={Math.max(width, 0)} height={innerHeight} className="fill-foreground/[0.045]" />
       {left > 0 ? (
         <line
@@ -149,7 +134,72 @@ export function OpenShade({
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 OpenShade.displayName = 'Weekends'
 
-/** Each line past the last bucket that is over, in dots. Drawn after the lines, which OpenShade's paint ends there. */
+// Whether a line has been at rest since this mounted. Only what is drawn after the lines can ask, since each says in a
+// layout effect of its own that it moves.
+const useArrived = (dataKey: string) => {
+  const seriesY = useChartHoverStore()?.seriesY
+  const [hasArrived, setHasArrived] = useState(false)
+  useLayoutEffect(() => {
+    if (hasArrived) return
+    const look = () => {
+      if (!seriesY?.get(dataKey)) setHasArrived(true)
+    }
+    look()
+    // Later, since a line that sets off again on its way first says that it has stopped.
+    return seriesY?.subscribe(() => queueMicrotask(look))
+  }, [hasArrived, seriesY, dataKey])
+  return hasArrived
+}
+
+// A line past the last bucket that is over, in dots, and the paints that part it in two there. New dates bring the dots
+// while the line still moves from its old shape: it stays whole until it is in place.
+function DottedEnd({
+  open,
+  id,
+  series,
+  color,
+  width,
+}: {
+  open: OpenEnd
+  id: string
+  series: number
+  color: SeriesColor | undefined
+  width: number
+}) {
+  const { innerWidth, solid } = useStrip(open)
+  const dataKey = `series${series}`
+  const hasArrived = useArrived(dataKey)
+  const cut = innerWidth > 0 ? solid / innerWidth : 0
+  const across = { gradientUnits: 'userSpaceOnUse', x1: 0, x2: innerWidth, y1: 0, y2: 0 } as const
+  return (
+    <>
+      <defs>
+        <linearGradient id={solidId(id, series)} {...across}>
+          <stop offset={cut} stopColor={color?.line} />
+          <stop offset={cut} stopColor={color?.line} stopOpacity={hasArrived ? 0 : 1} />
+        </linearGradient>
+        <linearGradient id={dotsId(id, series)} {...across}>
+          <stop offset={cut} stopColor={color?.line} stopOpacity={0} />
+          <stop offset={cut} stopColor={color?.line} />
+        </linearGradient>
+      </defs>
+      {hasArrived ? (
+        <Line
+          connectNulls={false}
+          curve={SERIES_CURVE}
+          dataKey={dataKey}
+          fadeEdges={false}
+          showHighlight={false}
+          stroke={`url(#${dotsId(id, series)})`}
+          strokeDasharray={`0.1,${2.5 * width}`}
+          strokeWidth={width}
+        />
+      ) : null}
+    </>
+  )
+}
+
+/** The end of each line that can still rise, in dots. Goes after the lines. */
 export function OpenDots({
   open,
   id,
@@ -169,19 +219,10 @@ export function OpenDots({
   const { line } = useAtomValue(themeStyleAtom)
   // A dot reads lighter than a line of its width.
   const width = Math.max(LEAST_DOT, 1.2 * (line ?? TODAYS_LINE))
-  return colors.map((_, series) =>
-    open.dotted[series] ? (
+  return open.dotted.map((isDotted, series) =>
+    isDotted ? (
       <SeriesHoverDim key={series} enabled={!isLit} dimOpacity={dimOpacity} seriesIndex={series}>
-        <Line
-          connectNulls={false}
-          curve={SERIES_CURVE}
-          dataKey={`series${series}`}
-          fadeEdges={false}
-          showHighlight={false}
-          stroke={`url(#${dotsId(id, series)})`}
-          strokeDasharray={`0.1,${2.5 * width}`}
-          strokeWidth={width}
-        />
+        <DottedEnd open={open} id={id} series={series} color={colors[series]} width={width} />
       </SeriesHoverDim>
     ) : null,
   )

@@ -15,11 +15,17 @@ import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
 const parent = vi.hoisted(() => ({ width: 800 }))
+const motion = vi.hoisted(() => ({ isReduced: false }))
 
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing.
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
     children({ width: parent.width, height: 400 }),
+}))
+
+vi.mock('motion/react', async original => ({
+  ...(await original<typeof import('motion/react')>()),
+  useReducedMotion: () => motion.isReduced,
 }))
 
 // The vendored localPoint needs SVG geometry happy-dom lacks: with no screen CTM it falls back to the bounding rect,
@@ -36,6 +42,7 @@ const NOW = new Date('2026-12-31T15:20:00Z')
 
 beforeEach(() => {
   parent.width = 800
+  motion.isReduced = false
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
 })
@@ -64,10 +71,13 @@ const strip = (container: HTMLElement) => container.querySelector('[data-open-en
 const words = (container: HTMLElement) =>
   [...(strip(container)?.querySelectorAll('text') ?? [])].map(text => text.textContent)
 const stops = (container: HTMLElement, paint: string) =>
-  [...(strip(container)?.querySelectorAll(`linearGradient[id*="${paint}"] stop`) ?? [])].map(stop => [
+  [...container.querySelectorAll(`linearGradient[id$="${paint}"] stop`)].map(stop => [
     Number(stop.getAttribute('offset')),
     Number(stop.getAttribute('stop-opacity') ?? 1),
   ])
+// Up to the last bucket that is over, and from there on.
+const opacities = (container: HTMLElement, paint: string) => stops(container, paint).map(([, opacity]) => opacity)
+const plotOf = (container: HTMLElement) => container.querySelector('svg > g[transform^="translate("]') as SVGGElement
 
 describe.each([
   ['area', AreaChart],
@@ -104,7 +114,7 @@ describe.each([
     expect(solid.map(([offset]) => offset)).toEqual([expect.closeTo(2 / 3), expect.closeTo(2 / 3)])
     expect(solid.map(([, opacity]) => opacity)).toEqual([1, 0])
     expect(dotted.map(([, opacity]) => opacity)).toEqual([0, 1])
-    const plot = Number(strip(container)?.querySelector('linearGradient')?.getAttribute('x2'))
+    const plot = Number(container.querySelector('linearGradient[id$="solid0"]')?.getAttribute('x2'))
     const shade = strip(container)?.querySelector('rect')
     expect(Number(shade?.getAttribute('width')) / plot).toBeCloseTo(1 / 6)
     expect(Number(shade?.getAttribute('x')) + Number(shade?.getAttribute('width'))).toBeCloseTo(plot)
@@ -134,7 +144,7 @@ describe.each([
     const { container } = render(chart(data, upToNow(data, LAST_24_HOURS)))
     COLORS.forEach(({ line }, i) => {
       expect(paths(container, `dots${i}`)).toHaveLength(1)
-      const paint = strip(container)?.querySelectorAll(`linearGradient[id$="dots${i}"] stop`) ?? []
+      const paint = container.querySelectorAll(`linearGradient[id$="dots${i}"] stop`)
       expect([...paint].map(stop => stop.getAttribute('stop-color'))).toEqual([line, line])
     })
   })
@@ -282,10 +292,9 @@ describe.each([
       }
       return all
     }
-    const hover = container.querySelector('svg > g[transform^="translate("]') as SVGGElement
-    fireEvent.mouseMove(hover, { clientX: 60, clientY: 100 })
+    fireEvent.mouseMove(plotOf(container), { clientX: 60, clientY: 100 })
     await waitFor(() => expect(opacity()).toBeLessThan(0.7))
-    fireEvent.mouseMove(hover, { clientX: 780, clientY: 100 })
+    fireEvent.mouseMove(plotOf(container), { clientX: 780, clientY: 100 })
     await waitFor(() => expect(opacity()).toBe(1))
   })
 
@@ -299,6 +308,66 @@ describe.each([
       await settle(wait)
       expect(paths(container, 'dots0')[0].getAttribute('d')).toBe(paths(container, 'solid0')[0].getAttribute('d'))
     }
+  })
+
+  describe('of new dates, after some that were over', () => {
+    const over = hours(3, 5, 4, 2)
+    const shape = (container: HTMLElement, paint: string) => paths(container, paint)[0]?.getAttribute('d')
+    const draw = async () => {
+      const { container, rerender } = render(chart(over))
+      await settle(400)
+      return { container, take: (data: ChartPoint[]) => rerender(chart(data, upToNow(data, LAST_24_HOURS))) }
+    }
+    const expectDotted = (container: HTMLElement) => {
+      expect(shape(container, 'dots0')).toBe(shape(container, 'solid0'))
+      expect(opacities(container, 'solid0')).toEqual([1, 0])
+      expect(opacities(container, 'dots0')).toEqual([0, 1])
+    }
+
+    // The line starts from its old shape. The second dates come before it has got to that of the first.
+    it.each([
+      ['the line', [hours(9, 2, 8, 6)]],
+      ['a line that sets off again', [hours(9, 2, 8, 6), hours(1, 7, 2, 9)]],
+    ])('turns into dots only once %s is there', async (_, shapes) => {
+      const { container, take } = await draw()
+      // act() waits until nothing moves any more, so what comes before is noted as it changes.
+      const changes: unknown[][] = []
+      const observer = new MutationObserver(() => {
+        changes.push([shape(container, 'solid0'), opacities(container, 'solid0'), paths(container, 'dots0').length])
+      })
+      observer.observe(container, { subtree: true, childList: true, attributes: true })
+      for (const data of shapes) take(data)
+      await settle()
+      observer.disconnect()
+
+      const onItsWay = changes.filter(([line]) => line !== shape(container, 'solid0'))
+      expect(onItsWay.length).toBeGreaterThan(0)
+      for (const [, paint, dots] of onItsWay) expect([paint, dots]).toEqual([[1, 1], 0])
+      expectDotted(container)
+    })
+
+    it('is dotted at once for someone who wants less motion', async () => {
+      motion.isReduced = true
+      const { container, take } = await draw()
+      take(hours(9, 2, 8, 6))
+      expectDotted(container)
+    })
+  })
+
+  // Nothing else redraws the box while the pointer stays where it is.
+  it('has a hover that goes with the clock', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(NOW)
+    const data = hours(3, 5, 4, 2)
+    const { container } = render(chart(data, upToNow(data, LAST_24_HOURS)))
+    fireEvent.mouseMove(plotOf(container), { clientX: 780, clientY: 100 })
+    await settle(300)
+    expect(container.textContent).toContain('Still counting until 16:00')
+
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    act(() => void vi.advanceTimersByTime(30_000))
+    expect(container.textContent).toContain('Counted until 15:20')
+    expect(container.textContent).not.toContain('until 16:00')
   })
 })
 

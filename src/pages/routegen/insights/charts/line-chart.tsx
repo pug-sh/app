@@ -89,9 +89,7 @@ export const LineChart = memo(function LineChart({
           <Grid />
           <XAxis />
           <YAxis formatValue={formatTick} />
-          {open ? (
-            <OpenShade open={open} id={paint} colors={seriesColors} goals={goals} onCaption={onEndCaption} />
-          ) : null}
+          {open ? <OpenShade open={open} goals={goals} onCaption={onEndCaption} /> : null}
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
