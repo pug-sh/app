@@ -18,7 +18,7 @@ interface Opened {
 
 // Without a trigger, a menu can't tell that a key opened it, and starts on none of its items. A frame later, since it
 // first notes where the focus was, to give it back.
-const focusFirst = (popup: HTMLElement | null) => {
+export const focusFirst = (popup: HTMLElement | null) => {
   requestAnimationFrame(() => popup?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true }))
 }
 

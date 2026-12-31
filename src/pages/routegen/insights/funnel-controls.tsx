@@ -6,18 +6,17 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isComposing } from '@/lib/composing'
-import { formatSpan } from '@/lib/intl'
 import { CountOncePerChip } from './count-once-per-chip'
-import { conversionWindowFromSeconds, type FunnelOptions } from './funnel-options'
+import { conversionWindowFromSeconds, type FunnelOptions, windowLabel } from './funnel-options'
 
 const HOUR = 3_600
 const DAY = 24 * HOUR
 const PRESETS = [HOUR, DAY, 7 * DAY, 30 * DAY]
 const units = () => [
-  { name: t`Days`, unit: 'day', seconds: DAY },
-  { name: t`Hours`, unit: 'hour', seconds: HOUR },
-  { name: t`Minutes`, unit: 'minute', seconds: 60 },
-  { name: t`Seconds`, unit: 'second', seconds: 1 },
+  { name: t`Days`, seconds: DAY },
+  { name: t`Hours`, seconds: HOUR },
+  { name: t`Minutes`, seconds: 60 },
+  { name: t`Seconds`, seconds: 1 },
 ]
 
 const CustomWindow = ({ onPick }: { onPick: (window: Duration) => void }) => {
@@ -75,10 +74,6 @@ export const FunnelControls = ({
   showStepTiming?: boolean
 } & Pick<ComponentProps<typeof CountOncePerChip>, 'kindSchemas' | 'kindError'>) => {
   const value = Number(options.conversionWindow?.seconds ?? 0n)
-  const label = (seconds: number) => {
-    const unit = units().find(unit => seconds % unit.seconds === 0)
-    return unit ? formatSpan(seconds / unit.seconds, unit.unit) : formatSpan(seconds, 'second')
-  }
   const presets = value > 0 && !PRESETS.includes(value) ? [...PRESETS, value].sort((a, b) => a - b) : PRESETS
   const setWindow = (conversionWindow: Duration | undefined) => onChange({ ...options, conversionWindow })
 
@@ -86,7 +81,10 @@ export const FunnelControls = ({
     <div className="flex flex-wrap items-center gap-2">
       <OptionChip
         label={t`Conversion window`}
-        options={[{ label: t`Full date range`, value: 0 }, ...presets.map(value => ({ label: label(value), value }))]}
+        options={[
+          { label: t`Full date range`, value: 0 },
+          ...presets.map(value => ({ label: windowLabel(value), value })),
+        ]}
         value={value}
         onChange={value => setWindow(conversionWindowFromSeconds(BigInt(value)))}
         footer={close => (
