@@ -40,7 +40,9 @@ interface Opened {
   name: string
   completed?: Side
   before?: Side
+  // The numbers of the step when it opened: in a finger's menu itself, and in a box beside a key's.
   numbers?: ReactNode
+  box?: ReactNode
   place: () => DOMRect
   by: 'mouse' | 'finger' | 'keyboard'
 }
@@ -58,12 +60,14 @@ const SideItem = ({ icon: Icon, side, children }: { icon: LucideIcon; side: Side
  * side that nobody is on is left out, and so is one that no list has. `buttons` is null where no step leads anywhere,
  * and `opened` is there for as long as the menu is.
  *
- * A finger gets the numbers of the step in the menu. Their box beside it would leave little of the chart on a phone.
+ * A finger gets the numbers of the step in the menu. Their box beside it would leave little of the chart on a phone. A
+ * key gets that box, which the chart draws while the menu is open, so that a new answer changes neither.
  */
 export const useStepMenu = ({
   series,
   names,
   numbersOf,
+  boxOf,
   onPoint,
   box,
 }: {
@@ -72,8 +76,10 @@ export const useStepMenu = ({
   names: string[]
   // Without the counts of the two sides, which their entries have.
   numbersOf: (step: number) => ReactNode
+  // With all of them.
+  boxOf: (step: number) => ReactNode
   onPoint: (step: number | null) => void
-  // With the numbers of the step, for a mouse and a key.
+  // Where that box is, for a mouse and a key.
   box: RefObject<HTMLElement | null>
 }) => {
   const { label, breakdown = {}, steps } = series
@@ -109,8 +115,8 @@ export const useStepMenu = ({
       const end = Math.max(bottom, box.current?.getBoundingClientRect().bottom ?? 0)
       return DOMRect.fromRect({ x: left, y: top, height: end - top })
     }
-    const numbers = by === 'finger' ? numbersOf(step) : undefined
-    setOpened({ step, name: nameOf(step), ...sides[step], numbers, place, by })
+    const kept = { numbers: by === 'finger' && numbersOf(step), box: by === 'keyboard' && boxOf(step) }
+    setOpened({ step, name: nameOf(step), ...sides[step], ...kept, place, by })
     setIsOpen(true)
   }
 

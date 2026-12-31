@@ -234,8 +234,24 @@ const SingleFunnel = ({
   const box = useRef<HTMLDivElement>(null)
   const [pointed, setPointed] = useState<number | null>(null)
   const numbersOf = (step: number) => <StepNumbers steps={steps} at={step} oncePer={oncePer} withoutCounts />
-  const { opened, buttons, menu } = useStepMenu({ series, names, numbersOf, onPoint: setPointed, box })
-  const hovered = opened ? opened.step : pointed
+  const boxOf = (step: number) => {
+    // The middle of the step, in percent of the chart. Moving the box back by the same percent of its own width keeps it
+    // at the step and inside the chart, however wide its names make it.
+    const anchor = ((step + 0.5) / steps.length) * 100
+    return (
+      <div
+        ref={box}
+        className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-[min(100%,20rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
+        style={{ left: `${anchor}%`, transform: `translateX(-${anchor}%)` }}
+      >
+        <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
+          {steps[step].name}
+        </p>
+        <StepNumbers steps={steps} at={step} oncePer={oncePer} />
+      </div>
+    )
+  }
+  const { opened, buttons, menu } = useStepMenu({ series, names, numbersOf, boxOf, onPoint: setPointed, box })
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
 
@@ -268,10 +284,6 @@ const SingleFunnel = ({
     [steps, names, color, colorByStep, nameLines, themeRevision],
   )
 
-  // The middle of the hovered step, in percent of the chart. Moving the box back by the same percent of its own width
-  // keeps it at the step and inside the chart, however wide its names make it.
-  const anchor = hovered === null ? 0 : ((hovered + 0.5) / steps.length) * 100
-
   return (
     // Its steps are placed in pixels.
     <div
@@ -296,7 +308,7 @@ const SingleFunnel = ({
           formatValue={compactNumber}
           gap={STEP_GAP}
           grid={{ bands: false }}
-          hoveredIndex={hovered}
+          hoveredIndex={opened ? opened.step : pointed}
           onHoverChange={setPointed}
           showPercentage={space >= 1}
           showValues={!compact && spaceBeside(widest.count) >= 1}
@@ -306,18 +318,7 @@ const SingleFunnel = ({
       {buttons}
       {menu}
       {/* Where a mouse pressed, the menu comes up right there, and a finger's menu has the numbers itself. */}
-      {hovered !== null && steps[hovered] && (!opened || opened.by === 'keyboard') && (
-        <div
-          ref={box}
-          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-[min(100%,20rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
-          style={{ left: `${anchor}%`, transform: `translateX(-${anchor}%)` }}
-        >
-          <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
-            {steps[hovered].name}
-          </p>
-          <StepNumbers steps={steps} at={hovered} oncePer={oncePer} />
-        </div>
-      )}
+      {opened ? opened.box : pointed !== null && steps[pointed] && boxOf(pointed)}
     </div>
   )
 }
