@@ -102,6 +102,15 @@ it('finds the step of a breakdown that is added, in one write', async () => {
   expect(chip()).toBe('value from step2. payment_started')
 })
 
+it('finds it again for one breakdown more', async () => {
+  const tile = await edit(checkout({ breakdowns: [{ property: 'cart_id' }] }))
+  expect(chip()).toBe('value from step1. added_to_cart')
+  await breakBy('payment_method')
+  expect(tile.spec()).toMatchObject({ breakdowns: [{ property: 'cart_id' }, ...byMethod.breakdowns], breakdownStep: 2 })
+  expect(tile.patches).toHaveLength(1)
+  expect(chip()).toBe('value from step2. payment_started')
+})
+
 it('goes by another step once that is picked, and never by the last', async () => {
   const tile = await edit(checkout({ ...byMethod, breakdownStep: 2 }))
   const last = openList().getByRole('button', { name: /^3\. order_paid/ })

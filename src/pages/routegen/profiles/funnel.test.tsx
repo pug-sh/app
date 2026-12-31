@@ -419,6 +419,11 @@ it('marks its own text', async () => {
     next: 'T1',
     counts: { count: 300, persons: 214, cookieless: 12, crawlers: 3, deleted: 2 },
   })
-  await visit(people({ sameProperties: ['order_id'], filterGroups: [{ operator: OR, filters: [onPro, inIndia] }] }))
+  const split = {
+    sameProperties: ['order_id'],
+    breakdowns: [{ property: 'payment_method' }],
+    filterGroups: [{ operator: OR, filters: [onPro, inIndia] }],
+  }
+  await visit(people(split, { part: { payment_method: 'upi' } }))
   expect(unmarkedTexts()).toEqual([])
 })

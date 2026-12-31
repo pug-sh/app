@@ -6,6 +6,7 @@ import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insig
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks } from '@/test/insights-address'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import type { OncePer } from '../once-per'
 import type { FunnelSeriesData } from './funnel-chart'
 
 vi.mock('@/analytics/pug', async importOriginal => ({
@@ -39,10 +40,14 @@ const counted = (counts: number[], over: Partial<FunnelSeriesData> = {}): Funnel
   ...over,
 })
 const COUNTS = [1000, 700, 400, 280]
+const perOrder = (skipped: number): OncePer => ({
+  property: 'order_id',
+  steps: COUNTS.map(events => ({ events, skipped })),
+})
 
-const chart = (series = [counted(COUNTS)], spec: ReturnType<typeof checkout> | undefined = checkout()) => (
+const chart = (series = [counted(COUNTS)], spec = checkout(), oncePer?: OncePer) => (
   <PartLinksProvider spec={spec} range={WEEK}>
-    <FunnelChart series={series} />
+    <FunnelChart series={series} oncePer={oncePer} />
   </PartLinksProvider>
 )
 
@@ -117,10 +122,13 @@ describe('pressing a step of a funnel', () => {
     expect(vi.mocked(trackFeature).mock.calls).toEqual([[seePeople, { openedFrom: 'step' }]])
   })
 
-  it('keeps what it opened for while a new answer comes in', () => {
+  it.each([
+    ['fewer people', [1000, 700, 390, 270]],
+    ['nobody any more', [1000, 700, 0, 0]],
+  ])('keeps what it opened for while a new answer comes in: %s', (_, counts) => {
     const { rerender } = render(chart())
     pressWithFinger(step('payment_started: 400'))
-    rerender(chart([counted([1000, 700, 0, 0])]))
+    rerender(chart([counted(counts)]))
     expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
     expect(screen.getByRole('menu').textContent).toContain('From start40.0%')
   })
@@ -277,6 +285,30 @@ describe('the box with the numbers of a step', () => {
     await waitFor(() => expect(document.activeElement).toBe(items()[0]))
     expect(boxOf('payment_started')).toBeTruthy()
   })
+
+  it.each([
+    [
+      'of people',
+      undefined,
+      'Completed400From start40.0%likely 37.0–43.1%From previous57.1%likely 53.4–60.8%Drop-off300',
+    ],
+    [
+      'per order_id',
+      perOrder(40),
+      'Completed400From start40.0%From previous57.1%Drop-off300Without order_id40 events (10%)',
+    ],
+  ])('agrees with the menu that a key opened while a new answer comes in: %s', async (_, oncePer, numbers) => {
+    const reads = () => boxOf('payment_started')?.parentElement?.textContent
+    const { rerender } = render(chart(undefined, undefined, oncePer))
+    act(() => step('payment_started: 400').focus())
+    fireEvent.click(step('payment_started: 400'))
+    rerender(chart([counted([1000, 700, 0, 0])], undefined, oncePer && perOrder(0)))
+    expect(reads()).toBe(`payment_started${numbers}`)
+    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
+
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(reads()).toContain('Completed0'))
+  })
 })
 
 describe('the menu', () => {
@@ -289,11 +321,15 @@ describe('the menu', () => {
     return button
   }
 
-  it('is under the pointer of a mouse, and under the step for a finger', async () => {
-    // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  const withRoom = () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
     onTestFinished(() => void vi.restoreAllMocks())
+  }
+
+  it('is under the pointer of a mouse, and under the step for a finger', async () => {
+    withRoom()
     const { unmount } = render(chart())
     fireEvent.click(laidOut(step('payment_started: 400')), BY_MOUSE)
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(300px, 212px)']))
@@ -301,6 +337,31 @@ describe('the menu', () => {
     render(chart())
     pressWithFinger(laidOut(step('payment_started: 400')))
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 264px)']))
+  })
+
+  it('is under the numbers for a key, where they reach below the step', async () => {
+    withRoom()
+    render(chart())
+    const button = laidOut(step('payment_started: 400'))
+    act(() => button.focus())
+    const numbers = boxOf('payment_started')?.parentElement as HTMLElement
+    numbers.getBoundingClientRect = () => new DOMRect(90, 100, 200, 180)
+    fireEvent.click(button)
+    await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 284px)']))
+  })
+
+  it('keeps its step in front while the pointer is on it', () => {
+    // The vendored funnel draws nothing until it has a size, and happy-dom gives it none.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+    onTestFinished(() => void vi.restoreAllMocks())
+    const { container } = render(chart())
+    const drawn = () => [...container.querySelectorAll<HTMLElement>('.pointer-events-none.shrink-0')]
+    const inFront = () => drawn().map(({ style }) => Number(style.zIndex) > 1)
+    fireEvent.mouseEnter(step('payment_started: 400'))
+    fireEvent.click(step('payment_started: 400'), BY_MOUSE)
+    fireEvent.mouseLeave(step('payment_started: 400'))
+    expect(inFront()).toEqual([false, false, true, false])
   })
 
   it('marks its own text, and leaves the names of the events alone', () => {

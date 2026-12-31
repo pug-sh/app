@@ -231,15 +231,16 @@ describe('what any of its events has', () => {
     expect(result.current.kindSchemas).toBeNull()
   })
 
+  // They are read in the order of the alphabet, so the failed one is between the other two.
   it('is known of those that were read where another could not be', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     getFilterSchema.mockImplementation(async ({ eventKind }) => {
-      if (eventKind === 'started') throw new Error('unavailable')
+      if (eventKind === 'paid') throw new Error('unavailable')
       return SENT[eventKind]
     })
     const { result } = open(['added', 'started', 'paid'])
-    await waitFor(() => expect(result.current.schemaOf('paid')).toBe(SENT.paid))
+    await waitFor(() => expect(result.current.schemaOf('started')).toBe(SENT.started))
     expect(result.current.schemaOf('added')).toBe(SENT.added)
-    expect(result.current.schemaOf('started')).toBeUndefined()
+    expect(result.current.schemaOf('paid')).toBeUndefined()
   })
 })
