@@ -68,8 +68,7 @@ export const SharedChart = ({
   // The server names the link's dates as they are now, and a stored answer can be from the day before.
   const answered =
     !timeRange && own?.label && age ? presetRangeAt(own.label, age.computedAt, timeZone) : (timeRange ?? own)
-  const asked = spec &&
-    answered && { from: firstBar(spec.insightType, answered, granularity, timeZone), to: answered.to }
+  const asked = spec && answered && { ...answered, from: firstBar(spec.insightType, answered, granularity, timeZone) }
 
   const controls = () => (
     <>

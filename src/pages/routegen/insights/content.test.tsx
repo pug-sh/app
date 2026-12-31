@@ -86,6 +86,64 @@ const base = {
   hideLegend: true,
 }
 
+describe('InsightsContent with an hour that isn’t over', () => {
+  // Hours up to the running one. A strip for one of 24 is too narrow for the words.
+  const NOW = new Date(Date.UTC(2026, 6, 19, 23, 20))
+  const DAY: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => ({ date: at(hour), values: [hour + 3] }))
+  const counted = { range: { from: at(0), to: NOW, label: 'Last 24 hours' }, at: NOW }
+  const SAID = 'Dotted end is still counting'
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['area', 'line'] as const)('says it under the chart as %s, beside what else there is to say', viewMode => {
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        viewMode={viewMode}
+        chartData={DAY}
+        counted={counted}
+        comparison={comparison(DAY.map(() => 9))}
+      />,
+    )
+    expect(shows(container, `${CAPTION} · ${SAID}`)).toBe(true)
+  })
+
+  it('leaves it to the hover on a board, but for a page of one chart', () => {
+    const board = render(<InsightsContent {...base} chartData={DAY} counted={counted} compact />)
+    expect(board.container.querySelector('[data-open-end]')).toBeTruthy()
+    expect(shows(board.container, SAID)).toBe(false)
+
+    const alone = render(<InsightsContent {...base} chartData={DAY} counted={counted} compact alone />)
+    expect(shows(alone.container, SAID)).toBe(true)
+  })
+
+  it('hands it to a caller with a line of its own', () => {
+    const onEndCaption = vi.fn()
+    const { container, unmount } = render(
+      <InsightsContent {...base} chartData={DAY} counted={counted} compact onEndCaption={onEndCaption} />,
+    )
+    expect(shows(container, SAID)).toBe(false)
+    expect(onEndCaption).toHaveBeenLastCalledWith('counting')
+    unmount()
+    expect(onEndCaption).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it.each([
+    ['once the chart shows bars', { viewMode: 'bar-grouped' as const }],
+    ['once the hour is over', { counted: { range: { from: at(0), to: at(24) }, at: at(48) } }],
+  ])('says nothing %s', (_, change) => {
+    const chart = <InsightsContent {...base} chartData={DAY} counted={counted} />
+    const { container, rerender } = render(chart)
+    expect(shows(container, SAID)).toBe(true)
+    rerender(<InsightsContent {...base} chartData={DAY} counted={counted} {...change} />)
+    expect(shows(container, SAID)).toBe(false)
+  })
+})
+
 // A window that fell to zero is exactly what a compare line is for, so the empty state has to yield
 // to it, but only when the prior window has something to show.
 describe('InsightsContent compare-vs-prior', () => {

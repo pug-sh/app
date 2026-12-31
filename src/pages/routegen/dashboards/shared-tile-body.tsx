@@ -6,6 +6,7 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { reasonMessage } from '@/lib/error-reasons'
 import { granularityDisabledReason } from '@/lib/granularity'
+import { tsToDate } from '@/lib/timestamp'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
 import { boardBlockedReason } from '../insights/retention-days'
 import { listsPeople } from '../insights/top-k'
@@ -31,7 +32,8 @@ export const SharedTileBody = ({
   renderedTile: RenderedTile
   granularity: Granularity
   timeZone: string
-  // The range that was asked for, from a whole bucket on. An average counts its empty days.
+  // The range that was asked for, from a whole bucket on, and by its name if it has one. An average counts its empty
+  // days.
   asked?: TimeRange
   // Whether it is a dashboard's own as this page works it out. The server doesn't say which it took, so the axis isn't
   // filled out to it.
@@ -52,9 +54,9 @@ export const SharedTileBody = ({
 
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const outcome = renderedTile.outcome
-  const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
+  const madeAt = (outcome.case === 'result' && tsToDate(outcome.value.computedAt)) || undefined
   const failure = outcome.case === 'errorMessage' ? outcome.value : null
-  const coveredRange = asked && answeredRange(asked, computedAt)
+  const coveredRange = asked && answeredRange(asked, madeAt)
   // The server's own words name what it was asked, not what to change, and are in English.
   const refusedReason = () => {
     if (renderedTile.errorReason === ErrorReason.PERMISSION_DENIED && listsPeople(spec)) {
@@ -79,6 +81,7 @@ export const SharedTileBody = ({
         timeZone={timeZone}
         fillRange={!isGuess && emptyReadsAsZero(spec) ? coveredRange : undefined}
         coveredRange={coveredRange}
+        counted={asked && madeAt && { range: asked, at: madeAt }}
         compact
         alone={alone}
       />

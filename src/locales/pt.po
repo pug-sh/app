@@ -861,10 +861,6 @@ msgstr "{later, plural, one {Mais # pessoa começou há muito pouco tempo.} many
 msgid "{length} so far"
 msgstr "{length} até agora"
 
-#: src/pages/routegen/overview/traffic-chart-tile.tsx
-msgid "{line}, {shade}"
-msgstr "{line}, {shade}"
-
 #: src/pages/routegen/notes/index.page.tsx
 msgid "{listedCount} of {allCount}"
 msgstr "{listedCount} de {allCount}"
@@ -1250,6 +1246,10 @@ msgstr "{rest, plural, other {mais #}}"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{rest} in {others}"
 msgstr "{rest} em {others}"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "{said}, {next}"
+msgstr "{said}, {next}"
 
 #: src/components/event-cards/heroes.ts
 #: src/components/live-map/live-visitors.ts
@@ -4592,6 +4592,18 @@ msgstr "Conta só o primeiro dia em cada sistema."
 msgid "Counted over its first day."
 msgstr "Conta só o primeiro dia."
 
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {clock}"
+msgstr "Contado até {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}"
+msgstr "Contado até {day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}, {clock}"
+msgstr "Contado até {day}, {clock}"
+
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
 msgstr "Contando visitantes que recusaram cookies. O ID deles muda todo dia, então uma tentativa que passa da meia-noite conta como não concluída."
@@ -5147,6 +5159,22 @@ msgstr "Concluir"
 msgctxt "a password reset"
 msgid "Done"
 msgstr "Concluída"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is incomplete"
+msgstr "o final pontilhado está incompleto"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is incomplete"
+msgstr "O final pontilhado está incompleto"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is still counting"
+msgstr "o final pontilhado ainda está contando"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is still counting"
+msgstr "O final pontilhado ainda está contando"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
@@ -6656,6 +6684,10 @@ msgstr "Incidente"
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Include bots"
 msgstr "Incluir bots"
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Incomplete"
+msgstr "Incompleto"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Initialize & track"
@@ -11511,6 +11543,26 @@ msgstr "etapas"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "Ainda estamos confirmando seu pagamento. Esta página será atualizada em breve."
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Still counting"
+msgstr "Ainda contando"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {clock}"
+msgstr "Ainda contando até {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}"
+msgstr "Ainda contando até {day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}, {clock}"
+msgstr "Ainda contando até {day}, {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until midnight"
+msgstr "Ainda contando até a meia-noite"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "still going"

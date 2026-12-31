@@ -12,8 +12,9 @@ import {
 import { ChartTooltip as VendoredTooltip } from '@/components/charts/tooltip'
 import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-tooltip'
 import { DATE_TICKER_PILL_CLASS, DateTicker } from '@/components/charts/tooltip/date-ticker'
-import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
+import { TooltipContent, type TooltipRow } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
+import { useNow } from '@/hooks/use-relative-time'
 import { cn } from '@/lib/utils'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
@@ -158,6 +159,38 @@ export const pillScale = (width: number, height: number) => {
 const PILL_SCALING =
   'px-[calc(var(--pill-scale,1)*1rem)] py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
+// What the box says of a bucket. A row can turn on what time it is.
+type HoverRows = (point: Record<string, unknown>, now?: Date) => TooltipRow[]
+
+// Goes with the clock while it is up, since the pointer can stay where it is.
+function HoverBox({ point, rows }: { point: Record<string, unknown>; rows?: HoverRows }) {
+  const now = useNow()
+  const formatters = useDateLabels()
+  const timeZone = use(ChartAnnotationsContext)?.timeZone
+  const { xAccessor, width, height } = useChartStable()
+  const { byBucket, during, muted } = usePlacedNotes()
+  const start = xAccessor(point)
+  const values = rows?.(point, new Date(now)) ?? []
+  const notes = byBucket.get(start.getTime()) ?? []
+  const ranges = during(start)
+  const lines = hoverNoteLines(height, values.length)
+  return (
+    <TooltipContent rows={values} title={formatters?.title(start)}>
+      {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
+        <HoverNotes
+          during={ranges}
+          notes={notes}
+          muted={muted}
+          formatTime={date => formatters.within(date, start)}
+          timeZone={timeZone}
+          lines={lines}
+          chartWidth={width}
+        />
+      ) : null}
+    </TooltipContent>
+  )
+}
+
 // Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both
 // it and the crosshair give way to a note's card, whose chip has a line of its own or a frame: the crosshair beside that
 // reads as a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged
@@ -166,16 +199,13 @@ export function ChartTooltip({
   rows,
   showCrosshair,
   ...props
-}: Omit<ChartTooltipProps, 'children' | 'className' | 'content' | 'dateLabels'>) {
+}: Omit<ChartTooltipProps, 'children' | 'className' | 'content' | 'dateLabels' | 'rows'> & { rows?: HoverRows }) {
   const [hoveredNote] = useHoveredNote()
   const range = useRangeLabel()
   const givesWay = hoveredNote !== undefined || range !== undefined
-  const formatters = useDateLabels()
-  const timeZone = use(ChartAnnotationsContext)?.timeZone
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   const { containerRef, width, height } = value
-  const { byBucket, during, muted } = usePlacedNotes()
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {
@@ -188,28 +218,7 @@ export function ChartTooltip({
         {...props}
         className={givesWay ? 'invisible' : undefined}
         showCrosshair={givesWay ? false : showCrosshair}
-        content={({ point }) => {
-          const start = value.xAccessor(point)
-          const values = rows?.(point) ?? []
-          const notes = byBucket.get(start.getTime()) ?? []
-          const ranges = during(start)
-          const lines = hoverNoteLines(height, values.length)
-          return (
-            <TooltipContent rows={values} title={formatters?.title(start)}>
-              {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
-                <HoverNotes
-                  during={ranges}
-                  notes={notes}
-                  muted={muted}
-                  formatTime={date => formatters.within(date, start)}
-                  timeZone={timeZone}
-                  lines={lines}
-                  chartWidth={width}
-                />
-              ) : null}
-            </TooltipContent>
-          )
-        }}
+        content={({ point }) => <HoverBox point={point} rows={rows} />}
         rows={rows}
         showDatePill={false}
       />

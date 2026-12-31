@@ -97,7 +97,7 @@ export const rollingAverage = (values: readonly number[], window: number) =>
 
 const runningTotals = (values: readonly number[]) => [...cumsum(values)]
 
-const BUCKET_ENDED_MS = 1000 // a range ends a millisecond short of its last bucket
+export const BUCKET_ENDED_MS = 1000 // a range ends a millisecond short of its last bucket
 
 // Whether a bucket has more to come, or the range stops partway through it.
 export const endsPartway = (start: Date, granularity: Granularity, timeZone: string, range: TimeRange | undefined) => {
