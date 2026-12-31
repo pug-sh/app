@@ -20,6 +20,7 @@ import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { totalsMissing } from '../insights/retention-totals'
+import { misplacedReason } from '../insights/saved-event-reason'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { untitledTile } from './constants'
@@ -104,11 +105,12 @@ const INCOMPLETE_REASON: Partial<Record<InsightType, (spec: InsightQuerySpec) =>
   [InsightType.USER_FLOW]: userFlowSpecIncompleteReason,
 }
 
-// The first ranking, map or flow that can't run, which the server refuses, and why in plain words.
+// The first ranking, map or flow that can't run, or chart that can't have its saved event, and why in plain words. The
+// server refuses them.
 const tileIncomplete = (draft: Pick<Dashboard, 'tiles'>) => {
   for (const tile of draft.tiles) {
     const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
-    const reason = spec && INCOMPLETE_REASON[spec.insightType]?.(spec)
+    const reason = spec && (INCOMPLETE_REASON[spec.insightType]?.(spec) ?? misplacedReason(spec))
     if (reason) return { tile, reason }
   }
   return undefined

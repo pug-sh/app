@@ -1,12 +1,13 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
+import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { useUnseen } from '@/hooks/use-unseen'
 import { eventMeantBy } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
-import { isMissed } from './missed-events'
+import { isMissed, whatIsKnown } from './missed-events'
 import { eventNames } from './names'
 
 const MINUTE_MS = 60_000
@@ -44,6 +45,7 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
+  const saved = useAtomValue(savedEventsAtom)?.events
   const unseen = useUnseen(lacking)
   const awaited = useRef(new Set<string>())
   useEffect(() => {
@@ -54,8 +56,9 @@ export const useTileEvents = ({
   const missed = useMemo(() => {
     if (!known || !answer) return []
     const told = { awaited: awaited.current, ranFor: ranFor.current }
-    return known.filter(event => lacking.includes(event.name) && isMissed(event, answer, told))
-  }, [answer, known, lacking])
+    const cameIn = lacking.flatMap(name => whatIsKnown(name, known, saved) ?? [])
+    return cameIn.filter(event => isMissed(event, answer, told))
+  }, [answer, known, saved, lacking])
 
   const run = useRef(onMissed)
   run.current = onMissed

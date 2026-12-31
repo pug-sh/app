@@ -25,8 +25,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
 import { ColumnsMenu } from '../../insights/columns-menu'
@@ -159,7 +161,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       : chartEventKinds(),
   )
 
-  const spec = useMemo(
+  const built = useMemo(
     () =>
       buildInsightSpec({
         insightType: askedType,
@@ -192,7 +194,10 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       funnelOptions,
     ],
   )
-  const botsForced = specReadsBotOnlyData(spec)
+  const { events: savedEvents } = useSavedEvents(hasSavedEvent(built))
+  const botsForced = specReadsBotOnlyData(built, savedEvents)
+  // Building it includes them for its own events and filters, but not for what a saved event counts.
+  const spec = useMemo(() => (botsForced ? { ...built, includeBots: true } : built), [built, botsForced])
 
   // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
   // bots a tile reads only with them, which a tile saved without them would never show.

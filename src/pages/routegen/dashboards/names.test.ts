@@ -15,6 +15,8 @@ import {
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
 import { choicesFor, eventNames, missingNames, nameKey, suggestMatches, type UsedName, withMatches } from './names'
 
 const chart = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
@@ -221,6 +223,57 @@ describe('suggestMatches', () => {
   })
 })
 
+describe('a saved event of another project', () => {
+  const steps = (...kinds: string[]) =>
+    chart({ insightType: InsightType.FUNNEL, events: kinds.map(kind => ({ event: { kind } })) })
+  const CALLED = { [SIGNED_UP_KIND]: 'Signed up' }
+  const OWN = create(SavedEventSchema, {
+    id: 'e5l0a1b2c3d4e5f6g7h8',
+    displayName: 'signed UP',
+    events: [{ kind: 'signup' }],
+  })
+  const OWN_KIND = '@e5l0a1b2c3d4e5f6g7h8'
+  const lacks = { kind: 'event', name: SIGNED_UP_KIND, numeric: false, label: 'Signed up' } as const
+
+  it('is missing, by what it is called there', () => {
+    const tiles = [steps('page_view', SIGNED_UP_KIND, 'purchase')]
+    expect(missingNames(tiles, project, [OWN], CALLED)).toEqual([
+      lacks,
+      { kind: 'event', name: 'purchase', numeric: false },
+    ])
+    // A copy from before its name went along.
+    expect(missingNames(tiles, project)[0]).toEqual({ kind: 'event', name: SIGNED_UP_KIND, numeric: false })
+  })
+
+  it('is not one that this project has, unless it was deleted', () => {
+    const tiles = [steps(SIGNED_UP_KIND, OLD_TRIAL_KIND)]
+    expect(missingNames(tiles, project, [SIGNED_UP, OLD_TRIAL])).toEqual([
+      { kind: 'event', name: OLD_TRIAL_KIND, numeric: false, label: 'Trial started' },
+    ])
+  })
+
+  it('gets one of the same name, or an event of that name', () => {
+    const suggested = (saved: (typeof OWN)[], events: string[]) => {
+      const has = create(GetFilterSchemaResponseSchema, { events: events.map(name => ({ name })) })
+      return suggestMatches([lacks], has, saved).get(nameKey(lacks))?.name
+    }
+    expect(suggested([TRACKED, OWN], ['signed_up'])).toBe(OWN_KIND)
+    expect(suggested([TRACKED], ['page_view', 'signed_up'])).toBe('signed_up')
+    expect(suggested([{ ...OLD_TRIAL, displayName: 'Signed up' }], ['page_view'])).toBeUndefined()
+  })
+
+  it('is suggested for no other name, since not every chart takes one', () => {
+    const used: UsedName = { kind: 'event', name: 'signed_up', numeric: false }
+    expect(suggestMatches([used], project, [OWN]).size).toBe(0)
+  })
+
+  it('makes way for the one that is picked', () => {
+    const picked = { name: TRACKED_KIND, source: PropertySource.UNSPECIFIED }
+    const [tile] = withMatches([steps('page_view', SIGNED_UP_KIND)], new Map([[nameKey(lacks), picked]]))
+    expect(eventNames(specOf(tile))).toEqual(['page_view', TRACKED_KIND])
+  })
+})
+
 it("offers a person's properties for one of people, and only an event's for any other", () => {
   const names = (kind: UsedName['kind'], numeric = false) => {
     const { autoPropertyKeys, customPropertyKeys, profilePropertyKeys } = choicesFor(
@@ -286,6 +339,8 @@ const PLACES = [
   'shared.insights.v1.TopKQuery.scope',
   'shared.insights.v1.UserFlowQuery.scope',
 ]
+// Only the server has names here, on its own copy of a request.
+const NEVER_STORED = ['shared.insights.v1.EventQuery.one_of']
 
 describe('every field in a tile', () => {
   const nameOf = ({ parent, name }: DescField) => `${parent.typeName}.${name}`
@@ -308,6 +363,6 @@ describe('every field in a tile', () => {
   it('is known if it leads to one of those names', () => {
     const holdsName = (message: DescMessage): boolean =>
       message.fields.some(field => NAMES.includes(nameOf(field)) || (field.message && holdsName(field.message)))
-    expect(namesOf(({ message }) => message && holdsName(message))).toEqual(PLACES)
+    expect(namesOf(({ message }) => message && holdsName(message))).toEqual([...PLACES, ...NEVER_STORED].sort())
   })
 })

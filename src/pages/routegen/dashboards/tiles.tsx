@@ -30,10 +30,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { useNearScreen } from '@/hooks/use-near-screen'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { tileLinks } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { readNoteParam } from '@/lib/note-link'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
 import { TestItem } from '../ideas/test-item'
@@ -304,11 +306,12 @@ const DashboardTileLinks = ({
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const spec = applyDashboardFilters(savedSpec(tile), globalFilters ?? NO_FILTERS, spend.has)
+  const { events: saved } = useSavedEvents(hasSavedEvent(spec))
   if (!spec || spend.waits) return null
   const query = create(QueryRequestSchema, { spec })
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
-  const links = tileLinks(spec, { range, granularity, timeZone })
+  const links = tileLinks(spec, { range, granularity, timeZone, saved })
   if (editing) return <TileLinkItems links={{ insights: links.insights }} place="dashboard" />
   return (
     <>

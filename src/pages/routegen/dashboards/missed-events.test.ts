@@ -1,9 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { isMissed } from './missed-events'
+import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { isMissed, whatIsKnown } from './missed-events'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 
@@ -82,5 +83,45 @@ describe('an answer that has nothing of an event', () => {
     }
     const names = (isIn = false) => new Set(isIn ? [NAME] : [])
     expect(isMissed(named, answer, { awaited: names(awaited), ranFor: names(ran) })).toBe(missed)
+  })
+})
+
+describe("what the project's names tell of a chart's event", () => {
+  const named = (name: string, seen?: string) =>
+    create(EventNameMetaSchema, { name, lastSeenAt: seen ? timestampFromDate(at(seen)) : undefined })
+  const tellOf = (name: string, ...known: ReturnType<typeof named>[]) => {
+    const told = whatIsKnown(name, known, [SIGNED_UP, OLD_TRIAL])
+    return { name: told?.name, lastSeen: told?.lastSeenAt && timestampDate(told.lastSeenAt) }
+  }
+  const NOTHING = { name: undefined, lastSeen: undefined }
+
+  it('is when it last came in, or nothing of one that never did', () => {
+    expect(tellOf('purchase', named('page_view', '11:50'), named('purchase', '11:40'))).toEqual({
+      name: 'purchase',
+      lastSeen: at('11:40'),
+    })
+    expect(tellOf('refund', named('purchase', '11:40'))).toEqual(NOTHING)
+  })
+
+  // It counts views of one page alone, and nobody can tell when the last of those was.
+  it.each<[string, ReturnType<typeof named>[], ReturnType<typeof tellOf>]>([
+    ['nothing while none of its events has come in', [named('purchase', '11:50')], NOTHING],
+    [
+      'when one last did that it counts whatever it holds',
+      [named('page_view', '11:50'), named('account_created', '11:40')],
+      { name: SIGNED_UP_KIND, lastSeen: at('11:40') },
+    ],
+    [
+      'only that it is in, where that is one that it counts by a filter',
+      [named('page_view', '11:50')],
+      { name: SIGNED_UP_KIND, lastSeen: undefined },
+    ],
+  ])('is of a saved one %s', (_, known, told) => {
+    expect(tellOf(SIGNED_UP_KIND, ...known)).toEqual(told)
+  })
+
+  it('is nothing of a deleted one, or while the saved ones are not known', () => {
+    expect(tellOf(OLD_TRIAL_KIND, named('purchase', '11:50'))).toEqual(NOTHING)
+    expect(whatIsKnown(SIGNED_UP_KIND, [named('account_created', '11:40')], null)).toBeUndefined()
   })
 })

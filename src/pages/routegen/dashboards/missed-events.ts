@@ -1,10 +1,34 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { findSaved, isSavedKind } from '@/lib/saved-events'
 import type { resultFor } from '../insights/helpers'
 import { eventScopes } from './names'
 
 type Answer = Pick<ReturnType<typeof resultFor>, 'spec' | 'coveredRange' | 'goesOn'> & { isNew?: boolean }
+type Known = Pick<EventNameMeta, 'name' | 'lastSeenAt'>
+
+/**
+ * What the project's names tell of a chart's event, which is nothing of one that hasn't come in. A saved one is in as
+ * soon as one of its events is. Its last time is that of the ones it counts whatever they hold, since a name doesn't say
+ * when an event last passed a filter.
+ */
+export const whatIsKnown = (
+  name: string,
+  known: readonly Known[],
+  saved: readonly SavedEvent[] | null | undefined,
+): Known | undefined => {
+  const named = (kind: string) => known.filter(event => event.name === kind)
+  if (!isSavedKind(name)) return named(name)[0]
+  const counted = findSaved(name, saved)?.events ?? []
+  if (!counted.some(({ kind }) => named(kind).length > 0)) return undefined
+  const [lastSeenAt] = counted
+    .filter(({ filters }) => filters.length === 0)
+    .flatMap(({ kind }) => named(kind).flatMap(event => event.lastSeenAt ?? []))
+    .sort((a, b) => timestampMs(b) - timestampMs(a))
+  return { name, lastSeenAt }
+}
 
 // The events that an answer has something of as soon as they come in: no filter can leave them out, and in a funnel or
 // a retention nothing has to happen before them.
@@ -26,7 +50,7 @@ const plainEvents = (spec: InsightQuerySpec) => {
  * tells, as long as nothing else can have kept it out.
  */
 export const isMissed = (
-  { name, lastSeenAt }: EventNameMeta,
+  { name, lastSeenAt }: Known,
   { spec, coveredRange, goesOn, isNew }: Answer,
   // The events that the tile said weren't in, and those that it was run again for.
   { awaited, ranFor }: { awaited: ReadonlySet<string>; ranFor: ReadonlySet<string> },
