@@ -180,6 +180,12 @@ describe('in a narrow box', () => {
     expect(drawn(340, part('India', 8), small).map(({ counts }) => counts)).toEqual([0, 0])
   })
 
+  it('keeps each part of a split high enough for its numbers', () => {
+    drawn(112, part('India', 3), part('Japan', 3))
+    const charts = [...document.querySelectorAll('.isolate')]
+    expect(charts.map(chart => chart.classList.contains('min-h-32'))).toEqual([true, true])
+  })
+
   it('takes the space beside a percentage first', () => {
     const spaceAt = (width: number) => {
       drawn(width, part('All', 8))
