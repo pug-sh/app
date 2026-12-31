@@ -308,6 +308,8 @@ const PLACES = [
   'shared.insights.v1.UserFlowQuery.before',
   'shared.insights.v1.UserFlowQuery.scope',
 ]
+// Only the server has names here, on its own copy of a request.
+const NEVER_STORED = ['shared.insights.v1.EventQuery.one_of']
 
 describe('every field in a tile', () => {
   const nameOf = ({ parent, name }: DescField) => `${parent.typeName}.${name}`
@@ -330,6 +332,6 @@ describe('every field in a tile', () => {
   it('is known if it leads to one of those names', () => {
     const holdsName = (message: DescMessage): boolean =>
       message.fields.some(field => NAMES.includes(nameOf(field)) || (field.message && holdsName(field.message)))
-    expect(namesOf(({ message }) => message && holdsName(message))).toEqual(PLACES)
+    expect(namesOf(({ message }) => message && holdsName(message))).toEqual([...PLACES, ...NEVER_STORED].sort())
   })
 })

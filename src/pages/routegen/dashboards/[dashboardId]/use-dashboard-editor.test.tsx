@@ -2,11 +2,12 @@ import { clone, create, toJson } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { msg } from '@lingui/core/macro'
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   ComparePeriod,
@@ -35,6 +36,7 @@ import {
 import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { refusedBecause } from '@/test/rpc-errors'
 import { createFormula } from '../../insights/formula-state'
 import { fetchDashboardsAtom, pendingEditDashboardIdAtom } from '../dashboard.atoms'
@@ -42,17 +44,20 @@ import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { buildTemplateContext, TILE_TEMPLATES } from '../templates'
 
-const { upsert, get, list } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn(), list: vi.fn() }))
+const { upsert, get, list, getFilterSchema } = vi.hoisted(() => ({
+  upsert: vi.fn(),
+  get: vi.fn(),
+  list: vi.fn(),
+  getFilterSchema: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  const { create } = await import('@bufbuild/protobuf')
-  const { GetFilterSchemaResponseSchema } = await import('@/api/genproto/common/v1/filter_schema_pb')
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ upsert, get, list }),
-    insightsRPCAtom: atom({ getFilterSchema: async () => create(GetFilterSchemaResponseSchema) }),
+    insightsRPCAtom: atom({ getFilterSchema }),
   }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -125,8 +130,8 @@ const renderEditor = (store = createStore()) => {
   })
 }
 
-const Editor = () => {
-  const editor = useDashboardEditor({ dashboardId: dashboard.id, dashboard, setDashboard: vi.fn() })
+const Editor = ({ board = dashboard }: { board?: Dashboard }) => {
+  const editor = useDashboardEditor({ dashboardId: board.id, dashboard: board, setDashboard: vi.fn() })
   return (
     <>
       <button type="button" onClick={editor.handleSave}>
@@ -167,6 +172,7 @@ beforeEach(() => {
   localStorage.clear()
   upsert.mockReset().mockResolvedValue({ dashboard })
   get.mockReset()
+  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
 })
 
 describe('saving a dashboard', () => {
@@ -361,6 +367,125 @@ describe('saving a dashboard', () => {
     expect(tile('t1')?.displayName).toBe('Signups')
     expect(bots()).toBe(true)
     expect(editor?.canRedo).toBe(true)
+  })
+
+  // In a big project the properties of a tile's events take seconds to read, and its form takes a breakdown meanwhile.
+  describe('with a funnel split before its events are read', () => {
+    const SENT: Record<string, string[]> = {
+      added_to_cart: ['cart_id'],
+      payment_started: ['payment_method'],
+      order_paid: ['payment_method'],
+    }
+    const board = create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [
+        insightTile(
+          't1',
+          'Checkout',
+          create(InsightQuerySpecSchema, {
+            insightType: InsightType.FUNNEL,
+            events: Object.keys(SENT).map(kind => ({ event: { kind } })),
+          }),
+          0,
+        ),
+      ],
+    })
+    const sent = (names: string[]) =>
+      create(GetFilterSchemaResponseSchema, {
+        events: Object.keys(SENT).map(name => ({ name, count: 5n })),
+        customPropertyKeys: names.map(name => ({ name, count: 5n })),
+      })
+
+    const splitEarly = async () => {
+      clearSchemaCache()
+      let read = () => {}
+      let fail = (_: Error) => {}
+      const late = new Promise<void>((resolve, reject) => {
+        read = resolve
+        fail = reject
+      })
+      getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) => {
+        if (!eventKind) return sent(['payment_method'])
+        await late
+        return sent(SENT[eventKind])
+      })
+      const store = createStore()
+      store.set(pendingEditDashboardIdAtom, board.id)
+      render(
+        <Provider store={store}>
+          <Editor board={board} />
+        </Provider>,
+      )
+      fireEvent.click(screen.getByText('Open Checkout'))
+      fireEvent.click(await screen.findByRole('button', { name: 'Breakdown' }))
+      await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /^payment_method/ })))
+      return {
+        read: () => act(async () => read()),
+        fail: () => act(async () => fail(new Error('down'))),
+        spec: () => {
+          const content = store.get(draftAtomFamily(board.id))?.draft.tiles[0]?.content
+          return content?.case === 'insight' ? content.value.spec : undefined
+        },
+      }
+    }
+    const save = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })))
+    const savedSpec = () => {
+      const content = (upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).tiles[0]?.content
+      return content?.case === 'insight' ? content.value.spec : undefined
+    }
+
+    it('sends nothing until its step is found, whether the settings are open or not', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const { read, spec } = await splitEarly()
+      // Pressing Save with a mouse closes them first.
+      fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+      await save()
+      expect(upsert).not.toHaveBeenCalled()
+      expect(error).toHaveBeenCalledWith('Fix the query in Checkout. Nothing comes after the last step to compare.')
+
+      // Which has opened them again, and they find it.
+      await read()
+      await waitFor(() => expect(spec()).toMatchObject({ breakdownStep: 2 }))
+      await save()
+      expect(savedSpec()).toMatchObject({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 2 })
+    })
+
+    it('sends it by step 1 once they could not be read', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { fail } = await splitEarly()
+      await fail()
+      await save()
+      expect(savedSpec()).toMatchObject({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 0 })
+    })
+
+    // As a step, each Undo took it back, and the settings, opened again, found it again.
+    it('takes no step for finding it, so Undo goes past it', async () => {
+      let now = Date.now()
+      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+      onTestFinished(() => void clock.mockRestore())
+      const press = (shiftKey = false) => {
+        now += 1_000
+        return act(async () => {
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey, bubbles: true }),
+          )
+        })
+      }
+      const { read, spec } = await splitEarly()
+      now += 1_000
+      fireEvent.click(screen.getByText('Bots hidden'))
+      now += 1_000
+      await read()
+      await waitFor(() => expect(spec()).toMatchObject({ includeBots: true, breakdownStep: 2 }))
+
+      await press()
+      await waitFor(() => expect(spec()).toMatchObject({ includeBots: false, breakdownStep: 2 }))
+      await press()
+      expect(spec()?.breakdowns).toEqual([])
+      await press(true)
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+    })
   })
 
   it('sends the Sum once its property is chosen', async () => {

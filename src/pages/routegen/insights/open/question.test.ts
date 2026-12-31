@@ -23,7 +23,7 @@ import { openLink } from './question'
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
 const { SEGMENTATION, SESSION_STATS, USUAL_RANGE } = InsightType
 const { AND, OR } = LogicalOperator
 
@@ -132,6 +132,10 @@ describe('openLink', () => {
       },
     ],
     [
+      'a funnel by its first step, with the number of that written out',
+      { insightType: FUNNEL, events: [signup, purchase], breakdowns: [{ property: 'plan' }], breakdownStep: 1 },
+    ],
+    [
       'a retention whose events have measures it ignores',
       {
         insightType: RETENTION,
@@ -177,6 +181,8 @@ describe('openLink', () => {
     ['one event beside all of them', { insightType: TRENDS, events: [signup, anyEvent] }],
     ['any event by some filters', { insightType: TRENDS, events: [{ event: { filters: [is('$os', 'iOS')] } }] }],
     ['the hours of a week for any event', { insightType: WEEKDAY_HOUR, events: [{ ...anyEvent, combineKinds: true }] }],
+    ['who is new and who is lost', { insightType: NEW_AND_LOST, events: [signup] }],
+    ['who is new and who is lost of everybody', { insightType: NEW_AND_LOST, events: [anyEvent] }],
     [
       'events of one kind that are to be one line for all kinds',
       { insightType: TRENDS, events: [{ ...signup, combineKinds: true }] },
@@ -273,6 +279,13 @@ describe('openLink', () => {
     // The server refuses these as well, but a later one may not.
     ['a month by the hour', { insightType: TRENDS, events: [signup] }, { granularity: Granularity.HOUR }],
     ['how often for two events', { insightType: HOW_OFTEN, events: [signup, purchase] }],
+    ['who is lost of two events', { insightType: NEW_AND_LOST, events: [signup, purchase] }],
+    // Its page has days at least.
+    [
+      'who is lost by the hour',
+      { insightType: NEW_AND_LOST, events: [signup] },
+      { ...BY_MINUTE, granularity: Granularity.HOUR },
+    ],
     ['the hours of a week for no event', { insightType: WEEKDAY_HOUR }],
     ['the hours of a week for two events', { insightType: WEEKDAY_HOUR, events: [signup, purchase] }],
     [

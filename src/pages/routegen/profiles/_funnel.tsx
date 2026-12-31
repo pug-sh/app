@@ -87,10 +87,10 @@ const WayThere = ({ spec, step, part }: FunnelPeople) => {
   )
 }
 
-const sideLabel = (side: FunnelSide) =>
-  side === 'completed'
-    ? t({ message: 'Completed', context: "the name of a funnel's step follows" })
-    : t`Dropped off before`
+const sideLabel = (side: FunnelSide) => {
+  if (side === 'completed') return t({ message: 'Completed', context: "the name of a funnel's step follows" })
+  return side === 'before' ? t`Dropped off before` : t`Never got to`
+}
 
 /** The funnel over its list: whom of it the list has, its dates, and the way through it. */
 export const FunnelEntry = ({
@@ -149,9 +149,16 @@ const TriesLine = ({ people, count, persons }: { people: FunnelPeople; count: nu
       </Trans>
     )
   }
+  if (people.side === 'before') {
+    return (
+      <Trans>
+        {tries} {property} dropped off before {step}, from <Plural value={persons} one="# person" other="# people" />.
+      </Trans>
+    )
+  }
   return (
     <Trans>
-      {tries} {property} dropped off before {step}, from <Plural value={persons} one="# person" other="# people" />.
+      {tries} {property} never got to {step}, from <Plural value={persons} one="# person" other="# people" />.
     </Trans>
   )
 }

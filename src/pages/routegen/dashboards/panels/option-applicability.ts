@@ -18,6 +18,7 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isTopK = tile.content.case === 'insight' && insightType === InsightType.TOP_K
   const isWeekdayHour = insightType === InsightType.WEEKDAY_HOUR
   const isHowOften = insightType === InsightType.HOW_OFTEN
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
   // How many times people did an event is a plain number.
   const addsUp =
     isHowOften &&
@@ -34,9 +35,9 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isLineOrArea = drawn === 'line' || drawn === 'area'
 
   return {
-    // The view-mode picker changes the chart type for trends, the hours of a week among them; user-flow, map and
-    // how-often tiles pick between that type's own layouts (currently one each).
-    showViewMode: isTrends || isWeekdayHour || isUserFlow || isMap || isHowOften,
+    // The view-mode picker changes the chart type for trends, the hours of a week among them; user-flow, map,
+    // how-often and new-and-lost tiles pick between that type's own layouts (currently one each).
+    showViewMode: isTrends || isWeekdayHour || isUserFlow || isMap || isHowOften || isNewAndLost,
     // KPI big-number tiles: thresholds and the sparkline.
     showKpiOptions: isKpi,
     // Every trends view prints its values in the tile's format, and so do a ranked list, a map and a sum per person.

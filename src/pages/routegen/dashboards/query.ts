@@ -52,6 +52,7 @@ export type InsightEditorState = {
   conversionWindow: Duration | undefined
   includeStepTiming: boolean
   sameProperties: string[]
+  breakdownStep: number | undefined
   savedGroups: FilterGroups | undefined
 }
 
@@ -146,6 +147,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     conversionWindow: spec?.conversionWindow,
     includeStepTiming: spec?.includeStepTiming ?? false,
     sameProperties: spec?.sameProperties ?? [],
+    breakdownStep: spec?.breakdownStep || undefined,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
     includeUsualRange: spec?.includeUsualRange ?? false,
@@ -188,6 +190,8 @@ type InsightSpecInput = {
   includeUsualRange: boolean
   // Required, or a saved funnel that counts each try would count people.
   sameProperties: string[]
+  // Required too, or a saved split by a later step would go by the first. None for step 1.
+  breakdownStep: number | undefined
   // The editor has no control for this, so a saved tile's own limit rides through an edit.
   breakdownLimit: number
   conversionWindow: Duration | undefined
@@ -246,6 +250,7 @@ const buildSpecBody = ({
   conversionWindow,
   includeStepTiming,
   sameProperties,
+  breakdownStep,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
@@ -284,8 +289,9 @@ const buildSpecBody = ({
     })
   }
 
-  // How often people did an event has no breakdown. The editor keeps them for the type it was switched from.
-  const splitBy = insightType === InsightType.HOW_OFTEN ? [] : breakdowns
+  // Neither has a breakdown. The editor keeps them for the type it was switched from.
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
+  const splitBy = insightType === InsightType.HOW_OFTEN || isNewAndLost ? [] : breakdowns
   const splits = {
     breakdowns: splitBy.map(property => ({ property })),
     breakdownLimit: splitBy.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
@@ -310,8 +316,10 @@ const buildSpecBody = ({
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
     ...retentionFields(insightType, entries, retention, breakdowns),
     ...filters,
-    includeCookieless,
+    // Kept in the same way: the server refuses them here.
+    includeCookieless: includeCookieless && !isNewAndLost,
     includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true,
     sameProperties: insightType === InsightType.FUNNEL ? sameProperties : [],
+    breakdownStep: insightType === InsightType.FUNNEL && breakdowns.length > 0 ? breakdownStep : undefined,
   })
 }

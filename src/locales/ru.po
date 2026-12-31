@@ -439,6 +439,10 @@ msgstr "{count, plural, one {# заметка} few {# заметки} many {# з
 msgid "{count, plural, other {Back to # events}}"
 msgstr "{count, plural, one {Назад к # событию} few {Назад к # событиям} many {Назад к # событиям} other {Назад к # события}}"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{count, plural, other {Many page views on # sites are repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{count, plural, one {На # сайте много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} few {На # сайтах много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} many {На # сайтах много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} other {На # сайта много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} a day"
 msgstr "{count} в день"
@@ -548,6 +552,10 @@ msgstr "{days, plural, =1 {За последние сутки событий н�
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{days, plural, one {Pug checked the last day of events.} other {Pug checked the last # days of events.}}"
 msgstr "{days, plural, =1 {Pug проверил события за последние сутки.} one {Pug проверил события за последний # день.} few {Pug проверил события за последние # дня.} many {Pug проверил события за последние # дней.} other {Pug проверил события за последние # дня.}}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{days, plural, other {In the last # days, about {tenths} in 10 page views on <0>{host}</0> were repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{days, plural, one {За последний # день на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} few {За последние # дня на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} many {За последние # дней на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} other {За последние # дня на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.}}"
 
 #: src/pages/routegen/insights/value-format.ts
 msgid "{days}d"
@@ -764,6 +772,10 @@ msgstr "{future, plural, one {Ещё # датировано будущим.} few
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "{gone, plural, other {{left} ended}}"
 msgstr "{gone, plural, other {Завершились: {left}}}"
+
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "{got} of {started} got to <0>{name}</0>. Each funnel starts there."
+msgstr "Дошли до шага <0>{name}</0>: {got} (из {started}). С него начинается каждая воронка."
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{heldBack, plural, one {# earlier event not shown} other {# earlier events not shown}}"
@@ -1173,6 +1185,30 @@ msgstr "{people, plural, one {Учтено людей: {count} из #. У ост
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, one {Учтено людей: #} few {Учтено людей: #} many {Учтено людей: #} other {Учтено людей: #}}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full month} other {people in the last full month}}"
+msgstr "{people, plural, one {человек за последний полный месяц} few {человека за последний полный месяц} many {человек за последний полный месяц} other {человека за последний полный месяц}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full week} other {people in the last full week}}"
+msgstr "{people, plural, one {человек за последнюю полную неделю} few {человека за последнюю полную неделю} many {человек за последнюю полную неделю} other {человека за последнюю полную неделю}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person on the last full day} other {people on the last full day}}"
+msgstr "{people, plural, one {человек за последний полный день} few {человека за последний полный день} many {человек за последний полный день} other {человека за последний полный день}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this month} other {people so far this month}}"
+msgstr "{people, plural, one {человек с начала месяца} few {человека с начала месяца} many {человек с начала месяца} other {человека с начала месяца}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this week} other {people so far this week}}"
+msgstr "{people, plural, one {человек с начала недели} few {человека с начала недели} many {человек с начала недели} other {человека с начала недели}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far today} other {people so far today}}"
+msgstr "{people, plural, one {человек с начала дня} few {человека с начала дня} many {человек с начала дня} other {человека с начала дня}}"
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
 msgstr "{percentile, selectordinal, one {#-й процентиль по свойству {property}: {label}} few {#-й процентиль по свойству {property}: {label}} many {#-й процентиль по свойству {property}: {label}} other {#-й процентиль по свойству {property}: {label}}}"
@@ -1252,6 +1288,10 @@ msgstr "{range} (%)"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{ranked} of total"
 msgstr "{ranked} от общего итога"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{ratio} came for each one lost"
+msgstr "{ratio} пришедших на каждого ушедшего"
 
 #: src/components/live-map/map-popover.tsx
 msgid "{rest, plural, other {+# more}}"
@@ -1389,6 +1429,10 @@ msgstr "{start} – {end}"
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "В аккаунты на {stepDomain} входят через SSO."
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{tenths} in 10"
+msgstr "{tenths} из 10"
+
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
 msgstr "{title} ({day})"
@@ -1481,6 +1525,10 @@ msgstr "Завершили шаг {step}: {tries} {property} от {persons, plur
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
 msgstr "Ушли перед шагом {step}: {tries} {property} от {persons, plural, one {# человека} few {# человек} many {# человек} other {# человека}}."
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "Не дошли до шага {step}: {tries} {property} от {persons, plural, one {# человека} few {# человек} many {# человек} other {# человека}}."
 
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
@@ -1763,6 +1811,10 @@ msgstr "< 1 мс"
 #: src/lib/duration.ts
 msgid "< 1s"
 msgstr "< 1 с"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "<0>{event}</0> is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "Шаг <0>{event}</0> последний. После него ничего нет, поэтому сравнивать нечего."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
@@ -2469,6 +2521,15 @@ msgstr "по всем событиям · нажмите, чтобы откры�
 #: src/lib/billing.ts
 msgid "Active"
 msgstr "Активен"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Active"
+msgstr "Активные"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "Active so far"
+msgstr "Активные на данный момент"
 
 #: src/auth/auth-wall.tsx
 msgid "Active users"
@@ -3356,6 +3417,11 @@ msgstr "Событий на польз. в неделю"
 msgid "Away from the app for {duration}"
 msgstr "Вне приложения {duration}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Back after a break"
+msgstr "Вернулись после перерыва"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Back on"
 msgstr "Снова здесь"
@@ -3523,6 +3589,10 @@ msgid "Breakdown"
 msgstr "Разбивка"
 
 #: src/hooks/use-filter-query-params.ts
+msgid "breakdown step"
+msgstr "шаг разбивки"
+
+#: src/hooks/use-filter-query-params.ts
 msgid "breakdowns"
 msgstr "разбивки"
 
@@ -3543,6 +3613,10 @@ msgstr "Просмотр необработанных событий всех п
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Browser"
 msgstr "Браузер"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Browser SDK"
+msgstr "Браузерный SDK"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Browser SDK version"
@@ -3726,6 +3800,11 @@ msgstr "Размер каждой ячейки показывает её зна�
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 msgid "Change"
 msgstr "Изменить"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "by how much a number changed"
+msgid "Change"
+msgstr "Изменение"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -6261,6 +6340,10 @@ msgid "Formulas only do arithmetic between rows, like (A + B) / 2. To total or a
 msgstr "Формулы умеют только арифметику между строками, например (A + B) / 2. Чтобы получить сумму или среднее по строке, измените её показатель."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Found no site where many page views are repeats."
+msgstr "Сайтов, где много повторяющихся просмотров, не найдено."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Found none in page URLs, and no property or clicked text that is an address."
 msgstr "В URL страниц адресов не найдено. Свойств и текстов нажатых элементов, которые целиком состоят из адреса, тоже нет."
 
@@ -6467,6 +6550,10 @@ msgstr "Почти никто не открывал другие экраны, �
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Has its own <0>{condition}</0> filter. Both apply."
 msgstr "У виджета свой фильтр <0>{condition}</0>. Действуют оба."
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Has no <0>{names}</0>"
+msgstr "Здесь нет: <0>{names}</0>"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -6955,6 +7042,10 @@ msgstr "Название ключа (необязательно)"
 msgid "Keyboard shortcuts"
 msgstr "Горячие клавиши"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "known when it ends"
+msgstr "станет известно в конце"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 msgid "KPI"
 msgstr "KPI"
@@ -7417,6 +7508,15 @@ msgstr "География"
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "Под названием, принятым в Pug, событие тоже приходит, поэтому сначала проверьте, в чём дело. Если одно и то же действие, например заказ, отправляют и сайт, и сервер, оставьте отправку только в одном месте: под одним названием оно считалось бы дважды. Если под вашим названием его отправляют только старые версии приложения, больше ничего делать не нужно."
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Lost"
+msgstr "Ушли"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Lost isn't forever: whoever returns later counts as back after a break."
+msgstr "«Ушли» не значит навсегда: кто вернётся позже, попадёт в группу «Вернулись после перерыва»."
+
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
 msgid "Low"
@@ -7712,6 +7812,10 @@ msgstr "Больше всего конверсий"
 msgid "Most frequent events"
 msgstr "Самые частые события"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
+msgstr "Большинство повторов на {otherSites} приходит не от браузерного SDK, поэтому найдите в своём коде, что отправляет <0>{PAGE_VIEW}</0>."
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
 msgstr "Переместить виджет"
@@ -7853,6 +7957,18 @@ msgstr "Тип сети"
 msgid "Neutral"
 msgstr "Нейтрально"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Never got to"
+msgstr "Не дошли до шага"
+
+#: src/pages/routegen/insights/funnel-series.ts
+msgid "Never got to {splitName}"
+msgstr "Не дошли до шага {splitName}"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Never got to <0>{neverGotTo}</0>"
+msgstr "Не дошли до шага <0>{neverGotTo}</0>"
+
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"
 msgstr "Визитов не было"
@@ -7860,6 +7976,20 @@ msgstr "Визитов не было"
 #: src/components/event-cards/hero-views.tsx
 msgid "new"
 msgstr "новая"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "New"
+msgstr "Новые"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "New and lost"
+msgstr "Новые и ушедшие"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "New and lost has no earlier period beside it yet"
+msgstr "Отчёт «Новые и ушедшие» пока не сравнивается с предыдущим периодом"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "New audio"
@@ -7971,6 +8101,18 @@ msgstr "Новое видео {name}"
 msgid "New:"
 msgstr "Новое:"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the month before too. Lost: in the month before, but not in this one."
+msgstr "Новые: самый первый раз. Остались: были и месяцем раньше. Ушли: были месяцем раньше, а в этом месяце нет."
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the week before too. Lost: in the week before, but not in this one."
+msgstr "Новые: самый первый раз. Остались: были и неделей раньше. Ушли: были неделей раньше, а на этой неделе нет."
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: on the day before too. Lost: on the day before, but not on this one."
+msgstr "Новые: самый первый раз. Остались: были и днём раньше. Ушли: были днём раньше, а в этот день нет."
+
 #: src/components/event-filters/sort-options.ts
 msgid "Newest first, sort Oldest first instead"
 msgstr "Сначала новые, изменить на «сначала старые»"
@@ -8026,6 +8168,10 @@ msgstr "За последние 60 дней активности нет."
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "No apps are connected."
 msgstr "Подключённых приложений нет."
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "No breakdown here yet. A filter on the event shows one part, such as one app."
+msgstr "Разбивки здесь пока нет. Фильтр у события покажет одну часть, например одно приложение."
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "No category"
@@ -8241,6 +8387,10 @@ msgstr "Других дашбордов пока нет"
 msgid "No page or screen recorded"
 msgstr "Нет данных о странице или экране"
 
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "No page views to check."
+msgstr "Просмотров страниц для проверки нет."
+
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "За этот период нет данных о людях"
@@ -8379,6 +8529,10 @@ msgstr "За последние 30 дней этого никто не сдел�
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "С одним и тем же значением <0>{property}</0> до шага {number} никто не доходит."
+
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "Nobody got to <0>{name}</0>, so there are no parts to compare."
+msgstr "До шага <0>{name}</0> никто не дошёл, поэтому сравнивать нечего."
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
@@ -8561,6 +8715,14 @@ msgstr "Какие заметки показывать"
 msgid "Notes unavailable"
 msgstr "Заметки недоступны"
 
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Nothing comes after it to compare. Trends can break it down."
+msgstr "После него сравнивать нечего. Разбивку можно посмотреть в трендах."
+
+#: src/lib/query-limits.ts
+msgid "Nothing comes after the last step to compare"
+msgstr "После последнего шага сравнивать нечего"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
 msgstr "Ничего не произошло"
@@ -8638,9 +8800,21 @@ msgstr "из {total}"
 msgid "Of a property"
 msgstr "По свойству"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the day before"
+msgstr "от предыдущего дня"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the month before"
+msgstr "от предыдущего месяца"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "Из визитов, в которых это сделали, до результата «{result}» потом дошло {did}, а из похожих визитов {others}."
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the week before"
+msgstr "от предыдущей недели"
 
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of those who did this, {did} came back. Of others like them, {others} did."
@@ -8757,6 +8931,10 @@ msgstr "Только {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "Только {pinned}"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "Only <0>{event}</0> has <1>{onlyThere}</1>, and it is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "Только у события <0>{event}</0> есть <1>{onlyThere}</1>, а это последний шаг. После него ничего нет, поэтому сравнивать нечего."
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Only admins can manage SSO and domains."
@@ -9168,6 +9346,7 @@ msgstr "людей"
 msgid "People"
 msgstr "Люди"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
@@ -9711,6 +9890,10 @@ msgid "Pug can't tell who sent this invite."
 msgstr "Pug не может определить, кто отправил это приглашение."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Pug can't tell yet. It needs 50 page views from 10 visitors on one site."
+msgstr "Пока неясно. Pug нужны 50 просмотров страниц от 10 посетителей на одном сайте."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Пока неясно. Pug нужны четыре недели данных о событии, которое отправляет достаточно людей."
 
@@ -9737,6 +9920,14 @@ msgstr "Pug проверит её ночью."
 #: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug не показывает эту страницу внутри других сайтов, чтобы никто не мог обманом получить ваше согласие."
+
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has events since {day}. Whoever came before that looks new in the first weeks."
+msgstr "События в Pug есть с {day}, поэтому в первые недели новыми выглядят и те, кто приходил раньше."
+
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
+msgstr "Это событие есть в Pug с {day}, поэтому в первые недели новыми выглядят и те, у кого оно было раньше."
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
@@ -9862,6 +10053,10 @@ msgstr "Прочитано"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
 msgstr "Прочитано за {took}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Read the <0>upgrade notes</0> first."
+msgstr "Сначала прочитайте <0>инструкцию по обновлению</0>."
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10063,6 +10258,14 @@ msgstr "Подписка продлена"
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Renews {date}"
 msgstr "Продлевается {date}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeated page views"
+msgstr "Повторяющиеся просмотры страниц"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeats"
+msgstr "Повторы"
 
 #: src/pages/routegen/ideas/set-as-goal.tsx
 msgid "Replace {name}?"
@@ -10509,6 +10712,10 @@ msgstr "Секунды"
 msgid "Security key"
 msgstr "Ключ безопасности"
 
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
+msgstr "Показать <0>{event}</0> в трендах, разбивка: <1>{splitBy}</1>"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "Показать все"
@@ -10571,6 +10778,10 @@ msgstr "Показать, кто его завершил"
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who dropped off before it"
 msgstr "Показать, кто ушёл перед ним"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See who is new, who stays and who leaves"
+msgstr "Кто приходит впервые, кто остаётся и кто уходит"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -11166,6 +11377,7 @@ msgid "Single metric with delta vs prior and a sparkline."
 msgstr "Один показатель, его изменение к предыдущему периоду и мини-график."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Site"
 msgstr "Сайт"
 
@@ -11212,6 +11424,10 @@ msgstr "Пропускаем бездействие…"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "so far, before tax"
 msgstr "на данный момент, без налогов"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too."
+msgstr "Поэтому просмотры и число страниц за сессию завышены, а показатель отказов занижен. Повторы тоже учитываются в вашем использовании."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Some are probably people's, which you may not want to store. Pug counts them and never shows them here."
@@ -11567,6 +11783,11 @@ msgstr "Код статуса"
 #: src/auth/link-question-screen.tsx
 msgid "Stay signed in as {account}"
 msgstr "Остаться в аккаунте {account}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Stayed"
+msgstr "Остались"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -11924,6 +12145,26 @@ msgstr "Приложение свёрнуто"
 #: src/lib/standard-events.ts
 msgid "The app went to the background."
 msgstr "Приложение свёрнуто."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. On {oldSites}, update it to {fixedIn} or later."
+msgstr "Версии браузерного SDK старее {fixedIn} могут посчитать одну страницу несколько раз. На {oldSites} обновите его до версии {fixedIn} или новее."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. Update it to {fixedIn} or later on these sites."
+msgstr "Версии браузерного SDK старее {fixedIn} могут посчитать одну страницу несколько раз. На этих сайтах обновите его до версии {fixedIn} или новее."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on {newerSites} counts each page once by itself, so look for another cause."
+msgstr "Сам браузерный SDK на {newerSites} считает каждую страницу один раз, поэтому ищите другую причину."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site counts each page once by itself, so look for another cause."
+msgstr "Сам браузерный SDK на этом сайте считает каждую страницу один раз, поэтому ищите другую причину."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site, {version}, can count one page several times. Update it to {fixedIn} or later."
+msgstr "Браузерный SDK на этом сайте, версия {version}, может посчитать одну страницу несколько раз. Обновите его до версии {fixedIn} или новее."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."
@@ -12928,6 +13169,10 @@ msgstr "Слишком много событий для сравнения. Уб
 msgid "Too many wrong passwords. Try again later."
 msgstr "Слишком много неверных паролей. Попробуйте позже."
 
+#: src/pages/routegen/insights/bars.ts
+msgid "Too short to say who is lost"
+msgstr "Слишком короткий срок, чтобы понять, кто ушёл"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
 msgstr "Сделали следующий шаг"
@@ -13628,6 +13873,11 @@ msgstr "UTM: ключевое слово"
 msgid "Value"
 msgstr "Значение"
 
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgctxt "the number and name of a funnel's step follow"
+msgid "value from step"
+msgstr "значение из шага"
+
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Verification"
 msgstr "Проверка"
@@ -13778,6 +14028,10 @@ msgstr "Всего посетителей"
 #: src/components/include-cookieless-toggle.tsx
 msgid "Visitors who declined cookies are excluded from user counts"
 msgstr "Посетители, отказавшиеся от cookie, не входят в число пользователей"
+
+#: src/pages/routegen/insights/cookieless.ts
+msgid "Visitors who declined cookies get a new id every day, so each would look new. They are always left out here."
+msgstr "Посетители, отказавшиеся от cookie, каждый день получают новый ID, поэтому каждый из них выглядел бы новым. Здесь они никогда не учитываются."
 
 #: src/components/cookieless-note.tsx
 msgid "Visitors who haven't accepted tracking don't get a profile."
@@ -14349,6 +14603,10 @@ msgstr "Обновления вашей светлой темы"
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Your organizations"
 msgstr "Ваши организации"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
+msgstr "Возможно, <0>{PAGE_VIEW}</0> отправляет и ваш собственный код, как во многих приложениях на Next.js: уберите эту отправку. Или код сбора данных стоит на странице дважды: тогда и каждый клик приходит дважды."
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."

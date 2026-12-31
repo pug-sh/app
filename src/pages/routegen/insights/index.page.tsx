@@ -53,7 +53,7 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
-import { useUnseen } from '@/hooks/use-unseen'
+import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -61,7 +61,7 @@ import { eventMeantBy } from '@/lib/event-names'
 import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
-import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
+import { limitReached, limitViolation, QUERY_LIMITS, splitsByLastStep } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -72,7 +72,9 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
-import { barsOver, firstBar, hasNoBars } from './bars'
+import { barsBlockedReason, barsOver, firstBar, hasNoBars } from './bars'
+import { ignoresStep, openedStep, useBreakdownStep } from './breakdown-step'
+import { BreakdownStepChip } from './breakdown-step-chip'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -100,23 +102,32 @@ import {
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
-import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
+import { cookielessAffectsQuery, cookielessBlockedReason, isPersonBasedInsight } from './cookieless'
 import {
   downloadCsv,
   funnelCsv,
   howOftenCsv,
   mapCsv,
   nestedTotalsCsv,
+  newAndLostCsv,
   retentionCsv,
   topKCsv,
   trendsCsv,
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
-import { drawnEvents } from './drawn-events'
-import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { drawnEvents, usualEvents } from './drawn-events'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesAnyEvent } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
-import { drawnSpec, drawTrends, sentSpec, useTrendsDraw, withFormulas } from './formula-series'
+import {
+  drawnSpec,
+  drawTrends,
+  sentSpec,
+  type TrendsDraw,
+  useTrendsDraw,
+  withFormulas,
+  withoutUnseen,
+} from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
 import { toFunnelSeriesData } from './funnel-series'
@@ -133,9 +144,11 @@ import {
   shareCardTitle,
   sortTrendSeries,
 } from './helpers'
+import { LastStepSplit } from './last-step-split'
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
+import { barsOf, datesToOpen, hasPeople, noBreakdownYet, whoIsWho } from './new-and-lost'
 import { ignoresProperty, oncePerOf } from './once-per'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason } from './retention-days'
@@ -263,17 +276,6 @@ const Insights = () => {
   // Not includeBotsAtom: showing bots on Events must not change the numbers here.
   const [includeBots, setIncludeBots] = useState(() => readIncludeBotsParam())
 
-  const addBreakdown = useCallback((prop: string) => {
-    setBreakdowns(prev => {
-      if (prev.includes(prop) || prev.length >= BREAKDOWN_MAX) return prev
-      return [...prev, prop]
-    })
-  }, [])
-
-  const removeBreakdown = useCallback((prop: string) => {
-    setBreakdowns(prev => prev.filter(p => p !== prop))
-  }, [])
-
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
   const isSessions = insightType === InsightType.SESSION_STATS
@@ -308,6 +310,7 @@ const Insights = () => {
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
   const hasNoBuckets = hasNoBars(askedType)
   const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
@@ -346,10 +349,16 @@ const Insights = () => {
   const changeInsightType = (next: InsightType) => {
     fitEventRows(next, insightType)
     setInsightType(next)
+    if (next !== InsightType.NEW_AND_LOST) return
+    const range = datesToOpen(timeRange)
+    setTimeRange(range)
+    setGranularity(size => clampGranularity(size === Granularity.MONTH ? size : Granularity.WEEK, range))
   }
 
   const {
     schema: globalSchema,
+    anySchema,
+    schemaOf,
     schemaError: globalSchemaError,
     kindSchemas,
     kindError,
@@ -366,15 +375,27 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
+  const readsKinds = !kindSchemas && !kindError
+  const { breakdownStep, pickBreakdownStep, onSplit } = useBreakdownStep({
+    rows: validEntries,
+    breakdowns,
+    schemaOf,
+    loading: readsKinds,
+    opened: openedStep(initialFilterState, initialFilterState.eventFilters),
+  })
+  const splitBy = (next: string[]) => {
+    onSplit(next)
+    setBreakdowns(next)
+  }
   const canShowFunnelTiming = isFunnel && validEntries.length > 1
   const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
-  const isTimeSeriesInsight = drawsTrends || isRetention
+  const isTimeSeriesInsight = drawsTrends || isRetention || isNewAndLost
   // The others have a dimension or a step of their own, or none to be split by.
-  const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften
+  const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften && !isNewAndLost
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
   const bar = useStickyBar()
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
@@ -382,6 +403,8 @@ const Insights = () => {
   const maxEvents = eventEntryCap(askedType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: sentEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
+  const cookielessBlocked = cookielessBlockedReason(insightType)
+  const countsCookieless = includeCookieless && !cookielessBlocked
 
   useEffect(() => {
     writeFilterQueryParams(sentEntries, propFilters, {
@@ -392,6 +415,7 @@ const Insights = () => {
       exactStart,
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
+      breakdownStep,
       breakdownLimit,
       nestBreakdowns: isSunburst,
       includeUsualRange: drawsTrends && usualRange,
@@ -416,6 +440,7 @@ const Insights = () => {
     comparePrior,
     usualRange,
     breakdowns,
+    breakdownStep,
     breakdownLimit,
     isSunburst,
     isUserFlow,
@@ -510,7 +535,11 @@ const Insights = () => {
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
         ...(isFunnel
-          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          ? {
+              ...funnelOptions,
+              includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming,
+              breakdownStep,
+            }
           : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
@@ -518,7 +547,7 @@ const Insights = () => {
         breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
         nestBreakdowns: isSunburst,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
-        includeCookieless,
+        includeCookieless: countsCookieless,
       }
     }
     const forced = specReadsBotOnlyData(base)
@@ -543,8 +572,10 @@ const Insights = () => {
     userFlowConfig,
     funnelOptions,
     breakdowns,
+    breakdownStep,
     breakdownLimit,
     includeCookieless,
+    countsCookieless,
     includeBots,
   ])
 
@@ -569,6 +600,9 @@ const Insights = () => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
+  const byLastStep = splitsByLastStep(askedSpec)
+  // Another step can turn out to have the property, which the funnel then goes by.
+  const findsStep = byLastStep && readsKinds
   const limitReason =
     overLimit ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
@@ -583,6 +617,7 @@ const Insights = () => {
     granularity,
     propFilters,
     breakdowns,
+    breakdownStep: askedSpec.breakdownStep,
     breakdownLimit,
     nested: isSunburst || undefined,
     usualOf: askedSpec.includeUsualRange ? askedSpec.formulas.map(({ expression }) => expression) : undefined,
@@ -644,7 +679,7 @@ const Insights = () => {
         eventCount: isUserFlow ? 0 : isTopK || isMap ? 1 : sentEntries.length,
         breakdownCount: takesBreakdowns ? breakdowns.length : 0,
         hasGlobalFilters: spec.filterGroups.length > 0,
-        includeCookieless,
+        includeCookieless: countsCookieless,
         includeBots: spec.includeBots,
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
@@ -717,6 +752,7 @@ const Insights = () => {
           includeBots,
           includeUsualRange: usualRange,
           breakdownLimit,
+          breakdownStep,
           ...funnelOptions,
           savedGroups: undefined,
         }),
@@ -728,6 +764,7 @@ const Insights = () => {
     const tileViewMode = tileViewModeFor(insightType, viewMode)
     compareBlocked = compareBlockedReason(tileViewMode, resultKey === queryKey ? noteChart : tileSpec)
   }
+  if (isNewAndLost) compareBlocked = t`New and lost has no earlier period beside it yet`
   const comparing = drawsTrends && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
@@ -766,16 +803,24 @@ const Insights = () => {
   const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
 
   // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
-  // screen ended before the event did.
+  // screen ended before the event did. One that only the period before has is in, as is one with a usual range.
   const drawn = useMemo(() => drawnEvents(resultSpec, result), [resultSpec, result])
-  const unseen = useUnseen(ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds(), {
+  const before = useMemo(
+    () => [...usualEvents(resultSpec, result), ...(prior.drawn ?? [])],
+    [resultSpec, result, prior.drawn],
+  )
+  const askedKinds = ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds()
+  // Those of the answer too: it stays up while the form asks for others.
+  const notIn = useUnseen([...askedKinds, ...resultKinds], {
     drawn,
+    before,
     answer: queried,
     onArrival: () => {
       retry()
       handleTimeRangeChange(refreshTimeRange(timeRange, { exactEnd: true }))
     },
   })
+  const unseen = useStable(notIn.filter(kind => askedKinds.includes(kind)))
   const alike = eventMeantBy(unseen, schema?.events)
   // Its filters and its property stay, as they were meant for the event with this name.
   const takeAlike = () => {
@@ -787,29 +832,20 @@ const Insights = () => {
     updateRetention({ spend: rename(retentionOptions.spend) })
   }
 
-  const drawing = useMemo(
-    () =>
+  const drawRows = useCallback(
+    (rows: TrendsDraw) =>
       drawTrends(
         chartSeries,
-        draw,
+        rows,
         resultGranularity,
         reportingTimeZone,
         queried?.fillRange,
         takesAnalysis ? { rolling, runningTotal } : undefined,
         queried?.coveredRange,
       ),
-    [
-      chartSeries,
-      draw,
-      resultGranularity,
-      reportingTimeZone,
-      queried,
-      rolling,
-      runningTotal,
-      takesAnalysis,
-      themeRevision,
-    ],
+    [chartSeries, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, takesAnalysis],
   )
+  const drawing = useMemo(() => drawRows(withoutUnseen(draw, notIn)), [drawRows, draw, notIn, themeRevision])
   const trends = useMemo(
     () =>
       analysis.trendLine && VIEW_ANALYSIS[viewMode].trendLine
@@ -850,19 +886,14 @@ const Insights = () => {
 
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? EMPTY_ARRAY, [retentionSeriesList])
 
-  const funnelSeriesList = useMemo(() => {
-    if (result.case !== 'funnel') return EMPTY_ARRAY
-    return result.value.series
-  }, [result])
-
   const topKRows = useMemo(() => {
     if (result.case !== 'topK') return EMPTY_ARRAY
     return result.value.rows
   }, [result])
 
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, resultKinds),
-    [funnelSeriesList, resultKinds, themeRevision],
+    () => toFunnelSeriesData(funnelResult, resultKinds),
+    [funnelResult, resultKinds, themeRevision],
   )
 
   const retentionLabels = useMemo(
@@ -903,7 +934,7 @@ const Insights = () => {
 
   const chartRef = useRef<HTMLDivElement>(null)
   const timelineId = useId()
-  const hasNotes = drawsTrends && viewDrawsNotes(viewMode)
+  const hasNotes = isNewAndLost || (drawsTrends && viewDrawsNotes(viewMode))
   const toggleTimeline = () => {
     if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
     setTimelineOpen(!timelineOpen)
@@ -914,11 +945,12 @@ const Insights = () => {
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
+  if (result.case === 'newAndLost' && hasPeople(barsOf(result.value))) drawnCount = result.value.periods.length
   const isOlder =
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
     (result.case === 'retention' && isOlderAnswer(result.value, resultSpec)) ||
-    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value))
+    (result.case === 'funnel' && (ignoresProperty(resultSpec, result.value) || ignoresStep(resultSpec, result.value)))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -937,7 +969,11 @@ const Insights = () => {
       return { name: 'pug-insights-sunburst.csv', write: () => nestedTotalsCsv(whole, resultBreakdowns) }
     }
     if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
-      const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
+      // With the zeros of an event that hasn't come in: the chart says so, which a file can't.
+      const write = () => {
+        const { tableData, names } = drawRows(draw)
+        return trendsCsv(tableData, names, resultGranularity, reportingTimeZone)
+      }
       return { name: isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv', write }
     }
     if (drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)) {
@@ -950,6 +986,9 @@ const Insights = () => {
     }
     if (result.case === 'weekdayHour' && drawnCount > 0) {
       return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
+    }
+    if (result.case === 'newAndLost' && drawnCount > 0) {
+      return { name: 'pug-insights-new-and-lost.csv', write: () => newAndLostCsv(result.value, reportingTimeZone) }
     }
     if (drawnCase === 'funnel' && hasFunnelData(funnelSeriesData)) {
       return {
@@ -1048,8 +1087,11 @@ const Insights = () => {
       }}
     />
   )
+  // It has none yet, and those of the chart before it are back with that one.
+  const splits = isNewAndLost ? EMPTY_ARRAY : breakdowns
   const breakdownsOff = () => {
     if (isWeekdayHour) return notWithWeekdayHour()
+    if (isNewAndLost) return noBreakdownYet()
     return breakdowns.length >= BREAKDOWN_MAX ? plural(BREAKDOWN_MAX, { other: 'Up to # breakdowns' }) : undefined
   }
   const noBreakdownReason = breakdownsOff()
@@ -1140,7 +1182,9 @@ const Insights = () => {
                 value={granularity}
                 onChange={setGranularity}
                 isOptionDisabled={v =>
-                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ?? granularityDisabledReason(v, timeRange)
+                  barsBlockedReason(insightType, v) ??
+                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ??
+                  granularityDisabledReason(v, timeRange)
                 }
               />
               {isRetention && (
@@ -1153,7 +1197,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && (
+              {(drawsTrends || isNewAndLost) && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -1207,7 +1251,7 @@ const Insights = () => {
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
                 anyEvent={isRetention}
-                allowAnyEvent={isTrends}
+                allowAnyEvent={takesAnyEvent(insightType)}
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
@@ -1264,6 +1308,11 @@ const Insights = () => {
                   )}
                 </RowsHint>
               )}
+              {isNewAndLost && (
+                <RowsHint more={t`Lost isn't forever: whoever returns later counts as back after a break.`}>
+                  {whoIsWho(granularity)}
+                </RowsHint>
+              )}
               {addsUp && (
                 <RetentionTotalsHint
                   join={retentionOptions.join}
@@ -1304,28 +1353,43 @@ const Insights = () => {
             onAdd={addFilter}
             disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
           />
-          {cookielessMatters && (
+          {(cookielessMatters || cookielessBlocked) && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}
               personBased={cookielessPersonBased}
               addsUp={addsUp}
               byTry={askedSpec.sameProperties.length > 0}
+              blocked={cookielessBlocked}
               onChange={setIncludeCookieless}
             />
           )}
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {takesBreakdowns && (
+          {(takesBreakdowns || isNewAndLost) && (
             <>
-              {(propFilters.length > 0 || breakdowns.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
-              {breakdowns.map(prop => (
-                <BreakdownChip key={prop} property={prop} onRemove={() => removeBreakdown(prop)} />
+              {(propFilters.length > 0 || splits.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
+              {splits.map(prop => (
+                <BreakdownChip
+                  key={prop}
+                  property={prop}
+                  onRemove={() => splitBy(breakdowns.filter(other => other !== prop))}
+                />
               ))}
+              {isFunnel && breakdowns.length > 0 && validEntries.length > 1 && (
+                <BreakdownStepChip
+                  rows={validEntries}
+                  breakdowns={breakdowns}
+                  schemaOf={schemaOf}
+                  value={breakdownStep}
+                  onChange={pickBreakdownStep}
+                />
+              )}
               <BreakdownBuilder
-                schema={globalSchema}
+                // One step of a funnel is enough to have it.
+                schema={isFunnel ? anySchema : globalSchema}
                 schemaError={globalSchemaError}
-                breakdowns={breakdowns}
-                onAdd={addBreakdown}
-                onRemove={removeBreakdown}
+                breakdowns={splits}
+                onAdd={prop => splitBy([...breakdowns, prop])}
+                onRemove={prop => splitBy(breakdowns.filter(other => other !== prop))}
                 disabled={noBreakdownReason ? { reason: noBreakdownReason } : undefined}
               />
             </>
@@ -1352,8 +1416,19 @@ const Insights = () => {
           <div ref={chartRef} className="flow-root">
             <PartLinksProvider spec={noteChart} range={queried?.range}>
               <InsightsContent
-                limitReason={limitReason}
-                pending={pending}
+                instead={
+                  byLastStep && !findsStep ? (
+                    <LastStepSplit
+                      spec={askedSpec}
+                      schemaOf={schemaOf}
+                      range={timeRange}
+                      granularity={granularity}
+                      exactStart={exactStart}
+                    />
+                  ) : undefined
+                }
+                limitReason={findsStep ? null : limitReason}
+                pending={pending || findsStep}
                 stale={resultKey !== queryKey}
                 error={error}
                 retry={retry}
@@ -1365,6 +1440,8 @@ const Insights = () => {
                 isUserFlow={isUserFlow}
                 isHowOften={isHowOften}
                 howOften={result.case === 'howOften' ? result.value : undefined}
+                isNewAndLost={isNewAndLost}
+                newAndLost={result.case === 'newAndLost' ? result.value : undefined}
                 isWeekdayHour={isWeekdayHour}
                 weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
                 hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}

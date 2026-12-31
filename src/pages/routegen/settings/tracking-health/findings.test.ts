@@ -19,30 +19,48 @@ import {
   emails,
   failed,
   fewAhead,
+  fewPageViews,
   LATE_DAY,
   manyAhead,
   NOW,
   namesCheck,
   noEvents,
   noneToJudge,
+  noPageViews,
   oldSdk,
+  oldSite,
   oneEmail,
   otherNames,
+  otherSite,
+  repeats,
+  repeatsCheck,
   sdkCheck,
   stopped,
   stoppedCheck,
+  updatedSite,
 } from '@/test/tracking-health'
 import { type Mark, readHealth } from './findings'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
-  TrackingCheckKind
+const {
+  OLD_BROWSER_SDK,
+  REPEATED_PAGE_VIEWS,
+  EMAIL_ADDRESSES,
+  CLOCKS_AHEAD,
+  NONSTANDARD_NAMES,
+  STOPPED_EVENTS,
+  BEFORE_PROJECT,
+} = TrackingCheckKind
 const { UNSPECIFIED, OK, INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const KOLKATA = 'Asia/Kolkata'
+const BERLIN = 'Europe/Berlin'
 
 const one = (check: Check, zone = 'UTC') =>
   readHealth(answer(check), zone, NOW).findings.find(({ kind }) => kind === check.kind)
+
+const TOO_MANY =
+  'So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too.'
 
 describe('what a check says', () => {
   it.each<[name: string, check: Check, mark: Mark, text: string, zone?: string]>([
@@ -69,6 +87,25 @@ describe('what a check says', () => {
       { kind: OLD_BROWSER_SDK, state: OK, details: { case: 'oldBrowserSdk', value: { firstFixedVersion: '0.0.4' } } },
       'fine',
       'No events from versions before 0.0.4.',
+    ],
+    ['page views that an old SDK repeats', repeats, 'warn', TOO_MANY],
+    ['page views that something else repeats', repeatsCheck(INFO, updatedSite), 'look', TOO_MANY],
+    [
+      'no page views that repeat',
+      {
+        kind: REPEATED_PAGE_VIEWS,
+        state: OK,
+        details: { case: 'repeatedPageViews', value: { judgedSiteCount: 1n, pageViewCount: 50n } },
+      },
+      'fine',
+      'Found no site where many page views are repeats.',
+    ],
+    ['no page views', noPageViews, 'fine', 'No page views to check.'],
+    [
+      'too few page views',
+      fewPageViews,
+      'unsure',
+      "Pug can't tell yet. It needs 50 page views from 10 visitors on one site.",
     ],
     [
       "people's addresses",
@@ -258,6 +295,13 @@ describe('what a check says', () => {
     ['other names with none', namesCheck([])],
     ['a check of stopped events that failed', failed(STOPPED_EVENTS)],
     ['stopped events with none', { kind: STOPPED_EVENTS, state: INFO, details: { case: 'stoppedEvents', value: {} } }],
+    ['a check of repeated page views that failed', failed(REPEATED_PAGE_VIEWS)],
+    ['repeated page views on no site', repeatsCheck(WARN)],
+    ['a site judged by no day', repeatsCheck(WARN, { ...oldSite, startTime: undefined })],
+    [
+      "repeated page views with another check's details",
+      { kind: REPEATED_PAGE_VIEWS, state: WARN, details: emails.details },
+    ],
     ['no state', { ...oldSdk, state: UNSPECIFIED }],
     ['a state it does not know', { ...oldSdk, state: 9 as TrackingCheckState }],
     ['a warning without details', { ...oldSdk, details: { case: undefined } }],
@@ -292,6 +336,68 @@ describe('what a check says', () => {
     speak('zh')
     const both = clocksCheck(INFO, 196n, { checkedEventCount: 80_000n, futureEventCount: 16n })
     expect(one(both)?.text).toMatch(/。[^\s。]+。$/)
+  })
+})
+
+describe('repeated page views', () => {
+  const site = (change: Parameters<typeof repeatsCheck>[1]) =>
+    one(repeatsCheck(WARN, { ...oldSite, ...change }))?.repeats?.sites[0]
+
+  it('lists the sites, whether an update helps, and to which version', () => {
+    expect(one(repeatsCheck(WARN, oldSite, updatedSite, otherSite))).toMatchObject({
+      lastSeen: new Date('2026-12-22T16:06:00Z'),
+      repeats: {
+        sites: [
+          { host: 'help.example.com', tenths: 7, days: 7, version: '0.1.11', old: true },
+          { host: 'shop.example.com', tenths: 2, days: 7, version: '0.1.17', old: false },
+          { host: 'blog.example.com', tenths: 1, days: 7, version: '', old: false },
+        ],
+        more: false,
+        fixedIn: '0.1.16',
+      },
+    })
+  })
+
+  it.each<[views: bigint, repeated: bigint, tenths: number]>([
+    [1_000n, 100n, 1],
+    [1_000n, 149n, 1],
+    [1_000n, 150n, 2],
+    [1_000n, 940n, 9],
+    // Never all of them, since a visit's first repeats none.
+    [1_000n, 990n, 9],
+  ])('says of %i page views with %i repeats that %i in 10 are', (pageViewCount, repeatCount, tenths) => {
+    expect(site({ pageViewCount, repeatCount })?.tenths).toBe(tenths)
+  })
+
+  // The server starts at a midnight in the project's zone.
+  it.each<[name: string, zone: string, start: string, end: string, days: number]>([
+    ['a week that ends half an hour into its last day', 'UTC', '2026-12-16T00:00:00Z', '2026-12-22T00:30:00Z', 7],
+    ['a week that ends late on its last day', 'UTC', '2026-12-16T00:00:00Z', '2026-12-22T23:50:00Z', 7],
+    ["a week in the project's zone, at 00:30", KOLKATA, '2026-12-15T18:30:00Z', '2026-12-21T19:00:00Z', 7],
+    ['a week in which the clocks go back, at 00:30', BERLIN, '2026-10-21T22:00:00Z', '2026-10-27T23:30:00Z', 7],
+    ['a week in which the clocks go back, at 23:50', BERLIN, '2026-10-21T22:00:00Z', '2026-10-28T22:50:00Z', 7],
+    ['a week in which the clocks go forward, at 00:30', BERLIN, '2026-03-25T23:00:00Z', '2026-03-31T22:30:00Z', 7],
+    ['a week in which the clocks go forward, at 23:50', BERLIN, '2026-03-25T23:00:00Z', '2026-04-01T21:50:00Z', 7],
+    ['19 days', 'UTC', '2026-12-04T00:00:00Z', '2026-12-22T16:10:00Z', 19],
+    [
+      'the whole window, which starts in the middle of a day',
+      'UTC',
+      '2026-11-22T16:10:00Z',
+      '2026-12-22T16:10:00Z',
+      30,
+    ],
+  ])('counts the days of %s', (_, zone, start, end, days) => {
+    const check = repeatsCheck(WARN, { ...oldSite, startTime: at(start) })
+    const month = new Date(Date.parse(end) - 30 * 86_400_000).toISOString()
+    const health = readHealth({ ...answer(check), startTime: at(month), endTime: at(end) }, zone, new Date(end))
+    expect(health.findings.find(({ kind }) => kind === REPEATED_PAGE_VIEWS)?.repeats?.sites[0].days).toBe(days)
+  })
+
+  it.each<[listed: number, more: boolean]>([
+    [19, false],
+    [20, true],
+  ])('with %i sites, says there may be more: %s', (listed, more) => {
+    expect(one(repeatsCheck(WARN, ...Array(listed).fill(oldSite)))?.repeats?.more).toBe(more)
   })
 })
 
@@ -350,6 +456,7 @@ describe('the top line', () => {
 
   it.each<[name: string, checks: Check[], title: string, note: string]>([
     ['two warnings', [oldSdk, emails], '2 things to fix', SEEN],
+    ['repeated page views', [repeats], '1 thing to fix', SEEN],
     ['a warning on event times, which has no "Last seen"', [badDay], '1 thing to fix', AGES],
     ['a warning beside a check that failed', [oldSdk, failed(CLOCKS_AHEAD)], '1 thing to fix', SEEN],
     ["a warning beside a note Pug can't judge", [badDay, oneEmail], '1 thing to fix', AGES],
@@ -357,6 +464,8 @@ describe('the top line', () => {
     ['one of them', [oneEmail], '1 thing to look at', WINDOW],
     ['events that stopped', [stopped], '1 thing to look at', WINDOW],
     ['no event to judge', [noneToJudge], 'Nothing to fix', WINDOW],
+    ["repeated page views that an update doesn't end", [repeatsCheck(INFO, otherSite)], '1 thing to look at', WINDOW],
+    ['too few page views', [fewPageViews], 'Nothing to fix', WINDOW],
     ['a check that failed', [failed(CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check', WINDOW],
     ['a plain note', [fewAhead], 'Nothing to fix', WINDOW],
     ['other names than Pug has', [otherNames], 'Nothing to fix', WINDOW],
@@ -366,7 +475,7 @@ describe('the top line', () => {
   })
 
   it('says there were no events, and drops the rows about them', () => {
-    expect(readHealth(answer(noEvents), 'UTC', NOW)).toEqual({
+    expect(readHealth(answer(noEvents, noPageViews), 'UTC', NOW)).toEqual({
       title: 'No events in the last 30 days',
       note: "There's nothing to check until this project sends some.",
       findings: [],
@@ -395,13 +504,13 @@ describe('the top line', () => {
   it('does not say there were no events when a check failed', () => {
     const health = answer(noEvents, failed(OLD_BROWSER_SDK))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix in what Pug could check')
-    expect(kindsIn(health)).toHaveLength(6)
+    expect(kindsIn(health)).toHaveLength(7)
   })
 
   it('nor when some are dated in the future', () => {
     const health = answer(clocksCheck(INFO, 16n, { futureEventCount: 16n }))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix')
-    expect(kindsIn(health)).toHaveLength(6)
+    expect(kindsIn(health)).toHaveLength(7)
   })
 
   it('takes the length of the window from the answer', () => {
@@ -414,6 +523,7 @@ describe('the top line', () => {
     const health = answer()
     expect(kindsIn({ ...health, checks: health.checks.toReversed() })).toEqual([
       OLD_BROWSER_SDK,
+      REPEATED_PAGE_VIEWS,
       EMAIL_ADDRESSES,
       CLOCKS_AHEAD,
       NONSTANDARD_NAMES,
@@ -430,6 +540,7 @@ describe('the top line', () => {
     expect(readHealth({ ...health, checks }, 'UTC', NOW)).toMatchObject({ title: 'Nothing to fix', note: WINDOW })
     expect(kindsIn({ ...health, checks })).toEqual([
       OLD_BROWSER_SDK,
+      REPEATED_PAGE_VIEWS,
       EMAIL_ADDRESSES,
       NONSTANDARD_NAMES,
       STOPPED_EVENTS,

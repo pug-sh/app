@@ -25,7 +25,7 @@ import { formatTooltipDate } from '../insights/charts/helpers'
 import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
 import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
@@ -195,7 +195,7 @@ export const InsightTileView = ({
     if (sentSeries.length > 0 || result.case !== 'trends') return sentSeries
     return linesAtZero(usualShown ? rangesByStart(result.value.usualRange?.points ?? []) : usualHours, spec)
   }, [sentSeries, result, usualShown, usualHours, spec])
-  const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
+  const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const flowProperty = spec?.userFlow?.nodeProperty
@@ -203,7 +203,8 @@ export const InsightTileView = ({
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
     [result, flowProperty],
   )
-  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const asked = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const draw = useMemo(() => (unseen ? withoutUnseen(asked, unseen) : asked), [asked, unseen])
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
@@ -226,8 +227,8 @@ export const InsightTileView = ({
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
-    [funnelSeriesList, kindOrder, themeRevision],
+    () => toFunnelSeriesData(funnelResult, kindOrder),
+    [funnelResult, kindOrder, themeRevision],
   )
   const retentionLabels = useMemo(
     () =>
@@ -385,13 +386,15 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
-        funnelResult={result.case === 'funnel' ? result.value : undefined}
+        funnelResult={funnelResult}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}
+        isNewAndLost={spec?.insightType === InsightType.NEW_AND_LOST}
+        newAndLost={result.case === 'newAndLost' ? result.value : undefined}
         isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
         weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}

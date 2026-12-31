@@ -44,7 +44,7 @@ import { boardRangeStart } from '@/pages/routegen/insights/weekday-hour-view'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
 
 // What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
 // the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
@@ -254,8 +254,10 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   return listTarget('/events', { eventFilters, propFilters, timeRange: range }, includeBots)
 }
 
-// Whether a chart follows people from event to event, so that no list of events or people is what it counts.
-const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
+// Whether a chart follows people from event to event, or from week to week, so that no list of events or people is what
+// it counts.
+const followsPeople = ({ insightType }: InsightQuerySpec) =>
+  [FUNNEL, RETENTION, USER_FLOW, NEW_AND_LOST].includes(insightType)
 
 // The drawn row whose measure each person gets a number by. None where the rows measure the event in several ways: of an
 // amount over a count, neither is what the chart shows. A row of unique users counts the people themselves, so it leaves

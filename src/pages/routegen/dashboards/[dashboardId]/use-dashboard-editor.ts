@@ -540,16 +540,16 @@ export const useDashboardEditor = ({
   }, [mode, selectedTileId, storedDraft])
 
   // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
-  // It reaches every step too, or one restored after the panel has closed would bring the old tile back.
+  // It reaches every step too, or one restored after the panel has closed would bring the old tile back. What Pug found
+  // for a split takes none either, for the same reason, and reaches no other: they hold other splits, or none.
   const patchSelectedTile = useCallback(
-    (patch: Partial<DashboardTile>, opening = false) => {
+    (patch: Partial<DashboardTile>, opening = false, found = false) => {
       if (!selectedTileId) return
-      if (opening) {
+      if (opening || found) {
         const current = store.get(draftAtom)
         if (!current || savingRef.current) return
-        for (const step of [...pastRef.current, ...futureRef.current]) {
-          step.draft = patchTile(step.draft, selectedTileId, patch)
-        }
+        const steps = opening ? [...pastRef.current, ...futureRef.current] : []
+        for (const step of steps) step.draft = patchTile(step.draft, selectedTileId, patch)
         setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
         return
       }

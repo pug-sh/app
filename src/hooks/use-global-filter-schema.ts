@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { atom, useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { isUnseen } from '@/lib/event-names'
@@ -126,6 +126,16 @@ const intersectByName = <T extends { name: string }>(lists: T[][]): T[] => {
   return lists[0].filter(x => presentInAll.has(x.name))
 }
 
+// Counted together, and in the server's order: what most events have comes first.
+const uniteByName = (lists: PropertyKeyMeta[][]) => {
+  const united = new Map<string, PropertyKeyMeta>()
+  for (const key of lists.flat()) {
+    const other = united.get(key.name)
+    united.set(key.name, other ? { ...other, count: other.count + key.count } : key)
+  }
+  return [...united.values()].sort((a, b) => Number(b.count - a.count))
+}
+
 /** The schemas that say what several events have in common: not those of unseen events, unless there are no others. */
 export const withoutUnseen = (schemas: EventSchema[]) => {
   const known = schemas.filter(({ unseen }) => !unseen)
@@ -143,6 +153,17 @@ const buildCommonSchema = (baseSchema: GetFilterSchemaResponse | null, scoped: E
     autoPropertyKeys: intersectByName(schemas.map(s => s.autoPropertyKeys)),
     customPropertyKeys: intersectByName(schemas.map(s => s.customPropertyKeys)),
     profilePropertyKeys: baseSchema?.profilePropertyKeys ?? first.profilePropertyKeys,
+  }
+}
+
+const buildAnySchema = (baseSchema: GetFilterSchemaResponse | null, scoped: EventSchema[]): EventSchema | null => {
+  const common = buildCommonSchema(baseSchema, scoped)
+  const schemas = withoutUnseen(scoped)
+  if (!common || schemas.length < 2) return common
+  return {
+    ...common,
+    autoPropertyKeys: uniteByName(schemas.map(s => s.autoPropertyKeys)),
+    customPropertyKeys: uniteByName(schemas.map(s => s.customPropertyKeys)),
   }
 }
 
@@ -168,7 +189,7 @@ export const useGlobalFilterSchema = ({
 
   const [result, setResult] = useState<{
     key: string
-    schemas: EventSchema[] | null
+    schemas: ReadonlyMap<string, EventSchema> | null
     error: string | null
   }>({
     key: '',
@@ -190,10 +211,10 @@ export const useGlobalFilterSchema = ({
     const loadSchemas = async () => {
       const results = await Promise.allSettled(kinds.map(kind => fetchSchemaForKind(kind, insightsRPC, headers)))
       if (cancelled) return
-      const schemas: EventSchema[] = []
+      const schemas = new Map<string, EventSchema>()
       const failures: string[] = []
-      for (const r of results) {
-        if (r.status === 'fulfilled') schemas.push(r.value)
+      for (const [i, r] of results.entries()) {
+        if (r.status === 'fulfilled') schemas.set(kinds[i], r.value)
         // oxlint-disable-next-line lingui/no-unlocalized-strings -- only the console shows it
         else failures.push(r.reason instanceof Error ? r.reason.message : 'Unknown error')
       }
@@ -201,15 +222,15 @@ export const useGlobalFilterSchema = ({
       if (failedKinds.length > 0) console.warn('Filter schemas failed for:', failedKinds, failures)
       const failed = failedKinds.join(nameComma())
       let error: string | null = null
-      if (schemas.length === 0) {
+      if (schemas.size === 0) {
         error = t`Failed to load filter schema for ${failed}`
       } else if (failedKinds.length > 0) {
         error = t`Filter schemas failed for: ${failed}. Filter properties may be incomplete.`
       }
-      if (error && schemas.length > 0) toast.warning(error)
+      if (error && schemas.size > 0) toast.warning(error)
       setResult({
         key: kindsKey,
-        schemas: schemas.length > 0 ? schemas : null,
+        schemas: schemas.size > 0 ? schemas : null,
         error,
       })
     }
@@ -221,17 +242,25 @@ export const useGlobalFilterSchema = ({
 
   const hasKinds = kindsKey !== '[]'
   const isCurrent = result.key === kindsKey
-  const scopedSchemas = hasKinds && isCurrent ? result.schemas : null
+  const byKind = hasKinds && isCurrent ? result.schemas : null
+  const scopedSchemas = useMemo(() => byKind && [...byKind.values()], [byKind])
   const scopedError = hasKinds && isCurrent ? result.error : null
   const schema = useMemo<EventSchema | null>(
     () => (scopedSchemas ? buildCommonSchema(baseSchema, scopedSchemas) : baseSchema),
     [baseSchema, scopedSchemas],
   )
+  // With what any of the kinds was sent with, for a control that says itself which of them has it.
+  const anySchema = useMemo<EventSchema | null>(
+    () => (scopedSchemas ? buildAnySchema(baseSchema, scopedSchemas) : baseSchema),
+    [baseSchema, scopedSchemas],
+  )
+  // What one kind was sent with, undefined until that is there. It stays while another kind's loads.
+  const schemaOf = (kind: string) => result.schemas?.get(kind)
 
   const schemaError = scopedError ?? baseSchemaError
   // The properties of each kind by itself, for who has to know that all of them have one. A list of some would say that
   // the missing kind has them too, so it is null until all are there, and stays so where one failed.
   let kindSchemas = scopedError ? null : scopedSchemas
   if (!hasKinds) kindSchemas = NO_KINDS
-  return { schema, schemaError, kindSchemas, kindError: scopedError }
+  return { schema, anySchema, schemaOf, schemaError, kindSchemas, kindError: scopedError }
 }

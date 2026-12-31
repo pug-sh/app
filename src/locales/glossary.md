@@ -65,6 +65,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | retention | retención | |
 | cohort | cohorte | feminine |
 | user flow, flow | flujo de usuarios, flujo | |
+| New and lost | Altas y bajas | the chart of who is new, comes back, stays or is lost in each day, week or month |
+| new, back after a break, stayed, lost | nuevas, de vuelta tras una pausa, se quedaron, bajas | its groups. They agree with “personas” |
 | How often | Frecuencia | the chart of how many times each person did an event |
 | Weekday and hour | Día de la semana y hora | the view of trends |
 | busiest, quietest | mayor actividad, menor actividad | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
@@ -260,6 +262,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | retenção | |
 | cohort | coorte | feminine |
 | user flow, flow | fluxo de usuários, fluxo | |
+| New and lost | Novas e perdidas | the chart of who is new, comes back, stays or is lost in each day, week or month |
+| new, back after a break, stayed, lost | novas, de volta após uma pausa, ficaram, perdidas | its groups. They agree with “pessoas” |
 | How often | Frequência | the chart of how many times each person did an event |
 | Weekday and hour | Dia da semana e hora | the view of trends |
 | busiest, quietest | maior movimento, menor movimento | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
@@ -408,7 +412,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 - «Ёлочки» for quotes. Straight quotes only around a key of a JSON file, as it is written there.
 - An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
 - A no-break space (U+00A0) goes before a unit and before %: 5 мин, 12 %.
-- A date with a year ends in «г.», and a short month in a full stop of its own (20 сент.), so no full stop follows either. Keep a date that is a value away from the end of the sentence.
+- A date with a year ends in «г.», and a short month in a full stop of its own (20 сент.), so no full stop follows either. Keep a date that is a value away from the end of the sentence, and a shortened number too (1 тыс.).
 - A decimal is written with a comma.
 
 ### Words
@@ -440,6 +444,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | retention | удержание | |
 | cohort | когорта | |
 | user flow, flow | пути пользователей, пути | |
+| New and lost | Новые и ушедшие | the chart of who is new, comes back, stays or is lost in each day, week or month |
+| new, back after a break, stayed, lost | новые, вернулись после перерыва, остались, ушли | its groups |
 | How often | Как часто | the chart of how many times each person did an event |
 | Weekday and hour | День недели и час | the view of trends |
 | busiest, quietest | активнее всего, тише всего | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |
@@ -581,6 +587,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | retention | 留存 | |
 | cohort | 同期群 | |
 | user flow, flow | 用户路径, 路径 | a transition in it is 流转 |
+| New and lost | 新增与流失 | the chart of who is new, comes back, stays or is lost in each day, week or month |
+| new, back after a break, stayed, lost | 新增, 回流, 留存, 流失 | its groups. Who came back in a retention is 回访 |
 | How often | 频次 | the chart of how many times each person did an event |
 | Weekday and hour | 星期和小时 | the view of trends |
 | busiest, quietest | 高峰, 低谷 | the hours of a week, before one of them: “busiest Sunday, 01:00 (199)” |

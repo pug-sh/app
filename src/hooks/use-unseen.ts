@@ -19,8 +19,8 @@ const everyMinuteInFront = (run: () => void) => {
   }
 }
 
-// The same list for as long as it holds the same names.
-const useStable = (names: string[]) => {
+/** The same list for as long as it holds the same names. */
+export const useStable = (names: string[]) => {
   const key = JSON.stringify(names)
   return useMemo<readonly string[]>(() => JSON.parse(key), [key])
 }
@@ -33,17 +33,20 @@ export const useUnseen = (
   kinds: readonly string[],
   {
     drawn = NONE,
+    before = NONE,
     answer,
     loading,
     onArrival,
   }: {
     // The events that the page's own answer has something of. It can have it before the list of names does.
     drawn?: readonly string[]
+    // Those that something else shows to have been in before. That answer can still lack what came in since.
+    before?: readonly string[]
     // That answer. An event that comes in after it is still missing from it, and so stays until the next one is there.
     answer?: object
     // Whether the next one is on its way, from a page that says nothing of one that failed. It is asked for again then.
     loading?: boolean
-    // Asks for the next one. Runs once an event has come in that the page said was missing.
+    // Asks for the next one. Runs once an event has come in that this one lacks.
     onArrival?: () => void
   } = {},
 ) => {
@@ -53,9 +56,8 @@ export const useUnseen = (
 
   const said = useRef({ answer, kinds: NONE })
   const stays = (kind: string) => !!answer && said.current.answer === answer && said.current.kinds.includes(kind)
-  const unseen = useStable(
-    [...new Set(kinds)].filter(kind => (missing.includes(kind) || stays(kind)) && !drawn.includes(kind)),
-  )
+  const isIn = (kind: string) => drawn.includes(kind) || before.includes(kind)
+  const unseen = useStable([...new Set(kinds)].filter(kind => (missing.includes(kind) || stays(kind)) && !isIn(kind)))
   useEffect(() => {
     said.current = { answer, kinds: unseen }
   }, [answer, unseen])

@@ -49,7 +49,7 @@ const look = (hidden: boolean) => {
   return settle()
 }
 
-type Options = { kinds?: string[]; drawn?: string[]; answer?: object; loading?: boolean }
+type Options = { kinds?: string[]; drawn?: string[]; before?: string[]; answer?: object; loading?: boolean }
 const mount = async ({ kinds = ['purchase', 'wishlist_added'], ...rest }: Options = {}) => {
   const onArrival = vi.fn()
   const initialProps: Options = { kinds, ...rest }
@@ -277,6 +277,23 @@ describe('an event that has come in', () => {
     await wait(60)
     expect(asked()).toHaveLength(3)
     expect(onArrival).not.toHaveBeenCalled()
+  })
+
+  // As another period shows, which is read again together with the page's own answer.
+  it('needs no word where it was in before, and still leads to another answer', async () => {
+    const answer = {}
+    const { result, rerender, onArrival } = await mount({ answer })
+    expect(result.current).toEqual(['wishlist_added'])
+    rerender({ answer, before: ['wishlist_added'] })
+    expect(result.current).toEqual([])
+
+    comeIn.p1.wishlist_added = []
+    await wait(60)
+    expect(onArrival).toHaveBeenCalledTimes(1)
+    rerender({ answer })
+    expect(result.current).toEqual([])
+    await wait(600)
+    expect(onArrival).toHaveBeenCalledTimes(1)
   })
 
   it('neither counts for another project nor takes anything from it, however late its answer is', async () => {
