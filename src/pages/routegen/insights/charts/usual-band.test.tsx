@@ -8,6 +8,7 @@ import { themeContrastAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { AreaChart } from './area-chart'
 import { type ChartBand, useVendoredChartPrep } from './common'
+import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
 const parent = vi.hoisted(() => ({ resize: (_: number) => {} }))
@@ -46,16 +47,9 @@ const COMPARISON = {
   color: { line: '#4c8dff99', fill: '#4c8dff1a', dot: '#4c8dff99' },
 }
 
+const PROPS = { seriesNames: ['Visitors'], seriesColors: COLORS, granularity: Granularity.HOUR, timeZone: 'UTC' }
 const chart = (band?: ChartBand, data = DATA, takesBand = false) => (
-  <AreaChart
-    data={data}
-    seriesNames={['Visitors']}
-    seriesColors={COLORS}
-    granularity={Granularity.HOUR}
-    timeZone="UTC"
-    band={band}
-    takesBand={takesBand}
-  />
+  <AreaChart {...PROPS} data={data} band={band} takesBand={takesBand} />
 )
 
 const settle = async (steps = 40) => {
@@ -70,8 +64,11 @@ const bandPaths = (container: HTMLElement) => [...container.querySelectorAll('g.
 const bandEdges = (container: HTMLElement) => bandPaths(container).filter(path => path.getAttribute('fill') === 'none')
 // Where a path stops, from the plot's left.
 const endOf = (path: Element) => Number(path.getAttribute('d')?.match(/([\d.]+),[\d.]+$/)?.[1])
+// 2 px wide in an area, 2.5 as a line. The band's own edges are thinner.
 const line = (container: HTMLElement) =>
-  container.querySelector(`path[stroke="${COLORS[0].line}"][stroke-width="2"]`) as Element
+  container.querySelector(
+    ['2', '2.5'].map(width => `path[stroke="${COLORS[0].line}"][stroke-width="${width}"]`).join(),
+  ) as Element
 const wash = (container: HTMLElement) =>
   [...container.querySelectorAll<SVGStopElement>('linearGradient[id^="area-gradient-series0"] stop')].map(
     stop => stop.style.stopOpacity,
@@ -83,7 +80,12 @@ const yAxisMax = (container: HTMLElement) =>
       .filter(Number.isFinite),
   )
 
-describe('a band of usual values', () => {
+describe.each([
+  ['an area', AreaChart],
+  ['a line', LineChart],
+])('a band of usual values behind %s', (_, Chart) => {
+  const chart = (band?: ChartBand, data = DATA) => <Chart {...PROPS} data={data} band={band} />
+
   it('is drawn behind the line, on an axis that reaches it', async () => {
     const { container } = render(chart(BAND))
     await settle()
@@ -93,19 +95,6 @@ describe('a band of usual values', () => {
       bandPaths(container)[0].compareDocumentPosition(line(container)) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     await waitFor(() => expect(yAxisMax(container)).toBeGreaterThanOrEqual(52))
-  })
-
-  // Two washes of one colour on top of each other would hide the band, most of all on dark.
-  it('takes the place of the fill under the line', async () => {
-    const { container, rerender } = render(chart(BAND))
-    await settle()
-    expect(wash(container).length).toBeGreaterThan(0)
-    expect(wash(container).every(opacity => opacity === '0')).toBe(true)
-
-    rerender(chart())
-    await settle()
-    expect(bandPaths(container)).toHaveLength(0)
-    expect(wash(container).some(opacity => Number(opacity) > 0)).toBe(true)
   })
 
   it('leaves a gap where an hour has no range', async () => {
@@ -154,6 +143,21 @@ describe('a band of usual values', () => {
     )
     await settle()
     expect(bandEdges(container)).toHaveLength(2)
+  })
+})
+
+describe('a band of usual values', () => {
+  // Two washes of one colour on top of each other would hide the band, most of all on dark.
+  it('takes the place of the fill under the line', async () => {
+    const { container, rerender } = render(chart(BAND))
+    await settle()
+    expect(wash(container).length).toBeGreaterThan(0)
+    expect(wash(container).every(opacity => opacity === '0')).toBe(true)
+
+    rerender(chart())
+    await settle()
+    expect(bandPaths(container)).toHaveLength(0)
+    expect(wash(container).some(opacity => Number(opacity) > 0)).toBe(true)
   })
 
   it('adds the range as the last hover row, below the comparison', () => {

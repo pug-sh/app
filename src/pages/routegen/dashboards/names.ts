@@ -2,7 +2,11 @@ import { clone } from '@bufbuild/protobuf'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import { type DashboardTileInput, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType, type InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  type InsightQuerySpec,
+  UserFlowQuery_NodeKind,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { filterNumericSchema } from '../insights/numeric-schema'
 
@@ -19,6 +23,8 @@ export const eventScopes = ({ events, session, userFlow, topK, map, retentionSpe
   [
     ...events.map(({ event }) => event),
     session?.scope,
+    userFlow?.after,
+    userFlow?.before,
     userFlow?.scope,
     topK?.scope,
     map?.scope,
@@ -35,6 +41,7 @@ export const eventNames = (spec: InsightQuerySpec) => [
 const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | undefined) => {
   const { events, breakdowns, filterGroups, userFlow, topK, map, retentionSpend } = spec
 
+  const eventKind = (name: string) => match({ kind: 'event', name, numeric: false })?.name ?? name
   const property = (name: string, numeric = false) => {
     if (!name) return name
     return match({ kind: 'property', name, numeric })?.name ?? name
@@ -52,14 +59,18 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
 
   for (const scope of eventScopes(spec)) {
     // An empty kind is any event.
-    if (scope.kind) scope.kind = match({ kind: 'event', name: scope.kind, numeric: false })?.name ?? scope.kind
+    if (scope.kind) scope.kind = eventKind(scope.kind)
     mapFilters(scope.filters)
   }
   for (const { filters } of filterGroups) mapFilters(filters)
   for (const event of events) event.aggregationProperty = measured(event.aggregationProperty, event.aggregation)
   for (const breakdown of breakdowns) breakdown.property = property(breakdown.property)
   spec.sameProperties = spec.sameProperties.map(name => property(name))
-  if (userFlow) userFlow.nodeProperty = property(userFlow.nodeProperty)
+  if (userFlow) {
+    // By a property, what is left out are its values. The server takes each name once.
+    if (userFlow.nodeKind === UserFlowQuery_NodeKind.PROPERTY) userFlow.nodeProperty = property(userFlow.nodeProperty)
+    else userFlow.leaveOut = [...new Set(userFlow.leaveOut.map(eventKind))]
+  }
   if (topK) {
     topK.property = property(topK.property)
     topK.metricProperty = measured(topK.metricProperty, topK.metric)

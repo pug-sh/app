@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
+import { Fragment, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -22,9 +22,11 @@ import { CookielessNote } from '@/components/cookieless-note'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
+import { tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
 import {
@@ -56,6 +58,7 @@ import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
 import type { EndCaption } from './charts/still-counting'
+import { StillCountingLine } from './charts/still-counting-line'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import { isChosen } from './event-rows'
@@ -70,6 +73,7 @@ import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './r
 import type { Counted } from './still-counting'
 import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
+import type { ChartUsual } from './usual-range'
 import { formatValue, type ValueFormat } from './value-format'
 
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
@@ -83,6 +87,18 @@ const compareText = (caption: CompareCaption) =>
 const endText = (caption: EndCaption) =>
   caption === 'counting' ? t`Dotted end is still counting` : t`Dotted end is incomplete`
 
+const UsualText = ({ caption, hint }: ChartUsual) => {
+  if (!hint) return <span>{caption}</span>
+  return (
+    <Tooltip>
+      <TooltipTrigger aria-description={hint} className="cursor-help text-left">
+        {caption}
+      </TooltipTrigger>
+      <TooltipContent align="start">{hint}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
 // each by hand, and silently captions error and empty states when it drifts.
@@ -90,12 +106,14 @@ const Captions = ({
   analysis,
   comparison,
   report,
+  usual,
   end,
 }: {
   // What each point holds, when that isn't its bucket's own value.
   analysis: string | undefined
   comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
+  usual: ChartUsual | undefined
   end: EndCaption | undefined
 }) => {
   useEffect(() => {
@@ -103,10 +121,24 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && compareText(comparison), end && endText(end)]
-    .filter(Boolean)
-    .join(' · ')
-  return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
+  // Each has an element of its own, or a page that a browser translates keeps the words of an earlier answer.
+  const parts = [
+    analysis && <span>{analysis}</span>,
+    comparison && !report && <span>{compareText(comparison)}</span>,
+    usual && <UsualText {...usual} />,
+    end && <span>{endText(end)}</span>,
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return (
+    <p className="shrink-0 text-xs text-faint">
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          {part}
+        </Fragment>
+      ))}
+    </p>
+  )
 }
 
 // Reports from the same slot, for the same reason.
@@ -200,6 +232,7 @@ export const InsightsContent = memo(function InsightsContent({
   onComparisonCaption,
   band,
   onBandDrawn,
+  usual,
   counted,
   onEndCaption,
   isMap = false,
@@ -320,10 +353,12 @@ export const InsightsContent = memo(function InsightsContent({
   // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
   // that never draws a comparison.
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
-  // What is usual for each bucket, drawn behind the line. Only the area chart takes it.
+  // The Overview's band of usual hours, drawn behind an area. The Overview says itself what it is.
   band?: ChartBand
   // True while a band is drawn. As with the caption, its identity has to be stable and silence means none.
   onBandDrawn?: (drawn: boolean) => void
+  // The line's own usual range, drawn behind it, and what the captions say of it.
+  usual?: ChartUsual
   // Which of the last buckets weren't over yet. Only the two line-shaped views and new and lost show it.
   counted?: Counted
   // Hands up what to say of them, where the chart has no room for it. As with the caption, its identity has to be
@@ -373,10 +408,13 @@ export const InsightsContent = memo(function InsightsContent({
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
   const drawsLines = viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
-  const drawableBand = viewMode === 'area' ? band : undefined
-  // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
+  const drawableBand = drawsLines ? (usual?.band ?? band) : undefined
+  // A zero window still draws when the prior one isn't, or usually isn't: a collapse to zero is what both are for.
   const allZero =
-    !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
+    !recorded &&
+    !chartData.some(d => d.values.some(hasValue)) &&
+    !drawableComparison?.values.some(hasValue) &&
+    !drawableBand?.ranges.some(range => range && (hasValue(range.low) || hasValue(range.high)))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
   else if (drawsLines && comparisonEmpty) compareCaption = 'empty'
@@ -608,6 +646,7 @@ export const InsightsContent = memo(function InsightsContent({
           valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
+          band={drawableBand}
           goals={analysis?.goals}
           trends={trendLines}
           counted={counted}
@@ -691,21 +730,27 @@ export const InsightsContent = memo(function InsightsContent({
     if (!oncePer && funnelSeriesData.length === 0) return renderLoadingEmptyState()
     if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
 
-    const oncePerLine = oncePer && (
-      <OncePerLine
-        property={oncePer.property}
-        missing={missing}
-        nameOf={nameOf}
-        short={compact && !alone}
-        saysHow={!compact}
-      />
+    const until = validDate(tsToDate(funnelResult?.finalTime))
+    const whatItCounts = (
+      <>
+        {oncePer && (
+          <OncePerLine
+            property={oncePer.property}
+            missing={missing}
+            nameOf={nameOf}
+            short={compact && !alone}
+            saysHow={!compact}
+          />
+        )}
+        {until && <StillCountingLine until={until} timeZone={timeZone} />}
+      </>
     )
 
     if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return withNoneYet(
         <>
-          {oncePerLine}
+          {whatItCounts}
           <FunnelTimingChart
             series={funnelSeriesData}
             hasBreakdown={breakdowns.length > 0}
@@ -720,7 +765,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (breakdowns.length > 0) {
       const breakdownBody = (
         <>
-          {oncePerLine}
+          {whatItCounts}
           <FunnelBreakdownView series={funnelSeriesData} oncePer={oncePer} />
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
@@ -731,7 +776,7 @@ export const InsightsContent = memo(function InsightsContent({
 
     const funnelBody = (
       <>
-        {oncePerLine}
+        {whatItCounts}
         <FunnelChart series={funnelSeriesData} compact={compact} oncePer={oncePer} />
       </>
     )
@@ -1037,6 +1082,7 @@ export const InsightsContent = memo(function InsightsContent({
             analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}
             comparison={compareCaption}
             report={onComparisonCaption}
+            usual={drawsLines ? usual : undefined}
             end={endCaption}
           />
         )}
