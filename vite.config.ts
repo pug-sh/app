@@ -205,6 +205,8 @@ export default defineConfig({
           if (id.includes('/dodopayments-checkout/')) return 'vendor-checkout'
           // Left to the chunks that import them: the emoji picker loads both when it first opens.
           if (id.includes('/frimousse/') || id.includes('/emojibase-data/')) return
+          // The SDK's session recorder, which it loads only on a page that records. No page of ours does.
+          if (id.includes('/@pug-sh/browser/dist/replay/')) return
           // Own chunk so ~120KB of artwork caches separately.
           if (id.includes('/@dicebear/')) return 'vendor-avatars'
           if (id.includes('/lucide-react/')) return 'vendor-icons'
