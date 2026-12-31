@@ -18,7 +18,7 @@ import {
 import { DataTab } from './data-tab'
 import { DisplayTab } from './display-tab'
 
-const { LINE, AREA, BAR_GROUPED, BAR_STACKED, TABLE } = DashboardTileViewMode
+const { LINE, AREA, BAR_GROUPED, BAR_STACKED, TABLE, SUNBURST } = DashboardTileViewMode
 const { DAY, WEEK, MONTH, MINUTE } = Granularity
 
 const row = (kind: string, hidden = false) => ({ event: { kind }, aggregation: AggregationType.TOTAL, hidden })
@@ -86,6 +86,16 @@ it('is one write each time its box is ticked', () => {
 it('stays through an edit of what is counted, also when it was ticked just now', () => {
   const tile = edit(tileOf({ includeUsualRange: false }))
   fireEvent.click(box())
+  fireEvent.click(screen.getByText('Bots hidden'))
+  expect([isOn(), ...tile.state()]).toEqual([true, true, 2])
+})
+
+// A sunburst without its breakdowns is a line, and is still stored as a sunburst, which has no range.
+it('stores the view that its tile is drawn in, or the next edit would take it off again', () => {
+  const tile = edit(tileOf({ includeUsualRange: false }, SUNBURST))
+  expect([isOn(), isOff()]).toEqual([false, false])
+  fireEvent.click(box())
+  expect(tile.patches).toMatchObject([{ viewMode: LINE }])
   fireEvent.click(screen.getByText('Bots hidden'))
   expect([isOn(), ...tile.state()]).toEqual([true, true, 2])
 })

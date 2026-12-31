@@ -155,11 +155,15 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
     if (asked === spec) return onPatch({ viewMode })
     onPatch({ viewMode, content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
   }
+  // With the view that is drawn, as the stored one can be of a sunburst that is a line by now, which has no usual range.
   const setUsualRange = (includeUsualRange: boolean) => {
     if (!spec) return
     const asked = clone(InsightQuerySpecSchema, spec)
     asked.includeUsualRange = includeUsualRange
-    onPatch({ content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
+    onPatch({
+      viewMode: viewModeValue,
+      content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) },
+    })
   }
   const viewBlockedReason = (view: DashboardTileViewMode) => {
     if (!spec) return null
