@@ -200,7 +200,11 @@ export const FunnelNotes = ({
   if (lines.length === 0) return null
 
   return (
-    <div className={cn('space-y-1 text-xs text-muted-foreground', className)}>
+    // Keyed by the counts, since a page translator keeps the numbers of the ones before.
+    <div
+      key={[count, persons, cookieless, crawlers, deleted].join()}
+      className={cn('space-y-1 text-xs text-muted-foreground', className)}
+    >
       {lines.map((line, index) => (
         <p key={index}>{line}</p>
       ))}
