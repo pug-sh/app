@@ -314,9 +314,16 @@ describe('against an earlier period', () => {
     expect(compared).toMatchObject({ values: [0.2, 0.22, Number.NaN, Number.NaN], was: 0.21, is: 0.3 })
   })
 
-  it('ends where the earlier period does', () => {
+  // The headline above the chart is of them all.
+  it('takes all its final days, and all of an earlier period that has fewer', () => {
     const compared = pair('100/30 100/30 100/90', '100/20 100/22')
-    expect(compared).toMatchObject({ values: [0.2, 0.22, Number.NaN], was: 0.21, is: 0.3 })
+    expect(compared).toMatchObject({ values: [0.2, 0.22, Number.NaN], was: 0.21, is: 0.5 })
+  })
+
+  it('judges the last whole weeks of each, also where one has more', () => {
+    const week = (rate: number) => repeat(7, `1000/${rate}`)
+    const [steady, fell] = [`${week(300)} ${week(300)}`, `${week(300)} ${week(200)} ${week(200)}`]
+    expect(pair(fell, steady)).toMatchObject({ is: 7 / 30, was: 0.3, word: 'real' })
   })
 
   it('says whether it is likely real, from two weeks on', () => {

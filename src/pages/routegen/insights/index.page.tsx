@@ -247,7 +247,8 @@ const Insights = () => {
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
     kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
-  const [openedRange] = useState(timeRange)
+  // The dates that start where they say, even within a bar. A link can bring some.
+  const [exactRange, setExactRange] = useState(() => (initialFilterState.exactStart ? timeRange : undefined))
   // Clamped, since This month can outgrow hours while the page is left.
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
@@ -273,8 +274,8 @@ const Insights = () => {
   const breakdownLimit =
     breakdowns === initialFilterState.breakdowns ? initialFilterState.breakdownLimit : BREAKDOWN_RESPONSE_LIMIT
   const exactStart =
-    initialFilterState.exactStart &&
-    timeRange === openedRange &&
+    !!timeRange &&
+    timeRange === exactRange &&
     pickedGranularity === getInitialGranularity(initialFilterState.granularity)
   const [topK, setTopK] = useState(() => initialFilterState.topK ?? DEFAULT_TOP_K)
   const [map, setMap] = useState(() => initialFilterState.map ?? DEFAULT_MAP)
@@ -974,13 +975,15 @@ const Insights = () => {
     }),
     [handleTimeRangeChange],
   )
-  // With the limit that the line went by. Without one the funnel would count only what happened on that day.
+  // With the limit that the line went by. Without one the funnel would count only what happened on that day. Where the
+  // first bucket starts within a day, so does its funnel, or it would have people whom the point hasn't.
   const showBucketFunnel = useCallback(
     (range: TimeRange) => {
       handleTimeRangeChange(range)
+      if (exactStart) setExactRange(range)
       setFunnelOptions(last => ({ ...last, conversionWindow: limit, includePoints: false }))
     },
-    [handleTimeRangeChange, limit],
+    [handleTimeRangeChange, exactStart, limit],
   )
 
   const chartRef = useRef<HTMLDivElement>(null)

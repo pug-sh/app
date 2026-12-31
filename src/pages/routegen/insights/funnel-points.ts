@@ -178,9 +178,10 @@ export const waysToFinal = ({ open, limit }: OverTime, granularity: Granularity,
 export type RatesBefore = {
   // The earlier period's rates by the buckets of this one, NaN where it has none.
   values: number[]
-  // What both come to, over as many buckets of each. NaN where nobody started in them.
-  was: number
+  // What all the final buckets come to, as the headline has it, and as many of the earlier period, or all if it has
+  // fewer. NaN where nobody started in them.
   is: number
+  was: number
   word: RealOrChance | undefined
 }
 
@@ -190,12 +191,12 @@ export const compareRates = (now: OverTime, before: OverTime, granularity: Granu
   const [earlier] = before.lines
   const count = Math.min(now.final, before.final)
   if (!line || !earlier || count === 0 || durationMs(now.limit) !== durationMs(before.limit)) return undefined
-  const [rates, earlierRates] = [line, earlier].map(each => ratesOf(each).slice(0, count))
-  const [is, was] = [line, earlier].map(each => rateFigures(each, count).rate)
+  const [rates, earlierRates] = [ratesOf(line).slice(0, now.final), ratesOf(earlier).slice(0, count)]
+  const [is, was] = [rateFigures(line, now.final).rate, rateFigures(earlier, count).rate]
   return {
     values: now.dates.map((_, i) => earlierRates[i] ?? Number.NaN),
-    was,
     is,
+    was,
     word: granularity === Granularity.DAY ? periodsDiffer(rates, earlierRates, is > was) : undefined,
   }
 }

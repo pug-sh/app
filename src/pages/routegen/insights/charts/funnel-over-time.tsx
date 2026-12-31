@@ -340,7 +340,14 @@ export const FunnelOverTime = ({
     if (highest !== undefined) stats.push({ label: t`highest`, value: formatRate(highest) })
     if (lowest !== undefined) stats.push({ label: t`lowest`, value: formatRate(lowest) })
     if (!comparedTo) {
-      stats.push({ label: ofPeople ? t`each person once` : t`each ${oncePer} once`, value: formatRate(line.once) })
+      const each = ofPeople ? (
+        t`each person once`
+      ) : (
+        <Trans>
+          each <SentName>{oncePer}</SentName> once
+        </Trans>
+      )
+      stats.push({ label: each, value: formatRate(line.once) })
     }
     const longest = wordedChange(formatRate(0.888), final >= 14 ? 'chance' : undefined)
     return {

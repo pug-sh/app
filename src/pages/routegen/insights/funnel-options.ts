@@ -53,13 +53,19 @@ const GROWING_PERIODS: ReadonlyMap<string | undefined, bigint> = new Map([
 export const wholePeriodLimit = (range: TimeRange | undefined) =>
   conversionWindowFromSeconds(GROWING_PERIODS.get(range?.label) ?? 0n)
 
-/** The query of a tile, with that limit. A picked one stands. */
-export const withWholeLimit = (spec: InsightQuerySpec, range: TimeRange | undefined) => {
-  const whole = spec.includePoints && !spec.conversionWindow ? wholePeriodLimit(range) : undefined
-  if (!whole) return spec
+/** Whether the server picks the limit of a funnel over time, by how long its dates are. */
+export const isLimitOpen = (spec: InsightQuerySpec | undefined) => !!spec?.includePoints && !spec.conversionWindow
+
+export const withLimit = (spec: InsightQuerySpec, limit: Duration) => {
   const limited = clone(InsightQuerySpecSchema, spec)
-  limited.conversionWindow = whole
+  limited.conversionWindow = limit
   return limited
+}
+
+/** The query of a tile, with the limit of its whole period. A picked one stands. */
+export const withWholeLimit = (spec: InsightQuerySpec, range: TimeRange | undefined) => {
+  const whole = isLimitOpen(spec) ? wholePeriodLimit(range) : undefined
+  return whole ? withLimit(spec, whole) : spec
 }
 
 export const durationSeconds = (duration?: Duration) =>

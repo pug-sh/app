@@ -5442,8 +5442,8 @@ msgid "During:"
 msgstr "期间："
 
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
-msgid "each {oncePer} once"
-msgstr "每个 {oncePer} 计一次"
+msgid "each <0>{oncePer}</0> once"
+msgstr "每个 <0>{oncePer}</0> 计一次"
 
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."

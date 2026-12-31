@@ -31,7 +31,7 @@ import { PartLinksProvider } from '../insights/charts/part-links'
 import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, sentSpec, useTrendsDraw } from '../insights/formula-series'
-import { withWholeLimit } from '../insights/funnel-options'
+import { isLimitOpen, withLimit, withWholeLimit } from '../insights/funnel-options'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
@@ -321,10 +321,19 @@ export const DashboardInsightContent = ({
   const answered = dataKey === queryKey
   const waitsForFigure = !pairsBuckets && !answered && alignedTimeRange.to.getTime() > Date.now()
   const countedTo = !pairsBuckets && answered ? data?.countedTo : undefined
+  // The earlier dates can be more or fewer than these, for which the server would pick another limit. So they wait for
+  // the one that this answer went by.
+  const needsLimit = isLimitOpen(effectiveQuery?.spec)
+  const limit =
+    needsLimit && answered && data?.result.case === 'funnel' ? data.result.value.conversionWindow : undefined
   const comparisonQuery = useMemo(() => {
     const queried = countedTo ? untilNow(compareWindow.queried, countedTo.getTime()) : compareWindow.queried
-    return buildComparisonQuery(effectiveQuery, { ...compareWindow, queried }, compareSetting)
-  }, [effectiveQuery, compareWindow, compareSetting, countedTo])
+    const query =
+      effectiveQuery?.spec && limit
+        ? { ...effectiveQuery, spec: withLimit(effectiveQuery.spec, limit) }
+        : effectiveQuery
+    return buildComparisonQuery(query, { ...compareWindow, queried }, compareSetting)
+  }, [effectiveQuery, compareWindow, compareSetting, countedTo, limit])
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,
     projectId,
@@ -344,7 +353,7 @@ export const DashboardInsightContent = ({
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery && !waitsForFigure && (!needsLimit || !!limit), debounceMs: 0 },
   )
 
   const { unseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })

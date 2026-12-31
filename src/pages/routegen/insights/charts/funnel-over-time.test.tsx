@@ -133,6 +133,8 @@ describe('a funnel over time with few people', () => {
     expect(container.querySelector('g.chart-band')).toBeNull()
     expect(captions).toHaveBeenLastCalledWith({ hasBand: false, comparison: undefined })
     expect(text(container)).toContain('each order_id once25.0%')
+    // A page translator leaves the project's own name for it alone.
+    expect(screen.getByText('order_id').getAttribute('translate')).toBe('no')
   })
 
   it('doesn’t say people either where a person counts more than once', () => {
@@ -204,6 +206,15 @@ describe('a funnel over time beside an earlier period', () => {
     expect(text(container)).toContain('down from 30.3%, likely real')
     unmount()
     expect(text(drawn(before(270)).container)).toContain('before 27.3%')
+  })
+
+  // A March that went badly at its end, beside all that a February has.
+  it('says what its headline rose or fell from, where the earlier period has fewer days', () => {
+    const march = overTimeFrom(`${repeat(28, '100/95')} ${repeat(3, '100/0')}`, daysFrom('2026-03-01', 31))
+    const february = overTimeFrom(repeat(28, '100/90'), daysFrom('2026-02-01', 28))
+    const { container } = render(chart(march, { comparedTo: 'vs prior month', before: february }))
+    expect(text(container)).toContain('85.8%on an average day')
+    expect(text(container)).toContain('down from 90.0%, could be chance')
   })
 
   it('has the change’s room before its value is known', () => {

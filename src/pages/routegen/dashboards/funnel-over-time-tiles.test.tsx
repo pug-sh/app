@@ -82,6 +82,15 @@ const board = (range: TimeRange, spec = saved()) =>
     </Provider>,
   )
 const asked = () => query.mock.calls.map(([request]) => request as QueryRequest)
+const limitsAsked = () => asked().map(({ spec }) => spec?.conversionWindow?.seconds)
+// Each answer waits until the test lets it go.
+const holdAnswers = () => {
+  const land: (() => void)[] = []
+  query.mockImplementation(
+    (request: QueryRequest) => new Promise(resolve => land.push(() => resolve(answerByDay(request)))),
+  )
+  return land
+}
 const dashed = (container: HTMLElement) => container.querySelector('path[stroke-dasharray="6,4"]')
 
 beforeEach(() => {
@@ -91,33 +100,46 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-// The server keeps both answers ready, and knows them by the saved query.
-it('asks for both periods at once, as the tile is saved, and draws the earlier one dashed', async () => {
-  const land: (() => void)[] = []
-  query.mockImplementation(
-    (request: QueryRequest) => new Promise(resolve => land.push(() => resolve(answerByDay(request)))),
-  )
+it('asks for the earlier period with the limit that this one got, and draws it dashed', async () => {
+  const land = holdAnswers()
   const { container } = board(LAST_7_DAYS)
-  await waitFor(() => expect(land).toHaveLength(2))
-  for (const { spec } of asked()) expect(spec && equals(InsightQuerySpecSchema, spec, saved())).toBe(true)
-
-  for (const answered of land) answered()
+  await waitFor(() => expect(land).toHaveLength(1))
+  // As the tile is saved, by which the server knows an answer that it keeps ready.
+  const [{ spec }] = asked()
+  expect(spec && equals(InsightQuerySpecSchema, spec, saved())).toBe(true)
+  land[0]()
   expect(await screen.findByText('within 1 day')).toBeTruthy()
+
+  await waitFor(() => expect(land).toHaveLength(2))
+  expect(limitsAsked()).toEqual([undefined, 86_400n])
+  land[1]()
   await waitFor(() => expect(dashed(container)).not.toBeNull())
   expect(container.querySelector('[data-open-end]')?.textContent).toBe('Still counting')
+})
+
+// Of 13 and a half days a day is the limit, and of the 14 whole ones before them a week.
+it('has the earlier line where the server would give its dates another limit', async () => {
+  const { container } = board(since('2026-11-27'))
+  await waitFor(() => expect(dashed(container)).not.toBeNull())
+  expect(screen.getByText('within 1 day')).toBeTruthy()
+  const days = asked().map(({ timeRange }) => Number(timeRange?.to?.seconds) - Number(timeRange?.from?.seconds))
+  expect(days.map(seconds => seconds / 86_400)).toEqual([13.5, 14])
 })
 
 it('gives both periods the limit of a whole month while this one still grows', async () => {
   const { container } = board(THIS_MONTH)
   expect(await screen.findByText('within 7 days')).toBeTruthy()
   await waitFor(() => expect(dashed(container)).not.toBeNull())
-  expect(asked().map(({ spec }) => spec?.conversionWindow?.seconds)).toEqual([604_800n, 604_800n])
+  expect(limitsAsked()).toEqual([604_800n, 604_800n])
 })
 
-it('keeps a limit somebody picked', async () => {
+it('keeps a limit somebody picked, and asks for both periods at once', async () => {
+  const land = holdAnswers()
   board(THIS_MONTH, saved({ conversionWindow: { seconds: 7_200n } }))
+  await waitFor(() => expect(land).toHaveLength(2))
+  expect(limitsAsked()).toEqual([7_200n, 7_200n])
+  for (const answered of land) answered()
   expect(await screen.findByText('within 2 hours')).toBeTruthy()
-  expect(asked().map(({ spec }) => spec?.conversionWindow?.seconds)).toEqual([7_200n, 7_200n])
 })
 
 it('compares no part of a breakdown', async () => {

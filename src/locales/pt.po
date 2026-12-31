@@ -5442,8 +5442,8 @@ msgid "During:"
 msgstr "Durante:"
 
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
-msgid "each {oncePer} once"
-msgstr "cada {oncePer} uma vez"
+msgid "each <0>{oncePer}</0> once"
+msgstr "cada <0>{oncePer}</0> uma vez"
 
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."

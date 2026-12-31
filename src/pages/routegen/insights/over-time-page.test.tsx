@@ -294,26 +294,45 @@ it('takes a trend line and targets, and has nothing to average or add up, nor a 
   expect(screen.getByText('no clear trend')).toBeTruthy()
 })
 
-it('leads from a day to its funnel, with the time that the line gave everyone', async () => {
-  const { container } = await open(OVER_TIME)
-  await drawn('1 day')
+// Goes from a day on the chart to its funnel, the first day being 0.
+const showFunnelOf = async (container: HTMLElement, day: number, of: number) => {
   const chart = container.querySelector<HTMLElement>('.flow-root')
   if (!chart) throw new Error('no chart')
-  // The second of eight days.
   const { left, width } = plotBox(chart)
-  const at = { clientX: left + width / 7 }
+  const at = { clientX: left + (width * day) / (of - 1) }
   const plot = plotOf(chart)
   fireEvent.pointerDown(plot, { pointerType: 'mouse' })
   fireEvent.mouseDown(plot, at)
   fireEvent.mouseUp(plot, at)
   await act(async () => fireEvent.click(plot, at))
   await press("This day's funnel")
-
   await waitFor(() => expect(asked().spec?.includePoints).toBe(false))
+}
+
+it('leads from a day to its funnel, with the time that the line gave everyone', async () => {
+  const { container } = await open(OVER_TIME)
+  await drawn('1 day')
+  await showFunnelOf(container, 1, 8)
   expect(limitAsked()).toBe(DAY)
   expect(tsToDate(asked().timeRange?.from)).toEqual(new Date('2026-12-24T00:00:00Z'))
   expect(tsToDate(asked().timeRange?.to)).toEqual(new Date('2026-12-24T23:59:59.999Z'))
   expect(button('view Conversion')).toBeTruthy()
+})
+
+// Its point counts only who started from noon on.
+it('starts the funnel of a day where a link starts the line within it', async () => {
+  const noon = new Date('2026-12-23T12:00:00Z')
+  const { container } = await open(OVER_TIME, 'xf=1', `tf=${noon.getTime()}`, `tt=${Date.UTC(2026, 11, 27)}`)
+  await drawn('1 day')
+  await showFunnelOf(container, 0, 4)
+  expect(tsToDate(asked().timeRange?.from)).toEqual(noon)
+  expect(tsToDate(asked().timeRange?.to)).toEqual(new Date('2026-12-23T23:59:59.999Z'))
+  expect(inAddress('xf')).toBe('1')
+
+  // Other dates start with a whole day again.
+  await pick(/^time/, /^Last 24 hours/)
+  await waitFor(() => expect(tsToDate(asked().timeRange?.from)).toEqual(new Date('2026-12-29T00:00:00Z')))
+  expect(inAddress('xf')).toBeNull()
 })
 
 it('downloads who started and who finished on each day', async () => {
