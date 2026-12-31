@@ -345,6 +345,10 @@ msgstr "{clock}，共{length}"
 msgid "{collapsedNodes, plural, one {# duplicate step was merged, so flow totals may be incomplete} other {# duplicate steps were merged, so flow totals may be incomplete}}"
 msgstr "{collapsedNodes, plural, other {合并了#个重复步骤，因此路径图中的合计可能不完整}}"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{cookieless, plural, one {# of the {total} hasn't accepted tracking, so they can't be listed.} other {# of the {total} haven't accepted tracking, so they can't be listed.}}"
+msgstr "{cookieless, plural, other {{total}人中有#人未同意跟踪，因此无法列出。}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {{date}, # visitor} other {{date}, # visitors}}"
 msgstr "{count, plural, other {{date}，#位访客}}"
@@ -455,6 +459,11 @@ msgstr "{count} / {MAX_GOALS}"
 msgid "{count} of {total}"
 msgstr "{total}位中的{count}位"
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgctxt "how many of a list are shown"
+msgid "{count} of {total}"
+msgstr "{count}/{total}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} of {total} ({share})"
 msgstr "{total}位中的{count}位（{share}）"
@@ -494,6 +503,10 @@ msgstr "截至{clock}有{counted}，平常约{usual}"
 #: src/pages/routegen/overview/usual-range.ts
 msgid "{counted}, usually about {usual}"
 msgstr "{counted}，平常约{usual}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{crawlers, plural, one {# of the {total} is an AI crawler, which is never listed.} other {# of the {total} are AI crawlers, which are never listed.}}"
+msgstr "{crawlers, plural, other {{total}人中有#个是 AI 爬虫，从不列出。}}"
 
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "{dates} · Filtered"
@@ -569,6 +582,10 @@ msgstr "{days}天前"
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{deadClickCount, plural, one {# dead click} other {# dead clicks}}"
 msgstr "{deadClickCount, plural, other {#次无响应点击}}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
+msgstr "{deleted, plural, other {{total}人中有#人此后已被删除。}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1103,6 +1120,11 @@ msgstr "{name}（当天）"
 msgid "{named} and {more} more"
 msgstr "{named} 和另外{more}个筛选条件"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "values of a property"
+msgid "{named} and {more} more"
+msgstr "{named} 和另外{more}个"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
 msgstr "优惠 {off}"
@@ -1364,8 +1386,8 @@ msgid "{span} after"
 msgstr "之后{span}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
-msgid "{standing, select, alone {Nothing to compare with} usual {Nothing unusual} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
-msgstr "{standing, select, alone {没有可比数据} usual {没有异常} fewer {少于平常} other {多于平常}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
+msgid "{standing, select, alone {Nothing to compare with} usual {Within the usual range} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
+msgstr "{standing, select, alone {没有可比数据} usual {在平常范围内} fewer {少于平常} other {多于平常}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{start} to {end}"
@@ -1463,6 +1485,14 @@ msgstr "{total}秒"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, other {#个属性}}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 完成了 {step}，来自{persons, plural, other {#人}}。"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 在 {step} 之前流失，来自{persons, plural, other {#人}}。"
 
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
@@ -3032,6 +3062,7 @@ msgstr "南极洲"
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
+#: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
 msgstr "任意事件"
 
@@ -4053,6 +4084,11 @@ msgctxt "how many got through a funnel"
 msgid "Completed"
 msgstr "完成"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "the name of a funnel's step follows"
+msgid "Completed"
+msgstr "完成了"
+
 #: src/pages/oauth-callback.tsx
 msgid "Completing secure sign-in…"
 msgstr "正在完成安全登录…"
@@ -4565,6 +4601,10 @@ msgstr "无法设为转化目标"
 #: src/pages/magic-link.tsx
 msgid "Couldn't sign you in"
 msgstr "无法登录"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Couldn't work out the usual range"
+msgstr "无法计算平常范围"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Couldn't write the idea down"
@@ -5203,6 +5243,10 @@ msgstr "去掉末尾的{others}，只显示排名靠前的结果"
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Drop-off"
 msgstr "流失"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Dropped off before"
+msgstr "在此步骤前流失"
 
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
@@ -6336,6 +6380,10 @@ msgstr "全屏"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
 msgstr "全宽"
+
+#: src/hooks/use-filter-query-params.ts
+msgid "funnel"
+msgstr "漏斗"
 
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
@@ -7752,6 +7800,7 @@ msgstr "仅适用于计数或总和指标"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/insights/index.page.tsx
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Needs a line or area chart"
 msgstr "仅适用于折线图或面积图"
 
@@ -7786,6 +7835,7 @@ msgstr "仅适用于没有细分的图表"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/usual-range.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "仅适用于只有一个事件且没有细分的图表"
@@ -7795,6 +7845,7 @@ msgid "Needs one event and two or more breakdowns"
 msgstr "仅适用于只有一个事件且至少有两个细分的图表"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "仅适用于只有一个公式、所有事件已隐藏且没有细分的图表"
 
@@ -8324,6 +8375,14 @@ msgstr "在此卡片和看板的筛选条件下，此时间范围内没有记录
 msgid "No transitions recorded in this period under the dashboard filters"
 msgstr "在看板的筛选条件下，此时间范围内没有记录到流转"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "No usual range yet: it takes 14 days of data"
+msgstr "暂无平常范围：需要14天的数据"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "No usual range yet: it takes 6 weeks of data"
+msgstr "暂无平常范围：需要6周的数据"
+
 #: src/components/event-filters/value-editors.tsx
 msgid "No values"
 msgstr "暂无值"
@@ -8473,6 +8532,10 @@ msgstr "并非始终成立"
 #: src/theme/format.ts
 msgid "Not valid JSON"
 msgstr "JSON 无效"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Not with an average or a running total"
+msgstr "不能与移动平均或累计同时使用"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
@@ -8679,6 +8742,10 @@ msgstr "所在图表：<0>{chart}</0>"
 msgid "once per {property}"
 msgstr "每个 {property} 计一次"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "once per <0>{property}</0>"
+msgstr "每个 <0>{property}</0> 计一次"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Once there are about {needed} of them, the numbers here will be theirs."
 msgstr "数量达到约{needed}后，这里将只统计这部分。"
@@ -8730,6 +8797,10 @@ msgstr "只有管理员可以执行此操作。"
 #: src/pages/routegen/insights/trend.ts
 msgid "Only by day, week or month"
 msgstr "粒度需为天、周或月"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Only by hour, day or week"
+msgstr "粒度需为小时、天或周"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -9258,6 +9329,10 @@ msgstr "手机"
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a button"
 msgstr "选择按钮"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Pick a longer time to see the usual range"
+msgstr "请选择更长的时间范围以查看平常范围"
 
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a page"
@@ -9950,6 +10025,10 @@ msgstr "移除筛选条件"
 msgid "Remove formula"
 msgstr "移除公式"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Remove funnel"
+msgstr "移除漏斗"
+
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "移除密码"
@@ -10529,6 +10608,14 @@ msgstr "查看你的流量来自世界哪些地方"
 msgid "See which hours of the week are busy"
 msgstr "查看一周中哪些小时更活跃"
 
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who completed it"
+msgstr "查看完成此步骤的用户"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who dropped off before it"
+msgstr "查看在此之前流失的用户"
+
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
 msgstr "\"seeds\" 为以后的版本保留，因此已忽略"
@@ -10757,6 +10844,18 @@ msgstr "设置指南"
 #: src/pages/routegen/overview/traffic-chart-tile.tsx
 msgid "shaded band is a usual day"
 msgstr "阴影带为平常范围"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range"
+msgstr "阴影带为平常范围"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range, after the first 14 days"
+msgstr "阴影带为平常范围，前14天除外"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range, after the first 6 weeks"
+msgstr "阴影带为平常范围，前6周除外"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Shapes for larger groups are estimated from samples."
@@ -12105,6 +12204,10 @@ msgstr "卡片可能已经添加成功。请先查看，再决定是否重新添
 msgid "The tile ones act on the selected tile. Pasting and E also work outside edit mode."
 msgstr "卡片快捷键作用于选中的卡片。粘贴和 E 在非编辑模式下也有效。"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "The usual range works by hour, day or week"
+msgstr "平常范围仅支持小时、天或周粒度"
+
 #: src/lib/standard-events.ts
 msgid "The viewer jumped to another place in a video."
 msgstr "跳转到了视频的其他位置。"
@@ -12601,6 +12704,10 @@ msgid "This replay can't be played."
 msgstr "此回放无法播放。"
 
 #: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list a funnel's people yet"
+msgstr "此服务器尚不支持列出漏斗中的用户"
+
+#: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
 
@@ -12615,6 +12722,10 @@ msgstr "此服务器尚不支持为链接设置密码"
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
 msgstr "此服务器尚不支持保存默认主题。"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "This server can't work out the usual range yet"
+msgstr "此服务器尚不支持计算平常范围"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "This server doesn't support domains yet."
@@ -13534,16 +13645,25 @@ msgstr "此项目正在使用 {name}。"
 
 #: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Usual"
 msgstr "平常"
-
-#: src/pages/routegen/overview/usual-range.ts
-msgid "Usual compares the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one. The band runs from the lowest to the highest, hour by hour. Where it can, it leaves out hours that were far busier or quieter than usual."
-msgstr "“平常”比较的是最近4周中同类日子的相同时段：工作日与工作日比，周末与周末比。显示的数字取中位数。阴影带逐小时标出最低值到最高值。在可能的情况下，会排除比平常繁忙得多或冷清得多的时段。"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Usual day"
 msgstr "平常每天"
+
+#: src/pages/routegen/overview/usual-range.ts
+msgid "Usual goes by the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one of those days. The band is what they lead you to expect, hour by hour. About 9 in 10 hours fall inside."
+msgstr "“平常”依据的是最近4周中同类日子的相同时段：工作日与工作日比，周末与周末比。显示的数字是这些日子的中位数。阴影带逐小时标出据此可预期的范围。每10个小时约有9个落在其中。"
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Usual range"
+msgstr "平常范围"
+
+#: src/pages/routegen/insights/explain/explain-words.ts
+msgid "Usually {low} to {high}."
+msgstr "平常为{low} – {high}。"
 
 #: src/components/event-cards/sections.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
@@ -13921,6 +14041,18 @@ msgstr "用户的消费与广告支出的对比。"
 msgid "What someone who joins this way starts with."
 msgstr "以这种方式加入的人最初获得的角色。"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the eight weeks before each week lead you to expect. About 9 in 10 weeks fall inside."
+msgstr "根据每周之前8周的数据可预期的范围。每10周约有9周落在其中。"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the four weeks before each day lead you to expect, weekdays and weekends apart. About 9 in 10 days fall inside."
+msgstr "根据每天之前4周的数据可预期的范围，工作日与周末分开计算。每10天约有9天落在其中。"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the same hour on the days before leads you to expect, weekdays and weekends apart. About 9 in 10 hours fall inside."
+msgstr "根据之前各天同一小时的数据可预期的范围，工作日与周末分开计算。每10个小时约有9个落在其中。"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "What they do more often"
 msgstr "更可能做什么"
@@ -14070,6 +14202,10 @@ msgstr "使用短信"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "With them"
 msgstr "含他们"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "within {limit}"
+msgstr "{limit}内"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"

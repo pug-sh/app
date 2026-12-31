@@ -60,7 +60,7 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 
 ## Analysis options
 
-Rolling average, running total, percent stack, trend line (`trend.ts`) and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack, trend line (`trend.ts`) and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer. The usual range is in the same menu, but the server works it out, so it is part of the query (`usual-range.ts`).
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
 - `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie take a row's total where the server sent one, and otherwise add up `points`, or a total would add averages together.
@@ -120,7 +120,7 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **A part of a chart leads to its events and people too**: what a click or a drag marks, a ranking's row, a country, and on the Insights page the whole chart. `partLinks` adds the part's value as a filter, which the server counts as the chart did, with the empty value as "is not set".
 - **A click on none of several series, or a drag across them, leads to their events only.** Somebody can be in more than one, so the chart has no number for their people.
 - **A list of people can be shorter than the chart's number.** A trend counts IDs, so somebody who looks around and then signs in is two there, and one in the list.
-- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
+- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and retention and user flows, which follow people from event to event. A funnel's step leads to its people by the funnel's whole query (`lib/funnel-people.ts`).
 - **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.
 
 ## Links from an assistant

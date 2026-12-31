@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -13,7 +13,12 @@ import {
   VisualizationOptions_LegendPosition,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EmojiPopover } from '@/components/emoji-picker/emoji-button'
 import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
@@ -150,6 +155,16 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
     if (asked === spec) return onPatch({ viewMode })
     onPatch({ viewMode, content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
   }
+  // With the view that is drawn, as the stored one can be of a sunburst that is a line by now, which has no usual range.
+  const setUsualRange = (includeUsualRange: boolean) => {
+    if (!spec) return
+    const asked = clone(InsightQuerySpecSchema, spec)
+    asked.includeUsualRange = includeUsualRange
+    onPatch({
+      viewMode: viewModeValue,
+      content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) },
+    })
+  }
   const viewBlockedReason = (view: DashboardTileViewMode) => {
     if (!spec) return null
     if (view === DashboardTileViewMode.SUNBURST) return nestBlockedReason(spec)
@@ -193,6 +208,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
             granularity={granularity}
             spec={spec}
             onChange={setViz}
+            onUsualRange={setUsualRange}
           />
         </Section>
       ) : null}
