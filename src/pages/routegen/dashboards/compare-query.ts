@@ -15,6 +15,7 @@ import { formatAgo } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
+import { sentSpec, withoutUsualRange } from '../insights/formula-series'
 import { emptyReadsAsZero } from '../insights/helpers'
 import { drawnViewMode, getInitialDashboardTileViewMode } from './tile-settings'
 
@@ -238,6 +239,8 @@ export const buildComparisonQuery = (
   const from = byBucket && startsWhole ? wholeStart(range) : range.from
   return create(QueryRequestSchema, {
     ...query,
+    // The usual range is said of the chart's own dates.
+    spec: query.spec && sentSpec(withoutUsualRange(query.spec)),
     timeRange: create(TimeRangeSchema, toProtoTimeRange({ from, to: range.to })),
   })
 }

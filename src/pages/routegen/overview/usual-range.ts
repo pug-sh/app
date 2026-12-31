@@ -6,22 +6,20 @@ import {
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
-  type UsualRangePoint,
   type UsualRangeResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { countRead } from '@/lib/format'
 import { alignRangeStart } from '@/lib/granularity'
-import { toProtoTimeRange, tsToDate } from '@/lib/timestamp'
+import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
-import type { BandRange } from '../insights/charts'
 import { fmtInZone } from '../insights/charts/helpers'
 import { formatTrafficStatValue, type NavKind, type TrafficStatId } from './traffic-queries'
 
 // The server's rule. Last 24 hours starts on a whole hour, so it can take 25.
 export const USUAL_MAX_MS = 25 * 3_600_000
 
-export const USUAL_EXPLAINED = msg`Usual compares the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one. The band runs from the lowest to the highest, hour by hour. Where it can, it leaves out hours that were far busier or quieter than usual.`
+export const USUAL_EXPLAINED = msg`Usual goes by the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one of those days. The band is what they lead you to expect, hour by hour. About 9 in 10 hours fall inside.`
 
 // The chart's window, as far as now: a day picked in the calendar ends at 23:59:59.999, and sent as it is, it would
 // compare today so far with whole days.
@@ -40,14 +38,6 @@ export const usualRangeQuery = (chart: QueryRequest, window: TimeRange) => {
   query.timeRange = create(TimeRangeSchema, toProtoTimeRange(window))
   return query
 }
-
-export const usualHours = (points: readonly UsualRangePoint[]): ReadonlyMap<number, BandRange> =>
-  new Map(
-    points.flatMap(({ time, low, high }) => {
-      const start = tsToDate(time)
-      return start ? [[start.getTime(), { low, high }] as const] : []
-    }),
-  )
 
 // Named only for the project's day so far: from any other start, "by 15:20" would read as since midnight.
 const endClock = ({ from, to }: TimeRange, timeZone: string) => {

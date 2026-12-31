@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clearField, create, isFieldSet } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -19,9 +19,9 @@ import {
   drawTrendComparison,
   drawTrends,
   formulaFigure,
+  sentSpec,
   type TrendsDraw,
   useTrendsDraw,
-  withoutFormulas,
   withoutUnseen,
 } from './formula-series'
 import type { WrittenFormula } from './formula-state'
@@ -456,16 +456,48 @@ describe('withoutUnseen', () => {
   })
 })
 
-describe('withoutFormulas', () => {
-  it('leaves formulas and hidden events out of what a query sends', () => {
-    const spec = create(InsightQuerySpecSchema, {
-      events: [{ event: { kind: 'visit' }, hidden: true }],
-      formulas: [{ expression: 'A ^' }],
+describe('what a query sends', () => {
+  const rate = (expression: string, includeUsualRange: boolean) =>
+    create(InsightQuerySpecSchema, {
+      events: KINDS.map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression }],
+      includeUsualRange,
     })
-    const sent = withoutFormulas(spec)
-    expect(sent.formulas).toEqual([])
-    expect(sent.events[0].hidden).toBe(false)
+  const plain = {
+    events: [
+      { event: { kind: 'visit' }, hidden: false },
+      { event: { kind: 'signup' }, hidden: false },
+    ],
+    formulas: [],
+    includeUsualRange: false,
+  }
+
+  it('has no formulas or hidden events, and the query keeps its own', () => {
+    const spec = rate('A ^', false)
+    expect(sentSpec(spec)).toMatchObject(plain)
     expect(spec.formulas).toHaveLength(1)
+  })
+
+  // The server keeps the answers of slow tiles ready, and takes a flag that is off for another question than none.
+  it('has no word of a usual range, but the one it was saved with', () => {
+    const { includeUsualRange } = InsightQuerySpecSchema.field
+    const older = rate('B / A', false)
+    clearField(older, includeUsualRange)
+    expect(isFieldSet(sentSpec(older), includeUsualRange)).toBe(false)
+    expect(isFieldSet(sentSpec(rate('B / A *', true)), includeUsualRange)).toBe(false)
+    expect(isFieldSet(sentSpec(rate('B / A', false)), includeUsualRange)).toBe(true)
+  })
+
+  it('has the formula whose usual range it asks for, once that is written', () => {
+    const spec = rate('B / A', true)
+    expect(sentSpec(spec)).toBe(spec)
+    expect(sentSpec(rate('B / A *', true))).toMatchObject(plain)
+    expect(sentSpec(rate('C', true))).toMatchObject(plain)
+  })
+
+  it('is the query itself where it has no formula', () => {
+    const spec = create(InsightQuerySpecSchema, { events: [{ event: { kind: 'visit' } }], includeUsualRange: true })
+    expect(sentSpec(spec)).toBe(spec)
   })
 })
 

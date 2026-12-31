@@ -244,7 +244,7 @@ it('draws the analysis picked for a trend, and sends it with the tile', async ()
   fireEvent.click(screen.getByRole('button', { name: /^analysis/ }))
   fireEvent.click(await screen.findByRole('button', { name: 'Running total' }))
   expect(cells()).toContain('140')
-  expect(screen.getByText('Running total', { selector: 'p' })).toBeTruthy()
+  expect(screen.getByText('Running total', { selector: 'p span' })).toBeTruthy()
   expect((await addToGrowth()).visualization).toMatchObject({ runningTotal: true })
 })
 
