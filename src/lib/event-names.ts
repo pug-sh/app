@@ -27,8 +27,8 @@ const shapeOf = (name: string) => ({
     .join(' '),
 })
 
-// How many letters were added, left out, changed, or swapped with the next one. Infinity where the lengths alone say that
-// it's more than `most`, so that a long name isn't gone through for each of a thousand others.
+// How many letters were added, left out, changed, or swapped with the next one. Infinity as soon as it's more than
+// `most`, so that a long name isn't gone through to its end for each of a thousand others.
 const slipsBetween = (a: string, b: string, most: number) => {
   if (Math.abs(a.length - b.length) > most) return Infinity
   let beforeLast: number[] = []
@@ -40,6 +40,8 @@ const slipsBetween = (a: string, b: string, most: number) => {
       row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + changed)
       if (a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], beforeLast[j - 2] + 1)
     }
+    // It only goes up from here, also by a swap, which goes on from the row before: that has `most` at least.
+    if (Math.min(...row) > most) return Infinity
     beforeLast = last
     last = row
   }
@@ -80,8 +82,8 @@ export const eventMeantBy = (unseen: readonly string[], events: readonly EventNa
 const MOST_NAMES = 1000
 
 /**
- * Whether an event hasn't come in. Only the whole list of a project's names can tell, so this is false while there is none,
- * and for a list that the server may have cut short.
+ * Whether an event hasn't come in. Only the whole list of a project's names can tell, so this is false while there is
+ * none, and for a list that the server may have cut short.
  */
 export const isUnseen = (events: readonly EventNameMeta[] | null | undefined, kind: string) =>
   kind !== '' && !!events && events.length < MOST_NAMES && !events.some(({ name }) => name === kind)

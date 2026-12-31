@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { asName, eventsAlike, isUnseen, nameRefusal } from './event-names'
 
@@ -101,6 +101,13 @@ describe('the events that somebody may have meant', () => {
 
   it('are none where nothing is like it', () => {
     expect(meant('loyalty_card_opened', 'purchase', 'product_viewed')).toEqual([])
+  })
+
+  // The picker compares what somebody types with a thousand names, on every key.
+  it('are given up on as soon as they are too far off, however long they are', () => {
+    const compared = vi.spyOn(Math, 'min')
+    expect(meant('a'.repeat(255), 'b'.repeat(255))).toEqual([])
+    expect(compared.mock.calls.length).toBeLessThan(2000)
   })
 })
 
