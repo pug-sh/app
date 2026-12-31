@@ -7,7 +7,7 @@ import { defaultRange, last3MonthsRange, runsToNow } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { ChartBand } from './charts/common'
-import { funnelParts } from './funnel-series'
+import { funnelParts, laterStep } from './funnel-series'
 import { bucketStarts, stepName } from './helpers'
 import { likelyRange } from './likely-range'
 import { periodsDiffer, type RealOrChance } from './real-or-chance'
@@ -19,7 +19,8 @@ export type RateLine = {
   label: string
   breakdown: Record<string, string>
   color: SeriesColor
-  // For each bucket, how many took the first step in it, and how many of those then took all the others.
+  // For each bucket, how many took the first step in it, and how many of those then took all the others. With a later
+  // step that splits the funnel, only those who then got to it.
   started: readonly number[]
   converted: readonly number[]
   // The rate of the funnel itself, which counts each person once over all the dates.
@@ -37,6 +38,8 @@ export type OverTime = {
   limit: Duration
   // What the steps are called.
   steps: readonly string[]
+  // The later one that splits the funnel, if any. The rates go from there, of whoever got to it.
+  from: string | undefined
   lines: readonly RateLine[]
 }
 
@@ -52,7 +55,7 @@ const HOUR_MS = 3_600_000
 
 /** What a server says of a funnel over time, or nothing from one that doesn't know them yet. */
 export const overTimeOf = (
-  { conversionWindow: limit, series }: FunnelResult,
+  result: FunnelResult,
   {
     kinds,
     granularity,
@@ -68,8 +71,9 @@ export const overTimeOf = (
     counted: Counted | undefined
   },
 ): OverTime | undefined => {
+  const { conversionWindow: limit } = result
   if (!limit) return undefined
-  const parts = funnelParts(series, kinds).map(({ points, ...part }) => ({
+  const parts = funnelParts(result, kinds).map(({ points, ...part }) => ({
     ...part,
     points: new Map(points.flatMap(point => (point.time ? [[timestampMs(point.time), point] as const] : []))),
   }))
@@ -101,6 +105,7 @@ export const overTimeOf = (
     open: open < 0 ? undefined : { dates, from: open, to: at, endOf },
     limit,
     steps: kinds.map((kind, i) => kind || stepName(i + 1)),
+    from: laterStep(result, kinds),
     lines: parts.map(({ label, breakdown, color, points, steps }) => ({
       label,
       breakdown,

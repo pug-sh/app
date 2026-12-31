@@ -13,6 +13,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { refreshTimeRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { type FunnelPeople, readFunnelPeople, writeFunnelPeople } from '@/lib/funnel-people'
 import { clampGranularity } from '@/lib/granularity'
 import { formatList } from '@/lib/intl'
 import { QUERY_LIMITS } from '@/lib/query-limits'
@@ -85,12 +86,15 @@ export const TIME_TO_PARAM = 'tt'
 const EXACT_START_PARAM = 'xf'
 const BREAKDOWNS_PARAM = 'bd'
 const BREAKDOWN_LIMIT_PARAM = 'bl'
+const BREAKDOWN_STEP_PARAM = 'bs'
 const NEST_BREAKDOWNS_PARAM = 'nb'
 const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
 const FUNNEL_PROPERTY_PARAM = 'fp'
 const FUNNEL_POINTS_PARAM = 'fo'
+// Whom of a funnel the people list has. The others that begin with an f are for the funnel that Insights draws.
+const FUNNEL_PEOPLE_PARAM = 'fn'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const RETENTION_PARAM = 'rt'
@@ -446,6 +450,15 @@ export const readFilterQueryParams = (
   if (rawWindow !== null && !conversionWindow) warnings.push(t`Conversion window`)
   if (rawTiming !== null && rawTiming !== '0' && rawTiming !== '1') warnings.push(t`Step timing`)
   if (!sameProperties) warnings.push(t({ message: 'Count once per', context: 'a name or "Person" follows' }))
+  // The last step is one too: no server takes it, and the page says so.
+  const rawStep = isFunnel && breakdowns.length > 0 ? params.get(BREAKDOWN_STEP_PARAM) : null
+  const steps = eventFilters.filter(({ kind }) => kind).map((_, index) => index + 1)
+  const breakdownStep = steps.find(step => String(step) === rawStep)
+  if (rawStep !== null && !breakdownStep) warnings.push(t`breakdown step`)
+
+  const rawFunnelPeople = params.get(FUNNEL_PEOPLE_PARAM)
+  const funnelPeople = readFunnelPeople(rawFunnelPeople)
+  if (rawFunnelPeople && !funnelPeople) warnings.push(t`funnel`)
 
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
@@ -469,6 +482,7 @@ export const readFilterQueryParams = (
     exactStart: params.get(EXACT_START_PARAM) === '1',
     comparePrior: params.get(COMPARE_PARAM) === 'prior',
     breakdowns,
+    breakdownStep,
     breakdownLimit: readBreakdownLimit(params),
     nestBreakdowns: params.get(NEST_BREAKDOWNS_PARAM) === '1',
     userFlowConfig,
@@ -480,6 +494,7 @@ export const readFilterQueryParams = (
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
     includeCookieless: params.get(INCLUDE_COOKIELESS_PARAM) === '1',
+    funnelPeople,
     profileSort,
     eventSort,
     parseWarning,
@@ -495,6 +510,8 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   exactStart?: boolean
   comparePrior?: boolean
   breakdowns?: string[]
+  // The step of a funnel that the values of its breakdowns are from, counted from 1. None for step 1.
+  breakdownStep?: number
   breakdownLimit?: number
   // Whether each breakdown splits the one before it, as a sunburst draws them.
   nestBreakdowns?: boolean
@@ -503,6 +520,7 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   map?: MapState
   retention?: RetentionOptions
   includeCookieless?: boolean
+  funnelPeople?: FunnelPeople
   profileSort?: ProfileSort
   eventSort?: EventSort
 }
@@ -562,12 +580,18 @@ export const filterQuerySearch = (
   setOrDelete(next, FUNNEL_POINTS_PARAM, isFunnel && opts.includePoints ? '1' : undefined)
   setOrDelete(
     next,
+    BREAKDOWN_STEP_PARAM,
+    isFunnel && breakdowns.length > 0 ? opts.breakdownStep?.toString() : undefined,
+  )
+  setOrDelete(
+    next,
     RETENTION_PARAM,
     retention && serializeRetentionOptions(insightType, eventFilters, retention, breakdowns),
   )
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
   setOrDelete(next, INCLUDE_COOKIELESS_PARAM, opts.includeCookieless ? '1' : undefined)
-  const { profileSort, eventSort } = opts
+  const { funnelPeople, profileSort, eventSort } = opts
+  setOrDelete(next, FUNNEL_PEOPLE_PARAM, funnelPeople && writeFunnelPeople(funnelPeople))
   setOrDelete(next, PROFILE_SORT_PARAM, profileSort && profileSortParamValue(profileSort, eventFilters.length > 0))
   setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(next, opts)

@@ -1288,6 +1288,15 @@ describe('a tile over a query limit', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  // Only one made outside the editor can be saved like that. A tile has no room for a link.
+  it('says of a funnel split by its last step why there is no chart', async () => {
+    const split = { insightType: InsightType.FUNNEL, breakdowns: [{ property: 'plan' }], breakdownStep: 2 }
+    render(tile(DAY, Granularity.HOUR, create(QueryRequestSchema, { spec: { ...split, events: events(2) } })))
+    expect(await screen.findByText('Nothing comes after the last step to compare.')).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(query).not.toHaveBeenCalled()
+  })
+
   it("says when the board's filters took it over", async () => {
     // Groups ORed together, as only a tile made outside the editor has them: each takes the board's filter.
     const saved = create(InsightQuerySpecSchema, {

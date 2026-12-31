@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { SentName } from '@/components/sent-name'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/use-relative-time'
 import { fmtChipRange } from '@/lib/date-presets'
@@ -12,7 +13,7 @@ import { formatCount, formatRate } from '@/lib/intl'
 import { nextZoneBucket } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { type Goal, RATE_FORMAT } from '../analysis'
-import { durationSeconds, limitText } from '../funnel-options'
+import { durationSeconds, windowLabel } from '../funnel-options'
 import {
   compareRates,
   FEWEST_PEOPLE,
@@ -68,7 +69,7 @@ const NoneFinal = ({
     <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-2', !compact && 'mb-2 min-h-15.5')}>
       <div className="space-y-0.5">
         <p className="text-sm font-medium">
-          {noneFinalText(limitText(durationSeconds(overTime.limit) ?? 0), granularity)}
+          {noneFinalText(windowLabel(durationSeconds(overTime.limit) ?? 0), granularity)}
         </p>
         {first && first.getTime() > now ? (
           <p className="text-xs text-muted-foreground">{firstFinalText(first, timeZone)}</p>
@@ -83,7 +84,7 @@ const NoneFinal = ({
           ) : null}
           {seconds ? (
             <Button size="sm" variant="outline" onClick={() => help?.onLimit(seconds)}>
-              {giveText(limitText(seconds))}
+              {giveText(windowLabel(seconds))}
             </Button>
           ) : null}
         </div>
@@ -169,7 +170,7 @@ const PartRow = ({
 }
 
 const PartList = ({
-  overTime: { dates, final, lines },
+  overTime: { dates, final, from, lines },
   granularity,
   timeZone,
   shown,
@@ -201,10 +202,14 @@ const PartList = ({
       <table className="w-full">
         {days ? (
           <thead className="text-muted-foreground">
-            <tr>
+            <tr className="whitespace-nowrap">
               <td />
               <th scope="col" className="px-2 py-1 text-right font-normal">
-                <Trans context="how many began a funnel">Started</Trans>
+                {from ? (
+                  <Trans context="how many got to the step that a funnel is split by">Got there</Trans>
+                ) : (
+                  <Trans context="how many began a funnel">Started</Trans>
+                )}
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
                 <Trans context="how many got through a funnel">Completed</Trans>
@@ -262,7 +267,7 @@ export const FunnelOverTime = ({
   // What stands right under the chart.
   captions?: (drawn: { hasBand: boolean; comparison: 'line' | 'few' | undefined }) => ReactNode
 }) => {
-  const { dates, final, open, limit, steps, lines } = overTime
+  const { dates, final, open, limit, steps, from, lines } = overTime
   const [line] = lines
   const isSplit = hasBreakdown(line.breakdown)
   const ofPeople = oncePer === undefined
@@ -326,7 +331,7 @@ export const FunnelOverTime = ({
   const trends = useMemo(() => trend && [trend], [trend])
 
   const [first, last] = [steps[0], steps[steps.length - 1]]
-  const within = limitText(durationSeconds(limit) ?? 0)
+  const within = windowLabel(durationSeconds(limit) ?? 0)
   // On a tile, where neither a setting nor the chart's name says it.
   const limitNote = compact
     ? t({ message: `within ${within}`, context: 'how long people had to get through a funnel' })
@@ -352,6 +357,13 @@ export const FunnelOverTime = ({
   const height = compact ? 'min-h-30 w-full flex-1' : 'h-70 w-full'
   return (
     <div className={compact ? 'flex h-full min-h-0 flex-col gap-2' : 'space-y-1'}>
+      {from && (
+        <p className="text-xs text-muted-foreground">
+          <Trans>
+            Each line counts only those who got to <SentName>{from}</SentName>, by when they started.
+          </Trans>
+        </p>
+      )}
       {final === 0 && (
         <NoneFinal overTime={overTime} granularity={granularity} timeZone={timeZone} compact={compact} help={help} />
       )}

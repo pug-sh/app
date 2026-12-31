@@ -1,8 +1,10 @@
+import { create } from '@bufbuild/protobuf'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   RetentionJoin,
   RetentionMeasure,
@@ -12,6 +14,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import { refreshTimeRange } from '@/lib/date-presets'
+import type { FunnelPeople } from '@/lib/funnel-people'
 import { createFormula } from '@/pages/routegen/insights/formula-state'
 import { DEFAULT_MAP } from '@/pages/routegen/insights/map'
 import { parseSpecRetention, spendProperty } from '@/pages/routegen/insights/retention-options'
@@ -30,6 +33,11 @@ import {
   writeIncludeBotsParam,
   writeTimeGranularityQueryParams,
 } from './use-filter-query-params'
+
+const CHECKOUT = create(InsightQuerySpecSchema, {
+  insightType: InsightType.FUNNEL,
+  events: ['added_to_cart', 'order_paid'].map(kind => ({ event: { kind } })),
+})
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*
@@ -386,6 +394,65 @@ describe('a funnel over time', () => {
   })
 })
 
+describe('the step that a funnel is split by', () => {
+  const { FUNNEL, TRENDS } = InsightType
+  const kinds = ['visit', 'cart', 'payment', 'order']
+  const eventFilters = kinds.map(kind => createEntry(kind))
+  const written = (insightType: InsightType, breakdownStep: number | undefined, breakdowns = ['method']) => {
+    const url = new URL('/insights?bs=before', window.location.origin)
+    return filterQuerySearch(url, { eventFilters, propFilters: [], insightType, breakdowns, breakdownStep })
+  }
+  const read = (search: string) => {
+    const { breakdownStep, parseWarning } = readFilterQueryParams(search)
+    return { breakdownStep, parseWarning }
+  }
+  const changed = (value: string) => written(FUNNEL, 3).replace('bs=3', `bs=${value}`)
+
+  // The last one too: the page says why it has no chart.
+  it.each([2, 3, 4])('comes back from its address as step %i', step => {
+    expect(read(written(FUNNEL, step))).toEqual({ breakdownStep: step, parseWarning: null })
+  })
+
+  it.each<[string, string]>([
+    ['a funnel by step 1', written(FUNNEL, undefined)],
+    ['another chart', written(TRENDS, 3)],
+    ['a funnel without a split', written(FUNNEL, 3, [])],
+  ])('is in no address of %s', (_, search) => {
+    expect(new URLSearchParams(search).has('bs')).toBe(false)
+    expect(read(search)).toEqual({ breakdownStep: undefined, parseWarning: null })
+  })
+
+  it.each(['', '0', '5', '-1', '2.0', 'three'])('is left out, and said to be, where the address has "%s"', value => {
+    expect(read(changed(value))).toEqual({
+      breakdownStep: undefined,
+      parseWarning: 'Could not restore breakdown step from URL',
+    })
+  })
+})
+
+describe("a funnel's people in an address", () => {
+  const url = () => new URL('/profiles?fn=before&utm_source=mail', window.location.origin)
+
+  it('come back as they were, beside the filters on top', () => {
+    const funnelPeople: FunnelPeople = { spec: CHECKOUT, side: 'before', step: 2 }
+    const propFilters = [createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')]
+    const read = readFilterQueryParams(filterQuerySearch(url(), { eventFilters: [], propFilters, funnelPeople }))
+    expect(read).toMatchObject({ funnelPeople, propFilters, parseWarning: null })
+  })
+
+  it('are in none of a list about something else', () => {
+    const search = filterQuerySearch(url(), { eventFilters: [], propFilters: [] })
+    expect(search).toBe('?utm_source=mail')
+    expect(readFilterQueryParams(search).funnelPeople).toBeUndefined()
+  })
+
+  it('are left out, and said to be, where the address was cut short', () => {
+    const { funnelPeople, parseWarning } = readFilterQueryParams('?fn=%7B%22side%22%3A%22before')
+    expect(funnelPeople).toBeUndefined()
+    expect(parseWarning).toBe('Could not restore funnel from URL')
+  })
+})
+
 describe('filterQuerySearch', () => {
   it("has a page's state beside the params of others, and leaves the url as it was", () => {
     const url = new URL('/insights?bots=1&it=2&bd=%5B%22plan%22%5D', window.location.origin)
@@ -434,10 +501,11 @@ describe('pageSearch', () => {
       topK: DEFAULT_TOP_K,
       map: DEFAULT_MAP,
       includeCookieless: true,
+      funnelPeople: { spec: CHECKOUT, side: 'before', step: 2 },
       profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
       eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
     })
-    const every = 'bd bl bots cookieless ef es fm gr it mp nb pf sort tf tk tt uf xf'
+    const every = 'bd bl bots cookieless ef es fm fn gr it mp nb pf sort tf tk tt uf xf'
     expect([...own.searchParams.keys()].sort().join(' ')).toBe(every)
 
     const shared = new URL(own)

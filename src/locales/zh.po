@@ -385,6 +385,10 @@ msgstr "{clock}，共{length}"
 msgid "{collapsedNodes, plural, one {# duplicate step was merged, so flow totals may be incomplete} other {# duplicate steps were merged, so flow totals may be incomplete}}"
 msgstr "{collapsedNodes, plural, other {合并了#个重复步骤，因此路径图中的合计可能不完整}}"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{cookieless, plural, one {# of the {total} hasn't accepted tracking, so they can't be listed.} other {# of the {total} haven't accepted tracking, so they can't be listed.}}"
+msgstr "{cookieless, plural, other {{total}人中有#人未同意跟踪，因此无法列出。}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {{date}, # visitor} other {{date}, # visitors}}"
 msgstr "{count, plural, other {{date}，#位访客}}"
@@ -491,6 +495,11 @@ msgstr "{count} / {MAX_GOALS}"
 msgid "{count} of {total}"
 msgstr "{total}位中的{count}位"
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgctxt "how many of a list are shown"
+msgid "{count} of {total}"
+msgstr "{count}/{total}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} of {total} ({share})"
 msgstr "{total}位中的{count}位（{share}）"
@@ -530,6 +539,10 @@ msgstr "截至{clock}有{counted}，平常约{usual}"
 #: src/pages/routegen/overview/usual-range.ts
 msgid "{counted}, usually about {usual}"
 msgstr "{counted}，平常约{usual}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{crawlers, plural, one {# of the {total} is an AI crawler, which is never listed.} other {# of the {total} are AI crawlers, which are never listed.}}"
+msgstr "{crawlers, plural, other {{total}人中有#个是 AI 爬虫，从不列出。}}"
 
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "{dates} · Filtered"
@@ -606,6 +619,10 @@ msgstr "{days}天前"
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{deadClickCount, plural, one {# dead click} other {# dead clicks}}"
 msgstr "{deadClickCount, plural, other {#次无响应点击}}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
+msgstr "{deleted, plural, other {{total}人中有#人此后已被删除。}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -796,6 +813,10 @@ msgstr "{future, plural, other {另有#个事件的时间晚于当前时间。}}
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "{gone, plural, other {{left} ended}}"
 msgstr "{gone, plural, other {{left}次会话在此结束}}"
+
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "{got} of {started} got to <0>{name}</0>. Each funnel starts there."
+msgstr "到达 <0>{name}</0>：{got}（共 {started}）。每个漏斗都从这一步开始。"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{heldBack, plural, one {# earlier event not shown} other {# earlier events not shown}}"
@@ -1143,6 +1164,11 @@ msgstr "{name}（当天）"
 #: src/lib/chart-query-label.ts
 msgid "{named} and {more} more"
 msgstr "{named} 和另外{more}个筛选条件"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "values of a property"
+msgid "{named} and {more} more"
+msgstr "{named} 和另外{more}个"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
@@ -1505,6 +1531,18 @@ msgstr "{total}秒"
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, other {#个属性}}"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 完成了 {step}，来自{persons, plural, other {#人}}。"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 在 {step} 之前流失，来自{persons, plural, other {#人}}。"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 从未到达 {step}，来自{persons, plural, other {#人}}。"
+
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
 msgstr "{type}（通过 {method}）"
@@ -1802,6 +1840,10 @@ msgstr "不到1毫秒"
 #: src/lib/duration.ts
 msgid "< 1s"
 msgstr "不到1秒"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "<0>{event}</0> is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "<0>{event}</0> 是最后一步。之后没有其他步骤，因此没有可比较的转化率。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
@@ -3089,6 +3131,7 @@ msgstr "南极洲"
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
+#: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
 msgstr "任意事件"
 
@@ -3568,6 +3611,10 @@ msgstr "选择细分属性…"
 #: src/components/event-filters/pickers.tsx
 msgid "Breakdown"
 msgstr "细分"
+
+#: src/hooks/use-filter-query-params.ts
+msgid "breakdown step"
+msgstr "细分步骤"
 
 #: src/hooks/use-filter-query-params.ts
 msgid "breakdowns"
@@ -4116,6 +4163,11 @@ msgstr "已完成"
 msgctxt "how many got through a funnel"
 msgid "Completed"
 msgstr "完成"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "the name of a funnel's step follows"
+msgid "Completed"
+msgstr "完成了"
 
 #: src/pages/oauth-callback.tsx
 msgid "Completing secure sign-in…"
@@ -5278,6 +5330,10 @@ msgstr "去掉末尾的{others}，只显示排名靠前的结果"
 msgid "Drop-off"
 msgstr "流失"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Dropped off before"
+msgstr "在此步骤前流失"
+
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
@@ -5337,6 +5393,10 @@ msgstr "每天"
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each hour"
 msgstr "每小时"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Each line counts only those who got to <0>{from}</0>, by when they started."
+msgstr "每条线只统计到达了 <0>{from}</0> 的，按开始时间计算。"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each month"
@@ -6419,6 +6479,10 @@ msgstr "全屏"
 msgid "Full width"
 msgstr "全宽"
 
+#: src/hooks/use-filter-query-params.ts
+msgid "funnel"
+msgstr "漏斗"
+
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/constants.ts
@@ -6478,6 +6542,15 @@ msgstr "良好"
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Google 无需添加连接。验证域名后，用户即可使用 Google 登录。"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how many got to the step that a funnel is split by"
+msgid "Got there"
+msgstr "到达"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Got to {from}"
+msgstr "到达 {from}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -6525,6 +6598,10 @@ msgstr "几乎没有人打开了其他屏幕却没有打开此屏幕，因此 Pu
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Has its own <0>{condition}</0> filter. Both apply."
 msgstr "自带 <0>{condition}</0> 筛选条件。两者同时生效。"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Has no <0>{names}</0>"
+msgstr "没有 <0>{names}</0>"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -7917,6 +7994,18 @@ msgstr "网络类型"
 msgid "Neutral"
 msgstr "中性"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Never got to"
+msgstr "从未到达"
+
+#: src/pages/routegen/insights/funnel-series.ts
+msgid "Never got to {splitName}"
+msgstr "从未到达 {splitName}"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Never got to <0>{neverGotTo}</0>"
+msgstr "从未到达 <0>{neverGotTo}</0>"
+
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"
 msgstr "从未访问"
@@ -8440,6 +8529,10 @@ msgstr "最近30天没有人这样做过。"
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "没有人以相同的 <0>{property}</0> 到达第{number}步。"
 
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "Nobody got to <0>{name}</0>, so there are no parts to compare."
+msgstr "没有人到达 <0>{name}</0>，因此没有可比较的部分。"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "度过第二周的人中，还没有人这样做过。"
@@ -8617,6 +8710,14 @@ msgstr "要列出的备注"
 msgid "Notes unavailable"
 msgstr "备注不可用"
 
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Nothing comes after it to compare. Trends can break it down."
+msgstr "之后没有可比较的内容。可以在“趋势”中细分。"
+
+#: src/lib/query-limits.ts
+msgid "Nothing comes after the last step to compare"
+msgstr "最后一步之后没有可比较的内容"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
 msgstr "没有任何反应"
@@ -8770,6 +8871,10 @@ msgstr "所在图表：<0>{chart}</0>"
 msgid "once per {property}"
 msgstr "每个 {property} 计一次"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "once per <0>{property}</0>"
+msgstr "每个 <0>{property}</0> 计一次"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Once there are about {needed} of them, the numbers here will be theirs."
 msgstr "数量达到约{needed}后，这里将只统计这部分。"
@@ -8809,6 +8914,10 @@ msgstr "仅看 {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "固定为 {pinned}"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "Only <0>{event}</0> has <1>{onlyThere}</1>, and it is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "只有 <0>{event}</0> 有 <1>{onlyThere}</1>，而它是最后一步。之后没有其他步骤，因此没有可比较的转化率。"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Only admins can manage SSO and domains."
@@ -9221,6 +9330,7 @@ msgstr "人数"
 msgid "People"
 msgstr "成员"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
@@ -10038,6 +10148,10 @@ msgstr "移除筛选条件"
 msgid "Remove formula"
 msgstr "移除公式"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Remove funnel"
+msgstr "移除漏斗"
+
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "移除密码"
@@ -10554,6 +10668,10 @@ msgstr "秒"
 msgid "Security key"
 msgstr "安全密钥"
 
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
+msgstr "在“趋势”中按 <1>{splitBy}</1> 查看 <0>{event}</0>"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "查看全部"
@@ -10608,6 +10726,14 @@ msgstr "查看你的流量来自世界哪些地方"
 #: src/pages/routegen/insights/constants.ts
 msgid "See which hours of the week are busy"
 msgstr "查看一周中哪些小时更活跃"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who completed it"
+msgstr "查看完成此步骤的用户"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who dropped off before it"
+msgstr "查看在此之前流失的用户"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -12690,6 +12816,10 @@ msgid "This replay can't be played."
 msgstr "此回放无法播放。"
 
 #: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list a funnel's people yet"
+msgstr "此服务器尚不支持列出漏斗中的用户"
+
+#: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
 
@@ -13687,6 +13817,11 @@ msgstr "UTM 关键词"
 msgid "Value"
 msgstr "值"
 
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgctxt "the number and name of a funnel's step follow"
+msgid "value from step"
+msgstr "取值自步骤"
+
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Verification"
 msgstr "验证"
@@ -14181,6 +14316,10 @@ msgstr "使用短信"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "With them"
 msgstr "含他们"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "within {limit}"
+msgstr "{limit}内"
 
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgctxt "how long people had to get through a funnel"

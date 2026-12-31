@@ -2,7 +2,6 @@ import { t } from '@lingui/core/macro'
 import { trackEvent } from '@/analytics/pug'
 import {
   AggregationType,
-  type FunnelSeries,
   Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
@@ -142,7 +141,7 @@ export const retentionCsv = (
 
 /** A row for each part and bucket. Those that aren't final can still get more people through the funnel. */
 export const overTimeCsv = (
-  { dates, final, lines }: Pick<OverTime, 'dates' | 'final' | 'lines'>,
+  { dates, final, from, lines }: Pick<OverTime, 'dates' | 'final' | 'from' | 'lines'>,
   breakdowns: readonly string[],
   granularity: Granularity,
   timeZone: string,
@@ -152,7 +151,7 @@ export const overTimeCsv = (
       yield [
         t`Date`,
         ...breakdowns,
-        t({ context: 'how many began a funnel', message: 'Started' }),
+        from ? t`Got to ${from}` : t({ context: 'how many began a funnel', message: 'Started' }),
         t({ context: 'how many got through a funnel', message: 'Completed' }),
         t`Conversion (%)`,
         t`Final`,
@@ -174,7 +173,7 @@ export const overTimeCsv = (
   )
 
 export const funnelCsv = (
-  series: readonly (Pick<FunnelSeries, 'breakdown'> & Pick<FunnelSeriesData, 'steps'>)[],
+  series: readonly Omit<FunnelSeriesData, 'color'>[],
   breakdowns: readonly string[],
   // What it counted once per, where that isn't a person.
   property?: string,
@@ -191,14 +190,15 @@ export const funnelCsv = (
         t`From previous (%)`,
         ...(hasTiming ? [t`Average time (s)`, t`Median time (s)`, t`95th-percentile time (s)`] : []),
       ]
-      for (const { breakdown, steps } of series) {
-        const split = breakdowns.map(property => breakdown[property])
+      for (const { label, breakdown, neverGotTo, firstStep = 1, steps } of series) {
+        // An empty cell would say that they came without a value.
+        const split = breakdowns.map(property => (neverGotTo ? label : breakdown?.[property]))
         for (const [i, { name, count, timing }] of steps.entries()) {
           const { fromStart, fromPrevious } = stepRates(steps, i)
           const durations = i > 0 && count > 0 ? timing : undefined
           yield [
             ...split,
-            i + 1,
+            firstStep + i,
             name,
             count,
             fromStart,

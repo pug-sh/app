@@ -1,8 +1,9 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { sum } from 'd3-array'
 import {
   FunnelResultSchema,
+  type FunnelSeriesSchema,
   Granularity,
   type QueryRequest,
   QueryResponseSchema,
@@ -30,6 +31,9 @@ type Said = {
   kinds?: string[]
   // What the funnel itself has, where that isn't what its buckets come to: "250/78", each person once.
   once?: string
+  // The step that splits it, where that isn't the first, and how many started and never got there.
+  splitStep?: number
+  never?: number
 }
 
 /**
@@ -40,29 +44,37 @@ type Said = {
 export const pointsAnswer = (
   parts: Record<string, string>,
   starts: readonly Date[],
-  { limit = 7 * 24, kinds = KINDS, once }: Said = {},
-) =>
-  create(FunnelResultSchema, {
-    conversionWindow: { seconds: BigInt(limit * 3600) },
-    series: Object.entries(parts).map(([country, buckets]) => {
-      const points = buckets.split(' ').flatMap((bucket, i) => {
-        const [, started, converted, more] = bucket.match(/^(\d+)\/(\d+)(\+?)$/) ?? []
-        if (started === undefined) return []
-        const [startedCount, convertedCount] = [BigInt(started), BigInt(converted)]
-        return [{ time: timestampFromDate(starts[i]), startedCount, convertedCount, stillCounting: more === '+' }]
-      })
-      const breakdown: Record<string, string> = country ? { $country: country } : {}
-      const [started, converted] = once?.split('/').map(Number) ?? [
-        sum(points, point => Number(point.startedCount)),
-        sum(points, point => Number(point.convertedCount)),
-      ]
-      return {
-        breakdown,
-        steps: kinds.map((eventKind, step) => ({ eventKind, total: step === 0 ? started : converted })),
-        points,
-      }
-    }),
+  { limit = 7 * 24, kinds = KINDS, once, splitStep = 1, never }: Said = {},
+) => {
+  const stepsOf = (totalOf: (step: number) => number) =>
+    kinds.map((eventKind, i) => ({ eventKind, total: totalOf(i + 1) }))
+  const series = Object.entries(parts).map(([country, buckets]): MessageInitShape<typeof FunnelSeriesSchema> => {
+    const points = buckets.split(' ').flatMap((bucket, i) => {
+      const [, started, converted, more] = bucket.match(/^(\d+)\/(\d+)(\+?)$/) ?? []
+      if (started === undefined) return []
+      const [startedCount, convertedCount] = [BigInt(started), BigInt(converted)]
+      return [{ time: timestampFromDate(starts[i]), startedCount, convertedCount, stillCounting: more === '+' }]
+    })
+    const [started, converted] = once?.split('/').map(Number) ?? [
+      sum(points, point => Number(point.startedCount)),
+      sum(points, point => Number(point.convertedCount)),
+    ]
+    return {
+      breakdown: country ? { $country: country } : {},
+      // Everybody in a part got to the step that splits it.
+      steps: stepsOf(step => (step <= splitStep ? started : converted)),
+      points,
+    }
   })
+  if (never !== undefined) {
+    series.push({ beforeBreakdownStep: true, steps: stepsOf(step => (step < splitStep ? never : 0)) })
+  }
+  return create(FunnelResultSchema, {
+    conversionWindow: { seconds: BigInt(limit * 3600) },
+    breakdownStep: splitStep > 1 ? splitStep : 0,
+    series,
+  })
+}
 
 const [HOUR_MS, DAY_MS] = [3_600_000, 86_400_000]
 
@@ -78,7 +90,9 @@ export const answerByDay = ({ spec, timeRange }: QueryRequest) => {
   const isOpen = (start: Date) => start.getTime() + DAY_MS + limitMs > Date.now()
   const days = starts.map(start => (isOpen(start) ? '300/60+' : '300/90')).join(' ')
   const parts: Record<string, string> = spec?.breakdowns.length ? { DE: days, IN: days } : { '': days }
-  const value = pointsAnswer(parts, starts, { limit: limitMs / HOUR_MS })
+  const kinds = spec?.events.map(({ event }) => event?.kind ?? '')
+  const splitStep = spec?.breakdownStep || 1
+  const value = pointsAnswer(parts, starts, { limit: limitMs / HOUR_MS, kinds, splitStep })
   if (!spec?.includePoints) {
     value.conversionWindow = undefined
     for (const series of value.series) series.points = []

@@ -24,19 +24,19 @@ export const conversionWindowFromSeconds = (seconds: bigint) =>
 export const readConversionWindow = (seconds: string) =>
   /^\d{1,12}$/.test(seconds) ? conversionWindowFromSeconds(BigInt(seconds)) : undefined
 
-export const readSameProperties = (property: string) => (isQueryable(property) ? [property] : undefined)
-
 const UNITS = [
-  { unit: 'day', seconds: 86_400 },
-  { unit: 'hour', seconds: 3_600 },
-  { unit: 'minute', seconds: 60 },
-] as const
+  { unit: 'day', length: 86_400 },
+  { unit: 'hour', length: 3_600 },
+  { unit: 'minute', length: 60 },
+]
 
-/** A limit in the largest unit that it fills: `7 days`, `36 hours`. */
-export const limitText = (seconds: number) => {
-  const whole = UNITS.find(unit => seconds % unit.seconds === 0)
-  return whole ? formatSpan(seconds / whole.seconds, whole.unit) : formatSpan(seconds, 'second')
+/** A time limit in the largest unit that it is whole in: `7 days`. */
+export const windowLabel = (seconds: number) => {
+  const { unit, length } = UNITS.find(({ length }) => seconds % length === 0) ?? { unit: 'second', length: 1 }
+  return formatSpan(seconds / length, unit)
 }
+
+export const readSameProperties = (property: string) => (isQueryable(property) ? [property] : undefined)
 
 /* oxlint-disable lingui/no-unlocalized-strings -- ids of presets, which presetName words */
 const GROWING_PERIODS: ReadonlyMap<string | undefined, bigint> = new Map([

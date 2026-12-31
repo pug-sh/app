@@ -29,6 +29,8 @@ import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
+import { openedStep, useBreakdownStep } from '../../insights/breakdown-step'
+import { BreakdownStepChip } from '../../insights/breakdown-step-chip'
 import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
@@ -115,9 +117,10 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     savedGroups: defaults.savedGroups,
   })
 
+  const isFunnel = insightType === InsightType.FUNNEL
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
-  const hasFunnelViews = insightType === InsightType.FUNNEL && eventFilters.validEntries.length > 1
+  const hasFunnelViews = isFunnel && eventFilters.validEntries.length > 1
   const isHowOften = insightType === InsightType.HOW_OFTEN
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
@@ -147,6 +150,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   const {
     schema: globalSchema,
+    anySchema,
+    schemaOf,
     schemaError: globalSchemaError,
     kindSchemas,
     kindError,
@@ -154,6 +159,12 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     baseSchema: schema,
     baseSchemaError: schemaError,
     selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
+  })
+  const { breakdownStep, pickBreakdownStep, onSplit } = useBreakdownStep({
+    rows: eventFilters.validEntries,
+    breakdowns,
+    schemaOf,
+    opened: openedStep(defaults, defaults.eventEntries),
   })
   const unseen = useUnseen(
     retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -169,6 +180,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         formulas: formulas.formulas,
         propFilters: filterState.propFilters,
         breakdowns,
+        breakdownStep,
         userFlowConfig,
         topK,
         map,
@@ -185,6 +197,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       formulas.formulas,
       filterState.propFilters,
       breakdowns,
+      breakdownStep,
       userFlowConfig,
       topK,
       map,
@@ -257,11 +270,9 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }
 
-  const addBreakdown = (property: string) => {
-    setBreakdowns(current => (current.includes(property) || current.length >= 5 ? current : [...current, property]))
-  }
-  const removeBreakdown = (property: string) => {
-    setBreakdowns(current => current.filter(p => p !== property))
+  const splitBy = (next: string[]) => {
+    onSplit(next)
+    setBreakdowns(next)
   }
 
   const hasFormulas =
@@ -366,15 +377,28 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           eventFilters={eventFilters}
           filterState={filterState}
           breakdowns={breakdowns}
-          addBreakdown={addBreakdown}
-          removeBreakdown={removeBreakdown}
+          // One step of a funnel is enough to have it.
+          breakdownSchema={isFunnel ? anySchema : globalSchema}
+          breakdownStep={
+            isFunnel && breakdowns.length > 0 && eventFilters.validEntries.length > 1 ? (
+              <BreakdownStepChip
+                rows={eventFilters.validEntries}
+                breakdowns={breakdowns}
+                schemaOf={schemaOf}
+                value={breakdownStep}
+                onChange={pickBreakdownStep}
+              />
+            ) : null
+          }
+          addBreakdown={property => splitBy([...breakdowns, property])}
+          removeBreakdown={property => splitBy(breakdowns.filter(other => other !== property))}
           renderRowExtra={renderRowExtra}
           topKEditor={{ value: topK, onChange: setTopK }}
           formulas={formulas}
           retention={retention}
           unseen={unseen}
         />
-        {insightType === InsightType.FUNNEL && (
+        {isFunnel && (
           <FunnelControls
             options={funnelOptions}
             onChange={setFunnelOptions}

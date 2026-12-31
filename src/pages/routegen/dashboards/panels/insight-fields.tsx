@@ -30,6 +30,9 @@ export type InsightFieldsProps = {
   eventFilters: EventFiltersController
   filterState: FilterStateController
   breakdowns: string[]
+  breakdownSchema: GetFilterSchemaResponse | null
+  // Which step of a funnel its breakdowns go by.
+  breakdownStep?: ReactNode
   addBreakdown: (property: string) => void
   removeBreakdown: (property: string) => void
   // Paired so the top-k editor is wired all-or-nothing (passing only one half
@@ -54,6 +57,8 @@ export const InsightFields = ({
   eventFilters,
   filterState,
   breakdowns,
+  breakdownSchema,
+  breakdownStep,
   addBreakdown,
   removeBreakdown,
   topKEditor,
@@ -184,8 +189,9 @@ export const InsightFields = ({
             {breakdowns.map(property => (
               <BreakdownChip key={property} property={property} onRemove={() => removeBreakdown(property)} />
             ))}
+            {breakdownStep}
             <BreakdownBuilder
-              schema={globalSchema}
+              schema={breakdownSchema}
               schemaError={globalSchemaError}
               breakdowns={breakdowns}
               onAdd={addBreakdown}

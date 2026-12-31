@@ -56,7 +56,8 @@ const OVER_TIME = 'fo=1'
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
 const open = async (...more: string[]) => {
   const steps = KINDS.map(kind => ({ kind, filters: [] }))
-  const search = [`it=${InsightType.FUNNEL}`, param('ef', steps), ...more].join('&')
+  // Of two for the same, the first counts.
+  const search = [`it=${InsightType.FUNNEL}`, ...more, param('ef', steps)].join('&')
   window.history.replaceState(null, '', `/insights?${search}`)
   const view = render(
     <Provider store={createStore()}>
@@ -169,7 +170,7 @@ describe('the time to convert', () => {
     expect(screen.queryByText(ONCE, { exact: false })).toBeNull()
   })
 
-  it('can be too long for the dates, which leaves two ways out', async () => {
+  it('can be too long for the dates, and then the page offers a shorter one', async () => {
     await open(OVER_TIME)
     await drawn('1 day')
     await pick('Conversion window Auto (1 day)', '30 days')
@@ -177,9 +178,11 @@ describe('the time to convert', () => {
     await press('Give everyone 1 day')
     expect(await drawn('1 day')).toBeTruthy()
     expect(limitAsked()).toBe(DAY)
+  })
 
-    await pick('Conversion window 1 day', '7 days')
-    await screen.findByText('No day has had its 7 days yet')
+  it('can be too long for the dates, and then the page offers more of them', async () => {
+    await open(OVER_TIME, `fw=${WEEK}`)
+    expect(await screen.findByText('No day has had its 7 days yet')).toBeTruthy()
     await press('Show the last 30 days')
     expect(await drawn('7 days')).toBeTruthy()
     expect(button('time Last 30 days')).toBeTruthy()
@@ -302,6 +305,16 @@ it('downloads who started and who finished on each day', async () => {
     '2026-12-30,DE,300,60,20,No',
     '2026-12-23,IN,300,90,30,Yes',
   ])
+})
+
+it('goes from the later step that splits it, and so does its file', async () => {
+  const steps = ['app_open', 'cart', 'purchase'].map(kind => ({ kind, filters: [] }))
+  await open(OVER_TIME, param('ef', steps), param('bd', ['$country']), 'bs=2')
+  expect(await screen.findByText(sentence(/^Each line counts only those who got to cart/))).toBeTruthy()
+  expect(asked().spec).toMatchObject({ includePoints: true, breakdownStep: 2 })
+  await press('Download CSV')
+  const [blob] = downloadBlob.mock.calls[0] as [Blob, string]
+  expect(await blob.text()).toContain('Date,$country,Got to cart,Completed,Conversion (%),Final\r\n')
 })
 
 it('asks for a newer server where this one sends the funnel alone', async () => {

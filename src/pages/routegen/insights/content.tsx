@@ -27,6 +27,7 @@ import type { ChartPart } from '@/lib/insights-link'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
+import { ignoresStep } from './breakdown-step'
 import {
   AreaChart,
   BarChart,
@@ -51,6 +52,7 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
+import { LaterStepLine } from './charts/later-step-line'
 import { TreemapChart } from './charts/lazy-treemap'
 import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
@@ -148,6 +150,7 @@ const PAGE_MAP_FRAME = 'aspect-[1.2] max-h-[720px] w-full'
 const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
 
 export const InsightsContent = memo(function InsightsContent({
+  instead,
   limitReason,
   error,
   retry,
@@ -234,6 +237,8 @@ export const InsightsContent = memo(function InsightsContent({
   stale = false,
   timeZone: timeZoneProp,
 }: {
+  // In place of any chart, for a query that wasn't sent and has more to say than a reason.
+  instead?: ReactNode
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn before anything else, as a result
   // still held from an earlier query no longer answers this one.
   limitReason?: string | null
@@ -423,7 +428,8 @@ export const InsightsContent = memo(function InsightsContent({
   const resolvedLegendPosition = legendPosition ?? (showsRangeValues ? 'bottom' : 'top')
 
   const oncePer = oncePerOf(funnelResult)
-  const ignoresOncePer = !!funnelResult && ignoresProperty(resultSpec, funnelResult)
+  const isOlderFunnel =
+    !!funnelResult && (ignoresProperty(resultSpec, funnelResult) || ignoresStep(resultSpec, funnelResult))
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
@@ -694,7 +700,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderFunnelContent = () => {
-    if (ignoresOncePer) return renderReason(t`This server doesn't support this kind of chart yet`)
+    if (isOlderFunnel) return renderReason(t`This server doesn't support this kind of chart yet`)
     const nameOf = (step: number) => resultSpec?.events[step]?.event?.kind || stepName(step + 1)
     const missing = oncePer && missingId(oncePer, funnelSeriesData)
     if (oncePer && missing?.case === 'start') {
@@ -720,31 +726,35 @@ export const InsightsContent = memo(function InsightsContent({
       const overTimeBody = (
         <>
           {oncePerLine}
-          <FunnelOverTime
-            overTime={overTime}
-            granularity={granularity}
-            timeZone={timeZone}
-            oncePer={oncePer?.property}
-            comparedTo={comparisonLabel}
-            before={overTimeBefore}
-            showsTrend={analysis?.trendLine}
-            goals={analysis?.goals}
-            compact={compact}
-            help={overTimeHelp}
-            onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
-            captions={({ hasBand, comparison }) => (
-              <>
-                <Captions
-                  comparison={comparison}
-                  report={onComparisonCaption}
-                  band={hasBand && saysEnd ? likelyText() : undefined}
-                  end={endCaption}
-                />
-                {compareFailedRow}
-              </>
-            )}
-          />
-          {renderTruncationNotice(funnelSeriesData.length)}
+          {overTime.lines.length > 0 ? (
+            <FunnelOverTime
+              overTime={overTime}
+              granularity={granularity}
+              timeZone={timeZone}
+              oncePer={oncePer?.property}
+              comparedTo={comparisonLabel}
+              before={overTimeBefore}
+              showsTrend={analysis?.trendLine}
+              goals={analysis?.goals}
+              compact={compact}
+              help={overTimeHelp}
+              onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
+              captions={({ hasBand, comparison }) => (
+                <>
+                  <Captions
+                    comparison={comparison}
+                    report={onComparisonCaption}
+                    band={hasBand && saysEnd ? likelyText() : undefined}
+                    end={endCaption}
+                  />
+                  {compareFailedRow}
+                </>
+              )}
+            />
+          ) : (
+            <LaterStepLine series={funnelSeriesData} />
+          )}
+          {renderTruncationNotice(overTime.lines.length)}
         </>
       )
       return withNoneYet(compact ? <div className="flex h-full min-h-0 flex-col">{overTimeBody}</div> : overTimeBody)
@@ -758,18 +768,23 @@ export const InsightsContent = memo(function InsightsContent({
       </>
     )
 
+    const parts = funnelSeriesData.filter(({ neverGotTo }) => !neverGotTo)
     if (timingPlot) {
-      if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
+      if (lacksSamples(parts)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return withNoneYet(
         <>
           {whatItCounts}
-          <FunnelTimingChart
-            series={funnelSeriesData}
-            hasBreakdown={breakdowns.length > 0}
-            plot={timingPlot}
-            onPlotChange={plot => onTimingPlot?.(plot)}
-          />
-          {renderTruncationNotice(funnelSeriesData.length)}
+          {parts.length > 0 ? (
+            <FunnelTimingChart
+              series={parts}
+              hasBreakdown={breakdowns.length > 0}
+              plot={timingPlot}
+              onPlotChange={plot => onTimingPlot?.(plot)}
+            />
+          ) : (
+            <LaterStepLine series={funnelSeriesData} />
+          )}
+          {renderTruncationNotice(parts.length)}
         </>,
       )
     }
@@ -779,7 +794,7 @@ export const InsightsContent = memo(function InsightsContent({
         <>
           {whatItCounts}
           <FunnelBreakdownView series={funnelSeriesData} oncePer={oncePer} />
-          {renderTruncationNotice(funnelSeriesData.length)}
+          {renderTruncationNotice(parts.length)}
         </>
       )
       if (!compact) return withNoneYet(breakdownBody)
@@ -965,6 +980,8 @@ export const InsightsContent = memo(function InsightsContent({
       : renderNoEvents()
   }
 
+  if (instead) return instead
+
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
   if (limitReason) {
@@ -1001,7 +1018,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
   // A funnel by a property says itself why it has none, or that the server is too old for it.
-  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer && !ignoresOncePer)
+  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer && !isOlderFunnel)
   if (needsSeries && resultSeriesCount === 0) return renderNoEvents()
 
   if (showUserFlow) return renderUserFlowContent()

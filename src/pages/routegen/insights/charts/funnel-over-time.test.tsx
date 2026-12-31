@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { daysFrom, overTimeFrom, repeat } from '@/test/funnel-points'
+import { sentence } from '@/test/sentence'
 import type { Counted } from '../still-counting'
 import { FunnelOverTime } from './funnel-over-time'
 
@@ -301,6 +302,20 @@ describe('the parts of a funnel over time', () => {
     expect(cells('India')).toEqual(['4,000', '1,000', '25.0%'])
     expect(cells('Germany')).toEqual(['3,000', '600', '20.0%'])
     expect(cells('United States')).toEqual(['0', '0', '–'])
+  })
+
+  it('say where they start, where a later step splits the funnel', () => {
+    const FROM_CART = 'Each line counts only those who got to cart, by when they started.'
+    const heads = () => screen.getAllByRole('columnheader').map(head => head.textContent)
+    const days = daysFrom('2026-12-01', 2)
+    const split = (splitStep: number) =>
+      chart(overTimeFrom({ IN: '900/90 900/90' }, days, { kinds: ['app_open', 'cart', 'purchase'], splitStep }))
+    const { rerender } = render(split(2))
+    expect(screen.getByText(sentence(FROM_CART))).toBeTruthy()
+    expect(heads()).toEqual(['Got there', 'Completed', 'Conversion'])
+    rerender(split(1))
+    expect(screen.queryByText(sentence(FROM_CART))).toBeNull()
+    expect(heads()).toEqual(['Started', 'Completed', 'Conversion'])
   })
 
   it('start with those that have enough people, and say why the others don’t', () => {

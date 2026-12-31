@@ -180,7 +180,7 @@ export const InsightTileView = ({
     () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
     [result, kindOrder],
   )
-  const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
+  const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const flowProperty = spec?.userFlow?.nodeProperty
@@ -206,8 +206,8 @@ export const InsightTileView = ({
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
-    [funnelSeriesList, kindOrder, themeRevision],
+    () => toFunnelSeriesData(funnelResult, kindOrder),
+    [funnelResult, kindOrder, themeRevision],
   )
   const overTime = useOverTime({ result, spec, granularity, coveredRange, counted }, timeZone)
   const funnelBefore = comparePrior && compare && 'funnel' in compare ? compare.funnel : undefined
@@ -370,7 +370,7 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
-        funnelResult={result.case === 'funnel' ? result.value : undefined}
+        funnelResult={funnelResult}
         overTime={overTime}
         overTimeBefore={overTimeBefore}
         retentionLacks={totalsMissing(spec)}

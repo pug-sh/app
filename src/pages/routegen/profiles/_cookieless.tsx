@@ -87,19 +87,18 @@ const CookielessCount = ({ nav }: { nav: NavEvent }) => {
 
 export const ProfilesEmptyState = ({
   filtered,
+  note,
   schema,
   schemaFailed,
 }: {
   filtered: boolean
+  // What a filtered list says of whom it can't have, if it knows more than that some may be missing.
+  note?: ReactNode
   schema: GetFilterSchemaResponse | null
   schemaFailed: boolean
 }) => {
   if (filtered) {
-    return (
-      <EmptyFrame title={t`No profiles match these filters`}>
-        <CookielessNote />
-      </EmptyFrame>
-    )
+    return <EmptyFrame title={t`No profiles match these filters`}>{note ?? <CookielessNote />}</EmptyFrame>
   }
   if (schemaFailed) return <NoProfilesYet />
   // The count needs the schema's navigation event, and the generic state now could be swapped for the

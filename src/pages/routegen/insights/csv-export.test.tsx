@@ -378,6 +378,27 @@ it('exports each step of a funnel, and of every split of it, the largest first a
   ])
 })
 
+it('exports the parts of a funnel from the step that splits it on, and in words whoever never got there', async () => {
+  const kinds = ['visit', 'cart', 'payment', 'order']
+  const stepsOf = (...totals: number[]) => totals.map((total, i) => ({ eventKind: kinds[i], total }))
+  const series = [
+    { breakdown: { plan: '' }, steps: stepsOf(50, 50, 50, 10) },
+    { breakdown: { plan: 'pro' }, steps: stepsOf(350, 350, 350, 140) },
+    { beforeBreakdownStep: true, steps: stepsOf(600, 150, 0, 0) },
+  ]
+  answer({ case: 'funnel', value: { breakdownStep: 3, series } })
+  open(InsightType.FUNNEL, day(8), rowsOf(...kinds), { bs: 3 })
+  expect(await readLines('pug-insights-funnel.csv')).toEqual([
+    'plan,Step,Event,People,From start (%),From previous (%)',
+    'pro,3,payment,350,100,',
+    'pro,4,order,140,40,40',
+    ',3,payment,50,100,',
+    ',4,order,10,20,20',
+    'Never got to payment,1,visit,600,100,',
+    'Never got to payment,2,cart,150,25,25',
+  ])
+})
+
 it('heads the numbers of a funnel by a property with what counts once', async () => {
   answer({
     case: 'funnel',

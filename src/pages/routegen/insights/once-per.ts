@@ -7,7 +7,7 @@ export const looksLikeId = (name: string) =>
   /(^|[_.-])(id|uuid|guid)$/i.test(name) || /[a-z0-9](Id|ID|Uuid|UUID|Guid|GUID)$/.test(name)
 
 // The server lists Pug's own for every event, with a count of 0 where no event of that kind has them.
-const sentNames = (keys: PropertyKeyMeta[]) =>
+export const sentNames = (keys: PropertyKeyMeta[]) =>
   keys.filter(({ name, count }) => count > 0n && isQueryable(name)).map(({ name }) => name)
 
 const inEach = ([first = [], ...rest]: string[][]) => {
@@ -64,12 +64,14 @@ export type MissingId =
  */
 export const missingId = (
   { steps }: OncePer,
-  series: readonly { readonly steps: readonly { readonly count: number }[] }[],
+  series: readonly { readonly steps: readonly { readonly count: number }[]; readonly firstStep?: number }[],
 ): MissingId | undefined => {
   const lacking = steps.findIndex(({ events, skipped }) => events > 0 && skipped === events)
   if (lacking >= 0) return { case: lacking === 0 ? 'start' : 'later', step: lacking }
 
-  const isReached = (step: number) => series.some(part => part.steps[step]?.count > 0)
+  // Whoever is in a part that has only later steps got past the ones before them.
+  const isReached = (step: number) =>
+    series.some(({ steps, firstStep = 1 }) => steps[Math.max(step + 1 - firstStep, 0)]?.count > 0)
   const unreached = steps.findIndex((_, step) => !isReached(step))
   if (unreached > 0 && steps[unreached].events > 0) return { case: 'never', step: unreached }
 

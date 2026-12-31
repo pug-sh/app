@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
-import { limitText, wholePeriodLimit } from './funnel-options'
+import { wholePeriodLimit, windowLabel } from './funnel-options'
 
-describe('limitText', () => {
+describe('windowLabel', () => {
   it.each([
     [7 * 86_400, '7 days'],
     [86_400, '1 day'],
@@ -12,7 +12,7 @@ describe('limitText', () => {
     [45, '45 seconds'],
     [3_601, '3,601 seconds'],
   ])('says %i seconds as %s', (seconds, text) => {
-    expect(limitText(seconds)).toBe(text)
+    expect(windowLabel(seconds)).toBe(text)
   })
 })
 

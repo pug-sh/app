@@ -79,6 +79,19 @@ describe('the buckets of a funnel over time', () => {
     expect(lines[0].once).toBe(0.325)
   })
 
+  it('goes from the later step that splits the funnel, without whoever never got there', () => {
+    const kinds = ['visit', 'cart', 'visit', 'order']
+    const parts = { DE: '40/10 50/20', IN: '90/30 80/40' }
+    const split = overTimeFrom(parts, daysFrom('2026-12-01', 2), { kinds, splitStep: 3, never: 500 })
+    // Its second visit, as the funnel's other views call it.
+    expect(split.from).toBe('visit (2)')
+    expect(split.lines.map(({ breakdown, started, once }) => [breakdown.$country, started, once])).toEqual([
+      ['IN', [90, 80], 70 / 170],
+      ['DE', [40, 50], 30 / 90],
+    ])
+    expect(overTimeFrom(parts, daysFrom('2026-12-01', 2), { kinds }).from).toBeUndefined()
+  })
+
   it('is nothing from a server that has none to give', () => {
     const asked = { kinds: KINDS, granularity: DAY, timeZone: 'UTC', range: undefined, counted: undefined }
     const old = create(FunnelResultSchema, { series: pointsAnswer({ '': '300/90' }, daysFrom('2026-12-01', 1)).series })

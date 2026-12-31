@@ -132,6 +132,10 @@ describe('openLink', () => {
       },
     ],
     [
+      'a funnel by its first step, with the number of that written out',
+      { insightType: FUNNEL, events: [signup, purchase], breakdowns: [{ property: 'plan' }], breakdownStep: 1 },
+    ],
+    [
       'a retention whose events have measures it ignores',
       {
         insightType: RETENTION,
