@@ -141,6 +141,28 @@ it('is drawn with its answer, and goes as soon as its box is unticked', async ()
   expect(drawn()).toEqual([0, false])
 })
 
+// The server sends no row for a count of 0, and says all the same what is usual there.
+it.each<[string, Record<string, string | object[]>]>([
+  ['an event', { ef: [signup] }],
+  ['a formula', { ...RATE, fm: [{ expression: 'A + B', name: '' }] }],
+])('is over a line at zero for %s that has stopped, and not over an empty period', async (_, params) => {
+  const usualRange = { points: DAYS.map(time => ({ time, low: 52, high: 76 })) }
+  rpc.query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { usualRange } } }))
+  const isEmpty = () => document.body.textContent?.includes('No events recorded in this period')
+  await open({ ...params, ur: '1' })
+  await waitFor(() => expect(drawn()).toEqual([1, true]))
+  expect(isEmpty()).toBe(false)
+
+  await pick('view Line', 'Bar (grouped)')
+  expect([...drawn(), isEmpty()]).toEqual([0, false, true])
+  await pick('view Bar (grouped)', 'Line')
+  expect([...drawn(), isEmpty()]).toEqual([1, true, false])
+  await openMenu()
+  fireEvent.click(box())
+  expect(drawn()).toEqual([0, false])
+  await waitFor(() => expect(isEmpty()).toBe(true))
+})
+
 it('asks nothing again for bars or an average, which only draw without it', async () => {
   await open({ ef: [signup], ur: '1' })
   await asked(1)

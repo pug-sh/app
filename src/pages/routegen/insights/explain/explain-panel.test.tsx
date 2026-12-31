@@ -224,6 +224,22 @@ describe('asking', () => {
     expect(waiting()).toBe(count)
   })
 
+  // An answer can have fewer lines than that, as an older server's has no range. What is under them stays where it was.
+  it.each([
+    ['a day', day(18), Granularity.DAY],
+    ['an hour', { start: ist('18T10:00'), end: ist('18T11:00') }, Granularity.HOUR],
+  ])('keeps that room for an answer about %s', async (_name, span, granularity) => {
+    const land = answerLater()
+    show({ span, chart: { ...CHART, granularity } })
+    const said = panel().querySelector('[aria-live="polite"]')
+    const lines = waiting()
+    await waitFor(() => expect(findings.explain).toHaveBeenCalled())
+    await land()
+    await says('More than usual: 210 visitors.')
+    // Lines of 20px with two gaps of 4px, in steps of 4px.
+    expect(said?.classList).toContain(`min-h-${5 * lines + 2}`)
+  })
+
   // The day still open, once its page reads up to a later time.
   it('has no answer to an earlier question while it waits', async () => {
     const until = (time: string) => ({ chart: { ...CHART, range: { from: CHART.range.from, to: ist(time) } } })
@@ -489,6 +505,22 @@ describe('what was around that time', () => {
     withNotes([near('n0', '18T09:00', rest)], [{ annotationId: 'n0', ...guess }], parts)
     show()
     await says(sentence)
+  })
+
+  // The headline goes by the range, and a guess by the weeks before. The server makes none where the two disagree.
+  it('has nothing that may explain a count under its range and over the weeks before', async () => {
+    const release = near('n0', '17T22:15', { beforeWindow: { seconds: 6300n } })
+    withNotes([release], [], { count: 62, weeks: [60, 60, 60, 60], range: [70, 90] })
+    show()
+    await waitFor(() =>
+      expect(summary()).toEqual([
+        'Fewer than usual: 62 visitors.',
+        'Usually 70 to 90.',
+        'The 4 Wednesdays before had 60 on average.',
+      ]),
+    )
+    expect(titles()).toEqual(['Note n0'])
+    expect(panel().textContent).not.toContain('May explain')
   })
 
   // A window of a month can have more notes than the ones listed.

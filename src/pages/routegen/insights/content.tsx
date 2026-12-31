@@ -93,7 +93,7 @@ const endText = (caption: EndCaption) =>
 const likelyText = () => t`Shaded band is where the rate likely is, with so few people`
 
 const UsualText = ({ caption, hint }: ChartUsual) => {
-  if (!hint) return caption
+  if (!hint) return <span>{caption}</span>
   return (
     <Tooltip>
       <TooltipTrigger aria-description={hint} className="cursor-help text-left">
@@ -127,11 +127,12 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
+  // Each has an element of its own, or a page that a browser translates keeps the words of an earlier answer.
   const parts = [
-    analysis,
-    comparison && !report && compareText(comparison),
+    analysis && <span>{analysis}</span>,
+    comparison && !report && <span>{compareText(comparison)}</span>,
     usual && <UsualText {...usual} />,
-    end && endText(end),
+    end && <span>{endText(end)}</span>,
   ].filter(Boolean)
   if (parts.length === 0) return null
   return (
@@ -423,9 +424,12 @@ export const InsightsContent = memo(function InsightsContent({
   const drawsLines = isOverTime || viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
   const drawableBand = drawsLines ? (usual?.band ?? band) : undefined
-  // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
+  // A zero window still draws when the prior one isn't, or usually isn't: a collapse to zero is what both are for.
   const allZero =
-    !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
+    !recorded &&
+    !chartData.some(d => d.values.some(hasValue)) &&
+    !drawableComparison?.values.some(hasValue) &&
+    !drawableBand?.ranges.some(range => range && (hasValue(range.low) || hasValue(range.high)))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
   else if (drawsLines && comparisonEmpty) compareCaption = 'empty'

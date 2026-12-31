@@ -1,3 +1,4 @@
+import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { useMemo } from 'react'
 import {
@@ -5,6 +6,9 @@ import {
   type InsightQuerySpec,
   InsightType,
   type QueryResponse,
+  type TrendSeries,
+  TrendSeriesSchema,
+  type TrendsResult,
   type TrendsUsualRange,
   type UsualRangePoint,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -14,6 +18,7 @@ import type { Analysis } from './analysis'
 import type { BandRange, ChartBand, ChartPoint } from './charts'
 import type { ViewMode } from './constants'
 import { bandOver } from './helpers'
+import { ANY_SESSION_KIND } from './sessions'
 import { wholeBuckets } from './trend'
 
 /** What a query lacks to have a usual range, by the server's rule: it is said of one line. Null where it can. */
@@ -94,6 +99,11 @@ export const chartUsual = (
   const whole = wholeBuckets(points, granularity, timeZone, range)
   if (!ranges) {
     if (whole.length < 2) return { caption: t`Pick a longer time to see the usual range` }
+    // A new project's first range is that of its last whole day. An earlier one is alone only between days without a
+    // number, as a conversion has where nobody came, and those have none however long one waits.
+    if (whole.slice(0, -1).some(({ date }) => usual.has(date.getTime()))) {
+      return { caption: t`Couldn't work out the usual range` }
+    }
     return {
       caption: isWeekly
         ? t`No usual range yet: it takes 6 weeks of data`
@@ -113,41 +123,63 @@ export const chartUsual = (
 }
 
 /**
- * The same of an answer, or undefined where its range isn't that of the line on screen. `answered` is the spec it came
- * from and `wanted` the one on screen, whose box can be unticked and whose formula can be rewritten since. Kept from
- * render to render, as the chart starts over with each new band.
+ * Whether a chart shows the usual range of its answer, which has to be that of the line on screen. `answered` is the spec
+ * it came from and `wanted` the one on screen, whose box can be unticked and whose formula can be rewritten since.
  */
-export const useChartUsual = ({
+export const showsUsualRange = ({
   answered,
   wanted,
-  result,
-  points,
   view,
   rolling,
   runningTotal,
-  granularity,
-  timeZone,
-  range,
 }: Pick<Analysis, 'rolling' | 'runningTotal'> & {
   answered: InsightQuerySpec | undefined
   wanted: InsightQuerySpec | undefined
-  result: QueryResponse['result']
-  points: readonly ChartPoint[]
   view: ViewMode
-  granularity: Granularity
-  timeZone: string
-  range: TimeRange | undefined
 }) => {
   const isOfLine =
     answered?.includeUsualRange &&
     wanted?.includeUsualRange &&
     answered.formulas[0]?.expression === wanted.formulas[0]?.expression
-  const isDrawn = isOfLine && drawsLine(view) && !rolling && !runningTotal
-  return useMemo(
-    () =>
-      isDrawn && result.case === 'trends'
-        ? chartUsual(result.value.usualRange, points, { granularity, timeZone, range })
-        : undefined,
-    [isDrawn, result, points, granularity, timeZone, range],
+  return !!isOfLine && drawsLine(view) && !rolling && !runningTotal
+}
+
+/**
+ * The lines of an answer that has a usual range and no line. The server sends none for a count of 0, as of an event that
+ * has stopped, which is just when somebody wants to see what is usual. It gives a range only where there is a number, so
+ * each event is at 0 there.
+ */
+export const linesAtZero = ({ usualRange }: TrendsResult, spec: InsightQuerySpec | undefined): TrendSeries[] => {
+  if (!spec || !usualRange?.points.length) return []
+  const atZero = { points: usualRange.points.map(({ time }) => ({ time, value: 0 })), total: 0 }
+  if (spec.session) {
+    return [create(TrendSeriesSchema, { ...atZero, eventKind: spec.session.scope?.kind || ANY_SESSION_KIND })]
+  }
+  return spec.events.map(({ event }, eventIndex) =>
+    create(TrendSeriesSchema, { ...atZero, eventKind: event?.kind, eventIndex }),
   )
 }
+
+/** The same of an answer, if it is shown. Kept from render to render, as the chart starts over with each new band. */
+export const useChartUsual = ({
+  isShown,
+  result,
+  points,
+  granularity,
+  timeZone,
+  range,
+}: {
+  isShown: boolean
+  result: QueryResponse['result']
+  points: readonly ChartPoint[]
+  granularity: Granularity
+  timeZone: string
+  range: TimeRange | undefined
+}) =>
+  useMemo(
+    () =>
+      isShown && result.case === 'trends'
+        ? chartUsual(result.value.usualRange, points, { granularity, timeZone, range })
+        : undefined,
+    [isShown, result, points, granularity, timeZone, range],
+  )

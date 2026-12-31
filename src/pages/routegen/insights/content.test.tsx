@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
@@ -21,6 +21,7 @@ import {
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { daysFrom, KINDS, pointsAnswer, repeat } from '@/test/funnel-points'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import { inZone } from '@/test/timezone'
 import { weekOf } from '@/test/weekday-hour-answers'
@@ -57,6 +58,8 @@ const comparison = (values: number[]) => ({
   values,
   color: { line: '#4c8dff99', fill: '#4c8dff1a', dot: '#4c8dff99' },
 })
+
+type Props = ComponentProps<typeof InsightsContent>
 
 const CAPTION = 'Dashed line is the previous period'
 const EMPTY = 'No events recorded in this period'
@@ -202,6 +205,45 @@ describe('InsightsContent usual range', () => {
     expect(shows(container, SAID)).toBe(false)
     expect(bands(container)).toHaveLength(0)
   })
+
+  it.each(['area', 'line'] as const)('draws a line that stays at zero under it, as %s', viewMode => {
+    const { container } = render(<InsightsContent {...base} viewMode={viewMode} chartData={ZERO} usual={usual} />)
+    expect(bands(container)).toHaveLength(1)
+    expect(shows(container, SAID)).toBe(true)
+    expect(shows(container, EMPTY)).toBe(false)
+  })
+
+  it.each([
+    ['bars, which have no band', { viewMode: 'bar-grouped' as const, usual }],
+    ['a line without one', { viewMode: 'line' as const, usual: { caption: 'No usual range yet' } }],
+  ])('says that a period of zeros is empty over %s', (_, props) => {
+    const { container } = render(<InsightsContent {...base} chartData={ZERO} {...props} />)
+    expect(container.textContent).toBe(EMPTY)
+  })
+})
+
+// A browser's translation keeps the first text of an element that holds more than that text.
+it.each<[string, Partial<Props>, Partial<Props>, string]>([
+  [
+    'usual range',
+    { usual: { caption: 'No usual range yet' } },
+    { usual: { caption: "Couldn't work it out" } },
+    `${CAPTION} · Couldn't work it out`,
+  ],
+  [
+    'rolling average',
+    { analysis: { rolling: 7, runningTotal: false, goals: [], percentStack: false, trendLine: false } },
+    { analysis: { rolling: 28, runningTotal: false, goals: [], percentStack: false, trendLine: false } },
+    `28-hour average · ${CAPTION}`,
+  ],
+])('says the next %s on a page that a browser has translated', (_, first, next, says) => {
+  const chart = (props: Partial<Props>) => (
+    <InsightsContent {...base} viewMode="line" chartData={LIVE} comparison={comparison([4, 5, 6])} {...props} />
+  )
+  const { container, rerender } = render(chart(first))
+  translatePage(container)
+  rerender(chart(next))
+  expect(container.textContent).toContain(says)
 })
 
 describe('InsightsContent compare-vs-prior', () => {

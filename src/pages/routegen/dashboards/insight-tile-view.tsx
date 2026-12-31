@@ -47,7 +47,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { useChartUsual } from '../insights/usual-range'
+import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -177,10 +177,21 @@ export const InsightTileView = ({
   }
 
   const kindOrder = useMemo(() => (spec?.events ?? []).map(entry => entry.event?.kind ?? ''), [spec?.events])
-  const trendSeries = useMemo(
-    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
-    [result, kindOrder],
-  )
+  const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
+  const usualShown = showsUsualRange({
+    answered: spec,
+    wanted: tileSpec,
+    view: effectiveViewMode,
+    rolling,
+    runningTotal,
+  })
+  const trendSeries = useMemo(() => {
+    if (result.case !== 'trends') return []
+    const { series } = result.value
+    return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
+  }, [result, kindOrder, usualShown, spec])
   const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
@@ -190,9 +201,6 @@ export const InsightTileView = ({
     [result, flowProperty],
   )
   const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
-  const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
-  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
-  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
@@ -205,13 +213,9 @@ export const InsightTileView = ({
     [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
   const usual = useChartUsual({
-    answered: spec,
-    wanted: tileSpec,
+    isShown: usualShown,
     result,
     points: drawing.tablePoints,
-    view: effectiveViewMode,
-    rolling,
-    runningTotal,
     granularity,
     timeZone,
     range: coveredRange,
@@ -354,9 +358,7 @@ export const InsightTileView = ({
         unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
-          result.case === 'trends' || result.case === 'funnel' || result.case === 'retention'
-            ? result.value.series.length
-            : 0
+          result.case === 'funnel' || result.case === 'retention' ? result.value.series.length : trendSeries.length
         }
         isRetention={isRetention}
         isTrends={isTrends}

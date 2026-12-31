@@ -92,7 +92,10 @@ describe('what a chart says of its usual range', () => {
     ['a new project by the hour', usualIn([]), FIVE, HOUR, 'No usual range yet: it takes 14 days of data'],
     ['a new project by the week', usualIn([]), FIVE, WEEK, 'No usual range yet: it takes 6 weeks of data'],
     ['a new project with two days over', usualIn([]), [1, 2], DAY, 'No usual range yet: it takes 14 days of data'],
-    ['no two days side by side', usualIn([0, 2, 4]), FIVE, DAY, 'No usual range yet: it takes 14 days of data'],
+    ['its first day with one', usualIn([4]), FIVE, DAY, 'No usual range yet: it takes 14 days of data'],
+    ['its first week with one', usualIn([4], WEEK), FIVE, WEEK, 'No usual range yet: it takes 6 weeks of data'],
+    ['no two days side by side', usualIn([0, 2, 4]), FIVE, DAY, "Couldn't work out the usual range"],
+    ['a single day among others', usualIn([2]), FIVE, DAY, "Couldn't work out the usual range"],
     ['one day', usualIn([0]), [1], DAY, 'Pick a longer time to see the usual range'],
   ])('has no band and says why for %s', (_, answer, values, by, caption) => {
     expect(read(answer, values, by)).toEqual({ caption })
