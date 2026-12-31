@@ -1,5 +1,10 @@
 import { act } from '@testing-library/react'
+import { MotionGlobalConfig } from 'motion/react'
 import { vi } from 'vitest'
+
+// Motion took the browser's own frames as it loaded, and asks the held clock how far it is. So a line on its way to a new
+// shape would never get there, and `act` would wait for it forever.
+MotionGlobalConfig.skipAnimations = true
 
 /**
  * Lets a fake clock run while a page works by it. React does what a step brings only after it, and what a page loads on

@@ -14,26 +14,33 @@ const plainEvents = (spec: InsightQuerySpec) => {
   const first = spec.events[0]?.event
   // The server adds spend up by itself, whoever joined and whatever the chart is filtered by.
   const spend = spec.retentionSpend?.event
+  // Beside another event, amounts that are all 0 look the same as none.
+  const amounts = spec.events.length > 1 ? spec.events.filter(({ aggregationProperty }) => aggregationProperty) : []
   return eventScopes(spec)
     .filter(scope => scope === spend || (!isFiltered && (!isInSteps || scope === first)))
+    .filter(scope => !amounts.some(({ event }) => event === scope))
     .filter(({ filters }) => filters.length === 0)
     .map(({ kind }) => kind)
 }
 
 /**
  * Whether an answer that has nothing of an event misses it, since the event came in after the answer was made. A tile
- * that waited for the event knows that it did, whenever it happened: a phone can send it late. Otherwise its last time
- * tells, as long as nothing else can have kept it out.
+ * that waited for the event knows that it did, whenever it happened: a phone can send it late. One that was in before
+ * can have stopped, so its last time has to be within the period. For any other that has to be after the answer, and
+ * nothing else can have kept the event out.
  */
 export const isMissed = (
   { name, lastSeenAt }: EventNameMeta,
   { spec, coveredRange, goesOn, isNew }: Answer,
-  // The events that the tile said weren't in, and those that it was run again for.
-  { awaited, ranFor }: { awaited: ReadonlySet<string>; ranFor: ReadonlySet<string> },
+  // The events that the tile said weren't in, those that it knew from before though the list of names lacked them, and
+  // those that it was run again for.
+  { awaited, wasIn, ranFor }: Record<'awaited' | 'wasIn' | 'ranFor', ReadonlySet<string>>,
 ) => {
   // Made for the event, and still without it, as where a wrong clock dates it years ahead. Another would lack it too.
   if (isNew && ranFor.has(name)) return false
   if (awaited.has(name)) return true
-  if (!spec || !coveredRange || !goesOn || !lastSeenAt) return false
-  return plainEvents(spec).includes(name) && timestampMs(lastSeenAt) >= coveredRange.to.getTime()
+  if (!spec || !coveredRange || !lastSeenAt) return false
+  const last = timestampMs(lastSeenAt)
+  if (wasIn.has(name)) return last >= coveredRange.from.getTime()
+  return goesOn && plainEvents(spec).includes(name) && last >= coveredRange.to.getTime()
 }

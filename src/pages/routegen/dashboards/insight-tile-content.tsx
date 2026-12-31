@@ -311,8 +311,6 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  const { unseen, alike } = useTileEvents({ answer: data, loading, onMissed })
-
   // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it. It reads
   // the tile's own spec, as the query's has no formulas.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, query?.spec) ? tile.compare : undefined
@@ -347,6 +345,8 @@ export const DashboardInsightContent = ({
     },
     { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
   )
+
+  const { unseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })
 
   useEffect(() => {
     onShown?.(data?.picked && { range: data.picked, granularity: data.granularity, filters: data.filters })

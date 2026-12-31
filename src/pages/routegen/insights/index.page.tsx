@@ -53,7 +53,7 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
-import { useUnseen } from '@/hooks/use-unseen'
+import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -114,10 +114,18 @@ import {
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
-import { drawnEvents } from './drawn-events'
+import { drawnEvents, usualEvents } from './drawn-events'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesAnyEvent } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
-import { drawnSpec, drawTrends, sentSpec, useTrendsDraw, withFormulas } from './formula-series'
+import {
+  drawnSpec,
+  drawTrends,
+  sentSpec,
+  type TrendsDraw,
+  useTrendsDraw,
+  withFormulas,
+  withoutUnseen,
+} from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
 import { toFunnelSeriesData } from './funnel-series'
@@ -776,16 +784,24 @@ const Insights = () => {
   const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
 
   // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
-  // screen ended before the event did.
+  // screen ended before the event did. One that only the period before has is in, as is one with a usual range.
   const drawn = useMemo(() => drawnEvents(resultSpec, result), [resultSpec, result])
-  const unseen = useUnseen(ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds(), {
+  const before = useMemo(
+    () => [...usualEvents(resultSpec, result), ...(prior.drawn ?? [])],
+    [resultSpec, result, prior.drawn],
+  )
+  const askedKinds = ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds()
+  // Those of the answer too: it stays up while the form asks for others.
+  const notIn = useUnseen([...askedKinds, ...resultKinds], {
     drawn,
+    before,
     answer: queried,
     onArrival: () => {
       retry()
       handleTimeRangeChange(refreshTimeRange(timeRange, { exactEnd: true }))
     },
   })
+  const unseen = useStable(notIn.filter(kind => askedKinds.includes(kind)))
   const alike = eventMeantBy(unseen, schema?.events)
   // Its filters and its property stay, as they were meant for the event with this name.
   const takeAlike = () => {
@@ -797,29 +813,20 @@ const Insights = () => {
     updateRetention({ spend: rename(retentionOptions.spend) })
   }
 
-  const drawing = useMemo(
-    () =>
+  const drawRows = useCallback(
+    (rows: TrendsDraw) =>
       drawTrends(
         chartSeries,
-        draw,
+        rows,
         resultGranularity,
         reportingTimeZone,
         queried?.fillRange,
         takesAnalysis ? { rolling, runningTotal } : undefined,
         queried?.coveredRange,
       ),
-    [
-      chartSeries,
-      draw,
-      resultGranularity,
-      reportingTimeZone,
-      queried,
-      rolling,
-      runningTotal,
-      takesAnalysis,
-      themeRevision,
-    ],
+    [chartSeries, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, takesAnalysis],
   )
+  const drawing = useMemo(() => drawRows(withoutUnseen(draw, notIn)), [drawRows, draw, notIn, themeRevision])
   const trends = useMemo(
     () =>
       analysis.trendLine && VIEW_ANALYSIS[viewMode].trendLine
@@ -948,7 +955,11 @@ const Insights = () => {
       return { name: 'pug-insights-sunburst.csv', write: () => nestedTotalsCsv(whole, resultBreakdowns) }
     }
     if (drawnCase === 'trends' && trendSeries.length > 0 && drawing.tableData.length > 0) {
-      const write = () => trendsCsv(drawing.tableData, drawing.names, resultGranularity, reportingTimeZone)
+      // With the zeros of an event that hasn't come in: the chart says so, which a file can't.
+      const write = () => {
+        const { tableData, names } = drawRows(draw)
+        return trendsCsv(tableData, names, resultGranularity, reportingTimeZone)
+      }
       return { name: isSessions ? 'pug-insights-sessions.csv' : 'pug-insights-trends.csv', write }
     }
     if (drawnCase === 'retention' && retentionSeriesList.some(({ cohorts }) => cohorts.length > 0)) {
