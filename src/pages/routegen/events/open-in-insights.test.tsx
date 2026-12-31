@@ -72,7 +72,10 @@ beforeEach(() => {
   getEventExplorer.mockReset().mockResolvedValue(listing('page_view'))
   getFilterSchema.mockReset().mockResolvedValue(schema)
   trackFeature.mockReset()
-  getDefaultStore().set(includeBotsAtom, false)
+  const store = getDefaultStore()
+  store.set(includeBotsAtom, false)
+  store.set(filterSchemaAtom, null)
+  store.set(filterSchemaProjectIdAtom, null)
 })
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
@@ -212,6 +215,16 @@ it("keeps its room until the project's events are known", async () => {
   await act(async () => answer(schema))
   expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
   expect(screen.getByText('Open in Insights').closest('.invisible')).toBeNull()
+})
+
+it('is there at once where they are known from an earlier page, while they are read again', async () => {
+  const store = getDefaultStore()
+  store.set(filterSchemaAtom, schema)
+  store.set(filterSchemaProjectIdAtom, 'p1')
+  getFilterSchema.mockReturnValue(new Promise(() => {}))
+  await open()
+  expect(getFilterSchema).toHaveBeenCalledOnce()
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
 })
 
 it("isn't pushed onto a line of its own by the number of events, which has its room from the start", async () => {
