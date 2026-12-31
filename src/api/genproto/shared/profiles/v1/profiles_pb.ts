@@ -15,13 +15,15 @@ import type { TimeRange } from "../../../common/v1/time_pb";
 import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { InsightQuerySpec } from "../../insights/v1/insights_pb";
+import { file_shared_insights_v1_insights } from "../../insights/v1/insights_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file shared/profiles/v1/profiles.proto.
  */
 export const file_shared_profiles_v1_profiles: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIlCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQFYAiI5ChhEZWxldGVEYXRhU3ViamVjdFJlcXVlc3QSGwoLZXh0ZXJuYWxfaWQYASABKAlCBrpIA8gBAVgCImMKDkRlbGV0ZVJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSOwoGc3RhdHVzGAIgASgOMisuc2hhcmVkLnByb2ZpbGVzLnYxLkNvbXBsaWFuY2VSZXF1ZXN0U3RhdHVzWAIibgoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1c1gCIjkKGUdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QSGgoKcmVxdWVzdF9pZBgBIAEoCUIGukgDyAEBWAIipgIKGkdldERlbGV0aW9uUmVxdWVzdFJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSEwoLZXh0ZXJuYWxfaWQYAiABKAkSEgoKcHJvZmlsZV9pZBgDIAEoCRI7CgZzdGF0dXMYBCABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSGQoRZXZlbnRzX2lkZW50aWZpZWQYBSABKAMSMAoMcmVxdWVzdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb21wbGV0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJWAIiTQoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCFgCIkkKF0dldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZVgCIjgKCkdldFJlcXVlc3QSEgoCaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAhYAiI9CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVYAiJ1CgtGaWx0ZXJHcm91cBI2CgdmaWx0ZXJzGAEgAygLMhkuY29tbW9uLnYxLlByb3BlcnR5RmlsdGVyQgq6SAeSAQQIARAyEiwKCG9wZXJhdG9yGAIgASgOMhouY29tbW9uLnYxLkxvZ2ljYWxPcGVyYXRvclgCIpwBChdQcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRJFCghwcm9wZXJ0eRgBIAEoCUIzukgwyAEBcisYgAgyJl5cJD9bYS16QS1aMC05Xy1dKyhcLlthLXpBLVowLTlfLV0rKSokEjgKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUINukgKyAEBggEEGAEYA1gCIqUBChdQcm9maWxlTGlzdEV2ZW50TWVhc3VyZRJTCgthZ2dyZWdhdGlvbhgBIAEoDjIvLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEV2ZW50QWdncmVnYXRpb25CDbpICsgBAYIBBBABIAASMwoIcHJvcGVydHkYAiABKAlCIbpIHsgBAXIZGIAIMhReXCQ/W2EtekEtWjAtOV8uLV0rJFgCIrwBChlQcm9maWxlTGlzdEV2ZW50Q29uZGl0aW9uEi0KBWV2ZW50GAEgASgLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQga6SAPIAQESMAoKdGltZV9yYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2VCBrpIA8gBARI8CgdtZWFzdXJlGAMgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0RXZlbnRNZWFzdXJlWAIijgcKC0xpc3RSZXF1ZXN0EhIKCnBhZ2VfdG9rZW4YASABKAkSQAoNZmlsdGVyX2dyb3VwcxgCIAMoCzIfLnNoYXJlZC5wcm9maWxlcy52MS5GaWx0ZXJHcm91cEIIukgFkgECEDISOgoWZmlsdGVyX2dyb3Vwc19vcGVyYXRvchgDIAEoDjIaLmNvbW1vbi52MS5Mb2dpY2FsT3BlcmF0b3ISFAoMaW5jbHVkZV9ib3RzGAQgASgIEjsKBHNvcnQYBSABKA4yIy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0Qgi6SAWCAQIQARJOCg5zb3J0X2RpcmVjdGlvbhgGIAEoDjIsLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnREaXJlY3Rpb25CCLpIBYIBAhABEkIKDXNvcnRfcHJvcGVydHkYByABKAsyKy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0UHJvcGVydHkSHQoJcGFnZV9zaXplGAggASgFQgq6SAcaBRjoBygAEkYKD2V2ZW50X2NvbmRpdGlvbhgJIAEoCzItLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEV2ZW50Q29uZGl0aW9uOpwDukiYAxrZAQoabGlzdF9yZXF1ZXN0LnNvcnRfcHJvcGVydHkSUnNvcnRfcHJvcGVydHkgaXMgcmVxdWlyZWQgd2l0aCBQUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSBhbmQgYWxsb3dlZCBvbmx5IHdpdGggaXQaZ2hhcyh0aGlzLnNvcnRfcHJvcGVydHkpID09ICh0aGlzLnNvcnQgPT0gc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydC5QUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSkauQEKF2xpc3RfcmVxdWVzdC5ldmVudF9zb3J0EjhldmVudF9jb25kaXRpb24gaXMgcmVxdWlyZWQgd2l0aCBQUk9GSUxFX0xJU1RfU09SVF9FVkVOVBpkdGhpcy5zb3J0ICE9IHNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnQuUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQgfHwgaGFzKHRoaXMuZXZlbnRfY29uZGl0aW9uKVgCIlgKDExpc3RSZXNwb25zZRItCghwcm9maWxlcxgBIAMoCzIbLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCVgCIsoCChZQcm9maWxlQWN0aXZpdHlTdW1tYXJ5Ei4KCmZpcnN0X3NlZW4YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMdG90YWxfZXZlbnRzGAMgASgDEhEKCXBhZ2V2aWV3cxgEIAEoAxIQCghzZXNzaW9ucxgFIAEoAxIPCgdicm93c2VyGAYgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgHIAEoCRIKCgJvcxgIIAEoCRISCgpvc192ZXJzaW9uGAkgASgJEg4KBmRldmljZRgKIAEoCRIPCgdjb3VudHJ5GAsgASgJEg4KBnJlZ2lvbhgMIAEoCRIMCgRjaXR5GA0gASgJEgsKA2JvdBgOIAEoCFgCIjUKE1Byb2ZpbGVFdmVudFN1bW1hcnkSDQoFY291bnQYASABKAMSDQoFdmFsdWUYAiABKAFYAiLNAgoHUHJvZmlsZRIvCgtjcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZXh0ZXJuYWxfaWQYAiABKAkSCgoCaWQYAyABKAkSKwoKcHJvcGVydGllcxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSEgoKcHJvamVjdF9pZBgFIAEoCRIvCgt1cGRhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoIYWN0aXZpdHkYByABKAsyKi5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUFjdGl2aXR5U3VtbWFyeRI+Cg1ldmVudF9zdW1tYXJ5GAggASgLMicuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVFdmVudFN1bW1hcnlYAirmAQoXQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSKQolQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEiUKIUNPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUEVORElORxABEigKJENPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUFJPQ0VTU0lORxACEicKI0NPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfQ09NUExFVEVEEAMSJAogQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19GQUlMRUQQBDACKr4CCg9Qcm9maWxlTGlzdFNvcnQSIQodUFJPRklMRV9MSVNUX1NPUlRfVU5TUEVDSUZJRUQQABIhCh1QUk9GSUxFX0xJU1RfU09SVF9DUkVBVEVfVElNRRABEiAKHFBST0ZJTEVfTElTVF9TT1JUX0ZJUlNUX1NFRU4QAhIfChtQUk9GSUxFX0xJU1RfU09SVF9MQVNUX1NFRU4QAxIfChtQUk9GSUxFX0xJU1RfU09SVF9QQUdFVklFV1MQBBIiCh5QUk9GSUxFX0xJU1RfU09SVF9UT1RBTF9FVkVOVFMQBRIeChpQUk9GSUxFX0xJU1RfU09SVF9TRVNTSU9OUxAGEh4KGlBST0ZJTEVfTElTVF9TT1JUX1BST1BFUlRZEAcSGwoXUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQQCDACKqABChhQcm9maWxlTGlzdFNvcnREaXJlY3Rpb24SKwonUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASKgomUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX0RFU0NFTkRJTkcQARIpCiVQUk9GSUxFX0xJU1RfU09SVF9ESVJFQ1RJT05fQVNDRU5ESU5HEAIwAirvAQobUHJvZmlsZUxpc3RFdmVudEFnZ3JlZ2F0aW9uEi4KKlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9VTlNQRUNJRklFRBAAEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9TVU0QARImCiJQUk9GSUxFX0xJU1RfRVZFTlRfQUdHUkVHQVRJT05fQVZHEAISJgoiUFJPRklMRV9MSVNUX0VWRU5UX0FHR1JFR0FUSU9OX01JThADEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9NQVgQBDACMtYECg9Qcm9maWxlc1NlcnZpY2USSAoDR2V0Eh4uc2hhcmVkLnByb2ZpbGVzLnYxLkdldFJlcXVlc3QaHy5zaGFyZWQucHJvZmlsZXMudjEuR2V0UmVzcG9uc2UiABJsCg9HZXRCeUV4dGVybmFsSWQSKi5zaGFyZWQucHJvZmlsZXMudjEuR2V0QnlFeHRlcm5hbElkUmVxdWVzdBorLnNoYXJlZC5wcm9maWxlcy52MS5HZXRCeUV4dGVybmFsSWRSZXNwb25zZSIAEk0KBExpc3QSHy5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlcXVlc3QaIC5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlc3BvbnNlIgAwARJRCgZEZWxldGUSIS5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlUmVxdWVzdBoiLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVSZXNwb25zZSIAEnIKEURlbGV0ZURhdGFTdWJqZWN0Eiwuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZURhdGFTdWJqZWN0UmVxdWVzdBotLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVEYXRhU3ViamVjdFJlc3BvbnNlIgASdQoSR2V0RGVsZXRpb25SZXF1ZXN0Ei0uc2hhcmVkLnByb2ZpbGVzLnYxLkdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QaLi5zaGFyZWQucHJvZmlsZXMudjEuR2V0RGVsZXRpb25SZXF1ZXN0UmVzcG9uc2UiAEJWWkZnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC9wcm9maWxlcy92MTtwcm9maWxlc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_common_v1_time, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIlCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQFYAiI5ChhEZWxldGVEYXRhU3ViamVjdFJlcXVlc3QSGwoLZXh0ZXJuYWxfaWQYASABKAlCBrpIA8gBAVgCImMKDkRlbGV0ZVJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSOwoGc3RhdHVzGAIgASgOMisuc2hhcmVkLnByb2ZpbGVzLnYxLkNvbXBsaWFuY2VSZXF1ZXN0U3RhdHVzWAIibgoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1c1gCIjkKGUdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QSGgoKcmVxdWVzdF9pZBgBIAEoCUIGukgDyAEBWAIipgIKGkdldERlbGV0aW9uUmVxdWVzdFJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSEwoLZXh0ZXJuYWxfaWQYAiABKAkSEgoKcHJvZmlsZV9pZBgDIAEoCRI7CgZzdGF0dXMYBCABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSGQoRZXZlbnRzX2lkZW50aWZpZWQYBSABKAMSMAoMcmVxdWVzdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb21wbGV0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJWAIiTQoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCFgCIkkKF0dldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZVgCIjgKCkdldFJlcXVlc3QSEgoCaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAhYAiI9CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVYAiJ1CgtGaWx0ZXJHcm91cBI2CgdmaWx0ZXJzGAEgAygLMhkuY29tbW9uLnYxLlByb3BlcnR5RmlsdGVyQgq6SAeSAQQIARAyEiwKCG9wZXJhdG9yGAIgASgOMhouY29tbW9uLnYxLkxvZ2ljYWxPcGVyYXRvclgCIpwBChdQcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRJFCghwcm9wZXJ0eRgBIAEoCUIzukgwyAEBcisYgAgyJl5cJD9bYS16QS1aMC05Xy1dKyhcLlthLXpBLVowLTlfLV0rKSokEjgKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUINukgKyAEBggEEGAEYA1gCIqUBChdQcm9maWxlTGlzdEV2ZW50TWVhc3VyZRJTCgthZ2dyZWdhdGlvbhgBIAEoDjIvLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEV2ZW50QWdncmVnYXRpb25CDbpICsgBAYIBBBABIAASMwoIcHJvcGVydHkYAiABKAlCIbpIHsgBAXIZGIAIMhReXCQ/W2EtekEtWjAtOV8uLV0rJFgCIrwBChlQcm9maWxlTGlzdEV2ZW50Q29uZGl0aW9uEi0KBWV2ZW50GAEgASgLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQga6SAPIAQESMAoKdGltZV9yYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2VCBrpIA8gBARI8CgdtZWFzdXJlGAMgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0RXZlbnRNZWFzdXJlWAIi6AkKGlByb2ZpbGVMaXN0RnVubmVsQ29uZGl0aW9uEjoKBHNwZWMYASABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlY0IGukgDyAEBEjAKCnRpbWVfcmFuZ2UYAiABKAsyFC5jb21tb24udjEuVGltZVJhbmdlQga6SAPIAQESGwoIbWluX3N0ZXAYAyABKAVCCbpIBhoEGBQoARIbCghtYXhfc3RlcBgEIAEoBUIJukgGGgQYFCgBEmcKCWJyZWFrZG93bhgFIAMoCzI9LnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEZ1bm5lbENvbmRpdGlvbi5CcmVha2Rvd25FbnRyeUIVukgSmgEPEAUqC3IJWgckb3RoZXJzGjAKDkJyZWFrZG93bkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAE6hAe6SIAHGqwBChxmdW5uZWxfY29uZGl0aW9uLmZ1bm5lbF9vbmx5EitmdW5uZWxfY29uZGl0aW9uIG5lZWRzIHRoZSBzcGVjIG9mIGEgZnVubmVsGl8haGFzKHRoaXMuc3BlYykgfHwgdGhpcy5zcGVjLmluc2lnaHRfdHlwZSA9PSBzaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFR5cGUuSU5TSUdIVF9UWVBFX0ZVTk5FTBqjAQoaZnVubmVsX2NvbmRpdGlvbi5tYXhfcmFuZ2USRGZ1bm5lbF9jb25kaXRpb24gdGFrZXMgYSB0aW1lIHJhbmdlIG9mIGF0IG1vc3QgMzY1MiBkYXlzICh+MTAgeWVhcnMpGj90aGlzLnRpbWVfcmFuZ2UudG8gLSB0aGlzLnRpbWVfcmFuZ2UuZnJvbSA8PSBkdXJhdGlvbignODc2NjBoJykaiQIKFmZ1bm5lbF9jb25kaXRpb24uc3RlcHMSQ21pbl9zdGVwIGFuZCBtYXhfc3RlcCBoYXZlIHRvIGJlIHN0ZXBzIG9mIHRoZSBmdW5uZWwsIGluIHRoaXMgb3JkZXIaqQEoIWhhcyh0aGlzLm1pbl9zdGVwKSB8fCB0aGlzLm1pbl9zdGVwIDw9IHRoaXMuc3BlYy5ldmVudHMuc2l6ZSgpKSYmICghaGFzKHRoaXMubWF4X3N0ZXApIHx8ICh0aGlzLm1heF9zdGVwIDw9IHRoaXMuc3BlYy5ldmVudHMuc2l6ZSgpICYmIHRoaXMubWluX3N0ZXAgPD0gdGhpcy5tYXhfc3RlcCkpGpwCChpmdW5uZWxfY29uZGl0aW9uLmJyZWFrZG93bhJJYnJlYWtkb3duIG5lZWRzIGEgdmFsdWUgZm9yIGVhY2ggb2YgdGhlIHNwZWMncyBicmVha2Rvd25zLCBvciBub25lIGF0IGFsbBqyAXRoaXMuc3BlYy5icmVha2Rvd25zLnNpemUoKSA+IDUgfHwgdGhpcy5icmVha2Rvd24uc2l6ZSgpID09IDB8fCAodGhpcy5icmVha2Rvd24uc2l6ZSgpID09IHRoaXMuc3BlYy5icmVha2Rvd25zLnNpemUoKSYmIHRoaXMuc3BlYy5icmVha2Rvd25zLmFsbChiLCBiLnByb3BlcnR5IGluIHRoaXMuYnJlYWtkb3duKSlYAiLmCAoLTGlzdFJlcXVlc3QSEgoKcGFnZV90b2tlbhgBIAEoCRJACg1maWx0ZXJfZ3JvdXBzGAIgAygLMh8uc2hhcmVkLnByb2ZpbGVzLnYxLkZpbHRlckdyb3VwQgi6SAWSAQIQMhI6ChZmaWx0ZXJfZ3JvdXBzX29wZXJhdG9yGAMgASgOMhouY29tbW9uLnYxLkxvZ2ljYWxPcGVyYXRvchIUCgxpbmNsdWRlX2JvdHMYBCABKAgSOwoEc29ydBgFIAEoDjIjLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnRCCLpIBYIBAhABEk4KDnNvcnRfZGlyZWN0aW9uGAYgASgOMiwuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydERpcmVjdGlvbkIIukgFggECEAESQgoNc29ydF9wcm9wZXJ0eRgHIAEoCzIrLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRIdCglwYWdlX3NpemUYCCABKAVCCrpIBxoFGOgHKAASRgoPZXZlbnRfY29uZGl0aW9uGAkgASgLMi0uc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0RXZlbnRDb25kaXRpb24SSAoQZnVubmVsX2NvbmRpdGlvbhgKIAEoCzIuLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEZ1bm5lbENvbmRpdGlvbjqqBLpIpgQa2QEKGmxpc3RfcmVxdWVzdC5zb3J0X3Byb3BlcnR5ElJzb3J0X3Byb3BlcnR5IGlzIHJlcXVpcmVkIHdpdGggUFJPRklMRV9MSVNUX1NPUlRfUFJPUEVSVFkgYW5kIGFsbG93ZWQgb25seSB3aXRoIGl0GmdoYXModGhpcy5zb3J0X3Byb3BlcnR5KSA9PSAodGhpcy5zb3J0ID09IHNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnQuUFJPRklMRV9MSVNUX1NPUlRfUFJPUEVSVFkpGrkBChdsaXN0X3JlcXVlc3QuZXZlbnRfc29ydBI4ZXZlbnRfY29uZGl0aW9uIGlzIHJlcXVpcmVkIHdpdGggUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQaZHRoaXMuc29ydCAhPSBzaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0LlBST0ZJTEVfTElTVF9TT1JUX0VWRU5UIHx8IGhhcyh0aGlzLmV2ZW50X2NvbmRpdGlvbikaiwEKGmxpc3RfcmVxdWVzdC5vbmVfY29uZGl0aW9uEjJzZW5kIGV2ZW50X2NvbmRpdGlvbiBvciBmdW5uZWxfY29uZGl0aW9uLCBub3QgYm90aBo5IWhhcyh0aGlzLmV2ZW50X2NvbmRpdGlvbikgfHwgIWhhcyh0aGlzLmZ1bm5lbF9jb25kaXRpb24pWAIinAEKDExpc3RSZXNwb25zZRItCghwcm9maWxlcxgBIAMoCzIbLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRJCCg1mdW5uZWxfY291bnRzGAMgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0RnVubmVsQ291bnRzWAIinQEKF1Byb2ZpbGVMaXN0RnVubmVsQ291bnRzEg0KBWNvdW50GAEgASgDEhQKDHBlcnNvbl9jb3VudBgCIAEoAxIfChdjb29raWVsZXNzX3BlcnNvbl9jb3VudBgDIAEoAxIcChRjcmF3bGVyX3BlcnNvbl9jb3VudBgEIAEoAxIcChRkZWxldGVkX3BlcnNvbl9jb3VudBgFIAEoA1gCIsoCChZQcm9maWxlQWN0aXZpdHlTdW1tYXJ5Ei4KCmZpcnN0X3NlZW4YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMdG90YWxfZXZlbnRzGAMgASgDEhEKCXBhZ2V2aWV3cxgEIAEoAxIQCghzZXNzaW9ucxgFIAEoAxIPCgdicm93c2VyGAYgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgHIAEoCRIKCgJvcxgIIAEoCRISCgpvc192ZXJzaW9uGAkgASgJEg4KBmRldmljZRgKIAEoCRIPCgdjb3VudHJ5GAsgASgJEg4KBnJlZ2lvbhgMIAEoCRIMCgRjaXR5GA0gASgJEgsKA2JvdBgOIAEoCFgCIjUKE1Byb2ZpbGVFdmVudFN1bW1hcnkSDQoFY291bnQYASABKAMSDQoFdmFsdWUYAiABKAFYAiI3ChRQcm9maWxlRnVubmVsU3VtbWFyeRINCgVjb3VudBgBIAEoAxIOCgZ2YWx1ZXMYAiADKAlYAiKPAwoHUHJvZmlsZRIvCgtjcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZXh0ZXJuYWxfaWQYAiABKAkSCgoCaWQYAyABKAkSKwoKcHJvcGVydGllcxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSEgoKcHJvamVjdF9pZBgFIAEoCRIvCgt1cGRhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoIYWN0aXZpdHkYByABKAsyKi5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUFjdGl2aXR5U3VtbWFyeRI+Cg1ldmVudF9zdW1tYXJ5GAggASgLMicuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVFdmVudFN1bW1hcnkSQAoOZnVubmVsX3N1bW1hcnkYCSABKAsyKC5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUZ1bm5lbFN1bW1hcnlYAirmAQoXQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSKQolQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEiUKIUNPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUEVORElORxABEigKJENPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUFJPQ0VTU0lORxACEicKI0NPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfQ09NUExFVEVEEAMSJAogQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19GQUlMRUQQBDACKr4CCg9Qcm9maWxlTGlzdFNvcnQSIQodUFJPRklMRV9MSVNUX1NPUlRfVU5TUEVDSUZJRUQQABIhCh1QUk9GSUxFX0xJU1RfU09SVF9DUkVBVEVfVElNRRABEiAKHFBST0ZJTEVfTElTVF9TT1JUX0ZJUlNUX1NFRU4QAhIfChtQUk9GSUxFX0xJU1RfU09SVF9MQVNUX1NFRU4QAxIfChtQUk9GSUxFX0xJU1RfU09SVF9QQUdFVklFV1MQBBIiCh5QUk9GSUxFX0xJU1RfU09SVF9UT1RBTF9FVkVOVFMQBRIeChpQUk9GSUxFX0xJU1RfU09SVF9TRVNTSU9OUxAGEh4KGlBST0ZJTEVfTElTVF9TT1JUX1BST1BFUlRZEAcSGwoXUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQQCDACKqABChhQcm9maWxlTGlzdFNvcnREaXJlY3Rpb24SKwonUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASKgomUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX0RFU0NFTkRJTkcQARIpCiVQUk9GSUxFX0xJU1RfU09SVF9ESVJFQ1RJT05fQVNDRU5ESU5HEAIwAirvAQobUHJvZmlsZUxpc3RFdmVudEFnZ3JlZ2F0aW9uEi4KKlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9VTlNQRUNJRklFRBAAEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9TVU0QARImCiJQUk9GSUxFX0xJU1RfRVZFTlRfQUdHUkVHQVRJT05fQVZHEAISJgoiUFJPRklMRV9MSVNUX0VWRU5UX0FHR1JFR0FUSU9OX01JThADEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9NQVgQBDACMtYECg9Qcm9maWxlc1NlcnZpY2USSAoDR2V0Eh4uc2hhcmVkLnByb2ZpbGVzLnYxLkdldFJlcXVlc3QaHy5zaGFyZWQucHJvZmlsZXMudjEuR2V0UmVzcG9uc2UiABJsCg9HZXRCeUV4dGVybmFsSWQSKi5zaGFyZWQucHJvZmlsZXMudjEuR2V0QnlFeHRlcm5hbElkUmVxdWVzdBorLnNoYXJlZC5wcm9maWxlcy52MS5HZXRCeUV4dGVybmFsSWRSZXNwb25zZSIAEk0KBExpc3QSHy5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlcXVlc3QaIC5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlc3BvbnNlIgAwARJRCgZEZWxldGUSIS5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlUmVxdWVzdBoiLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVSZXNwb25zZSIAEnIKEURlbGV0ZURhdGFTdWJqZWN0Eiwuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZURhdGFTdWJqZWN0UmVxdWVzdBotLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVEYXRhU3ViamVjdFJlc3BvbnNlIgASdQoSR2V0RGVsZXRpb25SZXF1ZXN0Ei0uc2hhcmVkLnByb2ZpbGVzLnYxLkdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QaLi5zaGFyZWQucHJvZmlsZXMudjEuR2V0RGVsZXRpb25SZXF1ZXN0UmVzcG9uc2UiAEJWWkZnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC9wcm9maWxlcy92MTtwcm9maWxlc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_common_v1_time, file_google_protobuf_struct, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
 
 /**
  * @generated from message shared.profiles.v1.DeleteRequest
@@ -394,6 +396,64 @@ export const ProfileListEventConditionSchema: GenMessage<ProfileListEventConditi
   messageDesc(file_shared_profiles_v1_profiles, 13);
 
 /**
+ * ProfileListFunnelCondition keeps the people that a funnel in insights counts at some of its
+ * steps: exactly those, by its order of steps, filters, conversion window, bots and cookieless
+ * visitors. Steps count from 1, and somebody is in it if the furthest one they got to is from
+ * min_step to max_step. So min_step 3 keeps who completed step 3, 2 to 2 keeps who dropped off
+ * before it, and max_step 2 keeps whoever began and never got to it.
+ *
+ * With same_properties, a funnel counts tries instead of people, such as orders. The condition then
+ * keeps whoever has a try whose furthest step is one of these, so somebody who paid for an order and
+ * left another is among those who completed the step and among those who dropped off before it.
+ *
+ * @generated from message shared.profiles.v1.ProfileListFunnelCondition
+ */
+export type ProfileListFunnelCondition = Message<"shared.profiles.v1.ProfileListFunnelCondition"> & {
+  /**
+   * The chart's query as it was asked.
+   *
+   * @generated from field: shared.insights.v1.InsightQuerySpec spec = 1;
+   */
+  spec?: InsightQuerySpec | undefined;
+
+  /**
+   * The chart's dates.
+   *
+   * @generated from field: common.v1.TimeRange time_range = 2;
+   */
+  timeRange?: TimeRange | undefined;
+
+  /**
+   * Optional. 1 unless set.
+   *
+   * @generated from field: int32 min_step = 3;
+   */
+  minStep: number;
+
+  /**
+   * Optional. The last step unless set.
+   *
+   * @generated from field: int32 max_step = 4;
+   */
+  maxStep: number;
+
+  /**
+   * Optional. One of the chart's FunnelSeries.breakdown, sent back, to keep only the people in that
+   * series. Nobody can be listed by "$others", the values beyond breakdown_limit together.
+   *
+   * @generated from field: map<string, string> breakdown = 5;
+   */
+  breakdown: { [key: string]: string };
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileListFunnelCondition.
+ * Use `create(ProfileListFunnelConditionSchema)` to create a new message.
+ */
+export const ProfileListFunnelConditionSchema: GenMessage<ProfileListFunnelCondition> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 14);
+
+/**
  * @generated from message shared.profiles.v1.ListRequest
  */
 export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
@@ -401,8 +461,8 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
    * Opaque cursor from a previous response's next_page_token. Empty for the first page.
    * A token is bound to the order it was issued under (sort, sort_direction and
    * sort_property), since the seek predicate is built from it, and to the
-   * event_condition, dates included; send the same ones back, or restart from
-   * an empty token to change them.
+   * event_condition or funnel_condition, dates included; send the same ones
+   * back, or restart from an empty token to change them.
    * A person whose sort key changes mid-pagination can cross the cursor: into
    * the part of the order not yet returned, which lists them twice, or into the
    * part already returned, which misses them on that pass.
@@ -478,6 +538,19 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
    * @generated from field: shared.profiles.v1.ProfileListEventCondition event_condition = 9;
    */
   eventCondition?: ProfileListEventCondition | undefined;
+
+  /**
+   * Optional. Lists only the people a funnel counts at some of its steps. Not
+   * with event_condition, whose limits hold here too. The list includes bots if
+   * the funnel's spec does, whatever include_bots says. Cookieless visitors, AI
+   * crawlers and deleted people are never listed, and ListResponse.funnel_counts
+   * says how many of them the funnel counts.
+   * A server from before this field ignores it and lists everybody, so check
+   * that the first message has funnel_counts.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListFunnelCondition funnel_condition = 10;
+   */
+  funnelCondition?: ProfileListFunnelCondition | undefined;
 };
 
 /**
@@ -485,7 +558,7 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 14);
+  messageDesc(file_shared_profiles_v1_profiles, 15);
 
 /**
  * @generated from message shared.profiles.v1.ListResponse
@@ -502,6 +575,14 @@ export type ListResponse = Message<"shared.profiles.v1.ListResponse"> & {
    * @generated from field: string next_page_token = 2;
    */
   nextPageToken: string;
+
+  /**
+   * Set only in the first message for a request with a funnel_condition and no
+   * page_token. That message comes even when there is nobody to list.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListFunnelCounts funnel_counts = 3;
+   */
+  funnelCounts?: ProfileListFunnelCounts | undefined;
 };
 
 /**
@@ -509,7 +590,58 @@ export type ListResponse = Message<"shared.profiles.v1.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 15);
+  messageDesc(file_shared_profiles_v1_profiles, 16);
+
+/**
+ * ProfileListFunnelCounts is what a funnel counts at the steps of ListRequest.funnel_condition, and
+ * why there are fewer people on the list. It leaves filter_groups out of account.
+ *
+ * @generated from message shared.profiles.v1.ProfileListFunnelCounts
+ */
+export type ProfileListFunnelCounts = Message<"shared.profiles.v1.ProfileListFunnelCounts"> & {
+  /**
+   * The funnel's own number: of people, or of tries with same_properties.
+   *
+   * @generated from field: int64 count = 1;
+   */
+  count: bigint;
+
+  /**
+   * How many people that is.
+   *
+   * @generated from field: int64 person_count = 2;
+   */
+  personCount: bigint;
+
+  /**
+   * Those of these people who are on no list, in three groups that don't overlap. First the
+   * visitors who haven't accepted tracking, whom a funnel counts only with include_cookieless.
+   *
+   * @generated from field: int64 cookieless_person_count = 3;
+   */
+  cookielessPersonCount: bigint;
+
+  /**
+   * The AI crawlers that a site reported, which a funnel counts only with include_bots.
+   *
+   * @generated from field: int64 crawler_person_count = 4;
+   */
+  crawlerPersonCount: bigint;
+
+  /**
+   * The people who were deleted. A funnel counts them until their events are erased.
+   *
+   * @generated from field: int64 deleted_person_count = 5;
+   */
+  deletedPersonCount: bigint;
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileListFunnelCounts.
+ * Use `create(ProfileListFunnelCountsSchema)` to create a new message.
+ */
+export const ProfileListFunnelCountsSchema: GenMessage<ProfileListFunnelCounts> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 17);
 
 /**
  * @generated from message shared.profiles.v1.ProfileActivitySummary
@@ -595,7 +727,7 @@ export type ProfileActivitySummary = Message<"shared.profiles.v1.ProfileActivity
  * Use `create(ProfileActivitySummarySchema)` to create a new message.
  */
 export const ProfileActivitySummarySchema: GenMessage<ProfileActivitySummary> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 16);
+  messageDesc(file_shared_profiles_v1_profiles, 18);
 
 /**
  * ProfileEventSummary is what a person did of ListRequest.event_condition.
@@ -624,7 +756,37 @@ export type ProfileEventSummary = Message<"shared.profiles.v1.ProfileEventSummar
  * Use `create(ProfileEventSummarySchema)` to create a new message.
  */
 export const ProfileEventSummarySchema: GenMessage<ProfileEventSummary> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 17);
+  messageDesc(file_shared_profiles_v1_profiles, 19);
+
+/**
+ * ProfileFunnelSummary says which of a person's tries ListRequest.funnel_condition is about, in a
+ * funnel with same_properties.
+ *
+ * @generated from message shared.profiles.v1.ProfileFunnelSummary
+ */
+export type ProfileFunnelSummary = Message<"shared.profiles.v1.ProfileFunnelSummary"> & {
+  /**
+   * How many, at least 1.
+   *
+   * @generated from field: int64 count = 1;
+   */
+  count: bigint;
+
+  /**
+   * What they go by, such as the IDs of the orders. The one begun first comes first, and there are
+   * at most 10.
+   *
+   * @generated from field: repeated string values = 2;
+   */
+  values: string[];
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileFunnelSummary.
+ * Use `create(ProfileFunnelSummarySchema)` to create a new message.
+ */
+export const ProfileFunnelSummarySchema: GenMessage<ProfileFunnelSummary> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 20);
 
 /**
  * @generated from message shared.profiles.v1.Profile
@@ -671,6 +833,14 @@ export type Profile = Message<"shared.profiles.v1.Profile"> & {
    * @generated from field: shared.profiles.v1.ProfileEventSummary event_summary = 8;
    */
   eventSummary?: ProfileEventSummary | undefined;
+
+  /**
+   * Set only by List, on every person, when the request has a funnel_condition
+   * whose spec has same_properties.
+   *
+   * @generated from field: shared.profiles.v1.ProfileFunnelSummary funnel_summary = 9;
+   */
+  funnelSummary?: ProfileFunnelSummary | undefined;
 };
 
 /**
@@ -678,7 +848,7 @@ export type Profile = Message<"shared.profiles.v1.Profile"> & {
  * Use `create(ProfileSchema)` to create a new message.
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 18);
+  messageDesc(file_shared_profiles_v1_profiles, 21);
 
 /**
  * ComplianceRequestStatus is the lifecycle of a compliance (DSAR) request. It
@@ -931,11 +1101,12 @@ export const ProfilesService: GenService<{
   /**
    * List streams the project's user profiles, one page per message: every page,
    * or a single page when page_size is set. It sends no message when no one
-   * matches. Server-streaming, so it is not exposed as an MCP tool. Derived
-   * anonymous persons whose traffic is all bot-tagged are omitted unless
-   * include_bots is true; an identified profile is always listed, with
-   * bot-tagged events left out of its activity summary. With event_condition
-   * it lists only the people who did an event in a time range.
+   * matches, except with funnel_condition. Server-streaming, so it is not
+   * exposed as an MCP tool. Derived anonymous persons whose traffic is all
+   * bot-tagged are omitted unless include_bots is true; an identified profile is
+   * always listed, with bot-tagged events left out of its activity summary. With
+   * event_condition it lists only the people who did an event in a time range,
+   * and with funnel_condition only those a funnel counts at some of its steps.
    *
    * @generated from rpc shared.profiles.v1.ProfilesService.List
    */
