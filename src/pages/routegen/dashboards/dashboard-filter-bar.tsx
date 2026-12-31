@@ -9,7 +9,7 @@ import { FilterBuilder } from '@/components/event-filters/filter-builder'
 import { FilterChip } from '@/components/event-filters/filter-chip'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
-import { fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { arrivalsAtom, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { commonDashboardSchema, dashboardEventKinds } from './dashboard-filters'
 
@@ -24,6 +24,7 @@ export const DashboardFilterBar = ({
 }) => {
   const rpc = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
+  const arrivals = useAtomValue(arrivalsAtom)
   const [attempt, setAttempt] = useState(0)
   // Schemas load when the picker first opens: one per event on the board, for a filter most views never add.
   const [wanted, setWanted] = useState(false)
@@ -52,7 +53,7 @@ export const DashboardFilterBar = ({
     return () => {
       cancelled = true
     }
-  }, [rpc, headers, kindsKey, key, attempt, wanted])
+  }, [rpc, headers, kindsKey, key, attempt, wanted, arrivals])
 
   const current = result?.key === key ? result : null
   let picker = (

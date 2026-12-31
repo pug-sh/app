@@ -3,7 +3,7 @@ import { atom } from 'jotai'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { arrivalsAtom, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { fetchSchemaForKind, noteNamesAtom } from '@/hooks/use-global-filter-schema'
 
 export const filterSchemaErrorAtom = atom<string | null>(null)
 export const filterSchemaProjectIdAtom = atom<string | null>(null)
@@ -21,7 +21,10 @@ export const filterSchemaAtom = atom(
     const missing = arrived.events.filter(({ name }) => !schema.events.some(event => event.name === name))
     return missing.length > 0 ? { ...schema, events: [...schema.events, ...missing] } : schema
   },
-  (_get, set, schema: GetFilterSchemaResponse | null) => set(listedAtom, schema),
+  (_get, set, schema: GetFilterSchemaResponse | null) => {
+    set(listedAtom, schema)
+    if (schema) set(noteNamesAtom, schema.events)
+  },
 )
 
 // The active project's events: none where they can't be read, and null until they're known. The first drawing after a
@@ -48,7 +51,7 @@ export const askForEventsAtom = atom(null, async (get, set, kinds: readonly stri
     const others = arrived?.projectId === projectId ? arrived.events : []
     if (others.some(({ name }) => name === kind)) return
     set(arrivedAtom, { projectId, events: [...others, event] })
-    set(arrivalsAtom, count => count + 1)
+    set(noteNamesAtom, [event])
   }
   // One that failed is asked for again a minute later.
   await Promise.allSettled(kinds.map(ask))

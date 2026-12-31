@@ -101,6 +101,16 @@ describe("an event's properties", () => {
     await ask('wishlist_added')
     expect(asked()).toHaveLength(3)
   })
+
+  // Whoever waits for the event asks this way, and learns from the names that it is in.
+  it('are asked for again after a minute where the server has some and the name is still missing', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    getFilterSchema.mockResolvedValue(answer('wishlist_added', { customPropertyKeys: [{ name: 'shelf', count: 1n }] }))
+    await ask('wishlist_added')
+    vi.setSystemTime(Date.now() + 60_000)
+    await ask('wishlist_added')
+    expect(getFilterSchema).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe("a whole chart's properties", () => {

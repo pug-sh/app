@@ -272,7 +272,17 @@ describe('an event that has come in', () => {
 })
 
 describe('the properties of an event that has come in', () => {
-  it('are read again', async () => {
+  it.each<[string, () => Promise<unknown>]>([
+    ['was asked for', () => wait(60)],
+    ['is in the list as that is read again', readList],
+    [
+      'is in the first list that is read',
+      () => {
+        act(() => store.set(filterSchemaAtom, null))
+        return readList()
+      },
+    ],
+  ])('are read again by everyone who shows them, once it %s', async (_, comesIn) => {
     const row = renderHook(() => useScopedSchema('wishlist_added'), { wrapper })
     const chart = renderHook(
       () => useGlobalFilterSchema({ baseSchema: null, baseSchemaError: null, selectedEventKinds: ['wishlist_added'] }),
@@ -286,9 +296,10 @@ describe('the properties of an event that has come in', () => {
     expect(asked()).toEqual(['wishlist_added'])
 
     comeIn.p1.wishlist_added = ['shelf']
-    await wait(60)
+    await comesIn()
+    await settle()
     expect(names(row.result.current.schema)).toEqual(['shelf'])
     expect(names(chart.result.current.schema)).toEqual(['shelf'])
-    expect(asked()).toHaveLength(2)
+    expect(asked().filter(kind => kind === 'wishlist_added')).toHaveLength(2)
   })
 })
