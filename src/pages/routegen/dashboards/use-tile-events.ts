@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { eventMeantBy } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
-import { drawnEvents } from '../insights/drawn-events'
+import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
 import { isMissed } from './missed-events'
 import { eventNames } from './names'
@@ -33,10 +33,13 @@ export const useTileEvents = ({
   onMissed: (() => void) | undefined
 }) => {
   const onBoard = !!onMissed
-  const before = useMemo(
-    () => (onBoard && compared ? drawnEvents(compared.spec, compared.result) : NONE),
-    [onBoard, compared],
-  )
+  // Those that were in before, by the period that the tile is compared with or by its usual range. Its own answer can
+  // still lack them, and then has to be made again once they come in again.
+  const before = useMemo(() => {
+    if (!onBoard) return NONE
+    const compares = compared ? drawnEvents(compared.spec, compared.result) : NONE
+    return answer ? [...compares, ...usualEvents(answer.spec, answer.result)] : compares
+  }, [onBoard, compared, answer])
   const lacking = useMemo(() => {
     if (!onBoard || !answer?.spec) return NONE
     const drawn = drawnEvents(answer.spec, answer.result)

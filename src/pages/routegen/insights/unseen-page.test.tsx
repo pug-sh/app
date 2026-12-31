@@ -20,7 +20,7 @@ import { insightsSearchFromSpec } from '@/lib/insights-link'
 import '@/lib/well-known-events'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
-import { trendSeries } from '@/test/trend-answers'
+import { trendSeries, usualOn } from '@/test/trend-answers'
 
 const { query, getFilterSchema, chart } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -66,8 +66,8 @@ const Insights = (await import('./index.page')).default
 const NOW = new Date('2026-12-31T12:00:00Z')
 const YESTERDAY = new Date('2026-12-30T00:00:00Z')
 
-// When each event first came in, those that only the period before has, and the names that the server lists where that is
-// an older copy.
+// When each event first came in, those that were only in before, and the names that the server lists where that is an
+// older copy.
 let cameIn: Record<string, Date>
 let earlier: string[]
 let olderList: string[] | undefined
@@ -77,8 +77,8 @@ const about = (kind: string, more = {}): Spec => ({
   insightType: InsightType.TRENDS,
   events: [{ event: { kind }, ...more }],
 })
-const search = (spec: Spec, to = NOW) =>
-  insightsSearchFromSpec(create(InsightQuerySpecSchema, spec), { from: YESTERDAY, to }, Granularity.DAY)
+const search = (spec: Spec, to = NOW, from = YESTERDAY) =>
+  insightsSearchFromSpec(create(InsightQuerySpecSchema, spec), { from, to }, Granularity.DAY)
 
 const pass = (seconds = 5) => runClock(seconds)
 const open = async (params: string) => {
@@ -120,7 +120,9 @@ beforeEach(() => {
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
     const has = (kind: string) => cameIn[kind] < end || (isBefore && earlier.includes(kind))
     const series = trendSeries(kinds, isBefore ? start : YESTERDAY, kind => (has(kind) ? 3 : undefined))
-    return answer({ case: 'trends', value: { series } })
+    const wasIn = kinds.some(kind => earlier.includes(kind))
+    const usualRange = spec?.includeUsualRange ? { points: wasIn ? usualOn(start, end) : [] } : undefined
+    return answer({ case: 'trends', value: { series, usualRange } })
   })
 })
 afterEach(() => {
@@ -243,6 +245,20 @@ describe('a chart of an event that has not come in', () => {
     expect(totals()).toEqual(['0'])
     expect(screen.queryByText('none yet')).toBeNull()
     expect(screen.queryByText(NONE_YET)).toBeNull()
+  })
+
+  // The server sends no line for a count of 0, and a usual range only to an event that was in before.
+  it.each([
+    ['is none where it has a usual range, and draws its line at 0', ['wishlist_added'], ['0'], 0],
+    ['has no line at 0 for want of a usual range', [], [], 1],
+  ])('%s', async (_, before, figures, said) => {
+    earlier = before
+    const spec = { ...about('wishlist_added'), includeUsualRange: true }
+    await open(search(spec, NOW, new Date('2026-12-26T00:00:00Z')))
+    expect(totals()).toEqual(figures)
+    expect(screen.queryAllByText('none yet')).toHaveLength(said)
+    expect(screen.queryAllByText(NONE_YET)).toHaveLength(said)
+    expect(screen.queryAllByText('Shaded band is the usual range')).toHaveLength(1 - said)
   })
 
   it('can add up a number that the event will have', async () => {

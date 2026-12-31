@@ -113,7 +113,7 @@ import {
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
-import { drawnEvents } from './drawn-events'
+import { drawnEvents, usualEvents } from './drawn-events'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import {
@@ -773,9 +773,9 @@ const Insights = () => {
   const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
 
   // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
-  // screen ended before the event did. One that only the period before has is in.
+  // screen ended before the event did. One that only the period before has is in, as is one with a usual range.
   const drawn = useMemo(
-    () => [...drawnEvents(resultSpec, result), ...(prior.drawn ?? [])],
+    () => [...drawnEvents(resultSpec, result), ...usualEvents(resultSpec, result), ...(prior.drawn ?? [])],
     [resultSpec, result, prior.drawn],
   )
   const askedKinds = ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds()

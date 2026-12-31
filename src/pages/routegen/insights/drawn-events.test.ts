@@ -8,7 +8,7 @@ import {
   RetentionMeasure,
   type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { drawnEvents } from './drawn-events'
+import { drawnEvents, usualEvents } from './drawn-events'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 type Result = MessageInitShape<typeof QueryResponseSchema>['result']
@@ -173,5 +173,32 @@ describe('the event that any other chart has something of', () => {
   it('is none without an answer, and all it is about in one of a kind that this app does not know', () => {
     expect(drawnEvents(undefined, { case: undefined })).toEqual([])
     expect(drawn({ insightType: InsightType.TRENDS, events: events(kind) }, undefined)).toEqual([kind])
+  })
+})
+
+// The server gives a range to a line, and only from its first number on.
+describe('the events that a usual range says were in before', () => {
+  const kind = 'wishlist_added'
+  const ranged: Result = { case: 'trends', value: { usualRange: { points: [{ low: 2, high: 4 }] } } }
+  const before = (spec: Spec, result: Result) =>
+    usualEvents(create(InsightQuerySpecSchema, spec), create(QueryResponseSchema, { result }).result)
+
+  it.each<[string, Spec, Result, string[]]>([
+    ['the one that a chart is about', { events: events(kind) }, ranged, [kind]],
+    ['the one that sessions are of', { session: { scope: { kind } } }, ranged, [kind]],
+    [
+      "none of a formula's, which don't say which it was",
+      { events: events('purchase', kind), formulas: [{ expression: 'A + B' }] },
+      ranged,
+      [],
+    ],
+    ['none without a range', { events: events(kind) }, { case: 'trends', value: { usualRange: {} } }, []],
+    ['none of an older server', { events: events(kind) }, { case: 'trends', value: {} }, []],
+  ])('are %s', (_, spec, result, names) => {
+    expect(before(spec, result)).toEqual(names)
+  })
+
+  it('are not in the answer for that', () => {
+    expect(drawn({ insightType: InsightType.TRENDS, events: events(kind) }, ranged)).toEqual([])
   })
 })

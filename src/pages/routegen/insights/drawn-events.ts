@@ -69,3 +69,12 @@ export const drawnEvents = (spec: InsightQuerySpec | undefined, result: QueryRes
   const drawn = new Set(inAnswer(spec, result))
   return eventNames(spec).filter(name => drawn.has(name))
 }
+
+/**
+ * The event of a query that has a usual range. That begins with the event's first number, so the event was in before,
+ * though the answer may have nothing of it. Which of a formula's events it was can't be told.
+ */
+export const usualEvents = (spec: InsightQuerySpec | undefined, result: QueryResponse['result']) => {
+  const hasRange = result.case === 'trends' && !!result.value.usualRange?.points.length
+  return spec && spec.events.length < 2 && hasRange ? eventNames(spec) : []
+}

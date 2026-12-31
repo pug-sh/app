@@ -28,7 +28,7 @@ import '@/lib/well-known-events'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
-import { trendSeries } from '@/test/trend-answers'
+import { trendSeries, usualOn } from '@/test/trend-answers'
 
 const { query, getFilterSchema, list, chart } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -79,7 +79,7 @@ const OPENED = at('12:00:30')
 // When each event first came in, and when it happened where that was earlier.
 let cameIn: Record<string, Date>
 let happened: Record<string, Date>
-// Those that the period before has.
+// Those that were in before the tile's period.
 let earlier: string[]
 // Those that a phone with a wrong clock dated years ahead.
 let datedAhead: string[]
@@ -94,6 +94,7 @@ const trend = (...kinds: string[]): Spec => ({
   insightType: InsightType.TRENDS,
   events: kinds.map(kind => ({ event: { kind } })),
 })
+const withUsualRange: Spec = { ...trend('wishlist_added'), includeUsualRange: true }
 const board = async ({
   spec = trend('wishlist_added'),
   viewMode = DashboardTileViewMode.LINE,
@@ -203,7 +204,9 @@ beforeEach(() => {
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
     const series = trendSeries(kinds, isBefore(request) ? start : at('00:00:00'), kind => (has(kind) ? 3 : undefined))
-    return answer({ case: 'trends', value: { series } })
+    const wasIn = kinds.some(kind => earlier.includes(kind))
+    const usualRange = spec?.includeUsualRange ? { points: wasIn ? usualOn(start, end) : [] } : undefined
+    return answer({ case: 'trends', value: { series, usualRange } })
   })
 })
 afterEach(() => {
@@ -275,6 +278,16 @@ describe("a board's tile", () => {
     expect(screen.getByText(/^vs prior/)).toBeTruthy()
   })
 
+  it.each([
+    ['draws the line at 0 of one that has a usual range', ['wishlist_added'], 0],
+    ['draws no line at 0 for want of a usual range', [], 1],
+  ])('%s', async (_, before, said) => {
+    earlier = before
+    await board({ spec: withUsualRange })
+    expect(screen.queryAllByText(NONE_YET)).toHaveLength(said)
+    expect(document.querySelectorAll('g.chart-band')).toHaveLength(1 - said)
+  })
+
   it('stops waiting for an event once the period before has it', async () => {
     earlier = ['wishlist_added']
     const answerNow = query.getMockImplementation()
@@ -335,6 +348,15 @@ describe('an event that comes in after the answer of a tile was made', () => {
     await board({ compare: ComparePeriod.PRIOR })
     expect(askedAges()).toEqual([24, 24, 0, 0])
     expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  // Its usual range says that it was in before, and nothing of the last hour.
+  it('runs it for one that had stopped', async () => {
+    earlier = ['wishlist_added']
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    await board({ spec: withUsualRange })
+    expect(askedAges()).toEqual([24, 0])
   })
 
   it('runs it for one that a phone sent late', async () => {
