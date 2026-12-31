@@ -1926,6 +1926,14 @@ msgstr "{words}"
 msgid "A calendar day"
 msgstr "Um dia do calendário"
 
+#: src/lib/standard-events.ts
+msgid "A call began in a conversation."
+msgstr "Uma chamada começou em uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "A card or another payment method was saved."
+msgstr "Foi salvo um cartão ou outra forma de pagamento."
+
 #: src/lib/query-limits.ts
 msgid "A chart can have at most {max} breakdowns"
 msgstr "Um gráfico pode ter no máximo {max} detalhamentos"
@@ -1946,6 +1954,34 @@ msgstr "Um gráfico pode ter no máximo {max} filtros"
 msgid "A chart you edited can't be shown right now. Your edits are kept."
 msgstr "Um gráfico que você editou não pode ser exibido agora. Suas alterações estão guardadas."
 
+#: src/lib/standard-events.ts
+msgid "A checkout step was finished, such as shipping or payment."
+msgstr "Uma etapa do checkout foi concluída, como a entrega ou o pagamento."
+
+#: src/lib/standard-events.ts
+msgid "A click after which nothing happened on the page."
+msgstr "Um clique depois do qual nada aconteceu na página."
+
+#: src/lib/standard-events.ts
+msgid "A conversation was archived."
+msgstr "Uma conversa foi arquivada."
+
+#: src/lib/standard-events.ts
+msgid "A conversation was created."
+msgstr "Uma conversa foi criada."
+
+#: src/lib/standard-events.ts
+msgid "A conversation was deleted."
+msgstr "Uma conversa foi excluída."
+
+#: src/lib/standard-events.ts
+msgid "A coupon came off a cart."
+msgstr "Um cupom foi removido de um carrinho."
+
+#: src/lib/standard-events.ts
+msgid "A coupon was accepted on a cart."
+msgstr "Um cupom foi aceito em um carrinho."
+
 #: src/theme/validate.ts
 msgid "A dark variant needs a dark background"
 msgstr "Uma versão escura precisa de um fundo escuro"
@@ -1957,6 +1993,14 @@ msgstr "Um painel ainda não pode mostrar esta exibição. Primeiro, volte para 
 #: src/lib/error-reasons.ts
 msgid "A dashboard holds at most 100 tiles."
 msgstr "Um painel comporta no máximo 100 blocos."
+
+#: src/lib/standard-events.ts
+msgid "A data export began."
+msgstr "Uma exportação de dados começou."
+
+#: src/lib/standard-events.ts
+msgid "A data export finished and is ready."
+msgstr "Uma exportação de dados terminou e está pronta."
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "A day is"
@@ -1970,6 +2014,10 @@ msgstr "Um dia são 24 horas a partir do momento em que cada pessoa começa, ent
 msgid "A day with no events is stored as no row at all."
 msgstr "Um dia sem eventos não gera nenhuma linha."
 
+#: src/lib/standard-events.ts
+msgid "A feature was used."
+msgstr "Um recurso foi usado."
+
 #: src/theme/format.ts
 msgid "A file marked high contrast can’t set \"{key}\", so it was ignored"
 msgstr "Um arquivo marcado como de alto contraste não pode definir \"{key}\", então isso foi ignorado"
@@ -1977,6 +2025,18 @@ msgstr "Um arquivo marcado como de alto contraste não pode definir \"{key}\", e
 #: src/theme/format.ts
 msgid "A file marked high contrast has no separate high-contrast version, so this was ignored"
 msgstr "Um arquivo marcado como de alto contraste não tem uma versão de alto contraste separada, então isto foi ignorado"
+
+#: src/lib/standard-events.ts
+msgid "A file was attached to a conversation."
+msgstr "Um arquivo foi anexado a uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "A file was downloaded."
+msgstr "Um arquivo foi baixado."
+
+#: src/lib/standard-events.ts
+msgid "A file was uploaded."
+msgstr "Foi feito o upload de um arquivo."
 
 #: src/lib/query-limits.ts
 msgid "A filter can have at most {max} values"
@@ -1986,6 +2046,14 @@ msgstr "Um filtro pode ter no máximo {max} valores"
 msgid "A filter group can have at most {max} filters"
 msgstr "Um grupo de filtros pode ter no máximo {max} filtros"
 
+#: src/lib/standard-events.ts
+msgid "A filter was applied to a list or to search results."
+msgstr "Um filtro foi aplicado a uma lista ou aos resultados de busca."
+
+#: src/lib/standard-events.ts
+msgid "A form was submitted."
+msgstr "Um formulário foi enviado."
+
 #: src/pages/routegen/insights/share-link.tsx
 msgid "A formula here uses hidden lines, and a link would send their numbers along. Show the lines first, or remove the formula."
 msgstr "Uma fórmula usa linhas ocultas, e o link enviaria também os números delas. Primeiro, mostre as linhas ou remova a fórmula."
@@ -1994,6 +2062,10 @@ msgstr "Uma fórmula usa linhas ocultas, e o link enviaria também os números d
 msgid "A formula here uses hidden lines. Their numbers are sent along, though the page doesn't show them."
 msgstr "Uma fórmula usa linhas ocultas. Os números delas também são enviados, embora a página não os mostre."
 
+#: src/lib/standard-events.ts
+msgid "A free trial began."
+msgstr "Um período de teste gratuito começou."
+
 #: src/lib/query-limits.ts
 msgid "A funnel can have at most {FUNNEL_MAX_STEPS} steps"
 msgstr "Um funil pode ter no máximo {FUNNEL_MAX_STEPS} etapas"
@@ -2001,6 +2073,10 @@ msgstr "Um funil pode ter no máximo {FUNNEL_MAX_STEPS} etapas"
 #: src/lib/error-reasons.ts
 msgid "A goal with this name already exists."
 msgstr "Já existe um objetivo com este nome."
+
+#: src/lib/standard-events.ts
+msgid "A help article was opened."
+msgstr "Um artigo de ajuda foi aberto."
 
 #: src/theme/validate.ts
 msgid "A light variant needs a light background"
@@ -2018,17 +2094,133 @@ msgstr "Um link ainda não pode mostrar esta exibição. Primeiro, volte para �
 msgid "A link to a theme file"
 msgstr "Um link para um arquivo de tema"
 
+#: src/lib/standard-events.ts
+msgid "A list of products was shown: a category, a collection or search results."
+msgstr "Uma lista de produtos foi exibida: uma categoria, uma coleção ou resultados de busca."
+
+#: src/lib/standard-events.ts
+msgid "A live chat with support began."
+msgstr "Um chat ao vivo com o suporte começou."
+
+#: src/lib/standard-events.ts
+msgid "A member of a conversation was muted."
+msgstr "Um membro de uma conversa foi silenciado."
+
+#: src/lib/standard-events.ts
+msgid "A member's role in a conversation changed."
+msgstr "A função de um membro em uma conversa mudou."
+
+#: src/lib/standard-events.ts
+msgid "A member's role in a workspace changed."
+msgstr "A função de um membro em um espaço de trabalho mudou."
+
+#: src/lib/standard-events.ts
+msgid "A message couldn't be sent."
+msgstr "Não foi possível enviar uma mensagem."
+
+#: src/lib/standard-events.ts
+msgid "A message reached the device of someone it was sent to."
+msgstr "Uma mensagem chegou ao dispositivo de um dos destinatários."
+
+#: src/lib/standard-events.ts
+msgid "A message was deleted."
+msgstr "Uma mensagem foi excluída."
+
+#: src/lib/standard-events.ts
+msgid "A message was edited."
+msgstr "Uma mensagem foi editada."
+
+#: src/lib/standard-events.ts
+msgid "A message was pinned."
+msgstr "Uma mensagem foi fixada."
+
+#: src/lib/standard-events.ts
+msgid "A message was read."
+msgstr "Uma mensagem foi lida."
+
+#: src/lib/standard-events.ts
+msgid "A message was sent."
+msgstr "Uma mensagem foi enviada."
+
+#: src/lib/standard-events.ts
+msgid "A message was unpinned."
+msgstr "Uma mensagem foi desafixada."
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "A new issuer unlinks the people who signed in through this connection. They link again by email at their next sign-in."
 msgstr "Um novo emissor desvincula as pessoas que entraram por esta conexão. Elas são vinculadas de novo pelo e-mail no próximo login."
+
+#: src/lib/standard-events.ts
+msgid "A new password was set through a reset."
+msgstr "Uma nova senha foi criada por meio de uma redefinição."
 
 #: src/components/last-release.tsx
 msgid "A new version of <0>{hostname}</0> went out on {day} around {clock}."
 msgstr "Uma nova versão de <0>{hostname}</0> saiu em {day}, por volta de {clock}."
 
+#: src/lib/standard-events.ts
+msgid "A notification reached the device or the inbox."
+msgstr "Uma notificação chegou ao dispositivo ou à caixa de entrada."
+
+#: src/lib/standard-events.ts
+msgid "A notification was dismissed without being opened."
+msgstr "Uma notificação foi dispensada sem ser aberta."
+
+#: src/lib/standard-events.ts
+msgid "A notification was opened."
+msgstr "Uma notificação foi aberta."
+
+#: src/lib/standard-events.ts
+msgid "A page or a screen was scrolled further than before."
+msgstr "A rolagem de uma página ou tela foi mais longe do que antes."
+
+#: src/lib/standard-events.ts
+msgid "A page was shown."
+msgstr "Uma página foi exibida."
+
+#: src/lib/standard-events.ts
+msgid "A password reset was asked for."
+msgstr "Uma redefinição de senha foi solicitada."
+
+#: src/lib/standard-events.ts
+msgid "A paused subscription was resumed."
+msgstr "Uma assinatura pausada foi retomada."
+
+#: src/lib/standard-events.ts
+msgid "A paused video went on."
+msgstr "Um vídeo pausado foi retomado."
+
+#: src/lib/standard-events.ts
+msgid "A payment was declined or failed."
+msgstr "Um pagamento foi recusado ou falhou."
+
+#: src/lib/standard-events.ts
+msgid "A payment went through."
+msgstr "Um pagamento foi aprovado."
+
 #: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "A person counts once, however often they try. To count each try, pick the ID that all of its steps share."
 msgstr "Uma pessoa conta uma vez, não importa quantas vezes tente. Para contar cada tentativa, escolha o ID que todas as etapas dela têm em comum."
+
+#: src/lib/standard-events.ts
+msgid "A product came out of the cart."
+msgstr "Um produto foi removido do carrinho."
+
+#: src/lib/standard-events.ts
+msgid "A product was saved to a wishlist."
+msgstr "Um produto foi salvo em uma lista de desejos."
+
+#: src/lib/standard-events.ts
+msgid "A product was taken off a wishlist."
+msgstr "Um produto foi removido de uma lista de desejos."
+
+#: src/lib/standard-events.ts
+msgid "A product went into the cart."
+msgstr "Um produto foi adicionado ao carrinho."
+
+#: src/lib/standard-events.ts
+msgid "A product's detail page or sheet was shown."
+msgstr "A página ou a ficha de um produto foi exibida."
 
 #: src/lib/error-reasons.ts
 msgid "A project can have at most 100 links to charts. Delete one to add another."
@@ -2058,13 +2250,81 @@ msgstr "Um período pode durar no máximo 400 dias."
 msgid "A range lasts at least a minute."
 msgstr "Um período dura pelo menos um minuto."
 
+#: src/lib/standard-events.ts
+msgid "A reaction was added to a message."
+msgstr "Uma reação foi adicionada a uma mensagem."
+
+#: src/lib/standard-events.ts
+msgid "A reaction was taken off a message."
+msgstr "Uma reação foi removida de uma mensagem."
+
+#: src/lib/standard-events.ts
+msgid "A recommendation was opened."
+msgstr "Uma recomendação foi aberta."
+
+#: src/lib/standard-events.ts
+msgid "A recommendation was shown."
+msgstr "Uma recomendação foi exibida."
+
+#: src/lib/standard-events.ts
+msgid "A refund couldn't be issued."
+msgstr "Não foi possível fazer um reembolso."
+
 #: src/pages/routegen/insights/trend.ts
 msgid "A running total always rises"
 msgstr "O total acumulado sempre sobe"
 
+#: src/lib/standard-events.ts
+msgid "A saved payment method was removed."
+msgstr "Uma forma de pagamento salva foi removida."
+
+#: src/lib/standard-events.ts
+msgid "A screen of the app was shown."
+msgstr "Uma tela do app foi exibida."
+
+#: src/lib/standard-events.ts
+msgid "A search result was opened."
+msgstr "Um resultado de busca foi aberto."
+
+#: src/lib/standard-events.ts
+msgid "A search was run."
+msgstr "Uma busca foi feita."
+
+#: src/lib/standard-events.ts
+msgid "A setting of a workspace was changed."
+msgstr "Uma configuração de um espaço de trabalho foi alterada."
+
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
 msgstr "Uma visão inicial montada automaticamente com os seus eventos"
+
+#: src/lib/standard-events.ts
+msgid "A subscription began, paid from the start or right after a trial."
+msgstr "Uma assinatura começou, paga desde o início ou logo depois de um período de teste."
+
+#: src/lib/standard-events.ts
+msgid "A subscription moved to another plan."
+msgstr "Uma assinatura mudou de plano."
+
+#: src/lib/standard-events.ts
+msgid "A subscription was canceled."
+msgstr "Uma assinatura foi cancelada."
+
+#: src/lib/standard-events.ts
+msgid "A subscription was paused."
+msgstr "Uma assinatura foi pausada."
+
+#: src/lib/standard-events.ts
+msgid "A subscription was renewed for another period."
+msgstr "Uma assinatura foi renovada por mais um período."
+
+#: src/lib/standard-events.ts
+msgid "A support ticket was opened."
+msgstr "Um chamado de suporte foi aberto."
+
+#: src/lib/standard-events.ts
+msgid "A support ticket was resolved."
+msgstr "Um chamado de suporte foi resolvido."
 
 #: src/theme/format.ts
 msgid "A theme must be a JSON object"
@@ -2086,9 +2346,41 @@ msgstr "De A a Z"
 msgid "A to Z, sort Z to A instead"
 msgstr "De A a Z, trocar para Z a A"
 
+#: src/lib/standard-events.ts
+msgid "A tool of your MCP server asked the person something before it went on."
+msgstr "Uma ferramenta do seu servidor MCP perguntou algo à pessoa antes de continuar."
+
+#: src/lib/standard-events.ts
+msgid "A trial ends soon."
+msgstr "Um período de teste termina em breve."
+
+#: src/lib/standard-events.ts
+msgid "A trial turned into a paid subscription."
+msgstr "Um período de teste se tornou uma assinatura paga."
+
 #: src/lib/query-limits.ts
 msgid "A value can be at most {max} characters"
 msgstr "Um valor pode ter no máximo {max} caracteres"
+
+#: src/lib/standard-events.ts
+msgid "A video played for the first time in a session."
+msgstr "Um vídeo foi reproduzido pela primeira vez em uma sessão."
+
+#: src/lib/standard-events.ts
+msgid "A video played to the end."
+msgstr "Um vídeo foi reproduzido até o fim."
+
+#: src/lib/standard-events.ts
+msgid "A video was paused."
+msgstr "Um vídeo foi pausado."
+
+#: src/lib/standard-events.ts
+msgid "A workspace was created."
+msgstr "Um espaço de trabalho foi criado."
+
+#: src/lib/standard-events.ts
+msgid "A workspace was deleted."
+msgstr "Um espaço de trabalho foi excluído."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "about {count} a day"
@@ -2551,6 +2843,14 @@ msgstr "Valores que não informam a moeda são divididos por valores em {others}
 msgid "an {words}"
 msgstr "{words}"
 
+#: src/lib/standard-events.ts
+msgid "An account was created."
+msgstr "Uma conta foi criada."
+
+#: src/lib/standard-events.ts
+msgid "An ad was shown to someone."
+msgstr "Um anúncio foi exibido para alguém."
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "An address on its own could be a person's or a contact link's, so Pug doesn't warn about it."
 msgstr "Um endereço sozinho pode ser de uma pessoa ou de um link de contato, então o Pug não avisa sobre ele."
@@ -2558,6 +2858,42 @@ msgstr "Um endereço sozinho pode ser de uma pessoa ou de um link de contato, en
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "An admin can change or cancel the plan in the billing portal."
 msgstr "Um administrador pode mudar ou cancelar o plano no portal de cobrança."
+
+#: src/lib/standard-events.ts
+msgid "An API key was created."
+msgstr "Uma chave de API foi criada."
+
+#: src/lib/standard-events.ts
+msgid "An API key was revoked."
+msgstr "Uma chave de API foi revogada."
+
+#: src/lib/standard-events.ts
+msgid "An archived conversation was restored."
+msgstr "Uma conversa arquivada foi restaurada."
+
+#: src/lib/standard-events.ts
+msgid "An assistant asked which tools your MCP server has."
+msgstr "Um assistente perguntou quais ferramentas seu servidor MCP tem."
+
+#: src/lib/standard-events.ts
+msgid "An assistant called a tool of your MCP server, whether it worked or not."
+msgstr "Um assistente chamou uma ferramenta do seu servidor MCP, com ou sem sucesso."
+
+#: src/lib/standard-events.ts
+msgid "An assistant read something from your MCP server, such as a file or a page."
+msgstr "Um assistente leu algo do seu servidor MCP, como um arquivo ou uma página."
+
+#: src/lib/standard-events.ts
+msgid "An attachment was downloaded or opened."
+msgstr "Um anexo foi baixado ou aberto."
+
+#: src/lib/standard-events.ts
+msgid "An email address was confirmed."
+msgstr "Um endereço de e-mail foi confirmado."
+
+#: src/lib/standard-events.ts
+msgid "An error happened in the code."
+msgstr "Ocorreu um erro no código."
 
 #: src/lib/query-limits.ts
 msgid "An event can have at most {max} filters"
@@ -2567,9 +2903,41 @@ msgstr "Um evento pode ter no máximo {max} filtros"
 msgid "An event name can be at most {max} characters"
 msgstr "O nome de um evento pode ter no máximo {max} caracteres"
 
+#: src/lib/event-names.ts
+msgid "An event's name can have the letters A to Z, digits, _ . and -"
+msgstr "O nome de um evento pode ter letras de A a Z, dígitos, _ . e -"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "An idea needs two different things."
 msgstr "Uma ideia precisa de duas ações diferentes."
+
+#: src/lib/standard-events.ts
+msgid "An integration with another service was connected."
+msgstr "Uma integração com outro serviço foi conectada."
+
+#: src/lib/standard-events.ts
+msgid "An integration with another service was disconnected."
+msgstr "Uma integração com outro serviço foi desconectada."
+
+#: src/lib/standard-events.ts
+msgid "An invitation was accepted."
+msgstr "Um convite foi aceito."
+
+#: src/lib/standard-events.ts
+msgid "An invitation was sent."
+msgstr "Um convite foi enviado."
+
+#: src/lib/standard-events.ts
+msgid "An invoice was paid."
+msgstr "Uma fatura foi paga."
+
+#: src/lib/standard-events.ts
+msgid "An order was completed."
+msgstr "Um pedido foi concluído."
+
+#: src/lib/standard-events.ts
+msgid "An order was refunded, in full or in part."
+msgstr "Um pedido foi reembolsado, total ou parcialmente."
 
 #: src/lib/error-reasons.ts
 msgid "An organization can add at most 10 domains."
@@ -2818,6 +3186,18 @@ msgstr "Áudio"
 #: src/components/event-cards/hero-views.tsx
 msgid "Audio call"
 msgstr "Chamada de áudio"
+
+#: src/lib/standard-events.ts
+msgid "Audio played for the first time in a session."
+msgstr "Um áudio foi reproduzido pela primeira vez em uma sessão."
+
+#: src/lib/standard-events.ts
+msgid "Audio played to the end."
+msgstr "Um áudio foi reproduzido até o fim."
+
+#: src/lib/standard-events.ts
+msgid "Audio was paused."
+msgstr "Um áudio foi pausado."
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Authentication docs"
@@ -3433,6 +3813,10 @@ msgstr "Verificando seus eventos…"
 #: src/auth/auth-wall.tsx
 msgid "Checkout"
 msgstr "Checkout"
+
+#: src/lib/standard-events.ts
+msgid "Checkout began."
+msgstr "O checkout começou."
 
 #: src/pages/routegen/settings/billing/checkout.ts
 msgid "Checkout could not be completed"
@@ -4652,6 +5036,14 @@ msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "Quem fez"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Did you mean"
+msgstr "Você quis dizer"
+
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "Did you mean <0>{name}</0>?"
+msgstr "Você quis dizer <0>{name}</0>?"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Different values"
 msgstr "Valores distintos"
@@ -5582,6 +5974,10 @@ msgstr "Não foi possível verificar o domínio"
 #: src/theme/validate.ts
 msgid "failure and success events are too close under a colour deficiency"
 msgstr "os eventos de falha e de sucesso ficam parecidos demais para quem tem daltonismo"
+
+#: src/lib/standard-events.ts
+msgid "Feedback was sent."
+msgstr "Um feedback foi enviado."
 
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Fetched live because someone asked an AI product"
@@ -6817,6 +7213,10 @@ msgstr "Menu do link"
 msgid "Links must start with https://"
 msgstr "Os links devem começar com https://"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Listed once the event comes in"
+msgstr "Aparecerão quando o evento chegar"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Listened to the end"
 msgstr "Ouviu até o fim"
@@ -7548,6 +7948,14 @@ msgstr "Falta em todos os eventos <0>{event}</0> deste período, então a etapa 
 msgid "No <0>{event}</0> event has it."
 msgstr "Falta em todos os eventos <0>{event}</0>."
 
+#: src/pages/routegen/goals/goal-form.tsx
+msgid "No <0>{kind}</0> events yet. The goal counts once they come in."
+msgstr "Nenhum evento <0>{kind}</0> ainda. O objetivo começa a contar quando eles chegarem."
+
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "No <0>{list}</0> events yet"
+msgstr "Nenhum evento <0>{list}</0> ainda"
+
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "No activity for this user"
 msgstr "Nenhuma atividade deste usuário"
@@ -7703,6 +8111,10 @@ msgstr "Nenhum evento registrado neste período com os filtros do painel"
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "No events were dated 5 minutes or more after they arrived."
 msgstr "Nenhum evento chegou com horário adiantado em 5 minutos ou mais."
+
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "No events yet for <0>{list}</0>"
+msgstr "Ainda não há eventos de <0>{list}</0>"
 
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "No events yet for this profile."
@@ -7936,6 +8348,11 @@ msgstr "nenhum de {total}"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "none of {total} so far"
 msgstr "nenhum de {total} até agora"
+
+#: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/goals/goal-row.tsx
+msgid "none yet"
+msgstr "nenhum ainda"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "None. This project was created on {created}."
@@ -8641,6 +9058,10 @@ msgstr "Em pausa"
 #: src/components/event-cards/hero-views.tsx
 msgid "Paused at {at}"
 msgstr "Pausou em {at}"
+
+#: src/lib/standard-events.ts
+msgid "Paused audio went on."
+msgstr "Um áudio pausado foi retomado."
 
 #: src/components/event-cards/heroes.ts
 #: src/lib/billing.ts
@@ -9963,6 +10384,10 @@ msgstr "Buscar emoji"
 msgid "Search events..."
 msgstr "Buscar eventos…"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Search or type a name..."
+msgstr "Buscar ou digitar um nome…"
+
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search person, event, page, location..."
 msgstr "Buscar pessoa, evento, página, local…"
@@ -10605,6 +11030,14 @@ msgstr "Você saiu da conta neste dispositivo, mas ainda pode haver sessões rem
 msgid "Signed up"
 msgstr "Criou a conta"
 
+#: src/lib/standard-events.ts
+msgid "Signing in with a second factor was turned off."
+msgstr "A verificação em duas etapas foi desativada."
+
+#: src/lib/standard-events.ts
+msgid "Signing in with a second factor was turned on."
+msgstr "A verificação em duas etapas foi ativada."
+
 #: src/pages/magic-link.tsx
 msgid "Signing you in…"
 msgstr "Entrando…"
@@ -10696,6 +11129,90 @@ msgstr "Alguns dados de tempo de conversão não estão disponíveis."
 #: src/pages/router.tsx
 msgid "Some of your organizations didn't answer in time."
 msgstr "Algumas das suas organizações não responderam a tempo."
+
+#: src/lib/standard-events.ts
+msgid "Someone began a survey."
+msgstr "Alguém começou uma pesquisa."
+
+#: src/lib/standard-events.ts
+msgid "Someone began to fill in a form."
+msgstr "Alguém começou a preencher um formulário."
+
+#: src/lib/standard-events.ts
+msgid "Someone began to share their screen on a call."
+msgstr "Alguém começou a compartilhar a tela em uma chamada."
+
+#: src/lib/standard-events.ts
+msgid "Someone blocked another person."
+msgstr "Alguém bloqueou outra pessoa."
+
+#: src/lib/standard-events.ts
+msgid "Someone clicked the same spot several times in quick succession."
+msgstr "Alguém clicou várias vezes seguidas no mesmo ponto."
+
+#: src/lib/standard-events.ts
+msgid "Someone finished a survey."
+msgstr "Alguém concluiu uma pesquisa."
+
+#: src/lib/standard-events.ts
+msgid "Someone joined a call."
+msgstr "Alguém entrou em uma chamada."
+
+#: src/lib/standard-events.ts
+msgid "Someone joined a conversation."
+msgstr "Alguém entrou em uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "Someone joined a workspace."
+msgstr "Alguém entrou em um espaço de trabalho."
+
+#: src/lib/standard-events.ts
+msgid "Someone left a call."
+msgstr "Alguém saiu de uma chamada."
+
+#: src/lib/standard-events.ts
+msgid "Someone left a conversation."
+msgstr "Alguém saiu de uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "Someone picked a ready-made prompt of your MCP server."
+msgstr "Alguém escolheu um prompt pronto do seu servidor MCP."
+
+#: src/lib/standard-events.ts
+msgid "Someone said how likely they are to recommend the product."
+msgstr "Alguém informou qual é a chance de recomendar o produto."
+
+#: src/lib/standard-events.ts
+msgid "Someone signed in."
+msgstr "Alguém entrou na conta."
+
+#: src/lib/standard-events.ts
+msgid "Someone signed out."
+msgstr "Alguém saiu da conta."
+
+#: src/lib/standard-events.ts
+msgid "Someone started typing."
+msgstr "Alguém começou a digitar."
+
+#: src/lib/standard-events.ts
+msgid "Someone stopped typing, or sent the message."
+msgstr "Alguém parou de digitar ou enviou a mensagem."
+
+#: src/lib/standard-events.ts
+msgid "Someone was added to a conversation by another member."
+msgstr "Um membro adicionou outra pessoa a uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "Someone was removed from a conversation by another member."
+msgstr "Um membro removeu outra pessoa de uma conversa."
+
+#: src/lib/standard-events.ts
+msgid "Something on a page was clicked."
+msgstr "Alguém clicou em algo de uma página."
+
+#: src/lib/standard-events.ts
+msgid "Something was shared out of the product, such as a link or a post."
+msgstr "Algo do produto foi compartilhado, como um link ou uma publicação."
 
 #: src/pages/router.tsx
 msgid "Something went wrong on this page"
@@ -10828,6 +11345,11 @@ msgctxt "contrast"
 msgid "Standard"
 msgstr "Padrão"
 
+#: src/components/event-filters/pickers.tsx
+msgctxt "properties"
+msgid "Standard"
+msgstr "Padrão"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Standard deviation"
 msgstr "Desvio padrão"
@@ -10835,6 +11357,10 @@ msgstr "Desvio padrão"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Standard deviation of {property}: {label}"
 msgstr "Desvio padrão de {property}: {label}"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Standard events"
+msgstr "Eventos padrão"
 
 #: src/pages/routegen/insights/controls.tsx
 msgctxt "when somebody is first counted"
@@ -11264,6 +11790,30 @@ msgstr "O app pediu para levar você a um endereço que os próprios dados dele 
 msgid "The app came back"
 msgstr "O app voltou ao primeiro plano"
 
+#: src/lib/standard-events.ts
+msgid "The app came back from the background."
+msgstr "O app voltou do segundo plano."
+
+#: src/lib/standard-events.ts
+msgid "The app came to the foreground: launched, or brought back."
+msgstr "O app foi para o primeiro plano: foi aberto ou retomado."
+
+#: src/lib/standard-events.ts
+msgid "The app crashed."
+msgstr "O app fechou por causa de uma falha."
+
+#: src/lib/standard-events.ts
+msgid "The app launched for the first time after an update."
+msgstr "O app foi aberto pela primeira vez depois de uma atualização."
+
+#: src/lib/standard-events.ts
+msgid "The app launched for the first time on a device."
+msgstr "O app foi aberto pela primeira vez em um dispositivo."
+
+#: src/lib/standard-events.ts
+msgid "The app left the foreground."
+msgstr "O app saiu do primeiro plano."
+
 #: src/pages/oauth-authorize.tsx
 msgid "The app sent a request Pug can't accept."
 msgstr "O app enviou uma solicitação que o Pug não pode aceitar."
@@ -11272,6 +11822,10 @@ msgstr "O app enviou uma solicitação que o Pug não pode aceitar."
 msgid "The app went to the background"
 msgstr "O app foi para segundo plano"
 
+#: src/lib/standard-events.ts
+msgid "The app went to the background."
+msgstr "O app foi para segundo plano."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."
 msgstr "Desde a versão 0.1.0, o SDK para navegador oculta o parâmetro de URL chamado <0>{EMAIL_PARAMETER}</0>. Qualquer outra coisa em uma URL precisa de uma configuração."
@@ -11279,6 +11833,10 @@ msgstr "Desde a versão 0.1.0, o SDK para navegador oculta o parâmetro de URL c
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK sends {names} by itself, unless its settings say otherwise."
 msgstr "O SDK para navegador envia {names} por conta própria, a menos que as configurações dele digam o contrário."
+
+#: src/lib/standard-events.ts
+msgid "The cart was opened."
+msgstr "O carrinho foi aberto."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "The consent banner or SDK setup may have changed."
@@ -11358,6 +11916,10 @@ msgstr "A lista mudou desde que foi carregada"
 msgid "The list changed since it loaded. Retry reloads it from the top."
 msgstr "A lista mudou desde que foi carregada. “Tentar novamente” recarrega tudo desde o começo."
 
+#: src/lib/standard-events.ts
+msgid "The listener jumped to another place in a track."
+msgstr "Alguém pulou para outro ponto de um áudio."
+
 #: src/auth/auth.atoms.ts
 msgid "The live demo isn't available right now."
 msgstr "A demonstração não está disponível agora."
@@ -11382,9 +11944,17 @@ msgstr "A semana mais próxima fica de fora: estava muito longe das demais."
 msgid "The old one stops working at once."
 msgstr "A senha antiga deixa de funcionar na hora."
 
+#: src/lib/standard-events.ts
+msgid "The order of a list was changed."
+msgstr "A ordem de uma lista foi alterada."
+
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "The organization this project belongs to"
 msgstr "A organização à qual este projeto pertence"
+
+#: src/lib/standard-events.ts
+msgid "The payment of an invoice failed."
+msgstr "O pagamento de uma fatura falhou."
 
 #: src/components/event-cards/hero-views.tsx
 msgid "The person closed the question"
@@ -11397,6 +11967,10 @@ msgstr "A pessoa disse que não"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "The profile id, IP address, location finer than the city, ad-click ids and URL query strings"
 msgstr "O ID do perfil, o endereço IP, o local mais preciso que a cidade, os IDs de cliques em anúncios e os parâmetros das URLs"
+
+#: src/lib/standard-events.ts
+msgid "The recording of a call began."
+msgstr "A gravação de uma chamada começou."
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "The rest of this session isn't shown"
@@ -11461,6 +12035,10 @@ msgstr "O bloco pode estar lá mesmo assim. Confira antes de adicionar de novo."
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "The tile ones act on the selected tile. Pasting and E also work outside edit mode."
 msgstr "Os atalhos de bloco agem no bloco selecionado. Colar e a tecla E também funcionam fora do modo de edição."
+
+#: src/lib/standard-events.ts
+msgid "The viewer jumped to another place in a video."
+msgstr "Alguém pulou para outro ponto de um vídeo."
 
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Theme and colours for you and this project"
@@ -11666,6 +12244,10 @@ msgstr "Isso não pode ser desfeito."
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
+
+#: src/pages/routegen/insights/content.tsx
+msgid "This chart fills by itself once they come in"
+msgstr "Este gráfico se preenche sozinho quando eles chegarem"
 
 #: src/pages/routegen/insights/open/index.page.tsx
 msgid "This chart has something that Insights can't show."
@@ -12801,6 +13383,14 @@ msgstr "Usar neste projeto"
 msgid "Use one theme for both"
 msgstr "Usar um só tema nos dois modos"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Use this name"
+msgstr "Usar este nome"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Use this name before it comes in"
+msgstr "Usar este nome antes de o evento chegar"
+
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Use this theme"
 msgstr "Usar este tema"
@@ -13225,6 +13815,10 @@ msgstr "Voltou para {at}"
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "What AI products, search engines and SEO tools do with your site, as your server reports them, and the visits AI sends you."
 msgstr "O que produtos de IA, buscadores e ferramentas de SEO fazem com seu site, segundo o seu servidor, e as visitas que a IA envia a você."
+
+#: src/lib/standard-events.ts
+msgid "What an ad campaign cost on one day."
+msgstr "Quanto uma campanha de anúncios custou em um dia."
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "What counts"

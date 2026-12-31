@@ -1,0 +1,39 @@
+import { timestampMs } from '@bufbuild/protobuf/wkt'
+import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
+import { type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { resultFor } from '../insights/helpers'
+import { eventScopes } from './names'
+
+type Answer = Pick<ReturnType<typeof resultFor>, 'spec' | 'coveredRange' | 'goesOn'> & { isNew?: boolean }
+
+// The events that an answer has something of as soon as they come in: no filter can leave them out, and in a funnel or
+// a retention nothing has to happen before them.
+const plainEvents = (spec: InsightQuerySpec) => {
+  const isFiltered = spec.filterGroups.some(({ filters }) => filters.length > 0)
+  const isInSteps = spec.insightType === InsightType.FUNNEL || spec.insightType === InsightType.RETENTION
+  const first = spec.events[0]?.event
+  // The server adds spend up by itself, whoever joined and whatever the chart is filtered by.
+  const spend = spec.retentionSpend?.event
+  return eventScopes(spec)
+    .filter(scope => scope === spend || (!isFiltered && (!isInSteps || scope === first)))
+    .filter(({ filters }) => filters.length === 0)
+    .map(({ kind }) => kind)
+}
+
+/**
+ * Whether an answer that has nothing of an event misses it, since the event came in after the answer was made. A tile
+ * that waited for the event knows that it did, whenever it happened: a phone can send it late. Otherwise its last time
+ * tells, as long as nothing else can have kept it out.
+ */
+export const isMissed = (
+  { name, lastSeenAt }: EventNameMeta,
+  { spec, coveredRange, goesOn, isNew }: Answer,
+  // The events that the tile said weren't in, and those that it was run again for.
+  { awaited, ranFor }: { awaited: ReadonlySet<string>; ranFor: ReadonlySet<string> },
+) => {
+  // Made for the event, and still without it, as where a wrong clock dates it years ahead. Another would lack it too.
+  if (isNew && ranFor.has(name)) return false
+  if (awaited.has(name)) return true
+  if (!spec || !coveredRange || !goesOn || !lastSeenAt) return false
+  return plainEvents(spec).includes(name) && timestampMs(lastSeenAt) >= coveredRange.to.getTime()
+}

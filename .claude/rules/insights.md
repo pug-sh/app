@@ -29,6 +29,13 @@ paths:
 - **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
 - **A query that reads bot-only data is sent with `include_bots`** (`readsBotOnlyData`, `specReadsBotOnlyData`), since only bot-tagged rows carry `crawler_request`, `$bot`, `$bot_reason` and `$crawler_*`. Negations don't force it: they also match every row without the property, which is mostly people. Only the user's own choice is saved, never the forced one.
 
+## Events that haven't come in
+
+- **Anybody can pick an event before it has come in**, where a page is about what will be measured: Insights, tiles, goals. `unseen` on a picker, even an empty list, turns that on. Lists of what has happened (Events, Profiles, an idea) leave it out.
+- **Only the server's list of names tells that an event hasn't come in.** It holds 1,000 names and is five minutes old at most, so nobody can tell with a full list (`isUnseen`), and an answer that has the event counts for more than the list (`drawnEvents`).
+- **While a page says "none yet", it asks for that event once a minute, and never in the background** (`useUnseen`). What says it elsewhere uses the same hook, or it stays there after the event is in.
+- A new standard event needs a line on what it means (`standard-events.ts`), or a test fails.
+
 ## Limits and granularity
 
 - **Limits are read from the protos** (`lib/query-limits.ts`), so no code writes one's number. The funnel's 20 steps (`FUNNEL_MAX_STEPS`) and a user flow's 10 moves (`FLOW_MAX_HOPS`) are the two constants, since CEL rules hold them.

@@ -220,6 +220,26 @@ describe('shared dashboard properties', () => {
     expect(schema.profilePropertyKeys.map(key => key.name)).toEqual(['tenant'])
   })
 
+  it('are not narrowed by an event that has not come in', () => {
+    const base = create(GetFilterSchemaResponseSchema, { profilePropertyKeys: [{ name: 'tenant' }] })
+    const purchase = create(GetFilterSchemaResponseSchema, { customPropertyKeys: [{ name: 'coupon' }] })
+    const own = { ...create(GetFilterSchemaResponseSchema), unseen: true }
+    const standard = {
+      ...own,
+      customPropertyKeys: create(GetFilterSchemaResponseSchema, { customPropertyKeys: [{ name: 'price' }] })
+        .customPropertyKeys,
+    }
+
+    const beside = commonDashboardSchema(base, [own, purchase, standard])
+    expect(beside.customPropertyKeys.map(key => key.name)).toEqual(['coupon'])
+    expect(beside.unseen).toBeFalsy()
+
+    const alone = commonDashboardSchema(base, [standard])
+    expect(alone.customPropertyKeys.map(key => key.name)).toEqual(['price'])
+    expect(alone.profilePropertyKeys.map(key => key.name)).toEqual(['tenant'])
+    expect(alone.unseen).toBe(true)
+  })
+
   it('offers the whole base schema when no tile is scoped to an event', () => {
     const base = create(GetFilterSchemaResponseSchema, { customPropertyKeys: [{ name: 'plan' }] })
     expect(commonDashboardSchema(base, [])).toBe(base)

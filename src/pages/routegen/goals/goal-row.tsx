@@ -26,8 +26,9 @@ import { GoalLinks, hasLinks } from './goal-links'
 import { deleteGoalAtom } from './goals.atoms'
 
 // What visitors do to reach a goal, whole in its title: an assistant can set one with many filters.
-const What = ({ event }: { event: EventFilter }) => {
+const What = ({ event, isUnseen }: { event: EventFilter; isUnseen: boolean }) => {
   const choice = choiceOf(event)
+  const { dot } = getSeriesColor(event.kind)
   let label = [event.kind, ...event.filters.map(filterLabel)].join(nameComma())
   if (choice.type === 'page') label = pagePath(choice.path)
   if (choice.type === 'button') label = choice.text
@@ -36,8 +37,8 @@ const What = ({ event }: { event: EventFilter }) => {
     <span translate="no" title={label} className="flex gap-1.5">
       {choice.type === 'event' && (
         <span
-          className="mt-1.75 size-1.5 shrink-0 rounded-full"
-          style={{ backgroundColor: getSeriesColor(event.kind).dot }}
+          className={cn('mt-1.75 size-1.5 shrink-0 rounded-full', isUnseen && 'border')}
+          style={isUnseen ? { borderColor: dot } : { backgroundColor: dot }}
         />
       )}
       <span className={cn('line-clamp-2 wrap-anywhere', choice.type === 'page' && 'font-mono text-xs')}>
@@ -51,12 +52,15 @@ const What = ({ event }: { event: EventFilter }) => {
 export const GoalRow = ({
   goal,
   counting,
+  isUnseen,
   open,
   onToggle,
   noted,
 }: {
   goal: Goal
   counting: boolean
+  // Whether its event hasn't come in.
+  isUnseen: boolean
   open: boolean
   onToggle: () => void
   // Whether notes brought people to it.
@@ -99,7 +103,8 @@ export const GoalRow = ({
   }
 
   let visitors = <Trans>Couldn't count it just now</Trans>
-  if (counts) visitors = <>{problem ? '–' : visitorsOf(counts)}</>
+  if (counts && isUnseen) visitors = <Trans>none yet</Trans>
+  else if (counts) visitors = <>{problem ? '–' : visitorsOf(counts)}</>
   else if (counting) visitors = <Skeleton className="h-3 w-16 bg-muted-foreground/15" />
 
   const isOpen = open && canOpen
@@ -149,7 +154,7 @@ export const GoalRow = ({
             </Badge>
           )}
         </td>
-        <td className="py-2.5 pr-4 text-sm">{event && <What event={event} />}</td>
+        <td className="py-2.5 pr-4 text-sm">{event && <What event={event} isUnseen={isUnseen} />}</td>
         <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{visitors}</td>
         <td className="py-2.5">
           <div className="flex min-h-5.5 items-center justify-end gap-1 max-sm:gap-0">

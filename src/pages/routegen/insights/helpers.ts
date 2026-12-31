@@ -19,6 +19,7 @@ import { nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
+import { endsNow } from '../dashboards/stored-answers'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightName } from './constants'
 import { takesAnyEvent } from './event-rows'
@@ -230,6 +231,8 @@ export const resultFor = (request: QueryRequest, { result, computedAt }: QueryRe
     range: from && to ? { from, to } : undefined,
     // What tells which of its buckets weren't over.
     counted: asked && madeAt ? { range: asked.range, at: madeAt } : undefined,
+    // Whether that goes on, so what comes in next is in it too.
+    goesOn: !!to && endsNow(to),
   }
 }
 

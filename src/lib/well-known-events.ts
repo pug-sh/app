@@ -1,4 +1,5 @@
-import type { DescMessage, JsonObject } from '@bufbuild/protobuf'
+import { create, type DescField, type DescMessage, type JsonObject, ScalarType } from '@bufbuild/protobuf'
+import { DurationSchema } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { AdImpressionPropertiesSchema, AdSpendPropertiesSchema } from '@/api/genproto/common/events/v1/ad_events_pb'
 import {
@@ -155,6 +156,7 @@ import {
   WorkspaceRoleChangedPropertiesSchema,
   WorkspaceSettingsUpdatedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/workspace_events_pb'
+import { PropertyKeyMetaSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
 import { resolveKind } from '@/lib/event-aliases'
 import { formatSentMoney } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
@@ -819,7 +821,7 @@ const fieldCache = new Map(
         [f.jsonName, f.localName].filter(other => other !== f.name).map(other => [other, f.name] as const),
       ),
     )
-    return [kind, { fields, headlineSet: new Set(headlines), aliases }] as const
+    return [kind, { schema, fields, headlineSet: new Set(headlines), aliases }] as const
   }),
 )
 
@@ -881,6 +883,26 @@ export const partitionEventProps = (kind: string, customProperties: JsonObject |
 
 /** Whether Pug knows the kind's fields, so that anything else on the event is the customer's own. */
 export const hasEventSchema = (kind: string) => fieldCache.has(resolveKind(kind))
+
+const STORED_AS: Partial<Record<ScalarType, PropertyValueType>> = {
+  [ScalarType.STRING]: PropertyValueType.STRING,
+  [ScalarType.INT32]: PropertyValueType.INTEGER,
+  [ScalarType.INT64]: PropertyValueType.INTEGER,
+  [ScalarType.DOUBLE]: PropertyValueType.FLOAT,
+  [ScalarType.BOOL]: PropertyValueType.BOOLEAN,
+}
+
+// The server keeps a duration as a number of seconds.
+const storedAs = ({ scalar, message }: DescField) => {
+  if (message?.typeName === DurationSchema.typeName) return PropertyValueType.FLOAT
+  return (scalar && STORED_AS[scalar]) || PropertyValueType.OTHER
+}
+
+/** The properties a standard event will bring, under the names the SDKs send. None for any other name. */
+export const standardProperties = (kind: string) =>
+  (fieldCache.get(kind)?.schema.fields ?? []).map(field =>
+    create(PropertyKeyMetaSchema, { name: field.jsonName, valueType: storedAs(field) }),
+  )
 
 // --- Auto-property headlines -------------------------------------------------
 // Kinds whose inline summary lives in an auto-property ($-prefixed) rather than
