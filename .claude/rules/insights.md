@@ -60,7 +60,7 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 
 ## Analysis options
 
-Rolling average, running total, percent stack, trend line (`trend.ts`) and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack, trend line (`trend.ts`) and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer. The usual range is in the same menu, but the server works it out, so it is part of the query (`usual-range.ts`).
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
 - `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie take a row's total where the server sent one, and otherwise add up `points`, or a total would add averages together.

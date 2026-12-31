@@ -45,6 +45,7 @@ const specOf = (entries: EventFilterEntry[], insightType = InsightType.TRENDS) =
     retention: parseSpecRetention(),
     includeCookieless: false,
     includeBots: false,
+    includeUsualRange: false,
     breakdownLimit: 0,
     conversionWindow: undefined,
     sameProperties: [],

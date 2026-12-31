@@ -4,7 +4,16 @@ import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/
 import { i18n } from '@/lib/language'
 import { type FindingParts, findingOf, leftOut } from '@/test/findings-rpc'
 import { speak } from '@/test/speak'
-import { columnHeads, comparison, comparisonLines, hasMoved, headline, spanTitle, weeksLeftOut } from './explain-words'
+import {
+  columnHeads,
+  comparison,
+  comparisonLines,
+  hasMoved,
+  headline,
+  spanTitle,
+  usualLine,
+  weeksLeftOut,
+} from './explain-words'
 
 const { MINUTE, HOUR, DAY, MONTH } = Granularity
 const { byNote, unusual, noDataYet } = leftOut
@@ -231,6 +240,8 @@ describe('whether it moved', () => {
 })
 
 describe('the headline', () => {
+  const FEWER = 'Fewer than usual: 62 visitors.'
+  const MORE = 'More than usual: 62 visitors.'
   const says = (parts: Partial<FindingParts>) => headline(findingOf({ ...day, count: 25, weeks: four(6), ...parts }))
 
   it.each([
@@ -238,7 +249,12 @@ describe('the headline', () => {
     ['fewer', { count: 2, weeks: four(90) }, 'Fewer than usual: 2 visitors.'],
     ['one', { count: 1, weeks: four(90) }, 'Fewer than usual: 1 visitor.'],
     ['none', { count: 0, weeks: four(90) }, 'Fewer than usual: no visitors.'],
-    ['as usual', { count: 93, weeks: four(90), usual: true }, 'Nothing unusual: 93 visitors.'],
+    ['as usual', { count: 93, weeks: four(90), usual: true }, 'Within the usual range: 93 visitors.'],
+    // The weeks before can lie on the other side of a count than its usual range does.
+    ['under its range, over the weeks before', { count: 62, weeks: four(60), range: [70, 90] }, FEWER],
+    ['over its range, under the weeks before', { count: 62, weeks: four(65), range: [30, 60] }, MORE],
+    // A note about a fall makes a count unusual that lies in its range.
+    ['in its range, and too few by a note', { count: 62, weeks: four(90), range: [59, 83] }, FEWER],
     ['nothing to go by', { count: 1234, weeks: [noDataYet, noDataYet] }, 'Nothing to compare with: 1,234 visitors.'],
   ] satisfies [string, Partial<FindingParts>, string][])('%s', (_name, parts, text) => {
     expect(says(parts)).toBe(text)
@@ -265,6 +281,26 @@ describe('the headline', () => {
     onTestFinished(() => translate.mockRestore())
     says({ count: 210 })
     expect(translate).toHaveBeenCalledOnce()
+  })
+})
+
+describe('what is usual', () => {
+  const says = (parts: Partial<FindingParts>) => usualLine(findingOf({ ...day, count: 25, weeks: four(6), ...parts }))
+
+  it.each([
+    ['a count in it', { count: 1200, usual: true, range: [1100, 2450] }, 'Usually 1,100 to 2,450.'],
+    ['a count over it', { count: 118, range: [59, 83] }, 'Usually 59 to 83.'],
+    ['a count under it', { count: 0, range: [1, 4] }, 'Usually 1 to 4.'],
+    ['none being usual', { count: 3, range: [0, 2] }, 'Usually 0 to 2.'],
+  ] satisfies [string, Partial<FindingParts>, string][])('is said of %s', (_name, parts, text) => {
+    expect(says(parts)).toBe(text)
+  })
+
+  it.each([
+    ['an older server, which sends no range', { usual: true }],
+    ['a count that only a note makes too few', { count: 62, weeks: four(90), range: [59, 83] }],
+  ] satisfies [string, Partial<FindingParts>][])('is left out for %s', (_name, parts) => {
+    expect(says(parts)).toBeUndefined()
   })
 })
 

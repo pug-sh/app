@@ -32,6 +32,8 @@ export interface FindingParts {
   // How many days are between the nearest of them and the finding's own, as after a surge.
   gap?: number
   usual?: boolean
+  // The lowest and the highest count that would be usual. An older server sends neither.
+  range?: readonly [low: number, high: number]
   // Each property's values, with how many the window has and how many the weeks before had on average.
   dimensions?: Record<string, Record<string, readonly [count: number, baseline: number]>>
   // The value that moved least like the whole.
@@ -57,6 +59,7 @@ export const findingOf = ({
   step = 7,
   gap = 0,
   usual = false,
+  range,
   dimensions = {},
   lead,
   more,
@@ -92,6 +95,7 @@ export const findingOf = ({
       baseline,
       change: count - baseline,
       usual: kept.length > 0 && usual,
+      ...(range && { usualLow: BigInt(range[0]), usualHigh: BigInt(range[1]) }),
       dimensions: Object.entries(dimensions).map(([property, values]) => ({
         property,
         values: Object.entries(values).map(([value, [n, before]]) => valueOf(value, n, before)),
