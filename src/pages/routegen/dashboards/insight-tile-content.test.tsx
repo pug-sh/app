@@ -1391,8 +1391,9 @@ describe('the end of a chart that is still counting', () => {
     const { container } = render(board(LAST_DAY))
     await waitFor(() => expect(strip(container)).toBe('Incomplete'))
     // Halfway between two hours. With a third one it would start at a quarter.
-    const plot = Number(container.querySelector('[data-open-end] linearGradient')?.getAttribute('x2'))
-    expect(Number(container.querySelector('[data-open-end] rect')?.getAttribute('x')) / plot).toBeCloseTo(1 / 2)
+    const shade = container.querySelector('[data-open-end] rect')
+    const [x, width] = ['x', 'width'].map(name => Number(shade?.getAttribute(name)))
+    expect(x / (x + width)).toBeCloseTo(1 / 2)
   })
 
   it('is on lines only', async () => {
