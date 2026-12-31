@@ -75,6 +75,10 @@ const numberRange = (field: DescField) => {
 const { type: propertyRules } = rulesOf(PropertyFilterSchema.field.property)
 export const PROPERTY_NAME = new RegExp(propertyRules.case === 'string' ? propertyRules.value.pattern : '')
 
+// The server's rule for an event's name. It takes no name as well, which means any event.
+const { type: kindRules } = rulesOf(EventFilterSchema.field.kind)
+export const EVENT_NAME = new RegExp(kindRules.case === 'string' ? kindRules.value.pattern : '')
+
 // The limits the app stops at before the server refuses, read off the protos so no number is written twice.
 export const QUERY_LIMITS = {
   events: maxItems(InsightQuerySpecSchema.field.events),
