@@ -305,11 +305,17 @@ describe('the parts of a funnel over time', () => {
     expect(cells('United States')).toEqual(['0', '0', '–'])
   })
 
-  it('say which days are final after the next answer, on a page that a browser has translated', () => {
-    const from = (first: string) => chart(overTimeFrom({ IN: '900/90 900/90' }, daysFrom(first, 2)))
-    const { rerender } = render(from('2026-12-01'))
+  it('have the words of the next answer on a page that a browser has translated', () => {
+    const kinds = ['app_open', 'cart', 'purchase']
+    const answer = (first: string, splitStep: number) =>
+      chart(overTimeFrom({ IN: '900/90 900/90' }, daysFrom(first, 2), { kinds, splitStep }))
+    const { rerender } = render(answer('2026-12-01', 2))
+    const [head] = screen.getAllByRole('columnheader')
+    expect(head.textContent).toBe('Got there')
+    translatePage(head)
     translatePage(screen.getByText('Dec 1 – Dec 2, the days that are final'))
-    rerender(from('2026-12-08'))
+    rerender(answer('2026-12-08', 1))
+    expect(head.textContent).toBe('Started')
     expect(screen.getByText('Dec 8 – Dec 9, the days that are final')).toBeTruthy()
   })
 

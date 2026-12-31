@@ -205,11 +205,9 @@ const PartList = ({
             <tr className="whitespace-nowrap">
               <td />
               <th scope="col" className="px-2 py-1 text-right font-normal">
-                {from ? (
-                  <Trans context="how many got to the step that a funnel is split by">Got there</Trans>
-                ) : (
-                  <Trans context="how many began a funnel">Started</Trans>
-                )}
+                {from
+                  ? t({ message: 'Got there', context: 'how many got to the step that a funnel is split by' })
+                  : t({ message: 'Started', context: 'how many began a funnel' })}
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
                 <Trans context="how many got through a funnel">Completed</Trans>
