@@ -72,7 +72,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
-import { barsOver, firstBar, hasNoBars } from './bars'
+import { barsBlockedReason, barsOver, firstBar, hasNoBars } from './bars'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -100,13 +100,14 @@ import {
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
-import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
+import { cookielessAffectsQuery, cookielessBlockedReason, isPersonBasedInsight } from './cookieless'
 import {
   downloadCsv,
   funnelCsv,
   howOftenCsv,
   mapCsv,
   nestedTotalsCsv,
+  newAndLostCsv,
   retentionCsv,
   topKCsv,
   trendsCsv,
@@ -114,7 +115,7 @@ import {
   weekdayHourCsv,
 } from './csv-export'
 import { drawnEvents, usualEvents } from './drawn-events'
-import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesAnyEvent } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import {
   drawnSpec,
@@ -144,6 +145,7 @@ import {
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
+import { barsOf, datesToOpen, hasPeople, noBreakdownYet, whoIsWho } from './new-and-lost'
 import { ignoresProperty, oncePerOf } from './once-per'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason } from './retention-days'
@@ -316,6 +318,7 @@ const Insights = () => {
   // What the server is asked for, and what the address and a tile keep.
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
   const isHowOften = insightType === InsightType.HOW_OFTEN
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
   const hasNoBuckets = hasNoBars(askedType)
   const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
@@ -354,6 +357,10 @@ const Insights = () => {
   const changeInsightType = (next: InsightType) => {
     fitEventRows(next, insightType)
     setInsightType(next)
+    if (next !== InsightType.NEW_AND_LOST) return
+    const range = datesToOpen(timeRange)
+    setTimeRange(range)
+    setGranularity(size => clampGranularity(size === Granularity.MONTH ? size : Granularity.WEEK, range))
   }
 
   const {
@@ -380,9 +387,9 @@ const Insights = () => {
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
-  const isTimeSeriesInsight = drawsTrends || isRetention
+  const isTimeSeriesInsight = drawsTrends || isRetention || isNewAndLost
   // The others have a dimension or a step of their own, or none to be split by.
-  const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften
+  const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften && !isNewAndLost
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
   const bar = useStickyBar()
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
@@ -390,6 +397,8 @@ const Insights = () => {
   const maxEvents = eventEntryCap(askedType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: sentEntries, topK, map })
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
+  const cookielessBlocked = cookielessBlockedReason(insightType)
+  const countsCookieless = includeCookieless && !cookielessBlocked
 
   useEffect(() => {
     writeFilterQueryParams(sentEntries, propFilters, {
@@ -526,7 +535,7 @@ const Insights = () => {
         breakdownLimit: takesBreakdowns && breakdowns.length > 0 ? breakdownLimit : 0,
         nestBreakdowns: isSunburst,
         ...retentionFields(insightType, sentEntries, retentionOptions, breakdowns),
-        includeCookieless,
+        includeCookieless: countsCookieless,
       }
     }
     const forced = specReadsBotOnlyData(base)
@@ -553,6 +562,7 @@ const Insights = () => {
     breakdowns,
     breakdownLimit,
     includeCookieless,
+    countsCookieless,
     includeBots,
   ])
 
@@ -652,7 +662,7 @@ const Insights = () => {
         eventCount: isUserFlow ? 0 : isTopK || isMap ? 1 : sentEntries.length,
         breakdownCount: takesBreakdowns ? breakdowns.length : 0,
         hasGlobalFilters: spec.filterGroups.length > 0,
-        includeCookieless,
+        includeCookieless: countsCookieless,
         includeBots: spec.includeBots,
         ...(isUserFlow
           ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
@@ -736,6 +746,7 @@ const Insights = () => {
     const tileViewMode = tileViewModeFor(insightType, viewMode)
     compareBlocked = compareBlockedReason(tileViewMode, resultKey === queryKey ? noteChart : tileSpec)
   }
+  if (isNewAndLost) compareBlocked = t`New and lost has no earlier period beside it yet`
   const comparing = drawsTrends && comparePrior && !compareBlocked
   const prior = usePriorPeriod(
     comparing && asks && resultKey === queryKey ? request : undefined,
@@ -909,7 +920,7 @@ const Insights = () => {
 
   const chartRef = useRef<HTMLDivElement>(null)
   const timelineId = useId()
-  const hasNotes = drawsTrends && viewDrawsNotes(viewMode)
+  const hasNotes = isNewAndLost || (drawsTrends && viewDrawsNotes(viewMode))
   const toggleTimeline = () => {
     if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
     setTimelineOpen(!timelineOpen)
@@ -920,6 +931,7 @@ const Insights = () => {
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
+  if (result.case === 'newAndLost' && hasPeople(barsOf(result.value))) drawnCount = result.value.periods.length
   const isOlder =
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
@@ -960,6 +972,9 @@ const Insights = () => {
     }
     if (result.case === 'weekdayHour' && drawnCount > 0) {
       return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
+    }
+    if (result.case === 'newAndLost' && drawnCount > 0) {
+      return { name: 'pug-insights-new-and-lost.csv', write: () => newAndLostCsv(result.value, reportingTimeZone) }
     }
     if (drawnCase === 'funnel' && hasFunnelData(funnelSeriesData)) {
       return {
@@ -1058,8 +1073,11 @@ const Insights = () => {
       }}
     />
   )
+  // It has none yet, and those of the chart before it are back with that one.
+  const splits = isNewAndLost ? EMPTY_ARRAY : breakdowns
   const breakdownsOff = () => {
     if (isWeekdayHour) return notWithWeekdayHour()
+    if (isNewAndLost) return noBreakdownYet()
     return breakdowns.length >= BREAKDOWN_MAX ? plural(BREAKDOWN_MAX, { other: 'Up to # breakdowns' }) : undefined
   }
   const noBreakdownReason = breakdownsOff()
@@ -1150,7 +1168,9 @@ const Insights = () => {
                 value={granularity}
                 onChange={setGranularity}
                 isOptionDisabled={v =>
-                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ?? granularityDisabledReason(v, timeRange)
+                  barsBlockedReason(insightType, v) ??
+                  (isRetention ? rowsBlockedReason(retentionDays, v) : null) ??
+                  granularityDisabledReason(v, timeRange)
                 }
               />
               {isRetention && (
@@ -1163,7 +1183,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && (
+              {(drawsTrends || isNewAndLost) && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -1217,7 +1237,7 @@ const Insights = () => {
                 showLetters={!isTopK && !isMap && !addsUp}
                 rowNames={addsUp ? totalsRowNames() : undefined}
                 anyEvent={isRetention}
-                allowAnyEvent={isTrends}
+                allowAnyEvent={takesAnyEvent(insightType)}
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
@@ -1274,6 +1294,11 @@ const Insights = () => {
                   )}
                 </RowsHint>
               )}
+              {isNewAndLost && (
+                <RowsHint more={t`Lost isn't forever: whoever returns later counts as back after a break.`}>
+                  {whoIsWho(granularity)}
+                </RowsHint>
+              )}
               {addsUp && (
                 <RetentionTotalsHint
                   join={retentionOptions.join}
@@ -1314,26 +1339,27 @@ const Insights = () => {
             onAdd={addFilter}
             disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
           />
-          {cookielessMatters && (
+          {(cookielessMatters || cookielessBlocked) && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}
               personBased={cookielessPersonBased}
               addsUp={addsUp}
               byTry={askedSpec.sameProperties.length > 0}
+              blocked={cookielessBlocked}
               onChange={setIncludeCookieless}
             />
           )}
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {takesBreakdowns && (
+          {(takesBreakdowns || isNewAndLost) && (
             <>
-              {(propFilters.length > 0 || breakdowns.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
-              {breakdowns.map(prop => (
+              {(propFilters.length > 0 || splits.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
+              {splits.map(prop => (
                 <BreakdownChip key={prop} property={prop} onRemove={() => removeBreakdown(prop)} />
               ))}
               <BreakdownBuilder
                 schema={globalSchema}
                 schemaError={globalSchemaError}
-                breakdowns={breakdowns}
+                breakdowns={splits}
                 onAdd={addBreakdown}
                 onRemove={removeBreakdown}
                 disabled={noBreakdownReason ? { reason: noBreakdownReason } : undefined}
@@ -1375,6 +1401,8 @@ const Insights = () => {
                 isUserFlow={isUserFlow}
                 isHowOften={isHowOften}
                 howOften={result.case === 'howOften' ? result.value : undefined}
+                isNewAndLost={isNewAndLost}
+                newAndLost={result.case === 'newAndLost' ? result.value : undefined}
                 isWeekdayHour={isWeekdayHour}
                 weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
                 hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}

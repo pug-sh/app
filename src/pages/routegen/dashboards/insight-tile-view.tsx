@@ -389,6 +389,8 @@ export const InsightTileView = ({
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}
+        isNewAndLost={spec?.insightType === InsightType.NEW_AND_LOST}
+        newAndLost={result.case === 'newAndLost' ? result.value : undefined}
         isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
         weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}

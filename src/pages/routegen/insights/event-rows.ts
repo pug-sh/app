@@ -10,8 +10,10 @@ const { RETURN_ON_SPEND, PER_CONVERTED_PERSON } = RetentionMeasure
 export const isChosen = (event: { kind: string; filters: readonly unknown[] } | null | undefined) =>
   !!event && (event.kind !== '' || event.filters.length > 0)
 
+const TAKES_ANY_EVENT = new Set([InsightType.TRENDS, InsightType.WEEKDAY_HOUR, InsightType.NEW_AND_LOST])
+
 export const takesAnyEvent = (insightType: InsightType | undefined) =>
-  insightType === InsightType.TRENDS || insightType === InsightType.WEEKDAY_HOUR
+  insightType !== undefined && TAKES_ANY_EVENT.has(insightType)
 
 const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   insightType === InsightType.RETENTION ? entries.find(({ retentionMeasure }) => retentionMeasure) : undefined
@@ -87,8 +89,8 @@ const fittedRows = (insightType: InsightType, entries: EventFilterEntry[]) => {
 
 /**
  * The form's rows for a kind of chart. A retention that adds up has its two, the one it adds up last, even without an
- * event. A chart of sessions has its one, which holds its measure, and a trend starts on any event. The same array
- * comes back when nothing changes, so writing it back ends.
+ * event. A chart of sessions has its one, which holds its measure, and one that takes any event starts on it. The same
+ * array comes back when nothing changes, so writing it back ends.
  */
 export const rowsFor = (insightType: InsightType, entries: EventFilterEntry[], previousType?: InsightType) => {
   // Unfilled rows of a retention that adds up are placeholders, so they don't become Any event in Trends.

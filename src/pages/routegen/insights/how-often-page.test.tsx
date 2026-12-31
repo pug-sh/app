@@ -106,9 +106,9 @@ beforeEach(() => {
 })
 
 describe('How often', () => {
-  it('comes after Retention, and asks how many times each person did the first event of a trend', async () => {
+  it('comes after New and lost, and asks how many times each person did the first event of a trend', async () => {
     const labels = insightTypes().map(({ label }) => label)
-    expect(labels[labels.indexOf('Retention') + 1]).toBe('How often')
+    expect(labels[labels.indexOf('New and lost') + 1]).toBe('How often')
     rpc.query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: {} } }))
     await draw({
       ef: JSON.stringify([row({ aggregation: UNIQUE_USERS }), { kind: 'sign_up', filters: [] }]),

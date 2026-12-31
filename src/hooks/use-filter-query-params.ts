@@ -50,6 +50,7 @@ const VALID_INSIGHT_TYPES = [
   InsightType.SESSION_STATS,
   InsightType.FUNNEL,
   InsightType.RETENTION,
+  InsightType.NEW_AND_LOST,
   InsightType.HOW_OFTEN,
   InsightType.USER_FLOW,
   InsightType.TOP_K,
