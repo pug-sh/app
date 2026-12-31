@@ -8,17 +8,21 @@ import type { ProfileFunnelSummary, ProfileListFunnelCounts } from '@/api/genpro
 import { WhyNoProfile } from '@/components/cookieless-note'
 import { OptionChip } from '@/components/option-chip'
 import { SentName } from '@/components/sent-name'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { filterLabel } from '@/lib/chart-query-label'
 import { type CountedPeople, type FunnelPeople, type FunnelSide, stepsOf } from '@/lib/funnel-people'
 import { formatChoice, formatCount, nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
+import { hasSavedEvent, type NameOf } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { windowLabel } from '../insights/funnel-options'
 
 // A list can be about one step of a funnel, in the place of an event: who completed it, or who got no further than the
 // step before.
 
-const namesOf = ({ events }: InsightQuerySpec) => events.map(({ event }) => event?.kind || t`Any event`)
+const namesOf = ({ events }: InsightQuerySpec, nameOf: NameOf) =>
+  events.map(({ event }) => (event?.kind ? nameOf(event.kind) : t`Any event`))
 
 // The property whose values a funnel counts each once, if it doesn't count people.
 export const triedBy = ({ sameProperties }: InsightQuerySpec) => sameProperties.at(0)
@@ -44,7 +48,7 @@ const partLabel = (part: Record<string, string>) =>
     })
     .join(nameComma())
 
-const WayThere = ({ spec, step, part }: FunnelPeople) => {
+const WayThere = ({ spec, step, part, names }: FunnelPeople & { names: string[] }) => {
   const limit = spec.conversionWindow && windowLabel(Number(spec.conversionWindow.seconds))
   const property = triedBy(spec)
   const filters = filtersLabel(spec)
@@ -62,7 +66,7 @@ const WayThere = ({ spec, step, part }: FunnelPeople) => {
   return (
     <div className="px-1 text-xs text-muted-foreground">
       <ol className="inline">
-        {namesOf(spec).map((name, index) => (
+        {names.map((name, index) => (
           <li key={index} className="inline">
             {index > 0 && <ArrowRight aria-hidden className="mx-1.5 inline size-3" />}
             <span className={cn(index + 1 === step && 'text-foreground')}>
@@ -104,7 +108,13 @@ export const FunnelEntry = ({
   onStep: (step: number) => void
   onRemove: () => void
 }) => {
-  const names = namesOf(people.spec)
+  const hasSaved = hasSavedEvent(people.spec)
+  const { events: saved, failed } = useSavedEvents(hasSaved)
+  const nameOf = useEventNamer()
+  const names = namesOf(people.spec, nameOf)
+  // Its chip is the name of a step.
+  if (hasSaved && !saved && !failed) return <Skeleton className="h-9.5 w-full max-w-lg" />
+
   return (
     <div className="flex items-center gap-2">
       <div className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1">
@@ -117,7 +127,7 @@ export const FunnelEntry = ({
           translate="no"
         />
         {dates}
-        <WayThere {...people} />
+        <WayThere {...people} names={names} />
       </div>
       <button
         type="button"
@@ -139,9 +149,10 @@ export const listableOf = (counts: ProfileListFunnelCounts) => {
 
 // How many tries the funnel counted, where the list has the people behind them.
 const TriesLine = ({ people, count, persons }: { people: FunnelPeople; count: number; persons: number }) => {
+  const nameOf = useEventNamer()
   const tries = formatCount(count)
   const property = <SentName>{triedBy(people.spec) ?? ''}</SentName>
-  const step = <SentName>{namesOf(people.spec)[people.step - 1]}</SentName>
+  const step = <SentName>{namesOf(people.spec, nameOf)[people.step - 1]}</SentName>
   if (people.side === 'completed') {
     return (
       <Trans>

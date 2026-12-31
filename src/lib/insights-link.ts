@@ -28,7 +28,7 @@ import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
 import type { FunnelPeople } from '@/lib/funnel-people'
 import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
-import { countedBy, type Saved } from '@/lib/saved-events'
+import { countedBy, hasSavedEvent, type Saved } from '@/lib/saved-events'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
 import { SERVER_BREAKDOWN_LIMIT } from '@/pages/routegen/dashboards/constants'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
@@ -309,8 +309,14 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, sav
 
 // The Profiles page with whom a funnel counts at a step: by its whole query, so that they are the same people. It has
 // bots in it where the funnel does, whatever the page's switch says.
-const funnelPeopleLink = (people: FunnelPeople, range: { from: Date; to: Date }): TileLinks['people'] => {
-  if (specReadsBotOnlyData(people.spec) || isOthersBreakdown(people.part ?? {})) return undefined
+const funnelPeopleLink = (
+  people: FunnelPeople,
+  range: { from: Date; to: Date },
+  saved?: Saved,
+): TileLinks['people'] => {
+  // What a saved event counts could be what only bots send.
+  if (hasSavedEvent(people.spec) && !saved) return undefined
+  if (specReadsBotOnlyData(people.spec, saved) || isOthersBreakdown(people.part ?? {})) return undefined
   const state = { eventFilters: [], propFilters: [], funnelPeople: people, timeRange: range }
   return listTarget('/profiles', state, undefined)
 }
@@ -387,8 +393,10 @@ export const partLinks = (
   saved?: Saved,
 ): PartLinks => {
   const { values = {}, funnel } = part
-  if (funnel)
-    return { people: funnelPeopleLink({ spec, ...funnel, ...(hasBreakdown(values) && { part: values }) }, range) }
+  if (funnel) {
+    const people = { spec, ...funnel, ...(hasBreakdown(values) && { part: values }) }
+    return { people: funnelPeopleLink(people, range, saved) }
+  }
   if (followsPeople(spec) || takesEither(spec)) return {}
   if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
   if (spec.session && hasBreakdown(values)) return {}

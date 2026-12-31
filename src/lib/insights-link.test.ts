@@ -33,7 +33,16 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
-import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import {
+  OLD_TRIAL,
+  OLD_TRIAL_KIND,
+  READ_BY_AI,
+  READ_BY_AI_KIND,
+  SIGNED_UP,
+  SIGNED_UP_KIND,
+  TRACKED,
+  TRACKED_KIND,
+} from '@/test/saved-events'
 import {
   type ChartPart,
   chartEvent,
@@ -1377,6 +1386,19 @@ describe('the links of a chart of a saved event', () => {
     const total = { insightType: SEGMENTATION, events: [...others, { event: { kind: TRACKED_KIND } }] }
     expect(linksOf(spec(total)).events).toBeUndefined()
     expect(linksOf(spec({ ...total, events: total.events.slice(1) })).events).toHaveLength(most + 1)
+  })
+
+  it("list the people of a funnel's step, but for one with AI crawlers", () => {
+    const funnel = (kind: string) =>
+      spec({ insightType: FUNNEL, events: [{ event: { kind: 'page_view' } }, { event: { kind } }] })
+    const askedFor = (of: InsightQuerySpec, saved: typeof LISTED | null) => {
+      const { people } = partLinks(of, WEEK, { funnel: { side: 'completed', step: 2 } }, saved)
+      return people && readFilterQueryParams(people.href.slice(people.href.indexOf('?'))).funnelPeople?.spec
+    }
+    expect(askedFor(funnel(SIGNED_UP_KIND), LISTED)).toEqual(funnel(SIGNED_UP_KIND))
+    expect(askedFor(funnel(READ_BY_AI_KIND), [READ_BY_AI])).toBeUndefined()
+    // It could be one of those.
+    expect(askedFor(funnel(SIGNED_UP_KIND), null)).toBeUndefined()
   })
 
   it('open it in Insights as it is', () => {
