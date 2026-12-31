@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file common/trackinghealth/v1/tracking_health.proto.
  */
 export const file_common_trackinghealth_v1_tracking_health: GenFile = /*@__PURE__*/
-  fileDesc("Ci5jb21tb24vdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhhjb21tb24udHJhY2tpbmdoZWFsdGgudjEioQEKFk5vbnN0YW5kYXJkTmFtZURldGFpbHMSPgoGZXZlbnRzGAEgAygLMi4uY29tbW9uLnRyYWNraW5naGVhbHRoLnYxLk5vbnN0YW5kYXJkRXZlbnROYW1lEkUKCnByb3BlcnRpZXMYAiADKAsyMS5jb21tb24udHJhY2tpbmdoZWFsdGgudjEuTm9uc3RhbmRhcmRQcm9wZXJ0eU5hbWVYAiLfAQoUTm9uc3RhbmRhcmRFdmVudE5hbWUSEgoKZXZlbnRfa2luZBgBIAEoCRIdChV3ZWxsX2tub3duX2V2ZW50X2tpbmQYAiABKAkSEwoLZXZlbnRfY291bnQYAyABKAMSFQoNdmlzaXRvcl9jb3VudBgEIAEoAxIeChZ3ZWxsX2tub3duX2V2ZW50X2NvdW50GAUgASgDEhEKCWR1cGxpY2F0ZRgGIAEoCBIzCg9sYXN0X2V2ZW50X3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIiiwEKF05vbnN0YW5kYXJkUHJvcGVydHlOYW1lEhIKCmV2ZW50X2tpbmQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg93ZWxsX2tub3duX25hbWUYAyABKAkSMwoPbGFzdF9ldmVudF90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCQmhaWGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vY29tbW9uL3RyYWNraW5naGVhbHRoL3YxO2NvbW1vbnRyYWNraW5naGVhbHRodjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_google_protobuf_timestamp]);
+  fileDesc("Ci5jb21tb24vdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhhjb21tb24udHJhY2tpbmdoZWFsdGgudjEioQEKFk5vbnN0YW5kYXJkTmFtZURldGFpbHMSPgoGZXZlbnRzGAEgAygLMi4uY29tbW9uLnRyYWNraW5naGVhbHRoLnYxLk5vbnN0YW5kYXJkRXZlbnROYW1lEkUKCnByb3BlcnRpZXMYAiADKAsyMS5jb21tb24udHJhY2tpbmdoZWFsdGgudjEuTm9uc3RhbmRhcmRQcm9wZXJ0eU5hbWVYAiLfAQoUTm9uc3RhbmRhcmRFdmVudE5hbWUSEgoKZXZlbnRfa2luZBgBIAEoCRIdChV3ZWxsX2tub3duX2V2ZW50X2tpbmQYAiABKAkSEwoLZXZlbnRfY291bnQYAyABKAMSFQoNdmlzaXRvcl9jb3VudBgEIAEoAxIeChZ3ZWxsX2tub3duX2V2ZW50X2NvdW50GAUgASgDEhEKCWR1cGxpY2F0ZRgGIAEoCBIzCg9sYXN0X2V2ZW50X3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIiiwEKF05vbnN0YW5kYXJkUHJvcGVydHlOYW1lEhIKCmV2ZW50X2tpbmQYASABKAkSDAoEbmFtZRgCIAEoCRIXCg93ZWxsX2tub3duX25hbWUYAyABKAkSMwoPbGFzdF9ldmVudF90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIqsBChdSZXBlYXRlZFBhZ2VWaWV3RGV0YWlscxI9CgVzaXRlcxgBIAMoCzIuLmNvbW1vbi50cmFja2luZ2hlYWx0aC52MS5SZXBlYXRlZFBhZ2VWaWV3U2l0ZRIZChFqdWRnZWRfc2l0ZV9jb3VudBgCIAEoAxIXCg9wYWdlX3ZpZXdfY291bnQYAyABKAMSGwoTZmlyc3RfZml4ZWRfdmVyc2lvbhgEIAEoCVgCIsQBChRSZXBlYXRlZFBhZ2VWaWV3U2l0ZRIQCghob3N0bmFtZRgBIAEoCRIXCg9wYWdlX3ZpZXdfY291bnQYAiABKAMSFAoMcmVwZWF0X2NvdW50GAMgASgDEi4KCnN0YXJ0X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE2Jyb3dzZXJfc2RrX3ZlcnNpb24YBSABKAkSHAoUYmVmb3JlX2ZpeGVkX3ZlcnNpb24YBiABKAhYAkJoWlhnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2NvbW1vbi90cmFja2luZ2hlYWx0aC92MTtjb21tb250cmFja2luZ2hlYWx0aHYxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_google_protobuf_timestamp]);
 
 /**
  * What TRACKING_CHECK_KIND_NONSTANDARD_NAMES found.
@@ -154,4 +154,102 @@ export type NonstandardPropertyName = Message<"common.trackinghealth.v1.Nonstand
  */
 export const NonstandardPropertyNameSchema: GenMessage<NonstandardPropertyName> = /*@__PURE__*/
   messageDesc(file_common_trackinghealth_v1_tracking_health, 2);
+
+/**
+ * What TRACKING_CHECK_KIND_REPEATED_PAGE_VIEWS found.
+ *
+ * @generated from message common.trackinghealth.v1.RepeatedPageViewDetails
+ */
+export type RepeatedPageViewDetails = Message<"common.trackinghealth.v1.RepeatedPageViewDetails"> & {
+  /**
+   * The sites where one page view in ten or more repeats the one before it, at most 20: the largest share first.
+   *
+   * @generated from field: repeated common.trackinghealth.v1.RepeatedPageViewSite sites = 1;
+   */
+  sites: RepeatedPageViewSite[];
+
+  /**
+   * How many sites had enough page views to be judged, among the 100 with the most. Zero while page_view_count isn't
+   * means that Pug can't tell yet, and OK then says nothing about the project's sites.
+   *
+   * @generated from field: int64 judged_site_count = 2;
+   */
+  judgedSiteCount: bigint;
+
+  /**
+   * How many page views people sent from sites in the window. Zero for a project that sends none, such as an app's.
+   *
+   * @generated from field: int64 page_view_count = 3;
+   */
+  pageViewCount: bigint;
+
+  /**
+   * The first browser SDK release that sends a page view only when the page changed.
+   *
+   * @generated from field: string first_fixed_version = 4;
+   */
+  firstFixedVersion: string;
+};
+
+/**
+ * Describes the message common.trackinghealth.v1.RepeatedPageViewDetails.
+ * Use `create(RepeatedPageViewDetailsSchema)` to create a new message.
+ */
+export const RepeatedPageViewDetailsSchema: GenMessage<RepeatedPageViewDetails> = /*@__PURE__*/
+  messageDesc(file_common_trackinghealth_v1_tracking_health, 3);
+
+/**
+ * A site whose page views repeat.
+ *
+ * @generated from message common.trackinghealth.v1.RepeatedPageViewSite
+ */
+export type RepeatedPageViewSite = Message<"common.trackinghealth.v1.RepeatedPageViewSite"> & {
+  /**
+   * The host of its pages, such as shop.example.com.
+   *
+   * @generated from field: string hostname = 1;
+   */
+  hostname: string;
+
+  /**
+   * How many of its page views were judged, and how many of those repeat the one before.
+   *
+   * @generated from field: int64 page_view_count = 2;
+   */
+  pageViewCount: bigint;
+
+  /**
+   * @generated from field: int64 repeat_count = 3;
+   */
+  repeatCount: bigint;
+
+  /**
+   * When the first day that was judged started.
+   *
+   * @generated from field: google.protobuf.Timestamp start_time = 4;
+   */
+  startTime?: Timestamp | undefined;
+
+  /**
+   * The browser SDK's release that sent the most of the repeats. Empty when something else sent them.
+   *
+   * @generated from field: string browser_sdk_version = 5;
+   */
+  browserSdkVersion: string;
+
+  /**
+   * Whether at least half of the repeats come from releases before first_fixed_version, which repeat page views by
+   * themselves. browser_sdk_version is then one of those.
+   *
+   * @generated from field: bool before_fixed_version = 6;
+   */
+  beforeFixedVersion: boolean;
+};
+
+/**
+ * Describes the message common.trackinghealth.v1.RepeatedPageViewSite.
+ * Use `create(RepeatedPageViewSiteSchema)` to create a new message.
+ */
+export const RepeatedPageViewSiteSchema: GenMessage<RepeatedPageViewSite> = /*@__PURE__*/
+  messageDesc(file_common_trackinghealth_v1_tracking_health, 4);
 
