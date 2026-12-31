@@ -8,6 +8,7 @@ import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { EventSchema } from '@/hooks/use-global-filter-schema'
 import { getSeriesColor } from '@/lib/event-colors'
 import { asName, isUnseen } from '@/lib/event-names'
 import { compactNumber } from '@/lib/format'
@@ -16,8 +17,9 @@ import { isQueryable } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
 import { findEvents, fitOf, offersFor } from './event-offers'
 
-const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaError: string | null): string => {
+const getSchemaEmptyMessage = (schema: EventSchema | null, schemaError: string | null): string => {
   if (schemaError) return t`Failed to load`
+  if (schema?.unseen) return t`Listed once the event comes in`
   if (schema) return t`No properties`
   return t`Loading...`
 }
@@ -51,7 +53,7 @@ export const PropertyPickerList = ({
   trailingGroup,
   withProfile = false,
 }: {
-  schema: GetFilterSchemaResponse | null
+  schema: EventSchema | null
   schemaError: string | null
   placeholder: string
   mode: PropertyPickerMode
@@ -68,6 +70,9 @@ export const PropertyPickerList = ({
   const customKeys = queryable(schema?.customPropertyKeys)
   const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
+  const hasOthers = !!extraGroup || !!trailingGroup || autoKeys.length + profileKeys.length > 0
+  // Nothing has been counted of an event that hasn't come in.
+  const countOf = ({ count }: PropertyKeyMeta) => (schema?.unseen ? null : compactNumber(count))
 
   return (
     <Command>
@@ -96,14 +101,19 @@ export const PropertyPickerList = ({
                   {pk.name}
                 </span>
                 <span data-slot="command-shortcut" className="ml-auto text-xs text-faint tabular-nums shrink-0">
-                  {compactNumber(pk.count)}
+                  {countOf(pk)}
                 </span>
               </CommandItem>
             ))}
           </CommandGroup>
         )}
-        {customKeys.length > 0 && (
+        {schema?.unseen && customKeys.length === 0 && hasOthers && (
           <CommandGroup heading={t`Custom`}>
+            <div className="px-2 py-1.5 text-muted-foreground text-xs">{schemaMessage}</div>
+          </CommandGroup>
+        )}
+        {customKeys.length > 0 && (
+          <CommandGroup heading={schema?.unseen ? t({ message: 'Standard', context: 'properties' }) : t`Custom`}>
             {customKeys.map(pk => (
               <CommandItem
                 key={pk.name}
@@ -118,7 +128,7 @@ export const PropertyPickerList = ({
                   {pk.name}
                 </span>
                 <span data-slot="command-shortcut" className="ml-auto text-xs text-faint tabular-nums shrink-0">
-                  {compactNumber(pk.count)}
+                  {countOf(pk)}
                 </span>
               </CommandItem>
             ))}

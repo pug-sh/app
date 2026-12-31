@@ -1,10 +1,10 @@
 import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
-import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
-import { fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { type EventSchema, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
 
 export const useSuggestions = (propertyKey: string, source: PropertySource, eventKind?: string) => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -52,7 +52,7 @@ export const useScopedSchema = (kindFilter?: string) => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const kind = kindFilter?.trim() ?? ''
-  const [result, setResult] = useState<{ key: string; schema: GetFilterSchemaResponse | null; error: string | null }>({
+  const [result, setResult] = useState<{ key: string; schema: EventSchema | null; error: string | null }>({
     key: '',
     schema: null,
     error: null,
