@@ -7918,11 +7918,11 @@ msgstr "Этого свойства нет ни в одном событии <0>
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "No <0>{kind}</0> events yet. The goal counts once they come in."
-msgstr "Событий <0>{kind}</0> пока нет. Цель начнёт считать их, когда они придут."
+msgstr "Пока нет событий <0>{kind}</0>. Цель начнёт считать их, когда они придут."
 
 #: src/pages/routegen/insights/none-yet.tsx
 msgid "No <0>{list}</0> events yet"
-msgstr "Событий <0>{list}</0> пока нет"
+msgstr "Пока нет событий <0>{list}</0>"
 
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "No activity for this user"

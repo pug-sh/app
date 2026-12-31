@@ -59,7 +59,7 @@ import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
-import { DidYouMean, NoneYet } from './none-yet'
+import { DidYouMean, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import { MAX_TREND_LINES, type Trends } from './trend'
@@ -531,25 +531,16 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  const noneYetLine =
+  const noneYetLine = (lines: 1 | 2) =>
     unseen.length > 0 ? (
-      <p className="mt-1 flex shrink-0 flex-wrap gap-x-2 text-xs text-muted-foreground wrap-anywhere">
-        <span>
-          <NoneYet names={unseen} />
-        </span>
-        {alike && (
-          <span>
-            <DidYouMean name={alike} onTake={onTakeAlike} />
-          </span>
-        )}
-      </p>
+      <NoneYetLine names={unseen} alike={alike} onTake={onTakeAlike} lines={compact ? lines : undefined} />
     ) : null
   const withNoneYet = (chart: ReactNode) => {
-    if (!noneYetLine) return chart
+    if (unseen.length === 0) return chart
     return (
       <div className={compact ? 'flex h-full min-h-0 flex-col' : undefined}>
         <div className={compact ? 'min-h-0 flex-1' : undefined}>{chart}</div>
-        {noneYetLine}
+        {noneYetLine(2)}
       </div>
     )
   }
@@ -991,7 +982,8 @@ export const InsightsContent = memo(function InsightsContent({
             <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>{renderLegend()}</div>
           </div>
         )}
-        {drawsNothing ? null : noneYetLine}
+        {/* Its chart keeps a readable height in the smallest tile. */}
+        {drawsNothing ? null : noneYetLine(1)}
         {allZero ? null : (
           <Captions
             analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}

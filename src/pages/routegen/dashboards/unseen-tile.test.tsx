@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  ComparePeriod,
+  DashboardTileSchema,
+  DashboardTileViewMode,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -78,13 +82,15 @@ const trend = (...kinds: string[]): Spec => ({
 const board = async ({
   spec = trend('wishlist_added'),
   viewMode = DashboardTileViewMode.LINE,
+  compare,
   period = 'Last 7 days',
   ...props
-}: { spec?: Spec; viewMode?: DashboardTileViewMode; period?: string } & Partial<
+}: { spec?: Spec; viewMode?: DashboardTileViewMode; compare?: ComparePeriod; period?: string } & Partial<
   ComponentProps<typeof DashboardTileBody>
 > = {}) => {
   const store = createStore()
-  const tile = create(DashboardTileSchema, { id: 't1', viewMode, content: { case: 'insight', value: { spec } } })
+  const content = { case: 'insight', value: { spec } } as const
+  const tile = create(DashboardTileSchema, { id: 't1', viewMode, compare, content })
   const drawn = (label: string) => {
     const range = () => refreshTimeRange({ from: OPENED, to: OPENED, label })
     return (
@@ -179,11 +185,21 @@ describe("a board's tile", () => {
     expect(getFilterSchema).not.toHaveBeenCalled()
   })
 
-  it('shows a number as 0, with the event in place of the comparison', async () => {
-    await board({ viewMode: DashboardTileViewMode.KPI })
-    expect(screen.getByText('0')).toBeTruthy()
-    expect(screen.getByText(NONE_YET)).toBeTruthy()
-    expect(screen.queryByText(/^vs /)).toBeNull()
+  it.each([
+    ['compares its number where all its events are in', ['purchase'], '3'],
+    ['shows 0 before its event is in, and compares nothing', ['wishlist_added'], '0'],
+    ['shows the sum of the others where one is missing, and compares nothing', ['purchase', 'wishlist_added'], '3'],
+  ])('%s', async (_, kinds, sum) => {
+    const isMissing = kinds.includes('wishlist_added')
+    await board({
+      spec: trend(...kinds),
+      viewMode: DashboardTileViewMode.KPI,
+      compare: ComparePeriod.PRIOR,
+    })
+    expect(screen.getByText(sum)).toBeTruthy()
+    expect(screen.queryAllByText(NONE_YET)).toHaveLength(isMissing ? 1 : 0)
+    // The seven days before had no purchase.
+    expect(screen.queryAllByText('no prior data')).toHaveLength(isMissing ? 0 : 1)
   })
 
   it('names one that comes in and is written almost the same', async () => {

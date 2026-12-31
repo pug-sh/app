@@ -225,9 +225,6 @@ export const KpiTile = ({
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null
 
-  // Before its event has come in, a number has nothing to be compared with.
-  const waits = !!noneYet && currentSeries.length === 0
-
   // A KPI prints its value in full, with the text its tile adds, so no one size fits every figure: one too wide for
   // its tile shrinks to fit. A hovered bucket keeps the size of the whole range's figure unless it needs more room, or
   // the number would jump as the pointer moves.
@@ -237,29 +234,39 @@ export const KpiTile = ({
 
   // A bucket's value isn't the window's, so the window's tone and compare row step aside. The row keeps its space so
   // the sparkline doesn't resize under the pointer.
-  const summary = (
-    <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <div
-          style={{ '--fit': fit } as CSSProperties}
-          className={cn(
-            'max-w-full shrink-0 truncate font-title tracking-tight tabular-nums',
-            lightMetric
-              ? 'text-[clamp(0.75rem,var(--fit),2.25rem)] leading-10'
-              : 'text-[clamp(0.75rem,var(--fit),1.875rem)] leading-9',
-            !hovered && numberColor,
-          )}
-        >
-          {pending ? <PendingFigure /> : figure}
-        </div>
-        {hovered?.time ? (
-          <span className="truncate text-xs tabular-nums text-muted-foreground">
-            {formatDate(timestampDate(hovered.time))}
-          </span>
-        ) : null}
+  const headline = (
+    <div className="flex shrink-0 items-baseline justify-between gap-3">
+      <div
+        style={{ '--fit': fit } as CSSProperties}
+        className={cn(
+          'max-w-full shrink-0 truncate font-title tracking-tight tabular-nums',
+          lightMetric
+            ? 'text-[clamp(0.75rem,var(--fit),2.25rem)] leading-10'
+            : 'text-[clamp(0.75rem,var(--fit),1.875rem)] leading-9',
+          !hovered && numberColor,
+        )}
+      >
+        {pending ? <PendingFigure /> : figure}
       </div>
-      {noneYet ? <p className="text-xs text-muted-foreground wrap-anywhere">{noneYet}</p> : null}
-      {compareRow && !waits ? <div className={hovered ? 'invisible' : undefined}>{compareRow}</div> : null}
+      {hovered?.time ? (
+        <span className="truncate text-xs tabular-nums text-muted-foreground">
+          {formatDate(timestampDate(hovered.time))}
+        </span>
+      ) : null}
+    </div>
+  )
+  const summary = noneYet ? (
+    // In place of a comparison. A long name makes three lines of it, which the smallest tile holds once the gap above
+    // them gives way.
+    <>
+      {headline}
+      <div className="h-2" />
+      <p className="line-clamp-3 shrink-0 text-xs text-muted-foreground wrap-anywhere">{noneYet}</p>
+    </>
+  ) : (
+    <div className="space-y-2">
+      {headline}
+      {compareRow ? <div className={hovered ? 'invisible' : undefined}>{compareRow}</div> : null}
     </div>
   )
 

@@ -51,9 +51,7 @@ const SPLIT = `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`
 
 const answer = (result: MessageInitShape<typeof FunnelResultSchema>) =>
   create(QueryResponseSchema, { result: { case: 'funnel', value: result } })
-const funnel = (...people: number[]) => [
-  { steps: people.map((total, i) => ({ eventKind: KINDS[i], total })) },
-]
+const funnel = (...people: number[]) => [{ steps: people.map((total, i) => ({ eventKind: KINDS[i], total })) }]
 const asked = (call: number) => query.mock.calls[call][0].spec.sameProperties
 const inAddress = () => new URLSearchParams(window.location.search).get('fp')
 
