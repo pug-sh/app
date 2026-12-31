@@ -188,10 +188,7 @@ const SingleFunnel = ({
 
   return (
     // Its steps are placed in pixels.
-    <div
-      className={cn('relative', compact && (showsTiming ? 'h-2/3 min-h-28 shrink-0' : 'h-full min-h-0'))}
-      data-keeps-width
-    >
+    <div className={cn('relative', compact && (showsTiming ? 'min-h-28 flex-1' : 'h-full min-h-0'))} data-keeps-width>
       <div translate="no" className="contents">
         <VendoredFunnel
           // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
