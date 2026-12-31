@@ -228,12 +228,13 @@ export const NewAndLostChart = memo(function NewAndLostChart({
           >
             {headline}
           </p>
+          {/* An element each, or a page that a browser translates keeps the words of an earlier answer. */}
           <p className="pb-0.5 text-xs text-muted-foreground tabular-nums">
-            {unit}
+            <span>{unit}</span>
             {ratio && !compact ? (
               <>
                 <span className="text-muted-foreground/30"> · </span>
-                {ratio}
+                <span>{ratio}</span>
               </>
             ) : null}
           </p>

@@ -11,10 +11,11 @@ import { compiledThemeAtom } from '@/data/theme.atoms'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import { answerWith, type NewAndLostAnswer, periodFrom, WEEKS } from '@/test/new-and-lost-answers'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import { NewAndLostChart } from './new-and-lost-chart'
 
-const { DAY, WEEK } = Granularity
+const { DAY, WEEK, MONTH } = Granularity
 
 // happy-dom reports every element as 0x0, and an unsized chart draws nothing.
 vi.mock('@/components/charts/chart-parent-size', () => ({
@@ -42,19 +43,19 @@ afterEach(() => {
 
 type Props = { name?: string; ofAnyEvent?: boolean; compact?: boolean }
 // At rest, since its bars grow from nothing.
-const draw = (answer: NewAndLostAnswer = WEEKS, props: Props = {}) =>
-  render(
-    <StaticChartPreviewProvider>
-      <NewAndLostChart
-        result={create(NewAndLostResultSchema, answer)}
-        name=""
-        ofAnyEvent
-        timeZone="UTC"
-        countedAt={new Date('2026-12-23T12:00:00Z')}
-        {...props}
-      />
-    </StaticChartPreviewProvider>,
-  ).container
+const chart = (answer: NewAndLostAnswer = WEEKS, props: Props = {}) => (
+  <StaticChartPreviewProvider>
+    <NewAndLostChart
+      result={create(NewAndLostResultSchema, answer)}
+      name=""
+      ofAnyEvent
+      timeZone="UTC"
+      countedAt={new Date('2026-12-23T12:00:00Z')}
+      {...props}
+    />
+  </StaticChartPreviewProvider>
+)
+const draw = (...answer: Parameters<typeof chart>) => render(chart(...answer)).container
 
 const weeks = (...counts: Parameters<typeof periodFrom>[1][]) =>
   answerWith(
@@ -148,6 +149,14 @@ describe('what stands over the bars', () => {
     expect(screen.queryByText(/came for each one lost/)).toBeNull()
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(4)
   })
+})
+
+it('says what the next answer says on a page that a browser has translated', () => {
+  const { container, rerender } = render(chart())
+  translatePage(container)
+  rerender(chart(answerWith(MONTH, [periodFrom('2026-11-01T00:00:00Z', [40, 6, 900, 100])])))
+  expect(screen.getByText('−54', { selector: 'p' })).toBeTruthy()
+  expect(screen.getByText(sentence('people in the last full month · 0.46 came for each one lost'))).toBeTruthy()
 })
 
 describe('the hover', () => {
