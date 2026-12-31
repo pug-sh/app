@@ -1,18 +1,42 @@
+import { plural } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useMemo } from 'react'
 import { type Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { CompareTo } from '../dashboards/compare-query'
 import { StatTile } from './stat-tile'
+import { filterValues, SCREEN_NAME_PROPERTY } from './traffic-filters'
 import {
   buildTrafficStatQuery,
   formatTrafficStatValue,
   getTrafficStat,
   type NavEvent,
+  type NavKind,
   type TrafficStatId,
   trafficStatIndex,
   trafficStatLabel,
 } from './traffic-queries'
+
+// The visits in the tiles beside it are measured whole, so a page that is picked is in this one's name. Without it, the
+// number would read as all the pages that those visits saw.
+const PageviewsLabel = ({ kind, filters }: { kind: NavKind; filters: readonly ActiveFilter[] }) => {
+  const isWeb = kind === 'page_view'
+  const pages = filterValues(filters, isWeb ? '$pathname' : SCREEN_NAME_PROPERTY)
+  const count = pages.length
+  if (count === 0) return trafficStatLabel('pageviews', kind)
+  if (count > 1) {
+    return isWeb
+      ? plural(count, { one: 'Views of # page', other: 'Views of # pages' })
+      : plural(count, { one: 'Views of # screen', other: 'Views of # screens' })
+  }
+  const page = (
+    <span translate="no" title={pages[0]}>
+      {pages[0]}
+    </span>
+  )
+  return <Trans>Views of {page}</Trans>
+}
 
 export const TrafficStatTile = ({
   statId,
@@ -46,7 +70,13 @@ export const TrafficStatTile = ({
   return (
     <StatTile
       index={trafficStatIndex(statId)}
-      label={trafficStatLabel(statId, nav.kind)}
+      label={
+        statId === 'pageviews' ? (
+          <PageviewsLabel kind={nav.kind} filters={filters} />
+        ) : (
+          trafficStatLabel(statId, nav.kind)
+        )
+      }
       scalarQuery={scalarQuery}
       trendQuery={trendQuery}
       formatValue={value => formatTrafficStatValue(statId, value)}
