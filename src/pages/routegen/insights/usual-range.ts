@@ -99,6 +99,11 @@ export const chartUsual = (
   const whole = wholeBuckets(points, granularity, timeZone, range)
   if (!ranges) {
     if (whole.length < 2) return { caption: t`Pick a longer time to see the usual range` }
+    // A new project's first range is that of its last whole day. An earlier one is alone only between days without a
+    // number, as a conversion has where nobody came, and those have none however long one waits.
+    if (whole.slice(0, -1).some(({ date }) => usual.has(date.getTime()))) {
+      return { caption: t`Couldn't work out the usual range` }
+    }
     return {
       caption: isWeekly
         ? t`No usual range yet: it takes 6 weeks of data`
