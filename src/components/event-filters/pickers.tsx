@@ -304,7 +304,7 @@ export const EventChip = ({
   schemaError,
   color,
   getEventColor,
-  offersUnseen = false,
+  unseen,
 }: {
   value: string
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
@@ -318,11 +318,12 @@ export const EventChip = ({
   schemaError: string | null
   color?: string
   getEventColor?: (eventName: string) => string
-  // Whether an event can be picked before it has come in, and says so until then.
-  offersUnseen?: boolean
+  // The events that haven't come in, by useUnseen, which say so. With it, even an empty one, people can pick such an
+  // event. Left out where the page is about what has happened.
+  unseen?: readonly string[]
 }) => {
   const [open, setOpen] = useState(false)
-  const unseen = offersUnseen && eventsLoaded && isUnseen(events, value)
+  const isMissing = !!unseen?.includes(value)
   const anyOptionLabel = allowAnyEvent ? (anyLabel ?? t`Any event`) : undefined
   const select = (name: string) => {
     setOpen(false)
@@ -350,7 +351,7 @@ export const EventChip = ({
             schemaError={schemaError}
             getEventColor={getEventColor}
             onSelect={select}
-            offersUnseen={offersUnseen}
+            offersUnseen={!!unseen}
           />
         </PopoverContent>
       </Popover>
@@ -366,11 +367,11 @@ export const EventChip = ({
         <PopoverTrigger className="px-2 h-full min-w-0 flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
           {value ? (
             <>
-              <EventDot color={color ?? getSeriesColor(value).dot} unseen={unseen} />
+              <EventDot color={color ?? getSeriesColor(value).dot} unseen={isMissing} />
               <span translate="no" className="truncate" title={value}>
                 {value}
               </span>
-              {unseen && (
+              {isMissing && (
                 <span className="shrink-0 text-muted-foreground">
                   <Trans>none yet</Trans>
                 </span>
@@ -389,7 +390,7 @@ export const EventChip = ({
             schemaError={schemaError}
             getEventColor={getEventColor}
             onSelect={select}
-            offersUnseen={offersUnseen}
+            offersUnseen={!!unseen}
           />
         </PopoverContent>
       </Popover>

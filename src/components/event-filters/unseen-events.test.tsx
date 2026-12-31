@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
@@ -226,7 +226,7 @@ describe('a picked event', () => {
         events={SHOP}
         eventsLoaded
         schemaError={null}
-        offersUnseen
+        unseen={['wishlist_added']}
         {...props}
       />,
     ).container
@@ -235,12 +235,18 @@ describe('a picked event', () => {
     expect(chip().textContent).toBe('eventwishlist_addednone yet')
   })
 
+  it('says nothing of one that comes in', () => {
+    expect(chip({ value: 'purchase' }).textContent).toBe('eventpurchase')
+  })
+
   it.each([
-    ['one that comes in', { value: 'purchase' }],
-    ['one of a page that lists what happened', { offersUnseen: false }],
-    ['any, before the names are there', { events: [], eventsLoaded: false }],
-  ])('doesn’t say so of %s', (_, props) => {
-    expect(within(chip(props)).queryByText('none yet')).toBeNull()
+    ['with a page that says which are missing, though none is', { unseen: [] }, true],
+    ['with a page about what has happened', { unseen: undefined }, false],
+  ])('makes way for one that has not come in only %s', (_, props, isOffered) => {
+    chip(props)
+    fireEvent.click(screen.getByText('wishlist_added'))
+    type('loyalty_card_opened')
+    expect(!!screen.queryByText('Use this name before it comes in')).toBe(isOffered)
   })
 
   it('keeps what is typed into its list out of our own events', () => {

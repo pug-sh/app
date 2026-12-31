@@ -26,7 +26,7 @@ export const EventFilterBar = ({
   maxEvents,
   capReason,
   getEventColor,
-  offersUnseen,
+  unseen,
   extraRows,
   addActions,
 }: {
@@ -53,8 +53,8 @@ export const EventFilterBar = ({
   // of events is its shape.
   capReason?: string
   getEventColor?: (eventName: string) => string
-  // Whether an event can be picked before it has come in. Not on a page that lists what has happened.
-  offersUnseen?: boolean
+  // As EventChip has it.
+  unseen?: readonly string[]
   extraRows?: ReactNode
   addActions?: ReactNode
 }) => {
@@ -83,7 +83,7 @@ export const EventFilterBar = ({
         eventsLoaded={eventsLoaded}
         schemaError={schemaError}
         getEventColor={getEventColor}
-        offersUnseen={offersUnseen}
+        unseen={unseen}
       />
     )
   } else if (capReason) {
@@ -109,7 +109,7 @@ export const EventFilterBar = ({
           color={showLetters && seriesColors ? seriesColors[i % seriesColors.length]?.dot : undefined}
           renderExtra={renderRowExtra}
           getEventColor={getEventColor}
-          offersUnseen={offersUnseen}
+          unseen={unseen}
         />
       ))}
       {extraRows}

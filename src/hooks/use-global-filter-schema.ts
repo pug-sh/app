@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { useAtomValue } from 'jotai'
+import { atom, useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -10,6 +10,9 @@ import { nameComma } from '@/lib/intl'
 
 /** What the events of a kind have. Of one that hasn't come in yet, `unseen`, it is what Pug knows beforehand. */
 export type EventSchema = GetFilterSchemaResponse & { unseen?: boolean }
+
+// Goes up as an unseen event comes in, so that whoever shows its properties reads them again.
+export const arrivalsAtom = atom(0)
 
 const CACHE_TTL = 300_000 // 5 minutes
 const UNSEEN_TTL = 55_000 // Less than the minute after which such an event is asked for again.
@@ -134,6 +137,7 @@ export const useGlobalFilterSchema = ({
 }) => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
+  const arrivals = useAtomValue(arrivalsAtom)
 
   const projectId = headers?.['x-project-id'] ?? ''
 
@@ -193,7 +197,7 @@ export const useGlobalFilterSchema = ({
     return () => {
       cancelled = true
     }
-  }, [kindsKey, insightsRPC, headers])
+  }, [kindsKey, insightsRPC, headers, arrivals])
 
   const hasKinds = kindsKey !== '[]'
   const isCurrent = result.key === kindsKey
