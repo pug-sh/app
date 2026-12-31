@@ -361,6 +361,12 @@ describe('where others can change the dates', () => {
     expect(asked().at(-1)).toEqual({ from: '2026-11-13T11:30:00.000Z', granularity: 'DAY' })
   })
 
+  it('has them for a funnel over time', async () => {
+    const events = ['signup', 'purchase'].map(kind => ({ event: { kind } }))
+    await opened({ tile: drawn({ insightType: InsightType.FUNNEL, events, includePoints: true }) })
+    expect(chip('granularity')).toBe('granularityDay')
+  })
+
   it.each([
     ['a chosen range', () => choose('time', 'Last 7 days')],
     ['chosen bars', () => choose('granularity', 'Week')],

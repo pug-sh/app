@@ -20,6 +20,7 @@ import {
   type Goal,
   goalUnit,
   parseGoal,
+  RATE_FORMAT,
   rollingLabel,
   rollingWindows,
   runningTotalBlockedReason,
@@ -29,31 +30,58 @@ import {
   VIEW_ANALYSIS,
 } from './analysis'
 import type { ViewMode } from './constants'
+import { durationSeconds } from './funnel-options'
+import { rateTrendBlocked, rateTrendNeeds } from './funnel-points'
 import { sessionFormat } from './sessions'
 import { trendBlockedReason, trendNeeds } from './trend'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
 const GOAL_LABEL_MAX = 40
+const WEEK_SECONDS = 604_800
 
 type AnalysisProps = {
   viz: VisualizationOptions | undefined
   view: ViewMode
   granularity: Granularity
-  // How many whole buckets the chart has, where that is known: a trend line needs a few.
+  // How many whole buckets the chart has, where that is known: a trend line needs a few. Of a funnel over time, how many
+  // are final.
   buckets?: number
+  // How long such a funnel gives everybody to convert, in seconds, where nobody picked it.
+  autoLimit?: number
   spec: InsightQuerySpec | undefined
   onChange: (next: Partial<VisualizationOptions>) => void
 }
 
-export function AnalysisControls({ viz, view, granularity, buckets, spec, onChange }: AnalysisProps) {
+// Why a chart can't have a trend line, and what one needs.
+const trendRules = ({ viz, granularity, buckets, autoLimit, spec }: Omit<AnalysisProps, 'view' | 'onChange'>) => {
+  if (!spec?.includePoints) {
+    const { runningTotal } = tileAnalysis(viz, spec)
+    return { blocked: trendBlockedReason({ granularity, runningTotal, buckets }), needs: trendNeeds(granularity) }
+  }
+  // Dates that are long enough for a trend get a week.
+  const limitMs = (durationSeconds(spec.conversionWindow) ?? autoLimit ?? WEEK_SECONDS) * 1000
+  return {
+    blocked:
+      spec.breakdowns.length > 0 ? t`Needs no breakdown` : rateTrendBlocked({ granularity, limitMs, final: buckets }),
+    needs: rateTrendNeeds(granularity, limitMs),
+  }
+}
+
+export function AnalysisControls({ onChange, ...props }: AnalysisProps) {
+  const { viz, view, granularity, buckets, spec } = props
   const id = useId()
   const { rolling, runningTotal, percentStack, trendLine, goals } = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
-  const shares = takes.percentStack && percentStack
-  const trendBlocked = trendBlockedReason({ granularity, runningTotal, buckets })
+  // The rates of a funnel over time have no average of their own, nor a total.
+  const isRate = spec?.includePoints === true
+  const shares = !isRate && takes.percentStack && percentStack
+  const trend = trendRules(props)
+  const trendBlocked = trend.blocked
   // A dashboard's editor can't tell how many days the tile will have, so it says what they have to be.
-  const trendHint = trendBlocked ?? (trendLine && buckets === undefined ? trendNeeds(granularity) : null)
+  const trendHint = trendBlocked ?? (trendLine && buckets === undefined ? trend.needs : null)
+  let goalFormat = shares ? SHARE_FORMAT : sessionFormat(spec, tileValueFormat(viz))
+  if (isRate) goalFormat = RATE_FORMAT
   const add = useRef<HTMLButtonElement>(null)
   const remove = (index: number) => {
     onChange({ goalLines: goals.filter((_, i) => i !== index) })
@@ -63,29 +91,31 @@ export function AnalysisControls({ viz, view, granularity, buckets, spec, onChan
 
   return (
     <div className="space-y-3">
-      <div role="group" aria-label={t`Rolling average or running total`} className="flex flex-wrap gap-1.5">
-        <Choice
-          label={t`None`}
-          selected={!rolling && !runningTotal}
-          onSelect={() => onChange({ rollingWindow: undefined, runningTotal: undefined })}
-        />
-        {rollingWindows(granularity, rolling).map(window => (
+      {isRate ? null : (
+        <div role="group" aria-label={t`Rolling average or running total`} className="flex flex-wrap gap-1.5">
           <Choice
-            key={window}
-            label={rollingLabel(window, granularity)}
-            selected={rolling === window}
-            onSelect={() => onChange({ rollingWindow: window, runningTotal: undefined })}
+            label={t`None`}
+            selected={!rolling && !runningTotal}
+            onSelect={() => onChange({ rollingWindow: undefined, runningTotal: undefined })}
           />
-        ))}
-        <Choice
-          label={t`Running total`}
-          selected={runningTotal}
-          blockedReason={runningTotalBlockedReason(spec)}
-          onSelect={() => onChange({ rollingWindow: undefined, runningTotal: true })}
-        />
-      </div>
+          {rollingWindows(granularity, rolling).map(window => (
+            <Choice
+              key={window}
+              label={rollingLabel(window, granularity)}
+              selected={rolling === window}
+              onSelect={() => onChange({ rollingWindow: window, runningTotal: undefined })}
+            />
+          ))}
+          <Choice
+            label={t`Running total`}
+            selected={runningTotal}
+            blockedReason={runningTotalBlockedReason(spec)}
+            onSelect={() => onChange({ rollingWindow: undefined, runningTotal: true })}
+          />
+        </div>
+      )}
 
-      {takes.percentStack ? (
+      {takes.percentStack && !isRate ? (
         <div className="flex items-center gap-2 text-xs">
           <Checkbox
             id={`${id}-percent`}
@@ -124,7 +154,7 @@ export function AnalysisControls({ viz, view, granularity, buckets, spec, onChan
             <GoalRow
               key={index}
               goal={goal}
-              format={shares ? SHARE_FORMAT : sessionFormat(spec, tileValueFormat(viz))}
+              format={goalFormat}
               onChange={next => onChange({ goalLines: goals.map((each, i) => (i === index ? next : each)) })}
               onRemove={() => remove(index)}
             />
@@ -200,13 +230,13 @@ function GoalRow({
 
 // The Insights page's toolbar has no column for the controls, so there they open from a chip.
 export function AnalysisMenu(props: AnalysisProps) {
-  const { viz, view, granularity, buckets, spec } = props
+  const { viz, view, granularity, spec } = props
   const analysis = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
-  const drawsTrend = takes.trendLine && analysis.trendLine && !trendBlockedReason({ ...analysis, granularity, buckets })
+  const drawsTrend = takes.trendLine && analysis.trendLine && !trendRules(props).blocked
   const on = [
     analysisLabel(analysis, granularity),
-    takes.percentStack && analysis.percentStack && t`Percent stack`,
+    takes.percentStack && analysis.percentStack && !spec?.includePoints && t`Percent stack`,
     drawsTrend && t`Trend line`,
     takes.goals && analysis.goals.length > 0 && t`Target lines`,
   ].filter(Boolean)

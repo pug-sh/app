@@ -19,6 +19,7 @@ import { CompareUnavailable } from '../insights/content'
 import { rowsRead } from '../insights/formula'
 import type { FormulaFigure, TrendsDraw } from '../insights/formula-series'
 import { needsTotal, type SeriesAggregationResolver, seriesTotal } from '../insights/helpers'
+import type { FunnelAnswer } from '../insights/use-over-time'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
 
@@ -30,6 +31,8 @@ export type KpiCompare =
       fillRange: TimeRange | undefined
       coveredRange?: TimeRange
     }
+  // A funnel over time's, which is never a KPI.
+  | { funnel: FunnelAnswer; label: string }
   // The window answered and held nothing, and the label says so.
   | { empty: true; label: string }
   | { error: true; label: string; retry?: () => void }

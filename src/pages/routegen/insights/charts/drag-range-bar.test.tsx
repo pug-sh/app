@@ -798,6 +798,21 @@ describe('the bar a drag leaves', () => {
     expect([bar(), covered(container)]).toEqual([null, undefined])
   })
 
+  it('offers the funnel of one day of a funnel over time, and of no more than one', async () => {
+    const onShowFunnel = vi.fn()
+    const { container } = await renderChart(OrgRole.MEMBER, [], LINES, may(1, 6), { onZoom, onShowFunnel })
+    drag(container, 2, 4)
+    expect(offers()).not.toContain("This day's funnel")
+    escape()
+    click(container, 2)
+    expect(offers()).toEqual([WHY, "This day's funnel", 'Add note'])
+    press("This day's funnel")
+    expect(onShowFunnel.mock.calls).toEqual([
+      [{ from: new Date('2026-05-02T00:00:00Z'), to: new Date('2026-05-02T23:59:59.999Z') }],
+    ])
+    expect([bar(), covered(container)]).toEqual([null, undefined])
+  })
+
   // What sets its range can change with the page, as with another project.
   it('zooms the page in as it is by then', async () => {
     const range = may(1, 6)

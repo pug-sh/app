@@ -45,6 +45,7 @@ import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
+import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
@@ -208,6 +209,9 @@ export const InsightTileView = ({
     () => toFunnelSeriesData(funnelSeriesList, kindOrder),
     [funnelSeriesList, kindOrder, themeRevision],
   )
+  const overTime = useOverTime({ result, spec, granularity, coveredRange, counted }, timeZone)
+  const funnelBefore = comparePrior && compare && 'funnel' in compare ? compare.funnel : undefined
+  const overTimeBefore = useOverTime(funnelBefore, timeZone)
   const retentionLabels = useMemo(
     () =>
       disambiguateLabels(
@@ -367,6 +371,8 @@ export const InsightTileView = ({
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
         funnelResult={result.case === 'funnel' ? result.value : undefined}
+        overTime={overTime}
+        overTimeBefore={overTimeBefore}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}

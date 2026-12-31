@@ -232,6 +232,33 @@ describe('the view a tile is drawn in', () => {
   })
 })
 
+describe('a tile of a funnel over time', () => {
+  const { BAR_GROUPED, KPI, LINE } = DashboardTileViewMode
+  const steps = ['signup', 'purchase'].map(kind => ({ event: { kind } }))
+  const spec = create(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, events: steps, includePoints: true })
+
+  it('is a line, whatever view was stored', () => {
+    expect([BAR_GROUPED, KPI, LINE].map(view => drawnViewMode(spec, view))).toEqual([LINE, LINE, LINE])
+  })
+
+  it('has notes, and of a line’s options those that go with a rate', () => {
+    const tile = create(DashboardTileSchema, {
+      viewMode: BAR_GROUPED,
+      content: { case: 'insight', value: { spec } },
+    })
+    expect(tileDrawsNotes(tile)).toBe(true)
+    expect(tileOptionApplicability(tile)).toEqual({
+      showViewMode: false,
+      showKpiOptions: false,
+      showValueFormat: false,
+      showCompareOption: true,
+      showLegendOption: false,
+      showPieLabelOption: false,
+      showAnalysis: true,
+    })
+  })
+})
+
 describe('a tile of nested totals', () => {
   const { SUNBURST, LINE, PIE, KPI } = DashboardTileViewMode
   const split = create(InsightQuerySpecSchema, {

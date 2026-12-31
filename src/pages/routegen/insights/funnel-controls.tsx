@@ -2,22 +2,25 @@ import type { Duration } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type ComponentProps, useState } from 'react'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isComposing } from '@/lib/composing'
-import { formatSpan } from '@/lib/intl'
 import { CountOncePerChip } from './count-once-per-chip'
-import { conversionWindowFromSeconds, type FunnelOptions } from './funnel-options'
+import { conversionWindowFromSeconds, type FunnelOptions, limitText } from './funnel-options'
+import { sameTimeText } from './over-time-words'
 
 const HOUR = 3_600
 const DAY = 24 * HOUR
 const PRESETS = [HOUR, DAY, 7 * DAY, 30 * DAY]
+// What the chip has for no limit, where there has to be one. 0 is for one that nobody picked.
+const NO_LIMIT = -1
 const units = () => [
-  { name: t`Days`, unit: 'day', seconds: DAY },
-  { name: t`Hours`, unit: 'hour', seconds: HOUR },
-  { name: t`Minutes`, unit: 'minute', seconds: 60 },
-  { name: t`Seconds`, unit: 'second', seconds: 1 },
+  { name: t`Days`, seconds: DAY },
+  { name: t`Hours`, seconds: HOUR },
+  { name: t`Minutes`, seconds: 60 },
+  { name: t`Seconds`, seconds: 1 },
 ]
 
 const CustomWindow = ({ onPick }: { onPick: (window: Duration) => void }) => {
@@ -68,27 +71,34 @@ export const FunnelControls = ({
   options,
   onChange,
   showStepTiming = true,
+  overTime,
   ...steps
 }: {
   options: FunnelOptions
   onChange: (options: FunnelOptions) => void
   showStepTiming?: boolean
+  // Set while the funnel is drawn over time: by what, and the limit that goes without a pick, in seconds, once it's known.
+  overTime?: { granularity: Granularity; autoLimit?: number }
 } & Pick<ComponentProps<typeof CountOncePerChip>, 'kindSchemas' | 'kindError'>) => {
   const value = Number(options.conversionWindow?.seconds ?? 0n)
-  const label = (seconds: number) => {
-    const unit = units().find(unit => seconds % unit.seconds === 0)
-    return unit ? formatSpan(seconds / unit.seconds, unit.unit) : formatSpan(seconds, 'second')
-  }
   const presets = value > 0 && !PRESETS.includes(value) ? [...PRESETS, value].sort((a, b) => a - b) : PRESETS
   const setWindow = (conversionWindow: Duration | undefined) => onChange({ ...options, conversionWindow })
+  const autoText = overTime?.autoLimit && limitText(overTime.autoLimit)
+  const auto = { label: autoText ? t`Auto (${autoText})` : t`Auto`, value: 0 }
+  const unlimited = { label: t`Full date range`, value: overTime ? NO_LIMIT : 0 }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <OptionChip
         label={t`Conversion window`}
-        options={[{ label: t`Full date range`, value: 0 }, ...presets.map(value => ({ label: label(value), value }))]}
+        options={[
+          ...(overTime ? [auto] : []),
+          unlimited,
+          ...presets.map(value => ({ label: limitText(value), value })),
+        ]}
         value={value}
         onChange={value => setWindow(conversionWindowFromSeconds(BigInt(value)))}
+        isOptionDisabled={value => (overTime && value === NO_LIMIT ? sameTimeText(overTime.granularity) : null)}
         footer={close => (
           <CustomWindow
             onPick={window => {
@@ -98,7 +108,7 @@ export const FunnelControls = ({
           />
         )}
       />
-      {showStepTiming && (
+      {showStepTiming && !overTime && (
         <OptionChip
           label={t`Step timing`}
           options={[

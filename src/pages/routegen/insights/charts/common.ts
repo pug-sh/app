@@ -19,7 +19,7 @@ import { nextZoneBucket } from '@/lib/timezone'
 import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
 import type { PeriodChange } from '../period-change'
-import { type Counted, openEnd } from '../still-counting'
+import { type Counted, type OpenEnd, openEnd } from '../still-counting'
 import type { Trends } from '../trend'
 import { formatAxisValue, formatValue, type Room, type ValueFormat } from '../value-format'
 import {
@@ -134,6 +134,14 @@ export type BandRange = { low: number; high: number }
 // What is usual for each bucket: one entry per row of `data`, undefined where a bucket has none.
 export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 
+/** What the hover says of a bucket in a chart's own words. */
+export type ChartHover = {
+  // In place of a series' value.
+  value: (bucket: number, series: number) => string
+  // Below the values, as what they are worked out of.
+  rows?: (bucket: number) => { label: string; value: string }[]
+}
+
 // For a line beside the series' own, which stays the quieter of the two: thinner than the theme's, and never thicker than
 // in Pug.
 export const quietWidth = (line: number | null) => 0.75 * Math.min(line ?? TODAYS_LINE, TODAYS_LINE)
@@ -171,6 +179,8 @@ export const useVendoredChartPrep = (
     goals = [],
     trends = [],
     counted,
+    end,
+    hover,
   }: {
     valueFormat?: ValueFormat
     comparison?: ChartComparison
@@ -178,6 +188,9 @@ export const useVendoredChartPrep = (
     goals?: readonly Goal[]
     trends?: Trends
     counted?: Counted
+    // In place of `counted`, where a bucket can still rise after it is over.
+    end?: OpenEnd
+    hover?: ChartHover
   } = {},
 ) => {
   // A trend's lower end can be under 0, where the axis of a count shouldn't go.
@@ -218,27 +231,30 @@ export const useVendoredChartPrep = (
 
   const open = useMemo(() => {
     const dates = data.map(({ date }) => date)
-    const end = openEnd(dates, counted, start => nextZoneBucket(start, granularity, timeZone))
-    // A rolling average has no value where a bucket isn't over, so its line stops short of there.
-    if (!end || !data.slice(end.from).some(({ values }) => values.some(Number.isFinite))) return undefined
     const has = (index: number, si: number) => Number.isFinite(data[index]?.values[si])
-    const dotted = seriesNames.map((_, si) => dates.some((_, i) => i >= end.from && has(i - 1, si) && has(i, si)))
-    return { ...end, dotted }
-  }, [data, seriesNames, counted, granularity, timeZone])
+    const found = end ?? openEnd(dates, counted, start => nextZoneBucket(start, granularity, timeZone))
+    if (!found) return undefined
+    const { from } = found
+    // A rolling average has no value where a bucket isn't over, so its line stops short of there.
+    if (!end && !data.slice(from).some(({ values }) => values.some(Number.isFinite))) return undefined
+    const dotted = seriesNames.map((_, si) => dates.some((_, i) => i >= from && has(i - 1, si) && has(i, si)))
+    return { ...found, dotted }
+  }, [data, seriesNames, counted, end, granularity, timeZone])
 
   // Without this the tooltip prints the raw dataKey ("series0"): the vendored
   // chart has no equivalent of recharts' chartConfig label map.
   //
-  // Comparison row after the series, then the band's, and last what is still counting: the tooltip colors its hover
-  // dots from these rows by position, in child order, and the last two have no dot.
+  // Comparison row after the series, then the band's, a chart's own, and last what is still counting: the tooltip colors
+  // its hover dots from these rows by position, in child order, and those after the comparison have no dot.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>, now?: Date) => {
       const value = (v: unknown, room: Room = 'full') =>
         point[PENDING_KEY] ? '\u2013' : formatValue(v === null ? Number.NaN : Number(v ?? 0), valueFormat, room)
+      const bucket = data.findIndex(({ date }) => date === point.date)
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,
-        value: value(point[`series${si}`]),
+        value: hover ? hover.value(bucket, si) : value(point[`series${si}`]),
       }))
       if (comparison) {
         rows.push({ color: comparison.color.line, label: comparison.label, value: value(point[COMPARE_KEY]) })
@@ -253,13 +269,13 @@ export const useVendoredChartPrep = (
           value: low === high ? low : t`${low} to ${high}`,
         })
       }
-      const bucket = open ? open.dates.indexOf(point.date as Date) : -1
+      rows.push(...(hover?.rows?.(bucket) ?? []).map(row => ({ color: '', ...row })))
       if (open && bucket >= open.from) {
         rows.push({ color: '', label: openBucketText(open, bucket, timeZone, now), value: '' })
       }
       return rows
     },
-    [seriesNames, seriesColors, comparison, band, valueFormat, open, timeZone],
+    [data, seriesNames, seriesColors, comparison, band, valueFormat, hover, open, timeZone],
   )
   const formatTick = useCallback((value: number) => formatAxisValue(value, valueFormat), [valueFormat])
 

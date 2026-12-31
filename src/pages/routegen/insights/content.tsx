@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
+import { type ComponentProps, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -35,6 +35,7 @@ import {
   DataTable,
   FunnelBreakdownView,
   FunnelChart,
+  FunnelOverTime,
   type FunnelSeriesData,
   FunnelTimingChart,
   HowOftenChart,
@@ -56,6 +57,7 @@ import { retentionBuckets } from './charts/retention-buckets'
 import type { EndCaption } from './charts/still-counting'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
+import type { OverTime } from './funnel-points'
 import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
@@ -71,13 +73,18 @@ import { formatValue, type ValueFormat } from './value-format'
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
 const SUNBURST_HEIGHT = 'h-88.75 @3xl:h-106'
 
-export type CompareCaption = 'line' | 'empty'
+// 'few' is a funnel's over time alone: whoever there was in the earlier period made no line.
+export type CompareCaption = 'line' | 'empty' | 'few'
 
-const compareText = (caption: CompareCaption) =>
-  caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
+const compareText = (caption: CompareCaption) => {
+  if (caption === 'few') return t`Too little data in the previous period for a line`
+  return caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
+}
 
 const endText = (caption: EndCaption) =>
   caption === 'counting' ? t`Dotted end is still counting` : t`Dotted end is incomplete`
+
+const likelyText = () => t`Shaded band is where the rate likely is, with so few people`
 
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
@@ -86,12 +93,15 @@ const Captions = ({
   analysis,
   comparison,
   report,
+  band,
   end,
 }: {
   // What each point holds, when that isn't its bucket's own value.
-  analysis: string | undefined
+  analysis?: string
   comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
+  // What a band behind the line is.
+  band?: string
   end: EndCaption | undefined
 }) => {
   useEffect(() => {
@@ -99,7 +109,7 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && compareText(comparison), end && endText(end)]
+  const text = [analysis, comparison && !report && compareText(comparison), band, end && endText(end)]
     .filter(Boolean)
     .join(' · ')
   return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
@@ -175,6 +185,9 @@ export const InsightsContent = memo(function InsightsContent({
   funnelResult,
   timingPlot,
   onTimingPlot,
+  overTime,
+  overTimeBefore,
+  overTimeHelp,
   retentionLacks,
   retentionResult,
   resultSpec,
@@ -271,6 +284,12 @@ export const InsightsContent = memo(function InsightsContent({
   // Draws how long its steps took instead, which the answer has to hold.
   timingPlot?: TimingPlot
   onTimingPlot?: (plot: TimingPlot) => void
+  // The rate of each bucket, which the answer has where its question asked for them and the server knows them.
+  overTime?: OverTime
+  // The same of the earlier period.
+  overTimeBefore?: OverTime
+  // Set where a person can change the time to convert and the dates.
+  overTimeHelp?: ComponentProps<typeof FunnelOverTime>['help']
   // What keeps a retention from being added up (see totalsMissing).
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
@@ -362,8 +381,9 @@ export const InsightsContent = memo(function InsightsContent({
   const [endCaption, setEndCaption] = useState<EndCaption>()
   // A board has a dozen charts, and a line under each would only repeat what the hover says.
   const saysEnd = !compact || alone
+  const isOverTime = resultCase === 'funnel' && !!resultSpec?.includePoints
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
-  const drawsLines = viewMode === 'line' || viewMode === 'area'
+  const drawsLines = isOverTime || viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
   const drawableBand = viewMode === 'area' ? band : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
@@ -692,6 +712,41 @@ export const InsightsContent = memo(function InsightsContent({
         saysHow={!compact}
       />
     )
+
+    if (isOverTime) {
+      if (!overTime) return renderReason(t`This server doesn't support this kind of chart yet`)
+      const overTimeBody = (
+        <>
+          {oncePerLine}
+          <FunnelOverTime
+            overTime={overTime}
+            granularity={granularity}
+            timeZone={timeZone}
+            oncePer={oncePer?.property}
+            comparedTo={comparisonLabel}
+            before={overTimeBefore}
+            showsTrend={analysis?.trendLine}
+            goals={analysis?.goals}
+            compact={compact}
+            help={overTimeHelp}
+            onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
+            captions={({ hasBand, comparison }) => (
+              <>
+                <Captions
+                  comparison={comparison}
+                  report={onComparisonCaption}
+                  band={hasBand && saysEnd ? likelyText() : undefined}
+                  end={endCaption}
+                />
+                {compareFailedRow}
+              </>
+            )}
+          />
+          {renderTruncationNotice(funnelSeriesData.length)}
+        </>
+      )
+      return withNoneYet(compact ? <div className="flex h-full min-h-0 flex-col">{overTimeBody}</div> : overTimeBody)
+    }
 
     if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)

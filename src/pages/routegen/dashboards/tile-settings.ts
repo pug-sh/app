@@ -144,6 +144,8 @@ export const tileViewModeFor = (insightType: InsightType, viewMode: DashboardIns
 // The view a query is drawn in. A tile switched from trends keeps the view it had there, for when it is switched back, so
 // its `viewMode` alone doesn't say that it is a number. A trend left on the view of another type is a line.
 export const drawnViewMode = (spec: InsightQuerySpec | undefined, viewMode: DashboardTileViewMode | undefined) => {
+  // A funnel over time.
+  if (spec?.includePoints) return DashboardTileViewMode.LINE
   const own = TILE_VIEW_OF_TYPE[spec?.insightType ?? InsightType.UNSPECIFIED]
   if (own) return own
   // Nested totals are drawn no other way. A sunburst that can't have them is a line, and so is the answer that a tile
@@ -172,7 +174,8 @@ export const isUnreadableTile = ({ content }: DashboardTile) =>
 
 // Whether a tile's chart has notes. A trend's number, pie, sunburst and table have none.
 export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) => {
-  if (content.case !== 'insight' || content.value.spec?.insightType !== InsightType.TRENDS) return false
-  const drawn = drawnViewMode(content.value.spec, viewMode)
+  const spec = content.case === 'insight' ? content.value.spec : undefined
+  if (spec?.insightType !== InsightType.TRENDS && !spec?.includePoints) return false
+  const drawn = drawnViewMode(spec, viewMode)
   return drawn !== DashboardTileViewMode.KPI && viewDrawsNotes(dashboardTileViewModeToViewMode(drawn))
 }

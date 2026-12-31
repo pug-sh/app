@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
@@ -13,7 +13,7 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, type InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
@@ -219,10 +219,7 @@ it("shows an answer's age once it turns old while the board is being edited", ()
   expect(shown()).toBe(true)
 })
 
-const signups = (
-  viewMode: DashboardTileViewMode,
-  more: { includeBots?: boolean; events?: { event: { kind: string } }[] } = {},
-) =>
+const signups = (viewMode: DashboardTileViewMode, more: MessageInitShape<typeof InsightQuerySpecSchema> = {}) =>
   create(DashboardTileSchema, {
     id: 't1',
     displayName: 'Visitors',
@@ -557,6 +554,25 @@ it('names, and opens in Insights, the chart on screen while the next one loads',
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   const href = (await screen.findByRole('menuitem', { name: 'Open in Insights' })).getAttribute('href') ?? ''
   expect(new URLSearchParams(href.split('?')[1]).get(TIME_FROM_PARAM)).toBe(String(loaded.from.getTime()))
+})
+
+// The address has the dates without their name, and without the limit Insights would fit one to the days so far.
+it('opens a funnel over time in Insights with the limit its month has on the board', async () => {
+  const tile = signups(DashboardTileViewMode.BAR_GROUPED, {
+    insightType: InsightType.FUNNEL,
+    includePoints: true,
+    events: ['signup', 'purchase'].map(kind => ({ event: { kind } })),
+  })
+  const month = { from: new Date(2026, 11, 1), to: new Date(2026, 11, 5, 9), label: 'This month' }
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody tile={tile} globalTimeRange={month} globalGranularity={Granularity.DAY} />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  const href = (await screen.findByRole('menuitem', { name: 'Open in Insights' })).getAttribute('href') ?? ''
+  const { includePoints, conversionWindow } = readFilterQueryParams(href.slice(href.indexOf('?')))
+  expect([includePoints, conversionWindow?.seconds]).toEqual([true, 604_800n])
 })
 
 it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no link", async () => {

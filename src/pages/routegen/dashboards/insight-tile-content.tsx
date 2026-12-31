@@ -30,6 +30,7 @@ import { PartLinksProvider } from '../insights/charts/part-links'
 import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
+import { withWholeLimit } from '../insights/funnel-options'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
@@ -236,14 +237,14 @@ export const DashboardInsightContent = ({
   const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
-    const spec = query.spec && withoutFormulas(query.spec)
+    const spec = query.spec && withWholeLimit(withoutFormulas(query.spec), effectiveTimeRange)
     return create(QueryRequestSchema, {
       ...query,
       spec: spec && isNumber ? ofAllSessions(spec) : spec,
       granularity: effectiveGranularity,
       timeRange: create(TimeRangeSchema, toProtoTimeRange(alignedTimeRange)),
     })
-  }, [effectiveGranularity, alignedTimeRange, query, isNumber])
+  }, [effectiveGranularity, effectiveTimeRange, alignedTimeRange, query, isNumber])
 
   // The Refresh each query last landed, so a Refresh runs the tile again until it lands, and only then.
   const mainRefreshes = useRef(refreshes)
@@ -370,6 +371,7 @@ export const DashboardInsightContent = ({
       return { pending: true, label: compareLabel }
     }
     const { result, granularity, fillRange, coveredRange } = comparisonData
+    if (result.case === 'funnel') return { funnel: comparisonData, label: compareLabel }
     if (result.case !== 'trends') return undefined
     // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
     if (result.value.series.every(series => series.points.length === 0)) {

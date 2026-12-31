@@ -107,6 +107,7 @@ import {
   howOftenCsv,
   mapCsv,
   nestedTotalsCsv,
+  overTimeCsv,
   retentionCsv,
   topKCsv,
   trendsCsv,
@@ -119,6 +120,8 @@ import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-ed
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
+import { conversionWindowFromSeconds, durationSeconds, limitText, wholePeriodLimit } from './funnel-options'
+import { hasRate } from './funnel-points'
 import { toFunnelSeriesData } from './funnel-series'
 import { drawsTimes, type TimingPlot } from './funnel-timing'
 import {
@@ -137,6 +140,7 @@ import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteRea
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
 import { ignoresProperty, oncePerOf } from './once-per'
+import { eachText, onceText } from './over-time-words'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason } from './retention-days'
 import {
@@ -155,6 +159,7 @@ import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
 import { TopKControls } from './top-k-controls'
 import { seriesTrends, wholeBuckets } from './trend'
+import { useOverTime } from './use-over-time'
 import { usePriorPeriod } from './use-prior-period'
 import {
   buildSankeyData,
@@ -244,6 +249,7 @@ const Insights = () => {
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
     sameProperties: initialFilterState.sameProperties,
+    includePoints: initialFilterState.includePoints,
   }))
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [breakdowns, setBreakdowns] = useState(() => initialFilterState.breakdowns)
@@ -363,13 +369,21 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
-  const canShowFunnelTiming = isFunnel && validEntries.length > 1
-  const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
+  const hasFunnelViews = isFunnel && validEntries.length > 1
+  const showOverTime = hasFunnelViews && funnelOptions.includePoints
+  const showFunnelTiming = hasFunnelViews && !showOverTime && funnelView === 'timing'
+  const pickFunnelView = (view: typeof funnelView | 'over-time') => {
+    setFunnelOptions(last => ({ ...last, includePoints: view === 'over-time' }))
+    setFunnelView(view === 'timing' ? view : 'conversion')
+  }
+  const wholeLimit = useMemo(() => (showOverTime ? wholePeriodLimit(timeRange) : undefined), [showOverTime, timeRange])
+  const conversionWindow = funnelOptions.conversionWindow ?? wholeLimit
   // A trend of events or of sessions, which are the same chart.
   const drawsTrends = (isTrends && !isWeekdayHour) || isSessions
+  const drawsOverDates = drawsTrends || showOverTime
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
-  const isTimeSeriesInsight = drawsTrends || isRetention
+  const isTimeSeriesInsight = drawsOverDates || isRetention
   // The others have a dimension or a step of their own, or none to be split by.
   const takesBreakdowns = !isTopK && !isMap && !isUserFlow && !isHowOften
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
@@ -387,7 +401,7 @@ const Insights = () => {
       granularity,
       timeRange,
       exactStart,
-      comparePrior: drawsTrends && comparePrior,
+      comparePrior: drawsOverDates && comparePrior,
       breakdowns,
       breakdownLimit,
       nestBreakdowns: isSunburst,
@@ -403,7 +417,7 @@ const Insights = () => {
     sentEntries,
     formulas.formulas,
     isTrends,
-    drawsTrends,
+    drawsOverDates,
     propFilters,
     askedType,
     granularity,
@@ -505,7 +519,13 @@ const Insights = () => {
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
         ...(isFunnel
-          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          ? {
+              ...funnelOptions,
+              conversionWindow,
+              includePoints: showOverTime,
+              // The line has no times between the steps.
+              includeStepTiming: !showOverTime && (showFunnelTiming || funnelOptions.includeStepTiming),
+            }
           : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
@@ -527,6 +547,8 @@ const Insights = () => {
     isFunnel,
     isSunburst,
     showFunnelTiming,
+    showOverTime,
+    conversionWindow,
     takesBreakdowns,
     insightType,
     askedType,
@@ -570,6 +592,7 @@ const Insights = () => {
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
+    overTime: showOverTime || undefined,
     sameProperties: askedSpec.sameProperties,
     topK: isTopK ? topK : undefined,
     map: isMap ? map : undefined,
@@ -637,6 +660,7 @@ const Insights = () => {
           ? { retentionMeasure: RetentionMeasure[askedSpec.retentionMeasure].toLowerCase() }
           : {}),
         ...(askedSpec.session ? { sessionMetric: SessionMetric[askedSpec.session.metric].toLowerCase() } : {}),
+        ...(askedSpec.includePoints ? { overTime: true } : {}),
       })
       return resultFor(request, resp, timeRange && { range: timeRange, at: askedAt })
     },
@@ -654,10 +678,12 @@ const Insights = () => {
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
   // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer. So does a
-  // line's in a sunburst, and the other way round. Or it has no times between steps, like one about a single event.
+  // line's in a sunburst or a funnel, and the other way round. Or it has no times between steps, like one about a single
+  // event.
   const answersOther =
     formType(resultSpec) !== askedType ||
     resultSpec?.nestBreakdowns !== isSunburst ||
+    resultSpec.includePoints !== showOverTime ||
     (showFunnelTiming && !(resultSpec?.includeStepTiming && resultSpec.events.length > 1))
   const pending = asks && !error && answersOther
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
@@ -668,6 +694,11 @@ const Insights = () => {
   }, [result, resultKinds])
 
   const funnelResult = result.case === 'funnel' ? result.value : undefined
+  const overTime = useOverTime(queried, reportingTimeZone)
+  const limit = overTime?.limit
+  // The one that goes without a pick, once the server has said which.
+  const autoLimit = durationSeconds(wholeLimit ?? (resultSpec?.conversionWindow ? undefined : limit))
+  const everyoneGets = durationSeconds(funnelOptions.conversionWindow) ?? autoLimit
   // One with values by position has none where nobody did its first event, nor has a split funnel. A funnel by a
   // property has none where no event has it.
   const canLackSeries =
@@ -712,13 +743,20 @@ const Insights = () => {
     const tileViewMode = tileViewModeFor(insightType, viewMode)
     compareBlocked = compareBlockedReason(tileViewMode, resultKey === queryKey ? noteChart : tileSpec)
   }
-  const comparing = drawsTrends && comparePrior && !compareBlocked
+  const comparing = drawsOverDates && comparePrior && !compareBlocked
+  const asksPrior = comparing && asks && resultKey === queryKey && (drawsTrends || !!limit)
+  // The earlier dates can be fewer, for which the server would pick a shorter limit.
+  const priorRequest = useMemo(
+    () => (limit ? { ...request, spec: { ...askedSpec, conversionWindow: limit } } : request),
+    [limit, request, askedSpec],
+  )
   const prior = usePriorPeriod(
-    comparing && asks && resultKey === queryKey ? request : undefined,
+    asksPrior ? priorRequest : undefined,
     queried?.coveredRange,
     timeRange,
     reportingTimeZone,
   )
+  const overTimeBefore = useOverTime(prior.funnel, reportingTimeZone)
 
   // A count with no rows still means zero. If the prior window had data, draw that fall on the current window's axis.
   const priorSeries = prior.trends?.series
@@ -866,9 +904,26 @@ const Insights = () => {
   // Render helpers.
   const getEventColorDot = useCallback((eventName: string) => getSeriesColor(eventName).dot, [themeRevision])
 
+  const overTimeHelp = useMemo(
+    () => ({
+      onLimit: (seconds: number) =>
+        setFunnelOptions(last => ({ ...last, conversionWindow: conversionWindowFromSeconds(BigInt(seconds)) })),
+      onRange: handleTimeRangeChange,
+    }),
+    [handleTimeRangeChange],
+  )
+  // With the limit that the line went by. Without one the funnel would count only what happened on that day.
+  const showBucketFunnel = useCallback(
+    (range: TimeRange) => {
+      handleTimeRangeChange(range)
+      setFunnelOptions(last => ({ ...last, conversionWindow: limit, includePoints: false }))
+    },
+    [handleTimeRangeChange, limit],
+  )
+
   const chartRef = useRef<HTMLDivElement>(null)
   const timelineId = useId()
-  const hasNotes = drawsTrends && viewDrawsNotes(viewMode)
+  const hasNotes = showOverTime || (drawsTrends && viewDrawsNotes(viewMode))
   const toggleTimeline = () => {
     if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
     setTimelineOpen(!timelineOpen)
@@ -876,6 +931,7 @@ const Insights = () => {
   let drawnCount = isSunburst ? nestedTotals.length : resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
   if (result.case === 'funnel' && showFunnelTiming) drawnCount = funnelSeriesData.filter(drawsTimes).length
+  if (overTime) drawnCount = overTime.lines.filter(hasRate).length
   if (result.case === 'userFlow') drawnCount = result.value.nodes.length
   if (result.case === 'howOften') drawnCount = result.value.ranges.length
   if (result.case === 'weekdayHour') drawnCount = result.value.hours.filter(({ value }) => value > 0).length
@@ -883,7 +939,8 @@ const Insights = () => {
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
     (result.case === 'retention' && isOlderAnswer(result.value, resultSpec)) ||
-    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value))
+    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value)) ||
+    (result.case === 'funnel' && resultSpec?.includePoints === true && !overTime)
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -915,6 +972,11 @@ const Insights = () => {
     }
     if (result.case === 'weekdayHour' && drawnCount > 0) {
       return { name: 'pug-insights-weekday-hour.csv', write: () => weekdayHourCsv(result.value, resultSpec) }
+    }
+    if (drawnCase === 'funnel' && overTime) {
+      if (drawnCount === 0) return undefined
+      const write = () => overTimeCsv(overTime, resultBreakdowns, resultGranularity, reportingTimeZone)
+      return { name: 'pug-insights-funnel-over-time.csv', write }
     }
     if (drawnCase === 'funnel' && hasFunnelData(funnelSeriesData)) {
       return {
@@ -976,29 +1038,38 @@ const Insights = () => {
     hasNoBuckets,
   ])
 
-  const chartTitle = shareCardTitle({
+  const questionTitle = shareCardTitle({
     insightType: askedType,
     eventKinds: chartEventKinds(),
     topK,
     sessionMetric: askedSpec.session?.metric,
     oncePer: askedSpec.sameProperties[0],
   })
+  // Its link and its tile are of this view too, beside others of the same funnel.
+  const chartTitle = showOverTime ? `${questionTitle} · ${t`Over time`}` : questionTitle
   const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
   const shareLink = (title: string) =>
     tileSpec &&
     timeRange && (
       <ShareLink
         title={title}
-        spec={tileSpec}
+        // Its dates keep their name, so a month that grows keeps its limit there too.
+        spec={showOverTime ? { ...tileSpec, conversionWindow } : tileSpec}
         viewMode={viewMode}
         viewReason={
           showFunnelTiming ? t`A link can't show this view yet. Switch it back to Conversion first.` : undefined
         }
-        visualization={drawsTrends ? visualization : undefined}
+        visualization={drawsOverDates ? visualization : undefined}
         granularity={granularity}
         range={timeRange}
       />
     )
+  // How many a trend line can go by.
+  const countBuckets = () => {
+    if (overTime) return overTime.final
+    if (drawing.tablePoints.length === 0) return undefined
+    return wholeBuckets(drawing.tablePoints, resultGranularity, reportingTimeZone, queried?.coveredRange).length
+  }
   const viewChip = (
     <OptionChip
       label={t`view`}
@@ -1057,7 +1128,7 @@ const Insights = () => {
                     : undefined
                 }
                 viewMode={viewMode}
-                visualization={drawsTrends ? visualization : undefined}
+                visualization={drawsOverDates ? visualization : undefined}
                 range={timeRange}
               />
             ) : null}
@@ -1083,16 +1154,17 @@ const Insights = () => {
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
           {isMap && <MapControls map={map} onChange={setMap} schema={globalSchema} schemaError={globalSchemaError} />}
-          {canShowFunnelTiming && (
+          {hasFunnelViews && (
             <OptionChip
               label={t`view`}
               icon={BarChart3}
               options={[
                 { label: t`Conversion`, value: 'conversion' },
+                { label: t`Over time`, value: 'over-time' },
                 { label: t`Time to convert`, value: 'timing' },
               ]}
-              value={funnelView}
-              onChange={setFunnelView}
+              value={showOverTime ? 'over-time' : funnelView}
+              onChange={pickFunnelView}
             />
           )}
           {isWeekdayHour && viewChip}
@@ -1118,7 +1190,7 @@ const Insights = () => {
                 />
               )}
               {drawsTrends && viewChip}
-              {drawsTrends && (
+              {drawsOverDates && (
                 <OptionChip
                   label={t`compare`}
                   icon={History}
@@ -1131,17 +1203,13 @@ const Insights = () => {
                   isOptionDisabled={value => (value === 'prior' ? compareBlocked : null)}
                 />
               )}
-              {drawsTrends && takesAnalysis && (
+              {(showOverTime || (drawsTrends && takesAnalysis)) && (
                 <AnalysisMenu
                   viz={visualization}
-                  view={viewMode}
+                  view={showOverTime ? 'line' : viewMode}
                   granularity={granularity}
-                  buckets={
-                    resultKey === queryKey && drawing.tablePoints.length > 0
-                      ? wholeBuckets(drawing.tablePoints, resultGranularity, reportingTimeZone, queried?.coveredRange)
-                          .length
-                      : undefined
-                  }
+                  buckets={resultKey === queryKey ? countBuckets() : undefined}
+                  autoLimit={autoLimit}
                   spec={askedSpec}
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
@@ -1204,9 +1272,26 @@ const Insights = () => {
                   options={funnelOptions}
                   onChange={setFunnelOptions}
                   showStepTiming={!showFunnelTiming}
+                  overTime={showOverTime ? { granularity, autoLimit } : undefined}
                   kindSchemas={kindSchemas}
                   kindError={kindError}
                 />
+              )}
+              {showOverTime && (
+                // As high before the server has said how long everybody gets.
+                <p className="min-h-4 text-xs text-muted-foreground">
+                  {everyoneGets ? (
+                    <>
+                      {eachText(limitText(everyoneGets), granularity)}
+                      {funnelOptions.sameProperties.length === 0 && (
+                        <>
+                          {sentenceGap()}
+                          {onceText()}
+                        </>
+                      )}
+                    </>
+                  ) : null}
+                </p>
               )}
               {isRetention && !addsUp && (
                 <RowsHint
@@ -1304,6 +1389,7 @@ const Insights = () => {
         granularity={resultGranularity}
         chartQuery={noteChart}
         onZoom={handleTimeRangeChange}
+        onShowFunnel={showOverTime && limit ? showBucketFunnel : undefined}
       >
         {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
             object, so it sits on the card surface rather than flush on the canvas. As in a tile, a chart can go by the
@@ -1362,6 +1448,9 @@ const Insights = () => {
                 funnelResult={funnelResult}
                 timingPlot={showFunnelTiming ? timingPlot : undefined}
                 onTimingPlot={setTimingPlot}
+                overTime={overTime}
+                overTimeBefore={overTimeBefore}
+                overTimeHelp={overTimeHelp}
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}

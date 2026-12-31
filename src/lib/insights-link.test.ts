@@ -876,6 +876,14 @@ describe('tileLinks', () => {
       expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(funnel))
     })
 
+    it('keeps a funnel over time, by the bars of its board', () => {
+      const overTime = spec({ insightType: FUNNEL, events: steps, includePoints: true })
+      const { insights } = tileLinks(overTime, { ...WINDOW, granularity: Granularity.WEEK })
+      const there = readFilterQueryParams(searchOf(insights))
+      expect(there).toMatchObject({ includePoints: true, granularity: Granularity.WEEK })
+      expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(overTime))
+    })
+
     it("keeps a ranking's own limit", () => {
       const best = spec({
         insightType: TOP_K,

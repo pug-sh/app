@@ -180,6 +180,8 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 // count or sum is, and so is anything said of sessions. An average of events starts at its first bucket with data. A KPI
 // compares one figure, whatever makes it up. With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
+  // A funnel over time is a line in any view, and has every bucket.
+  if (spec?.includePoints) return spec.breakdowns.length > 0 ? t`Needs no breakdown` : null
   const drawn = drawnViewMode(spec, viewMode)
   if (drawn === DashboardTileViewMode.KPI) return null
   if (!drawsComparisonLine(drawn)) return t`Needs a line or area chart`

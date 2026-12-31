@@ -189,6 +189,15 @@ describe('openLink', () => {
     expect(openLink(questionLink(asking(spec)))).toEqual({ search: expect.any(String) })
   })
 
+  it('opens a funnel over time by its own bars, and without the times it draws none of', () => {
+    const overTime = { insightType: FUNNEL, events: [signup, purchase], includePoints: true }
+    const byWeek = openLink(questionLink(asking(overTime, { granularity: Granularity.WEEK })))
+    expect(new URLSearchParams(byWeek.search).get('gr')).toBe(String(Granularity.WEEK))
+    expect(byWeek).not.toEqual(openLink(questionLink(asking(overTime))))
+    const timed = openLink(questionLink(asking({ ...overTime, includeStepTiming: true })))
+    expect(new URLSearchParams(timed.search).get('fo')).toBe('1')
+  })
+
   // The server counts all of them then, with a line for each kind.
   it('opens a trend that names no event as one of any event', () => {
     const named = openLink(questionLink(asking({ insightType: TRENDS, events: [anyEvent] })))

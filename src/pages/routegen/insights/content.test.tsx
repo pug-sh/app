@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,11 +20,14 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import { daysFrom, KINDS, pointsAnswer, repeat } from '@/test/funnel-points'
 import { inZone } from '@/test/timezone'
 import { weekOf } from '@/test/weekday-hour-answers'
 import type { ChartPoint } from './charts/types'
 import type { ViewMode } from './constants'
 import { InsightsContent } from './content'
+import { overTimeOf } from './funnel-points'
+import { toFunnelSeriesData } from './funnel-series'
 import type { Trend } from './trend'
 import { buildSankeyData } from './user-flow'
 
@@ -560,6 +563,101 @@ describe('InsightsContent of sessions', () => {
   it('says where a slice is only the average of its days', () => {
     pie()
     expect(screen.getByText('avg').previousElementSibling?.textContent).toBe('25')
+  })
+})
+
+describe('InsightsContent of a funnel over time', () => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.FUNNEL,
+    includePoints: true,
+    events: KINDS.map(kind => ({ event: { kind } })),
+  })
+  const { DAY } = Granularity
+  const answer = (buckets: string, first = '2026-12-08', limit?: number) =>
+    pointsAnswer({ '': buckets }, daysFrom(first, buckets.split(' ').length), { limit })
+  const ratesOf = (result: ReturnType<typeof answer>) =>
+    overTimeOf(result, { kinds: KINDS, granularity: DAY, timeZone: 'UTC', range: undefined, counted: undefined })
+  // As the page and a tile hand an answer on.
+  const drawn = (result = answer(repeat(14, '1000/300'))) => ({
+    ...base,
+    resultCase: 'funnel',
+    isTrends: false,
+    granularity: DAY,
+    chartData: [],
+    points: [],
+    resultSpec: spec,
+    funnelResult: result,
+    funnelSeriesData: toFunnelSeriesData(result.series, KINDS),
+    overTime: ratesOf(result),
+    timeZone: 'UTC',
+  })
+  const NAME = 'app_open → purchase within 7 days'
+  const FEW = 'Too little data in the previous period for a line'
+  const BAND = 'Shaded band is where the rate likely is, with so few people'
+  const earlier = () => ratesOf(answer(repeat(14, '1000/230'), '2026-11-24'))
+
+  // The view is the last one of a trend, or a tile's own, and says nothing of a funnel.
+  it.each(['area', 'bar-grouped', 'table'] as const)('draws the rates, whatever the view (%s)', viewMode => {
+    const props = drawn()
+    const { container } = render(<InsightsContent {...props} viewMode={viewMode} />)
+    expect(screen.getByText(NAME)).toBeTruthy()
+    expect(container.querySelector(`path[stroke="${props.overTime?.lines[0].color.line}"]`)).not.toBeNull()
+  })
+
+  it('says so where the server doesn’t know them yet', () => {
+    render(<InsightsContent {...drawn()} overTime={undefined} />)
+    expect(screen.getByText("This server doesn't support this kind of chart yet")).toBeTruthy()
+  })
+
+  it('says that nobody started', () => {
+    render(<InsightsContent {...drawn(answer('0/0 0/0'))} />)
+    expect(screen.getByText(EMPTY)).toBeTruthy()
+  })
+
+  it('names the band and the dashed line under it', () => {
+    const few = answer(repeat(14, '60/18'))
+    const { container, rerender } = render(<InsightsContent {...drawn(few)} />)
+    expect(shows(container, BAND)).toBe(true)
+    // On a board only the hover says it.
+    rerender(<InsightsContent {...drawn(few)} compact />)
+    expect(shows(container, BAND)).toBe(false)
+
+    rerender(<InsightsContent {...drawn()} comparisonLabel="vs prior 14 days" overTimeBefore={earlier()} />)
+    expect(shows(container, CAPTION)).toBe(true)
+    expect(shows(container, 'up from')).toBe(true)
+  })
+
+  it('says why no dashed line is there, inline or to a hoisting caller', () => {
+    const few = ratesOf(answer(repeat(14, '9/2'), '2026-11-24'))
+    const props = { ...drawn(), comparisonLabel: 'vs prior 14 days', overTimeBefore: few }
+    const { container, rerender } = render(<InsightsContent {...props} />)
+    expect(shows(container, FEW)).toBe(true)
+
+    const onComparisonCaption = vi.fn()
+    rerender(<InsightsContent {...props} onComparisonCaption={onComparisonCaption} />)
+    expect(shows(container, FEW)).toBe(false)
+    expect(onComparisonCaption).toHaveBeenLastCalledWith('few')
+  })
+
+  it('offers to load an earlier period again that failed', () => {
+    const retry = vi.fn()
+    const label = 'vs prior 14 days'
+    render(<InsightsContent {...drawn()} comparisonLabel={label} comparisonFailed={{ label, retry }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(retry).toHaveBeenCalledOnce()
+  })
+
+  it('says that the end counts where it has no room for that, but not on every tile of a board', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') })
+    try {
+      const props = drawn(answer(`${repeat(28, '1000/300')} ${repeat(2, '1000/100+')}`, '2026-12-01', 24))
+      const { container, rerender } = render(<InsightsContent {...props} />)
+      expect(shows(container, 'Dotted end is still counting')).toBe(true)
+      rerender(<InsightsContent {...props} compact />)
+      expect(shows(container, 'Dotted end is still counting')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
