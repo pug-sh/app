@@ -1615,12 +1615,8 @@ export const SessionMetricStatsSchema: GenMessage<SessionMetricStats> = /*@__PUR
 
 /**
  * UsualRangeResult is a count over time_range, and what is usual over the same clock
- * times in the project's timezone. Usual goes by the 10 most recent past days of the
- * same kind, Monday to Friday or Saturday and Sunday, at most 28 days back. A past
- * day doesn't count when it was nearly empty, with under 50 visitors in the 24 hours
- * from time_range's start, or when one of time_range's hours had nobody on it though
- * that hour's median is 10 or more: tracking was probably off. The request's filters
- * apply to all of these counts. A session query goes by sessions instead of visitors.
+ * times in the project's timezone, by the 28 days before. The request's filters apply
+ * to all of these counts. A session query goes by sessions instead of visitors.
  *
  * @generated from message shared.insights.v1.UsualRangeResult
  */
@@ -1633,23 +1629,26 @@ export type UsualRangeResult = Message<"shared.insights.v1.UsualRangeResult"> & 
   total: number;
 
   /**
-   * The median of the same count on the past days. When time_range touches two
-   * days, both have to be of the same kind as the days they stand for. Absent with
-   * fewer than 3 such past days, or when the middle one of them has under 500
-   * visitors in the 24 hours from time_range's start.
+   * The median of the same count on the 10 most recent past days of the same kind,
+   * Monday to Friday or Saturday and Sunday. When time_range touches two days, both
+   * have to be of the same kind as the days they stand for. A past day doesn't count
+   * when it was nearly empty, with under 50 visitors in the 24 hours from time_range's
+   * start, or when one of time_range's hours had nobody on it though that hour's
+   * median is 10 or more: tracking was probably off. Absent with fewer than 3 past
+   * days that count, or when the middle one of them has under 500 visitors in the 24
+   * hours from time_range's start.
    *
    * @generated from field: double usual_total = 2;
    */
   usualTotal: number;
 
   /**
-   * What is usual for each hour of time_range so far, by the past days of the same
-   * kind as the hour's own day: the lowest and the highest count of that clock hour on
-   * them, but for the days that were odd in it, with over 1.5 times its median count or
-   * under two thirds of it. Those stay in when fewer than 5 days would be left, or when
-   * the median is 0. The hour time_range ends in is compared with the same part of it.
-   * An hour with fewer than 5 past days, or with under 500 visitors on the middle one,
-   * is left out.
+   * What is usual for each hour of time_range so far: the range that a trend by the
+   * hour with include_usual_range has there. The hour time_range ends in is compared
+   * with the same part of it on the days before, and so is one that its start cuts. An
+   * hour with fewer than 14 days before it is left out, and so is one whose own kind of
+   * day has too few past days that count, or too few visitors on them, for a
+   * usual_total.
    *
    * @generated from field: repeated shared.insights.v1.UsualRangePoint points = 3;
    */

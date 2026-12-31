@@ -918,6 +918,11 @@ describe('a chart given what is usual', () => {
     await waitFor(() => expect(bands(container)).toHaveLength(1))
   })
 
+  it('draws one behind a line chart too', async () => {
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+  })
+
   // The chart has to know that bands come, or its line waits out the axis's tween and reaches the band a second late.
   it('lands the axis at once under a new line and its band', async () => {
     const onBandDrawn = vi.fn()
@@ -1004,7 +1009,6 @@ describe('a chart given what is usual', () => {
       usualAt(PLAIN, TWO_DAYS, ...midnights),
       { granularityOverride: Granularity.DAY, timeRangeOverride: TWO_DAYS },
     ],
-    ['a line chart', usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }],
     ['a chart with no usual at all', undefined],
   ])('draws none for %s', async (_, usual, props) => {
     const onBandDrawn = vi.fn()

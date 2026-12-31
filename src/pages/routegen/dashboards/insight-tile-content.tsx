@@ -29,7 +29,7 @@ import type { GivenFigure } from '../insights/charts/chart-figure'
 import { PartLinksProvider } from '../insights/charts/part-links'
 import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
-import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
+import { drawnSpec, sentSpec, useTrendsDraw } from '../insights/formula-series'
 import { withWholeLimit } from '../insights/funnel-options'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
@@ -237,7 +237,7 @@ export const DashboardInsightContent = ({
   const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
-    const spec = query.spec && withWholeLimit(withoutFormulas(query.spec), effectiveTimeRange)
+    const spec = query.spec && withWholeLimit(sentSpec(query.spec), effectiveTimeRange)
     return create(QueryRequestSchema, {
       ...query,
       spec: spec && isNumber ? ofAllSessions(spec) : spec,

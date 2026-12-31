@@ -247,12 +247,13 @@ describe('the previous period', () => {
   })
 })
 
-it('takes a trend line and targets, and has nothing to average or add up', async () => {
+it('takes a trend line and targets, and has nothing to average or add up, nor a usual range', async () => {
   await open(OVER_TIME)
   await drawn('1 day')
   await press('analysis None')
   const menu = await screen.findByRole('dialog', { name: 'Analysis' })
   expect(within(menu).queryByRole('button', { name: 'Running total' })).toBeNull()
+  expect(within(menu).queryByRole('checkbox', { name: 'Usual range' })).toBeNull()
   // The last seven days have six that are final.
   expect(within(menu).getByText('Needs 14 final days')).toBeTruthy()
   await press('Add target line')

@@ -34,6 +34,7 @@ import { durationSeconds } from './funnel-options'
 import { rateTrendBlocked, rateTrendNeeds } from './funnel-points'
 import { sessionFormat } from './sessions'
 import { trendBlockedReason, trendNeeds } from './trend'
+import { usualRangeBlockedReason } from './usual-range'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
@@ -49,12 +50,21 @@ type AnalysisProps = {
   buckets?: number
   // How long such a funnel gives everybody to convert, in seconds, where nobody picked it.
   autoLimit?: number
+  // As a tile has it, with its formulas and whether it asks for the usual range.
   spec: InsightQuerySpec | undefined
   onChange: (next: Partial<VisualizationOptions>) => void
+  // Apart from the rest, as the server works the range out: it is part of the query.
+  onUsualRange: (on: boolean) => void
 }
 
 // Why a chart can't have a trend line, and what one needs.
-const trendRules = ({ viz, granularity, buckets, autoLimit, spec }: Omit<AnalysisProps, 'view' | 'onChange'>) => {
+const trendRules = ({
+  viz,
+  granularity,
+  buckets,
+  autoLimit,
+  spec,
+}: Omit<AnalysisProps, 'view' | 'onChange' | 'onUsualRange'>) => {
   if (!spec?.includePoints) {
     const { runningTotal } = tileAnalysis(viz, spec)
     return { blocked: trendBlockedReason({ granularity, runningTotal, buckets }), needs: trendNeeds(granularity) }
@@ -68,12 +78,13 @@ const trendRules = ({ viz, granularity, buckets, autoLimit, spec }: Omit<Analysi
   }
 }
 
-export function AnalysisControls({ onChange, ...props }: AnalysisProps) {
+export function AnalysisControls({ onChange, onUsualRange, ...props }: AnalysisProps) {
   const { viz, view, granularity, buckets, spec } = props
   const id = useId()
   const { rolling, runningTotal, percentStack, trendLine, goals } = tileAnalysis(viz, spec)
+  const usualBlocked = usualRangeBlockedReason({ spec, view, granularity, rolling, runningTotal })
   const takes = VIEW_ANALYSIS[view]
-  // The rates of a funnel over time have no average of their own, nor a total.
+  // The rates of a funnel over time have no average or total of their own, but with few people a band of their own.
   const isRate = spec?.includePoints === true
   const shares = !isRate && takes.percentStack && percentStack
   const trend = trendRules(props)
@@ -147,6 +158,26 @@ export function AnalysisControls({ onChange, ...props }: AnalysisProps) {
           ) : null}
         </div>
       ) : null}
+
+      {isRate ? null : (
+        <div className="flex items-center gap-2 text-xs">
+          <Checkbox
+            id={`${id}-usual`}
+            aria-describedby={usualBlocked ? `${id}-usual-hint` : undefined}
+            disabled={usualBlocked !== null}
+            checked={!!spec?.includeUsualRange && !usualBlocked}
+            onCheckedChange={checked => onUsualRange(checked === true)}
+          />
+          <label htmlFor={`${id}-usual`} className={cn('shrink-0', usualBlocked && 'text-muted-foreground')}>
+            <Trans>Usual range</Trans>
+          </label>
+          {usualBlocked ? (
+            <span id={`${id}-usual-hint`} className="text-muted-foreground">
+              {usualBlocked}
+            </span>
+          ) : null}
+        </div>
+      )}
 
       {takes.goals ? (
         <div className="space-y-2">
@@ -234,10 +265,12 @@ export function AnalysisMenu(props: AnalysisProps) {
   const analysis = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
   const drawsTrend = takes.trendLine && analysis.trendLine && !trendRules(props).blocked
+  const drawsUsual = spec?.includeUsualRange && !usualRangeBlockedReason({ ...analysis, spec, view, granularity })
   const on = [
     analysisLabel(analysis, granularity),
     takes.percentStack && analysis.percentStack && !spec?.includePoints && t`Percent stack`,
     drawsTrend && t`Trend line`,
+    drawsUsual && t`Usual range`,
     takes.goals && analysis.goals.length > 0 && t`Target lines`,
   ].filter(Boolean)
 

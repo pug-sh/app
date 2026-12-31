@@ -47,6 +47,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -203,6 +204,18 @@ export const InsightTileView = ({
         : undefined,
     [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
+  const usual = useChartUsual({
+    answered: spec,
+    wanted: tileSpec,
+    result,
+    points: drawing.tablePoints,
+    view: effectiveViewMode,
+    rolling,
+    runningTotal,
+    granularity,
+    timeZone,
+    range: coveredRange,
+  })
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
@@ -403,6 +416,7 @@ export const InsightTileView = ({
         onComparisonCaption={onComparisonCaption}
         band={band}
         onBandDrawn={onBandDrawn}
+        usual={usual}
         counted={counted}
         onEndCaption={onEndCaption}
         emptyQualifier={emptyQualifier}

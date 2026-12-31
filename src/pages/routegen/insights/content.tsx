@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { type ComponentProps, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
+import { type ComponentProps, Fragment, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -21,6 +21,7 @@ import { CookielessNote } from '@/components/cookieless-note'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
@@ -72,6 +73,7 @@ import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './r
 import type { Counted } from './still-counting'
 import { MAX_TREND_LINES, type Trends } from './trend'
 import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
+import type { ChartUsual } from './usual-range'
 import { formatValue, type ValueFormat } from './value-format'
 
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
@@ -90,6 +92,18 @@ const endText = (caption: EndCaption) =>
 
 const likelyText = () => t`Shaded band is where the rate likely is, with so few people`
 
+const UsualText = ({ caption, hint }: ChartUsual) => {
+  if (!hint) return caption
+  return (
+    <Tooltip>
+      <TooltipTrigger aria-description={hint} className="cursor-help text-left">
+        {caption}
+      </TooltipTrigger>
+      <TooltipContent align="start">{hint}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
 // each by hand, and silently captions error and empty states when it drifts.
@@ -97,7 +111,7 @@ const Captions = ({
   analysis,
   comparison,
   report,
-  band,
+  usual,
   end,
 }: {
   // What each point holds, when that isn't its bucket's own value.
@@ -105,7 +119,7 @@ const Captions = ({
   comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
   // What a band behind the line is.
-  band?: string
+  usual?: ChartUsual
   end: EndCaption | undefined
 }) => {
   useEffect(() => {
@@ -113,10 +127,23 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && compareText(comparison), band, end && endText(end)]
-    .filter(Boolean)
-    .join(' · ')
-  return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
+  const parts = [
+    analysis,
+    comparison && !report && compareText(comparison),
+    usual && <UsualText {...usual} />,
+    end && endText(end),
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return (
+    <p className="shrink-0 text-xs text-faint">
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          {part}
+        </Fragment>
+      ))}
+    </p>
+  )
 }
 
 // Reports from the same slot, for the same reason.
@@ -212,6 +239,7 @@ export const InsightsContent = memo(function InsightsContent({
   onComparisonCaption,
   band,
   onBandDrawn,
+  usual,
   counted,
   onEndCaption,
   isMap = false,
@@ -338,10 +366,12 @@ export const InsightsContent = memo(function InsightsContent({
   // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
   // that never draws a comparison.
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
-  // What is usual for each bucket, drawn behind the line. Only the area chart takes it.
+  // The Overview's band of usual hours, drawn behind an area. The Overview says itself what it is.
   band?: ChartBand
   // True while a band is drawn. As with the caption, its identity has to be stable and silence means none.
   onBandDrawn?: (drawn: boolean) => void
+  // The line's own usual range, drawn behind it, and what the captions say of it.
+  usual?: ChartUsual
   // Which of the last buckets weren't over yet. Only the two line-shaped views show it.
   counted?: Counted
   // Hands up what to say of them, where the chart has no room for it. As with the caption, its identity has to be
@@ -392,7 +422,7 @@ export const InsightsContent = memo(function InsightsContent({
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
   const drawsLines = isOverTime || viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
-  const drawableBand = viewMode === 'area' ? band : undefined
+  const drawableBand = drawsLines ? (usual?.band ?? band) : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero =
     !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
@@ -628,6 +658,7 @@ export const InsightsContent = memo(function InsightsContent({
           valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
+          band={drawableBand}
           goals={analysis?.goals}
           trends={trendLines}
           counted={counted}
@@ -744,7 +775,7 @@ export const InsightsContent = memo(function InsightsContent({
                   <Captions
                     comparison={comparison}
                     report={onComparisonCaption}
-                    band={hasBand && saysEnd ? likelyText() : undefined}
+                    usual={hasBand && saysEnd ? { caption: likelyText() } : undefined}
                     end={endCaption}
                   />
                   {compareFailedRow}
@@ -1094,6 +1125,7 @@ export const InsightsContent = memo(function InsightsContent({
             analysis={analysis && !showsRangeValues ? analysisLabel(analysis, granularity) : undefined}
             comparison={compareCaption}
             report={onComparisonCaption}
+            usual={drawsLines ? usual : undefined}
             end={endCaption}
           />
         )}

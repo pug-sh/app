@@ -1,6 +1,6 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { type Duration, DurationSchema } from '@bufbuild/protobuf/wkt'
-import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type InsightQuerySpec, InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { formatSpan } from '@/lib/intl'
 import { isQueryable } from '@/lib/query-limits'
@@ -54,8 +54,13 @@ export const wholePeriodLimit = (range: TimeRange | undefined) =>
   conversionWindowFromSeconds(GROWING_PERIODS.get(range?.label) ?? 0n)
 
 /** The query of a tile, with that limit. A picked one stands. */
-export const withWholeLimit = (spec: InsightQuerySpec, range: TimeRange | undefined): InsightQuerySpec =>
-  spec.includePoints && !spec.conversionWindow ? { ...spec, conversionWindow: wholePeriodLimit(range) } : spec
+export const withWholeLimit = (spec: InsightQuerySpec, range: TimeRange | undefined) => {
+  const whole = spec.includePoints && !spec.conversionWindow ? wholePeriodLimit(range) : undefined
+  if (!whole) return spec
+  const limited = clone(InsightQuerySpecSchema, spec)
+  limited.conversionWindow = whole
+  return limited
+}
 
 export const durationSeconds = (duration?: Duration) =>
   duration && Number(duration.seconds) + duration.nanos / 1_000_000_000

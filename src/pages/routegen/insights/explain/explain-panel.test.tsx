@@ -216,8 +216,8 @@ describe('asking', () => {
 
   // An hour is compared by the clock as well, which takes a second line.
   it.each([
-    ['a day', day(18), Granularity.DAY, 2],
-    ['an hour', { start: ist('18T10:00'), end: ist('18T11:00') }, Granularity.HOUR, 3],
+    ['a day', day(18), Granularity.DAY, 3],
+    ['an hour', { start: ist('18T10:00'), end: ist('18T11:00') }, Granularity.HOUR, 4],
   ])('has the room that its answer about %s takes', (_name, span, granularity, count) => {
     answerLater()
     show({ span, chart: { ...CHART, granularity } })
@@ -233,7 +233,7 @@ describe('asking', () => {
     answerLater()
     redraw(until('18T16:00'))
     await waitFor(() => expect(findings.explain).toHaveBeenCalledTimes(2))
-    expect([summary(), waiting()]).toEqual([[], 3])
+    expect([summary(), waiting()]).toEqual([[], 4])
   })
 
   it('drops the answer about a day left behind', async () => {
@@ -262,6 +262,12 @@ describe('what changed', () => {
     expect(rows()).toEqual(TOP_ROWS)
   })
 
+  it('has what is usual before the weeks it is compared with', async () => {
+    answer({ range: [70, 121] })
+    show()
+    await waitFor(() => expect(summary()).toEqual(['More than usual: 210 visitors.', 'Usually 70 to 121.', BEFORE]))
+  })
+
   it('has every property by name on Show more, and goes back', async () => {
     answer()
     show()
@@ -286,7 +292,7 @@ describe('what changed', () => {
   })
 
   it.each([
-    ['nothing is unusual', { count: 93, usual: true }, ['Nothing unusual: 93 visitors.', BEFORE]],
+    ['nothing is unusual', { count: 93, usual: true }, ['Within the usual range: 93 visitors.', BEFORE]],
     [
       'it moved alike everywhere',
       { count: 5 },
@@ -751,7 +757,7 @@ describe('saving the answer as a note', () => {
   })
 
   it.each<[string, () => unknown, string]>([
-    ['nothing is unusual', () => answer({ count: 93, usual: true }), 'Nothing unusual: 93 visitors.'],
+    ['nothing is unusual', () => answer({ count: 93, usual: true }), 'Within the usual range: 93 visitors.'],
     [
       'there is nothing to compare with',
       () => answer({ weeks: [leftOut.noDataYet, leftOut.noDataYet] }),
@@ -836,7 +842,7 @@ describe('no answer', () => {
     const land = answerLater()
     press('Try again')
     await waitFor(() => expect(findings.explain).toHaveBeenCalledTimes(2))
-    expect([summary(), waiting(), retry()]).toEqual([[], 2, null])
+    expect([summary(), waiting(), retry()]).toEqual([[], 3, null])
     await land()
     await says('More than usual: 210 visitors.')
     expect(retry()).toBeNull()

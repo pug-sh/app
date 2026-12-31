@@ -1435,8 +1435,8 @@ msgid "{span} after"
 msgstr "{span} depois"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
-msgid "{standing, select, alone {Nothing to compare with} usual {Nothing unusual} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
-msgstr "{standing, select, alone {Não há com o que comparar} usual {Nada fora do normal} fewer {Abaixo do normal} other {Acima do normal}}: {unit, select, visitors {{count, plural, =0 {nenhum visitante} one {# visitante} many {# de visitantes} other {# visitantes}}} users {{count, plural, =0 {nenhum usuário} one {# usuário} many {# de usuários} other {# usuários}}} pageviews {{count, plural, =0 {nenhuma visualização de página} one {# visualização de página} many {# de visualizações de página} other {# visualizações de página}}} screenViews {{count, plural, =0 {nenhuma visualização de tela} one {# visualização de tela} many {# de visualizações de tela} other {# visualizações de tela}}} other {{count, plural, =0 {nenhum evento} one {# evento} many {# de eventos} other {# eventos}}}}."
+msgid "{standing, select, alone {Nothing to compare with} usual {Within the usual range} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
+msgstr "{standing, select, alone {Não há com o que comparar} usual {Dentro do normal} fewer {Abaixo do normal} other {Acima do normal}}: {unit, select, visitors {{count, plural, =0 {nenhum visitante} one {# visitante} many {# de visitantes} other {# visitantes}}} users {{count, plural, =0 {nenhum usuário} one {# usuário} many {# de usuários} other {# usuários}}} pageviews {{count, plural, =0 {nenhuma visualização de página} one {# visualização de página} many {# de visualizações de página} other {# visualizações de página}}} screenViews {{count, plural, =0 {nenhuma visualização de tela} one {# visualização de tela} many {# de visualizações de tela} other {# visualizações de tela}}} other {{count, plural, =0 {nenhum evento} one {# evento} many {# de eventos} other {# eventos}}}}."
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{start} to {end}"
@@ -4688,6 +4688,10 @@ msgstr "Não foi possível definir o objetivo"
 msgid "Couldn't sign you in"
 msgstr "Não foi possível entrar"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Couldn't work out the usual range"
+msgstr "Não foi possível calcular a faixa normal"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Couldn't write the idea down"
 msgstr "Não foi possível registrar a ideia"
@@ -7918,6 +7922,7 @@ msgstr "Exige uma contagem ou uma soma"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/insights/index.page.tsx
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Needs a line or area chart"
 msgstr "Exige um gráfico de linhas ou de áreas"
 
@@ -7954,6 +7959,7 @@ msgstr "Exige que não haja detalhamento"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/usual-range.ts
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Needs one event and no breakdown"
 msgstr "Exige um único evento e nenhum detalhamento"
@@ -7963,6 +7969,7 @@ msgid "Needs one event and two or more breakdowns"
 msgstr "Exige um único evento e dois ou mais detalhamentos"
 
 #: src/pages/routegen/dashboards/compare-query.ts
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Needs one formula, every event hidden and no breakdown"
 msgstr "Exige uma única fórmula, todos os eventos ocultos e nenhum detalhamento"
 
@@ -8504,6 +8511,14 @@ msgstr "Nenhuma transição registrada neste período com os filtros deste bloco
 msgid "No transitions recorded in this period under the dashboard filters"
 msgstr "Nenhuma transição registrada neste período com os filtros do painel"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "No usual range yet: it takes 14 days of data"
+msgstr "Ainda não há faixa normal: são necessários 14 dias de dados"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "No usual range yet: it takes 6 weeks of data"
+msgstr "Ainda não há faixa normal: são necessárias 6 semanas de dados"
+
 #: src/components/event-filters/value-editors.tsx
 msgid "No values"
 msgstr "Nenhum valor"
@@ -8657,6 +8672,10 @@ msgstr "Nem sempre se confirma"
 #: src/theme/format.ts
 msgid "Not valid JSON"
 msgstr "JSON inválido"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Not with an average or a running total"
+msgstr "Incompatível com uma média móvel ou um total acumulado"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
@@ -8930,6 +8949,10 @@ msgstr "Só um administrador pode fazer isso."
 #: src/pages/routegen/insights/trend.ts
 msgid "Only by day, week or month"
 msgstr "Só por dia, semana ou mês"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Only by hour, day or week"
+msgstr "Só por hora, dia ou semana"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Only for you, across this project."
@@ -9464,6 +9487,10 @@ msgstr "celular"
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a button"
 msgstr "Escolha um botão"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Pick a longer time to see the usual range"
+msgstr "Escolha um período maior para ver a faixa normal"
 
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a page"
@@ -10964,6 +10991,18 @@ msgstr "Guia de configuração"
 msgid "shaded band is a usual day"
 msgstr "a faixa sombreada é um dia normal"
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range"
+msgstr "A faixa sombreada mostra os valores normais"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range, after the first 14 days"
+msgstr "A faixa sombreada mostra os valores normais, após os primeiros 14 dias"
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "Shaded band is the usual range, after the first 6 weeks"
+msgstr "A faixa sombreada mostra os valores normais, após as primeiras 6 semanas"
+
 #: src/pages/routegen/insights/content.tsx
 msgid "Shaded band is where the rate likely is, with so few people"
 msgstr "A faixa sombreada é onde a taxa provavelmente está, com tão poucas pessoas"
@@ -12320,6 +12359,10 @@ msgstr "O bloco pode estar lá mesmo assim. Confira antes de adicionar de novo."
 msgid "The tile ones act on the selected tile. Pasting and E also work outside edit mode."
 msgstr "Os atalhos de bloco agem no bloco selecionado. Colar e a tecla E também funcionam fora do modo de edição."
 
+#: src/pages/routegen/insights/usual-range.ts
+msgid "The usual range works by hour, day or week"
+msgstr "A faixa normal só está disponível por hora, dia ou semana"
+
 #: src/lib/standard-events.ts
 msgid "The viewer jumped to another place in a video."
 msgstr "Alguém pulou para outro ponto de um vídeo."
@@ -12834,6 +12877,10 @@ msgstr "Este servidor ainda não consegue proteger um link com senha"
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
 msgstr "Este servidor ainda não consegue guardar um tema padrão."
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "This server can't work out the usual range yet"
+msgstr "Este servidor ainda não consegue calcular a faixa normal"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "This server doesn't support domains yet."
@@ -13774,16 +13821,25 @@ msgstr "Usando {name} neste projeto."
 
 #: src/pages/routegen/dashboards/insight-tile-view.tsx
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/insights/usual-range.ts
 msgid "Usual"
 msgstr "Normal"
-
-#: src/pages/routegen/overview/usual-range.ts
-msgid "Usual compares the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one. The band runs from the lowest to the highest, hour by hour. Where it can, it leaves out hours that were far busier or quieter than usual."
-msgstr "O normal compara as mesmas horas em dias parecidos das últimas 4 semanas: dias úteis com dias úteis, fins de semana com fins de semana. O número é o do meio. A faixa vai do menor ao maior, hora a hora. Quando possível, ficam de fora as horas muito mais movimentadas ou mais calmas que o normal."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Usual day"
 msgstr "Dia normal"
+
+#: src/pages/routegen/overview/usual-range.ts
+msgid "Usual goes by the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one of those days. The band is what they lead you to expect, hour by hour. About 9 in 10 hours fall inside."
+msgstr "O normal se baseia nas mesmas horas de dias parecidos das últimas 4 semanas: dias úteis com dias úteis, fins de semana com fins de semana. O número é o do meio entre esses dias. A faixa é o que esperar com base neles, hora a hora. Cerca de 9 em cada 10 horas ficam dentro dela."
+
+#: src/pages/routegen/insights/analysis-controls.tsx
+msgid "Usual range"
+msgstr "Faixa normal"
+
+#: src/pages/routegen/insights/explain/explain-words.ts
+msgid "Usually {low} to {high}."
+msgstr "Normalmente, entre {low} e {high}."
 
 #: src/components/event-cards/sections.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
@@ -14166,6 +14222,18 @@ msgstr "Quanto as pessoas gastam em relação ao custo dos anúncios."
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "What someone who joins this way starts with."
 msgstr "A função inicial de quem entra dessa forma."
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the eight weeks before each week lead you to expect. About 9 in 10 weeks fall inside."
+msgstr "O que esperar com base nas oito semanas anteriores a cada semana. Cerca de 9 em cada 10 semanas ficam dentro da faixa."
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the four weeks before each day lead you to expect, weekdays and weekends apart. About 9 in 10 days fall inside."
+msgstr "O que esperar com base nas quatro semanas anteriores a cada dia, com dias úteis e fins de semana separados. Cerca de 9 em cada 10 dias ficam dentro da faixa."
+
+#: src/pages/routegen/insights/usual-range.ts
+msgid "What the same hour on the days before leads you to expect, weekdays and weekends apart. About 9 in 10 hours fall inside."
+msgstr "O que esperar com base na mesma hora dos dias anteriores, com dias úteis e fins de semana separados. Cerca de 9 em cada 10 horas ficam dentro da faixa."
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "What they do more often"

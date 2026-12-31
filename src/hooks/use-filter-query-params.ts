@@ -88,6 +88,7 @@ const BREAKDOWNS_PARAM = 'bd'
 const BREAKDOWN_LIMIT_PARAM = 'bl'
 const BREAKDOWN_STEP_PARAM = 'bs'
 const NEST_BREAKDOWNS_PARAM = 'nb'
+const USUAL_RANGE_PARAM = 'ur'
 const USER_FLOW_PARAM = 'uf'
 const FUNNEL_WINDOW_PARAM = 'fw'
 const FUNNEL_TIMING_PARAM = 'ft'
@@ -485,6 +486,7 @@ export const readFilterQueryParams = (
     breakdownStep,
     breakdownLimit: readBreakdownLimit(params),
     nestBreakdowns: params.get(NEST_BREAKDOWNS_PARAM) === '1',
+    includeUsualRange: params.get(USUAL_RANGE_PARAM) === '1',
     userFlowConfig,
     conversionWindow,
     includeStepTiming: rawTiming === '1',
@@ -515,6 +517,7 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   breakdownLimit?: number
   // Whether each breakdown splits the one before it, as a sunburst draws them.
   nestBreakdowns?: boolean
+  includeUsualRange?: boolean
   userFlowConfig?: UserFlowConfig
   topK?: TopKState
   map?: MapState
@@ -573,6 +576,7 @@ export const filterQuerySearch = (
   const hasOwnLimit = breakdowns.length > 0 && breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT
   setOrDelete(next, BREAKDOWN_LIMIT_PARAM, hasOwnLimit ? String(breakdownLimit) : undefined)
   setOrDelete(next, NEST_BREAKDOWNS_PARAM, opts.nestBreakdowns ? '1' : undefined)
+  setOrDelete(next, USUAL_RANGE_PARAM, opts.includeUsualRange ? '1' : undefined)
   const isFunnel = insightType === InsightType.FUNNEL
   setOrDelete(next, FUNNEL_WINDOW_PARAM, isFunnel ? opts.conversionWindow?.seconds.toString() : undefined)
   setOrDelete(next, FUNNEL_TIMING_PARAM, isFunnel && opts.includeStepTiming ? '1' : undefined)

@@ -259,6 +259,19 @@ describe('a tile of a funnel over time', () => {
   })
 })
 
+// The server takes it off every other tile it saves, and the board would call the tile changed otherwise.
+it('asks for its usual range only while the tile draws a line', () => {
+  const { UNSPECIFIED, LINE, AREA } = DashboardTileViewMode
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: [{ event: { kind: 'purchase' } }],
+    includeUsualRange: true,
+  })
+  const views = Object.values(DashboardTileViewMode).filter(view => typeof view === 'number')
+  expect(views.filter(view => specForView(spec, view).includeUsualRange)).toEqual([UNSPECIFIED, LINE, AREA])
+  expect(specForView(spec, AREA)).toBe(spec)
+})
+
 describe('a tile of nested totals', () => {
   const { SUNBURST, LINE, PIE, KPI } = DashboardTileViewMode
   const split = create(InsightQuerySpecSchema, {
