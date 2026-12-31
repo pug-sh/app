@@ -229,6 +229,46 @@ msgstr "{0, plural, other {включено: #}}"
 msgid "{0, plural, other {Back to # notes}}"
 msgstr "{0, plural, one {Назад к # заметке} few {Назад к # заметкам} many {Назад к # заметкам} other {Назад к # заметки}}"
 
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final days}}"
+msgstr "{0, plural, one {Нужен # день с окончательными данными} few {Нужны # дня с окончательными данными} many {Нужно # дней с окончательными данными} other {Нужно # дня с окончательными данными}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final months}}"
+msgstr "{0, plural, one {Нужен # месяц с окончательными данными} few {Нужны # месяца с окончательными данными} many {Нужно # месяцев с окончательными данными} other {Нужно # месяца с окончательными данными}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final weeks}}"
+msgstr "{0, plural, one {Нужна # неделя с окончательными данными} few {Нужны # недели с окончательными данными} many {Нужно # недель с окончательными данными} other {Нужно # недели с окончательными данными}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Each hour counts by itself, and everyone gets {limit} to convert.} week {Each week counts by itself, and everyone gets {limit} to convert.} month {Each month counts by itself, and everyone gets {limit} to convert.} other {Each day counts by itself, and everyone gets {limit} to convert.}}"
+msgstr "{0, select, hour {Каждый час считается отдельно, время на конверсию у всех одно: {limit}.} week {Каждая неделя считается отдельно, время на конверсию у всех одно: {limit}.} month {Каждый месяц считается отдельно, время на конверсию у всех одно: {limit}.} other {Каждый день считается отдельно, время на конверсию у всех одно: {limit}.}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Every hour needs the same time to convert} week {Every week needs the same time to convert} month {Every month needs the same time to convert} other {Every day needs the same time to convert}}"
+msgstr "{0, select, hour {Для каждого часа нужно одинаковое время на конверсию} week {Для каждой недели нужно одинаковое время на конверсию} month {Для каждого месяца нужно одинаковое время на конверсию} other {Для каждого дня нужно одинаковое время на конверсию}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {in an average hour} week {in an average week} month {in an average month} other {on an average day}}"
+msgstr "{0, select, hour {в среднем за час} week {в среднем за неделю} month {в среднем за месяц} other {в среднем за день}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {No hour has had its {limit} yet} week {No week has had its {limit} yet} month {No month has had its {limit} yet} other {No day has had its {limit} yet}}"
+msgstr "{0, select, hour {Период конверсии ({limit}) пока не истёк ни для одного часа} week {Период конверсии ({limit}) пока не истёк ни для одной недели} month {Период конверсии ({limit}) пока не истёк ни для одного месяца} other {Период конверсии ({limit}) пока не истёк ни для одного дня}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {This hour's funnel} week {This week's funnel} month {This month's funnel} other {This day's funnel}}"
+msgstr "{0, select, hour {Воронка за этот час} week {Воронка за эту неделю} month {Воронка за этот месяц} other {Воронка за этот день}}"
+
 #: src/theme/validate.ts
 msgid "{a} must sit at or below {b}"
 msgstr "{a} должен быть не светлее, чем {b}"
@@ -512,6 +552,11 @@ msgstr "{crawlers, plural, one {ИИ-краулеры: # из {total}. В спи
 msgid "{dates} · Filtered"
 msgstr "{dates} · С фильтрами"
 
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{dates}, {0, select, hour {{count, plural, one {the hour that is final} other {the hours that are final}}} week {{count, plural, one {the week that is final} other {the weeks that are final}}} month {{count, plural, one {the month that is final} other {the months that are final}}} other {{count, plural, one {the day that is final} other {the days that are final}}}}"
+msgstr "{dates}, {0, select, hour {{count, plural, =1 {час с окончательными данными} one {часы с окончательными данными} few {часы с окончательными данными} many {часы с окончательными данными} other {часы с окончательными данными}}} week {{count, plural, =1 {неделя с окончательными данными} one {недели с окончательными данными} few {недели с окончательными данными} many {недели с окончательными данными} other {недели с окончательными данными}}} month {{count, plural, =1 {месяц с окончательными данными} one {месяцы с окончательными данными} few {месяцы с окончательными данными} many {месяцы с окончательными данными} other {месяцы с окончательными данными}}} other {{count, plural, =1 {день с окончательными данными} one {дни с окончательными данными} few {дни с окончательными данными} many {дни с окончательными данными} other {дни с окончательными данными}}}}"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day} to {endDay}"
 msgstr "{day} – {endDay}"
@@ -722,6 +767,10 @@ msgstr "{first, plural, =0 {Ни одного посетителя} one {# по�
 #: src/pages/routegen/insights/charts/helpers.ts
 msgid "{first} - {last}"
 msgstr "{first} – {last}"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{first} → {last} within {within}"
+msgstr "{first} → {last}, срок {within}"
 
 #: src/pages/routegen/insights/charts/note-text.ts
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
@@ -1329,6 +1378,10 @@ msgstr "{sender} приглашает вас."
 msgid "{sentence}. Kept the first {kept}."
 msgstr "{sentence}. Оставлены первые {kept}."
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{share} of {people}"
+msgstr "{share} из {people}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{share} of {total} so far"
 msgstr "пока {share} из {total}"
@@ -1537,6 +1590,22 @@ msgstr "{type} через {method}"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{uniqueKinds, plural, one {# event type} other {# event types}}"
 msgstr "{uniqueKinds, plural, one {# тип событий} few {# типа событий} many {# типов событий} other {# типа событий}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, one {about # person an hour, so its line jumps} other {about # people an hour, so its line jumps}}} week {{count, plural, one {about # person a week, so its line jumps} other {about # people a week, so its line jumps}}} month {{count, plural, one {about # person a month, so its line jumps} other {about # people a month, so its line jumps}}} other {{count, plural, one {about # person a day, so its line jumps} other {about # people a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, one {около # человека в час, поэтому линия скачет} few {около # человек в час, поэтому линия скачет} many {около # человек в час, поэтому линия скачет} other {около # человека в час, поэтому линия скачет}}} week {{count, plural, one {около # человека в неделю, поэтому линия скачет} few {около # человек в неделю, поэтому линия скачет} many {около # человек в неделю, поэтому линия скачет} other {около # человека в неделю, поэтому линия скачет}}} month {{count, plural, one {около # человека в месяц, поэтому линия скачет} few {около # человек в месяц, поэтому линия скачет} many {около # человек в месяц, поэтому линия скачет} other {около # человека в месяц, поэтому линия скачет}}} other {{count, plural, one {около # человека в день, поэтому линия скачет} few {около # человек в день, поэтому линия скачет} many {около # человек в день, поэтому линия скачет} other {около # человека в день, поэтому линия скачет}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, other {about # an hour, so its line jumps}}} week {{count, plural, other {about # a week, so its line jumps}}} month {{count, plural, other {about # a month, so its line jumps}}} other {{count, plural, other {about # a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, one {около # в час, поэтому линия скачет} few {около # в час, поэтому линия скачет} many {около # в час, поэтому линия скачет} other {около # в час, поэтому линия скачет}}} week {{count, plural, one {около # в неделю, поэтому линия скачет} few {около # в неделю, поэтому линия скачет} many {около # в неделю, поэтому линия скачет} other {около # в неделю, поэтому линия скачет}}} month {{count, plural, one {около # в месяц, поэтому линия скачет} few {около # в месяц, поэтому линия скачет} many {около # в месяц, поэтому линия скачет} other {около # в месяц, поэтому линия скачет}}} other {{count, plural, one {около # в день, поэтому линия скачет} few {около # в день, поэтому линия скачет} many {около # в день, поэтому линия скачет} other {около # в день, поэтому линия скачет}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few an hour for a line: a point needs {fewest}} week {Too few a week for a line: a point needs {fewest}} month {Too few a month for a line: a point needs {fewest}} other {Too few a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {Слишком мало в час для линии: для точки нужно {fewest}} week {Слишком мало в неделю для линии: для точки нужно {fewest}} month {Слишком мало в месяц для линии: для точки нужно {fewest}} other {Слишком мало в день для линии: для точки нужно {fewest}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few people an hour for a line: a point needs {fewest}} week {Too few people a week for a line: a point needs {fewest}} month {Too few people a month for a line: a point needs {fewest}} other {Too few people a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {Слишком мало людей в час для линии: для точки нужно {fewest}} week {Слишком мало людей в неделю для линии: для точки нужно {fewest}} month {Слишком мало людей в месяц для линии: для точки нужно {fewest}} other {Слишком мало людей в день для линии: для точки нужно {fewest}}}"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{unmeteredDays, plural, =1 {Today is unmetered, not zero.} other {The # days through today are unmetered, not zero.}}"
@@ -3301,9 +3370,14 @@ msgstr "Приложение-аутентификатор"
 
 #: src/pages/routegen/dashboards/[dashboardId]/controls-helpers.ts
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Auto"
 msgstr "Авто"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Auto ({autoText})"
+msgstr "Авто ({autoText})"
 
 #: src/pages/routegen/overview/funnel-tile.tsx
 msgid "Auto funnel"
@@ -3468,6 +3542,10 @@ msgstr "Столбцы (с группировкой)"
 #: src/pages/routegen/insights/constants.ts
 msgid "Bar (stacked)"
 msgstr "Столбцы (с накоплением)"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "before"
+msgstr "раньше"
 
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "before tax"
@@ -4143,6 +4221,8 @@ msgid "Completed"
 msgstr "Завершено"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many got through a funnel"
 msgid "Completed"
 msgstr "Завершили"
@@ -4249,15 +4329,21 @@ msgstr "Контраст"
 msgid "Control and direction-override characters were removed"
 msgstr "Управляющие символы и символы направления текста удалены"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "Конверсия"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgctxt "a funnel's rate"
 msgid "Conversion"
 msgstr "Конверсия"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Conversion (%)"
+msgstr "Конверсия (%)"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
@@ -5279,6 +5365,10 @@ msgstr "точки: подсчёт ещё идёт"
 msgid "Dotted end is still counting"
 msgstr "Точки: подсчёт ещё идёт"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "down from"
+msgstr "снижение с"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "глубина прокрутки"
@@ -5351,6 +5441,10 @@ msgstr "Длительность"
 msgid "During:"
 msgstr "Идёт:"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each <0>{oncePer}</0> once"
+msgstr "каждое значение <0>{oncePer}</0> один раз"
+
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."
 msgstr "Каждый столбец учитывает только свои дни. День длится 24 часа с момента первого события человека, первым идёт день 0."
@@ -5367,6 +5461,10 @@ msgstr "Каждый день"
 msgid "Each hour"
 msgstr "Каждый час"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Each line counts only those who got to <0>{from}</0>, by when they started."
+msgstr "В каждой линии учтены только дошедшие до шага <0>{from}</0>, по времени начала."
+
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each month"
 msgstr "Каждый месяц"
@@ -5378,6 +5476,10 @@ msgstr "Каждый участник выбирает свои."
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Each person counts once per <0>{property}</0>."
 msgstr "Каждый человек считается один раз на каждое значение <0>{property}</0>."
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each person once"
+msgstr "каждый человек один раз"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -6175,6 +6277,10 @@ msgstr "фильтр: {property}"
 msgid "Filters"
 msgstr "Фильтры"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Final"
+msgstr "Окончательно"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "В порядке"
@@ -6467,6 +6573,10 @@ msgstr "На платёжном портале можно получить пр�
 msgid "Get this by email on Mondays"
 msgstr "Получать это письмом по понедельникам"
 
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Give everyone {limit}"
+msgstr "Дать всем {limit}"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "Дайте ей название"
@@ -6502,6 +6612,15 @@ msgstr "Хорошо"
 #: src/lib/error-reasons.ts
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Для Google подключение не нужно. Подтвердите домен, и можно будет входить через Google."
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how many got to the step that a funnel is split by"
+msgid "Got there"
+msgstr "Дошли"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Got to {from}"
+msgstr "Дошли до шага {from}"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
@@ -6597,6 +6716,7 @@ msgstr "Высокий"
 msgid "High contrast"
 msgstr "Контрастная"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "highest"
 msgstr "максимум"
@@ -7006,6 +7126,7 @@ msgstr "Вступление в рабочее пространство"
 msgid "Journey"
 msgstr "Путь"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "С учётом того, насколько недели каждого периода и так различаются"
@@ -7311,6 +7432,10 @@ msgstr "Светлая"
 msgid "Light only"
 msgstr "Светлая"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Likely"
+msgstr "Вероятно"
+
 #: src/pages/routegen/insights/likely-range.ts
 msgid "likely {percentages}"
 msgstr "вероятно, {percentages}"
@@ -7522,6 +7647,7 @@ msgctxt "amount"
 msgid "Low"
 msgstr "Меньше"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "lowest"
 msgstr "минимум"
@@ -7909,7 +8035,9 @@ msgstr "Нужен период не длиннее 6 часов"
 msgid "Needs more people"
 msgstr "Нужно больше людей"
 
+#: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Needs no breakdown"
 msgstr "Работает только без разбивки"
 
@@ -8129,6 +8257,10 @@ msgstr "Следующая запись"
 msgid "Next step"
 msgstr "Следующий шаг"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "No"
+msgstr "Нет"
+
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "No <0>{event}</0> event has <1>{property}</1> in this period"
 msgstr "За этот период ни в одном событии <0>{event}</0> нет <1>{property}</1>"
@@ -8181,7 +8313,7 @@ msgstr "Без категории"
 msgid "No changes"
 msgstr "Нет изменений"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "no clear trend"
 msgstr "нет явного тренда"
 
@@ -9140,6 +9272,11 @@ msgstr "Похожие на них"
 #: src/pages/routegen/ideas/like-them.tsx
 msgid "Others like them came in the same month, on the same system and, on a website, from the same source."
 msgstr "Похожие на них пришли в том же месяце, с устройств на той же системе, а на сайт ещё и из того же источника."
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Over time"
+msgstr "Динамика"
 
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Overlaps the dashboard filters"
@@ -11024,6 +11161,10 @@ msgstr "Полоса показывает обычный диапазон, кр�
 msgid "Shaded band is the usual range, after the first 6 weeks"
 msgstr "Полоса показывает обычный диапазон, кроме первых 6 недель"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Shaded band is where the rate likely is, with so few people"
+msgstr "Полоса: вероятная конверсия при таком малом числе людей"
+
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Shapes for larger groups are estimated from samples."
 msgstr "Формы для больших групп оцениваются по выборкам."
@@ -11212,6 +11353,14 @@ msgstr "Показать просмотры"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "Показать тему по умолчанию"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 3 months"
+msgstr "Показать последние 3 месяца"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 30 days"
+msgstr "Показать последние 30 дней"
 
 #: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "Show the parts of {name}"
@@ -11721,6 +11870,12 @@ msgstr "Начните со строки или числа, а не с {first}."
 msgid "Started"
 msgstr "Начало"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "how many began a funnel"
+msgid "Started"
+msgstr "Начали"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
@@ -12222,6 +12377,22 @@ msgstr "Фильтры и разбивка ниже относятся к пер
 #: src/lib/goal-link.ts
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Фильтры слишком длинные. Уберите часть значений или выберите более короткие."
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final at {clock}. Until then the whole line can still rise."
+msgstr "Первые окончательные данные появятся в {clock}, а до тех пор вся линия ещё может подняться."
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day} at {clock}. Until then the whole line can still rise."
+msgstr "Первые окончательные данные появятся {day} в {clock}, а до тех пор вся линия ещё может подняться."
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day}. Until then the whole line can still rise."
+msgstr "Первые окончательные данные появятся {day}, а до тех пор вся линия ещё может подняться."
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The funnel counts a person once over all the dates."
+msgstr "Воронка учитывает каждого человека один раз за весь период."
 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."
@@ -13125,6 +13296,7 @@ msgstr "Показать или скрыть боковую панель"
 msgid "tone"
 msgstr "оценка"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few"
 msgstr "слишком мало"
@@ -13132,6 +13304,10 @@ msgstr "слишком мало"
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few came back to say how many it takes."
 msgstr "Вернулось слишком мало людей, чтобы сказать, сколько нужно."
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few for a line"
+msgstr "слишком мало для линии"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few got there to say how many it takes."
@@ -13141,6 +13317,14 @@ msgstr "До результата дошло слишком мало людей,
 msgid "Too few others are left to compare them with."
 msgstr "Остальных слишком мало, чтобы с ними сравнивать."
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people"
+msgstr "слишком мало людей"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people for a line"
+msgstr "слишком мало людей для линии"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few so far"
 msgstr "пока слишком мало"
@@ -13148,6 +13332,10 @@ msgstr "пока слишком мало"
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Too few: under 100 visitors, and under 10 who did it. The share could be chance."
 msgstr "Слишком мало: меньше 100 посетителей, и меньше 10 из них это сделали. Такая доля может быть случайной."
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Too little data in the previous period for a line"
+msgstr "В предыдущем периоде слишком мало данных для линии"
 
 #: src/pages/routegen/insights/explain/use-explain.ts
 msgid "Too many events to compare here."
@@ -13333,7 +13521,7 @@ msgstr "Древовидная карта"
 msgid "Treemaps require non-negative values"
 msgstr "Для древовидной карты нужны неотрицательные значения"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "trend"
 msgstr "тренд"
 
@@ -13615,6 +13803,10 @@ msgstr "Дашборд без названия"
 #: src/pages/routegen/dashboards/constants.ts
 msgid "Untitled tile"
 msgstr "Виджет без названия"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "up from"
+msgstr "рост с"
 
 #: src/lib/query-limits.ts
 msgid "Up to {most} events"
@@ -13968,6 +14160,7 @@ msgstr "Видео"
 msgid "Video call"
 msgstr "Видеозвонок"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -14392,6 +14585,11 @@ msgstr "С ними"
 msgid "within {limit}"
 msgstr "срок: {limit}"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how long people had to get through a funnel"
+msgid "within {within}"
+msgstr "срок {within}"
+
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"
 msgstr "Без <0>{property}</0>"
@@ -14450,6 +14648,10 @@ msgstr "Не тот аккаунт?"
 #: src/pages/shared-password.tsx
 msgid "Wrong password. Try again."
 msgstr "Неверный пароль. Попробуйте ещё раз."
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Yes"
+msgstr "Да"
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts

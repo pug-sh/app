@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils'
 import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import type { PeriodChange } from '../period-change'
-import { growthText, type Trends } from '../trend'
+import type { RealOrChance } from '../real-or-chance'
+import { growthFigure, type Trends } from '../trend'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { type ChartFigures, Figures } from './figures'
 import type { ChartPoint } from './types'
@@ -28,6 +29,12 @@ const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
 // Above this, a change only says that there was next to nothing before. It is also what bounds the text's length.
 const MOST_PERCENT = 999
 
+/** A figure's change, with what it is worth where that can be said. */
+export const wordedChange = (change: string, word: RealOrChance | undefined) => {
+  if (!word) return change
+  return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
+}
+
 const changeText = ({ percent, word }: PeriodChange) => {
   const size = Math.min(Math.abs(percent), MOST_PERCENT)
   let sign = percent < 0 ? '−' : '+'
@@ -36,9 +43,7 @@ const changeText = ({ percent, word }: PeriodChange) => {
   // What can go below 0, as a profit does, can fall by more than all of it.
   if (percent < -MOST_PERCENT) sign = '<−'
   // 9.96 would print as 10.0%.
-  const change = `${sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`
-  if (!word) return change
-  return word === 'real' ? t`${change}, likely real` : t`${change}, could be chance`
+  return wordedChange(`${sign}${formatPercent(size, size < 9.95 ? 1 : 0)}`, word)
 }
 
 const longestChange = (withWord: boolean) => {
@@ -119,12 +124,7 @@ export const SummaryStats = ({
     if (collapses[si] === 'avg-count') return perBucket
     return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
   }
-  const growths = series.map((_, si): ChartFigures['growth'] => {
-    const trend = trends?.[si]
-    if (trend && !trend.clear) return { value: t`no clear trend` }
-    if (trend?.growth === undefined) return undefined
-    return { label: t`trend`, value: growthText(trend.growth, granularity ?? Granularity.DAY) }
-  })
+  const growths = series.map((_, si) => growthFigure(trends?.[si], granularity ?? Granularity.DAY))
   const longest = (texts: (string | undefined)[]) => Math.max(0, ...texts.map(text => roomInCh(text ?? '')))
   const growthRoom = longest(growths.map(growth => growth?.value))
   let track = compact ? 9 : 12

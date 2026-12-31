@@ -52,6 +52,16 @@ export const formatPercent = (share: number, digits = 0) => {
   return numberFormat({ style: 'percent', ...exactly(digits) }).format(rounded)
 }
 
+/** Writes a share as a rate: `27.4%`, and with two digits below 1%, or a few of many would read as nobody. */
+export const formatRate = (share: number) =>
+  numberFormat({
+    style: 'percent',
+    ...exactly(1),
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 2,
+    roundingPriority: 'morePrecision',
+  }).format(share)
+
 /** Writes a range of shares of a hundred, with one sign for both ends: `40.4–59.6%`. */
 export const formatPercentRange = (from: number, to: number, digits = 0) =>
   `${numberFormat(exactly(digits)).format(Number(from.toFixed(digits)))}–${formatPercent(to, digits)}`

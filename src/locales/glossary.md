@@ -93,6 +93,9 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | median, percentile, standard deviation | mediana, percentil, desviación estándar | percentil 90, without an ordinal |
 | average without extremes, most common value, different values | promedio sin extremos, valor más frecuente, valores distintos | “valores distintos en” a property, since “distintos de” is other than |
 | conversion | conversión | “tasa de conversión” in a sentence |
+| conversion window | período de conversión | how long people have to get through a funnel. The length itself is “plazo de 7 días” |
+| over time | a lo largo del tiempo | a funnel's rate as a line |
+| final | con datos definitivos | a day whose number can't rise any more |
 | completed, drop-off | completaron, abandono | in a funnel |
 | churn | bajas | |
 | step | paso | of a funnel or a flow. A next step is “siguiente paso” |
@@ -289,6 +292,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | median, percentile, standard deviation | mediana, percentil, desvio padrão | percentil 90, without an ordinal |
 | average without extremes, most common value, different values | média sem extremos, valor mais frequente, valores distintos | “valores distintos em” a property, since “distintos de” is other than |
 | conversion | conversão | “taxa de conversão” in a sentence |
+| conversion window | período de conversão | how long people have to get through a funnel. The length itself is “em até 7 dias” |
+| over time | ao longo do tempo | a funnel's rate as a line |
+| final | com dados definitivos | a day whose number can't rise any more |
 | completed, drop-off | concluíram, abandono | in a funnel |
 | step | etapa | of a funnel or a flow. A next step is “próximo passo” |
 | session | sessão | a visit |
@@ -469,6 +475,9 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | median, percentile, standard deviation | медиана, процентиль, стандартное отклонение | 90-й процентиль |
 | average without extremes, most common value, different values | среднее без крайних значений, самое частое значение, число разных значений | |
 | conversion | конверсия | |
+| conversion window | период конверсии | how long people have to get through a funnel. The length itself is «срок 7 дней», which keeps it in the nominative |
+| over time | динамика | a funnel's rate as a line. The kind of chart is «тренды» |
+| final | с окончательными данными | a day whose number can't rise any more |
 | session | сессия | a visit. A signed-in session is «сеанс» |
 | replay | запись сессии | a recorded visit that can be played. «Записи сессий» is the page, and «запись» is enough inside it. What is on or off is «запись сессий», in the singular |
 | page load | загрузка страницы | in a replay. The pages that somebody viewed are «просмотры» |
@@ -614,6 +623,9 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | median, percentile, standard deviation | 中位数, 百分位数, 标准差 | 第90百分位数 |
 | average without extremes, most common value, different values | 平均值（不含极值）, 最常见的值, 不同值数量 | |
 | conversion | 转化 | 转化率 beside a percentage |
+| conversion window | 转化窗口 | how long people have to get through a funnel. The length itself is 7天内 |
+| over time | 随时间变化 | a funnel's rate as a line |
+| final | 数据已最终确定 | a day whose number can't rise any more. Before a noun it is 最终 |
 | completed, drop-off | 完成, 流失 | in a funnel |
 | session | 会话 | a visit. A signed-in session is 登录 |
 | replay | 回放 | a recorded visit that can be played. 会话回放 is the page and the feature |

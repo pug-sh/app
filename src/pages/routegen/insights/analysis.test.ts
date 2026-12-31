@@ -102,6 +102,13 @@ it('has no trend line of a running total, which always rises', () => {
   expect(trendLine({ trendLine: true, runningTotal: true }, counting(UNIQUE_USERS))).toBe(true)
 })
 
+it('neither adds up nor averages the rates of a funnel over time', () => {
+  const viz = create(VisualizationOptionsSchema, { trendLine: true, runningTotal: true, rollingWindow: 7 })
+  const spec = create(InsightQuerySpecSchema, { includePoints: true, events: [{}, {}] })
+  const { rolling, runningTotal, trendLine } = tileAnalysis(viz, spec)
+  expect({ rolling, runningTotal, trendLine }).toEqual({ rolling: undefined, runningTotal: false, trendLine: true })
+})
+
 it('shares a bucket out by size, and has no share of an empty one', () => {
   const shares = bucketShares([
     { date: day(1), values: [3, -1, Number.NaN] },
