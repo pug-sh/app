@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { i18n } from '@/lib/language'
 import { sentence } from '@/test/sentence'
 import { timed } from '@/test/step-timing'
 import type { OncePer } from '../once-per'
@@ -133,6 +134,82 @@ describe('a name too long for its step', () => {
     expect(named('truncate', { compact: true })).toEqual(names)
     cleanup()
     expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+  })
+})
+
+describe('in a narrow box', () => {
+  const COUNTS = [12_400, 10_168, 8_338, 6_837, 5_606, 4_597, 3_769, 3_091]
+  const part = (label: string, steps: number, counts = COUNTS) => ({
+    label,
+    color: '#888888',
+    steps: stepsOf(...counts.slice(0, steps)),
+  })
+
+  const drawn = (width: number, ...series: ReturnType<typeof part>[]) => {
+    cleanup()
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(128)
+    const { container } = render(<FunnelChart series={series} />)
+    return [...container.querySelectorAll<HTMLElement>('.isolate')].map(chart => {
+      const numbers = [...chart.querySelectorAll('.cursor-pointer.absolute span')].map(el => el.textContent)
+      return {
+        counts: numbers.filter(text => /^[\d.]+K?$/.test(text ?? '')).length,
+        percentages: numbers.filter(text => text?.endsWith('%')),
+      }
+    })
+  }
+  const SHARES = ['100%', '82%', '67%', '55%', '45%', '37%', '30%', '25%']
+
+  it('leaves out numbers that are wider than a step, and has them in its box', () => {
+    expect(drawn(275, part('All', 4))).toEqual([{ counts: 4, percentages: SHARES.slice(0, 4) }])
+    expect(drawn(340, part('All', 8))).toEqual([{ counts: 0, percentages: SHARES }])
+    // 100% says the least, so it goes first, wherever it stands.
+    expect(drawn(300, part('All', 8))).toEqual([{ counts: 0, percentages: SHARES.slice(1) }])
+    const nobodyLeftAtFirst = [COUNTS[0], ...COUNTS]
+    expect(drawn(300, part('All', 8, nobodyLeftAtFirst))).toEqual([{ counts: 0, percentages: SHARES.slice(1, 7) }])
+    expect(drawn(200, part('All', 8))).toEqual([{ counts: 0, percentages: [] }])
+
+    fireEvent.mouseEnter(document.querySelectorAll('.cursor-pointer.absolute')[1])
+    expect(screen.getByText('Completed').nextSibling?.textContent).toBe('10.2K')
+    expect(screen.getByText('From start').nextSibling?.textContent).toBe('82.0%')
+  })
+
+  it('leaves them out of all the parts of a split, or of none', () => {
+    const small = part('Japan', 8, [638, 523, 429, 352, 288, 237, 194, 159])
+    expect(drawn(340, small)[0].counts).toBe(8)
+    expect(drawn(340, part('India', 8), small).map(({ counts }) => counts)).toEqual([0, 0])
+  })
+
+  it('takes the space beside a percentage first', () => {
+    const spaceAt = (width: number) => {
+      drawn(width, part('All', 8))
+      const chart = document.querySelector<HTMLElement>('.isolate')
+      // The vendored chart has no prop for it, so ours finds the percentages by a class that an update can change.
+      const [, target = 'none'] = chart?.className.match(/\[&_(\S+)]:px-\(--space\)/) ?? []
+      expect(chart?.querySelectorAll(target)).toHaveLength(8)
+      expect(chart?.className).toContain(`[&_${target}:empty]:hidden`)
+      return Number.parseFloat(chart?.style.getPropertyValue('--space') ?? '')
+    }
+    expect(spaceAt(800)).toBe(12)
+    expect(spaceAt(360)).toBeGreaterThan(1)
+    expect(spaceAt(360)).toBeLessThan(12)
+  })
+
+  it('has two funnels beside each other only where every step has room in both', () => {
+    const least = (steps: number) => {
+      cleanup()
+      const { container } = render(<FunnelChart series={[part('India', steps), part('Japan', steps)]} />)
+      const columns = container.querySelector<HTMLElement>('.grid')?.style.gridTemplateColumns
+      return Number(columns?.match(/min\(100%, ([\d.]+)px\)/)?.[1])
+    }
+    expect(least(2)).toBe(192)
+    expect(least(4)).toBe(192)
+    expect(least(8)).toBe(384)
+
+    // 12.4K is longer in Russian.
+    i18n.loadAndActivate({ locale: 'ru', messages: {} })
+    onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
+    expect(least(4)).toBeGreaterThan(192)
   })
 })
 

@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
@@ -17,6 +17,7 @@ import { likelyText } from '../likely-range'
 import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 import { formatValue } from '../value-format'
+import { boldLabelWidth, labelWidth, rootScale } from './helpers'
 import { LaterStepLine } from './later-step-line'
 import { WORD_BREAKS } from './name-lines'
 import { ROW_BUTTON, rowButton, usePartMenu } from './part-menu'
@@ -190,6 +191,21 @@ const NAME_LINES = {
   2: '[&_.text-muted-foreground]:line-clamp-2 [&_.text-muted-foreground]:whitespace-normal [&_.text-muted-foreground]:wrap-anywhere',
 }
 
+// The vendored funnel draws the numbers of a step in its middle, however narrow the step is. These are the widest of
+// them, in px. What doesn't fit into a step is left out, in every funnel of the chart alike.
+const STEP_GAP = 4
+const widestNumbers = (series: FunnelSeriesData[]) => {
+  const counts = series.flatMap(({ steps }) => steps.map(({ count }) => labelWidth(compactNumber(count))))
+  const shares = series.flatMap(({ steps }) => steps.map((_, i) => stepRates(steps, i).fromStart))
+  const widest = (some: number[]) => Math.max(0, ...some.map(share => boldLabelWidth(formatPercent(share))))
+  return {
+    // Drawn at 14px, and measured at 12.
+    count: (Math.max(0, ...counts) * 14) / 12,
+    percentage: widest(shares),
+    under100: widest(shares.filter(share => share < 100)),
+  }
+}
+
 // Wraps the vendored funnel (src/components/charts); never edit that directory.
 // It renders values, percentage and step name inline; the drop-off tooltip and
 // the step palette are ours to inject through props.
@@ -198,6 +214,7 @@ const SingleFunnel = ({
   colorByStep,
   compact = false,
   nameLines,
+  widest,
   showsTiming,
   oncePer,
 }: {
@@ -206,6 +223,7 @@ const SingleFunnel = ({
   compact?: boolean
   // How many lines there is room for below the funnel. The box of a step has its whole name.
   nameLines: keyof typeof NAME_LINES
+  widest: ReturnType<typeof widestNumbers>
   showsTiming: boolean
   oncePer?: OncePer
 }) => {
@@ -218,6 +236,24 @@ const SingleFunnel = ({
   const hovered = opened ? opened.step : pointed
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
+
+  const root = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = root.current
+    if (!element) return
+    const measure = () => setWidth(element.offsetWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const stepWidth = (width + STEP_GAP) / steps.length - STEP_GAP
+  // Beside a number on either side. The chart has 0.75rem there around a percentage, which can do with less.
+  const spaceBeside = (number: number) => Math.min(12 * rootScale(), (stepWidth - number) / 2)
+  // 100% says the least, so it goes before the others do.
+  const shows100 = spaceBeside(widest.percentage) >= 1
+  const space = spaceBeside(shows100 ? widest.percentage : widest.under100)
 
   const stages = useMemo(
     () =>
@@ -236,20 +272,32 @@ const SingleFunnel = ({
 
   return (
     // Its steps are placed in pixels.
-    <div className={cn('relative', compact && (showsTiming ? 'min-h-28 flex-1' : 'h-full min-h-0'))} data-keeps-width>
+    <div
+      ref={root}
+      className={cn('relative', compact && (showsTiming ? 'min-h-28 flex-1' : 'h-full min-h-0'))}
+      data-keeps-width
+    >
       <div translate="no" className="contents">
         <VendoredFunnel
           // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
-          className={cn('isolate [&_.font-semibold]:font-medium', NAMES, NAME_LINES[nameLines], compact && 'h-full')}
+          className={cn(
+            'isolate [&_.font-semibold]:font-medium [&_.rounded-full]:px-(--space) [&_.rounded-full:empty]:hidden',
+            NAMES,
+            NAME_LINES[nameLines],
+            // Its counts have a sixth of the height, which has to hold a line of them.
+            compact ? 'h-full' : 'min-h-32',
+          )}
           color={color}
           data={stages}
-          formatPercentage={pct => formatPercent(pct)}
+          formatPercentage={pct => (pct < 100 || shows100 ? formatPercent(pct) : '')}
           formatValue={compactNumber}
+          gap={STEP_GAP}
           grid={{ bands: false }}
           hoveredIndex={hovered}
           onHoverChange={setPointed}
-          showValues={!compact}
-          style={compact ? { aspectRatio: 'auto' } : undefined}
+          showPercentage={space >= 1}
+          showValues={!compact && spaceBeside(widest.count) >= 1}
+          style={{ ...(compact && { aspectRatio: 'auto' }), '--space': `${space}px` } as CSSProperties}
         />
       </div>
       {buttons}
@@ -286,6 +334,9 @@ export const FunnelChart = ({
   oncePer?: OncePer
   className?: string
 }) => {
+  // A theme can bring another font.
+  const themeRevision = useAtomValue(themeRevisionAtom)
+  const widest = useMemo(() => widestNumbers(series), [series, themeRevision])
   const [first, ...rest] = series
   if (!first || first.steps.length === 0) return null
 
@@ -307,6 +358,7 @@ export const FunnelChart = ({
           colorByStep={useStepColors}
           compact={compact}
           nameLines={compact ? 1 : 2}
+          widest={widest}
           showsTiming={showsTiming}
           oncePer={oncePer}
         />
@@ -316,10 +368,18 @@ export const FunnelChart = ({
     )
   }
 
+  // Two beside each other where the numbers of both have room. Two or three steps take as much as four, or the funnels
+  // would be small.
+  const perStep = Math.max(48 * rootScale(), Math.max(widest.count, widest.percentage) + 2 + STEP_GAP)
+  const least = Math.max(4, first.steps.length) * perStep
+
   // The vendored chart draws exactly one funnel, so a breakdown becomes small
   // multiples: each split keeps its own taper instead of sharing a bar group.
   return (
-    <div className={cn('mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2', className)}>
+    <div
+      className={cn('mt-4 grid gap-x-6 gap-y-4', className)}
+      style={{ gridTemplateColumns: `repeat(auto-fill, minmax(max(50% - 1rem, min(100%, ${least}px)), 1fr))` }}
+    >
       {series.map(s => (
         <div key={s.label} className="min-w-0">
           <div className="flex items-center gap-1.5 mb-1">
@@ -328,7 +388,14 @@ export const FunnelChart = ({
               {s.label}
             </span>
           </div>
-          <SingleFunnel series={s} colorByStep={useStepColors} nameLines={1} showsTiming={false} oncePer={oncePer} />
+          <SingleFunnel
+            series={s}
+            colorByStep={useStepColors}
+            nameLines={1}
+            widest={widest}
+            showsTiming={false}
+            oncePer={oncePer}
+          />
           {s.steps.slice(1).some(({ timing }) => timing) && <FunnelTiming steps={s.steps} />}
         </div>
       ))}
