@@ -1,6 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import {
+  Granularity,
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
@@ -8,7 +9,9 @@ import {
   RetentionMeasure,
   type RetentionResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { answerWith, periodFrom } from '@/test/new-and-lost-answers'
 import { drawnEvents } from './drawn-events'
+import { isUnknownCase } from './helpers'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 type Result = MessageInitShape<typeof QueryResponseSchema>['result']
@@ -93,6 +96,11 @@ describe('the events that a retention has something of', () => {
 describe('the event that any other chart has something of', () => {
   const kind = 'wishlist_added'
   const scope = { kind }
+  const weeks = (...counts: Parameters<typeof periodFrom>[1][]) =>
+    answerWith(
+      Granularity.WEEK,
+      counts.map((each, i) => periodFrom(`2026-12-${13 + 7 * i}`, each)),
+    )
   it.each<[string, Spec, Result, Result]>([
     [
       'a ranking',
@@ -118,6 +126,13 @@ describe('the event that any other chart has something of', () => {
       { case: 'howOften', value: { ranges: [{ personCount: 2n }] } },
       { case: 'howOften', value: {} },
     ],
+    // Whoever is lost in its first week did it before that.
+    [
+      'new and lost',
+      { insightType: InsightType.NEW_AND_LOST, events: events(kind) },
+      { case: 'newAndLost', value: weeks([0, 0, 0, 2], [0, 0, 0]) },
+      { case: 'newAndLost', value: weeks([0, 0, 0, 0], [0, 0, 0]) },
+    ],
     [
       'the hours of a week',
       { insightType: InsightType.WEEKDAY_HOUR, events: events(kind) },
@@ -135,6 +150,13 @@ describe('the event that any other chart has something of', () => {
   ])('is all it is about, or none: %s', (_, spec, some, none) => {
     expect(drawn(spec, some)).toEqual([kind])
     expect(drawn(spec, none)).toEqual([])
+  })
+
+  // A kind that the list lacks would count as one that has them all.
+  const answers = QueryResponseSchema.oneofs[0].fields.map(({ localName }) => localName)
+  it.each(answers.filter(name => !isUnknownCase(name)))('is none in an empty answer that the app draws: %s', name => {
+    const nothing = { case: name, value: {} } as Result
+    expect(drawn({ insightType: InsightType.TRENDS, events: events(kind) }, nothing)).toEqual([])
   })
 
   it('is none without an answer, and all it is about in one of a kind that this app does not know', () => {
