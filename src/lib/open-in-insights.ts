@@ -1,4 +1,4 @@
-import { create, type JsonValue } from '@bufbuild/protobuf'
+import { clone, create, type JsonValue } from '@bufbuild/protobuf'
 import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -15,12 +15,14 @@ import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { botOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
+import type { FunnelPeople } from '@/lib/funnel-people'
 import { alignRangeStart, autoGranularity, MAX_SUPPORTED_RANGE_MS, rangeDurationMs } from '@/lib/granularity'
 import { namesOnePerson } from '@/lib/identity-traits'
-import { chartHref, listTarget } from '@/lib/insights-link'
+import { chartHref, listTarget, takesEither } from '@/lib/insights-link'
 import { listedEvent, saysWhich } from '@/lib/listed-event'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
+import { parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { isIncompleteNumericAggregation, percentileOf } from '@/pages/routegen/insights/constants'
 import { pickBindings } from '@/pages/routegen/overview/tile-bindings'
 import { filterGroupFields } from '@/pages/routegen/overview/traffic-filters'
@@ -224,6 +226,25 @@ export const peopleChartHref = ({
   const event = { ...entry, aggregation: isIncomplete ? UNIQUE_USERS : aggregation }
   const charted = inWholeBars(window, timeZone)
   return peopleHref(event, propFilters, charted.range, includeBots, charted.granularity)
+}
+
+/**
+ * The insights page with the funnel that a list's people are from, over the list's own dates, to the second. The filters
+ * on top of the list join the funnel's own.
+ */
+export const funnelChartHref = (
+  { spec }: Pick<FunnelPeople, 'spec'>,
+  { range, propFilters }: { range: TimeRange; propFilters: readonly ActiveFilter[] },
+) => {
+  const window = upToNow(range)
+  // In one group with the list's filters, what matches either of two would come to need both.
+  if (takesEither(spec) || rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS) return undefined
+  const own = clone(InsightQuerySpecSchema, spec)
+  own.filterGroups = create(
+    InsightQuerySpecSchema,
+    filterGroupFields([...parseSpecPropFilters(spec), ...propFilters]),
+  ).filterGroups
+  return chartHref(own, window, autoGranularity(window), { exactStart: true })
 }
 
 /**

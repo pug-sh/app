@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AnnotationSchema,
   ContentLaunchDetailsSchema,
@@ -9,9 +9,12 @@ import {
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { contentName, pugBody, pugTitle, pugTitleParts } from './pug-note'
 
-const YEAR = new Date().getUTCFullYear()
 const at = (month: number, day: number, hour = 0, minute = 0) =>
-  timestampFromDate(new Date(Date.UTC(YEAR, month - 1, day, hour, minute)))
+  timestampFromDate(new Date(Date.UTC(2026, month - 1, day, hour, minute)))
+
+// A date of another year than now's would say which, and a new year starts earlier in Kolkata than in UTC.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-30T12:00:00Z') }))
+afterEach(() => void vi.useRealTimers())
 
 type Details = MessageInitShape<typeof AnnotationSchema>['details']
 const noted = (details: Details, endTime = at(3, 5)) =>
