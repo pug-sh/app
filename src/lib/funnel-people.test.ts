@@ -17,8 +17,7 @@ const funnel = (init: SpecInit = {}) =>
   })
 
 const CHECKOUT = funnel()
-const BY_METHOD = funnel({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 })
-const BY_COUNTRY = funnel({ breakdowns: [{ property: '$country' }] })
+const BY_METHOD = funnel({ breakdowns: [{ property: 'payment_method' }] })
 const UPI = { payment_method: 'UPI' }
 
 const RANGE = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-28T23:59:59.999Z') }
@@ -27,7 +26,6 @@ describe('funnelCondition', () => {
   it.each<[string, FunnelPeople, { minStep?: number; maxStep?: number }]>([
     ['who completed step 3', { spec: CHECKOUT, side: 'completed', step: 3 }, { minStep: 3 }],
     ['who dropped off before it', { spec: CHECKOUT, side: 'before', step: 3 }, { minStep: 2, maxStep: 2 }],
-    ['who never got to it', { spec: BY_METHOD, side: 'never', step: 3 }, { maxStep: 2 }],
   ])('asks for %s', (_, people, bounds) => {
     const asked = create(ListRequestSchema, { funnelCondition: funnelCondition(people, RANGE) })
     expect(asked.funnelCondition).toMatchObject({
@@ -55,11 +53,7 @@ describe('stepsOf', () => {
   it.each<[string, Omit<FunnelPeople, 'step'>, number[]]>([
     ['every step can be completed', { spec: CHECKOUT, side: 'completed' }, [1, 2, 3, 4]],
     ['nobody drops off before the first', { spec: CHECKOUT, side: 'before' }, [2, 3, 4]],
-    ['a part of a split has all of them', { spec: BY_COUNTRY, side: 'before', part: { $country: 'IN' } }, [2, 3, 4]],
-    ['one by a later step starts there', { spec: BY_METHOD, side: 'completed', part: UPI }, [3, 4]],
-    ['so nobody in it dropped off before that', { spec: BY_METHOD, side: 'before', part: UPI }, [4]],
-    ['never got there is about that step alone', { spec: BY_METHOD, side: 'never' }, [3]],
-    ['and about none where everybody has a value', { spec: BY_COUNTRY, side: 'never' }, []],
+    ['a part of a split has all of them', { spec: BY_METHOD, side: 'before', part: UPI }, [2, 3, 4]],
   ])('%s', (_, people, steps) => {
     expect(stepsOf(people)).toEqual(steps)
   })
@@ -94,7 +88,6 @@ describe('an address', () => {
     ],
     filterGroupsOperator: LogicalOperator.AND,
     breakdowns: [{ property: 'payment_method' }],
-    breakdownStep: 2,
     breakdownLimit: 25,
     conversionWindow: { seconds: 604800n },
     sameProperties: ['order_id'],
@@ -106,7 +99,6 @@ describe('an address', () => {
   it.each<[string, FunnelPeople]>([
     ['every part of a query', { spec: EVERYTHING, side: 'completed', step: 3, part: { payment_method: '' } }],
     ['a plain funnel', { spec: CHECKOUT, side: 'before', step: 2 }],
-    ['who never got there', { spec: BY_METHOD, side: 'never', step: 3 }],
   ])('keeps %s', (_, people) => {
     const { spec, ...read } = readFunnelPeople(writeFunnelPeople(people)) ?? {}
     const { spec: asked, ...others } = people
@@ -136,13 +128,11 @@ describe('an address', () => {
     ['a step past the last', written({ step: 5 })],
     ['a step that is no number', written({ step: '3' })],
     ['who dropped off before the first step', written({ step: 1 })],
-    ['who never got to a step that no split goes by', written({ side: 'never' })],
     ['a part of a funnel without parts', written({ part: UPI })],
     ['a part without the value it is of', written({ step: 4, part: {} }, BY_METHOD)],
     ['a part by another property', written({ step: 4, part: { plan: 'pro' } }, BY_METHOD)],
     ['a part whose value is no text', written({ step: 4, part: { payment_method: 1 } }, BY_METHOD)],
     ['all the values outside the top together', written({ step: 4, part: { payment_method: '$others' } }, BY_METHOD)],
-    ['a part before the step its values are from', written({ step: 3, part: UPI }, BY_METHOD)],
   ])('is refused as %s', (_, raw) => {
     expect(readFunnelPeople(raw)).toBeUndefined()
   })

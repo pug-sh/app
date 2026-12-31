@@ -175,19 +175,12 @@ describe("a link to a funnel's people", () => {
     )
   })
 
-  it.each([
-    [people({}, { side: 'completed' }), 'Completed3. payment_started', { minStep: 3 }],
-    [
-      people({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 }, { side: 'never' }),
-      'Never got to3. payment_started',
-      { maxStep: 2 },
-    ],
-  ])('lists the other sides of a step: %#', async (side, chip, bounds) => {
+  it('lists who completed a step too', async () => {
     answer()
-    await visit(side)
-    expect(button(new RegExp(side.side === 'never' ? 'Never got to' : 'Completed')).textContent).toBe(chip)
+    await visit(people({}, { side: 'completed' }))
+    expect(button(/Completed/).textContent).toBe('Completed3. payment_started')
     const { spec: _, timeRange: __, breakdown: ___, ...asksFor } = asked().funnelCondition
-    expect(asksFor).toEqual(bounds)
+    expect(asksFor).toEqual({ minStep: 3 })
   })
 
   it('goes to another step, from the first page and in the address', async () => {

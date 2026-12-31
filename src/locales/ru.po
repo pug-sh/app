@@ -1482,10 +1482,6 @@ msgstr "Завершили шаг {step}: {tries} {property} от {persons, plur
 msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
 msgstr "Ушли перед шагом {step}: {tries} {property} от {persons, plural, one {# человека} few {# человек} many {# человек} other {# человека}}."
 
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
-msgstr "Не дошли до шага {step}: {tries} {property} от {persons, plural, one {# человека} few {# человек} many {# человек} other {# человека}}."
-
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
 msgstr "{type} через {method}"
@@ -7849,10 +7845,6 @@ msgstr "Тип сети"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Neutral"
 msgstr "Нейтрально"
-
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "Never got to"
-msgstr "Не дошли до шага"
 
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"

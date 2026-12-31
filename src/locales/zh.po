@@ -1482,10 +1482,6 @@ msgstr "{tries}个 {property} 完成了 {step}，来自{persons, plural, other {
 msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
 msgstr "{tries}个 {property} 在 {step} 之前流失，来自{persons, plural, other {#人}}。"
 
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
-msgstr "{tries}个 {property} 从未到达 {step}，来自{persons, plural, other {#人}}。"
-
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
 msgstr "{type}（通过 {method}）"
@@ -7849,10 +7845,6 @@ msgstr "网络类型"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Neutral"
 msgstr "中性"
-
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "Never got to"
-msgstr "从未到达"
 
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"

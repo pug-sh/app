@@ -1482,10 +1482,6 @@ msgstr "{tries} {property} completaron {step}, de {persons, plural, one {# perso
 msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
 msgstr "{tries} {property} abandonaron antes de {step}, de {persons, plural, one {# persona} many {# de personas} other {# personas}}."
 
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
-msgstr "{tries} {property} nunca llegaron a {step}, de {persons, plural, one {# persona} many {# de personas} other {# personas}}."
-
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
 msgstr "{type} vía {method}"
@@ -7849,10 +7845,6 @@ msgstr "Tipo de red"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Neutral"
 msgstr "Neutro"
-
-#: src/pages/routegen/profiles/_funnel.tsx
-msgid "Never got to"
-msgstr "Nunca llegaron a"
 
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"
