@@ -605,6 +605,7 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
+      const askedAt = new Date()
       const resp = await insightsRPC.query(request, { headers, signal })
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
@@ -634,7 +635,7 @@ const Insights = () => {
           : {}),
         ...(askedSpec.session ? { sessionMetric: SessionMetric[askedSpec.session.metric].toLowerCase() } : {}),
       })
-      return resultFor(request, resp)
+      return resultFor(request, resp, timeRange && { range: timeRange, at: askedAt })
     },
     { enabled: asks },
   )
@@ -1327,6 +1328,7 @@ const Insights = () => {
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
+                counted={queried?.counted}
                 funnelSeriesData={funnelSeriesData}
                 funnelResult={funnelResult}
                 timingPlot={showFunnelTiming ? timingPlot : undefined}

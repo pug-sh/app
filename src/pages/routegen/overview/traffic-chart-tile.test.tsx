@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { type ComponentProps, Profiler, type ReactNode, useLayoutEffect } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -324,6 +324,78 @@ describe('TrafficChartTile footer', () => {
     render(tile(offset, Granularity.WEEK))
     await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
     await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
+  })
+})
+
+describe('the hour that isn’t over', () => {
+  const NOW = new Date('2026-07-20T23:20:00Z')
+  const DAY = { from: at(0), to: NOW, label: 'Last 24 hours' }
+  // One of 24 hours is a strip too narrow for the words.
+  const day = trends(Array.from({ length: 24 }, (_, hour) => hour + 3))
+  const usual = {
+    result: {
+      case: 'usualRange',
+      value: create(UsualRangeResultSchema, {
+        total: 22,
+        usualTotal: 18,
+        points: Array.from({ length: 23 }, (_, hour) => ({ time: timestampFromDate(at(hour)), low: 3, high: 8 })),
+      }),
+    },
+  }
+  const serve = (isUsual: boolean) =>
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (req.spec?.insightType !== InsightType.USUAL_RANGE) return day
+      if (isUsual) return usual
+      throw new ConnectError('down', Code.Unavailable)
+    })
+  const overDay = (change: Partial<ComponentProps<typeof TrafficChartTile>> = {}) => (
+    <TrafficChartTile {...tile().props} range={DAY} {...change} />
+  )
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each<[string, boolean, CompareTo, string]>([
+    ['alone', false, 'off', 'via page_view · dotted end is still counting'],
+    [
+      'after the dashed line',
+      false,
+      'prior',
+      'via page_view · dashed line is the previous period, dotted end is still counting',
+    ],
+    [
+      'after the band, too',
+      true,
+      'prior',
+      'via page_view · dashed line is the previous period, shaded band is a usual day, dotted end is still counting',
+    ],
+  ])('is explained in the footer %s', async (_, isUsual, compareTo, says) => {
+    serve(isUsual)
+    render(overDay({ compareTo }))
+    await waitFor(() => expect(footer()).toBe(says))
+  })
+
+  // With four hours in the plot, the last one's strip has room for the words itself.
+  it('is explained on the chart where there is room', async () => {
+    query.mockResolvedValue(trends([4, 9, 6, 7]))
+    vi.setSystemTime(new Date('2026-07-20T03:20:00Z'))
+    const range = { from: at(0), to: new Date(), label: 'Today' }
+    const { container } = render(overDay({ range, compareTo: 'off' }))
+    await waitFor(() => expect(container.querySelector('[data-open-end]')?.textContent).toBe('Still counting'))
+    expect(footer()).toBe('via page_view')
+  })
+
+  it('has nothing to explain in a day that is over', async () => {
+    serve(false)
+    vi.setSystemTime(new Date('2026-07-22T10:00:00Z'))
+    const range = { from: at(0), to: new Date(at(24).getTime() - 1), label: 'Yesterday' }
+    const { container } = render(overDay({ range }))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+    expect(container.querySelector('[data-open-end]')).toBeNull()
   })
 })
 

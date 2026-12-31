@@ -853,10 +853,6 @@ msgstr "{later, plural, one {Ещё у # человека первое собы�
 msgid "{length} so far"
 msgstr "пока {length}"
 
-#: src/pages/routegen/overview/traffic-chart-tile.tsx
-msgid "{line}, {shade}"
-msgstr "{line}; {shade}"
-
 #: src/pages/routegen/notes/index.page.tsx
 msgid "{listedCount} of {allCount}"
 msgstr "{listedCount} из {allCount}"
@@ -1242,6 +1238,10 @@ msgstr "{rest, plural, other {ещё #}}"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{rest} in {others}"
 msgstr "{rest} приходится на {others}"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "{said}, {next}"
+msgstr "{said}; {next}"
 
 #: src/components/event-cards/heroes.ts
 #: src/components/live-map/live-visitors.ts
@@ -4192,6 +4192,18 @@ msgstr "Подсчёт за первые сутки на каждой платф
 msgid "Counted over its first day."
 msgstr "Подсчёт за первые сутки."
 
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {clock}"
+msgstr "Посчитано до {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}"
+msgstr "Посчитано до конца {day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Counted until {day}, {clock}"
+msgstr "Посчитано до {day}, {clock}"
+
 #: src/components/include-cookieless-toggle.tsx
 msgid "Counting visitors who declined cookies. Their id changes every day, so a try that runs past midnight counts as not finished."
 msgstr "Посетители, отказавшиеся от cookie, учитываются. Их ID меняется каждый день, поэтому попытка, которая продолжается после полуночи, считается незавершённой."
@@ -4739,6 +4751,22 @@ msgstr "Готово"
 msgctxt "a password reset"
 msgid "Done"
 msgstr "Готово"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is incomplete"
+msgstr "точки: неполные данные"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is incomplete"
+msgstr "Точки: неполные данные"
+
+#: src/pages/routegen/overview/traffic-chart-tile.tsx
+msgid "dotted end is still counting"
+msgstr "точки: подсчёт ещё идёт"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Dotted end is still counting"
+msgstr "Точки: подсчёт ещё идёт"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
@@ -6240,6 +6268,10 @@ msgstr "Инцидент"
 #: src/pages/routegen/replays/index.page.tsx
 msgid "Include bots"
 msgstr "Учитывать ботов"
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Incomplete"
+msgstr "Неполные данные"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Initialize & track"
@@ -10936,6 +10968,26 @@ msgstr "шаги"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Still confirming your payment. This page will update shortly."
 msgstr "Платёж ещё подтверждается. Эта страница скоро обновится."
+
+#: src/pages/routegen/insights/charts/still-counting.tsx
+msgid "Still counting"
+msgstr "Подсчёт идёт"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {clock}"
+msgstr "Подсчёт идёт до {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}"
+msgstr "Подсчёт идёт до конца {day}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until {day}, {clock}"
+msgstr "Подсчёт идёт до {day}, {clock}"
+
+#: src/pages/routegen/insights/charts/still-counting-text.ts
+msgid "Still counting until midnight"
+msgstr "Подсчёт идёт до полуночи"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "still going"

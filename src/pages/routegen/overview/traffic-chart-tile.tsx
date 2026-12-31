@@ -20,6 +20,7 @@ import { statTileAt } from '@/theme/style'
 import { type CompareOffset, type CompareTo, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-tile-content'
 import { NO_WASH } from '../insights/charts/area-chart'
+import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell, ViaEvent } from './overview-tile-shell'
@@ -61,6 +62,13 @@ const compareText = (compareTo: Exclude<CompareTo, 'off'>, caption: CompareCapti
   if (compareTo !== 'prior') return caption === 'empty' ? noDataText(compareTo) : i18n._(EARLIER[compareTo])
   return caption === 'empty' ? t`no data in the previous period` : t`dashed line is the previous period`
 }
+
+const endText = (caption: EndCaption) =>
+  caption === 'counting' ? t`dotted end is still counting` : t`dotted end is incomplete`
+
+// Each of them can stand alone, and what goes between two is up to the language.
+const listed = (clauses: string[]) =>
+  clauses.length > 0 ? clauses.reduce((said, next) => t`${said}, ${next}`) : undefined
 
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
@@ -148,6 +156,8 @@ export const TrafficChartTile = ({
     { enabled: asksUsual, debounceMs: 0 },
   )
   const [bandDrawn, setBandDrawn] = useState(false)
+  // What the chart has no room to say itself of the hour or the day that isn't over.
+  const [endCaption, setEndCaption] = useState<EndCaption>()
   // The band that goes with the line on the chart. Held as itself, since a flag would still stand for the last one in
   // the render that brings the next.
   const [matched, setMatched] = useState<UsualBand>()
@@ -163,7 +173,8 @@ export const TrafficChartTile = ({
   const footer = (caption: CompareCaption | undefined, band: boolean) => {
     const line = lineTo !== 'off' && caption && compareText(lineTo, caption)
     const shade = band && t`shaded band is a usual day`
-    const words = line && shade ? t`${line}, ${shade}` : line || shade
+    const dots = endCaption && endText(endCaption)
+    const words = listed([line, shade, dots].flatMap(clause => clause || []))
     return (
       <>
         <ViaEvent event={navName} />
@@ -204,6 +215,7 @@ export const TrafficChartTile = ({
           usual={usual?.band}
           onBandDrawn={setBandDrawn}
           onUsualMatch={setMatched}
+          onEndCaption={setEndCaption}
           compact
           lightMetrics
           hideSummary

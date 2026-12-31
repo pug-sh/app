@@ -49,11 +49,12 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // longer and in the visitor's days, which would rule out granularities that fit: hours over 2 weeks, days over a year.
 // A range of a day or less is the same in both.
 const serverRange = (preset: TimeRangePreset, timeZone: string, at?: Date): TimeRange => {
-  const { from, to } = resolveDashboardTimeRangePreset(preset)
+  const { from, to, label } = resolveDashboardTimeRangePreset(preset)
   const days = Math.round((todayRange(to).from.getTime() - from.getTime()) / DAY_MS)
   const end = at ?? to
-  if (days < 2) return { from: new Date(end.getTime() - (to.getTime() - from.getTime())), to: end }
-  return { from: floorToZoneBucket(new Date(end.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to: end }
+  if (days < 2) return { from: new Date(end.getTime() - (to.getTime() - from.getTime())), to: end, label }
+  const first = floorToZoneBucket(new Date(end.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone)
+  return { from: first, to: end, label }
 }
 
 type Shared = Pick<SharedDashboardsServiceQueryResponse, 'dashboard' | 'singleChart'>
@@ -304,7 +305,7 @@ const SharedDashboard = () => {
                 timeZone={timeZone}
                 asked={
                   range
-                    ? { from: alignRangeStart(range, granularity, timeZone), to: range.to }
+                    ? { ...range, from: alignRangeStart(range, granularity, timeZone) }
                     : // As it stood when the answer was made: a stored one can be from the day before.
                       serverRange(dashboard.defaultTimeRange, timeZone, age?.computedAt)
                 }

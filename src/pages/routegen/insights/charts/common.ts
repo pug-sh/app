@@ -19,6 +19,7 @@ import { nextZoneBucket } from '@/lib/timezone'
 import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
 import type { PeriodChange } from '../period-change'
+import { type Counted, openEnd } from '../still-counting'
 import type { Trends } from '../trend'
 import { formatAxisValue, formatValue, type Room, type ValueFormat } from '../value-format'
 import {
@@ -30,6 +31,7 @@ import {
   spansMultipleDays,
   yAxisLabelWidth,
 } from './helpers'
+import { openBucketText } from './still-counting-text'
 import type { ChartPoint } from './types'
 
 // Line defaults to curveNatural, which overshoots, and the y-domain pins the floor at 0 and (with the
@@ -168,12 +170,14 @@ export const useVendoredChartPrep = (
     band,
     goals = [],
     trends = [],
+    counted,
   }: {
     valueFormat?: ValueFormat
     comparison?: ChartComparison
     band?: ChartBand
     goals?: readonly Goal[]
     trends?: Trends
+    counted?: Counted
   } = {},
 ) => {
   // A trend's lower end can be under 0, where the axis of a count shouldn't go.
@@ -212,11 +216,21 @@ export const useVendoredChartPrep = (
     })
   }, [data, seriesNames, comparison, band, goalLow, goalHigh])
 
+  const open = useMemo(() => {
+    const dates = data.map(({ date }) => date)
+    const end = openEnd(dates, counted, start => nextZoneBucket(start, granularity, timeZone))
+    // A rolling average has no value where a bucket isn't over, so its line stops short of there.
+    if (!end || !data.slice(end.from).some(({ values }) => values.some(Number.isFinite))) return undefined
+    const has = (index: number, si: number) => Number.isFinite(data[index]?.values[si])
+    const dotted = seriesNames.map((_, si) => dates.some((_, i) => i >= end.from && has(i - 1, si) && has(i, si)))
+    return { ...end, dotted }
+  }, [data, seriesNames, counted, granularity, timeZone])
+
   // Without this the tooltip prints the raw dataKey ("series0"): the vendored
   // chart has no equivalent of recharts' chartConfig label map.
   //
-  // Comparison row after the series, and the band's last: the tooltip colors its hover dots from these rows by
-  // position, in child order, and a band has no dot.
+  // Comparison row after the series, then the band's, and last what is still counting: the tooltip colors its hover
+  // dots from these rows by position, in child order, and the last two have no dot.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
       const value = (v: unknown, room: Room = 'full') =>
@@ -239,9 +253,13 @@ export const useVendoredChartPrep = (
           value: low === high ? low : t`${low} to ${high}`,
         })
       }
+      const bucket = open ? open.dates.indexOf(point.date as Date) : -1
+      if (open && bucket >= open.from) {
+        rows.push({ color: '', label: openBucketText(open, bucket, timeZone), value: '' })
+      }
       return rows
     },
-    [seriesNames, seriesColors, comparison, band, valueFormat],
+    [seriesNames, seriesColors, comparison, band, valueFormat, open, timeZone],
   )
   const formatTick = useCallback((value: number) => formatAxisValue(value, valueFormat), [valueFormat])
 
@@ -270,5 +288,5 @@ export const useVendoredChartPrep = (
     [granularity, timeZone, axisNeedsDay],
   )
 
-  return { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys: goalLow !== undefined }
+  return { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys: goalLow !== undefined, open }
 }
