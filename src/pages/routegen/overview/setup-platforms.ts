@@ -43,12 +43,35 @@ const DOCS_BASE = 'https://docs.pug.sh/sdks'
 // verbatim (renovate.json), so the Script tab serves the current SDK: a stale pin still resolves
 // (paths are immutable) but serves an old bundle, and the Web tab's unpinned `npm install` drifts
 // ahead of it. Pre-1.0 pins the exact version; at 1.0 this becomes a rolling `v1` alias.
-const PUG_CDN_VERSION = 'v0.1.16'
-const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
+export const PUG_CDN_VERSION = 'v0.1.16'
+export const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
 // Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so this is pinned;
 // Renovate bumps it on every sh.pug:android release, matching this line verbatim (renovate.json).
 const PUG_ANDROID_VERSION = '0.5.1'
+
+// The `script` platform's two snippets, which a site with a proxy of its own gets too (settings/project/proxy-snippets.ts).
+// `load` fetches the bundle, in the scope of the function around it.
+export const loaderSnippet = (load: string, init: string) => `<script>
+  !(function (w, d) {
+    if (w.pug) { if (!w.pug._q) console.warn('[Pug SDK] window.pug already defined by another script; not loaded.'); return; }
+    var q = [];
+    var pug = (w.pug = { _q: q, _v: 1 });
+    var methods = ('init track identify reset destroy setAutoCapture setTrackingConsent optInTracking ' +
+      'optOutTracking isTrackingEnabled getTrackingConsent isConsentPending rotate ready').split(' ');
+    methods.forEach(function (m) {
+      pug[m] = function () { if (q.length < 1000) q.push([m, [].slice.call(arguments)]); };
+    });
+${load}
+  })(window, document);
+
+  pug.init(${init});
+</script>`
+
+export const oneTagSnippet = (attributes: Record<string, string>) => {
+  const lines = Object.entries(attributes).map(([name, value]) => `  ${name}="${value}"`)
+  return ['<script', '  async', ...lines, '></script>'].join('\n')
+}
 
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
 // Adding a platform = one entry here + one in PLATFORMS (the total Record makes the latter a
@@ -126,35 +149,21 @@ track('signup', { method: 'google' })`,
       {
         label: msg`Add to your <head>`,
         credential: 'public',
-        code: (projectId, publicKey) => `<script>
-  !(function (w, d) {
-    if (w.pug) { if (!w.pug._q) console.warn('[Pug SDK] window.pug already defined by another script; not loaded.'); return; }
-    var q = [];
-    var pug = (w.pug = { _q: q, _v: 1 });
-    var methods = ('init track identify reset destroy setAutoCapture setTrackingConsent optInTracking ' +
-      'optOutTracking isTrackingEnabled getTrackingConsent isConsentPending rotate ready').split(' ');
-    methods.forEach(function (m) {
-      pug[m] = function () { if (q.length < 1000) q.push([m, [].slice.call(arguments)]); };
-    });
-    var s = d.createElement('script');
+        code: (projectId, publicKey) =>
+          loaderSnippet(
+            `    var s = d.createElement('script');
     s.async = true;
     s.src = '${PUG_CDN_URL}';
     s.onerror = function () { console.warn('[Pug SDK] Failed to load ' + s.src); };
-    d.head.appendChild(s);
-  })(window, document);
-
-  pug.init('${projectId}', { apiKey: '${publicKey}' });
-</script>`,
+    d.head.appendChild(s);`,
+            `'${projectId}', { apiKey: '${publicKey}' }`,
+          ),
       },
       {
         label: msg`Or, under a strict CSP (no inline script)`,
         credential: 'public',
-        code: (projectId, publicKey) => `<script
-  async
-  src="${PUG_CDN_URL}"
-  data-project-id="${projectId}"
-  data-api-key="${publicKey}"
-></script>`,
+        code: (projectId, publicKey) =>
+          oneTagSnippet({ src: PUG_CDN_URL, 'data-project-id': projectId, 'data-api-key': publicKey }),
       },
     ],
   },
