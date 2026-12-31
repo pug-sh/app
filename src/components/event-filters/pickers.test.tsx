@@ -1,6 +1,6 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DisabledAddChip, PropertyPickerList } from './pickers'
@@ -35,6 +35,65 @@ it('does not offer a property name no query can use', () => {
   expect(screen.queryAllByText(`$${TOO_LONG}`)).toEqual([])
   // Its one key is gone, so the group goes with it.
   expect(screen.queryByText('Profile')).toBeNull()
+})
+
+describe('the properties of an event that has not come in', () => {
+  const show = (init: MessageInitShape<typeof GetFilterSchemaResponseSchema>, unseen = true) =>
+    render(
+      <PropertyPickerList
+        schema={{ ...create(GetFilterSchemaResponseSchema, init), unseen }}
+        schemaError={null}
+        placeholder="Search properties..."
+        mode={{ kind: 'pick' }}
+        onSelect={vi.fn()}
+        withProfile
+      />,
+    ).container
+  // Each group with what is in it.
+  const groups = (container: HTMLElement) =>
+    [...container.querySelectorAll('[cmdk-group]:not([hidden])')].map(group => [
+      group.querySelector('[cmdk-group-heading]')?.textContent,
+      group.querySelector('[cmdk-group-items]')?.textContent,
+    ])
+  const empty = (container: HTMLElement) => container.querySelector('[cmdk-empty]')?.textContent
+
+  const COUNTRY = { autoPropertyKeys: [{ name: '$country' }] }
+  const PLAN = { profilePropertyKeys: [{ name: 'plan', count: 3n }] }
+
+  it('are those of the standard event, without a count', () => {
+    expect(groups(show({ ...COUNTRY, customPropertyKeys: [{ name: 'price' }], ...PLAN }))).toEqual([
+      ['System', '$country'],
+      ['Standard', 'price'],
+      ['Profile', 'plan'],
+    ])
+  })
+
+  it('come with the first event, where Pug knows none', () => {
+    const container = show({ ...COUNTRY, ...PLAN })
+    expect(groups(container)).toEqual([
+      ['System', '$country'],
+      ['Custom', 'Listed once the event comes in'],
+      ['Profile', 'plan'],
+    ])
+    fireEvent.change(screen.getByPlaceholderText('Search properties...'), { target: { value: 'shelf' } })
+    expect(groups(container)).toEqual([])
+    expect(empty(container)).toBe('Listed once the event comes in')
+  })
+
+  it('say so once where there is nothing else to pick', () => {
+    const container = show({})
+    expect(groups(container)).toEqual([])
+    expect(empty(container)).toBe('Listed once the event comes in')
+  })
+
+  it('are no different to an event that has come in without any', () => {
+    const container = show({ ...COUNTRY, customPropertyKeys: [{ name: 'price' }] }, false)
+    expect(groups(container)).toEqual([
+      ['System', '$country0'],
+      ['Custom', 'price0'],
+    ])
+    expect(show({}, false).textContent).toBe('No properties')
+  })
 })
 
 // A full list's add button says its limit to a screen reader, and on hover or focus to everyone else.

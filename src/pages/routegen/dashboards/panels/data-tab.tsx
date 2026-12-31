@@ -11,7 +11,12 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import { OptionChip } from '@/components/option-chip'
@@ -20,6 +25,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
+import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
@@ -111,7 +117,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
   const isHowOften = insightType === InsightType.HOW_OFTEN
-  const addsUp = !!rowsMeasure(insightType, eventFilters.entries)
+  const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
+  const addsUp = !!retentionMeasure
 
   // The hours of a week are a view of a trend, which the Display column picks, and a type of their own in the query.
   // A row that still waited for its event can bring a second one beside them, which makes the tile a line again.
@@ -130,11 +137,11 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
   // event rows it no longer displays and never sends, silently truncating the property list with
   // the event bar that would explain it off screen. Same rules as the Insights page.
-  const schemaEventKinds = () => {
-    if (isUserFlow) return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
-    const kinds = eventFilters.entries.map(entry => entry.kind)
-    return asksForValues(insightType, eventFilters.entries, retention.options) ? kinds.slice(0, 1) : kinds
+  const chartEventKinds = () => {
+    if (!isUserFlow) return eventFilters.entries.map(entry => entry.kind)
+    return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
   }
+  const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retention.options)
 
   const {
     schema: globalSchema,
@@ -144,8 +151,13 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
-    selectedEventKinds: schemaEventKinds(),
+    selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
   })
+  const unseen = useUnseen(
+    retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
+      ? [...chartEventKinds(), retention.options.spend.kind]
+      : chartEventKinds(),
+  )
 
   const spec = useMemo(
     () =>
@@ -324,6 +336,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
             schema={schema}
             schemaError={schemaError}
             events={schema?.events}
+            unseen={unseen}
           />
         ) : null}
         {insightType === InsightType.MAP ? (
@@ -346,6 +359,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           topKEditor={{ value: topK, onChange: setTopK }}
           formulas={formulas}
           retention={retention}
+          unseen={unseen}
         />
         {insightType === InsightType.FUNNEL && (
           <FunnelControls

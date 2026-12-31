@@ -26,6 +26,7 @@ export const EventFilterBar = ({
   maxEvents,
   capReason,
   getEventColor,
+  unseen,
   extraRows,
   addActions,
 }: {
@@ -52,6 +53,8 @@ export const EventFilterBar = ({
   // of events is its shape.
   capReason?: string
   getEventColor?: (eventName: string) => string
+  // As EventChip has it.
+  unseen?: readonly string[]
   extraRows?: ReactNode
   addActions?: ReactNode
 }) => {
@@ -80,6 +83,7 @@ export const EventFilterBar = ({
         eventsLoaded={eventsLoaded}
         schemaError={schemaError}
         getEventColor={getEventColor}
+        unseen={unseen}
       />
     )
   } else if (capReason) {
@@ -105,6 +109,7 @@ export const EventFilterBar = ({
           color={showLetters && seriesColors ? seriesColors[i % seriesColors.length]?.dot : undefined}
           renderExtra={renderRowExtra}
           getEventColor={getEventColor}
+          unseen={unseen}
         />
       ))}
       {extraRows}

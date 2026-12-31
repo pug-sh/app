@@ -15,7 +15,7 @@ import {
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { choicesFor, missingNames, nameKey, suggestMatches, type UsedName, withMatches } from './names'
+import { choicesFor, eventNames, missingNames, nameKey, suggestMatches, type UsedName, withMatches } from './names'
 
 const chart = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
   create(DashboardTileInputSchema, { content: { case: 'insight', value: { spec } } })
@@ -90,6 +90,18 @@ const everyName = () => [
 const EVENTS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6']
 const PROPERTIES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
 const NUMBERS = ['n1', 'n2', 'n3', 'n4']
+
+describe('eventNames', () => {
+  it('finds every event that a query names', () => {
+    expect(everyName().flatMap(tile => eventNames(specOf(tile)))).toEqual(EVENTS)
+  })
+
+  it('names one once, and none for any event', () => {
+    const kinds = ['page_view', '', 'purchase', 'page_view']
+    const steps = chart({ insightType: InsightType.FUNNEL, events: kinds.map(kind => ({ event: { kind } })) })
+    expect(eventNames(specOf(steps))).toEqual(['page_view', 'purchase'])
+  })
+})
 
 describe('missingNames', () => {
   it('finds every name in a query, and which of them have to be numbers', () => {

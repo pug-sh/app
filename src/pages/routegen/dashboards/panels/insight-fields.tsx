@@ -42,6 +42,7 @@ export type InsightFieldsProps = {
   ) => ReactNode
   formulas?: FormulasController
   retention: RetentionOptionsController
+  unseen: readonly string[]
 }
 
 export const InsightFields = ({
@@ -59,6 +60,7 @@ export const InsightFields = ({
   renderRowExtra,
   formulas,
   retention,
+  unseen,
 }: InsightFieldsProps) => {
   const isRetention = insightType === InsightType.RETENTION
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
@@ -110,6 +112,7 @@ export const InsightFields = ({
               onlyRow={insightType === InsightType.SESSION_STATS}
               seriesColors={eventRowColors(eventFilters.entries, sentRows, insightType)}
               getEventColor={getEventColor}
+              unseen={unseen}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
               capReason={eventCapReason(insightType)}
@@ -124,6 +127,7 @@ export const InsightFields = ({
                       schema={schema}
                       schemaError={schemaError}
                       getEventColor={getEventColor}
+                      unseen={unseen}
                     />
                   ) : null}
                 </>

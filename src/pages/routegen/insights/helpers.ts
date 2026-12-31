@@ -20,6 +20,7 @@ import { nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
+import { endsNow } from '../dashboards/stored-answers'
 import type { BandRange, ChartBand } from './charts/common'
 import { insightName } from './constants'
 import { takesAnyEvent } from './event-rows'
@@ -228,6 +229,8 @@ export const resultFor = (request: QueryRequest, { result, computedAt }: QueryRe
     coveredRange,
     // The window the result covers, which a chart drawing it draws.
     range: from && to ? { from, to } : undefined,
+    // Whether that goes on, so what comes in next is in it too.
+    goesOn: !!to && endsNow(to),
   }
 }
 
