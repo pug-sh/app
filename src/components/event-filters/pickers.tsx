@@ -187,6 +187,7 @@ export const EventPopoverList = ({
   getEventColor,
   onSelect,
   offersUnseen = false,
+  onNewSaved,
 }: {
   events: EventNameMeta[]
   // The project's saved events, where one can be picked.
@@ -199,6 +200,8 @@ export const EventPopoverList = ({
   onSelect: (name: string) => void
   // Whether a typed name can be picked before its event has come in. Not where the list is of what has happened.
   offersUnseen?: boolean
+  // Makes a saved event, by the typed name where that is free. Left out where nobody can.
+  onNewSaved?: (name: string) => void
 }) => {
   const [search, setSearch] = useState('')
   const { alike, standard, ...typed } = offersFor(events, offersUnseen && loaded ? asName(search) : '')
@@ -324,6 +327,10 @@ export const EventPopoverList = ({
     { rows: own ? [offerRow('own', own, ownLine)] : [] },
   ]
   const isEmpty = groups.every(({ rows }) => rows.length === 0)
+  const typedName = search.trim()
+  const isTaken =
+    isSavedName(saved, search) || events.some(({ name }) => name.toLowerCase() === typedName.toLowerCase())
+  const newName = isTaken ? '' : typedName
 
   return (
     // It finds the rows itself, since cmdk would sort them all by how well they fit, and the typed name goes last.
@@ -334,7 +341,8 @@ export const EventPopoverList = ({
         placeholder={offersUnseen ? t`Search or type a name...` : t`Search events...`}
         className="text-xs"
       />
-      <CommandList label={t`Suggestions`}>
+      {/* The row that stays at the bottom must not lie over the one that the arrow keys pick. */}
+      <CommandList label={t`Suggestions`} className={onNewSaved && 'scroll-pb-10'}>
         {groups.map(({ heading, rows }, i) =>
           rows.length > 0 ? (
             <CommandGroup key={i} heading={heading}>
@@ -343,6 +351,23 @@ export const EventPopoverList = ({
           ) : null,
         )}
         {(refusal || isEmpty) && <div className="px-3 py-4 text-center text-xs">{refusal ?? getEmptyMessage()}</div>}
+        {onNewSaved && loaded && (
+          // Stays in sight below a long list.
+          <CommandGroup className="sticky bottom-0 border-t bg-popover">
+            <CommandItem value="saved:new" onSelect={() => onNewSaved(newName)} className="gap-1.5 py-1.5 text-xs">
+              <Plus className="size-3 shrink-0" />
+              <span className="min-w-0 truncate">
+                {newName ? (
+                  <Trans>
+                    New saved event “<span translate="no">{newName}</span>”
+                  </Trans>
+                ) : (
+                  <Trans>New saved event</Trans>
+                )}
+              </span>
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
     </Command>
   )
@@ -361,6 +386,7 @@ export const EventChip = ({
   getEventColor,
   unseen,
   offersSaved = false,
+  onNewSaved,
 }: {
   value: string
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
@@ -379,6 +405,8 @@ export const EventChip = ({
   unseen?: readonly string[]
   // Whether a saved event can be picked too: not every kind of chart takes one.
   offersSaved?: boolean
+  // As EventPopoverList has it.
+  onNewSaved?: (name: string) => void
 }) => {
   const [open, setOpen] = useState(false)
   const isMissing = !!unseen?.includes(value)
@@ -389,6 +417,10 @@ export const EventChip = ({
   const select = (name: string) => {
     setOpen(false)
     startTransition(() => onChange(name))
+  }
+  const makeSaved = (name: string) => {
+    setOpen(false)
+    startTransition(() => onNewSaved?.(name))
   }
 
   if (!value && !anyLabel) {
@@ -414,6 +446,7 @@ export const EventChip = ({
             onSelect={select}
             offersUnseen={!!unseen}
             saved={offersSaved ? liveOnes(savedEvents) : undefined}
+            onNewSaved={onNewSaved && makeSaved}
           />
         </PopoverContent>
       </Popover>
@@ -482,6 +515,7 @@ export const EventChip = ({
             onSelect={select}
             offersUnseen={!!unseen}
             saved={offersSaved ? liveOnes(savedEvents) : undefined}
+            onNewSaved={onNewSaved && makeSaved}
           />
         </PopoverContent>
       </Popover>
