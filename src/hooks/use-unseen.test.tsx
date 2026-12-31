@@ -49,7 +49,7 @@ const look = (hidden: boolean) => {
   return settle()
 }
 
-type Options = { kinds?: string[]; drawn?: string[]; answer?: object }
+type Options = { kinds?: string[]; drawn?: string[]; answer?: object; loading?: boolean }
 const mount = async ({ kinds = ['purchase', 'wishlist_added'], ...rest }: Options = {}) => {
   const onArrival = vi.fn()
   const initialProps: Options = { kinds, ...rest }
@@ -226,6 +226,34 @@ describe('an event that has come in', () => {
     rerender({ answer: {} })
     expect(result.current).toEqual([])
     expect(onArrival).toHaveBeenCalledTimes(1)
+  })
+
+  // A page that says nothing of a failure leaves nobody to ask again.
+  it('leads to another answer again a minute after that one failed', async () => {
+    const answer = {}
+    const { rerender, onArrival } = await mount({ answer, loading: false })
+    comeIn.p1.wishlist_added = []
+    await wait(60)
+    expect(onArrival).toHaveBeenCalledTimes(1)
+    // It can take longer than a minute.
+    rerender({ answer, loading: true })
+    await wait(300)
+    expect(onArrival).toHaveBeenCalledTimes(1)
+
+    rerender({ answer, loading: false })
+    await wait(59)
+    expect(onArrival).toHaveBeenCalledTimes(1)
+    await wait(1)
+    expect(onArrival).toHaveBeenCalledTimes(2)
+    await look(true)
+    await wait(300)
+    expect(onArrival).toHaveBeenCalledTimes(2)
+    await look(false)
+    expect(onArrival).toHaveBeenCalledTimes(3)
+
+    rerender({ answer: {}, loading: false })
+    await wait(300)
+    expect(onArrival).toHaveBeenCalledTimes(3)
   })
 
   it('is not one that the page no longer has', async () => {

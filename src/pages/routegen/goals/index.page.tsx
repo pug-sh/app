@@ -34,11 +34,12 @@ const SKELETON_BLOCKS = ['mr-4 h-3 w-full max-w-24', 'mr-4 h-5 w-14', 'mr-4 h-3 
 const GoalsTable = ({
   goals,
   counting,
-  unseen,
+  waiting,
 }: {
   goals: Goal[] | null
   counting: boolean
-  unseen: readonly string[]
+  // Those whose event hasn't come in.
+  waiting: Goal[]
 }) => {
   const open = readOpenRows(useSearch())
   const isNoted = useNotedGoals(!!goals?.some(({ id, event }) => open.includes(id) && event && hasLinks(event)))
@@ -77,7 +78,7 @@ const GoalsTable = ({
             key={goal.id}
             goal={goal}
             counting={counting}
-            isUnseen={!!goal.event && unseen.includes(goal.event.kind)}
+            isUnseen={waiting.includes(goal)}
             open={open.includes(goal.id)}
             onToggle={() => toggleRow(goal.id)}
             noted={isNoted(goal)}
@@ -123,11 +124,14 @@ const ProjectGoals = () => {
   // Without a page's and a button's, whose events have names that nobody picked.
   const forEvents = goals?.filter(({ event }) => event && choiceOf(event).type === 'event') ?? []
   const unseen = useUnseen(kindsOf(forEvents), {
-    drawn: kindsOf(forEvents.filter(({ counts }) => counts?.visitorCount)),
+    // A page's and a button's tell as well that their event is in.
+    drawn: kindsOf(goals?.filter(({ counts }) => counts?.visitorCount) ?? []),
     // They are all counted together, and a count stays until the next one.
     answer: goals?.find(({ counts }) => counts)?.counts,
+    loading: !!found?.counting,
     onArrival: load,
   })
+  const waiting = forEvents.filter(({ event }) => event && unseen.includes(event.kind))
   // What the project sends decides how New goal opens, so that is read before anyone presses it. It also tells an event
   // that nobody did from one that hasn't come in.
   const needsEvents = canAdd || forEvents.some(({ counts }) => counts?.visitorCount === 0n)
@@ -171,7 +175,7 @@ const ProjectGoals = () => {
           </Trans>
         </p>
       )}
-      {count !== 0 && !lost && <GoalsTable goals={goals} counting={!!found?.counting} unseen={unseen} />}
+      {count !== 0 && !lost && <GoalsTable goals={goals} counting={!!found?.counting} waiting={waiting} />}
 
       {/* First, so that no suggestion slides under the pointer on its way here: one press sets it. */}
       {canAdd && adding && goals && <GoalForm start={adding.event} onClose={closeForm} />}

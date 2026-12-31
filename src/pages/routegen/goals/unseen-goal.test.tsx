@@ -1,7 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { CreateResponseSchema, GoalView, PreviewResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
@@ -27,6 +28,17 @@ const WISHLIST = goal({
   displayName: 'Wishlist',
   etag: '1',
   event: { kind: 'wishlist_added' },
+  counts: counts(0n),
+})
+// About the event behind a page's goal, and still a goal for an event.
+const SEARCHED = goal({
+  id: 'g5',
+  displayName: 'Searched',
+  etag: '1',
+  event: {
+    kind: 'page_view',
+    filters: [{ property: 'query', source: PropertySource.CUSTOM, operator: FilterOperator.IS_SET }],
+  },
   counts: counts(0n),
 })
 const NONE_YET = sentence('No wishlist_added events yet. The goal counts once they come in.')
@@ -123,6 +135,29 @@ describe('a goal for an event that has not come in', () => {
     expect(dotOf('Wishlist')).not.toBe('')
   })
 
+  it('is counted again a minute after its count failed, without a word about that', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    have(PRICING, WISHLIST)
+    await mount()
+    await settle()
+    comeIn.push('wishlist_added')
+    goalsRPC.list.mockImplementation(async ({ view }) => {
+      if (view === GoalView.BASIC) return uncounted([PRICING, WISHLIST])
+      throw new Error('offline')
+    })
+    await aMinuteLater()
+    expect(countOf('Wishlist')).toBe('none yet')
+    expect(countOf('Pricing')).toBe('33 visitors')
+    expect(screen.queryByRole('button', { name: /again|retry/i })).toBeNull()
+
+    have(PRICING, { ...WISHLIST, counts: counts(3n) })
+    await aMinuteLater()
+    expect(countOf('Wishlist')).toBe('3 visitors')
+    const reads = goalsRPC.list.mock.calls.length
+    await aMinuteLater()
+    expect(goalsRPC.list).toHaveBeenCalledTimes(reads)
+  })
+
   it('has a 0 in its row where the event is in, and nobody reached the goal', async () => {
     have(PRICING, WISHLIST)
     await mount()
@@ -168,6 +203,24 @@ describe('a goal that nobody reached', () => {
     expect(countOf('Wishlist')).toBe('3 visitors')
     await press('Edit Wishlist')
     expect(screen.queryByText('none yet')).toBeNull()
+  })
+
+  it('has a 0 where the goal for a page shows that the event is in, though it is not listed yet', async () => {
+    comeIn = ['purchase']
+    have(PRICING, SEARCHED)
+    await mount()
+    await settle()
+    expect(countOf('Pricing')).toBe('33 visitors')
+    expect(countOf('Searched')).toBe('0 visitors')
+  })
+
+  it('has a 0 for a page beside a goal for the event behind it, which has not come in', async () => {
+    comeIn = ['purchase']
+    have({ ...PRICING, counts: counts(0n) }, SEARCHED)
+    await mount()
+    await settle()
+    expect(countOf('Searched')).toBe('none yet')
+    expect(countOf('Pricing')).toBe('0 visitors')
   })
 
   // Nobody who picked a page has to know the name of the event behind it.
