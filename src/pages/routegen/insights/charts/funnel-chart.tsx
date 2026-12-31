@@ -189,7 +189,7 @@ const SingleFunnel = ({
   return (
     // Its steps are placed in pixels.
     <div
-      className={cn('relative', compact && (showsTiming ? 'h-2/3 min-h-28 shrink-0' : 'h-full min-h-0'))}
+      className={cn('relative', compact && (showsTiming ? 'min-h-28 flex-1' : 'h-full min-h-0'))}
       data-keeps-width
     >
       <div translate="no" className="contents">
