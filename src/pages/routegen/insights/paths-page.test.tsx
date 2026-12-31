@@ -180,6 +180,58 @@ describe('the paths of an event', () => {
     expect(button(/^Got there/)).toBeNull()
   })
 
+  it('no longer say that nobody got there once something else is asked', async () => {
+    const nobody = create(UserFlowResultSchema, { total: 1000n, arrived: 0n })
+    rpc.query.mockResolvedValueOnce(create(QueryResponseSchema, { result: { case: 'userFlow', value: nobody } }))
+    await open({ form: 'between', ...EVENTS })
+    expect(await screen.findByText('Nobody got there')).toBeTruthy()
+
+    let answer: (response: object) => void = () => {}
+    rpc.query.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    fireEvent.click(screen.getByRole('button', { name: 'purchase' }))
+    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /cart_added/ })))
+    expect(screen.queryByText('Nobody got there')).toBeNull()
+    expect(button(/^Got there/)).toBeTruthy()
+
+    await waitFor(() => expect(asked()).toMatchObject({ before: { kind: 'cart_added' } }))
+    await act(async () => answer(create(QueryResponseSchema, { result: { case: 'userFlow', value: nobody } })))
+    expect(await screen.findByText('Nobody got there')).toBeTruthy()
+  })
+
+  // The chart of the lists is there until that of the events comes in.
+  it('leave no step out by a name from other steps', async () => {
+    const leaveOut = () => screen.queryByRole('menuitem', { name: 'Leave it out of the chart' })
+    // happy-dom has a space after a span.
+    const openMenu = async () =>
+      fireEvent.click(await screen.findByRole('button', { name: /^faq_opened ?, right after/ }))
+    await open({ form: 'after', ...EVENTS, nodeKind: 2, nodeProperty: 'list' })
+    await openMenu()
+    expect(leaveOut()).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+
+    rpc.query.mockReturnValueOnce(new Promise(() => {}))
+    await select(/^nodes/, 'Event kind')
+    await openMenu()
+    expect(screen.getByRole('menuitem', { name: /^See who did it here/ })).toBeTruthy()
+    expect(leaveOut()).toBeNull()
+  })
+
+  it('leave no step out by such a name from a menu that was open before', async () => {
+    await open({ form: 'after', ...EVENTS, nodeKind: 2, nodeProperty: 'list' })
+    fireEvent.click(await screen.findByRole('button', { name: /^faq_opened ?, right after/ }))
+    const leaveOut = screen.getByRole('menuitem', { name: 'Leave it out of the chart' })
+
+    // A press outside of the menu would close it.
+    fireEvent.click(screen.getByRole('button', { name: /^nodes/, hidden: true }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Event kind', hidden: true })))
+    await waitFor(() => expect(asked()?.nodeKind).toBe(1))
+    expect(leaveOut.isConnected).toBe(true)
+    await act(async () => fireEvent.click(leaveOut))
+    expect(button(/again$/)).toBeNull()
+    expect(asked()?.leaveOut).toEqual([])
+  })
+
   it('go into a file that counts people', async () => {
     await open({ form: 'after', ...EVENTS })
     fireEvent.click(await screen.findByRole('button', { name: 'Download CSV' }))

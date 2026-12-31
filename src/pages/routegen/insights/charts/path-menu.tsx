@@ -31,6 +31,8 @@ type Listed = { count: number; to: ListTarget }
 // All of it as it was then: an answer that comes in later changes nothing under the pointer.
 interface Opened {
   name: string
+  // Whether the chart is of what led to an event.
+  isBefore: boolean
   cameBack: boolean
   here?: Listed
   ended?: Listed
@@ -89,7 +91,7 @@ export const usePathMenu = ({
     return hasList(nodes[links[index].source]) && hasList(nodes[links[index].target])
   }
 
-  const itemsOf = ({ kind, index }: Shape): Omit<Opened, 'at' | 'byKeyboard'> => {
+  const itemsOf = ({ kind, index }: Shape): Omit<Opened, 'isBefore' | 'at' | 'byKeyboard'> => {
     const listed = (place: Omit<PathPeople, 'spec'>, count: number) => {
       const to = count > 0 && isListed(place.node) ? linksTo?.({ path: place })?.people : undefined
       return to && { count, to }
@@ -117,7 +119,7 @@ export const usePathMenu = ({
     leads,
     isOpen,
     open: (shape: Shape, at: DOMRect, byKeyboard: boolean) => {
-      setOpened({ ...itemsOf(shape), at, byKeyboard })
+      setOpened({ ...itemsOf(shape), isBefore: path?.form === 'before', at, byKeyboard })
       setIsOpen(true)
     },
     menu: (
@@ -138,8 +140,8 @@ export const usePathMenu = ({
               </PeopleItem>
             ) : null}
             {opened?.ended ? (
-              <PeopleItem icon={path?.form === 'before' ? UserRoundCheck : UserRoundX} who={opened.ended}>
-                {path?.form === 'before' ? (
+              <PeopleItem icon={opened.isBefore ? UserRoundCheck : UserRoundX} who={opened.ended}>
+                {opened.isBefore ? (
                   <Trans>See who did nothing before it</Trans>
                 ) : (
                   <Trans>See who did nothing after it</Trans>

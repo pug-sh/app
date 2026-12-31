@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
+import type { ReactNode } from 'react'
 import { formatCount, formatWholeSpan, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { SankeyChart } from './charts/sankey-chart'
@@ -126,6 +127,7 @@ export const PathContent = ({
   timeZone,
   edits,
   hasSkippers = false,
+  pending,
 }: {
   flow: SankeyGraph
   path: PathFigures
@@ -135,6 +137,8 @@ export const PathContent = ({
   edits?: PathEdits
   // Whether the funnel that led here doesn't count all of these people.
   hasSkippers?: boolean
+  // In place of the words of an empty answer that is an earlier question's. A chart stays up until the next one.
+  pending?: ReactNode
 }) => {
   const { form, didNotArrive, drawn, finalTime } = path
   // What was asked for is still on its way.
@@ -143,6 +147,7 @@ export const PathContent = ({
 
   const chart = () => {
     if (drawn === 0) {
+      if (pending) return pending
       return (
         <p
           className={cn(

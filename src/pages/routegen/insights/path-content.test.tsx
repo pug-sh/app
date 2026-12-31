@@ -1,5 +1,6 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserFlowQuerySchema, UserFlowResultSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inBox } from '@/test/lay-out'
@@ -11,7 +12,7 @@ import { PathContent, type PathEdits } from './path-content'
 import { buildSankeyData, type PathFigures } from './user-flow'
 
 type Answer = Pick<typeof AFTER, 'query' | 'result'>
-type Props = { compact?: boolean; edits?: PathEdits; hasSkippers?: boolean }
+type Props = { compact?: boolean; edits?: PathEdits; hasSkippers?: boolean; pending?: ReactNode }
 
 const content = ({ query, result }: Answer, props: Props = {}) => {
   const flow = buildSankeyData(result, query)
@@ -161,6 +162,20 @@ describe('an answer without a path', () => {
 
     fireEvent.click(screen.getByRole('button', { pressed: false }))
     expect(edits.onSideChange.mock.calls).toEqual([[!didNotArrive]])
+  })
+
+  // Its words are about the question before. A chart says which one it answers.
+  it('says nothing while the next one is on its way, unlike a chart', () => {
+    const pending = 'on its way'
+    draw(none(0n, false), { edits: shown(false), pending })
+    expect(screen.getByText(pending)).toBeTruthy()
+    expect(screen.queryByText('Nobody got there')).toBeNull()
+    expect(sides()).toHaveLength(2)
+
+    inBox(1000)
+    const { container } = draw(GOT_THERE, { pending })
+    expect(container.querySelector('svg')).toBeTruthy()
+    expect(container.textContent).not.toContain(pending)
   })
 })
 

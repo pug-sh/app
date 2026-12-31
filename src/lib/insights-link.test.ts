@@ -1,6 +1,6 @@
 import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -1498,6 +1498,13 @@ describe('insteadLink', () => {
     expect(instead(of, 2)?.spec).toMatchObject({ includeBots: has, includeCookieless: has })
   })
 
+  it('is there up to the longest time that a path can take, and missing past it', () => {
+    const MONTH = 30n * 86_400n
+    const within = (seconds: bigint) => instead(shop({ conversionWindow: { seconds } }), 2)?.spec.userFlow?.within
+    expect(within(MONTH)).toMatchObject({ seconds: MONTH })
+    expect(within(MONTH + 1n)).toBeUndefined()
+  })
+
   describe('in a funnel without a time limit', () => {
     const NOON = new Date(2026, 5, 30, 12, 34)
     beforeEach(() => {
@@ -1512,9 +1519,29 @@ describe('insteadLink', () => {
       ['a week that ends now', { from: new Date(2026, 5, 23), to: NOON }, 8],
       ['a chart that is some hours old', { from: new Date(2026, 5, 29), to: new Date(2026, 5, 30, 8) }, 2],
       ['dates to the end of today', { from: new Date(2026, 5, 28), to: new Date(2026, 5, 30, 23, 59, 59, 999) }, 3],
-      ['a quarter, as long as a path can take', { from: new Date(2026, 3, 1), to: NOON }, 30],
+      // They begin at midnight, so they are some hours longer than a path can take.
+      ['the last 30 days', { from: new Date(2026, 4, 31), to: NOON }, 30],
     ])('gives people as long as the dates: %s', (_, range, most) => {
       expect(days(instead(shop({}), 2, range)?.spec.userFlow?.within)).toBe(most)
+    })
+
+    // On the last evening they are 31 days and half an hour long.
+    it('is there for the last 30 days when the clocks were set back in them', () => {
+      const zone = process.env.TZ
+      process.env.TZ = 'America/New_York'
+      onTestFinished(() => void (process.env.TZ = zone))
+      const now = new Date(2026, 10, 2, 23, 30)
+      vi.setSystemTime(now)
+      expect(days(instead(shop({}), 2, { from: new Date(2026, 9, 3), to: now })?.spec.userFlow?.within)).toBe(30)
+    })
+
+    // Who got there on day 40 did so in the funnel, and not on a path.
+    it.each([
+      ['a day more', new Date(2026, 4, 30)],
+      ['a quarter', new Date(2026, 3, 1)],
+    ])('is missing for dates that no path is as long as: %s', (_, from) => {
+      expect(instead(shop({}), 2, { from, to: NOON })).toBeUndefined()
+      expect(instead(shop(), 2, { from, to: NOON })).toBeDefined()
     })
 
     // Who got there after the dates did not get there in the funnel, but on a path they did.

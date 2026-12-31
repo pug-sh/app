@@ -1,5 +1,7 @@
+import { create } from '@bufbuild/protobuf'
 import { fireEvent, render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { UserFlowQuerySchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getSeriesColor } from '@/lib/event-colors'
 import { inBox } from '@/test/lay-out'
 import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf } from '@/test/path-answers'
@@ -152,22 +154,53 @@ describe('the chart of a flow of people', () => {
   })
 
   // Its end is what it is about, and has to be in sight.
-  it('opens at the event that the paths lead to, and leaves it there once somebody has scrolled', () => {
-    const { resize } = inBox(300)
-    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
-    const data = buildSankeyData(BEFORE.result, BEFORE.query)
-    const { container, rerender } = render(<SankeyChart data={data} />)
+  it('opens at the event that the paths lead to, and stays where somebody has scrolled it to', () => {
+    let width = 300
+    const { resize } = inBox(width)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      return at(this.querySelector('svg[role="img"]'), 'width')
+    })
+    onTestFinished(() => void vi.restoreAllMocks())
+    const { nodes, links } = BEFORE.result
+    const [first] = nodes
+    const longer = {
+      ...BEFORE.result,
+      nodes: [{ ...first, id: 'before it' }, ...nodes.map(node => ({ ...node, depth: node.depth + 1 }))],
+      links: [{ ...links[0], source: 'before it', target: first.id }, ...links],
+    }
+    const chartTo = (kind: string, result = BEFORE.result) => (
+      <SankeyChart data={buildSankeyData(result, create(UserFlowQuerySchema, { before: { kind } }))} />
+    )
+    const { container, rerender } = render(chartTo('purchase'))
     const box = container.querySelector('.overflow-auto') as HTMLElement
-    expect(box.scrollLeft).toBe(900)
+    const fromEnd = () => box.scrollWidth - box.clientWidth - box.scrollLeft
+    const scrollTo = (left: number) => {
+      box.scrollLeft = left
+      fireEvent.scroll(box)
+    }
+    expect(box.scrollLeft).toBeGreaterThan(100)
+    expect(fromEnd()).toBe(0)
 
-    box.scrollLeft = 10
-    rerender(<SankeyChart data={data} className="h-40" />)
-    resize(320)
-    expect(box.scrollLeft).toBe(10)
+    scrollTo(box.scrollLeft - 70)
+    rerender(chartTo('purchase'))
+    expect(fromEnd()).toBe(70)
+    const { scrollWidth } = box
+    rerender(chartTo('purchase', longer))
+    expect(box.scrollWidth).toBeGreaterThan(scrollWidth)
+    expect(fromEnd()).toBe(70)
+    width = 320
+    resize(width)
+    expect(fromEnd()).toBe(70)
 
+    rerender(chartTo('signup'))
+    expect(fromEnd()).toBe(0)
+
+    scrollTo(20)
     rerender(<SankeyChart data={buildSankeyData(AFTER.result, AFTER.query)} />)
-    expect(box.scrollLeft).toBe(10)
-    vi.restoreAllMocks()
+    expect(box.scrollLeft).toBe(20)
+    rerender(chartTo('signup'))
+    expect(fromEnd()).toBe(0)
   })
 
   // In a box of its own height the last steps of a full column would be out of sight.

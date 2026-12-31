@@ -16,6 +16,7 @@ import {
   DEFAULT_USER_FLOW_CONFIG,
   flowEventKinds,
   flowFilterKinds,
+  hasStepsOf,
   type PathForm,
   parseSerializedUserFlowConfig,
   parseUserFlowConfig,
@@ -424,6 +425,25 @@ describe('buildUserFlowQuery', () => {
 
     expect(userFlowIncompleteReason(padded)).toBeNull()
     expect(buildUserFlowQuery(padded).nodeProperty).toBe('$utm_source')
+  })
+})
+
+describe('the steps of an answer', () => {
+  const { EVENT_KIND, PROPERTY } = UserFlowQuery_NodeKind
+  const byEvent = { nodeKind: EVENT_KIND, nodeProperty: '' }
+  const byProperty = (nodeProperty: string) => ({ nodeKind: PROPERTY, nodeProperty })
+
+  it.each([
+    ['events of both', byEvent, byEvent, true],
+    // It is still there for the way back.
+    ['events, with a property picked before', { nodeKind: EVENT_KIND, nodeProperty: '$locale' }, byEvent, true],
+    ['the same property', byProperty(' $locale '), byProperty('$locale'), true],
+    ['another property', byProperty('$locale'), byProperty('$country'), false],
+    ['a property instead of events', byProperty('$locale'), byEvent, false],
+    ['events instead of a property', byEvent, byProperty('$locale'), false],
+    ['no answer yet', byEvent, undefined, false],
+  ])('are those of the form or not: %s', (_, form, answered, same) => {
+    expect(hasStepsOf({ ...DEFAULT_USER_FLOW_CONFIG, ...form }, answered)).toBe(same)
   })
 })
 

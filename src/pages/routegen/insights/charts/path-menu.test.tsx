@@ -194,11 +194,14 @@ describe('pressing a step of a path', () => {
     expect(vi.mocked(trackFeature).mock.calls).toEqual([[seePeople, { openedFrom: 'step' }]])
   })
 
-  it('keeps what it opened for while a new answer comes in', () => {
-    const { rerender } = render(chart(AFTER))
-    press(step('faq_opened'))
-    rerender(chart(DID_NOT))
-    expect(texts()).toEqual(['See who did it here200', 'See who did nothing after it88'])
+  it.each([
+    [AFTER, 'faq_opened', BEFORE, ['See who did it here200', 'See who did nothing after it88']],
+    [BEFORE, 'checkout_started', AFTER, ['See who did it here600', 'See who did nothing before it60']],
+  ])('keeps what it opened for while a new answer comes in', (answer, name, next, says) => {
+    const { rerender } = render(chart(answer))
+    press(step(name))
+    rerender(chart(next))
+    expect(texts()).toEqual(says)
   })
 })
 

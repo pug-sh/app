@@ -179,14 +179,22 @@ export const chartHref = (
   return `/insights?${insightsSearchFromSpec(spec, range, granularity, start)}`
 }
 
-// How long people have from one step of a funnel to the next, at most as long as a path can take. Without a limit of
-// its own a funnel ends with its dates, and a path goes on after them. So only in dates that run to today are both
-// about the same people, and whole days are as good as the exact time.
+// How long people have from one step of a funnel to the next. None where a path can't take as long: whoever needed more
+// time got there in the funnel, and would be among those who didn't. Without a limit of its own a funnel ends with its
+// dates, and a path goes on after them. So only in dates that run to today are both about the same people, and whole
+// days are as good as the exact time.
 const timeLimit = ({ conversionWindow }: InsightQuerySpec, { from, to }: { from: Date; to: Date }) => {
-  if (!conversionWindow && to < startOfDay(new Date())) return undefined
-  const days = Math.ceil((to.getTime() - from.getTime()) / DAY_MS)
-  const seconds = Number(conversionWindow?.seconds ?? (days * DAY_MS) / 1000)
-  return create(DurationSchema, { seconds: BigInt(Math.min(seconds, QUERY_LIMITS.flowReach ?? seconds)) })
+  const longest = (QUERY_LIMITS.flowReach ?? Infinity) * 1000
+  const within = (time: number) => create(DurationSchema, { seconds: BigInt(time / 1000) })
+  if (conversionWindow) {
+    const time = Number(conversionWindow.seconds) * 1000
+    return time > longest ? undefined : within(time)
+  }
+  if (to < startOfDay(new Date())) return undefined
+  // The last 30 days are the 30 before today, and its hours so far. Rounded, since the clocks can change in them.
+  const daysBefore = Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS)
+  if (daysBefore * DAY_MS > longest) return undefined
+  return within(Math.min(Math.ceil((to.getTime() - from.getTime()) / DAY_MS) * DAY_MS, longest))
 }
 
 export interface InsteadLink {

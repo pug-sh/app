@@ -171,6 +171,7 @@ import {
   buildUserFlowQuery,
   flowEventKinds,
   flowFilterKinds,
+  hasStepsOf,
   isUserFlowConfigValid,
   pathTitle,
   sankeyIncompleteReason,
@@ -916,17 +917,22 @@ const Insights = () => {
     [result, resultSpec],
   )
   const { didNotArrive, leaveOut } = userFlowConfig
-  const canLeaveOut = leaveOut.length < (QUERY_LIMITS.flowLeftOut ?? 0)
+  const drawnFlow = resultSpec?.userFlow
+  const canLeaveOut = hasStepsOf(userFlowConfig, drawnFlow) && leaveOut.length < (QUERY_LIMITS.flowLeftOut ?? 0)
   const pathEdits = useMemo<PathEdits>(() => {
-    // The chart still has a step that was just left out, until the next answer.
+    // The chart still has a step that was just left out, until the next answer. A menu that was open before the form
+    // changed can name a step of other steps.
     const without = (name: string) =>
-      setUserFlowConfig(config => ({ ...config, leaveOut: [...new Set([...config.leaveOut, name])] }))
+      setUserFlowConfig(config => {
+        if (!hasStepsOf(config, drawnFlow)) return config
+        return { ...config, leaveOut: [...new Set([...config.leaveOut, name])] }
+      })
     return {
       didNotArrive,
       onSideChange: next => setUserFlowConfig(config => ({ ...config, didNotArrive: next })),
       onLeaveOut: canLeaveOut ? without : undefined,
     }
-  }, [didNotArrive, canLeaveOut])
+  }, [didNotArrive, canLeaveOut, drawnFlow])
 
   const showCurrency = useCallback(
     (code: string) => {

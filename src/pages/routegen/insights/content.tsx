@@ -812,6 +812,7 @@ export const InsightsContent = memo(function InsightsContent({
           timeZone={timeZone}
           edits={pathEdits}
           hasSkippers={hasSkippers}
+          pending={stale ? renderPending() : undefined}
         />,
       )
     }

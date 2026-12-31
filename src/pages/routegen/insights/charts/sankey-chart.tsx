@@ -9,6 +9,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -316,14 +317,22 @@ export const SankeyChart = ({
     syncEdges()
   }, [syncEdges, drawnHeight, size.height])
 
-  // What led to an event is read towards it, so a chart that is wider than its box opens at that end.
-  const openedAtEnd = useRef<SankeyChartData>(null)
-  useEffect(() => {
+  // What led to an event is read towards it, so a chart that is wider than its box opens at that end. A new answer about
+  // the same event leaves it as far from there as somebody has scrolled it, since more steps come in on the other side.
+  const eventAtEnd = path?.form === 'before' ? path.to : undefined
+  const scrolled = useRef<{ event?: string; fromEnd: number }>({ fromEnd: 0 })
+  // In time: the browser moves a chart that has become narrower by itself, and that isn't somebody's scrolling.
+  useLayoutEffect(() => {
     const el = scrollRef.current
-    if (!el || size.width === 0 || openedAtEnd.current === sankeyData) return
-    openedAtEnd.current = sankeyData
-    if (path?.form === 'before') el.scrollLeft = el.scrollWidth
-  }, [sankeyData, path, size.width])
+    if (!el || size.width === 0) return
+    if (scrolled.current.event !== eventAtEnd) scrolled.current = { event: eventAtEnd, fromEnd: 0 }
+    if (eventAtEnd !== undefined) el.scrollLeft = el.scrollWidth - el.clientWidth - scrolled.current.fromEnd
+  }, [eventAtEnd, canvas.width, size.width])
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (el) scrolled.current.fromEnd = el.scrollWidth - el.clientWidth - el.scrollLeft
+    syncEdges()
+  }
 
   const nodeColors = useMemo(() => {
     if (path) return layout.nodes.map(pathNodeColor)
@@ -394,7 +403,7 @@ export const SankeyChart = ({
       <div
         ref={scrollRef}
         className={cn('w-full overflow-auto print:mask-none!', !isWhole && 'h-full')}
-        onScroll={syncEdges}
+        onScroll={onScroll}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
         {canvas.width > 0 && drawnHeight > 0 ? (

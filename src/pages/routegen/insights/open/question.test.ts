@@ -119,6 +119,10 @@ describe('openLink', () => {
     ],
     ['what people did after an event', { insightType: USER_FLOW, userFlow: { after: signup.event } }],
     [
+      'what people did after an event, of any event',
+      { insightType: USER_FLOW, userFlow: { after: signup.event, scope: {} } },
+    ],
+    [
       'the same with its usual sizes written out',
       { insightType: USER_FLOW, userFlow: { after: signup.event, maxHops: 4, maxNodes: 7, maxLinks: 250 } },
     ],

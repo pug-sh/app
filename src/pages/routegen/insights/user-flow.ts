@@ -325,6 +325,10 @@ export const userFlowSpecIncompleteReason = (spec?: { userFlow?: UserFlowQueryIn
 export const userFlowNodeProperty = (config: UserFlowConfig) =>
   config.nodeKind === UserFlowQuery_NodeKind.PROPERTY ? config.nodeProperty.trim() : ''
 
+/** Whether an answer's steps are of the kind that the form asks for. If not, their names are none of the form's. */
+export const hasStepsOf = (config: UserFlowConfig, answered?: Pick<UserFlowQuery, 'nodeKind' | 'nodeProperty'>) =>
+  answered?.nodeKind === config.nodeKind && answered.nodeProperty === userFlowNodeProperty(config)
+
 const toEvent = ({ kind, filters }: UserFlowScope) =>
   create(EventFilterSchema, { kind: kind.trim(), filters: toProtoFilters(filters) })
 

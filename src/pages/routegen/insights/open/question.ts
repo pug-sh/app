@@ -83,8 +83,9 @@ const isMeasured = ({ insightType, retentionMeasure }: InsightQuerySpec, row: nu
 const joinFilters = (spec: InsightQuerySpec) => {
   const filters = spec.filterGroups.flatMap(group => group.filters)
   const counted = spec.topK ?? spec.map ?? spec.userFlow
-  if (counted?.scope && !counted.scope.kind && !pickedEvent(spec.userFlow)) {
-    filters.push(...counted.scope.filters)
+  const { kind, filters: ofScope = [] } = counted?.scope ?? {}
+  if (counted && !kind && (ofScope.length === 0 || !pickedEvent(spec.userFlow))) {
+    filters.push(...ofScope)
     counted.scope = undefined
   }
   const operator = LogicalOperator.AND
