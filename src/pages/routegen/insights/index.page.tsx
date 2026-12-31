@@ -774,14 +774,16 @@ const Insights = () => {
 
   // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
   // screen ended before the event did. One that only the period before has is in, as is one with a usual range.
-  const drawn = useMemo(
-    () => [...drawnEvents(resultSpec, result), ...usualEvents(resultSpec, result), ...(prior.drawn ?? [])],
+  const drawn = useMemo(() => drawnEvents(resultSpec, result), [resultSpec, result])
+  const before = useMemo(
+    () => [...usualEvents(resultSpec, result), ...(prior.drawn ?? [])],
     [resultSpec, result, prior.drawn],
   )
   const askedKinds = ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds()
   // Those of the answer too: it stays up while the form asks for others.
   const notIn = useUnseen([...askedKinds, ...resultKinds], {
     drawn,
+    before,
     answer: queried,
     onArrival: () => {
       retry()

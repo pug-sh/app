@@ -2,7 +2,7 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
-import { eventMeantBy } from '@/lib/event-names'
+import { eventMeantBy, isUnseen } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
@@ -54,18 +54,23 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
-  const unseen = useUnseen(lacking, { drawn: before })
+  const unseen = useUnseen(lacking, { before })
   const awaited = useRef(new Set<string>())
+  // Those from before that the list of names lacked, so what it says of one later is news to the tile.
+  const wasIn = useRef(new Set<string>())
   useEffect(() => {
     for (const name of unseen) awaited.current.add(name)
-    // These are in. The tile can have said otherwise until the answer that has them was there.
-    for (const name of before) awaited.current.delete(name)
-  }, [unseen, before])
+    for (const name of before) {
+      // The tile can have said that it isn't in, until the answer that has it was there.
+      awaited.current.delete(name)
+      if (isUnseen(known, name)) wasIn.current.add(name)
+    }
+  }, [unseen, before, known])
 
   const ranFor = useRef(new Set<string>())
   const missed = useMemo(() => {
     if (!known || !answer) return []
-    const told = { awaited: awaited.current, ranFor: ranFor.current }
+    const told = { awaited: awaited.current, wasIn: wasIn.current, ranFor: ranFor.current }
     return known.filter(event => lacking.includes(event.name) && isMissed(event, answer, told))
   }, [answer, known, lacking])
 

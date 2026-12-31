@@ -93,6 +93,13 @@ const open = async (params: string) => {
   await pass()
   return { drawAgain: () => rerender(page()) }
 }
+// Keeps the next answer back, until the function that this gives is called.
+const holdNext = () => {
+  const answerNow = query.getMockImplementation()
+  let land = () => {}
+  query.mockImplementationOnce(request => new Promise(resolve => (land = () => resolve(answerNow?.(request)))))
+  return () => act(async () => land())
+}
 const lastAsked = (): QueryRequest => query.mock.lastCall?.[0]
 const totals = () => [...document.querySelectorAll('p.tabular-nums')].map(({ textContent }) => textContent)
 
@@ -161,16 +168,14 @@ describe('a chart of an event that has not come in', () => {
 
   it('says so until the next answer is there, and never that nothing was recorded', async () => {
     await open(search(about('wishlist_added'), new Date('2026-12-31T23:59:59Z')))
-    const answerNow = query.getMockImplementation()
-    let land = () => {}
-    query.mockImplementationOnce(request => new Promise(resolve => (land = () => resolve(answerNow?.(request)))))
+    const land = holdNext()
     cameIn.wishlist_added = new Date()
     await pass(65)
     expect(query).toHaveBeenCalledTimes(2)
     expect(screen.getByText(NONE_YET)).toBeTruthy()
     expect(screen.getByText('none yet')).toBeTruthy()
 
-    await act(async () => land())
+    await land()
     expect(totals()).toEqual(['3'])
     expect(screen.queryByText('none yet')).toBeNull()
   })
@@ -259,6 +264,33 @@ describe('a chart of an event that has not come in', () => {
     expect(screen.queryAllByText('none yet')).toHaveLength(said)
     expect(screen.queryAllByText(NONE_YET)).toHaveLength(said)
     expect(screen.queryAllByText('Shaded band is the usual range')).toHaveLength(1 - said)
+  })
+
+  // That it was in before says nothing of what the answer on screen lacks.
+  it.each([
+    ['the period before', about('wishlist_added'), '&compare=prior'],
+    ['its usual range', { ...about('wishlist_added'), includeUsualRange: true }, ''],
+  ])('is asked for again once the names have it, where %s shows it was in before', async (_, spec, compare) => {
+    earlier = ['wishlist_added']
+    // Without dates the page has the last 7 days, which end anew with each question. So the period before moves too.
+    const params = new URLSearchParams(search(spec))
+    params.delete('tf')
+    params.delete('tt')
+    await open(`${params}${compare}`)
+    expect(totals()).toEqual(['0'])
+    const asked = query.mock.calls.length
+    chart.mockClear()
+
+    const land = holdNext()
+    cameIn.wishlist_added = new Date()
+    await pass(65)
+    expect(query).toHaveBeenCalledTimes(asked + 1)
+    expect(screen.queryByText('none yet')).toBeNull()
+    await land()
+    await pass(600)
+    expect(totals()).toEqual(['3'])
+    expect(query).toHaveBeenCalledTimes(2 * asked)
+    expect(chart.mock.calls.filter(([{ unseen }]) => unseen?.length)).toEqual([])
   })
 
   it('can add up a number that the event will have', async () => {

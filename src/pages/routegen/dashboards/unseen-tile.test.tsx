@@ -143,6 +143,21 @@ const board = async ({
   return { pick, refresh, drawAgain }
 }
 
+// Keeps the answer for the period before back, until the function that this gives is called.
+const holdComparison = () => {
+  const answerNow = query.getMockImplementation()
+  let land = () => {}
+  query.mockImplementation(request => {
+    if (!isBefore(request)) return answerNow?.(request)
+    return new Promise(resolve => (land = () => resolve(answerNow?.(request))))
+  })
+  return () => {
+    query.mockImplementation(request => answerNow?.(request))
+    land()
+    return runClock(10)
+  }
+}
+
 const figures = () => [...document.querySelectorAll('p.tabular-nums')].map(({ textContent }) => textContent)
 const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge) / HOUR)
 const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).timeRange!.to!)
@@ -290,16 +305,10 @@ describe("a board's tile", () => {
 
   it('stops waiting for an event once the period before has it', async () => {
     earlier = ['wishlist_added']
-    const answerNow = query.getMockImplementation()
-    let land = () => {}
-    query.mockImplementation(request => {
-      if (!isBefore(request)) return answerNow?.(request)
-      return new Promise(resolve => (land = () => resolve(answerNow?.(request))))
-    })
+    const landComparison = holdComparison()
     await board({ compare: ComparePeriod.PRIOR })
     expect(screen.getByText(NONE_YET)).toBeTruthy()
-    land()
-    await runClock(10)
+    await landComparison()
     expect(screen.queryByText(NONE_YET)).toBeNull()
 
     cameIn.wishlist_added = new Date('2026-12-20T12:00:00Z')
@@ -367,6 +376,31 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(2)
     expect(screen.queryByText(NONE_YET)).toBeNull()
     expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  // That it was in before says nothing of what the tile's own answer lacks. The list of names is mostly there last.
+  it.each<[string, Parameters<typeof board>[0], boolean]>([
+    ['the period before', { compare: ComparePeriod.PRIOR }, false],
+    ['the period before, whose answer came last', { compare: ComparePeriod.PRIOR }, true],
+    ['its usual range', { spec: withUsualRange }, false],
+  ])('runs it for one that a phone sent late, also where it was in before, by %s', async (_, props, comesLast) => {
+    earlier = ['wishlist_added']
+    const landComparison = comesLast ? holdComparison() : undefined
+    await board(props)
+    await landComparison?.()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    const asked = query.mock.calls.length
+    chart.mockClear()
+
+    cameIn.wishlist_added = at('12:02:10')
+    happened.wishlist_added = at('11:58:00')
+    await runClock(180)
+    expect(askedAges().slice(asked)).toEqual(Array(asked).fill(0))
+    expect(figures()[0]).toBe('3')
+    expect(chart.mock.calls.filter(([{ unseen }]) => unseen?.length)).toEqual([])
+
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(2 * asked)
   })
 
   it('runs it for one that a phone sent late, also where the period is over', async () => {
@@ -457,7 +491,7 @@ describe('an event that comes in after the answer of a tile was made', () => {
   })
 
   // Each would ask the server anew on every visit to the board.
-  it.each<[string, Parameters<typeof board>[0]]>([
+  it.each<[string, Parameters<typeof board>[0], string[]?]>([
     ['a period that is over', { spec: trend('purchase'), period: 'Yesterday' }],
     ['an event that last came in before the period', { spec: trend('signup'), period: 'Today' }],
     [
@@ -467,6 +501,11 @@ describe('an event that comes in after the answer of a tile was made', () => {
     [
       'a filter that leaves nothing of an event that always came in',
       { spec: trend('purchase'), globalFilters: [inBerlin] },
+    ],
+    [
+      'a filter that leaves nothing of one with a usual range',
+      { spec: { ...trend('purchase'), includeUsualRange: true }, globalFilters: [inBerlin] },
+      ['purchase'],
     ],
     // Nothing in the answer tells them from an event that wasn't in.
     [
@@ -481,7 +520,8 @@ describe('an event that comes in after the answer of a tile was made', () => {
         },
       },
     ],
-  ])('leaves the kept answer as it is for %s', async (_, props) => {
+  ])('leaves the kept answer as it is for %s', async (_, props, before = []) => {
+    earlier = before
     storedAt = at('11:20:00')
     cameIn = { page_view: at('02:00:00'), purchase: at('11:40:00'), signup: new Date('2026-12-28T12:00:00Z') }
     await board(props)
