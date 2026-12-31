@@ -15,7 +15,8 @@ export const LaterStepLine = ({ series }: { series: readonly FunnelSeriesData[] 
   const got = compactNumber(reached)
   const started = compactNumber(reached + (never?.steps[0]?.count ?? 0))
   return (
-    <p className="text-xs text-muted-foreground">
+    // Keyed by the numbers, since a page translator keeps the ones before.
+    <p key={`${got} ${started}`} className="text-xs text-muted-foreground">
       {reached > 0 ? (
         <Trans>
           {got} of {started} got to <SentName>{name}</SentName>. Each funnel starts there.

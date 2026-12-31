@@ -4,10 +4,12 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import { timed } from '@/test/step-timing'
 import type { OncePer } from '../once-per'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
+import { LaterStepLine } from './later-step-line'
 
 const EMBER = {
   id: 'installed-ember' as const,
@@ -441,6 +443,16 @@ describe('a funnel split by its third step', () => {
     giveSize()
     render(<FunnelBreakdownView series={[...parts, never]} oncePer={{ property: 'order_id', steps: [] }} />)
     expect(rowOfNever()).toBe('Never got to payment_startedorder_id600')
+  })
+
+  it.each([
+    ['how many got there', parts, '400 of 400 got to payment_started. Each funnel starts there.'],
+    ['that nobody did', [never], 'Nobody got to payment_started, so there are no parts to compare.'],
+  ])('says %s after the next answer, on a page that a browser has translated', (_, next, line) => {
+    const { container, rerender } = render(<LaterStepLine series={[...parts, never]} />)
+    translatePage(container)
+    rerender(<LaterStepLine series={next} />)
+    expect(container.textContent).toBe(line)
   })
 
   it('says nothing of it in a split by the first step', () => {

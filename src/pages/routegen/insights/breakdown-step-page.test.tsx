@@ -7,12 +7,15 @@ import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
   type FunnelResultSchema,
+  Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { opened } from '@/test/insights-address'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -41,6 +44,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 
 const Insights = (await import('./index.page')).default
+const { LastStepSplit } = await import('./last-step-split')
 
 const KINDS = ['product_viewed', 'added_to_cart', 'payment_started', 'order_paid']
 const VIEWED_TO_STARTED = KINDS.slice(0, 3)
@@ -244,6 +248,25 @@ describe('a split by the last step', () => {
       breakdowns: [{ property: 'payment_method' }],
       breakdownStep: 0,
     })
+  })
+
+  // Those of an event that was just picked come in after it.
+  it('names the property once those of every step are known, on a page that a browser has translated', () => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      events: VIEWED_TO_STARTED.map(kind => ({ event: { kind } })),
+      breakdowns: [{ property: 'payment_method' }],
+    })
+    const says = (known: Partial<typeof SENT>) => (
+      <LastStepSplit spec={spec} schemaOf={kind => known[kind]} range={undefined} granularity={Granularity.DAY} />
+    )
+    const { container, rerender } = render(says({ payment_started: SENT.payment_started }))
+    expect(container.textContent).toBe(`payment_started is the last step. ${NOTHING_AFTER}`)
+    translatePage(container)
+    rerender(says(SENT))
+    expect(container.textContent).toBe(
+      `Only payment_started has payment_method, and it is the last step. ${NOTHING_AFTER}`,
+    )
   })
 
   it('goes by another once there is one that has the property', async () => {

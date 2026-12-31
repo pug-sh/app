@@ -60,7 +60,8 @@ export const LastStepSplit = ({
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
-      <p>
+      {/* Keyed by the sentence, since a page translator keeps the words of the one before. */}
+      <p key={onlyThere}>
         {has.length > 0 ? (
           <Trans>
             Only <SentName>{event}</SentName> has <SentName>{onlyThere}</SentName>, and it is the last step. Nothing
