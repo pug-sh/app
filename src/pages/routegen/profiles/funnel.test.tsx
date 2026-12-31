@@ -16,6 +16,7 @@ import { includeBotsAtom } from '@/data/bots.atoms'
 import { type FunnelPeople, readFunnelPeople, writeFunnelPeople } from '@/lib/funnel-people'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { asks, opened } from '@/test/insights-address'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
@@ -47,6 +48,7 @@ vi.mock('@/analytics/pug', () => ({
 }))
 
 const Profiles = (await import('./index.page')).default
+const { FunnelNotes } = await import('./_funnel')
 
 const { AND, OR } = LogicalOperator
 const WEEK = { from: new Date(2026, 2, 1, 10, 30), to: new Date(2026, 2, 8) }
@@ -323,6 +325,24 @@ describe('the counts of a list', () => {
     await press(button(/Dropped off before/))
     await press(button('4. order_paid'))
     expect(says('300 order_id dropped off before payment_started, from 214 people.')).toBeTruthy()
+  })
+
+  it.each<[string, Counts, Counts, string]>([
+    [
+      'the tries',
+      { count: 300, persons: 214 },
+      { count: 41, persons: 38 },
+      '41 order_id dropped off before payment_started, from 38 people.',
+    ],
+    ['who has no profile', { cookieless: 12 }, { count: 280, cookieless: 9 }, `9 of the 280 ${CONSENT}`],
+  ])('say %s of the next answer, on a page that a browser has translated', (_, before, after, line) => {
+    const notes = (counts: Counts) => (
+      <FunnelNotes funnel={{ people: people({ sameProperties: ['order_id'] }), counts: counted(counts) }} />
+    )
+    const { container, rerender } = render(notes(before))
+    translatePage(container)
+    rerender(notes(after))
+    expect(container.textContent).toBe(line)
   })
 
   it('are under an empty list too', async () => {
