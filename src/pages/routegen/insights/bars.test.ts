@@ -67,8 +67,16 @@ it.each(cases)('covers the server’s dates in $zone at $now, seen from elsewher
   })
 })
 
+const range = (days: number) => ({ from: new Date(0), to: new Date(days * 86_400_000) })
+
+// The server takes nothing shorter: from one hour to the next, almost everybody is gone.
+it('are days at least for New and lost', () => {
+  const people = { insightType: InsightType.NEW_AND_LOST, ...DAYS }
+  expect([HOUR, DAY, WEEK, MONTH].map(size => barsOver(people, size, range(10)))).toEqual([DAY, DAY, WEEK, MONTH])
+  expect(barsOver(people, HOUR, range(400))).toBe(WEEK)
+})
+
 describe('the rows of a retention', () => {
-  const range = (days: number) => ({ from: new Date(0), to: new Date(days * 86_400_000) })
   const retention = { insightType: InsightType.RETENTION, ...DAYS }
 
   it('are days where its columns are 24-hour days', () => {

@@ -1185,6 +1185,30 @@ msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人�
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, other {根据#人计算}}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full month} other {people in the last full month}}"
+msgstr "{people, plural, other {人（最近一个完整月）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full week} other {people in the last full week}}"
+msgstr "{people, plural, other {人（最近一个完整周）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person on the last full day} other {people on the last full day}}"
+msgstr "{people, plural, other {人（最近一个完整日）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this month} other {people so far this month}}"
+msgstr "{people, plural, other {人（本月至今）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this week} other {people so far this week}}"
+msgstr "{people, plural, other {人（本周至今）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far today} other {people so far today}}"
+msgstr "{people, plural, other {人（今天至今）}}"
+
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
 msgstr "{percentile, selectordinal, other {{property} 的第#百分位数：{label}}}"
@@ -1264,6 +1288,10 @@ msgstr "{range}（%）"
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "{ranked} of total"
 msgstr "占总量{ranked}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{ratio} came for each one lost"
+msgstr "每流失1人，新来或回流{ratio}人"
 
 #: src/components/live-map/map-popover.tsx
 msgid "{rest, plural, other {+# more}}"
@@ -2494,6 +2522,15 @@ msgstr "基于所有事件 · 点击可在“分析”中打开"
 msgid "Active"
 msgstr "生效中"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Active"
+msgstr "活跃"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "Active so far"
+msgstr "目前活跃"
+
 #: src/auth/auth-wall.tsx
 msgid "Active users"
 msgstr "活跃用户"
@@ -3380,6 +3417,11 @@ msgstr "人均每周事件数"
 msgid "Away from the app for {duration}"
 msgstr "离开应用{duration}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Back after a break"
+msgstr "回流"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Back on"
 msgstr "回到"
@@ -3758,6 +3800,11 @@ msgstr "单元格的大小表示该值相对于其他值的大小。"
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 msgid "Change"
 msgstr "更改"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "by how much a number changed"
+msgid "Change"
+msgstr "变化"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -6995,6 +7042,10 @@ msgstr "密钥名称（可选）"
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "known when it ends"
+msgstr "结束后才知道"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 msgid "KPI"
 msgstr "KPI"
@@ -7457,6 +7508,15 @@ msgstr "地理位置"
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Lost"
+msgstr "流失"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Lost isn't forever: whoever returns later counts as back after a break."
+msgstr "流失不代表永远离开：之后再回来的人会被计为回流。"
+
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
 msgid "Low"
@@ -7917,6 +7977,20 @@ msgstr "从未访问"
 msgid "new"
 msgstr "新版本"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "New"
+msgstr "新增"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "New and lost"
+msgstr "新增与流失"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "New and lost has no earlier period beside it yet"
+msgstr "“新增与流失”暂不支持与上一周期对比"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "New audio"
 msgstr "新音频"
@@ -8027,6 +8101,18 @@ msgstr "新视频：{name}"
 msgid "New:"
 msgstr "未读："
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the month before too. Lost: in the month before, but not in this one."
+msgstr "新增：历史首次。留存：前一个月也来过。流失：前一个月来过，但这个月没有。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the week before too. Lost: in the week before, but not in this one."
+msgstr "新增：历史首次。留存：前一周也来过。流失：前一周来过，但这一周没有。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: on the day before too. Lost: on the day before, but not on this one."
+msgstr "新增：历史首次。留存：前一天也来过。流失：前一天来过，但这一天没有。"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Newest first, sort Oldest first instead"
 msgstr "当前从新到旧排序，点击改为从旧到新"
@@ -8082,6 +8168,10 @@ msgstr "最近60天没有活动。"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "No apps are connected."
 msgstr "暂无已连接的应用。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "No breakdown here yet. A filter on the event shows one part, such as one app."
+msgstr "这里暂不支持细分。给事件加上筛选条件，可以只看其中一部分，例如某一个应用。"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "No category"
@@ -8710,9 +8800,21 @@ msgstr "/ {total}"
 msgid "Of a property"
 msgstr "基于属性"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the day before"
+msgstr "占前一天"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the month before"
+msgstr "占前一个月"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "有人这样做的访问中，{did}随后达成了“{result}”，类似的访问中有{others}。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the week before"
+msgstr "占前一周"
 
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of those who did this, {did} came back. Of others like them, {others} did."
@@ -9819,6 +9921,14 @@ msgstr "Pug 今晚会验证。"
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug 不会在其他网站内显示此页面，以免有网站诱骗你授权。"
 
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has events since {day}. Whoever came before that looks new in the first weeks."
+msgstr "Pug 从{day}开始有事件数据。在此之前来过的人，在最初几周会显示为新增。"
+
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
+msgstr "Pug 从{day}开始有此事件的数据。在此之前触发过的人，在最初几周会显示为新增。"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "Pug 最近没有在夜间验证想法，因此在有人打开某个想法并重新验证之前，它的数字不会变化。"
@@ -10668,6 +10778,10 @@ msgstr "查看完成此步骤的用户"
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who dropped off before it"
 msgstr "查看在此之前流失的用户"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See who is new, who stays and who leaves"
+msgstr "查看谁是新来的、谁留了下来、谁离开了"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -11669,6 +11783,11 @@ msgstr "状态码"
 #: src/auth/link-question-screen.tsx
 msgid "Stay signed in as {account}"
 msgstr "继续使用 {account}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Stayed"
+msgstr "留存"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -13050,6 +13169,10 @@ msgstr "事件过多，无法在此比较。请移除筛选条件以比较所有
 msgid "Too many wrong passwords. Try again later."
 msgstr "密码错误次数过多。请稍后重试。"
 
+#: src/pages/routegen/insights/bars.ts
+msgid "Too short to say who is lost"
+msgstr "时间太短，无法判断谁流失了"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
 msgstr "采取了下一步行动"
@@ -13905,6 +14028,10 @@ msgstr "访客总数"
 #: src/components/include-cookieless-toggle.tsx
 msgid "Visitors who declined cookies are excluded from user counts"
 msgstr "用户数不包含拒绝 Cookie 的访客"
+
+#: src/pages/routegen/insights/cookieless.ts
+msgid "Visitors who declined cookies get a new id every day, so each would look new. They are always left out here."
+msgstr "拒绝 Cookie 的访客每天都会获得新的 ID，因此每次都会显示为新增。这里始终不计入他们。"
 
 #: src/components/cookieless-note.tsx
 msgid "Visitors who haven't accepted tracking don't get a profile."

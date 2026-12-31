@@ -34,7 +34,7 @@ import { BreakdownStepChip } from '../../insights/breakdown-step-chip'
 import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
-import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
+import { cookielessAffectsQuery, cookielessBlockedReason, isPersonBasedInsight } from '../../insights/cookieless'
 import { askedRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
@@ -330,6 +330,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     topK,
     map,
   })
+  const cookielessBlocked = cookielessBlockedReason(insightType)
 
   return (
     <div className="space-y-4">
@@ -409,12 +410,13 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       </Section>
 
       <div className="flex flex-wrap items-center gap-2">
-        {cookielessMatters ? (
+        {cookielessMatters || cookielessBlocked ? (
           <IncludeCookielessToggle
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
             addsUp={addsUp}
             byTry={spec.sameProperties.length > 0}
+            blocked={cookielessBlocked}
             onChange={setIncludeCookieless}
           />
         ) : null}

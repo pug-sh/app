@@ -24,6 +24,7 @@ import { limitViolation } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { SERVER_BREAKDOWN_LIMIT } from '../../dashboards/constants'
 import { buildInsightSpec } from '../../dashboards/query'
+import { shortestBars } from '../bars'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
 import { rowsFor } from '../event-rows'
 import { nestBlockedReason } from '../nested-totals'
@@ -162,7 +163,7 @@ const askedAt = (search: string) => {
   return create(QueryRequestSchema, {
     spec,
     timeRange: toProtoTimeRange(timeRange),
-    granularity: clampGranularity(granularity, timeRange),
+    granularity: clampGranularity(shortestBars(insightType, granularity), timeRange),
   })
 }
 

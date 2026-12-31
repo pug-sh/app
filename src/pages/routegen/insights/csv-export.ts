@@ -6,6 +6,7 @@ import {
   type HowOftenResult,
   type InsightQuerySpec,
   type MapQuery,
+  type NewAndLostResult,
   RetentionMeasure,
   type RetentionSeries,
   type TopKQuery,
@@ -28,6 +29,7 @@ import { durationSeconds } from './funnel-options'
 import { othersLabel, stepRates } from './helpers'
 import { howOften } from './how-often'
 import type { NestedPart } from './nested-totals'
+import { barsOf, groupNames, PEOPLE_GROUPS } from './new-and-lost'
 import { rangeName } from './retention-days'
 import { hasValues, rowHead, totalsMeasure } from './retention-totals'
 import { topKShareInfo, topKValueLabel } from './top-k'
@@ -214,6 +216,18 @@ export const howOftenCsv = (result: HowOftenResult, { events: [counted] }: Insig
       for (const { from, to, people, share } of bars) yield [from, to, people, share]
     })(),
   )
+}
+
+// Who a running week will lose isn't known, so its last cell stays empty. A 0 would say that nobody was lost.
+export const newAndLostCsv = (result: NewAndLostResult, timeZone: string) => {
+  const names = groupNames()
+  return csv([
+    [rowHead(result.granularity), ...PEOPLE_GROUPS.map(group => names[group])],
+    ...barsOf(result).map(bar => [
+      bucketDate(bar.start, result.granularity, timeZone),
+      ...PEOPLE_GROUPS.map(group => bar[group]),
+    ]),
+  ])
 }
 
 export const weekdayHourCsv = (result: WeekdayHourResult, { events: [counted] }: InsightQuerySpec) => {

@@ -91,15 +91,16 @@ describe('dashboard map view mode', () => {
   })
 })
 
-describe('the views of How often and of Weekday and hour', () => {
-  const { TRENDS, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+describe('the views that belong to one type', () => {
+  const { TRENDS, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
   const { TOTAL, SUM } = AggregationType
   const View = DashboardTileViewMode
 
   it.each([
     [HOW_OFTEN, View.HOW_OFTEN],
     [WEEKDAY_HOUR, View.WEEKDAY_HOUR],
-  ])('belong to their types alone, and a trend left on one is a line', (insightType, view) => {
+    [NEW_AND_LOST, View.NEW_AND_LOST],
+  ])('are of no use to a trend, and one left on them is a line', (insightType, view) => {
     expect(getInitialDashboardTileViewMode(view)).toBe(view)
     expect(dashboardTileViewModeToViewMode(view)).toBe('line')
     const drawn = (type: InsightType, stored: DashboardTileViewMode) =>
@@ -112,6 +113,7 @@ describe('the views of How often and of Weekday and hour', () => {
     ['the hours of a week', WEEKDAY_HOUR, TOTAL, true],
     ['how often people did an event', HOW_OFTEN, TOTAL, false],
     ['what a property adds up to for each of them', HOW_OFTEN, SUM, true],
+    ['who is new and who is lost', NEW_AND_LOST, TOTAL, false],
   ])('offer a number format to %s where it has one, and nothing else', (_, insightType, aggregation, hasFormat) => {
     const spec = create(InsightQuerySpecSchema, { insightType, events: [{ aggregation }] })
     const tile = create(DashboardTileSchema, {
@@ -175,6 +177,7 @@ describe('format and compare options on a trends tile', () => {
     ['map', View.MAP, true, true],
     ['how often', View.HOW_OFTEN, true, true],
     ['weekday and hour', View.WEEKDAY_HOUR, true, true],
+    ['new and lost', View.NEW_AND_LOST, true, true],
   ])('on a %s view', (_, viewMode, format, compare) => {
     const tile = create(DashboardTileSchema, {
       viewMode,
@@ -194,7 +197,7 @@ describe('tileDrawsNotes', () => {
       viewMode,
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec: { insightType } }) },
     })
-  const { TRENDS, FUNNEL, MAP } = InsightType
+  const { TRENDS, FUNNEL, MAP, NEW_AND_LOST } = InsightType
   const View = DashboardTileViewMode
 
   // A view that belongs to another kind of insight draws a trend as a line.
@@ -205,6 +208,8 @@ describe('tileDrawsNotes', () => {
     ['stacked bars', TRENDS, View.BAR_STACKED, true],
     ['a trend without a view', TRENDS, View.UNSPECIFIED, true],
     ['a trend left on the view of a user flow', TRENDS, View.SANKEY, true],
+    ['who is new and who is lost', NEW_AND_LOST, View.NEW_AND_LOST, true],
+    ['the same, saved as a number', NEW_AND_LOST, View.KPI, true],
     ['a number', TRENDS, View.KPI, false],
     ['a pie', TRENDS, View.PIE, false],
     ['a table', TRENDS, View.TABLE, false],
@@ -297,5 +302,6 @@ describe('the view a chart from Insights takes as a tile', () => {
     expect(tileViewModeFor(InsightType.MAP, 'line')).toBe(DashboardTileViewMode.MAP)
     expect(tileViewModeFor(InsightType.HOW_OFTEN, 'line')).toBe(DashboardTileViewMode.HOW_OFTEN)
     expect(tileViewModeFor(InsightType.WEEKDAY_HOUR, 'weekday-hour')).toBe(DashboardTileViewMode.WEEKDAY_HOUR)
+    expect(tileViewModeFor(InsightType.NEW_AND_LOST, 'line')).toBe(DashboardTileViewMode.NEW_AND_LOST)
   })
 })
