@@ -36,6 +36,7 @@ import {
 import {
   type ChartPart,
   chartEvent,
+  chartHref,
   insightsSearchFromSpec,
   noteChartHref,
   noteLinks,
@@ -1281,6 +1282,72 @@ describe('partLinks', () => {
     const before = clone(InsightQuerySpecSchema, TRENDS_OF_TWO)
     partLinks(TRENDS_OF_TWO, WEEK, { events: [1], values: { $os: 'iOS', plan: 'pro' } })
     expect(TRENDS_OF_TWO).toEqual(before)
+  })
+
+  describe("of a funnel's step", () => {
+    const funnelBy = (...properties: string[]) =>
+      spec({ insightType: FUNNEL, events: steps, ...splitBy(...properties) })
+    const DROPPED: ChartPart = { funnel: { side: 'before', step: 2 } }
+
+    // What the Profiles page reads from the link.
+    const listOf = (of: InsightQuerySpec, part: ChartPart) => {
+      const { events, people } = partLinks(of, WEEK, part)
+      expect(events).toBeUndefined()
+      const [page, search] = people?.href.split('?') ?? []
+      expect(page).toBe('/profiles')
+      const { funnelPeople, eventFilters, propFilters, timeRange, parseWarning } = readFilterQueryParams(`?${search}`)
+      expect([eventFilters, propFilters, parseWarning]).toEqual([[], [], null])
+      expect(timeRange).toEqual(WEEK)
+      return { ...funnelPeople, includeBots: people?.includeBots }
+    }
+
+    it.each<[string, InsightQuerySpec, ChartPart, object]>([
+      ['who completed it', STEPS, { funnel: { side: 'completed', step: 1 } }, { side: 'completed', step: 1 }],
+      ['who dropped off before it', STEPS, DROPPED, { side: 'before', step: 2 }],
+      [
+        'who did in one part of a split',
+        funnelBy('$os'),
+        { ...DROPPED, values: { $os: 'iOS' } },
+        { part: { $os: 'iOS' } },
+      ],
+      ['who did without the property', funnelBy('$os'), { ...DROPPED, values: { $os: '' } }, { part: { $os: '' } }],
+      ['who did where a chart has one part, without a split', STEPS, { ...DROPPED, values: {} }, { side: 'before' }],
+    ])('lists %s, by the whole query', (_, of, part, people) => {
+      const { spec: asked, ...list } = listOf(of, part)
+      expect(list).toMatchObject(people)
+      expect('part' in list).toBe('part' in people)
+      expect(asked).toEqual(of)
+    })
+
+    it('lists them where Insights has no address for the chart', () => {
+      const either = spec({
+        insightType: FUNNEL,
+        events: steps,
+        filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
+      })
+      expect(chartHref(either, WEEK, Granularity.DAY)).toBeUndefined()
+      expect(listOf(either, DROPPED).spec).toEqual(either)
+    })
+
+    // Its list has them where the chart does, and the switch is what the page has for its other lists.
+    it.each([true, false])("leaves the page's bots switch alone, with bots %s", includeBots => {
+      const of = spec({ insightType: FUNNEL, events: steps, includeBots })
+      expect(listOf(of, DROPPED)).toMatchObject({ includeBots: undefined, spec: { includeBots } })
+    })
+
+    it.each<[string, InsightQuerySpec, ChartPart]>([
+      ['the funnel as a whole', STEPS, {}],
+      ['a part of it without a step', funnelBy('$os'), { values: { $os: 'iOS' } }],
+      ['what is outside the top values', funnelBy('$os'), { ...DROPPED, values: { $os: '$others' } }],
+      [
+        'AI crawlers',
+        spec({ insightType: FUNNEL, events: [{ event: { kind: 'crawler_request' } }, ...steps] }),
+        DROPPED,
+      ],
+      ['parts of bots', funnelBy('$bot_reason'), { ...DROPPED, values: { $bot_reason: 'GPTBot' } }],
+    ])('has no link for %s', (_, of, part) => {
+      expect(Object.values(partLinks(of, WEEK, part)).filter(Boolean)).toEqual([])
+    })
   })
 })
 

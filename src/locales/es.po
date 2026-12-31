@@ -345,6 +345,10 @@ msgstr "{clock} de {length}"
 msgid "{collapsedNodes, plural, one {# duplicate step was merged, so flow totals may be incomplete} other {# duplicate steps were merged, so flow totals may be incomplete}}"
 msgstr "{collapsedNodes, plural, one {Se unificó # paso duplicado, así que los totales del flujo pueden estar incompletos} many {Se unificaron # de pasos duplicados, así que los totales del flujo pueden estar incompletos} other {Se unificaron # pasos duplicados, así que los totales del flujo pueden estar incompletos}}"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{cookieless, plural, one {# of the {total} hasn't accepted tracking, so they can't be listed.} other {# of the {total} haven't accepted tracking, so they can't be listed.}}"
+msgstr "{cookieless, plural, one {# de {total} no aceptó el seguimiento, así que no puede aparecer en la lista.} many {# de {total} no aceptaron el seguimiento, así que no pueden aparecer en la lista.} other {# de {total} no aceptaron el seguimiento, así que no pueden aparecer en la lista.}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {{date}, # visitor} other {{date}, # visitors}}"
 msgstr "{count, plural, one {{date}, # visitante} many {{date}, # de visitantes} other {{date}, # visitantes}}"
@@ -451,6 +455,11 @@ msgstr "{count} de {MAX_GOALS}"
 msgid "{count} of {total}"
 msgstr "{count} de {total}"
 
+#: src/pages/routegen/profiles/index.page.tsx
+msgctxt "how many of a list are shown"
+msgid "{count} of {total}"
+msgstr "{count} de {total}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} of {total} ({share})"
 msgstr "{count} de {total} ({share})"
@@ -490,6 +499,10 @@ msgstr "{counted} de 00:00 a {clock}, normalmente cerca de {usual}"
 #: src/pages/routegen/overview/usual-range.ts
 msgid "{counted}, usually about {usual}"
 msgstr "{counted}, normalmente cerca de {usual}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{crawlers, plural, one {# of the {total} is an AI crawler, which is never listed.} other {# of the {total} are AI crawlers, which are never listed.}}"
+msgstr "{crawlers, plural, one {# de {total} es un rastreador de IA, que nunca aparece en la lista.} many {# de {total} son rastreadores de IA, que nunca aparecen en la lista.} other {# de {total} son rastreadores de IA, que nunca aparecen en la lista.}}"
 
 #: src/pages/routegen/dashboards/tiles.tsx
 msgid "{dates} · Filtered"
@@ -561,6 +574,10 @@ msgstr "hace {days} d"
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{deadClickCount, plural, one {# dead click} other {# dead clicks}}"
 msgstr "{deadClickCount, plural, one {# clic sin efecto} many {# de clics sin efecto} other {# clics sin efecto}}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
+msgstr "{deleted, plural, one {# de {total} se eliminó desde entonces.} many {# de {total} se eliminaron desde entonces.} other {# de {total} se eliminaron desde entonces.}}"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1095,6 +1112,11 @@ msgstr "{name}, el mismo día"
 msgid "{named} and {more} more"
 msgstr "{named} y {more} más"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "values of a property"
+msgid "{named} and {more} more"
+msgstr "{named} y {more} más"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
 msgstr "{off} de descuento"
@@ -1479,6 +1501,14 @@ msgstr "{total}s"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "{totalProps, plural, one {# trait} other {# traits}}"
 msgstr "{totalProps, plural, one {# atributo} many {# de atributos} other {# atributos}}"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} completed {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries} {property} completaron {step}, de {persons, plural, one {# persona} many {# de personas} other {# personas}}."
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries} {property} abandonaron antes de {step}, de {persons, plural, one {# persona} many {# de personas} other {# personas}}."
 
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
@@ -3057,6 +3087,7 @@ msgstr "Antártida"
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
 #: src/pages/routegen/profiles/_event-label.tsx
+#: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
 msgstr "Cualquier evento"
 
@@ -4081,6 +4112,11 @@ msgstr "Completada"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgctxt "how many got through a funnel"
+msgid "Completed"
+msgstr "Completaron"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgctxt "the name of a funnel's step follows"
 msgid "Completed"
 msgstr "Completaron"
 
@@ -5239,6 +5275,10 @@ msgstr "Quitar el grupo {others} del final y mostrar solo los primeros resultado
 msgid "Drop-off"
 msgstr "Abandono"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Dropped off before"
+msgstr "Abandonaron antes de"
+
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
@@ -6367,6 +6407,10 @@ msgstr "Pantalla completa"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full width"
 msgstr "Ancho completo"
+
+#: src/hooks/use-filter-query-params.ts
+msgid "funnel"
+msgstr "embudo"
 
 #: src/auth/auth-wall.tsx
 #: src/pages/routegen/dashboards/templates.ts
@@ -8772,6 +8816,10 @@ msgstr "En: <0>{chart}</0>"
 msgid "once per {property}"
 msgstr "una vez por {property}"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "once per <0>{property}</0>"
+msgstr "una vez por <0>{property}</0>"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Once there are about {needed} of them, the numbers here will be theirs."
 msgstr "Cuando sean unas {needed}, los números de aquí serán solo los suyos."
@@ -10051,6 +10099,10 @@ msgstr "Quitar filtro"
 msgid "Remove formula"
 msgstr "Quitar fórmula"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Remove funnel"
+msgstr "Quitar embudo"
+
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "Quitar contraseña"
@@ -10621,6 +10673,14 @@ msgstr "Descubre de qué lugares del mundo viene tu tráfico"
 #: src/pages/routegen/insights/constants.ts
 msgid "See which hours of the week are busy"
 msgstr "Descubre en qué horas de la semana hay más actividad"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who completed it"
+msgstr "Ver quién lo completó"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See who dropped off before it"
+msgstr "Ver quién abandonó antes"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "See who is new, who stays and who leaves"
@@ -12694,6 +12754,10 @@ msgid "This replay can't be played."
 msgstr "Esta grabación no se puede reproducir."
 
 #: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list a funnel's people yet"
+msgstr "Este servidor aún no puede listar las personas de un embudo"
+
+#: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "Este servidor aún no puede listar personas por evento"
 
@@ -14196,6 +14260,10 @@ msgstr "Por SMS"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "With them"
 msgstr "Con ellos"
+
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "within {limit}"
+msgstr "en un plazo de {limit}"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"
