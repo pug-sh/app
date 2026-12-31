@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { daysFrom, overTimeFrom, repeat } from '@/test/funnel-points'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 import type { Counted } from '../still-counting'
 import { FunnelOverTime } from './funnel-over-time'
@@ -302,6 +303,14 @@ describe('the parts of a funnel over time', () => {
     expect(cells('India')).toEqual(['4,000', '1,000', '25.0%'])
     expect(cells('Germany')).toEqual(['3,000', '600', '20.0%'])
     expect(cells('United States')).toEqual(['0', '0', '–'])
+  })
+
+  it('say which days are final after the next answer, on a page that a browser has translated', () => {
+    const from = (first: string) => chart(overTimeFrom({ IN: '900/90 900/90' }, daysFrom(first, 2)))
+    const { rerender } = render(from('2026-12-01'))
+    translatePage(screen.getByText('Dec 1 – Dec 2, the days that are final'))
+    rerender(from('2026-12-08'))
+    expect(screen.getByText('Dec 8 – Dec 9, the days that are final')).toBeTruthy()
   })
 
   it('say where they start, where a later step splits the funnel', () => {

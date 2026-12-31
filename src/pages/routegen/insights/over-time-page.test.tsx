@@ -18,6 +18,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
 import { answerByDay, KINDS } from '@/test/funnel-points'
 import { plotBox, plotOf } from '@/test/note-charts'
+import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
@@ -162,6 +163,13 @@ describe('the time to convert', () => {
     expect(await drawn('1 day')).toBeTruthy()
     expect(limitAsked()).toBeUndefined()
     expect(button('Conversion window Auto (1 day)')).toBeTruthy()
+  })
+
+  it('is said anew when it changes, on a page that a browser has translated', async () => {
+    await open(OVER_TIME)
+    translatePage(await screen.findByText(`${EACH} ${ONCE}`))
+    await pick('Conversion window Auto (1 day)', '1 hour')
+    expect(await screen.findByText(`${EACH.replace('1 day', '1 hour')} ${ONCE}`)).toBeTruthy()
   })
 
   it('is said alone where a person can count more than once', async () => {

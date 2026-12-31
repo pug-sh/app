@@ -190,7 +190,7 @@ const PartList = ({
       {days ? (
         // Above the heads of the numbers, or beside them where the page has the room.
         <p className={cn('px-2 pt-1 text-muted-foreground', !limitNote && '@2xl:absolute')}>
-          {finalText(days, final, granularity)}
+          <span>{finalText(days, final, granularity)}</span>
           {limitNote && (
             <>
               {' · '}

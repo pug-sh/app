@@ -1317,19 +1317,17 @@ const Insights = () => {
                 />
               )}
               {showOverTime && (
-                // As high before the server has said how long everybody gets.
+                // As high before the server has said how long everybody gets. In one text, as a page translator keeps
+                // the old one of several.
                 <p className="min-h-4 text-xs text-muted-foreground">
-                  {everyoneGets ? (
-                    <>
-                      {eachText(windowLabel(everyoneGets), granularity)}
-                      {funnelOptions.sameProperties.length === 0 && (
-                        <>
-                          {sentenceGap()}
-                          {onceText()}
-                        </>
-                      )}
-                    </>
-                  ) : null}
+                  {everyoneGets
+                    ? [
+                        eachText(windowLabel(everyoneGets), granularity),
+                        funnelOptions.sameProperties.length === 0 && onceText(),
+                      ]
+                        .filter(Boolean)
+                        .join(sentenceGap())
+                    : null}
                 </p>
               )}
               {isRetention && !addsUp && (
