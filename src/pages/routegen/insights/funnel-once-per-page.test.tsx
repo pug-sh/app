@@ -390,6 +390,7 @@ it.each([
   query.mockResolvedValue(answer({}))
   open(...more)
   expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+  await act(async () => {}) // it warns in an effect, which can have its turn after the words are drawn
   expect(warn).toHaveBeenCalledTimes(times)
 })
 
