@@ -205,8 +205,9 @@ it.each([
   await give('a guess')
   expect(screen.getByRole('alert').textContent).toBe(message)
   expect(field().value).toBe('a guess')
+  // The form takes the focus and selects the text in a timer.
+  await waitFor(() => expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'a guess'.length]))
   expect(document.activeElement).toBe(field())
-  expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'a guess'.length])
 
   fireEvent.change(field(), { target: { value: 'another' } })
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
