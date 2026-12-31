@@ -19,8 +19,9 @@ import {
 } from './traffic-queries'
 
 // The visits in the tiles beside it are measured whole, so a page that is picked is in this one's name. Without it, the
-// number would read as all the pages that those visits saw.
-const PageviewsLabel = ({ kind, filters }: { kind: NavKind; filters: readonly ActiveFilter[] }) => {
+// number would read as all the pages that those visits saw. Not a component: the tile has to hold a string as its only
+// text, or a page that a browser translates keeps the one before.
+const pageviewsLabel = (kind: NavKind, filters: readonly ActiveFilter[]) => {
   const isWeb = kind === 'page_view'
   const pages = filterValues(filters, isWeb ? '$pathname' : SCREEN_NAME_PROPERTY)
   const count = pages.length
@@ -35,7 +36,11 @@ const PageviewsLabel = ({ kind, filters }: { kind: NavKind; filters: readonly Ac
       {pages[0]}
     </span>
   )
-  return <Trans>Views of {page}</Trans>
+  return (
+    <span>
+      <Trans>Views of {page}</Trans>
+    </span>
+  )
 }
 
 export const TrafficStatTile = ({
@@ -70,13 +75,7 @@ export const TrafficStatTile = ({
   return (
     <StatTile
       index={trafficStatIndex(statId)}
-      label={
-        statId === 'pageviews' ? (
-          <PageviewsLabel kind={nav.kind} filters={filters} />
-        ) : (
-          trafficStatLabel(statId, nav.kind)
-        )
-      }
+      label={statId === 'pageviews' ? pageviewsLabel(nav.kind, filters) : trafficStatLabel(statId, nav.kind)}
       scalarQuery={scalarQuery}
       trendQuery={trendQuery}
       formatValue={value => formatTrafficStatValue(statId, value)}

@@ -19,6 +19,7 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { translatePage } from '@/test/page-translator'
 import { errorFromBody, refusedOn } from '@/test/rpc-errors'
 import type { CompareTo } from '../dashboards/compare-query'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
@@ -222,6 +223,32 @@ describe('the name of Pageviews', () => {
     const page = await screen.findByText('/self-hosting/upgrades')
     expect(page.getAttribute('translate')).toBe('no')
     expect(page.title).toBe('/self-hosting/upgrades')
+  })
+
+  it('goes with the filters on a page that a browser has translated', async () => {
+    serve({ stats: () => sessionStats() })
+    const { container, showFilters } = mount()
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    const names = [
+      ['/search'],
+      ['/search', '/cart'],
+      ['/search', '/cart', '/pricing'],
+      ['/cart'],
+      ['/pricing'],
+      [],
+    ].map(pages => {
+      translatePage(container)
+      showFilters(pages.reduce<ActiveFilter[]>((filters, page) => toggleFilter(filters, PAGE, page), []))
+      return screen.getAllByRole('button')[2].firstElementChild?.textContent
+    })
+    expect(names).toEqual([
+      'Views of /search',
+      'Views of 2 pages',
+      'Views of 3 pages',
+      'Views of /cart',
+      'Views of /pricing',
+      'Pageviews',
+    ])
   })
 })
 
