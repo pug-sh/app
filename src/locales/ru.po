@@ -435,6 +435,10 @@ msgstr "{count, plural, one {# заметка} few {# заметки} many {# з
 msgid "{count, plural, other {Back to # events}}"
 msgstr "{count, plural, one {Назад к # событию} few {Назад к # событиям} many {Назад к # событиям} other {Назад к # события}}"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{count, plural, other {Many page views on # sites are repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{count, plural, one {На # сайте много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} few {На # сайтах много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} many {На # сайтах много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.} other {На # сайта много повторяющихся просмотров: та же страница ещё раз в течение 10 секунд за один визит.}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} a day"
 msgstr "{count} в день"
@@ -535,6 +539,10 @@ msgstr "{days, plural, =1 {За последние сутки событий н�
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{days, plural, one {Pug checked the last day of events.} other {Pug checked the last # days of events.}}"
 msgstr "{days, plural, =1 {Pug проверил события за последние сутки.} one {Pug проверил события за последний # день.} few {Pug проверил события за последние # дня.} many {Pug проверил события за последние # дней.} other {Pug проверил события за последние # дня.}}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{days, plural, other {In the last # days, about {tenths} in 10 page views on <0>{host}</0> were repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{days, plural, one {За последний # день на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} few {За последние # дня на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} many {За последние # дней на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.} other {За последние # дня на <0>{host}</0> были повторы, примерно {tenths} из 10 просмотров: та же страница ещё раз в течение 10 секунд за один визит.}}"
 
 #: src/pages/routegen/insights/value-format.ts
 msgid "{days}d"
@@ -1366,6 +1374,10 @@ msgstr "{start} – {end}"
 #: src/pages/sign-in.tsx
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "В аккаунты на {stepDomain} входят через SSO."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{tenths} in 10"
+msgstr "{tenths} из 10"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
@@ -3512,6 +3524,10 @@ msgstr "Просмотр необработанных событий всех п
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Browser"
 msgstr "Браузер"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Browser SDK"
+msgstr "Браузерный SDK"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Browser SDK version"
@@ -6189,6 +6205,10 @@ msgid "Formulas only do arithmetic between rows, like (A + B) / 2. To total or a
 msgstr "Формулы умеют только арифметику между строками, например (A + B) / 2. Чтобы получить сумму или среднее по строке, измените её показатель."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Found no site where many page views are repeats."
+msgstr "Сайтов, где много повторяющихся просмотров, не найдено."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Found none in page URLs, and no property or clicked text that is an address."
 msgstr "В URL страниц адресов не найдено. Свойств и текстов нажатых элементов, которые целиком состоят из адреса, тоже нет."
 
@@ -7632,6 +7652,10 @@ msgstr "Больше всего конверсий"
 msgid "Most frequent events"
 msgstr "Самые частые события"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
+msgstr "Большинство повторов на {otherSites} приходит не от браузерного SDK, поэтому найдите в своём коде, что отправляет <0>{PAGE_VIEW}</0>."
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
 msgstr "Переместить виджет"
@@ -8157,6 +8181,10 @@ msgstr "Других дашбордов пока нет"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "No page or screen recorded"
 msgstr "Нет данных о странице или экране"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "No page views to check."
+msgstr "Просмотров страниц для проверки нет."
 
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
@@ -9604,6 +9632,10 @@ msgid "Pug can't tell who sent this invite."
 msgstr "Pug не может определить, кто отправил это приглашение."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Pug can't tell yet. It needs 50 page views from 10 visitors on one site."
+msgstr "Пока неясно. Pug нужны 50 просмотров страниц от 10 посетителей на одном сайте."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Пока неясно. Pug нужны четыре недели данных о событии, которое отправляет достаточно людей."
 
@@ -9755,6 +9787,10 @@ msgstr "Прочитано"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
 msgstr "Прочитано за {took}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Read the <0>upgrade notes</0> first."
+msgstr "Сначала прочитайте <0>инструкцию по обновлению</0>."
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -9952,6 +9988,14 @@ msgstr "Подписка продлена"
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Renews {date}"
 msgstr "Продлевается {date}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeated page views"
+msgstr "Повторяющиеся просмотры страниц"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeats"
+msgstr "Повторы"
 
 #: src/pages/routegen/ideas/set-as-goal.tsx
 msgid "Replace {name}?"
@@ -11035,6 +11079,7 @@ msgid "Single metric with delta vs prior and a sparkline."
 msgstr "Один показатель, его изменение к предыдущему периоду и мини-график."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Site"
 msgstr "Сайт"
 
@@ -11081,6 +11126,10 @@ msgstr "Пропускаем бездействие…"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "so far, before tax"
 msgstr "на данный момент, без налогов"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too."
+msgstr "Поэтому просмотры и число страниц за сессию завышены, а показатель отказов занижен. Повторы тоже учитываются в вашем использовании."
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Some are probably people's, which you may not want to store. Pug counts them and never shows them here."
@@ -11773,6 +11822,26 @@ msgstr "Приложение свёрнуто"
 #: src/lib/standard-events.ts
 msgid "The app went to the background."
 msgstr "Приложение свёрнуто."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. On {oldSites}, update it to {fixedIn} or later."
+msgstr "Версии браузерного SDK старее {fixedIn} могут посчитать одну страницу несколько раз. На {oldSites} обновите его до версии {fixedIn} или новее."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. Update it to {fixedIn} or later on these sites."
+msgstr "Версии браузерного SDK старее {fixedIn} могут посчитать одну страницу несколько раз. На этих сайтах обновите его до версии {fixedIn} или новее."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on {newerSites} counts each page once by itself, so look for another cause."
+msgstr "Сам браузерный SDK на {newerSites} считает каждую страницу один раз, поэтому ищите другую причину."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site counts each page once by itself, so look for another cause."
+msgstr "Сам браузерный SDK на этом сайте считает каждую страницу один раз, поэтому ищите другую причину."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site, {version}, can count one page several times. Update it to {fixedIn} or later."
+msgstr "Браузерный SDK на этом сайте, версия {version}, может посчитать одну страницу несколько раз. Обновите его до версии {fixedIn} или новее."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."
@@ -14161,6 +14230,10 @@ msgstr "Обновления вашей светлой темы"
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Your organizations"
 msgstr "Ваши организации"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
+msgstr "Возможно, <0>{PAGE_VIEW}</0> отправляет и ваш собственный код, как во многих приложениях на Next.js: уберите эту отправку. Или код сбора данных стоит на странице дважды: тогда и каждый клик приходит дважды."
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."

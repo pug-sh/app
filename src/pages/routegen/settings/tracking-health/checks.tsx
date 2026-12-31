@@ -1,9 +1,10 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { CircleCheck, CircleHelp, ExternalLink, Info, type LucideIcon, TriangleAlert } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { EmailAddressPlaceKind, TrackingCheckKind } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
+import { breakable } from '@/components/breakable'
 import HoverSwap from '@/components/hover-swap'
 import { LastRelease } from '@/components/last-release'
 import { Button } from '@/components/ui/button'
@@ -21,11 +22,20 @@ import {
   type OtherName,
   type OtherNames,
   type Place,
+  type RepeatingSite,
+  type Repeats,
   type StoppedEvent,
 } from './findings'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
-  TrackingCheckKind
+const {
+  OLD_BROWSER_SDK,
+  REPEATED_PAGE_VIEWS,
+  EMAIL_ADDRESSES,
+  CLOCKS_AHEAD,
+  NONSTANDARD_NAMES,
+  STOPPED_EVENTS,
+  BEFORE_PROJECT,
+} = TrackingCheckKind
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const UPGRADE_URL = 'https://docs.pug.sh/sdks/web/#upgrading'
@@ -40,11 +50,14 @@ const EMAIL_PARAMETER = 'email'
 const PAGE_VIEW = 'page_view'
 const SCREEN_VIEW = 'screen_view'
 
+const HOST_BREAKS = /(?<=\.)/
+
 // The most places the server lists.
 const MAX_PLACES = 20
 
 const TITLES: Partial<Record<TrackingCheckKind, MessageDescriptor>> = {
   [OLD_BROWSER_SDK]: msg`Browser SDK version`,
+  [REPEATED_PAGE_VIEWS]: msg`Repeated page views`,
   [EMAIL_ADDRESSES]: msg`Email addresses in events`,
   [CLOCKS_AHEAD]: msg`Event times`,
   [NONSTANDARD_NAMES]: msg`Event and property names`,
@@ -82,6 +95,161 @@ const Code = ({ children }: { children: ReactNode }) => (
     {children}
   </code>
 )
+
+const Host = ({ children }: { children: ReactNode }) => (
+  <span translate="no" className="wrap-anywhere">
+    {children}
+  </span>
+)
+
+// Names as the language lists them, each in an element of its own.
+const inList = (names: string[], draw: (name: string) => ReactNode) => (
+  <>
+    {listParts(names).map(({ type, value }) =>
+      type === 'element' ? <Fragment key={value}>{draw(value)}</Fragment> : value,
+    )}
+  </>
+)
+
+// Which page views were repeats, before the row's text says what that does. It names a single site, and the table names
+// several.
+const Repeated = ({ sites }: Repeats) => {
+  const count = sites.length
+  if (count > 1) {
+    return plural(count, {
+      other: 'Many page views on # sites are repeats: the same page again within 10 seconds, in the same visit.',
+    })
+  }
+  const [{ host, days, tenths }] = sites
+  return (
+    <Plural
+      value={days}
+      other={
+        <Trans>
+          In the last # days, about {tenths} in 10 page views on <Host>{host}</Host> were repeats: the same page again
+          within 10 seconds, in the same visit.
+        </Trans>
+      }
+    />
+  )
+}
+
+const RepeatingSites = ({ sites, more }: Repeats) => (
+  <>
+    <table className="mt-2 w-full">
+      <thead>
+        <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <th className="py-2 pr-4 text-left font-medium">
+            <Trans>Site</Trans>
+          </th>
+          <th className="whitespace-nowrap py-2 pr-4 text-left font-medium">
+            <Trans>Repeats</Trans>
+          </th>
+          {/* On a phone it leaves the room to the sites, but never takes less than a version needs. */}
+          <th className="min-w-16 break-keep py-2 text-right font-medium max-sm:w-px sm:whitespace-nowrap">
+            <Trans>Browser SDK</Trans>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {sites.map(({ host, tenths, version }) => (
+          <tr key={host} className="border-b border-border/50 align-baseline last:border-b-0">
+            <td translate="no" className="py-2 pr-4 wrap-anywhere">
+              {breakable(host, HOST_BREAKS)}
+            </td>
+            <td className="whitespace-nowrap py-2 pr-4 tabular-nums">{t`${tenths} in 10`}</td>
+            <td className="py-2 text-right tabular-nums wrap-anywhere">{version || '–'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {more && (
+      <p className="mt-2 text-xs text-muted-foreground">
+        <Trans>There may be more.</Trans>
+      </p>
+    )}
+  </>
+)
+
+// What to do about them, by what sent the most of each site's: an old browser SDK, a newer one, or something else.
+const RepeatsAdvice = ({ sites, fixedIn }: Repeats) => {
+  const [{ version }] = sites
+  const single = sites.length === 1
+  const old = sites.filter(site => site.old)
+  const newer = sites.filter(site => !site.old && site.version)
+  const others = sites.filter(site => !site.old && !site.version)
+  const hosts = (some: RepeatingSite[]) =>
+    inList(
+      some.map(({ host }) => host),
+      host => <Host>{host}</Host>,
+    )
+  const oldSites = hosts(old)
+  const newerSites = hosts(newer)
+  const otherSites = hosts(others)
+
+  const update = () => {
+    if (single) {
+      return (
+        <Trans>
+          The browser SDK on this site, {version}, can count one page several times. Update it to {fixedIn} or later.
+        </Trans>
+      )
+    }
+    if (old.length === sites.length) {
+      return (
+        <Trans>
+          The browser SDK before {fixedIn} can count one page several times. Update it to {fixedIn} or later on these
+          sites.
+        </Trans>
+      )
+    }
+    return (
+      <Trans>
+        The browser SDK before {fixedIn} can count one page several times. On {oldSites}, update it to {fixedIn} or
+        later.
+      </Trans>
+    )
+  }
+
+  const lookElsewhere = () => {
+    if (single) {
+      return <Trans>The browser SDK on this site counts each page once by itself, so look for another cause.</Trans>
+    }
+    return <Trans>The browser SDK on {newerSites} counts each page once by itself, so look for another cause.</Trans>
+  }
+
+  return (
+    <>
+      {old.length > 0 && (
+        <p className="mt-2">
+          {update()}
+          {sentenceGap()}
+          <Trans>
+            Read the <Docs href={UPGRADE_URL}>upgrade notes</Docs> first.
+          </Trans>
+        </p>
+      )}
+      {newer.length > 0 && (
+        <p className="mt-2">
+          {lookElsewhere()}
+          {sentenceGap()}
+          <Trans>
+            Your own code may send <Code>{PAGE_VIEW}</Code> too, as in many Next.js apps: take that out. Or the tracking
+            code is on the page twice: then every click comes twice as well.
+          </Trans>
+        </p>
+      )}
+      {others.length > 0 && (
+        <p className="mt-2">
+          <Trans>
+            Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code
+            for what sends <Code>{PAGE_VIEW}</Code>.
+          </Trans>
+        </p>
+      )}
+    </>
+  )
+}
 
 const howToKeepOut = (
   <Docs href={REDACT_URL}>
@@ -178,9 +346,7 @@ const Places = ({ places, now }: { places: Place[]; now: number }) => {
 
 const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean; now: number }) => {
   const bySdk = events.filter(event => event.bySdk).map(({ name }) => name)
-  const names = (
-    <>{listParts(bySdk).map(({ type, value }) => (type === 'element' ? <Code key={value}>{value}</Code> : value))}</>
-  )
+  const names = inList(bySdk, name => <Code>{name}</Code>)
   return (
     <>
       <table className="mt-2 w-full">
@@ -384,9 +550,17 @@ type Props = { findings: Finding[]; now: number; checking: boolean; onTryAgain: 
 
 export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
   <List>
-    {findings.map(({ kind, mark, text, lastSeen, fixedIn, places, stopped, names }) => (
+    {findings.map(({ kind, mark, text, lastSeen, fixedIn, repeats, places, stopped, names }) => (
       <Row key={kind} kind={kind} icon={<Icon mark={mark} />}>
         <p className="mt-1 text-muted-foreground">
+          {/* A new element for other values, with the space after it: on a page that a browser has translated, changed
+              text would never show, and a new sentence before a text node would end up last. */}
+          {repeats && (
+            <span key={JSON.stringify(repeats.sites)}>
+              <Repeated {...repeats} />
+              {sentenceGap()}
+            </span>
+          )}
           <span>{text}</span>
           {lastSeen && (
             <>
@@ -423,6 +597,8 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
             </Trans>
           </p>
         )}
+        {repeats && repeats.sites.length > 1 && <RepeatingSites {...repeats} />}
+        {repeats && <RepeatsAdvice key={JSON.stringify(repeats.sites)} {...repeats} />}
         {names && <Names names={names} now={now} />}
         {stopped && <Stopped {...stopped} now={now} />}
         {places && <Places places={places} now={now} />}
@@ -455,6 +631,7 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
 // Hidden under the bar, the words hold their room, so a row that turns out fine doesn't move, wherever they wrap.
 const WAITING: [kind: TrackingCheckKind, text: () => string, width: string][] = [
   [OLD_BROWSER_SDK, () => FINE.oldBrowserSdk('0.0.4'), 'w-3/5'],
+  [REPEATED_PAGE_VIEWS, FINE.repeatedPageViews, 'w-1/2'],
   [EMAIL_ADDRESSES, FINE.emailAddresses, 'w-3/4'],
   [CLOCKS_AHEAD, FINE.clocksAhead, 'w-1/2'],
   [NONSTANDARD_NAMES, FINE.nonstandardNames, 'w-3/5'],
