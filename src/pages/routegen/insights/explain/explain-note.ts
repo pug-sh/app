@@ -13,7 +13,7 @@ import { onlyValue } from '@/lib/listed-event'
 import { DAY_MS } from '../charts/note-ranges'
 import { verbatim } from '../charts/note-text'
 import { explainRows, isDimension, type PropertyRows } from './explain-rows'
-import { comparison, countOf, formatAverage, inMinutes, spanOf, unitOf } from './explain-words'
+import { comparison, countOf, formatAverage, inMinutes, spanOf, standingOf, unitOf, usualLine } from './explain-words'
 
 // How many have to share a value before it is named: a page's address can be one person's, and no erasure reaches a
 // note's words. That person can look at it often, so a count of views has to be higher.
@@ -90,7 +90,7 @@ export const explainNote = (
   const { observed } = finding
   const whole = observed ? countOf(observed) : 0
   const usual = observed?.baseline ?? 0
-  const rose = whole >= usual
+  const rose = standingOf(finding) !== 'fewer'
   const unit = unitOf(finding)
   const { from, end } = inMinutes(spanOf(finding))
 
@@ -126,7 +126,8 @@ export const explainNote = (
   const others = named.flatMap(rows => rows.slice(0, 1)).filter(({ property }) => property !== first.property)
   const rows = first ? [first, ...others] : []
 
-  const lines = ['', filters ? t`${title} (${filters})` : title, comparison(finding, timeZone)]
+  const compared = [usualLine(finding), comparison(finding, timeZone)].filter(line => line !== undefined)
+  const lines = ['', filters ? t`${title} (${filters})` : title, ...compared]
   const details = same
     ? [t`About the same everywhere: no source, page or group of people stands out.`]
     : rows.map(row => `- ${lineOf(row)}`)

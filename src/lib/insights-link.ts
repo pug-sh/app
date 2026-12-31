@@ -25,6 +25,7 @@ import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
+import type { FunnelPeople } from '@/lib/funnel-people'
 import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { countedBy, type Saved } from '@/lib/saved-events'
@@ -165,9 +166,14 @@ export const noteChartHref = (note: Annotation, timeZone: string) => {
 
 // The insights page drawing a chart's query, or none where that page would draw other numbers. Nor is there one for a
 // chart over a limit, which runs nowhere: its tile says so by the same check.
-export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
+export const chartHref = (
+  spec: InsightQuerySpec,
+  range: { from: Date; to: Date },
+  granularity: Granularity,
+  start?: { exactStart: boolean },
+) => {
   if (!drawnByInsights(spec) || limitViolation(InsightQuerySpecSchema, spec)) return undefined
-  return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
+  return `/insights?${insightsSearchFromSpec(spec, range, granularity, start)}`
 }
 
 // A page that lists events or people, and the bots switch as the tile has it: undefined where the page includes bots by
@@ -188,7 +194,12 @@ export interface TileLinks {
 
 export const listTarget = (
   page: '/events' | '/profiles',
-  state: { eventFilters: EventFilterEntry[]; propFilters: ActiveFilter[]; timeRange: { from: Date; to: Date } },
+  state: {
+    eventFilters: EventFilterEntry[]
+    propFilters: ActiveFilter[]
+    funnelPeople?: FunnelPeople
+    timeRange: { from: Date; to: Date }
+  },
   includeBots: boolean | undefined,
 ): ListTarget => {
   const params = new URLSearchParams(filterQuerySearch(new URL(window.location.origin), state))
@@ -296,6 +307,14 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, sav
   return listTarget('/profiles', { eventFilters: [entry], propFilters: [], timeRange: range }, includeBots)
 }
 
+// The Profiles page with whom a funnel counts at a step: by its whole query, so that they are the same people. It has
+// bots in it where the funnel does, whatever the page's switch says.
+const funnelPeopleLink = (people: FunnelPeople, range: { from: Date; to: Date }): TileLinks['people'] => {
+  if (specReadsBotOnlyData(people.spec) || isOthersBreakdown(people.part ?? {})) return undefined
+  const state = { eventFilters: [], propFilters: [], funnelPeople: people, timeRange: range }
+  return listTarget('/profiles', state, undefined)
+}
+
 // Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
 // property, so it passes what the whole page asks as `pageSpec`, for the events and the people. `saved` is for a tile that
 // can have a saved event, whose events and people are missing without it.
@@ -322,7 +341,7 @@ export const tileLinks = (
 // The pages that a part of a chart opens, each missing as a tile's is.
 export type PartLinks = Pick<TileLinks, 'events' | 'people'>
 
-// What one line, bar, row or country of a chart counts.
+// What one line, bar, row or country of a chart counts, or one step of a funnel.
 export interface ChartPart {
   // The events of the chart's query that it counts, by their index there, or all of them.
   events?: number[]
@@ -330,6 +349,8 @@ export interface ChartPart {
   kind?: string
   // The value it has in each property the chart is split by, empty for the events without the property.
   values?: Record<string, string>
+  // The people on one side of a funnel's step. Nothing else of a funnel leads anywhere.
+  funnel?: Pick<FunnelPeople, 'side' | 'step'>
 }
 
 // A chart's query with only what a part of it counts. It keeps its splits, by which a chart can have bots in it.
@@ -365,7 +386,9 @@ export const partLinks = (
   part: ChartPart = {},
   saved?: Saved,
 ): PartLinks => {
-  const { values = {} } = part
+  const { values = {}, funnel } = part
+  if (funnel)
+    return { people: funnelPeopleLink({ spec, ...funnel, ...(hasBreakdown(values) && { part: values }) }, range) }
   if (followsPeople(spec) || takesEither(spec)) return {}
   if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
   if (spec.session && hasBreakdown(values)) return {}

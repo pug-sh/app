@@ -1,6 +1,7 @@
 import { atom, useStore } from 'jotai'
 import { type SetStateAction, useCallback, useDeferredValue, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
+import type { CountedPeople } from '@/lib/funnel-people'
 
 // `about` says what the rows were asked about, such as an event, for a page that mustn't show them under another.
 // `dates` carry no preset's name, or a link would look up what that name means by now.
@@ -8,6 +9,8 @@ type Answer<Row> = {
   query: string
   about?: string
   dates?: { from: Date; to: Date }
+  // For a list of a funnel's people. Whatever is said of its counts goes by this, not by what the page asks for next.
+  funnel?: CountedPeople
   rows: Row[]
   nextToken: string
   updated: Date
@@ -41,6 +44,7 @@ export const useLastAnswer = <Row>(page: string, query: string) => {
     about: shown?.about,
     // What its rows were asked with. A preset such as Yesterday means other dates by the next day, while they stay up.
     dates: isCurrent ? shown?.dates : undefined,
+    funnel: shown?.funnel,
     nextToken: shown?.nextToken ?? '',
     lastUpdated: answer?.updated ?? null,
     // Flushed, or React finishes drawing the rows it kept before it turns to the answer that replaces them.

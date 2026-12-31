@@ -117,7 +117,7 @@ it('keeps the box of a step inside the chart, even one as wide as the chart', ()
   }
 })
 
-describe('a name too long for its step', () => {
+describe('the name of a step', () => {
   const part = (label: string) => ({
     label,
     color: '#888888',
@@ -144,6 +144,16 @@ describe('a name too long for its step', () => {
     expect(named('truncate', { compact: true })).toEqual(names)
     cleanup()
     expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+  })
+
+  // The vendored chart gives it 16% of the funnel's height, and so little is less than a line in a small tile.
+  it('keeps the height of its line however low the funnel is, and so does its count', () => {
+    const names = ['checkout_started', 'checkout_completed']
+    expect(named('min-h-5', { compact: true })).toEqual(names)
+    cleanup()
+    expect(named('min-h-5', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+    cleanup()
+    expect(named('min-h-6', { parts: ['Chrome', 'Firefox'] })).toEqual(['9', '4'])
   })
 })
 

@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
@@ -18,6 +18,7 @@ import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 import { formatValue } from '../value-format'
 import { WORD_BREAKS } from './name-lines'
+import { useStepMenu } from './step-menu'
 
 export interface FunnelSeriesData {
   label: string
@@ -71,6 +72,48 @@ const WithoutLine = ({ property, step }: { property: string; step: OncePer['step
     <DetailLine label={label}>
       {plural(skipped, { one: `# event (${share})`, other: `# events (${share})` })}
     </DetailLine>
+  )
+}
+
+// What its box says of a step, and a menu that has the counts already.
+const StepNumbers = ({
+  steps,
+  at,
+  oncePer,
+  withoutCounts = false,
+}: {
+  steps: FunnelSeriesData['steps']
+  at: number
+  oncePer?: OncePer
+  withoutCounts?: boolean
+}) => {
+  const { count } = steps[at]
+  const { fromStart, fromPrevious } = stepRates(steps, at)
+  // The first step is always everybody, so it has nothing to be a share of.
+  const before = at > 0 ? { start: steps[0].count, previous: steps[at - 1].count } : undefined
+  // The range holds for a share of people. The tries of one person are too much alike for it.
+  const likely = (part: number, whole: number) => (oncePer ? undefined : likelyText(part, whole))
+  const events = oncePer?.steps[at]
+  return (
+    <div className="space-y-0.5">
+      {!withoutCounts && (
+        <DetailLine label={<Trans context="how many got through a funnel">Completed</Trans>}>
+          {compactNumber(count)}
+        </DetailLine>
+      )}
+      <DetailLine label={<Trans>From start</Trans>} likely={before && likely(count, before.start)}>
+        {formatPercent(fromStart, 1)}
+      </DetailLine>
+      {before && fromPrevious !== undefined && (
+        <DetailLine label={<Trans>From previous</Trans>} likely={likely(count, before.previous)}>
+          {formatPercent(fromPrevious, 1)}
+        </DetailLine>
+      )}
+      {before && !withoutCounts && (
+        <DetailLine label={<Trans>Drop-off</Trans>}>{compactNumber(before.previous - count)}</DetailLine>
+      )}
+      {oncePer && events && events.skipped > 0 && <WithoutLine property={oncePer.property} step={events} />}
+    </div>
   )
 }
 
@@ -136,6 +179,8 @@ const FunnelTiming = ({ steps, className }: { steps: FunnelSeriesData['steps']; 
 // The vendored funnel lets a long name of a step run into the next one, and has no prop for it.
 const NAMES =
   '[&_div:has(>.text-muted-foreground)]:w-full [&_.text-muted-foreground]:w-full [&_.text-muted-foreground]:px-0.5 [&_.text-muted-foreground]:text-center'
+// It gives the counts and the names 16% of its height each, which is less than a line of text in a small tile.
+const LEAST_HEIGHTS = '[&_div:has(>.font-semibold)]:min-h-6 [&_div:has(>.text-muted-foreground)]:min-h-5'
 const NAME_LINES = {
   1: '[&_.text-muted-foreground]:truncate',
   2: '[&_.text-muted-foreground]:line-clamp-2 [&_.text-muted-foreground]:whitespace-normal [&_.text-muted-foreground]:wrap-anywhere',
@@ -145,16 +190,14 @@ const NAME_LINES = {
 // It renders values, percentage and step name inline; the drop-off tooltip and
 // the step palette are ours to inject through props.
 const SingleFunnel = ({
-  steps,
-  color,
+  series,
   colorByStep,
   compact = false,
   nameLines,
   showsTiming,
   oncePer,
 }: {
-  steps: FunnelSeriesData['steps']
-  color: string
+  series: FunnelSeriesData
   colorByStep: boolean
   compact?: boolean
   // How many lines there is room for below the funnel. The box of a step has its whole name.
@@ -162,35 +205,42 @@ const SingleFunnel = ({
   showsTiming: boolean
   oncePer?: OncePer
 }) => {
-  const [hovered, setHovered] = useState<number | null>(null)
+  const { steps, color } = series
+  const names = useMemo(() => uniqueStepLabels(steps), [steps])
+  const box = useRef<HTMLDivElement>(null)
+  const [pointed, setPointed] = useState<number | null>(null)
+  const numbersOf = (step: number) => <StepNumbers steps={steps} at={step} oncePer={oncePer} withoutCounts />
+  const boxOf = (step: number) => {
+    // The middle of the step, in percent of the chart. Moving the box back by the same percent of its own width keeps it
+    // at the step and inside the chart, however wide its names make it.
+    const anchor = ((step + 0.5) / steps.length) * 100
+    return (
+      <div
+        ref={box}
+        className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-[min(100%,20rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
+        style={{ left: `${anchor}%`, transform: `translateX(-${anchor}%)` }}
+      >
+        <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
+          {steps[step].name}
+        </p>
+        <StepNumbers steps={steps} at={step} oncePer={oncePer} />
+      </div>
+    )
+  }
+  const { opened, buttons, menu } = useStepMenu({ series, names, numbersOf, boxOf, onPoint: setPointed, box })
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
 
-  const stages = useMemo(() => {
-    const labels = uniqueStepLabels(steps)
-    return steps.map((step, i) => ({
-      // Two lines break between the parts of a name, as those of the times do.
-      label: nameLines === 1 ? labels[i] : labels[i].split(WORD_BREAKS).join('\u200b'),
-      value: step.count,
-      color: colorByStep ? getSeriesColor(step.kind ?? step.name, i).line : color,
-    }))
-  }, [steps, color, colorByStep, nameLines, themeRevision])
-
-  const detail = useMemo(() => {
-    const step = hovered === null ? undefined : steps[hovered]
-    if (hovered === null || !step) return null
-
-    // The first step is always everybody, so it has nothing to be a share of.
-    const before = hovered > 0 ? { start: steps[0].count, previous: steps[hovered - 1].count } : undefined
-    return { ...step, ...stepRates(steps, hovered), before }
-  }, [hovered, steps])
-  // The range holds for a share of people. The tries of one person are too much alike for it.
-  const likely = (part: number, whole: number) => (oncePer ? undefined : likelyText(part, whole))
-  const events = hovered === null ? undefined : oncePer?.steps[hovered]
-
-  // The middle of the hovered step, in percent of the chart. Moving the box back by the same percent of its own width
-  // keeps it at the step and inside the chart, however wide its names make it.
-  const anchor = hovered === null ? 0 : ((hovered + 0.5) / steps.length) * 100
+  const stages = useMemo(
+    () =>
+      steps.map((step, i) => ({
+        // Two lines break between the parts of a name, as those of the times do.
+        label: nameLines === 1 ? names[i] : names[i].split(WORD_BREAKS).join('\u200b'),
+        value: step.count,
+        color: colorByStep ? getSeriesColor(step.kind ?? step.name, i).line : color,
+      })),
+    [steps, names, color, colorByStep, nameLines, themeRevision],
+  )
 
   return (
     // Its steps are placed in pixels.
@@ -198,50 +248,28 @@ const SingleFunnel = ({
       <div translate="no" className="contents">
         <VendoredFunnel
           // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
-          className={cn('isolate [&_.font-semibold]:font-medium', NAMES, NAME_LINES[nameLines], compact && 'h-full')}
+          className={cn(
+            'isolate [&_.font-semibold]:font-medium',
+            NAMES,
+            NAME_LINES[nameLines],
+            LEAST_HEIGHTS,
+            compact && 'h-full',
+          )}
           color={color}
           data={stages}
           formatPercentage={pct => formatPercent(pct)}
           formatValue={compactNumber}
           grid={{ bands: false }}
-          hoveredIndex={hovered}
-          onHoverChange={setHovered}
+          hoveredIndex={opened ? opened.step : pointed}
+          onHoverChange={setPointed}
           showValues={!compact}
           style={compact ? { aspectRatio: 'auto' } : undefined}
         />
       </div>
-      {detail && (
-        <div
-          className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] max-w-[min(100%,20rem)] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
-          style={{ left: `${anchor}%`, transform: `translateX(-${anchor}%)` }}
-        >
-          <p translate="no" className="font-medium text-foreground mb-1.5 wrap-anywhere">
-            {detail.name}
-          </p>
-          <div className="space-y-0.5">
-            <DetailLine label={<Trans context="how many got through a funnel">Completed</Trans>}>
-              {compactNumber(detail.count)}
-            </DetailLine>
-            <DetailLine
-              label={<Trans>From start</Trans>}
-              likely={detail.before && likely(detail.count, detail.before.start)}
-            >
-              {formatPercent(detail.fromStart, 1)}
-            </DetailLine>
-            {detail.before && detail.fromPrevious !== undefined && (
-              <>
-                <DetailLine label={<Trans>From previous</Trans>} likely={likely(detail.count, detail.before.previous)}>
-                  {formatPercent(detail.fromPrevious, 1)}
-                </DetailLine>
-                <DetailLine label={<Trans>Drop-off</Trans>}>
-                  {compactNumber(detail.before.previous - detail.count)}
-                </DetailLine>
-              </>
-            )}
-            {oncePer && events && events.skipped > 0 && <WithoutLine property={oncePer.property} step={events} />}
-          </div>
-        </div>
-      )}
+      {buttons}
+      {menu}
+      {/* Where a mouse pressed, the menu comes up right there, and a finger's menu has the numbers itself. */}
+      {opened ? opened.box : pointed !== null && steps[pointed] && boxOf(pointed)}
     </div>
   )
 }
@@ -278,11 +306,10 @@ export const FunnelChart = ({
         )}
       >
         <SingleFunnel
+          series={first}
           colorByStep={useStepColors}
-          color={first.color}
           compact={compact}
           nameLines={compact ? 1 : 2}
-          steps={first.steps}
           showsTiming={showsTiming}
           oncePer={oncePer}
         />
@@ -304,14 +331,7 @@ export const FunnelChart = ({
               {s.label}
             </span>
           </div>
-          <SingleFunnel
-            colorByStep={useStepColors}
-            color={s.color}
-            nameLines={1}
-            steps={s.steps}
-            showsTiming={false}
-            oncePer={oncePer}
-          />
+          <SingleFunnel series={s} colorByStep={useStepColors} nameLines={1} showsTiming={false} oncePer={oncePer} />
           {s.steps.slice(1).some(({ timing }) => timing) && <FunnelTiming steps={s.steps} />}
         </div>
       ))}

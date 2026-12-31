@@ -432,6 +432,22 @@ describe('resultFor', () => {
     const stored = create(QueryResponseSchema, { computedAt: timestampFromDate(madeAt) })
     expect(resultFor(request(AggregationType.TOTAL), stored).fillRange).toEqual({ from: range.from, to: madeAt })
   })
+
+  // Only a stored answer says when it was made. Every other one was made when it was asked for, and a page can stay
+  // open for hours after that.
+  it('fills any other out to when it was asked for', () => {
+    const asked = { range: { ...range, label: 'Today' }, at: new Date(Date.UTC(2026, 6, 20, 11, 20)) }
+    const answered = resultFor(request(AggregationType.TOTAL), create(QueryResponseSchema), asked)
+    expect(answered.fillRange).toEqual({ from: range.from, to: asked.at })
+    expect(answered.counted).toEqual(asked)
+  })
+
+  it('counts a stored answer from when it was made, not from when it was asked for', () => {
+    const madeAt = new Date(Date.UTC(2026, 6, 20, 10, 52))
+    const stored = create(QueryResponseSchema, { computedAt: timestampFromDate(madeAt) })
+    const asked = { range: { ...range, label: 'Today' }, at: new Date(Date.UTC(2026, 6, 20, 11, 20)) }
+    expect(resultFor(request(AggregationType.TOTAL), stored, asked).counted).toEqual({ range: asked.range, at: madeAt })
+  })
 })
 
 // The compare window is its own query, so its bucket count needn't match the one it's drawn over.

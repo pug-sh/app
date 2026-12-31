@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai'
-import { memo } from 'react'
+import { memo, useId } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
@@ -7,12 +7,14 @@ import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import type { Goal } from '../analysis'
+import type { Counted } from '../still-counting'
 import type { Trends } from '../trend'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import {
+  type ChartBand,
   type ChartComparison,
   compareLineProps,
   quietWidth,
@@ -23,8 +25,10 @@ import {
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
+import { type EndCaption, linePaint, OpenDots, OpenShade } from './still-counting'
 import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
+import { useUsualBand } from './usual-band'
 import { Grid, YAxis } from './y-axis'
 
 // Wraps the vendored chart (src/components/charts); never edit that directory.
@@ -39,8 +43,11 @@ export const LineChart = memo(function LineChart({
   valueFormat,
   timeZone,
   comparison,
+  band,
   goals = [],
   trends,
+  counted,
+  onEndCaption,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -52,22 +59,28 @@ export const LineChart = memo(function LineChart({
   valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
+  band?: ChartBand
   goals?: readonly Goal[]
   trends?: Trends
+  counted?: Counted
+  onEndCaption?: (caption: EndCaption | undefined) => void
   className?: string
 }) {
-  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters, hasGoalKeys, open } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, goals, trends },
+    { valueFormat, comparison, band, goals, trends, counted },
   )
   const style = useAtomValue(themeStyleAtom)
+  const paint = useId()
+  const usual = useUsualBand(band, seriesColors[0]?.line)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
+    band: !!band,
     goals: hasGoalKeys,
     ...notes.room,
   })
@@ -82,6 +95,8 @@ export const LineChart = memo(function LineChart({
           <Grid />
           <XAxis />
           <YAxis formatValue={formatTick} />
+          {open ? <OpenShade open={open} goals={goals} onCaption={onEndCaption} /> : null}
+          {usual}
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
@@ -95,10 +110,11 @@ export const LineChart = memo(function LineChart({
               connectNulls={false}
               dataKey={`series${si}`}
               fadeEdges={false}
-              stroke={seriesColors[si]?.line}
+              stroke={linePaint(open, paint, si, seriesColors[si])}
               strokeWidth={style.line ?? undefined}
             />
           ))}
+          {open ? <OpenDots open={open} id={paint} colors={seriesColors} dimOpacity={0.3} /> : null}
           {trends?.some(Boolean) ? (
             <TrendLines trends={trends} colors={seriesColors} strokeWidth={quietWidth(style.line)} {...GOAL_KEYS} />
           ) : null}

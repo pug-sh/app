@@ -918,6 +918,11 @@ describe('a chart given what is usual', () => {
     await waitFor(() => expect(bands(container)).toHaveLength(1))
   })
 
+  it('draws one behind a line chart too', async () => {
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+  })
+
   // The chart has to know that bands come, or its line waits out the axis's tween and reaches the band a second late.
   it('lands the axis at once under a new line and its band', async () => {
     const onBandDrawn = vi.fn()
@@ -980,18 +985,24 @@ describe('a chart given what is usual', () => {
     })
   })
 
-  it.each([
-    ['no events', []],
-    ['only zeros', [0, 0, 0]],
-  ])('says when a band is drawn, and when it goes with a range that has %s', async (_, counts) => {
+  it('says when a band is drawn, and when it goes with a range that has no events', async () => {
     const onBandDrawn = vi.fn()
     const { rerender } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
     await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
 
-    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, counts))
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, []))
     rerender(chart(PLAIN, usualFor(PLAIN, NEXT_DAY), { timeRangeOverride: NEXT_DAY, onBandDrawn }))
     expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
     expect(onBandDrawn).toHaveBeenLastCalledWith(false)
+  })
+
+  it('keeps the band over a range that has only zeros, and says so', async () => {
+    const onBandDrawn = vi.fn()
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [0, 0, 0]))
+    const { container } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+    expect(onBandDrawn).toHaveBeenLastCalledWith(true)
+    expect(screen.queryByText('No events recorded in this period')).toBeNull()
   })
 
   const midnights = [DAY.from.getTime(), DAY.to.getTime()]
@@ -1004,7 +1015,6 @@ describe('a chart given what is usual', () => {
       usualAt(PLAIN, TWO_DAYS, ...midnights),
       { granularityOverride: Granularity.DAY, timeRangeOverride: TWO_DAYS },
     ],
-    ['a line chart', usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }],
     ['a chart with no usual at all', undefined],
   ])('draws none for %s', async (_, usual, props) => {
     const onBandDrawn = vi.fn()
@@ -1333,4 +1343,74 @@ it("shows a refused query in the server's own words", async () => {
 
   expect(await screen.findByText(refusal)).toBeTruthy()
   expect(screen.getByText('Retry')).toBeTruthy()
+})
+
+describe('the end of a chart that is still counting', () => {
+  const at = (time: string) => new Date(`2026-01-15T${time}Z`)
+  // Three hours, the last of which is running at 02:20.
+  const LAST_DAY = { from: at('00:00:00'), to: at('02:20:00'), label: 'Last 24 hours' }
+  const PICKED = { from: at('00:00:00'), to: at('02:20:00') }
+
+  const board = (range: typeof PICKED, viewMode = DashboardTileViewMode.LINE) => (
+    <DashboardInsightContent
+      query={create(QueryRequestSchema, { spec: trendsOf('page_view') })}
+      defaultTimeRange={undefined}
+      timeRangeOverride={range}
+      granularityOverride={Granularity.HOUR}
+      viewMode={viewMode}
+      queryKeyPrefix="test-open"
+      compact
+    />
+  )
+  const madeAt = (time: string, counts?: number[]) =>
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      const answer = hoursOf(request, counts)
+      answer.computedAt = timestampFromDate(at(time))
+      return answer
+    })
+  const strip = (container: HTMLElement) => container.querySelector('[data-open-end]')?.textContent
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each<[string, typeof PICKED, string, string, string | undefined]>([
+    ['the running hour', LAST_DAY, '02:20:30', '02:20:30', 'Still counting'],
+    ['an hour that is over by now, but wasn’t in a stored answer', LAST_DAY, '02:20:30', '03:10:00', 'Incomplete'],
+    [
+      'nothing of dates that end at the full hour',
+      { from: LAST_DAY.from, to: at('02:59:59.999') },
+      '04:00:00',
+      '04:00:00',
+      undefined,
+    ],
+  ])('marks %s', async (_, range, made, now, says) => {
+    vi.setSystemTime(at(now))
+    madeAt(made)
+    const { container } = render(board(range))
+    await waitFor(() => expect(container.querySelectorAll('path').length).toBeGreaterThan(0))
+    expect(strip(container)).toBe(says)
+  })
+
+  // The answer goes no further than 01:40, so its hour is the last one there, and the one after isn't a zero.
+  it('is where a stored answer ends, not where its range does', async () => {
+    vi.setSystemTime(at('02:20:30'))
+    madeAt('01:40:00', [3, 5])
+    const { container } = render(board(LAST_DAY))
+    await waitFor(() => expect(strip(container)).toBe('Incomplete'))
+    // Halfway between two hours. With a third one it would start at a quarter.
+    const shade = container.querySelector('[data-open-end] rect')
+    const [x, width] = ['x', 'width'].map(name => Number(shade?.getAttribute(name)))
+    expect(x / (x + width)).toBeCloseTo(1 / 2)
+  })
+
+  it('is on lines only', async () => {
+    vi.setSystemTime(at('02:20:30'))
+    madeAt('02:20:30')
+    const { container } = render(board(LAST_DAY, DashboardTileViewMode.BAR_STACKED))
+    await waitFor(() => expect(barWidths(container).length).toBeGreaterThan(0))
+    expect(strip(container)).toBeUndefined()
+  })
 })

@@ -117,7 +117,7 @@ import {
 import { drawnEvents } from './drawn-events'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesSavedEvents } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
-import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
+import { drawnSpec, drawTrends, sentSpec, useTrendsDraw, withFormulas } from './formula-series'
 import { useFormulas, writtenFormulas } from './formula-state'
 import { FunnelControls } from './funnel-controls'
 import { toFunnelSeriesData } from './funnel-series'
@@ -166,6 +166,7 @@ import {
   userFlowIncompleteReason,
 } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
+import { linesAtZero, showsUsualRange, useChartUsual, usualRangeNeeds } from './usual-range'
 import { notWithWeekdayHour, weekdayHourBlockedReason, weekdayHourRangeReason } from './weekday-hour-view'
 
 // The hours of a week are a view of Trends here, so an address that asks for them opens as one.
@@ -237,6 +238,8 @@ const Insights = () => {
   )
   const [pickedView, setPickedView] = useState(() => kept?.viewMode ?? viewAt(initialFilterState))
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
+  // As it was picked. A second event, bars or an average only put it aside.
+  const [usualRange, setUsualRange] = useState(initialFilterState.includeUsualRange)
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
@@ -394,6 +397,7 @@ const Insights = () => {
       breakdowns,
       breakdownLimit,
       nestBreakdowns: isSunburst,
+      includeUsualRange: drawsTrends && usualRange,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
       ...funnelOptions,
       topK: isTopK ? topK : undefined,
@@ -413,6 +417,7 @@ const Insights = () => {
     timeRange,
     exactStart,
     comparePrior,
+    usualRange,
     breakdowns,
     breakdownLimit,
     isSunburst,
@@ -547,7 +552,20 @@ const Insights = () => {
     savedEvents,
   ])
 
-  const askedSpec = useMemo(() => create(InsightQuerySpecSchema, spec), [spec])
+  const drawnBy = useMemo(
+    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: sentEntries }),
+    [isTrends, formulas.formulas, sentEntries],
+  )
+  // The page draws formulas over the answer. Only the usual range of a formula's line is worked out by the server, which
+  // then needs the formula, and what it hides.
+  const usualOf = usualRange && drawsTrends ? drawnBy : undefined
+  const askedSpec = useMemo(() => {
+    const asked = create(InsightQuerySpecSchema, spec)
+    if (!usualOf) return asked
+    const own = withFormulas(asked, usualOf)
+    own.includeUsualRange = !usualRangeNeeds(own)
+    return sentSpec(own)
+  }, [spec, usualOf])
   const retentionLacks = totalsMissing(askedSpec)
   // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
   // than the controls add.
@@ -573,6 +591,7 @@ const Insights = () => {
     breakdowns,
     breakdownLimit,
     nested: isSunburst || undefined,
+    usualOf: askedSpec.includeUsualRange ? askedSpec.formulas.map(({ expression }) => expression) : undefined,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
     conversionWindow: askedSpec.conversionWindow?.seconds.toString(),
     includeStepTiming: isFunnel ? askedSpec.includeStepTiming : undefined,
@@ -614,6 +633,7 @@ const Insights = () => {
   } = useDebouncedQuery(
     queryKey,
     async signal => {
+      const askedAt = new Date()
       const resp = await insightsRPC.query(request, { headers, signal })
       // One event per settled query: useDebouncedQuery re-runs this fn only when queryKey changes,
       // and the 300ms debounce collapses keystrokes, so no dedup is needed here. Shape only, never
@@ -643,7 +663,7 @@ const Insights = () => {
           : {}),
         ...(askedSpec.session ? { sessionMetric: SessionMetric[askedSpec.session.metric].toLowerCase() } : {}),
       })
-      return resultFor(request, resp)
+      return resultFor(request, resp, timeRange && { range: timeRange, at: askedAt })
     },
     { enabled: asks },
   )
@@ -685,13 +705,9 @@ const Insights = () => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
   }, [emptySeriesResult])
 
-  const drawnBy = useMemo(
-    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: sentEntries }),
-    [isTrends, formulas.formulas, sentEntries],
-  )
   const draw = useTrendsDraw(resultSpec, drawnBy, nameOf, resultKey === queryKey)
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
-  // The page sends the raw events. A saved query also needs the formulas and which rows they hide.
+  // The page asks for the raw events. A saved query also keeps the formulas and which rows they hide.
   const tileSpec = queryConfigured()
     ? {
         ...buildInsightSpec({
@@ -706,6 +722,7 @@ const Insights = () => {
           retention: retentionOptions,
           includeCookieless,
           includeBots: spec.includeBots,
+          includeUsualRange: usualRange,
           breakdownLimit,
           ...funnelOptions,
           savedGroups: undefined,
@@ -726,16 +743,29 @@ const Insights = () => {
     reportingTimeZone,
   )
 
-  // A count with no rows still means zero. If the prior window had data, draw that fall on the current window's axis.
+  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
+  const usualShown = showsUsualRange({
+    answered: resultSpec,
+    wanted: askedSpec,
+    view: viewMode,
+    rolling,
+    runningTotal,
+  })
+  // A count with no rows still means zero. If it usually isn't, or the prior window had data, draw that fall on the
+  // current window's axis.
   const priorSeries = prior.trends?.series
   const fillRange = queried?.fillRange
   const chartSeries = useMemo(() => {
-    if (trendSeries.length > 0 || !priorSeries || !fillRange) return trendSeries
+    if (trendSeries.length > 0 || result.case !== 'trends') return trendSeries
+    const usualLines = usualShown ? linesAtZero(result.value, resultSpec) : EMPTY_ARRAY
+    if (usualLines.length > 0 || !priorSeries || !fillRange) return usualLines
     const time = timestampFromDate(fillRange.from)
     return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>
       create(TrendSeriesSchema, { eventKind, eventIndex, breakdown, points: [{ time, value: 0 }], total: 0 }),
     )
-  }, [trendSeries, priorSeries, fillRange])
+  }, [trendSeries, result, resultSpec, usualShown, priorSeries, fillRange])
   let resultSeriesCount = 0
   if (result.case === 'trends') resultSeriesCount = chartSeries.length
   if (result.case === 'funnel' || result.case === 'retention') resultSeriesCount = result.value.series.length
@@ -763,9 +793,6 @@ const Insights = () => {
     updateRetention({ spend: rename(retentionOptions.spend) })
   }
 
-  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
-  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
-  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
     () =>
       drawTrends(
@@ -796,6 +823,14 @@ const Insights = () => {
         : undefined,
     [analysis.trendLine, viewMode, drawing, resultGranularity, reportingTimeZone, queried],
   )
+  const usual = useChartUsual({
+    isShown: usualShown,
+    result,
+    points: drawing.tablePoints,
+    granularity: resultGranularity,
+    timeZone: reportingTimeZone,
+    range: queried?.coveredRange,
+  })
   const priorTrends = prior.trends
   const comparison = useMemo(
     () =>
@@ -1148,8 +1183,9 @@ const Insights = () => {
                           .length
                       : undefined
                   }
-                  spec={askedSpec}
+                  spec={tileSpec ?? askedSpec}
                   onChange={next => setVisualization(last => ({ ...last, ...next }))}
+                  onUsualRange={setUsualRange}
                 />
               )}
               {hasNotes && <NotesControl timeline={{ id: timelineId, open: timelineOpen, toggle: toggleTimeline }} />}
@@ -1356,6 +1392,7 @@ const Insights = () => {
                 comparisonLabel={prior.label}
                 comparisonEmpty={prior.empty}
                 comparisonFailed={prior.failed}
+                usual={usual}
                 viewMode={viewMode}
                 nestedTotals={nestedTotals}
                 granularity={resultGranularity}
@@ -1365,6 +1402,7 @@ const Insights = () => {
                 retentionLabels={retentionLabels}
                 retentionCohorts={retentionCohorts}
                 coveredRange={queried?.coveredRange}
+                counted={queried?.counted}
                 funnelSeriesData={funnelSeriesData}
                 funnelResult={funnelResult}
                 timingPlot={showFunnelTiming ? timingPlot : undefined}

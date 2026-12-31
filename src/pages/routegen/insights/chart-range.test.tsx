@@ -108,6 +108,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('marks the day that isn’t over, and no day of a link to days that are', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(Date.UTC(2026, 0, 12, 12)))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  await waitFor(() => expect(axisDays()).toContain('Jan 1'))
+  expect(container.querySelector('[data-open-end]')).toBeNull()
+
+  query.mockResolvedValue(result('page_view', [[jan(12), 5]]))
+  fireEvent.click(screen.getByText('time'))
+  fireEvent.click(screen.getByText('Last 7 days'))
+  await waitFor(() => expect(container.querySelector('[data-open-end]')).toBeTruthy())
+})
+
 // The page keeps a result up while the next query runs. Drawn on the next query's range or granularity, it would
 // gain days or hours nothing has answered yet, every one of them reading zero.
 it('draws each result on the range and granularity it answers', async () => {

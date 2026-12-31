@@ -29,8 +29,9 @@ import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
 import { PartLinksProvider } from '../insights/charts/part-links'
+import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
-import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
+import { drawnSpec, sentSpec, useTrendsDraw } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
@@ -124,6 +125,7 @@ export const DashboardInsightContent = ({
   usual,
   onBandDrawn,
   onUsualMatch,
+  onEndCaption,
   emptyQualifier,
   spendHas,
   refreshes,
@@ -162,6 +164,7 @@ export const DashboardInsightContent = ({
   // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
   // stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
+  onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
   spendHas?: readonly string[]
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
@@ -236,7 +239,7 @@ export const DashboardInsightContent = ({
   const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
-    const spec = query.spec && withoutFormulas(query.spec)
+    const spec = query.spec && sentSpec(query.spec)
     return create(QueryRequestSchema, {
       ...query,
       spec: spec && isNumber ? ofAllSessions(spec) : spec,
@@ -264,7 +267,7 @@ export const DashboardInsightContent = ({
       // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
       // ready and knows it by its length, so a shorter one would miss it.
       const countedTo = askedAt < alignedTimeRange.to ? (age?.computedAt ?? askedAt) : undefined
-      return { ...resultFor(request, resp), age, countedTo }
+      return { ...resultFor(request, resp, { range: effectiveTimeRange, at: askedAt }), age, countedTo }
     }
     if (refreshes === undefined) return ask()
     if (askedRefreshes.current !== refreshes) {
@@ -451,6 +454,8 @@ export const DashboardInsightContent = ({
           onComparisonCaption={onComparisonCaption}
           usualHours={usualShown?.hours}
           onBandDrawn={onBandDrawn}
+          counted={data?.counted}
+          onEndCaption={onEndCaption}
           emptyQualifier={emptyQualifier}
           unseen={unseen}
           alike={alike}

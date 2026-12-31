@@ -23,6 +23,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
+import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
@@ -42,9 +43,11 @@ import { NoneYet } from '../insights/none-yet'
 import { compareWithPrior } from '../insights/period-change'
 import { totalsMissing } from '../insights/retention-totals'
 import { lowerIsBetter, sessionFormat } from '../insights/sessions'
+import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -83,6 +86,8 @@ export const InsightTileView = ({
   onComparisonCaption,
   usualHours,
   onBandDrawn,
+  counted,
+  onEndCaption,
   emptyQualifier,
   unseen,
   alike,
@@ -136,6 +141,9 @@ export const InsightTileView = ({
   // What is usual for each hour, by its start in ms, asked with the spec the result answers.
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
+  // The dates the result was asked for and when it was made, for the buckets that weren't over.
+  counted?: Counted
+  onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
   // As InsightsContent has them.
   unseen?: readonly string[]
@@ -175,10 +183,21 @@ export const InsightTileView = ({
   }
 
   const kindOrder = useMemo(() => (spec?.events ?? []).map(entry => entry.event?.kind ?? ''), [spec?.events])
-  const trendSeries = useMemo(
-    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
-    [result, kindOrder],
-  )
+  const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
+  const usualShown = showsUsualRange({
+    answered: spec,
+    wanted: tileSpec,
+    view: effectiveViewMode,
+    rolling,
+    runningTotal,
+  })
+  const trendSeries = useMemo(() => {
+    if (result.case !== 'trends') return []
+    const { series } = result.value
+    return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
+  }, [result, kindOrder, usualShown, spec])
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
@@ -189,9 +208,6 @@ export const InsightTileView = ({
   )
   const nameOf = useEventNamer(eventNames)
   const draw = useTrendsDraw(spec, tileSpec, nameOf, answersTileSpec)
-  const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
-  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
-  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
@@ -203,6 +219,14 @@ export const InsightTileView = ({
         : undefined,
     [analysis.trendLine, effectiveViewMode, drawing, granularity, timeZone, coveredRange],
   )
+  const usual = useChartUsual({
+    isShown: usualShown,
+    result,
+    points: drawing.tablePoints,
+    granularity,
+    timeZone,
+    range: coveredRange,
+  })
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
@@ -339,9 +363,7 @@ export const InsightTileView = ({
         unknownResultCase={isUnknownCase(result.case)}
         resultCase={result.case}
         resultSeriesCount={
-          result.case === 'trends' || result.case === 'funnel' || result.case === 'retention'
-            ? result.value.series.length
-            : 0
+          result.case === 'funnel' || result.case === 'retention' ? result.value.series.length : trendSeries.length
         }
         isRetention={isRetention}
         isTrends={isTrends}
@@ -400,6 +422,9 @@ export const InsightTileView = ({
         onComparisonCaption={onComparisonCaption}
         band={band}
         onBandDrawn={onBandDrawn}
+        usual={usual}
+        counted={counted}
+        onEndCaption={onEndCaption}
         emptyQualifier={emptyQualifier}
         unseen={unseen}
         alike={alike}

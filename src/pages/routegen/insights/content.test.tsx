@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
@@ -20,6 +20,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import { translatePage } from '@/test/page-translator'
 import { inZone } from '@/test/timezone'
 import { weekOf } from '@/test/weekday-hour-answers'
 import type { ChartPoint } from './charts/types'
@@ -54,6 +55,8 @@ const comparison = (values: number[]) => ({
   color: { line: '#4c8dff99', fill: '#4c8dff1a', dot: '#4c8dff99' },
 })
 
+type Props = ComponentProps<typeof InsightsContent>
+
 const CAPTION = 'Dashed line is the previous period'
 const EMPTY = 'No events recorded in this period'
 
@@ -86,8 +89,159 @@ const base = {
   hideLegend: true,
 }
 
+describe('InsightsContent with an hour that isn’t over', () => {
+  // Hours up to the running one. A strip for one of 24 is too narrow for the words.
+  const NOW = new Date(Date.UTC(2026, 6, 19, 23, 20))
+  const DAY: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => ({ date: at(hour), values: [hour + 3] }))
+  const counted = { range: { from: at(0), to: NOW, label: 'Last 24 hours' }, at: NOW }
+  const SAID = 'Dotted end is still counting'
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it.each(['area', 'line'] as const)('says it under the chart as %s, beside what else there is to say', viewMode => {
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        viewMode={viewMode}
+        chartData={DAY}
+        counted={counted}
+        comparison={comparison(DAY.map(() => 9))}
+      />,
+    )
+    expect(shows(container, `${CAPTION} · ${SAID}`)).toBe(true)
+  })
+
+  it('leaves it to the hover on a board, but for a page of one chart', () => {
+    const board = render(<InsightsContent {...base} chartData={DAY} counted={counted} compact />)
+    expect(board.container.querySelector('[data-open-end]')).toBeTruthy()
+    expect(shows(board.container, SAID)).toBe(false)
+
+    const alone = render(<InsightsContent {...base} chartData={DAY} counted={counted} compact alone />)
+    expect(shows(alone.container, SAID)).toBe(true)
+  })
+
+  it('hands it to a caller with a line of its own', () => {
+    const onEndCaption = vi.fn()
+    const { container, unmount } = render(
+      <InsightsContent {...base} chartData={DAY} counted={counted} compact onEndCaption={onEndCaption} />,
+    )
+    expect(shows(container, SAID)).toBe(false)
+    expect(onEndCaption).toHaveBeenLastCalledWith('counting')
+    unmount()
+    expect(onEndCaption).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it.each([
+    ['once the chart shows bars', { viewMode: 'bar-grouped' as const }],
+    ['once the hour is over', { counted: { range: { from: at(0), to: at(24) }, at: at(48) } }],
+  ])('says nothing %s', (_, change) => {
+    const chart = <InsightsContent {...base} chartData={DAY} counted={counted} />
+    const { container, rerender } = render(chart)
+    expect(shows(container, SAID)).toBe(true)
+    rerender(<InsightsContent {...base} chartData={DAY} counted={counted} {...change} />)
+    expect(shows(container, SAID)).toBe(false)
+  })
+})
+
 // A window that fell to zero is exactly what a compare line is for, so the empty state has to yield
 // to it, but only when the prior window has something to show.
+describe('InsightsContent usual range', () => {
+  const HINT = 'About 9 in 10 days fall inside.'
+  const SAID = 'Shaded band is the usual range'
+  const usual = {
+    band: { label: 'Usual', ranges: LIVE.map(() => ({ low: 2, high: 9 })) },
+    caption: SAID,
+    hint: HINT,
+  }
+  const bands = (container: HTMLElement) => container.querySelectorAll('g.chart-band')
+
+  it.each(['area', 'line'] as const)('shades it, and says so between the others, as %s', viewMode => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 6, 19, 23, 20) })
+    const day: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => ({ date: at(hour), values: [hour + 3] }))
+    const ranges = day.map((_, hour) => (hour < 23 ? { low: 2, high: 40 } : undefined))
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        viewMode={viewMode}
+        chartData={day}
+        counted={{ range: { from: at(0), to: new Date(), label: 'Last 24 hours' }, at: new Date() }}
+        comparison={comparison(day.map(() => 9))}
+        usual={{ ...usual, band: { label: 'Usual', ranges } }}
+      />,
+    )
+    vi.useRealTimers()
+    expect(bands(container)).toHaveLength(1)
+    expect(shows(container, `${CAPTION} · ${SAID} · Dotted end is still counting`)).toBe(true)
+  })
+
+  it('says it on a board too, and explains it on focus and to a screen reader', async () => {
+    render(<InsightsContent {...base} chartData={LIVE} usual={usual} compact />)
+    const said = screen.getByRole('button', { name: SAID })
+    expect(said.getAttribute('aria-description')).toBe(HINT)
+    expect(screen.queryByText(HINT)).toBeNull()
+    fireEvent.focus(said)
+    expect(await screen.findByText(HINT)).toBeTruthy()
+  })
+
+  it('says why there is no band, with nothing more to explain', () => {
+    const { container } = render(
+      <InsightsContent {...base} viewMode="line" chartData={LIVE} usual={{ caption: 'No usual range yet' }} />,
+    )
+    expect(shows(container, 'No usual range yet')).toBe(true)
+    expect(screen.queryByRole('button', { name: 'No usual range yet' })).toBeNull()
+    expect(bands(container)).toHaveLength(0)
+  })
+
+  it.each(['bar-grouped', 'pie', 'table'] as const)('leaves it out as %s', viewMode => {
+    const { container } = render(<InsightsContent {...base} viewMode={viewMode} chartData={LIVE} usual={usual} />)
+    expect(shows(container, SAID)).toBe(false)
+    expect(bands(container)).toHaveLength(0)
+  })
+
+  it.each(['area', 'line'] as const)('draws a line that stays at zero under it, as %s', viewMode => {
+    const { container } = render(<InsightsContent {...base} viewMode={viewMode} chartData={ZERO} usual={usual} />)
+    expect(bands(container)).toHaveLength(1)
+    expect(shows(container, SAID)).toBe(true)
+    expect(shows(container, EMPTY)).toBe(false)
+  })
+
+  it.each([
+    ['bars, which have no band', { viewMode: 'bar-grouped' as const, usual }],
+    ['a line without one', { viewMode: 'line' as const, usual: { caption: 'No usual range yet' } }],
+  ])('says that a period of zeros is empty over %s', (_, props) => {
+    const { container } = render(<InsightsContent {...base} chartData={ZERO} {...props} />)
+    expect(container.textContent).toBe(EMPTY)
+  })
+})
+
+// A browser's translation keeps the first text of an element that holds more than that text.
+it.each<[string, Partial<Props>, Partial<Props>, string]>([
+  [
+    'usual range',
+    { usual: { caption: 'No usual range yet' } },
+    { usual: { caption: "Couldn't work it out" } },
+    `${CAPTION} · Couldn't work it out`,
+  ],
+  [
+    'rolling average',
+    { analysis: { rolling: 7, runningTotal: false, goals: [], percentStack: false, trendLine: false } },
+    { analysis: { rolling: 28, runningTotal: false, goals: [], percentStack: false, trendLine: false } },
+    `28-hour average · ${CAPTION}`,
+  ],
+])('says the next %s on a page that a browser has translated', (_, first, next, says) => {
+  const chart = (props: Partial<Props>) => (
+    <InsightsContent {...base} viewMode="line" chartData={LIVE} comparison={comparison([4, 5, 6])} {...props} />
+  )
+  const { container, rerender } = render(chart(first))
+  translatePage(container)
+  rerender(chart(next))
+  expect(container.textContent).toContain(says)
+})
+
 describe('InsightsContent compare-vs-prior', () => {
   it('draws the prior window over a live window that is all zeros', () => {
     const { container } = render(<InsightsContent {...base} chartData={ZERO} comparison={comparison([40, 50, 60])} />)
