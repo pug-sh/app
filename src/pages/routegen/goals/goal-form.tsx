@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { useUnseen } from '@/hooks/use-unseen'
 import { isComposing } from '@/lib/composing'
 import { sizeViolation } from '@/lib/goal-link'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -23,6 +24,15 @@ import { countSentence } from './goal-count'
 import { choiceOf, cleanName, cutName, eventOf, type GoalChoice, goalName, isComplete } from './goal-event'
 import { createGoalAtom, goalsAtom, updateGoalAtom } from './goals.atoms'
 import { sameEvent } from './same-event'
+
+// In place of a count.
+const CountsLater = ({ kind }: { kind: string }) => (
+  <span className="min-w-0 wrap-anywhere">
+    <Trans>
+      No <span translate="no">{kind}</span> events yet. The goal counts once they come in.
+    </Trans>
+  </span>
+)
 
 // Adds a goal, or changes one in its row.
 export const GoalForm = ({
@@ -75,6 +85,16 @@ export const GoalForm = ({
     debounceMs: 400,
   })
   const previewed = preview.dataKey === key
+
+  const pickedCounts = previewed ? preview.data?.counts : undefined
+  const counts = repicked ? pickedCounts : known?.counts
+  const events = choice.type === 'event' ? [event.kind] : []
+  const unseen = useUnseen(events, {
+    drawn: counts?.visitorCount ? events : [],
+    answer: counts,
+    onArrival: preview.retry,
+  })
+  const waits = unseen.length > 0 && !!counts
 
   // Goes on from the goal as it is now. A pick or a name that said the same as the old one would undo its change.
   const takeChanges = () => {
@@ -129,7 +149,7 @@ export const GoalForm = ({
           // Back on the goal's own kind, its own event is there again.
           onPick={type => setPicked(type === storedChoice?.type ? null : nothingOf(type))}
         />
-        <ChoicePicker choice={choice} onPick={setPicked} />
+        <ChoicePicker choice={choice} unseen={unseen} onPick={setPicked} />
         <ChoiceFilters choice={choice} onPick={setPicked} />
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
@@ -164,13 +184,14 @@ export const GoalForm = ({
       <FieldError>{error}</FieldError>
       <div role="status" className="flex min-h-4 items-center text-xs text-muted-foreground">
         {tooLong && <span>{tooLong}</span>}
-        {canCount && (
+        {waits && <CountsLater kind={event.kind} />}
+        {canCount && !waits && (
           <CountLine
             pending={!previewed && !preview.error}
             counted={preview.data?.counts && countSentence(preview.data.counts, event.kind)}
           />
         )}
-        {known && !repicked && (
+        {known && !repicked && !waits && (
           <CountLine
             pending={!known.counts && counting}
             counted={known.counts && countSentence(known.counts, event.kind)}
