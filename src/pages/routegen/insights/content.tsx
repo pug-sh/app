@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
+import { tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
 import {
@@ -55,6 +56,7 @@ import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
 import { retentionBuckets } from './charts/retention-buckets'
 import type { EndCaption } from './charts/still-counting'
+import { StillCountingLine } from './charts/still-counting-line'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import type { OverTime } from './funnel-points'
@@ -748,11 +750,19 @@ export const InsightsContent = memo(function InsightsContent({
       return withNoneYet(compact ? <div className="flex h-full min-h-0 flex-col">{overTimeBody}</div> : overTimeBody)
     }
 
+    const until = validDate(tsToDate(funnelResult?.finalTime))
+    const whatItCounts = (
+      <>
+        {oncePerLine}
+        {until && <StillCountingLine until={until} timeZone={timeZone} />}
+      </>
+    )
+
     if (timingPlot) {
       if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return withNoneYet(
         <>
-          {oncePerLine}
+          {whatItCounts}
           <FunnelTimingChart
             series={funnelSeriesData}
             hasBreakdown={breakdowns.length > 0}
@@ -767,7 +777,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (breakdowns.length > 0) {
       const breakdownBody = (
         <>
-          {oncePerLine}
+          {whatItCounts}
           <FunnelBreakdownView series={funnelSeriesData} oncePer={oncePer} />
           {renderTruncationNotice(funnelSeriesData.length)}
         </>
@@ -778,7 +788,7 @@ export const InsightsContent = memo(function InsightsContent({
 
     const funnelBody = (
       <>
-        {oncePerLine}
+        {whatItCounts}
         <FunnelChart series={funnelSeriesData} compact={compact} oncePer={oncePer} />
       </>
     )

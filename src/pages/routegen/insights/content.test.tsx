@@ -647,6 +647,21 @@ describe('InsightsContent of a funnel over time', () => {
     expect(retry).toHaveBeenCalledOnce()
   })
 
+  it('leaves it to the chart to say what can still rise, unlike the other views', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') })
+    try {
+      const result = answer(`${repeat(28, '1000/300')} ${repeat(2, '1000/100+')}`, '2026-12-01', 24)
+      result.finalTime = timestampFromDate(new Date('2026-12-31T12:00:00Z'))
+      const props = drawn(result)
+      const { container, rerender } = render(<InsightsContent {...props} />)
+      expect(shows(container, 'Still counting until')).toBe(false)
+      rerender(<InsightsContent {...props} resultSpec={{ ...spec, includePoints: false }} />)
+      expect(shows(container, 'Still counting until')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('says that the end counts where it has no room for that, but not on every tile of a board', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T12:00:00Z') })
     try {
