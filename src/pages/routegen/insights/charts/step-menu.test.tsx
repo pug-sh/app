@@ -6,6 +6,7 @@ import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insig
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks } from '@/test/insights-address'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import type { OncePer } from '../once-per'
 import type { FunnelSeriesData } from './funnel-chart'
 
 vi.mock('@/analytics/pug', async importOriginal => ({
@@ -39,10 +40,14 @@ const counted = (counts: number[], over: Partial<FunnelSeriesData> = {}): Funnel
   ...over,
 })
 const COUNTS = [1000, 700, 400, 280]
+const perOrder = (skipped: number): OncePer => ({
+  property: 'order_id',
+  steps: COUNTS.map(events => ({ events, skipped })),
+})
 
-const chart = (series = [counted(COUNTS)], spec: ReturnType<typeof checkout> | undefined = checkout()) => (
+const chart = (series = [counted(COUNTS)], spec = checkout(), oncePer?: OncePer) => (
   <PartLinksProvider spec={spec} range={WEEK}>
-    <FunnelChart series={series} />
+    <FunnelChart series={series} oncePer={oncePer} />
   </PartLinksProvider>
 )
 
@@ -231,6 +236,30 @@ describe('the box with the numbers of a step', () => {
     fireEvent.click(step('payment_started: 400'))
     await waitFor(() => expect(document.activeElement).toBe(items()[0]))
     expect(boxOf('payment_started')).toBeTruthy()
+  })
+
+  it.each([
+    [
+      'of people',
+      undefined,
+      'Completed400From start40.0%likely 37.0–43.1%From previous57.1%likely 53.4–60.8%Drop-off300',
+    ],
+    [
+      'per order_id',
+      perOrder(40),
+      'Completed400From start40.0%From previous57.1%Drop-off300Without order_id40 events (10%)',
+    ],
+  ])('agrees with the menu that a key opened while a new answer comes in: %s', async (_, oncePer, numbers) => {
+    const reads = () => boxOf('payment_started')?.parentElement?.textContent
+    const { rerender } = render(chart(undefined, undefined, oncePer))
+    act(() => step('payment_started: 400').focus())
+    fireEvent.click(step('payment_started: 400'))
+    rerender(chart([counted([1000, 700, 0, 0])], undefined, oncePer && perOrder(0)))
+    expect(reads()).toBe(`payment_started${numbers}`)
+    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
+
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(reads()).toContain('Completed0'))
   })
 })
 
