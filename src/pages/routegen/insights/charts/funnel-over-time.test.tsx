@@ -235,7 +235,9 @@ describe('a funnel over time beside an earlier period', () => {
     })
     const { container } = drawn(few, captions)
     expect(captions).toHaveBeenLastCalledWith({ hasBand: false, comparison: 'few' })
-    expect(container.querySelectorAll('path[stroke-dasharray]')).toHaveLength(0)
+    // Single days are in the hover box, and have no line between them.
+    const dashed = [...container.querySelectorAll('path[stroke-dasharray]')].map(path => path.getAttribute('d'))
+    expect(dashed.filter(d => /[LC]/.test(d ?? ''))).toEqual([])
     if (change) expect(text(container)).toContain(change)
     else expect(container.querySelector('.inline-grid')?.children).toHaveLength(1)
   })
