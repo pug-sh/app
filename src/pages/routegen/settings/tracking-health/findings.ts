@@ -21,7 +21,7 @@ import {
 import { formatEvents } from '@/lib/billing'
 import { dateFormat, formatList, formatPercent, sentenceGap } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
-import { knownZone } from '@/lib/timezone'
+import { knownZone, zonedCivil } from '@/lib/timezone'
 
 const {
   OLD_BROWSER_SDK,
@@ -85,6 +85,8 @@ type Says = {
   names?: OtherNames
 }
 export type Finding = Says & { kind: TrackingCheckKind }
+// What the first five checks go by: the last `days` days up to `end`.
+type Checked = { end: Date; days: number }
 export type Health = { title: string; note: string; findings: Finding[] }
 
 const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
@@ -117,6 +119,14 @@ const yearOf = (d: Date, zone: string) => inZone(d, zone, { year: 'numeric' })
 // Without the year when it is this one.
 const dayOf = (d: Date, zone: string, now: Date) =>
   yearOf(d, zone) === yearOf(now, zone) ? inZone(d, zone, { month: 'short', day: 'numeric' }) : fullDay(d, zone)
+// Counts the calendar days from one moment to another, with the days of both.
+const daysOf = (from: Date, to: Date, zone: string) => {
+  const [first, last] = [from, to].map(d => {
+    const { year, month, day } = zonedCivil(d, zone)
+    return Date.UTC(year, month - 1, day)
+  })
+  return (last - first) / DAY_MS + 1
+}
 // h23, since older browsers print midnight as 24:00 with hour12: false.
 const clock = (d: Date, zone: string) => inZone(d, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
@@ -167,7 +177,8 @@ const repeatedPageViews = (
   check: TrackingCheck,
   details: RepeatedPageViewDetails,
   mark: Mark,
-  end: Date,
+  zone: string,
+  checked: Checked,
 ): Says | null => {
   const { judgedSiteCount, pageViewCount, firstFixedVersion } = details
   if (mark === 'fine') {
@@ -183,8 +194,8 @@ const repeatedPageViews = (
     return {
       host: site.hostname,
       tenths: Math.min(tenths, 9),
-      // Today counts as a whole day. An hour more is no other day: the clocks went back.
-      days: Math.ceil((end.getTime() - start.getTime()) / DAY_MS - 0.05),
+      // The window starts in the middle of a day, which would be one too many.
+      days: Math.min(daysOf(start, checked.end, zone), checked.days),
       version: site.browserSdkVersion,
       old: site.beforeFixedVersion,
     }
@@ -377,13 +388,13 @@ const beforeProject = (check: TrackingCheck, details: BeforeProjectDetails, mark
 }
 
 // Null for a check this build can't read: one that failed, a state it doesn't know, or details that aren't its kind's.
-const read = (check: TrackingCheck, zone: string, now: Date, end: Date) => {
+const read = (check: TrackingCheck, zone: string, now: Date, checked: Checked) => {
   const { kind, details } = check
   const mark = MARKS[check.state]
   if (!mark) return null
   if (kind === OLD_BROWSER_SDK && details.case === 'oldBrowserSdk') return oldBrowserSdk(check, details.value, mark)
   if (kind === REPEATED_PAGE_VIEWS && details.case === 'repeatedPageViews')
-    return repeatedPageViews(check, details.value, mark, end)
+    return repeatedPageViews(check, details.value, mark, zone, checked)
   if (kind === EMAIL_ADDRESSES && details.case === 'emailAddresses') return emailAddresses(details.value, mark)
   if (kind === CLOCKS_AHEAD && details.case === 'clocksAhead') return clocksAhead(check, details.value, mark, zone, now)
   if (kind === NONSTANDARD_NAMES && details.case === 'nonstandardNames') return nonstandardNames(details.value, mark)
@@ -404,13 +415,13 @@ export const readHealth = (answer: GetTrackingHealthResponse, timeZone: string, 
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (checks.length === 0) throw new Error('tracking health: an answer without a check this build knows')
   const zone = knownZone(timeZone)
+  const days = Math.round((end.getTime() - start.getTime()) / DAY_MS)
   const findings: Finding[] = checks.map(check => ({
     kind: check.kind,
-    ...(read(check, zone, now, end) ?? { mark: 'unknown', text: t`Couldn't check this time.` }),
+    ...(read(check, zone, now, { end, days }) ?? { mark: 'unknown', text: t`Couldn't check this time.` }),
   }))
   const marked = (mark: Mark) => findings.filter(finding => finding.mark === mark)
 
-  const days = Math.round((end.getTime() - start.getTime()) / DAY_MS)
   const times = checks.find(({ kind }) => kind === CLOCKS_AHEAD)?.details
   const counted = times?.case === 'clocksAhead' ? times.value.checkedEventCount : undefined
   // One that failed, or found events dated in the future, says there may be some.

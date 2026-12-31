@@ -54,6 +54,7 @@ const { UNSPECIFIED, OK, INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const KOLKATA = 'Asia/Kolkata'
+const BERLIN = 'Europe/Berlin'
 
 const one = (check: Check, zone = 'UTC') =>
   readHealth(answer(check), zone, NOW).findings.find(({ kind }) => kind === check.kind)
@@ -368,14 +369,28 @@ describe('repeated page views', () => {
     expect(site({ pageViewCount, repeatCount })?.tenths).toBe(tenths)
   })
 
-  it.each<[name: string, start: string, days: number]>([
-    ['the last week, early in the day', '2026-12-16T13:30:00Z', 7],
-    ['the last week, late in the day', '2026-12-15T16:30:00Z', 7],
-    ['a week with an hour more, since the clocks went back', '2026-12-15T15:30:00Z', 7],
-    ['19 days', '2026-12-04T00:00:00Z', 19],
-    ['the whole window, which starts in the middle of a day', '2026-11-22T16:10:00Z', 30],
-  ])('counts the days of %s', (_, start, days) => {
-    expect(site({ startTime: at(start) })?.days).toBe(days)
+  // The server starts at a midnight in the project's zone.
+  it.each<[name: string, zone: string, start: string, end: string, days: number]>([
+    ['a week that ends half an hour into its last day', 'UTC', '2026-12-16T00:00:00Z', '2026-12-22T00:30:00Z', 7],
+    ['a week that ends late on its last day', 'UTC', '2026-12-16T00:00:00Z', '2026-12-22T23:50:00Z', 7],
+    ["a week in the project's zone, at 00:30", KOLKATA, '2026-12-15T18:30:00Z', '2026-12-21T19:00:00Z', 7],
+    ['a week in which the clocks go back, at 00:30', BERLIN, '2026-10-21T22:00:00Z', '2026-10-27T23:30:00Z', 7],
+    ['a week in which the clocks go back, at 23:50', BERLIN, '2026-10-21T22:00:00Z', '2026-10-28T22:50:00Z', 7],
+    ['a week in which the clocks go forward, at 00:30', BERLIN, '2026-03-25T23:00:00Z', '2026-03-31T22:30:00Z', 7],
+    ['a week in which the clocks go forward, at 23:50', BERLIN, '2026-03-25T23:00:00Z', '2026-04-01T21:50:00Z', 7],
+    ['19 days', 'UTC', '2026-12-04T00:00:00Z', '2026-12-22T16:10:00Z', 19],
+    [
+      'the whole window, which starts in the middle of a day',
+      'UTC',
+      '2026-11-22T16:10:00Z',
+      '2026-12-22T16:10:00Z',
+      30,
+    ],
+  ])('counts the days of %s', (_, zone, start, end, days) => {
+    const check = repeatsCheck(WARN, { ...oldSite, startTime: at(start) })
+    const month = new Date(Date.parse(end) - 30 * 86_400_000).toISOString()
+    const health = readHealth({ ...answer(check), startTime: at(month), endTime: at(end) }, zone, new Date(end))
+    expect(health.findings.find(({ kind }) => kind === REPEATED_PAGE_VIEWS)?.repeats?.sites[0].days).toBe(days)
   })
 
   it.each<[listed: number, more: boolean]>([
