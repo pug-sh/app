@@ -368,10 +368,12 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
+  const readsKinds = !kindSchemas && !kindError
   const { breakdownStep, pickBreakdownStep, onSplit } = useBreakdownStep({
     rows: validEntries,
     breakdowns,
     schemaOf,
+    loading: readsKinds,
     opened: openedStep(initialFilterState, initialFilterState.eventFilters),
   })
   const splitBy = (next: string[]) => {
@@ -590,7 +592,7 @@ const Insights = () => {
   }, [askedSpec])
   const byLastStep = splitsByLastStep(askedSpec)
   // Another step can turn out to have the property, which the funnel then goes by.
-  const findsStep = byLastStep && !kindSchemas && !kindError
+  const findsStep = byLastStep && readsKinds
   const limitReason =
     overLimit ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
@@ -1389,7 +1391,13 @@ const Insights = () => {
               <InsightsContent
                 instead={
                   byLastStep && !findsStep ? (
-                    <LastStepSplit spec={askedSpec} schemaOf={schemaOf} range={timeRange} granularity={granularity} />
+                    <LastStepSplit
+                      spec={askedSpec}
+                      schemaOf={schemaOf}
+                      range={timeRange}
+                      granularity={granularity}
+                      exactStart={exactStart}
+                    />
                   ) : undefined
                 }
                 limitReason={findsStep ? null : limitReason}

@@ -44,7 +44,7 @@ export const splitStepOf = ({ breakdowns, breakdownStep }: InsightQuerySpec) =>
 /** The steps that a list can be about, counted from 1. Whoever is in a part of a split got to the step it goes by. */
 export const stepsOf = ({ spec, side, part }: Omit<FunnelPeople, 'step'>) => {
   const splitStep = splitStepOf(spec)
-  if (side === 'never') return splitStep > 1 && !part ? [splitStep] : []
+  if (side === 'never') return splitStep > 1 && splitStep < spec.events.length && !part ? [splitStep] : []
   const first = (part ? splitStep : 1) + (side === 'before' ? 1 : 0)
   return spec.events.map((_, index) => index + 1).filter(step => step >= first)
 }

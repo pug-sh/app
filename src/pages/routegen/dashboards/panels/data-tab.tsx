@@ -29,7 +29,7 @@ import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
-import { openedStep, useBreakdownStep } from '../../insights/breakdown-step'
+import { onlyStepDiffers, openedStep, useBreakdownStep } from '../../insights/breakdown-step'
 import { BreakdownStepChip } from '../../insights/breakdown-step-chip'
 import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
@@ -59,8 +59,9 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
-  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
+  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), and `found` the step that
+  // Pug found for a split. Neither is an edit.
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
   // The board's, which the tile is drawn at.
   granularity?: Granularity
 }
@@ -159,10 +160,11 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     baseSchemaError: schemaError,
     selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
   })
-  const { breakdownStep, pickBreakdownStep, onSplit } = useBreakdownStep({
+  const { breakdownStep, isUpToPug, pickBreakdownStep, onSplit } = useBreakdownStep({
     rows: eventFilters.validEntries,
     breakdowns,
     schemaOf,
+    loading: !kindSchemas && !kindError,
     opened: openedStep(defaults, defaults.eventEntries),
   })
   const unseen = useUnseen(
@@ -244,7 +246,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch, opened)
+    onPatch(patch, opened, isUpToPug && !!written && onlyStepDiffers(asked, written))
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local

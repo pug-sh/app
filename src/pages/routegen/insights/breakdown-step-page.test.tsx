@@ -14,9 +14,11 @@ import {
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { insightsSearchFromSpec } from '@/lib/insights-link'
 import { opened } from '@/test/insights-address'
 import { translatePage } from '@/test/page-translator'
 import { sentence } from '@/test/sentence'
+import { timed } from '@/test/step-timing'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
@@ -104,6 +106,7 @@ const reads = (text: string) => screen.findByText(sentence(text))
 const NOTHING_AFTER = 'Nothing comes after it, so there is no rate to compare.'
 const handsOn = () =>
   ['Download CSV', 'Share', 'Add to dashboard'].filter(name => screen.queryByRole('button', { name }))
+const addsToBoard = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Add to dashboard' })
 
 beforeEach(({ onTestFinished }) => {
   // At 0x0, as happy-dom lays everything out, a funnel draws nothing.
@@ -222,6 +225,81 @@ describe('the step that a funnel is split by', () => {
   })
 })
 
+// In a big project the properties of its events take seconds to read, and the form takes a breakdown meanwhile.
+describe('the step of a breakdown that is added before its events are read', () => {
+  const splitEarly = async () => {
+    let read = () => {}
+    let fail = (_: Error) => {}
+    const late = new Promise<void>((resolve, reject) => {
+      read = resolve
+      fail = reject
+    })
+    getFilterSchema.mockImplementation(async ({ eventKind }) => {
+      if (!eventKind) return sent('payment_method')
+      await late
+      return answersFor({ eventKind })
+    })
+    const unsplit = answer({ series: [{ steps: stepsOf(KINDS, [1000, 700, 400, 280]) }] })
+    query.mockImplementation(async ({ spec }) => (spec?.breakdownStep === 3 ? answer(BY_METHOD) : unsplit))
+    const page = open()
+    await waitFor(() => expect(handsOn()).toHaveLength(3))
+    await breakBy('payment_method')
+    return { ...page, read: () => act(async () => read()), fail: () => act(async () => fail(new Error('down'))) }
+  }
+
+  // Whatever keeps the chart meanwhile would keep it by the wrong step.
+  it('is asked for once it is found, and nothing is handed on before', async () => {
+    const { read } = await splitEarly()
+    expect(await screen.findByText('Loading')).toBeTruthy()
+    expect(handsOn()).toEqual(['Add to dashboard'])
+    expect(addsToBoard().disabled).toBe(true)
+
+    await read()
+    await waitFor(() => expect(handsOn()).toHaveLength(3))
+    expect(addsToBoard().disabled).toBe(false)
+    expect(chip()).toBe('value from step3. payment_started')
+    expect(requests().map(({ spec }) => [spec?.breakdowns.length, spec?.breakdownStep])).toEqual([
+      [0, 0],
+      [1, 3],
+    ])
+  })
+
+  it('is the first once they could not be read', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { fail } = await splitEarly()
+    await fail()
+    await waitFor(() => expect(handsOn()).toHaveLength(3))
+    expect(addsToBoard().disabled).toBe(false)
+    expect(chip()).toBe('value from step1. product_viewed')
+    expect(askedStep()).toBe(0)
+  })
+
+  it('is found by whoever opens its address', async () => {
+    const { unmount } = await splitEarly()
+    const { search } = window.location
+    unmount()
+    clearSchemaCache()
+    getFilterSchema.mockImplementation(answersFor)
+    window.history.replaceState(null, '', `/insights${search}`)
+    render(<Insights />)
+    await waitFor(() => expect(askedStep()).toBe(3))
+    expect(chip()).toBe('value from step3. payment_started')
+  })
+})
+
+// Whoever never got to it took their time to the steps before, which no plot of the parts shows.
+it('has no times to share where nobody got to the step', async () => {
+  const [viewed, added, ...later] = stepsOf(KINDS, [600, 300, 0, 0])
+  const steps = [viewed, { ...added, timing: timed([8, 9, 10], 300) }, ...later]
+  query.mockResolvedValue(answer({ breakdownStep: 3, series: [{ beforeBreakdownStep: true, steps }] }))
+  open({ by: ['payment_method'], more: '&bs=3' })
+  await waitFor(() => expect(handsOn()).toHaveLength(3))
+  fireEvent.click(screen.getByRole('button', { name: 'view Conversion' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Time to convert' }))
+  await waitFor(() => expect(handsOn()).toEqual(['Download CSV', 'Add to dashboard']))
+  expect(await reads('Nobody got to payment_started, so there are no parts to compare.')).toBeTruthy()
+})
+
 describe('a split by the last step', () => {
   const TREND = 'See payment_started by payment_method in Trends'
 
@@ -258,7 +336,13 @@ describe('a split by the last step', () => {
       breakdowns: [{ property: 'payment_method' }],
     })
     const says = (known: Partial<typeof SENT>) => (
-      <LastStepSplit spec={spec} schemaOf={kind => known[kind]} range={undefined} granularity={Granularity.DAY} />
+      <LastStepSplit
+        spec={spec}
+        schemaOf={kind => known[kind]}
+        range={undefined}
+        granularity={Granularity.DAY}
+        exactStart={false}
+      />
     )
     const { container, rerender } = render(says({ payment_started: SENT.payment_started }))
     expect(container.textContent).toBe(`payment_started is the last step. ${NOTHING_AFTER}`)
@@ -267,6 +351,31 @@ describe('a split by the last step', () => {
     expect(container.textContent).toBe(
       `Only payment_started has payment_method, and it is the last step. ${NOTHING_AFTER}`,
     )
+  })
+
+  // A try is a person and a value, and a trend counts one or the other.
+  it('leads nowhere where the funnel counts tries', async () => {
+    open({ kinds: VIEWED_TO_STARTED, by: ['payment_method'], more: '&bs=3&fp=order_id' })
+    expect(
+      await reads(`Only payment_started has payment_method, and it is the last step. ${NOTHING_AFTER}`),
+    ).toBeTruthy()
+    expect(screen.queryByText(sentence(TREND))).toBeNull()
+  })
+
+  it.each([true, false])('starts the trend where the funnel does, within a bar: %s', async exactStart => {
+    const spec = create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      events: VIEWED_TO_STARTED.map(kind => ({ event: { kind } })),
+      breakdowns: [{ property: 'payment_method' }],
+      breakdownStep: 3,
+    })
+    const range = { from: new Date('2026-05-01T12:30:00Z'), to: new Date('2026-05-08T12:30:00Z') }
+    const search = insightsSearchFromSpec(spec, range, Granularity.DAY, { exactStart })
+    window.history.replaceState(null, '', `/insights?${search}`)
+    render(<Insights />)
+    const link = (await reads(TREND)).closest('a')
+    const trend = opened(link?.getAttribute('href')?.split('?')[1] ?? '')
+    expect(trend).toMatchObject({ exactStart, timeRange: range, granularity: Granularity.DAY })
   })
 
   it('goes by another once there is one that has the property', async () => {
