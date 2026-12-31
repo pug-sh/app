@@ -1,0 +1,128 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { describe, expect, it } from 'vitest'
+import {
+  InsightQuerySpecSchema,
+  InsightType,
+  QueryResponseSchema,
+  type RetentionCohortSchema,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { drawnEvents } from './drawn-events'
+
+type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
+type Result = MessageInitShape<typeof QueryResponseSchema>['result']
+
+const drawn = (spec: Spec, result: Result) =>
+  drawnEvents(create(InsightQuerySpecSchema, spec), create(QueryResponseSchema, { result }).result)
+const events = (...kinds: string[]) => kinds.map(kind => ({ event: { kind } }))
+const point = { value: 3 }
+
+describe('the events that a trend has something of', () => {
+  const two = { insightType: InsightType.TRENDS, events: events('purchase', 'wishlist_added') }
+
+  it('are those with a line', () => {
+    const series = [{ eventKind: 'purchase', points: [point] }]
+    expect(drawn(two, { case: 'trends', value: { series } })).toEqual(['purchase'])
+    expect(drawn(two, { case: 'trends', value: {} })).toEqual([])
+  })
+
+  it('are the one it is about, where its lines are parts of that', () => {
+    const one = { insightType: InsightType.TRENDS, events: events('wishlist_added') }
+    const nestedTotals = [{ breakdownValues: ['DE'], total: 3 }]
+    expect(drawn(one, { case: 'trends', value: { nestedTotals } })).toEqual(['wishlist_added'])
+
+    const visits = { insightType: InsightType.TRENDS, session: { scope: { kind: 'wishlist_added' } } }
+    expect(drawn(visits, { case: 'trends', value: { series: [{ points: [point] }] } })).toEqual(['wishlist_added'])
+    expect(drawn(visits, { case: 'trends', value: {} })).toEqual([])
+  })
+})
+
+describe('the events that a funnel has something of', () => {
+  const spec = { insightType: InsightType.FUNNEL, events: events('page_view', 'wishlist_added', 'purchase') }
+
+  it('are the steps that somebody got to, in any part of it', () => {
+    const steps = (...totals: number[]) => totals.map((total, i) => ({ eventKind: spec.events[i].event.kind, total }))
+    const series = [{ steps: steps(9, 0, 0) }, { steps: steps(4, 2, 0) }]
+    expect(drawn(spec, { case: 'funnel', value: { series } })).toEqual(['page_view', 'wishlist_added'])
+  })
+
+  // Without an ID they count for nothing, and still they came in.
+  it('are those with events, where it counts once per property', () => {
+    const stepEvents = [{ eventCount: 9n }, { eventCount: 4n, skippedEventCount: 4n }, {}]
+    const value = { series: [], sameProperties: ['wishlistId'], stepEvents }
+    expect(drawn(spec, { case: 'funnel', value })).toEqual(['page_view', 'wishlist_added'])
+  })
+})
+
+describe('the events that a retention has something of', () => {
+  type Cohort = MessageInitShape<typeof RetentionCohortSchema>
+  const spec = {
+    insightType: InsightType.RETENTION,
+    events: events('signup', 'wishlist_added'),
+    retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+    retentionSpend: { event: { kind: 'ad_spend' } },
+  }
+  it.each<[string, Cohort[], string[]]>([
+    ['nobody', [], []],
+    ['people who never came back', [{ cohortSize: 5, points: [{ value: 0 }] }], ['signup']],
+    ['some who came back', [{ cohortSize: 5, points: [{ value: 0 }, point] }], ['signup', 'wishlist_added']],
+    ['nothing paid yet', [{ cohortSize: 5, values: [0, 0] }], ['signup']],
+    ['a refund', [{ cohortSize: 5, values: [0, -4] }], ['signup', 'wishlist_added']],
+    ['something to divide by', [{ cohortSize: 5, values: [0], spend: 12.5 }], ['signup', 'ad_spend']],
+  ])('are told by its rows: %s', (_, cohorts, names) => {
+    expect(drawn(spec, { case: 'retention', value: { series: [{ cohorts }] } })).toEqual(names)
+  })
+})
+
+describe('the event that any other chart has something of', () => {
+  const kind = 'wishlist_added'
+  const scope = { kind }
+  it.each<[string, Spec, Result, Result]>([
+    [
+      'a ranking',
+      { insightType: InsightType.TOP_K, topK: { scope } },
+      { case: 'topK', value: { rows: [{ dimensionValue: 'a', value: 2 }] } },
+      { case: 'topK', value: {} },
+    ],
+    [
+      'a map',
+      { insightType: InsightType.MAP, map: { scope } },
+      { case: 'topK', value: { rows: [{ dimensionValue: 'DE', value: 2 }] } },
+      { case: 'topK', value: {} },
+    ],
+    [
+      'a user flow',
+      { insightType: InsightType.USER_FLOW, userFlow: { scope } },
+      { case: 'userFlow', value: { links: [{ source: 'a', target: 'b', value: 2n }] } },
+      { case: 'userFlow', value: {} },
+    ],
+    [
+      'how often',
+      { insightType: InsightType.HOW_OFTEN, events: events(kind) },
+      { case: 'howOften', value: { ranges: [{ personCount: 2n }] } },
+      { case: 'howOften', value: {} },
+    ],
+    [
+      'the hours of a week',
+      { insightType: InsightType.WEEKDAY_HOUR, events: events(kind) },
+      {
+        case: 'weekdayHour',
+        value: {
+          hours: [
+            { value: 0, hourCount: 4 },
+            { value: 2, hourCount: 4 },
+          ],
+        },
+      },
+      { case: 'weekdayHour', value: { hours: [{ value: 0, hourCount: 4 }] } },
+    ],
+  ])('is all it is about, or none: %s', (_, spec, some, none) => {
+    expect(drawn(spec, some)).toEqual([kind])
+    expect(drawn(spec, none)).toEqual([])
+  })
+
+  it('is none without an answer, and all it is about in one of a kind that this app does not know', () => {
+    expect(drawnEvents(undefined, { case: undefined })).toEqual([])
+    expect(drawn({ insightType: InsightType.TRENDS, events: events(kind) }, undefined)).toEqual([kind])
+  })
+})

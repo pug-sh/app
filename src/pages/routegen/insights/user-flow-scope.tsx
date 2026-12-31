@@ -12,11 +12,13 @@ export const UserFlowScopeControls = ({
   onChange,
   events,
   schemaError,
+  unseen,
 }: {
   scope: UserFlowScope
   onChange: (next: UserFlowScope) => void
   events: EventNameMeta[] | undefined
   schemaError: string | null
+  unseen: readonly string[]
 }) => {
   const eventsLoaded = events !== undefined
   const { schema: scopedSchema, schemaError: scopedSchemaError } = useScopedSchema(scope.kind)
@@ -44,7 +46,7 @@ export const UserFlowScopeControls = ({
           eventsLoaded={eventsLoaded}
           schemaError={schemaError}
           getEventColor={eventName => getSeriesColor(eventName).dot}
-          offersUnseen
+          unseen={unseen}
         />
         {scope.kind
           ? scope.filters.map((filter, index) => (

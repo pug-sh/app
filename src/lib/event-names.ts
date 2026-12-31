@@ -72,6 +72,10 @@ export const eventsAlike = <T extends { name: string }>(kind: string, events: re
     .map(({ event }) => event)
 }
 
+/** The event that somebody may have meant, where a single one hasn't come in. */
+export const eventMeantBy = (unseen: readonly string[], events: readonly EventNameMeta[] | null | undefined) =>
+  unseen.length === 1 ? eventsAlike(unseen[0], events ?? [])[0]?.name : undefined
+
 // The server lists this many names and no more, the busiest ones (pug's BuildEventNamesQuery). No proto says so.
 const MOST_NAMES = 1000
 

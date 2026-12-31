@@ -14,6 +14,7 @@ export const SpendRow = ({
   schema,
   schemaError,
   getEventColor,
+  unseen,
 }: {
   retention: RetentionOptionsController
   breakdowns: string[]
@@ -21,6 +22,7 @@ export const SpendRow = ({
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
   getEventColor: (eventName: string) => string
+  unseen: readonly string[]
 }) => (
   <EventQueryRow
     filtersAtom={spendAtom}
@@ -33,7 +35,7 @@ export const SpendRow = ({
     anyEvent={options.spend.filters.length > 0}
     withProfile={false}
     getEventColor={getEventColor}
-    offersUnseen
+    unseen={unseen}
     renderExtra={(spend, rowSchema, rowSchemaError) => (
       <>
         <RowAggregationPropertyPicker

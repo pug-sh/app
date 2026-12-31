@@ -53,9 +53,11 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
+import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
+import { eventMeantBy } from '@/lib/event-names'
 import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
@@ -111,6 +113,7 @@ import {
   userFlowCsv,
   weekdayHourCsv,
 } from './csv-export'
+import { drawnEvents } from './drawn-events'
 import { askedRows, rowMeasure, rowsFor, rowsMeasure } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
@@ -730,6 +733,29 @@ const Insights = () => {
   if (result.case === 'trends') resultSeriesCount = chartSeries.length
   if (result.case === 'funnel' || result.case === 'retention') resultSeriesCount = result.value.series.length
   const nestedTotals = result.case === 'trends' ? result.value.nestedTotals : EMPTY_ARRAY
+
+  // The events that haven't come in. Once one has, the chart is asked for again, over a period that ends now: the one on
+  // screen ended before the event did.
+  const drawn = useMemo(() => drawnEvents(resultSpec, result), [resultSpec, result])
+  const unseen = useUnseen(ofSpend ? [...chartEventKinds(), retentionOptions.spend.kind] : chartEventKinds(), {
+    drawn,
+    answer: queried,
+    onArrival: () => {
+      retry()
+      handleTimeRangeChange(refreshTimeRange(timeRange, { exactEnd: true }))
+    },
+  })
+  const alike = eventMeantBy(unseen, schema?.events)
+  // Its filters and its property stay, as they were meant for the event with this name.
+  const takeAlike = () => {
+    if (!alike) return
+    const [slip] = unseen
+    const rename = <T extends { kind: string }>(event: T) => (event.kind === slip ? { ...event, kind: alike } : event)
+    resetFilters(store.get(filtersAtom).map(rename))
+    setUserFlowConfig(config => ({ ...config, scope: rename(config.scope) }))
+    updateRetention({ spend: rename(retentionOptions.spend) })
+  }
+
   const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis
@@ -1132,6 +1158,7 @@ const Insights = () => {
               schema={schema}
               schemaError={schemaError}
               events={schema?.events}
+              unseen={unseen}
             />
           ) : (
             <>
@@ -1147,7 +1174,7 @@ const Insights = () => {
                 onlyRow={isSessions}
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
-                offersUnseen
+                unseen={unseen}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
                 capReason={eventCapReason(askedType)}
@@ -1162,6 +1189,7 @@ const Insights = () => {
                         schema={schema}
                         schemaError={schemaError}
                         getEventColor={getEventColorDot}
+                        unseen={unseen}
                       />
                     ) : null}
                   </>
@@ -1335,6 +1363,10 @@ const Insights = () => {
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
+                unseen={unseen}
+                alike={alike}
+                onTakeAlike={alike ? takeAlike : undefined}
+                goesOn={queried?.goesOn}
                 valueFormat={sessionFormat(resultSpec)}
                 spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
