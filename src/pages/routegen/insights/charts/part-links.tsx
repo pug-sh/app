@@ -31,7 +31,7 @@ export function PartLinksProvider({
   return <PartLinksContext value={linksTo}>{children}</PartLinksContext>
 }
 
-type OpenedFrom = 'bucket' | 'range' | 'row' | 'country' | 'chart'
+type OpenedFrom = 'bucket' | 'range' | 'row' | 'country' | 'step' | 'chart'
 
 // Count a use of a chart's links, by what of the chart it was opened from.
 export const countSeeEvents = (openedFrom: OpenedFrom) =>
