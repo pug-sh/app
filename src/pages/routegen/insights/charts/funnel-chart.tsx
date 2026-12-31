@@ -130,6 +130,8 @@ const FunnelTiming = ({ steps, className }: { steps: FunnelSeriesData['steps']; 
 // The vendored funnel lets a long name of a step run into the next one, and has no prop for it.
 const NAMES =
   '[&_div:has(>.text-muted-foreground)]:w-full [&_.text-muted-foreground]:w-full [&_.text-muted-foreground]:px-0.5 [&_.text-muted-foreground]:text-center'
+// It gives the counts and the names 16% of its height each, which is less than a line of text in a small tile.
+const LEAST_HEIGHTS = '[&_div:has(>.font-semibold)]:min-h-6 [&_div:has(>.text-muted-foreground)]:min-h-5'
 const NAME_LINES = {
   1: '[&_.text-muted-foreground]:truncate',
   2: '[&_.text-muted-foreground]:line-clamp-2 [&_.text-muted-foreground]:whitespace-normal [&_.text-muted-foreground]:wrap-anywhere',
@@ -192,7 +194,13 @@ const SingleFunnel = ({
       <div translate="no" className="contents">
         <VendoredFunnel
           // Isolated, or its numbers would lie over the page's filter bar. The box of a step may, so it is outside.
-          className={cn('isolate [&_.font-semibold]:font-medium', NAMES, NAME_LINES[nameLines], compact && 'h-full')}
+          className={cn(
+            'isolate [&_.font-semibold]:font-medium',
+            NAMES,
+            NAME_LINES[nameLines],
+            LEAST_HEIGHTS,
+            compact && 'h-full',
+          )}
           color={color}
           data={stages}
           formatPercentage={pct => formatPercent(pct)}
