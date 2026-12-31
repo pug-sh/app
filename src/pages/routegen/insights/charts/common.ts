@@ -232,7 +232,7 @@ export const useVendoredChartPrep = (
   // Comparison row after the series, then the band's, and last what is still counting: the tooltip colors its hover
   // dots from these rows by position, in child order, and the last two have no dot.
   const tooltipRows = useCallback(
-    (point: Record<string, unknown>) => {
+    (point: Record<string, unknown>, now?: Date) => {
       const value = (v: unknown, room: Room = 'full') =>
         point[PENDING_KEY] ? '\u2013' : formatValue(v === null ? Number.NaN : Number(v ?? 0), valueFormat, room)
       const rows = seriesNames.map((name, si) => ({
@@ -255,7 +255,7 @@ export const useVendoredChartPrep = (
       }
       const bucket = open ? open.dates.indexOf(point.date as Date) : -1
       if (open && bucket >= open.from) {
-        rows.push({ color: '', label: openBucketText(open, bucket, timeZone), value: '' })
+        rows.push({ color: '', label: openBucketText(open, bucket, timeZone, now), value: '' })
       }
       return rows
     },

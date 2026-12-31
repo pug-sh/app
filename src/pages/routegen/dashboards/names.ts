@@ -14,10 +14,26 @@ export type Match = { name: string; source: PropertySource }
 
 export const nameKey = ({ kind, name }: UsedName) => `${kind}:${name}`
 
+// Every place of a query that names an event.
+export const eventScopes = ({ events, session, userFlow, topK, map, retentionSpend }: InsightQuerySpec) =>
+  [
+    ...events.map(({ event }) => event),
+    session?.scope,
+    userFlow?.scope,
+    topK?.scope,
+    map?.scope,
+    retentionSpend?.event,
+  ].filter(scope => scope !== undefined)
+
+/** The events that a query names. */
+export const eventNames = (spec: InsightQuerySpec) => [
+  ...new Set(eventScopes(spec).flatMap(({ kind }) => (kind ? [kind] : []))),
+]
+
 // Goes through every name in a query and writes in what `match` gives for it. The one list of them: names.test.ts fails
 // on a field of the proto that it doesn't know, whether text or a place that holds a name.
 const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | undefined) => {
-  const { events, breakdowns, filterGroups, session, userFlow, topK, map, retentionSpend } = spec
+  const { events, breakdowns, filterGroups, userFlow, topK, map, retentionSpend } = spec
 
   const property = (name: string, numeric = false) => {
     if (!name) return name
@@ -34,9 +50,7 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
     }
   }
 
-  const scopes = [session?.scope, userFlow?.scope, topK?.scope, map?.scope, retentionSpend?.event]
-  for (const scope of [...events.map(({ event }) => event), ...scopes]) {
-    if (!scope) continue
+  for (const scope of eventScopes(spec)) {
     // An empty kind is any event.
     if (scope.kind) scope.kind = match({ kind: 'event', name: scope.kind, numeric: false })?.name ?? scope.kind
     mapFilters(scope.filters)

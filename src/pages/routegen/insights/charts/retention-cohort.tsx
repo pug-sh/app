@@ -96,7 +96,7 @@ export const RetentionCohort = ({
 
   return (
     // On paper nobody can scroll to the columns that a narrower page has no room for.
-    <div ref={watch} className="mt-4 flex flex-col max-h-full" data-keeps-width>
+    <div ref={watch} className="mt-4 flex max-h-[calc(100%-1rem)] flex-col" data-keeps-width>
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
       <div className="px-3 py-2 border-b border-border bg-muted/15 shrink-0">

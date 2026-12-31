@@ -40,8 +40,9 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 
 const Insights = (await import('./index.page')).default
 
+const KINDS = ['level_started', 'level_completed']
 const open = (...more: string[]) => {
-  const events = ['level_started', 'level_completed'].map(kind => ({ kind, filters: [] }))
+  const events = KINDS.map(kind => ({ kind, filters: [] }))
   const search = [`it=${InsightType.FUNNEL}`, `ef=${encodeURIComponent(JSON.stringify(events))}`, ...more]
   window.history.replaceState(null, '', `/insights?${search.join('&')}`)
   return render(<Insights />)
@@ -50,14 +51,16 @@ const SPLIT = `bd=${encodeURIComponent(JSON.stringify(['$browser']))}`
 
 const answer = (result: MessageInitShape<typeof FunnelResultSchema>) =>
   create(QueryResponseSchema, { result: { case: 'funnel', value: result } })
-const funnel = (...people: number[]) => [
-  { steps: people.map((total, i) => ({ eventKind: ['level_started', 'level_completed'][i], total })) },
-]
+const funnel = (...people: number[]) => [{ steps: people.map((total, i) => ({ eventKind: KINDS[i], total })) }]
 const asked = (call: number) => query.mock.calls[call][0].spec.sameProperties
 const inAddress = () => new URLSearchParams(window.location.search).get('fp')
 
+// Every answer lists all of the project's events, as the server's do.
 const sent = (...own: string[]) =>
-  create(GetFilterSchemaResponseSchema, { customPropertyKeys: own.map(name => ({ name, count: 5n })) })
+  create(GetFilterSchemaResponseSchema, {
+    events: KINDS.map(name => ({ name, count: 5n })),
+    customPropertyKeys: own.map(name => ({ name, count: 5n })),
+  })
 const WITH_ID: Record<string, GetFilterSchemaResponse> = {
   level_started: sent('level', 'attempt_id'),
   level_completed: sent('attempt_id', 'level', 'score'),
@@ -191,18 +194,31 @@ describe('what it says of what it counts', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('says that nothing was recorded where there is no event at all', async () => {
-    query.mockResolvedValue(
-      answer(
-        byTry({}, [
-          [0, 0],
-          [0, 0],
-        ]),
-      ),
-    )
-    open('fp=attempt_id')
-    expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
-    expect(saysOncePer()).toBeNull()
+  describe('where there is no event at all', () => {
+    beforeEach(() => {
+      query.mockResolvedValue(
+        answer(
+          byTry({}, [
+            [0, 0],
+            [0, 0],
+          ]),
+        ),
+      )
+    })
+
+    it('says that nothing was recorded', async () => {
+      open('fp=attempt_id')
+      expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+      expect(saysOncePer()).toBeNull()
+    })
+
+    it('says which events have never come in', async () => {
+      getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema))
+      open('fp=attempt_id')
+      expect(await reads('No events yet for level_started, level_completed')).toBeTruthy()
+      expect(screen.queryByText(/in this period/)).toBeNull()
+      expect(saysOncePer()).toBeNull()
+    })
   })
 
   it('names the property of the chart on screen until the next answer is there', async () => {
@@ -374,6 +390,7 @@ it.each([
   query.mockResolvedValue(answer({}))
   open(...more)
   expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+  await act(async () => {}) // it warns in an effect, which can have its turn after the words are drawn
   expect(warn).toHaveBeenCalledTimes(times)
 })
 

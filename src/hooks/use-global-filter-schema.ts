@@ -1,17 +1,27 @@
 import { t } from '@lingui/core/macro'
-import { useAtomValue } from 'jotai'
+import { atom, useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { isUnseen } from '@/lib/event-names'
 import { nameComma } from '@/lib/intl'
 
+/** What the events of a kind have. Of one that hasn't come in yet, `unseen`, it is what Pug knows beforehand. */
+export type EventSchema = GetFilterSchemaResponse & { unseen?: boolean }
+
+// Goes up as an event comes in whose properties were read before that. Whoever shows properties reads them again then.
+export const arrivalsAtom = atom(0)
+
 const CACHE_TTL = 300_000 // 5 minutes
+const UNSEEN_TTL = 55_000 // Less than the minute after which such an event is asked for again.
 const FAILURE_TTL = 30_000 // 30 seconds
-const schemaCache = new Map<string, { data: GetFilterSchemaResponse; ts: number }>()
+const schemaCache = new Map<string, { data: EventSchema; ts: number }>()
 const failureCache = new Map<string, number>()
-const inFlight = new Map<string, Promise<GetFilterSchemaResponse>>()
+const inFlight = new Map<string, Promise<EventSchema>>()
+// The events whose properties were read before they came in.
+const readTooEarly = new Set<string>()
 // The project the cache was last read for: a switch empties it, so the next project's schemas are fresh.
 let cachedProjectId: string | undefined
 
@@ -19,10 +29,35 @@ export const clearSchemaCache = () => {
   schemaCache.clear()
   inFlight.clear()
   failureCache.clear()
+  readTooEarly.clear()
 }
 
 const cacheKey = (kind: string, headers: Record<string, string> | undefined) =>
   `${headers?.['x-project-id'] ?? ''}\0${kind}`
+
+/**
+ * Takes the events that a read of the project's names brought, whichever read it was. What was read of one before it
+ * came in is out of date, so everyone who shows its properties reads them again.
+ */
+export const noteNamesAtom = atom(null, (get, set, events: readonly EventNameMeta[]) => {
+  const headers = get(projectHeaderAtom)
+  const arrived = events.map(({ name }) => cacheKey(name, headers)).filter(key => readTooEarly.has(key))
+  if (arrived.length === 0) return
+  for (const key of arrived) {
+    readTooEarly.delete(key)
+    // The read that brought the event can have brought its properties too.
+    if (schemaCache.get(key)?.data.unseen) schemaCache.delete(key)
+  }
+  set(arrivalsAtom, count => count + 1)
+})
+
+const withStandard = async (kind: string, schema: GetFilterSchemaResponse): Promise<EventSchema> => {
+  // The names and the properties are two reads, and the event can come in between them.
+  if (!isUnseen(schema.events, kind) || schema.customPropertyKeys.length > 0) return schema
+  // On demand: it brings the fields of all the standard events along.
+  const { standardProperties } = await import('@/lib/well-known-events')
+  return { ...schema, unseen: true, customPropertyKeys: standardProperties(kind) }
+}
 
 export const fetchSchemaForKind = (
   kind: string,
@@ -38,7 +73,7 @@ export const fetchSchemaForKind = (
   const key = cacheKey(kind, headers)
   const cached = schemaCache.get(key)
   if (cached) {
-    if (Date.now() - cached.ts > CACHE_TTL) {
+    if (Date.now() - cached.ts > (isUnseen(cached.data.events, kind) ? UNSEEN_TTL : CACHE_TTL)) {
       schemaCache.delete(key)
     } else {
       return Promise.resolve(cached.data)
@@ -60,10 +95,11 @@ export const fetchSchemaForKind = (
 
   const request = (async () => {
     try {
-      const resp = await rpc.getFilterSchema({ eventKind: kind }, { headers })
-      schemaCache.set(key, { data: resp, ts: Date.now() })
+      const schema = await withStandard(kind, await rpc.getFilterSchema({ eventKind: kind }, { headers }))
+      schemaCache.set(key, { data: schema, ts: Date.now() })
+      if (schema.unseen) readTooEarly.add(key)
       failureCache.delete(key)
-      return resp
+      return schema
     } catch (err) {
       failureCache.set(key, Date.now())
       throw err
@@ -90,18 +126,22 @@ const intersectByName = <T extends { name: string }>(lists: T[][]): T[] => {
   return lists[0].filter(x => presentInAll.has(x.name))
 }
 
-const NO_KINDS: GetFilterSchemaResponse[] = []
+/** The schemas that say what several events have in common: not those of unseen events, unless there are no others. */
+export const withoutUnseen = (schemas: EventSchema[]) => {
+  const known = schemas.filter(({ unseen }) => !unseen)
+  return known.length > 0 ? known : schemas
+}
 
-const buildCommonSchema = (
-  baseSchema: GetFilterSchemaResponse | null,
-  scoped: GetFilterSchemaResponse[],
-): GetFilterSchemaResponse | null => {
-  if (scoped.length === 0) return baseSchema
-  const first = scoped[0]
+const NO_KINDS: EventSchema[] = []
+
+const buildCommonSchema = (baseSchema: GetFilterSchemaResponse | null, scoped: EventSchema[]): EventSchema | null => {
+  const schemas = withoutUnseen(scoped)
+  if (schemas.length === 0) return baseSchema
+  const first = schemas[0]
   return {
     ...first,
-    autoPropertyKeys: intersectByName(scoped.map(s => s.autoPropertyKeys)),
-    customPropertyKeys: intersectByName(scoped.map(s => s.customPropertyKeys)),
+    autoPropertyKeys: intersectByName(schemas.map(s => s.autoPropertyKeys)),
+    customPropertyKeys: intersectByName(schemas.map(s => s.customPropertyKeys)),
     profilePropertyKeys: baseSchema?.profilePropertyKeys ?? first.profilePropertyKeys,
   }
 }
@@ -117,6 +157,7 @@ export const useGlobalFilterSchema = ({
 }) => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
+  const arrivals = useAtomValue(arrivalsAtom)
 
   const projectId = headers?.['x-project-id'] ?? ''
 
@@ -127,7 +168,7 @@ export const useGlobalFilterSchema = ({
 
   const [result, setResult] = useState<{
     key: string
-    schemas: GetFilterSchemaResponse[] | null
+    schemas: EventSchema[] | null
     error: string | null
   }>({
     key: '',
@@ -149,7 +190,7 @@ export const useGlobalFilterSchema = ({
     const loadSchemas = async () => {
       const results = await Promise.allSettled(kinds.map(kind => fetchSchemaForKind(kind, insightsRPC, headers)))
       if (cancelled) return
-      const schemas: GetFilterSchemaResponse[] = []
+      const schemas: EventSchema[] = []
       const failures: string[] = []
       for (const r of results) {
         if (r.status === 'fulfilled') schemas.push(r.value)
@@ -176,13 +217,13 @@ export const useGlobalFilterSchema = ({
     return () => {
       cancelled = true
     }
-  }, [kindsKey, insightsRPC, headers])
+  }, [kindsKey, insightsRPC, headers, arrivals])
 
   const hasKinds = kindsKey !== '[]'
   const isCurrent = result.key === kindsKey
   const scopedSchemas = hasKinds && isCurrent ? result.schemas : null
   const scopedError = hasKinds && isCurrent ? result.error : null
-  const schema = useMemo(
+  const schema = useMemo<EventSchema | null>(
     () => (scopedSchemas ? buildCommonSchema(baseSchema, scopedSchemas) : baseSchema),
     [baseSchema, scopedSchemas],
   )

@@ -1,7 +1,9 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import { KINDS } from '@/test/event-kinds'
 import { speak } from '@/test/speak'
-import { partitionEventProps, resolveInlineProps } from './well-known-events'
+import { partitionEventProps, resolveInlineProps, standardProperties } from './well-known-events'
 
 // The SDKs send a well-known field under its camelCase JSON name (`screenName`) and ingest stores keys as sent, while
 // the schemas name it in snake_case (`screen_name`). Either spelling is the field, shown under the key it came with.
@@ -287,6 +289,30 @@ describe('resolveInlineProps', () => {
 
   it('reads a number sent under the camelCase name', () => {
     expect(resolveInlineProps('rage_click', { element: 'Buy', clickCount: 4 }).headline).toBe('Buy ×4')
+  })
+})
+
+describe('what a standard event will bring', () => {
+  const listed = (kind: string) =>
+    standardProperties(kind).map(({ name, valueType }) => `${name} ${PropertyValueType[valueType]}`)
+
+  it('is its fields, as the SDKs name them and the server keeps them', () => {
+    expect(listed('chat_attachment_uploaded')).toContain('sizeBytes INTEGER')
+    expect(listed('add_to_cart')).toContain('quantity INTEGER')
+    expect(listed('add_to_cart')).toContain('price FLOAT')
+    expect(listed('mcp_tool_called')).toContain('isError BOOLEAN')
+    // A duration is kept as a number of seconds.
+    expect(listed('mcp_tool_called')).toContain('duration FLOAT')
+  })
+
+  it.each(KINDS)('is known for %s', (kind, message) => {
+    const properties = standardProperties(kind)
+    expect(properties.map(({ name }) => name)).toEqual(message.fields.map(({ jsonName }) => jsonName))
+    expect(properties.filter(({ valueType }) => valueType === PropertyValueType.OTHER)).toEqual([])
+  })
+
+  it.each(['loyalty_card_opened', 'constructor'])("isn't known for %s", kind => {
+    expect(standardProperties(kind)).toEqual([])
   })
 })
 

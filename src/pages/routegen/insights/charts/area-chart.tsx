@@ -170,9 +170,7 @@ export const AreaChart = memo(function AreaChart({
           <XAxis />
           {/* Its old labels fade out, and a column that narrows under them cuts them. A new key drops them instead. */}
           <YAxis key={takesBand ? margin.left : undefined} formatValue={formatTick} />
-          {open ? (
-            <OpenShade open={open} id={paint} colors={seriesColors} goals={goals} onCaption={onEndCaption} />
-          ) : null}
+          {open ? <OpenShade open={open} goals={goals} onCaption={onEndCaption} /> : null}
           {band ? (
             <StillBands>
               <Band

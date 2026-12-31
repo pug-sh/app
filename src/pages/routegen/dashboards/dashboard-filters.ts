@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { type EventSchema, withoutUnseen } from '@/hooks/use-global-filter-schema'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import { limitViolation } from '@/lib/query-limits'
 import { boardSpendFilters } from '../insights/retention-options'
@@ -39,7 +40,8 @@ export const dashboardEventKinds = (tiles: DashboardTile[]) => {
   return [...new Set(kinds.filter(Boolean))].sort()
 }
 
-export const commonDashboardSchema = (base: GetFilterSchemaResponse, schemas: GetFilterSchemaResponse[]) => {
+export const commonDashboardSchema = (base: GetFilterSchemaResponse, scoped: EventSchema[]): EventSchema => {
+  const schemas = withoutUnseen(scoped)
   if (schemas.length === 0) return base
   const common = (select: (schema: GetFilterSchemaResponse) => PropertyKeyMeta[]) =>
     select(schemas[0]).filter(key =>
@@ -49,6 +51,7 @@ export const commonDashboardSchema = (base: GetFilterSchemaResponse, schemas: Ge
     )
   return {
     ...base,
+    unseen: schemas[0].unseen,
     autoPropertyKeys: common(schema => schema.autoPropertyKeys),
     customPropertyKeys: common(schema => schema.customPropertyKeys),
   }

@@ -135,10 +135,12 @@ const SeenPicker = ({
 const EventPicker = ({
   entry,
   inSentence,
+  unseen,
   onChange,
 }: {
   entry: EventFilterEntry
   inSentence: boolean
+  unseen?: readonly string[]
   onChange: (entry: EventFilterEntry) => void
 }) => {
   const { kind, filters } = entry
@@ -161,6 +163,7 @@ const EventPicker = ({
         events={events ?? []}
         eventsLoaded={events !== undefined}
         schemaError={schemaError}
+        unseen={unseen}
       />
     )
   }
@@ -198,11 +201,15 @@ const EventPicker = ({
 export const ChoicePicker = ({
   choice,
   inSentence = false,
+  unseen,
   onPick,
 }: {
   choice: GoalChoice
-  // Whether it stands among words, where an event's picker looks like the other two.
+  // Whether it stands among words, where an event's picker looks like the other two. That is in an idea, which compares
+  // people who were here already, so there it offers no event that hasn't come in.
   inSentence?: boolean
+  // Its event, if that hasn't come in.
+  unseen?: readonly string[]
   onPick: (choice: GoalChoice) => void
 }) => {
   switch (choice.type) {
@@ -235,6 +242,7 @@ export const ChoicePicker = ({
         <EventPicker
           entry={choice.entry}
           inSentence={inSentence}
+          unseen={unseen}
           onChange={entry => onPick({ type: 'event', entry })}
         />
       )

@@ -57,9 +57,12 @@ import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
 import { drawnViewMode } from './tile-settings'
+import { useTileEvents } from './use-tile-events'
 
 type TileAnswer = ReturnType<typeof resultFor> & {
   age?: AnswerAge
+  // Whether a Refresh asked for it, so that it isn't one that the server kept.
+  isNew?: boolean
   // Until when it counts, if its window wasn't over.
   countedTo?: Date
   picked?: TimeRange
@@ -126,6 +129,7 @@ export const DashboardInsightContent = ({
   refreshes,
   onAnswerAge,
   onShown,
+  onMissed,
   editing = false,
   held = false,
 }: {
@@ -168,6 +172,9 @@ export const DashboardInsightContent = ({
   onAnswerAge?: (age: AnswerAge | undefined) => void
   // Gets undefined while no answer is up, as after a failure.
   onShown?: (shown: ShownAnswer | undefined) => void
+  // On a board, runs the tile again, for an event that came in after its answer was made. With it, the tile says which
+  // events haven't come in.
+  onMissed?: () => void
   // Its board is, so nothing in the chart leads away from it.
   editing?: boolean
   // The page hasn't scrolled near it, or its query isn't settled, so it asks for no answer yet, and looks as it does while
@@ -264,7 +271,7 @@ export const DashboardInsightContent = ({
     if (askedRefreshes.current !== refreshes) {
       const fresh = await ask(0)
       askedRefreshes.current = refreshes
-      return fresh
+      return { ...fresh, isNew: true }
     }
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
@@ -303,6 +310,8 @@ export const DashboardInsightContent = ({
     },
     { enabled: runs, debounceMs: 0 },
   )
+
+  const { unseen, alike } = useTileEvents({ answer: data, loading, onMissed })
 
   // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it. It reads
   // the tile's own spec, as the query's has no formulas.
@@ -440,6 +449,9 @@ export const DashboardInsightContent = ({
           counted={data?.counted}
           onEndCaption={onEndCaption}
           emptyQualifier={emptyQualifier}
+          unseen={unseen}
+          alike={alike}
+          movesOn={data?.goesOn && !!data.picked?.label}
           spendHas={spendHas}
         />
       </PartLinksProvider>

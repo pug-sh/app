@@ -1,26 +1,8 @@
-import { readdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { type DescField, type DescFile, type DescMessage, getOption, hasOption, ScalarType } from '@bufbuild/protobuf'
+import { type DescField, type DescMessage, ScalarType } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { kind as kindOption } from '@/api/genproto/common/events/v1/options_pb'
+import { KINDS } from '@/test/event-kinds'
 import { propertyHero } from './heroes'
 import { propertiesCard } from './sections'
-
-// Every kind the protos define, read from the generated descriptors, so a kind the backend adds is checked as soon as
-// `bun run generate` brings it in. Not import.meta.glob: knip would read every generated file as used, and flag its
-// ignore of them.
-const dir = join(process.cwd(), 'src/api/genproto/common/events/v1')
-const modules = await Promise.all(
-  readdirSync(dir)
-    .filter(path => path.endsWith('_events_pb.ts'))
-    .map(path => import(/* @vite-ignore */ join(dir, path))),
-)
-const KINDS = modules
-  .flatMap(exports => Object.values(exports))
-  .filter((value): value is DescFile => (value as DescFile | undefined)?.kind === 'file')
-  .flatMap(file => file.messages)
-  .filter(message => hasOption(message, kindOption))
-  .map((message): [string, DescMessage] => [getOption(message, kindOption), message])
 
 // Any value of a field's type: a drawing reads what its schema promises, so a value of the right shape draws.
 const sampleOf = (field: DescField) => {

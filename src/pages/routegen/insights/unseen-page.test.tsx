@@ -1,0 +1,229 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+  type QueryRequest,
+  QueryResponseSchema,
+  RetentionMeasure,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { insightsSearchFromSpec } from '@/lib/insights-link'
+import '@/lib/well-known-events'
+import { runClock } from '@/test/run-clock'
+import { sentence } from '@/test/sentence'
+
+const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query, getFilterSchema }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Acme' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
+})
+
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 400 }),
+}))
+
+// Its picture is drawn on a canvas, which happy-dom has none of.
+vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
+
+const Insights = (await import('./index.page')).default
+
+const NOW = new Date('2026-12-31T12:00:00Z')
+const YESTERDAY = new Date('2026-12-30T00:00:00Z')
+
+// When each event first came in, and the names that the server lists where that is an older copy.
+let cameIn: Record<string, Date>
+let olderList: string[] | undefined
+
+type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
+const about = (kind: string, more = {}): Spec => ({
+  insightType: InsightType.TRENDS,
+  events: [{ event: { kind }, ...more }],
+})
+const search = (spec: Spec, to = NOW) =>
+  insightsSearchFromSpec(create(InsightQuerySpecSchema, spec), { from: YESTERDAY, to }, Granularity.DAY)
+
+const pass = (seconds = 5) => runClock(seconds)
+const open = async (params: string) => {
+  window.history.replaceState(null, '', `/insights?${params}`)
+  render(
+    <Provider store={createStore()}>
+      <Insights />
+    </Provider>,
+  )
+  await pass()
+}
+const lastAsked = (): QueryRequest => query.mock.lastCall?.[0]
+const total = () => document.querySelector('p.tabular-nums')?.textContent
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW })
+  clearSchemaCache()
+  cameIn = { purchase: YESTERDAY }
+  olderList = undefined
+  getFilterSchema.mockReset().mockImplementation(async () =>
+    create(GetFilterSchemaResponseSchema, {
+      events: (olderList ?? Object.keys(cameIn)).map(name => ({ name, count: 5n })),
+    }),
+  )
+  query.mockReset().mockImplementation(async ({ spec, timeRange }: QueryRequest) => {
+    const answer = (result: MessageInitShape<typeof QueryResponseSchema>['result']) =>
+      create(QueryResponseSchema, { result })
+    if (spec?.insightType === InsightType.USER_FLOW) return answer({ case: 'userFlow', value: {} })
+    if (spec?.insightType === InsightType.RETENTION) {
+      const cohorts = [{ cohort: YESTERDAY.toISOString(), cohortSize: 5, values: [0, 0] }]
+      return answer({ case: 'retention', value: { series: [{ cohorts }] } })
+    }
+    const end = timestampDate(timeRange!.to!)
+    const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
+    const series = kinds
+      .filter(kind => cameIn[kind] < end)
+      .map(eventKind => ({ eventKind, points: [{ time: timestampFromDate(YESTERDAY), value: 3 }], total: 3 }))
+    return answer({ case: 'trends', value: { series } })
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('a chart of an event that has not come in', () => {
+  const NONE_YET = sentence('No wishlist_added events yet')
+  const FILLS = 'This chart fills by itself once they come in'
+
+  it('is picked by its name, and draws itself once the event is in', async () => {
+    await open('')
+    fireEvent.click(screen.getByText('Any event'))
+    fireEvent.change(screen.getByPlaceholderText('Search or type a name...'), { target: { value: 'wishlist' } })
+    fireEvent.click(screen.getByRole('option', { name: /wishlist_added/ }))
+    await pass()
+    expect(screen.getByText('none yet')).toBeTruthy()
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.getByText(FILLS)).toBeTruthy()
+
+    const questions = query.mock.calls.length
+    await pass(120)
+    expect(query).toHaveBeenCalledTimes(questions)
+
+    cameIn.wishlist_added = new Date()
+    await pass(65)
+    expect(query).toHaveBeenCalledTimes(questions + 1)
+    expect(total()).toBe('3')
+    expect(screen.queryByText('none yet')).toBeNull()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+
+    await pass(600)
+    expect(query).toHaveBeenCalledTimes(questions + 1)
+  })
+
+  it('says so until the next answer is there, and never that nothing was recorded', async () => {
+    await open(search(about('wishlist_added'), new Date('2026-12-31T23:59:59Z')))
+    const answerNow = query.getMockImplementation()
+    let land = () => {}
+    query.mockImplementationOnce(request => new Promise(resolve => (land = () => resolve(answerNow?.(request)))))
+    cameIn.wishlist_added = new Date()
+    await pass(65)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.getByText('none yet')).toBeTruthy()
+
+    await act(async () => land())
+    expect(total()).toBe('3')
+    expect(screen.queryByText('none yet')).toBeNull()
+  })
+
+  // A link's dates stay as they are, and what comes in after them isn't in the chart.
+  it('makes no promise for the dates of a link', async () => {
+    await open(search(about('wishlist_added')))
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.queryByText(FILLS)).toBeNull()
+  })
+
+  it('asks for nothing in a tab that nobody looks at', async () => {
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await open(search(about('wishlist_added')))
+    const questions = getFilterSchema.mock.calls.length
+    cameIn.wishlist_added = new Date()
+    await pass(3600)
+    expect(getFilterSchema).toHaveBeenCalledTimes(questions)
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('none yet')).toBeTruthy()
+  })
+
+  // As after a reload soon after the first one came in: the server keeps its list of names for a few minutes.
+  it('is none where the chart shows it already', async () => {
+    cameIn.wishlist_added = YESTERDAY
+    olderList = ['purchase']
+    await open(search(about('wishlist_added')))
+    expect(total()).toBe('3')
+    expect(screen.queryByText('none yet')).toBeNull()
+    olderList = undefined
+    await pass(300)
+    expect(query).toHaveBeenCalledTimes(1)
+  })
+
+  it('can add up a number that the event will have', async () => {
+    await open(search(about('wishlist_added', { aggregation: AggregationType.SUM, aggregationProperty: 'total' })))
+    fireEvent.click(screen.getByText('total').closest('button') as HTMLElement)
+    await pass()
+    expect(screen.getAllByRole('option').map(({ textContent }) => textContent)).toEqual([
+      expect.stringContaining('price'),
+    ])
+  })
+})
+
+describe('a name that is only nearly right', () => {
+  const inBerlin = { property: 'city', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value: 'Berlin' }
+  const slip = { kind: 'purchse', filters: [inBerlin] }
+  const right = { kind: 'purchase', filters: [inBerlin] }
+
+  it.each<[string, Spec, Spec]>([
+    ['a row', { events: [{ event: slip }] }, { events: [{ event: right }] }],
+    [
+      'a user flow',
+      { insightType: InsightType.USER_FLOW, userFlow: { scope: slip, maxHops: 3 } },
+      { userFlow: { scope: right } },
+    ],
+    [
+      'what a sum is divided by',
+      {
+        insightType: InsightType.RETENTION,
+        retentionMeasure: RetentionMeasure.RETURN_ON_SPEND,
+        events: [
+          { event: { kind: 'purchase' } },
+          { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'total' },
+        ],
+        retentionSpend: { event: slip, amountProperty: 'cost' },
+      },
+      { retentionSpend: { event: right, amountProperty: 'cost' } },
+    ],
+  ])('gives way to the right one, and its filters stay: %s', async (_, spec, corrected) => {
+    await open(search({ insightType: InsightType.TRENDS, ...spec }))
+    fireEvent.click(within(screen.getByText(sentence('Did you mean purchase?'))).getByRole('button'))
+    await pass()
+    expect(lastAsked().spec).toMatchObject(corrected)
+    expect(screen.queryByText(sentence('Did you mean purchase?'))).toBeNull()
+    expect(screen.queryByText('none yet')).toBeNull()
+  })
+})
