@@ -20,17 +20,50 @@ const point = { value: 3 }
 
 describe('the events that a trend has something of', () => {
   const two = { insightType: InsightType.TRENDS, events: events('purchase', 'wishlist_added') }
-
-  it('are those with a line', () => {
-    const series = [{ eventKind: 'purchase', points: [point] }]
-    expect(drawn(two, { case: 'trends', value: { series } })).toEqual(['purchase'])
-    expect(drawn(two, { case: 'trends', value: {} })).toEqual([])
+  const line = (eventKind: string, values: number[], total?: number) => ({
+    eventKind,
+    points: values.map(value => ({ value })),
+    total,
   })
 
-  it('are the one it is about, where its lines are parts of that', () => {
+  // The server gives each of several events a line, of zeros where only the others have something.
+  it.each<[string, ReturnType<typeof line>[], string[]]>([
+    ['one that never came in', [line('purchase', [4, 0, 2]), line('wishlist_added', [0, 0, 0])], ['purchase']],
+    [
+      'one that came in on the last day',
+      [line('purchase', [4, 0, 2]), line('wishlist_added', [0, 0, 1])],
+      ['purchase', 'wishlist_added'],
+    ],
+    [
+      'one with nothing but refunds',
+      [line('purchase', [40, 25]), line('wishlist_added', [0, -4])],
+      ['purchase', 'wishlist_added'],
+    ],
+    [
+      'one that never came in, split by country',
+      [
+        line('purchase', [1, 1]),
+        line('purchase', [0, 1]),
+        line('wishlist_added', [0, 0]),
+        line('wishlist_added', [0, 0]),
+      ],
+      ['purchase'],
+    ],
+    // One order a day doesn't vary within any day, and all of them do.
+    ['how much amounts vary', [line('purchase', [0, 0, 0], 17.6), line('wishlist_added', [0, 0, 0], 0)], ['purchase']],
+    ['neither', [], []],
+  ])('are those with a value in their lines: %s', (_, series, names) => {
+    expect(drawn(two, { case: 'trends', value: { series } })).toEqual(names)
+  })
+
+  // By itself an event has lines only once it is in, whatever its amounts.
+  it('are the one it is about, where it is alone', () => {
     const one = { insightType: InsightType.TRENDS, events: events('wishlist_added') }
     const nestedTotals = [{ breakdownValues: ['DE'], total: 3 }]
     expect(drawn(one, { case: 'trends', value: { nestedTotals } })).toEqual(['wishlist_added'])
+    expect(drawn(one, { case: 'trends', value: { series: [line('wishlist_added', [0, 0])] } })).toEqual([
+      'wishlist_added',
+    ])
 
     const visits = { insightType: InsightType.TRENDS, session: { scope: { kind: 'wishlist_added' } } }
     expect(drawn(visits, { case: 'trends', value: { series: [{ points: [point] }] } })).toEqual(['wishlist_added'])

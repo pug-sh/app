@@ -22,6 +22,7 @@ import {
   type TrendsDraw,
   useTrendsDraw,
   withoutFormulas,
+  withoutUnseen,
 } from './formula-series'
 import type { WrittenFormula } from './formula-state'
 import { emptyReadsAsZero } from './helpers'
@@ -427,6 +428,31 @@ describe('drawnSpec', () => {
   it('gives a note the plain answer while no formula draws', () => {
     const spec = asked('visit', 'signup')
     expect(noted(spec, onScreen(2, formula('B /'))).result.current).toBe(spec)
+  })
+})
+
+describe('withoutUnseen', () => {
+  const rows = [series(0, [4, 8]), series(1, [0, 0])]
+  const plain = formulaDraw('B / A', undefined, false)
+
+  it('leaves out the line of an event that has not come in, and a formula still reads it', () => {
+    const drawing = draw(rows, withoutUnseen(plain, ['signup']))
+    expect(drawing.names).toEqual(['visit', 'Rate'])
+    expect(values(drawing, 0)).toEqual([4, 8])
+    expect(values(drawing, 1)).toEqual([0, 0])
+  })
+
+  it('leaves the other lines the colours that they have once it is in', () => {
+    const split = { ...plain, formulas: [] }
+    const byCountry = [series(0, [0], { country: 'DE' }), series(1, [5], { country: 'DE' })]
+    const [, colour] = draw(byCountry, split).colors
+    expect(draw(byCountry, withoutUnseen(split, ['visit'])).colors).toEqual([colour])
+  })
+
+  // It would stay hidden there once the event is in.
+  it('hides nothing in the chart of a note', () => {
+    const spec = drawnSpec(asked('visit', 'signup'), withoutUnseen(plain, ['signup']))
+    expect(spec?.events.map(({ hidden }) => hidden)).toEqual([false, false])
   })
 })
 

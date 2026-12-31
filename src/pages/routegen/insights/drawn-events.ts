@@ -3,8 +3,13 @@ import type {
   InsightQuerySpec,
   QueryResponse,
   RetentionResult,
+  TrendSeries,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventNames } from '../dashboards/names'
+
+// Each of several events has a line, of zeros where only the others have something. How much amounts vary can be 0 in
+// every bucket and still have a total.
+const hasValue = ({ points, total }: TrendSeries) => total !== 0 || points.some(({ value }) => value !== 0)
 
 const inFunnel = ({ events }: InsightQuerySpec, { series, stepEvents }: FunnelResult) => [
   ...series.flatMap(({ steps }) => steps.filter(({ total }) => total > 0).map(({ eventKind }) => eventKind)),
@@ -52,7 +57,9 @@ const hasAnything = (result: QueryResponse['result']) => {
 const inAnswer = (spec: InsightQuerySpec, result: QueryResponse['result']) => {
   if (result.case === 'funnel') return inFunnel(spec, result.value)
   if (result.case === 'retention') return inRetention(spec, result.value)
-  if (result.case === 'trends' && spec.events.length > 1) return result.value.series.map(({ eventKind }) => eventKind)
+  if (result.case === 'trends' && spec.events.length > 1) {
+    return result.value.series.filter(hasValue).map(({ eventKind }) => eventKind)
+  }
   return hasAnything(result) ? eventNames(spec) : []
 }
 

@@ -1,7 +1,7 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
-import { useUnseen } from '@/hooks/use-unseen'
+import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { eventMeantBy } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents } from '../insights/drawn-events'
@@ -76,7 +76,7 @@ export const useTileEvents = ({
   // One that has just come in is missing from the chart until its run is done.
   const comesIn = missed.map(({ name }) => name).filter(name => awaited.current.has(name))
   return {
-    unseen: lacking.filter(name => unseen.includes(name) || comesIn.includes(name)),
+    unseen: useStable(lacking.filter(name => unseen.includes(name) || comesIn.includes(name))),
     alike: eventMeantBy(unseen, known),
   }
 }

@@ -1,8 +1,8 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -20,8 +20,13 @@ import { insightsSearchFromSpec } from '@/lib/insights-link'
 import '@/lib/well-known-events'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
+import { trendSeries } from '@/test/trend-answers'
 
-const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+const { query, getFilterSchema, chart } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  chart: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -47,6 +52,15 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 // Its picture is drawn on a canvas, which happy-dom has none of.
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
 
+vi.mock('./content', async importOriginal => {
+  const actual = await importOriginal<typeof import('./content')>()
+  const InsightsContent = (props: ComponentProps<typeof actual.InsightsContent>) => {
+    chart(props)
+    return <actual.InsightsContent {...props} />
+  }
+  return { ...actual, InsightsContent }
+})
+
 const Insights = (await import('./index.page')).default
 
 const NOW = new Date('2026-12-31T12:00:00Z')
@@ -67,15 +81,18 @@ const search = (spec: Spec, to = NOW) =>
 const pass = (seconds = 5) => runClock(seconds)
 const open = async (params: string) => {
   window.history.replaceState(null, '', `/insights?${params}`)
-  render(
-    <Provider store={createStore()}>
+  const store = createStore()
+  const page = () => (
+    <Provider store={store}>
       <Insights />
-    </Provider>,
+    </Provider>
   )
+  const { rerender } = render(page())
   await pass()
+  return { drawAgain: () => rerender(page()) }
 }
 const lastAsked = (): QueryRequest => query.mock.lastCall?.[0]
-const total = () => document.querySelector('p.tabular-nums')?.textContent
+const totals = () => [...document.querySelectorAll('p.tabular-nums')].map(({ textContent }) => textContent)
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
@@ -97,9 +114,7 @@ beforeEach(() => {
     }
     const end = timestampDate(timeRange!.to!)
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
-    const series = kinds
-      .filter(kind => cameIn[kind] < end)
-      .map(eventKind => ({ eventKind, points: [{ time: timestampFromDate(YESTERDAY), value: 3 }], total: 3 }))
+    const series = trendSeries(kinds, YESTERDAY, kind => (cameIn[kind] < end ? 3 : undefined))
     return answer({ case: 'trends', value: { series } })
   })
 })
@@ -129,7 +144,7 @@ describe('a chart of an event that has not come in', () => {
     cameIn.wishlist_added = new Date()
     await pass(65)
     expect(query).toHaveBeenCalledTimes(questions + 1)
-    expect(total()).toBe('3')
+    expect(totals()).toEqual(['3'])
     expect(screen.queryByText('none yet')).toBeNull()
     expect(screen.queryByText(NONE_YET)).toBeNull()
 
@@ -149,9 +164,41 @@ describe('a chart of an event that has not come in', () => {
     expect(screen.getByText('none yet')).toBeTruthy()
 
     await act(async () => land())
-    expect(total()).toBe('3')
+    expect(totals()).toEqual(['3'])
     expect(screen.queryByText('none yet')).toBeNull()
   })
+
+  // The answer has a line of zeros for it then.
+  it('is told of beside another event too, until it is in', async () => {
+    const events = ['purchase', 'wishlist_added'].map(kind => ({ event: { kind } }))
+    await open(search({ insightType: InsightType.TRENDS, events }, new Date('2026-12-31T23:59:59Z')))
+    expect(screen.getAllByText('none yet')).toHaveLength(1)
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(totals()).toEqual(['3'])
+
+    cameIn.wishlist_added = new Date()
+    await pass(65)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(totals()).toEqual(['3', '3'])
+    expect(screen.queryByText('none yet')).toBeNull()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+
+    await pass(600)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  // The chart is drawn again for a prop that is another object than before, as with each key typed into the form.
+  it.each(['purchase', 'wishlist_added'])(
+    'leaves the chart alone while only the page is drawn again: %s',
+    async kind => {
+      const { drawAgain } = await open(search(about(kind)))
+      const before = chart.mock.lastCall?.[0]
+      drawAgain()
+      const after = chart.mock.lastCall?.[0]
+      expect(after).not.toBe(before)
+      expect(Object.keys(after).filter(name => !Object.is(after[name], before[name]))).toEqual([])
+    },
+  )
 
   // A link's dates stay as they are, and what comes in after them isn't in the chart.
   it('makes no promise for the dates of a link', async () => {
@@ -176,7 +223,7 @@ describe('a chart of an event that has not come in', () => {
     cameIn.wishlist_added = YESTERDAY
     olderList = ['purchase']
     await open(search(about('wishlist_added')))
-    expect(total()).toBe('3')
+    expect(totals()).toEqual(['3'])
     expect(screen.queryByText('none yet')).toBeNull()
     olderList = undefined
     await pass(300)
@@ -225,5 +272,18 @@ describe('a name that is only nearly right', () => {
     expect(lastAsked().spec).toMatchObject(corrected)
     expect(screen.queryByText(sentence('Did you mean purchase?'))).toBeNull()
     expect(screen.queryByText('none yet')).toBeNull()
+  })
+
+  it('is gone with the click, though its chart stays up until the right one is there', async () => {
+    cameIn.signup = YESTERDAY
+    const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchse' } }]
+    await open(search({ insightType: InsightType.TRENDS, events }))
+    expect(totals()).toEqual(['3'])
+    query.mockImplementationOnce(() => new Promise(() => {}))
+    fireEvent.click(within(screen.getByText(sentence('Did you mean purchase?'))).getByRole('button'))
+    await pass()
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(totals()).toEqual(['3'])
+    expect(screen.queryByText(sentence('Did you mean purchase?'))).toBeNull()
   })
 })

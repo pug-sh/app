@@ -25,7 +25,7 @@ import { formatTooltipDate } from '../insights/charts/helpers'
 import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
 import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
@@ -187,7 +187,8 @@ export const InsightTileView = ({
     () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
     [result, flowProperty],
   )
-  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const asked = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const draw = useMemo(() => (unseen ? withoutUnseen(asked, unseen) : asked), [asked, unseen])
   const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis

@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isMissed } from './missed-events'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -14,6 +14,7 @@ const filters = [{ property: 'city', value: 'Berlin' }]
 const other = { event: { kind: 'purchase' } }
 
 const TREND = { insightType: InsightType.TRENDS, events: [{ event }] }
+const SUM = { event, aggregation: AggregationType.SUM, aggregationProperty: 'price' }
 const FUNNEL = { insightType: InsightType.FUNNEL }
 const RETENTION = { insightType: InsightType.RETENTION }
 const SPEND = { ...RETENTION, events: [other, other], retentionSpend: { event } }
@@ -38,6 +39,9 @@ describe('an answer that has nothing of an event', () => {
     ['has all there was of one that last came in before', TREND, { lastSeen: at('11:00') }, false],
     ['can’t tell without a time', TREND, { lastSeen: undefined }, false],
     ['can’t tell of a period that is over', TREND, { goesOn: false }, false],
+    ['misses one beside another event', { ...TREND, events: [other, { event }] }, {}, true],
+    ['misses the amounts of one that is alone', { ...TREND, events: [SUM] }, {}, true],
+    ['can’t tell of amounts beside another event', { ...TREND, events: [other, SUM] }, {}, false],
     ['can’t tell where the event has a filter', { ...TREND, events: [{ event: { ...event, filters } }] }, {}, false],
     ['can’t tell where the chart has a filter', { ...TREND, ...FILTERED }, {}, false],
     ['misses the first step of a funnel', { ...FUNNEL, events: [{ event }, other] }, {}, true],

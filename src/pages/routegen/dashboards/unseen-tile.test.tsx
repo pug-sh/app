@@ -28,11 +28,13 @@ import '@/lib/well-known-events'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
+import { trendSeries } from '@/test/trend-answers'
 
-const { query, getFilterSchema, list } = vi.hoisted(() => ({
+const { query, getFilterSchema, list, chart } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   list: vi.fn(),
+  chart: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -58,6 +60,15 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 // Its picture is drawn on a canvas, which happy-dom has none of.
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
+
+vi.mock('../insights/content', async importOriginal => {
+  const actual = await importOriginal<typeof import('../insights/content')>()
+  const InsightsContent = (props: ComponentProps<typeof actual.InsightsContent>) => {
+    chart(props)
+    return <actual.InsightsContent {...props} />
+  }
+  return { ...actual, InsightsContent }
+})
 
 const { DashboardTileBody } = await import('./tiles')
 
@@ -93,40 +104,50 @@ const board = async ({
   let refreshes = 0
   const content = { case: 'insight', value: { spec } } as const
   const tile = create(DashboardTileSchema, { id: 't1', viewMode, compare, content })
-  const drawn = (label: string) => {
+  const over = (label: string) => {
     const range = () => refreshTimeRange({ from: OPENED, to: OPENED, label })
-    return (
+    const own = {
+      tile,
+      globalTimeRange: range(),
+      globalGranularity: Granularity.DAY,
+      storedAnswers: {
+        refreshes,
+        report: () => {},
+        refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
+      },
+      ...props,
+    }
+    return () => (
       <Provider store={store}>
-        <DashboardTileBody
-          tile={tile}
-          globalTimeRange={range()}
-          globalGranularity={Granularity.DAY}
-          storedAnswers={{
-            refreshes,
-            report: () => {},
-            refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
-          }}
-          {...props}
-        />
+        <DashboardTileBody {...own} />
       </Provider>
     )
   }
-  const { rerender } = render(drawn(period))
+  let drawn = over(period)
+  const { rerender } = render(drawn())
   await runClock(10)
+  const drawAgain = () => rerender(drawn())
   const pick = (label: string) => {
-    rerender(drawn(label))
+    drawn = over(label)
+    drawAgain()
     return runClock(10)
   }
   const refresh = () => {
     refreshes++
     return pick(period)
   }
-  return { pick, refresh }
+  return { pick, refresh, drawAgain }
 }
 
+const figures = () => [...document.querySelectorAll('p.tabular-nums')].map(({ textContent }) => textContent)
 const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge) / HOUR)
 const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).timeRange!.to!)
 
+// The events of a chart that lacks one.
+const LACKING: [string, string[]][] = [
+  ['alone', ['wishlist_added']],
+  ['beside another', ['purchase', 'wishlist_added']],
+]
 const NONE_YET = sentence('No wishlist_added events yet')
 const FILLS = 'This chart fills by itself once they come in'
 const NOTHING = 'No events recorded in this period'
@@ -174,10 +195,7 @@ beforeEach(() => {
       const cohorts = [{ cohort: '2026-12-30T00:00:00Z', cohortSize: 5, values: spend ? [0, 0] : [], spend }]
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
-    const series = kinds.filter(has).map(eventKind => {
-      const points = [{ time: timestampFromDate(at('00:00:00')), value: 3 }]
-      return { eventKind, points, total: 3 }
-    })
+    const series = trendSeries(kinds, at('00:00:00'), kind => (has(kind) ? 3 : undefined))
     return answer({ case: 'trends', value: { series } })
   })
 })
@@ -192,6 +210,26 @@ describe("a board's tile", () => {
     expect(screen.getByText(NONE_YET)).toBeTruthy()
     expect(screen.getByText(FILLS)).toBeTruthy()
   })
+
+  // Its line of zeros would only take room, which a small tile has none of.
+  it('names it below the chart of another event too, in place of its line', async () => {
+    await board({ spec: trend('purchase', 'wishlist_added') })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(figures()).toEqual(['3'])
+  })
+
+  // The chart is drawn again for a prop that is another object than before, and a board has a dozen of them.
+  it.each(['purchase', 'wishlist_added'])(
+    'leaves its chart alone while only the board is drawn again: %s',
+    async kind => {
+      const { drawAgain } = await board({ spec: trend(kind) })
+      const before = chart.mock.lastCall?.[0]
+      drawAgain()
+      const after = chart.mock.lastCall?.[0]
+      expect(after).not.toBe(before)
+      expect(Object.keys(after).filter(name => !Object.is(after[name], before[name]))).toEqual([])
+    },
+  )
 
   it('promises nothing for dates that stay where they are', async () => {
     await board({ globalTimeRange: { from: at('00:00:00'), to: at('12:00:00') } })
@@ -236,8 +274,8 @@ describe("a board's tile", () => {
 })
 
 describe('an event that comes in after the answer of a tile was made', () => {
-  it('runs the tile again, once its minute is over', async () => {
-    await board()
+  it.each(LACKING)('runs the tile again, once its minute is over: %s', async (_, kinds) => {
+    await board({ spec: trend(...kinds) })
     expect(query).toHaveBeenCalledTimes(1)
     cameIn.wishlist_added = at('12:02:10')
 
@@ -294,10 +332,10 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(3)
   })
 
-  it('runs it where the board kept an answer from before', async () => {
+  it.each(LACKING)('runs it where the board kept an answer from before: %s', async (_, kinds) => {
     storedAt = at('11:20:00')
     cameIn.wishlist_added = at('11:40:00')
-    await board()
+    await board({ spec: trend(...kinds) })
     expect(askedAges()).toEqual([24, 0])
     expect(screen.queryByText(NOTHING)).toBeNull()
     await runClock(600)
@@ -364,6 +402,19 @@ describe('an event that comes in after the answer of a tile was made', () => {
     [
       'a filter that leaves nothing of an event that always came in',
       { spec: trend('purchase'), globalFilters: [inBerlin] },
+    ],
+    // Nothing in the answer tells them from an event that wasn't in.
+    [
+      'amounts of 0 beside another event',
+      {
+        spec: {
+          insightType: InsightType.TRENDS,
+          events: [
+            { event: { kind: 'page_view' } },
+            { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'discount' },
+          ],
+        },
+      },
     ],
   ])('leaves the kept answer as it is for %s', async (_, props) => {
     storedAt = at('11:20:00')

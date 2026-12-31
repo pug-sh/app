@@ -61,13 +61,15 @@ const base: Props = {
   unseen: ['wishlist_added'],
 }
 
+// The event that isn't in has a line of zeros, as in the server's answer.
+const days = daily(3, 5, 4).map(({ date, values }) => ({ date, values: [...values, 0] }))
 const purchases = {
-  resultSeriesCount: 1,
-  chartData: daily(3, 5, 4),
-  points: daily(3, 5, 4),
-  seriesNames: ['purchase'],
-  seriesColors: [{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }],
-  seriesAggregations: [AggregationType.TOTAL],
+  resultSeriesCount: 2,
+  chartData: days,
+  points: days,
+  seriesNames: ['purchase', 'wishlist_added'],
+  seriesColors: ['#4c8dff', '#e0803a'].map(line => ({ line, fill: `${line}1a`, dot: line })),
+  seriesAggregations: [AggregationType.TOTAL, AggregationType.TOTAL],
 }
 
 const NONE_YET = 'No wishlist_added events yet'

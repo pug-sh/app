@@ -14,8 +14,11 @@ const plainEvents = (spec: InsightQuerySpec) => {
   const first = spec.events[0]?.event
   // The server adds spend up by itself, whoever joined and whatever the chart is filtered by.
   const spend = spec.retentionSpend?.event
+  // Beside another event, amounts that are all 0 look the same as none.
+  const amounts = spec.events.length > 1 ? spec.events.filter(({ aggregationProperty }) => aggregationProperty) : []
   return eventScopes(spec)
     .filter(scope => scope === spend || (!isFiltered && (!isInSteps || scope === first)))
+    .filter(scope => !amounts.some(({ event }) => event === scope))
     .filter(({ filters }) => filters.length === 0)
     .map(({ kind }) => kind)
 }

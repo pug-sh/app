@@ -19,8 +19,8 @@ const everyMinuteInFront = (run: () => void) => {
   }
 }
 
-// The same list for as long as it holds the same names.
-const useStable = (names: string[]) => {
+/** The same list for as long as it holds the same names. */
+export const useStable = (names: string[]) => {
   const key = JSON.stringify(names)
   return useMemo<readonly string[]>(() => JSON.parse(key), [key])
 }
