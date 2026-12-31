@@ -80,6 +80,16 @@ it('has an empty line for the reason, then what the answer says', () => {
   )
 })
 
+it('has the usual range, and goes by it where the weeks before lie on the other side', () => {
+  const [, title, usual, before] = linesOf(noteOf({ weeks: four(1100), range: [1350, 2600] }))
+  expect(title).toBe('Fewer visitors than usual: 1,200')
+  expect(usual).toBe('Usually 1,350 to 2,600.')
+  expect(before).toBe('The 4 Wednesdays before had 1,100 on average.')
+  expect(noteOf({ weeks: four(1100), range: [1350, 2600] }).emoji).toBe(noteOf().emoji)
+
+  expect(titleOf({ weeks: four(1300), range: [700, 1150] })).toBe('More visitors than usual: 1,200')
+})
+
 describe('the title', () => {
   it.each([
     ['page_view', UNIQUE_USERS, 'visitors'],

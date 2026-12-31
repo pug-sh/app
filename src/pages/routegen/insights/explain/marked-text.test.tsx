@@ -112,7 +112,7 @@ it('marks the text of an answer, with what was around that time', async () => {
 })
 
 it.each<[string, Partial<FindingParts>, string]>([
-  ['nothing unusual', { usual: true }, 'Nothing unusual'],
+  ['nothing unusual', { usual: true, range: [70, 230] }, 'Within the usual range'],
   ['fewer', { count: 20 }, 'Fewer than usual'],
   ['weeks left out', { weeks: [leftOut.unusual(400), leftOut.byNote(300), 90, 90] }, 'More than usual'],
   ['nothing to compare with', { weeks: [leftOut.noDataYet, leftOut.noDataYet] }, 'Nothing to compare with'],

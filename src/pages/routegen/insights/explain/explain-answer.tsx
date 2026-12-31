@@ -32,6 +32,7 @@ import {
   formatAverage,
   hasMoved,
   headline,
+  usualLine,
   weeksLeftOut,
 } from './explain-words'
 import { useExplain } from './use-explain'
@@ -161,11 +162,15 @@ export function FoundAnswer({
 }
 
 function Summary({ finding, same, timeZone }: { finding: Finding; same: boolean; timeZone: string }) {
-  const compared = comparison(finding, timeZone)
+  const under = [usualLine(finding), comparison(finding, timeZone)].filter(line => line !== undefined)
   return (
     <>
       <p className="leading-5">{headline(finding)}</p>
-      {compared ? <p className="text-[13px] leading-5 text-muted-foreground">{compared}</p> : null}
+      {under.map(line => (
+        <p key={line} className="text-[13px] leading-5 text-muted-foreground">
+          {line}
+        </p>
+      ))}
       {same && !finding.observed?.usual ? (
         <p className="text-[13px] leading-5 text-muted-foreground">
           <Trans>About the same everywhere: no source, page or group of people stands out.</Trans>
@@ -179,6 +184,7 @@ function Summary({ finding, same, timeZone }: { finding: Finding; same: boolean;
 const WaitingSummary = ({ lines }: { lines: number }) => (
   <>
     <WaitingLine width="w-52" />
+    <WaitingLine width="w-32" />
     <span className="flex flex-col">
       <WaitingLine width="w-72" />
       {lines > 1 ? <WaitingLine width="w-36" /> : null}
