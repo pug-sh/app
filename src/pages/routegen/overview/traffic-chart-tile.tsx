@@ -22,19 +22,13 @@ import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-t
 import { NO_WASH } from '../insights/charts/area-chart'
 import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
+import { rangesByStart } from '../insights/usual-range'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell, ViaEvent } from './overview-tile-shell'
 import { refusesInsightType } from './session-stats'
 import { OverviewTileMenu } from './tile-menu'
 import { getTrafficStat } from './traffic-queries'
-import {
-  type CountedStat,
-  USUAL_EXPLAINED,
-  usualHours,
-  usualRangeQuery,
-  usualSentence,
-  usualWindow,
-} from './usual-range'
+import { type CountedStat, USUAL_EXPLAINED, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
 type Props = {
   // The place in its row of the stat tile the chart draws, whose color it takes.
@@ -143,7 +137,7 @@ export const TrafficChartTile = ({
           band: query.spec && {
             spec: query.spec,
             range: question.picked,
-            hours: usualHours(result.value.points),
+            hours: rangesByStart(result.value.points),
           },
           sentence,
         }

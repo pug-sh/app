@@ -35,6 +35,7 @@ import { FunnelControls } from '../../insights/funnel-controls'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
 import { UserFlowControls } from '../../insights/user-flow-controls'
+import { usualRangeNeeds } from '../../insights/usual-range'
 import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
 import { compareBlockedReason } from '../compare-query'
 import {
@@ -161,6 +162,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         retention: retention.options,
         includeCookieless,
         includeBots,
+        // The Display column's, so it is read off the tile when that is written.
+        includeUsualRange: false,
         ...funnelOptions,
         ...kept,
       }),
@@ -199,10 +202,12 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     // The Display column went to the hours of a week or away from them, and wrote the query with the view.
     const { spec: written } = tile.content.value
     if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
+    // It goes for good with a second event, as the query can't hold it beside one.
+    const includeUsualRange = !!written?.includeUsualRange && !usualRangeNeeds(spec)
     const patch: Partial<DashboardTile> = {
       content: {
         case: 'insight',
-        value: create(InsightTileContentSchema, { spec: specForView(spec, tile.viewMode) }),
+        value: create(InsightTileContentSchema, { spec: specForView({ ...spec, includeUsualRange }, tile.viewMode) }),
       },
     }
     // Both directions, or the tile strands: a pinned view is the only one its insight type can

@@ -31,6 +31,7 @@ import {
 import type { ViewMode } from './constants'
 import { sessionFormat } from './sessions'
 import { trendBlockedReason, trendNeeds } from './trend'
+import { usualRangeBlockedReason } from './usual-range'
 import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
@@ -42,13 +43,17 @@ type AnalysisProps = {
   granularity: Granularity
   // How many whole buckets the chart has, where that is known: a trend line needs a few.
   buckets?: number
+  // As a tile has it, with its formulas and whether it asks for the usual range.
   spec: InsightQuerySpec | undefined
   onChange: (next: Partial<VisualizationOptions>) => void
+  // Apart from the rest, as the server works the range out: it is part of the query.
+  onUsualRange: (on: boolean) => void
 }
 
-export function AnalysisControls({ viz, view, granularity, buckets, spec, onChange }: AnalysisProps) {
+export function AnalysisControls({ viz, view, granularity, buckets, spec, onChange, onUsualRange }: AnalysisProps) {
   const id = useId()
   const { rolling, runningTotal, percentStack, trendLine, goals } = tileAnalysis(viz, spec)
+  const usualBlocked = usualRangeBlockedReason({ spec, view, granularity, rolling, runningTotal })
   const takes = VIEW_ANALYSIS[view]
   const shares = takes.percentStack && percentStack
   const trendBlocked = trendBlockedReason({ granularity, runningTotal, buckets })
@@ -117,6 +122,24 @@ export function AnalysisControls({ viz, view, granularity, buckets, spec, onChan
           ) : null}
         </div>
       ) : null}
+
+      <div className="flex items-center gap-2 text-xs">
+        <Checkbox
+          id={`${id}-usual`}
+          aria-describedby={usualBlocked ? `${id}-usual-hint` : undefined}
+          disabled={usualBlocked !== null}
+          checked={!!spec?.includeUsualRange && !usualBlocked}
+          onCheckedChange={checked => onUsualRange(checked === true)}
+        />
+        <label htmlFor={`${id}-usual`} className={cn('shrink-0', usualBlocked && 'text-muted-foreground')}>
+          <Trans>Usual range</Trans>
+        </label>
+        {usualBlocked ? (
+          <span id={`${id}-usual-hint`} className="text-muted-foreground">
+            {usualBlocked}
+          </span>
+        ) : null}
+      </div>
 
       {takes.goals ? (
         <div className="space-y-2">
@@ -204,10 +227,12 @@ export function AnalysisMenu(props: AnalysisProps) {
   const analysis = tileAnalysis(viz, spec)
   const takes = VIEW_ANALYSIS[view]
   const drawsTrend = takes.trendLine && analysis.trendLine && !trendBlockedReason({ ...analysis, granularity, buckets })
+  const drawsUsual = spec?.includeUsualRange && !usualRangeBlockedReason({ ...analysis, spec, view, granularity })
   const on = [
     analysisLabel(analysis, granularity),
     takes.percentStack && analysis.percentStack && t`Percent stack`,
     drawsTrend && t`Trend line`,
+    drawsUsual && t`Usual range`,
     takes.goals && analysis.goals.length > 0 && t`Target lines`,
   ].filter(Boolean)
 

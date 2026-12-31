@@ -6,15 +6,13 @@ import {
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
-  type UsualRangePoint,
   type UsualRangeResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { countRead } from '@/lib/format'
 import { alignRangeStart } from '@/lib/granularity'
-import { toProtoTimeRange, tsToDate } from '@/lib/timestamp'
+import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
-import type { BandRange } from '../insights/charts'
 import { fmtInZone } from '../insights/charts/helpers'
 import { formatTrafficStatValue, type NavKind, type TrafficStatId } from './traffic-queries'
 
@@ -40,14 +38,6 @@ export const usualRangeQuery = (chart: QueryRequest, window: TimeRange) => {
   query.timeRange = create(TimeRangeSchema, toProtoTimeRange(window))
   return query
 }
-
-export const usualHours = (points: readonly UsualRangePoint[]): ReadonlyMap<number, BandRange> =>
-  new Map(
-    points.flatMap(({ time, low, high }) => {
-      const start = tsToDate(time)
-      return start ? [[start.getTime(), { low, high }] as const] : []
-    }),
-  )
 
 // Named only for the project's day so far: from any other start, "by 15:20" would read as since midnight.
 const endClock = ({ from, to }: TimeRange, timeZone: string) => {

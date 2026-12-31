@@ -150,6 +150,11 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
     if (asked === spec) return onPatch({ viewMode })
     onPatch({ viewMode, content: { case: 'insight', value: create(InsightTileContentSchema, { spec: asked }) } })
   }
+  const setUsualRange = (includeUsualRange: boolean) => {
+    if (!spec) return
+    const value = create(InsightTileContentSchema, { spec: { ...spec, includeUsualRange } })
+    onPatch({ content: { case: 'insight', value } })
+  }
   const viewBlockedReason = (view: DashboardTileViewMode) => {
     if (!spec) return null
     if (view === DashboardTileViewMode.SUNBURST) return nestBlockedReason(spec)
@@ -193,6 +198,7 @@ export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.D
             granularity={granularity}
             spec={spec}
             onChange={setViz}
+            onUsualRange={setUsualRange}
           />
         </Section>
       ) : null}

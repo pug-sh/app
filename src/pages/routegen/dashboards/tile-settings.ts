@@ -153,13 +153,22 @@ export const drawnViewMode = (spec: InsightQuerySpec | undefined, viewMode: Dash
   return isLine ? DEFAULT_DASHBOARD_TILE_VIEW_MODE : viewMode
 }
 
+// A tile without a view is a line.
+const LINE_VIEWS: ReadonlySet<DashboardTileViewMode> = new Set([
+  DashboardTileViewMode.UNSPECIFIED,
+  DashboardTileViewMode.LINE,
+  DashboardTileViewMode.AREA,
+])
+
 /**
  * A tile's query, asking for what its view draws. The server does the same with every tile it saves, so without this
  * a draft would seem to differ from the saved one.
  */
 export const specForView = (spec: InsightQuerySpec, viewMode: DashboardTileViewMode): InsightQuerySpec => {
   const nestBreakdowns = viewMode === DashboardTileViewMode.SUNBURST && !nestBlockedReason(spec)
-  return spec.nestBreakdowns === nestBreakdowns ? spec : { ...spec, nestBreakdowns }
+  const includeUsualRange = spec.includeUsualRange && LINE_VIEWS.has(viewMode)
+  const isAsIs = spec.nestBreakdowns === nestBreakdowns && spec.includeUsualRange === includeUsualRange
+  return isAsIs ? spec : { ...spec, nestBreakdowns, includeUsualRange }
 }
 
 export const isKpiTile = ({ content, viewMode }: DashboardTile) =>

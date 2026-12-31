@@ -19,9 +19,9 @@ import {
   drawTrendComparison,
   drawTrends,
   formulaFigure,
+  sentSpec,
   type TrendsDraw,
   useTrendsDraw,
-  withoutFormulas,
 } from './formula-series'
 import type { WrittenFormula } from './formula-state'
 import { emptyReadsAsZero } from './helpers'
@@ -430,16 +430,38 @@ describe('drawnSpec', () => {
   })
 })
 
-describe('withoutFormulas', () => {
-  it('leaves formulas and hidden events out of what a query sends', () => {
-    const spec = create(InsightQuerySpecSchema, {
-      events: [{ event: { kind: 'visit' }, hidden: true }],
-      formulas: [{ expression: 'A ^' }],
+describe('what a query sends', () => {
+  const rate = (expression: string, includeUsualRange: boolean) =>
+    create(InsightQuerySpecSchema, {
+      events: KINDS.map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression }],
+      includeUsualRange,
     })
-    const sent = withoutFormulas(spec)
-    expect(sent.formulas).toEqual([])
-    expect(sent.events[0].hidden).toBe(false)
+  const plain = {
+    events: [
+      { event: { kind: 'visit' }, hidden: false },
+      { event: { kind: 'signup' }, hidden: false },
+    ],
+    formulas: [],
+    includeUsualRange: false,
+  }
+
+  it('has no formulas or hidden events, and the query keeps its own', () => {
+    const spec = rate('A ^', false)
+    expect(sentSpec(spec)).toMatchObject(plain)
     expect(spec.formulas).toHaveLength(1)
+  })
+
+  it('has the formula whose usual range it asks for, once that is written', () => {
+    const spec = rate('B / A', true)
+    expect(sentSpec(spec)).toBe(spec)
+    expect(sentSpec(rate('B / A *', true))).toMatchObject(plain)
+    expect(sentSpec(rate('C', true))).toMatchObject(plain)
+  })
+
+  it('is the query itself where it has no formula', () => {
+    const spec = create(InsightQuerySpecSchema, { events: [{ event: { kind: 'visit' } }], includeUsualRange: true })
+    expect(sentSpec(spec)).toBe(spec)
   })
 })
 

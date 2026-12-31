@@ -14,6 +14,7 @@ import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import {
+  type ChartBand,
   type ChartComparison,
   compareLineProps,
   quietWidth,
@@ -27,6 +28,7 @@ import { GOAL_KEYS, GoalLines } from './goal-lines'
 import { type EndCaption, linePaint, OpenDots, OpenShade } from './still-counting'
 import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
+import { useUsualBand } from './usual-band'
 import { Grid, YAxis } from './y-axis'
 
 // Wraps the vendored chart (src/components/charts); never edit that directory.
@@ -41,6 +43,7 @@ export const LineChart = memo(function LineChart({
   valueFormat,
   timeZone,
   comparison,
+  band,
   goals = [],
   trends,
   counted,
@@ -56,6 +59,7 @@ export const LineChart = memo(function LineChart({
   valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
+  band?: ChartBand
   goals?: readonly Goal[]
   trends?: Trends
   counted?: Counted
@@ -68,13 +72,15 @@ export const LineChart = memo(function LineChart({
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, goals, trends, counted },
+    { valueFormat, comparison, band, goals, trends, counted },
   )
   const style = useAtomValue(themeStyleAtom)
   const paint = useId()
+  const usual = useUsualBand(band, seriesColors[0]?.line)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
+    band: !!band,
     goals: hasGoalKeys,
     ...notes.room,
   })
@@ -92,6 +98,7 @@ export const LineChart = memo(function LineChart({
           {open ? (
             <OpenShade open={open} id={paint} colors={seriesColors} goals={goals} onCaption={onEndCaption} />
           ) : null}
+          {usual}
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}

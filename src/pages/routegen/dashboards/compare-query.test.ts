@@ -355,6 +355,20 @@ describe('buildComparisonQuery', () => {
     expect(buildComparisonQuery(query, win(LAST_14), 'off')).toBeUndefined()
   })
 
+  // The band is said of the chart's own dates, and the server refreshes a tile's comparison without it.
+  it('asks for no usual range, nor for the formula that only that reads', () => {
+    const spec = create(InsightQuerySpecSchema, {
+      events: ['page_view', 'signup'].map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression: 'B / A' }],
+      includeUsualRange: true,
+    })
+    expect(buildComparisonQuery(create(QueryRequestSchema, { spec }), win(LAST_14), 'prior')?.spec).toMatchObject({
+      events: [{ hidden: false }, { hidden: false }],
+      formulas: [],
+      includeUsualRange: false,
+    })
+  })
+
   it('queries the offset window', () => {
     expect(buildComparisonQuery(query, win(LAST_14), '4w')?.timeRange).toEqual(
       create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 10, 2), to: at(2026, 10, 16, 20, 57) })),
