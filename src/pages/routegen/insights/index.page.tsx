@@ -164,7 +164,7 @@ import {
   userFlowIncompleteReason,
 } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
-import { linesAtZero, showsUsualRange, useChartUsual, usualRangeNeeds } from './usual-range'
+import { linesAtZero, rangesByStart, showsUsualRange, useChartUsual, usualRangeNeeds } from './usual-range'
 import { notWithWeekdayHour, weekdayHourBlockedReason, weekdayHourRangeReason } from './weekday-hour-view'
 
 // The hours of a week are a view of Trends here, so an address that asks for them opens as one.
@@ -752,7 +752,8 @@ const Insights = () => {
   const fillRange = queried?.fillRange
   const chartSeries = useMemo(() => {
     if (trendSeries.length > 0 || result.case !== 'trends') return trendSeries
-    const usualLines = usualShown ? linesAtZero(result.value, resultSpec) : EMPTY_ARRAY
+    const usualHere = usualShown ? rangesByStart(result.value.usualRange?.points ?? EMPTY_ARRAY) : undefined
+    const usualLines = linesAtZero(usualHere, resultSpec)
     if (usualLines.length > 0 || !priorSeries || !fillRange) return usualLines
     const time = timestampFromDate(fillRange.from)
     return priorSeries.map(({ eventKind, eventIndex, breakdown }) =>

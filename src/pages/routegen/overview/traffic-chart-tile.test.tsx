@@ -453,6 +453,8 @@ describe('what is usual', () => {
   const says = () => screen.queryByRole('button', { name: /usually about/ })
   // The same as a reader sees it, since one held blank is on the page too.
   const said = () => (says()?.classList.contains('invisible') ? undefined : says()?.textContent)
+  const isEmpty = () => screen.queryByText('No events recorded in this period') !== null
+  const bands = () => document.querySelectorAll('g.chart-band').length
   const held = () => document.querySelector('[data-slot="skeleton"].h-3')
   const WITH_BAND = 'via page_view · dashed line is the previous period, shaded band is a usual day'
   const storeOf = (had = false) => {
@@ -570,11 +572,79 @@ describe('what is usual', () => {
     await waitFor(() => expect(footer()).toBe('via page_view · shaded band is a usual day'))
   })
 
-  it('says it with nobody yet today', async () => {
-    serve(() => usual(0, 18), nothing)
-    render(view())
-    await waitFor(() => expect(said()).toBe('0 visitors by 03:00, usually about 18'))
-    expect(footer()).toBe('via page_view')
+  describe('with nobody yet today', () => {
+    const SESSIONS = {
+      stat: { id: 'sessions' as const, kind: 'page_view' as const },
+      query: buildTrafficStatQuery('page_view', 'sessions', InsightType.TRENDS),
+    }
+
+    it.each<[string, Partial<TileProps>, string]>([
+      ['visitors', {}, '0 visitors by 03:00, usually about 18'],
+      ['sessions', SESSIONS, '0 sessions by 03:00, usually about 18'],
+    ])('draws a line at zero under the band, for %s', async (_, change, sentence) => {
+      serve(() => usual(0, 18), nothing)
+      render(view(change))
+      await waitFor(() => expect(said()).toBe(sentence))
+      await waitFor(() =>
+        expect(footer()).toBe('via page_view · no data in the previous period, shaded band is a usual day'),
+      )
+      expect([bands(), isEmpty()]).toEqual([1, false])
+    })
+
+    it('draws the day before beside it', async () => {
+      query.mockImplementation(async (req: QueryRequest) => {
+        if (req.spec?.insightType === InsightType.USUAL_RANGE) return usual(0, 18)
+        return startOf(req) === at(0).getTime() ? nothing : trends([4, 9, 6, 7])
+      })
+      render(view())
+      await waitFor(() => expect(footer()).toBe(WITH_BAND))
+      expect(bands()).toBe(1)
+    })
+
+    it('says that nobody came while there is no band, as in the first hours', async () => {
+      serve(() => usual(0, 5, [0]), nothing)
+      render(view({ range: { from: at(0), to: at(1) } }))
+      await waitFor(() => expect(said()).toBe('0 visitors by 01:00, usually about 5'))
+      expect([bands(), isEmpty()]).toEqual([0, true])
+      expect(footer()).toBe('via page_view')
+    })
+
+    // The rows land first, and what they say would be up for a moment before the band's answer turns it into a line.
+    it.each<[string, () => unknown, [number, boolean]]>([
+      ['draws the line', () => usual(0, 18), [1, false]],
+      ['says that nobody came if nothing is usual', () => usual(0, undefined, []), [0, true]],
+      ['says it if that fails', () => Promise.reject(new ConnectError('down', Code.Unavailable)), [0, true]],
+    ])('waits for the band’s answer, then %s', async (_, answer, then) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      let land = () => {}
+      const landed = new Promise<void>(resolve => {
+        land = resolve
+      })
+      serve(async () => {
+        await landed
+        return answer()
+      }, nothing)
+      const seen = new Set<boolean>()
+      render(
+        <Profiler id="tile" onRender={() => seen.add(isEmpty())}>
+          {view()}
+        </Profiler>,
+        storeOf(true),
+      )
+      await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(2))
+      await timers()
+      expect([...seen, isEmpty()]).not.toContain(true)
+      expect(screen.getByText('Loading')).toBeTruthy()
+
+      await act(async () => land())
+      await waitFor(() => expect([bands(), isEmpty()]).toEqual(then))
+    })
+
+    it('says at once that nobody came to a project that had no usual day the last time', async () => {
+      serve(() => new Promise(() => {}), nothing)
+      render(view(), storeOf())
+      await waitFor(() => expect(isEmpty()).toBe(true))
+    })
   })
 
   // As Last 24 hours gives a project two weeks old on a Monday.

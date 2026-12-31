@@ -120,6 +120,7 @@ export const DashboardInsightContent = ({
   seriesColor,
   onComparisonCaption,
   usual,
+  usualComing = false,
   onBandDrawn,
   onUsualMatch,
   onEndCaption,
@@ -156,6 +157,8 @@ export const DashboardInsightContent = ({
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
   // Drawn as a band behind an area chart's line.
   usual?: UsualBand
+  // One is expected and hasn't landed yet. An answer without a line waits for it, since a band makes it a line at 0.
+  usualComing?: boolean
   // True while a band is on the chart. Needs a stable identity, as onComparisonCaption does.
   onBandDrawn?: (drawn: boolean) => void
   // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
@@ -408,6 +411,8 @@ export const DashboardInsightContent = ({
     onUsualMatch?.(usualShown)
   }, [onUsualMatch, usualShown])
 
+  const waitsForUsual = usualComing && data?.result.case === 'trends' && data.result.value.series.length === 0
+
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
   // every tile on the page. Tiles over one window share the read.
@@ -432,7 +437,7 @@ export const DashboardInsightContent = ({
           coveredRange={data?.coveredRange}
           error={error}
           limitReason={limitReason}
-          pending={canRun && data === undefined && error === null}
+          pending={canRun && error === null && (data === undefined || waitsForUsual)}
           onRetry={retry}
           compare={compare}
           comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}

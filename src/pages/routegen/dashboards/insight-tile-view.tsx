@@ -46,7 +46,7 @@ import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
+import { linesAtZero, rangesByStart, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -186,11 +186,15 @@ export const InsightTileView = ({
     rolling,
     runningTotal,
   })
+  const sentSeries = useMemo(
+    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
+    [result, kindOrder],
+  )
+  // Apart from the lines that were sent, which stay the same when a band lands behind them.
   const trendSeries = useMemo(() => {
-    if (result.case !== 'trends') return []
-    const { series } = result.value
-    return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
-  }, [result, kindOrder, usualShown, spec])
+    if (sentSeries.length > 0 || result.case !== 'trends') return sentSeries
+    return linesAtZero(usualShown ? rangesByStart(result.value.usualRange?.points ?? []) : usualHours, spec)
+  }, [sentSeries, result, usualShown, usualHours, spec])
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
