@@ -82,7 +82,7 @@ const endText = (caption: EndCaption) =>
   caption === 'counting' ? t`Dotted end is still counting` : t`Dotted end is incomplete`
 
 const UsualText = ({ caption, hint }: ChartUsual) => {
-  if (!hint) return caption
+  if (!hint) return <span>{caption}</span>
   return (
     <Tooltip>
       <TooltipTrigger aria-description={hint} className="cursor-help text-left">
@@ -115,11 +115,12 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
+  // Each has an element of its own, or a page that a browser translates keeps the words of an earlier answer.
   const parts = [
-    analysis,
-    comparison && !report && compareText(comparison),
+    analysis && <span>{analysis}</span>,
+    comparison && !report && <span>{compareText(comparison)}</span>,
     usual && <UsualText {...usual} />,
-    end && endText(end),
+    end && <span>{endText(end)}</span>,
   ].filter(Boolean)
   if (parts.length === 0) return null
   return (
