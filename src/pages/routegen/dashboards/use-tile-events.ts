@@ -1,10 +1,10 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef } from 'react'
-import { useUnseen } from '@/hooks/use-unseen'
-import { eventMeantBy } from '@/lib/event-names'
+import { useStable, useUnseen } from '@/hooks/use-unseen'
+import { eventMeantBy, isUnseen } from '@/lib/event-names'
 import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
-import { drawnEvents } from '../insights/drawn-events'
+import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
 import { isMissed } from './missed-events'
 import { eventNames } from './names'
@@ -18,6 +18,7 @@ const NONE: readonly string[] = []
  */
 export const useTileEvents = ({
   answer,
+  compared,
   loading,
   onMissed,
 }: {
@@ -26,10 +27,19 @@ export const useTileEvents = ({
         isNew?: boolean
       })
     | undefined
+  // The answer for the period that the tile is compared with. An event that only this one has is in.
+  compared: Pick<ReturnType<typeof resultFor>, 'spec' | 'result'> | undefined
   loading: boolean
   onMissed: (() => void) | undefined
 }) => {
   const onBoard = !!onMissed
+  // Those that were in before, by the period that the tile is compared with or by its usual range. Its own answer can
+  // still lack them, and then has to be made again once they come in again.
+  const before = useMemo(() => {
+    if (!onBoard) return NONE
+    const compares = compared ? drawnEvents(compared.spec, compared.result) : NONE
+    return answer ? [...compares, ...usualEvents(answer.spec, answer.result)] : compares
+  }, [onBoard, compared, answer])
   const lacking = useMemo(() => {
     if (!onBoard || !answer?.spec) return NONE
     const drawn = drawnEvents(answer.spec, answer.result)
@@ -44,16 +54,23 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
-  const unseen = useUnseen(lacking)
+  const unseen = useUnseen(lacking, { before })
   const awaited = useRef(new Set<string>())
+  // Those from before that the list of names lacked, so what it says of one later is news to the tile.
+  const wasIn = useRef(new Set<string>())
   useEffect(() => {
     for (const name of unseen) awaited.current.add(name)
-  }, [unseen])
+    for (const name of before) {
+      // The tile can have said that it isn't in, until the answer that has it was there.
+      awaited.current.delete(name)
+      if (isUnseen(known, name)) wasIn.current.add(name)
+    }
+  }, [unseen, before, known])
 
   const ranFor = useRef(new Set<string>())
   const missed = useMemo(() => {
     if (!known || !answer) return []
-    const told = { awaited: awaited.current, ranFor: ranFor.current }
+    const told = { awaited: awaited.current, wasIn: wasIn.current, ranFor: ranFor.current }
     return known.filter(event => lacking.includes(event.name) && isMissed(event, answer, told))
   }, [answer, known, lacking])
 
@@ -76,7 +93,7 @@ export const useTileEvents = ({
   // One that has just come in is missing from the chart until its run is done.
   const comesIn = missed.map(({ name }) => name).filter(name => awaited.current.has(name))
   return {
-    unseen: lacking.filter(name => unseen.includes(name) || comesIn.includes(name)),
+    unseen: useStable(lacking.filter(name => unseen.includes(name) || comesIn.includes(name))),
     alike: eventMeantBy(unseen, known),
   }
 }

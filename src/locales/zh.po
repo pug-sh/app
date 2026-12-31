@@ -439,6 +439,10 @@ msgstr "{count, plural, other {#条备注}}"
 msgid "{count, plural, other {Back to # events}}"
 msgstr "{count, plural, other {返回#个事件}}"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{count, plural, other {Many page views on # sites are repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{count, plural, other {#个网站上有许多重复的页面浏览：同一次访问中，10秒内再次浏览同一页面。}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} a day"
 msgstr "每天{count}位"
@@ -548,6 +552,10 @@ msgstr "{days, plural, other {最近#天没有事件}}"
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{days, plural, one {Pug checked the last day of events.} other {Pug checked the last # days of events.}}"
 msgstr "{days, plural, other {Pug 检查了最近#天的事件。}}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{days, plural, other {In the last # days, about {tenths} in 10 page views on <0>{host}</0> were repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{days, plural, other {最近#天，<0>{host}</0> 上每10次页面浏览约有{tenths}次是重复的：同一次访问中，10秒内再次浏览同一页面。}}"
 
 #: src/pages/routegen/insights/value-format.ts
 msgid "{days}d"
@@ -1392,6 +1400,10 @@ msgstr "{start} – {end}"
 #: src/pages/sign-in.tsx
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "{stepDomain} 的账号通过 SSO 登录。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{tenths} in 10"
+msgstr "每10次有{tenths}次"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
@@ -3559,6 +3571,10 @@ msgstr "浏览所有用户的原始事件"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Browser"
 msgstr "浏览器"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Browser SDK"
+msgstr "浏览器 SDK"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Browser SDK version"
@@ -6277,6 +6293,10 @@ msgid "Formulas only do arithmetic between rows, like (A + B) / 2. To total or a
 msgstr "公式只能在行之间做算术运算，例如 (A + B) / 2。要对某一行求和或求平均，请更改它的指标。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Found no site where many page views are repeats."
+msgstr "没有找到有大量重复页面浏览的网站。"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Found none in page URLs, and no property or clicked text that is an address."
 msgstr "页面 URL 中没有找到邮箱地址，属性值和被点击的文字也都不是邮箱地址。"
 
@@ -7732,6 +7752,10 @@ msgstr "转化最多"
 msgid "Most frequent events"
 msgstr "最常发生的事件"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
+msgstr "{otherSites} 上的大部分重复并非来自浏览器 SDK，因此请在你自己的代码中查找是什么在发送 <0>{PAGE_VIEW}</0>。"
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
 msgstr "移动卡片"
@@ -8272,6 +8296,10 @@ msgstr "暂无其他看板"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "No page or screen recorded"
 msgstr "没有记录到页面或屏幕"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "No page views to check."
+msgstr "没有可检查的页面浏览。"
 
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
@@ -9760,6 +9788,10 @@ msgid "Pug can't tell who sent this invite."
 msgstr "Pug 无法确定这份邀请是谁发送的。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Pug can't tell yet. It needs 50 page views from 10 visitors on one site."
+msgstr "Pug 暂时无法判断。它需要同一个网站上来自10位访客的50次页面浏览。"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Pug 暂时无法判断。它需要某个事件连续四周都有足够多的人发送。"
 
@@ -9911,6 +9943,10 @@ msgstr "已读取"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
 msgstr "已读取，用时{took}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Read the <0>upgrade notes</0> first."
+msgstr "请先阅读<0>升级说明</0>。"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10112,6 +10148,14 @@ msgstr "已续订"
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Renews {date}"
 msgstr "将于{date}续订"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeated page views"
+msgstr "重复的页面浏览"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeats"
+msgstr "重复"
 
 #: src/pages/routegen/ideas/set-as-goal.tsx
 msgid "Replace {name}?"
@@ -11219,6 +11263,7 @@ msgid "Single metric with delta vs prior and a sparkline."
 msgstr "单个指标，附较上一周期的变化和迷你图。"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Site"
 msgstr "网站"
 
@@ -11265,6 +11310,10 @@ msgstr "正在跳过无操作时段…"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "so far, before tax"
 msgstr "截至目前，税前"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too."
+msgstr "因此，浏览量和每次会话页数偏高，跳出率偏低。重复的浏览也会计入你的用量。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Some are probably people's, which you may not want to store. Pug counts them and never shows them here."
@@ -11977,6 +12026,26 @@ msgstr "应用进入了后台"
 #: src/lib/standard-events.ts
 msgid "The app went to the background."
 msgstr "应用进入了后台。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. On {oldSites}, update it to {fixedIn} or later."
+msgstr "{fixedIn} 之前版本的浏览器 SDK 可能会将同一页面计数多次。请在 {oldSites} 上更新到 {fixedIn} 或更高版本。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. Update it to {fixedIn} or later on these sites."
+msgstr "{fixedIn} 之前版本的浏览器 SDK 可能会将同一页面计数多次。请在这些网站上更新到 {fixedIn} 或更高版本。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on {newerSites} counts each page once by itself, so look for another cause."
+msgstr "{newerSites} 上的浏览器 SDK 本身对每个页面只计数一次，因此请查找其他原因。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site counts each page once by itself, so look for another cause."
+msgstr "此网站的浏览器 SDK 本身对每个页面只计数一次，因此请查找其他原因。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site, {version}, can count one page several times. Update it to {fixedIn} or later."
+msgstr "此网站的浏览器 SDK（{version}）可能会将同一页面计数多次。请更新到 {fixedIn} 或更高版本。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."
@@ -14407,6 +14476,10 @@ msgstr "你的浅色主题的更新"
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Your organizations"
 msgstr "你的组织"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
+msgstr "你自己的代码可能也在发送 <0>{PAGE_VIEW}</0>，许多 Next.js 应用就是这样：请去掉这部分代码。或者页面上有两份数据采集代码：这时每次点击也会收到两次。"
 
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."
