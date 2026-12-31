@@ -1,21 +1,20 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { siteReleaseNote } from '@/test/pug-notes'
 import { NoteHoverCard } from './note-hover-card'
 
-const YEAR = new Date().getUTCFullYear()
 const note = (text: string, day: number, fields = {}) =>
   create(AnnotationSchema, {
     id: text,
     text,
     origin: Origin.PERSON,
     authorDisplayName: 'Ada',
-    startTime: timestampFromDate(new Date(Date.UTC(YEAR, 4, day, 9))),
+    startTime: timestampFromDate(new Date(Date.UTC(2026, 4, day, 9))),
     ...fields,
   })
 
@@ -31,6 +30,10 @@ const openCard = async (notes: Annotation[]) => {
   const [first] = await screen.findAllByText(/UTC/)
   return first.closest('[data-slot="tooltip-content"]') as HTMLElement
 }
+
+// A date of another year than now's would say which.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-05-20T12:00:00Z') }))
+afterEach(() => void vi.useRealTimers())
 
 describe('NoteHoverCard', () => {
   it("shows a note's title, time and author, and nothing to act on", async () => {

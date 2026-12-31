@@ -39,21 +39,21 @@ const HOURLY: ChartPoint[] = [
 
 const tooltipLabels = (container: HTMLElement) => container.querySelector('output')?.textContent?.split('|') ?? []
 
+// A day label gains its year outside the current one, so these hold only while "now" is in 2026.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-07-20T00:00:00Z'))
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 // The axis and the tooltip are siblings under the shell and re-provide the chart
 // context independently, so each needs its own formatter. Feeding both the axis one
 // drops the day from every hover, and an hourly range runs up to 14 days, so a bare
 // "05:30" cannot say which day it lands on.
 describe('vendored chart tooltip dates', () => {
-  // A day label gains its year outside the current one, so these hold only while "now" is in 2026.
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-07-20T00:00:00Z'))
-  })
-
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   for (const [name, Chart] of [
     ['line', LineChart],
     ['area', AreaChart],
@@ -110,14 +110,14 @@ describe('vendored chart tooltip dates', () => {
 // Pure counterpart to the render assertions above: the two-token ceiling is a property of every
 // granularity's label, not just the hourly one the charts are rendered with there.
 describe('formatTooltipDate stays inside the ticker grammar', () => {
-  const THIS_YEAR = new Date().getUTCFullYear()
-  const AT = new Date(Date.UTC(THIS_YEAR, 5, 21))
+  const AT = new Date('2026-06-21T00:00:00Z')
+  const LAST_YEAR = new Date('2025-12-15T00:00:00Z')
 
   // Both years, because fmtDay only appends one outside the current year; a same-year fixture
   // alone let the DAY branch ship three tokens.
   const FIXTURES = [
     ['this year', AT],
-    ['a prior year', new Date(Date.UTC(THIS_YEAR - 1, 11, 15))],
+    ['a prior year', LAST_YEAR],
   ] as const
   const GRANULARITIES = [
     ['HOUR', Granularity.HOUR],
@@ -144,9 +144,9 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
   })
 
   it('keeps the year on a day label inside the ticker grammar', () => {
-    const label = formatTooltipDate(new Date(Date.UTC(THIS_YEAR - 1, 11, 15)), Granularity.DAY, 'UTC')
+    const label = formatTooltipDate(LAST_YEAR, Granularity.DAY, 'UTC')
     expect(label.split(' ')).toHaveLength(2)
-    expect(label.replaceAll('\u00a0', ' ')).toBe(`Dec 15, ${THIS_YEAR - 1}`)
+    expect(label.replaceAll('\u00a0', ' ')).toBe('Dec 15, 2025')
   })
 
   // Chinese prints a year on its own as 2026年.
