@@ -21,6 +21,7 @@ import { FindingsService } from './genproto/shared/findings/v1/findings_pb'
 import { GoalsService } from './genproto/shared/goals/v1/goals_pb'
 import { InsightsService } from './genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from './genproto/shared/profiles/v1/profiles_pb'
+import { SavedEventsService } from './genproto/shared/savedevents/v1/savedevents_pb'
 
 // Public (unauthenticated): every method is credential-free, and on the authenticated transport a
 // 401 from CompleteOIDCSignIn would refresh-and-retry, replaying a single-use authorization code.
@@ -51,6 +52,7 @@ export const activityRPCAtom = atom(get => createClient(ActivityService, get(tra
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
 export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
 export const goalsRPCAtom = atom(get => createClient(GoalsService, get(transportAtom)))
+export const savedEventsRPCAtom = atom(get => createClient(SavedEventsService, get(transportAtom)))
 export const ideasRPCAtom = atom(get => createClient(IdeasService, get(transportAtom)))
 // The caller's own choice about the project's alert emails.
 export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))

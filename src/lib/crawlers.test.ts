@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { crawlerOf, isCrawlerId, readsBotOnlyData, specReadsBotOnlyData } from './crawlers'
 
 const scope = (kind: string, property?: string) => ({
@@ -32,6 +33,14 @@ describe('specReadsBotOnlyData', () => {
     ['an event row filter', { events: [{ event: scope('page_view', '$crawler_category') }] }],
   ])('sees a crawler property in %s', (_, spec) => {
     expect(specReadsBotOnlyData(spec)).toBe(true)
+  })
+
+  it('sees it in what a saved event counts, once that is known', () => {
+    const rowOf = (kind: string) => ({ events: [{ event: { kind } }] })
+    const saved = [SIGNED_UP, READ_BY_AI]
+    expect(specReadsBotOnlyData(rowOf(READ_BY_AI_KIND), saved)).toBe(true)
+    expect(specReadsBotOnlyData(rowOf(READ_BY_AI_KIND), null)).toBe(false)
+    expect(specReadsBotOnlyData(rowOf(SIGNED_UP_KIND), saved)).toBe(false)
   })
 
   it('sees the bot flag itself', () => {

@@ -33,6 +33,7 @@ import {
   RETURN_ON_SPEND,
   ROLLING_DAYS,
 } from '@/test/retention-answers'
+import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
 import {
   type ChartPart,
   chartEvent,
@@ -1258,6 +1259,72 @@ describe('partLinks', () => {
   })
 })
 
+describe('the links of a chart of a saved event', () => {
+  const LISTED = [SIGNED_UP, TRACKED, OLD_TRIAL]
+  const inIndia = (kind: string) => ({ event: { kind, filters: [is('$country', 'IN')] } })
+  const chart = (...events: NonNullable<SpecInit['events']>) =>
+    spec({ insightType: TRENDS, events, ...filteredBy(is('$browser', 'Firefox')) })
+  // The events that a page lists, each with its filters, and the page's own filters.
+  const listed = (link: { href: string } | undefined) => {
+    if (!link) return undefined
+    const read = readFilterQueryParams(link.href.slice(link.href.indexOf('?')), { anyEvent: true })
+    const told = ({ property }: ActiveFilter) => property
+    return [...read.eventFilters.map(({ kind, filters }) => [kind, ...filters.map(told)]), read.propFilters.map(told)]
+  }
+  const linksOf = (of: InsightQuerySpec, saved: typeof LISTED | null = LISTED) => {
+    const window = { range: WEEK, granularity: Granularity.DAY, timeZone: 'UTC', saved }
+    const { events, people } = tileLinks(of, window)
+    // A tile's menu and a point of its chart lead to the same.
+    expect(partLinks(of, WEEK, {}, saved)).toEqual({ events, people })
+    return { events: listed(events), people: listed(people) }
+  }
+
+  it('list the events that it counts, each with its filters and those of the row', () => {
+    expect(linksOf(chart(inIndia(SIGNED_UP_KIND), { event: { kind: 'purchase' } })).events).toEqual([
+      ['page_view', '$pathname', '$country'],
+      ['account_created', '$country'],
+      ['purchase'],
+      ['$browser'],
+    ])
+  })
+
+  it('list no people of several events, and those of one that counts a single one', () => {
+    expect(linksOf(chart(inIndia(SIGNED_UP_KIND))).people).toBeUndefined()
+    const [views] = SIGNED_UP.events
+    expect(linksOf(chart(inIndia(SIGNED_UP_KIND)), [{ ...SIGNED_UP, events: [views] }]).people).toEqual([
+      ['page_view', '$pathname', '$country', '$browser'],
+      [],
+    ])
+  })
+
+  it('are missing while nobody knows what one of its rows counts', () => {
+    const none = { events: undefined, people: undefined }
+    const both = chart({ event: { kind: 'purchase' } }, inIndia(SIGNED_UP_KIND))
+    expect(linksOf(both, null)).toEqual(none)
+    expect(linksOf(chart({ event: { kind: 'purchase' } }, inIndia(OLD_TRIAL_KIND)))).toEqual(none)
+  })
+
+  it('are missing where that is more than Events lists', () => {
+    const most = QUERY_LIMITS.explorerEvents ?? 0
+    const others = Array.from({ length: most - 1 }, (_, i) => ({ event: { kind: `event_${i}` } }))
+    const total = { insightType: SEGMENTATION, events: [...others, { event: { kind: TRACKED_KIND } }] }
+    expect(linksOf(spec(total)).events).toBeUndefined()
+    expect(linksOf(spec({ ...total, events: total.events.slice(1) })).events).toHaveLength(most + 1)
+  })
+
+  it('open it in Insights as it is', () => {
+    const { insights } = tileLinks(chart(inIndia(SIGNED_UP_KIND)), {
+      range: WEEK,
+      granularity: Granularity.DAY,
+      timeZone: 'UTC',
+      saved: null,
+    })
+    expect(opened(insights?.slice(insights.indexOf('?') + 1) ?? '').spec.events).toMatchObject([
+      inIndia(SIGNED_UP_KIND),
+    ])
+  })
+})
+
 describe('chartEvent', () => {
   const eventOf = (chart: SpecInit) => {
     const event = chartEvent(spec(chart))
@@ -1306,6 +1373,7 @@ describe('chartEvent', () => {
   it.each<[string, SpecInit]>([
     ['several events', TRENDS_OF_TWO],
     ['any event', { insightType: TOP_K, topK: { scope: { filters: [is('$country', 'IN')] } } }],
+    ['a saved event', { insightType: TRENDS, events: [{ event: { kind: TRACKED_KIND } }] }],
     ['no event', { insightType: TRENDS }],
     [
       'sessions, by an event in them',

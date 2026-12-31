@@ -3,6 +3,7 @@ import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { findSaved, type Saved } from './saved-events'
 import { structGet } from './struct'
 
 // Requests a site's server reports through @pug-sh/crawlers. Ingest tags every one as a bot, under a
@@ -68,9 +69,12 @@ export const readsBotOnlyData = (
   dimensions.some(isBotOnlyProperty) ||
   filters.some(filter => isBotOnlyProperty(filter.property) && !NEGATIONS.has(filter.operator))
 
-export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) => {
+/** The same for a chart. Of a saved event it goes by what that counts, once `saved` has it. */
+export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQuerySpecSchema>, saved?: Saved) => {
+  const events = (spec.events ?? []).map(entry => entry.event)
   const scopes = [
-    ...(spec.events ?? []).map(entry => entry.event),
+    ...events,
+    ...events.flatMap(event => findSaved(event?.kind ?? '', saved)?.events ?? []),
     spec.topK?.scope,
     spec.map?.scope,
     spec.userFlow?.scope,

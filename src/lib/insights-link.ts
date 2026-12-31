@@ -27,6 +27,7 @@ import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
 import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
+import { countedBy, type Saved } from '@/lib/saved-events'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
 import { SERVER_BREAKDOWN_LIMIT } from '@/pages/routegen/dashboards/constants'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
@@ -206,23 +207,25 @@ const drawnRows = ({ events, formulas }: InsightQuerySpec) => {
   return nodes.length > 0 ? events.filter(({ hidden }, row) => !hidden || read.has(row)) : events
 }
 
+const ANY_EVENT = create(EventFilterSchema)
+
 // What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
-// without a kind is any event, by its filters.
-const subjectsOf = (spec: InsightQuerySpec) => {
+// without a kind is any event, by its filters. A saved event gives way to the ones that it counts, and with one of which
+// nobody knows them, there are none at all.
+const subjectsOf = (spec: InsightQuerySpec, saved?: Saved) => {
   const scoped = spec.session ?? spec.topK ?? spec.map ?? spec.userFlow
   const scopes = scoped ? [scoped.scope] : drawnRows(spec).map(({ event }) => event)
-  const subjects = scopes.map(scope => ({
-    kind: scope?.kind ?? '',
-    filters: (scope?.filters ?? []).map(fromProtoFilter),
-  }))
+  const counted = scopes.map(scope => countedBy(scope ?? ANY_EVENT, saved))
+  if (counted.some(events => events.length === 0)) return []
+  const subjects = counted.flat().map(({ kind, filters }) => ({ kind, filters: filters.map(fromProtoFilter) }))
   return [...new Map(subjects.map(subject => [JSON.stringify(subject), subject])).values()]
 }
 
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
-const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
+const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, saved?: Saved): TileLinks['events'] => {
   // Its second event counts up to now, so a list that ends with the chart's range could leave some out.
   if (hasValues(spec)) return undefined
-  const subjects = subjectsOf(spec)
+  const subjects = subjectsOf(spec, saved)
   const any = subjects.find(({ kind }) => !kind)
   // It lists the events it names, or any event, never both.
   if (subjects.length === 0 || (any && subjects.length > 1) || takesEither(spec)) return undefined
@@ -265,9 +268,9 @@ const measuredRow = (spec: InsightQuerySpec) => {
 // The Profiles page with everybody who did a tile's one event, over a range that starts where the tile's first bucket
 // does. Each comes with the tile's own measure where people can have one, or else with how often they did it. None for a
 // chart that follows people from event to event, or counts several.
-const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['people'] => {
+const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, saved?: Saved): TileLinks['people'] => {
   const { topK, map } = spec
-  const [subject, ...others] = subjectsOf(spec)
+  const [subject, ...others] = subjectsOf(spec, saved)
   if (!subject || others.length > 0 || followsPeople(spec) || takesEither(spec)) return undefined
   if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
 
@@ -294,10 +297,16 @@ const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
 }
 
 // Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
-// property, so it passes what the whole page asks as `pageSpec`, for the events and the people.
+// property, so it passes what the whole page asks as `pageSpec`, for the events and the people. `saved` is for a tile that
+// can have a saved event, whose events and people are missing without it.
 export const tileLinks = (
   spec: InsightQuerySpec,
-  { range, granularity, timeZone }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string },
+  {
+    range,
+    granularity,
+    timeZone,
+    saved,
+  }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string; saved?: Saved },
   pageSpec = spec,
 ): TileLinks => {
   const asked = { from: boardRangeStart(spec.insightType, range, granularity, timeZone), to: range.to }
@@ -305,8 +314,8 @@ export const tileLinks = (
   const hasNoBuckets = spec.insightType === HOW_OFTEN || spec.insightType === WEEKDAY_HOUR
   return {
     insights: chartHref(spec, hasNoBuckets ? asked : range, granularity),
-    events: eventsLink(pageSpec, asked),
-    people: peopleLink(pageSpec, asked),
+    events: eventsLink(pageSpec, asked, saved),
+    people: peopleLink(pageSpec, asked, saved),
   }
 }
 
@@ -350,16 +359,24 @@ const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuery
 // Where one part of a chart leads, or all of it, over some of its time. A session goes by its first page or its last,
 // while Events would list every view of that page. And no filter asks for what a split has outside its top values. A
 // ranking marks that row by itself, so a value of the same name is one like any other there.
-export const partLinks = (spec: InsightQuerySpec, range: { from: Date; to: Date }, part: ChartPart = {}): PartLinks => {
+export const partLinks = (
+  spec: InsightQuerySpec,
+  range: { from: Date; to: Date },
+  part: ChartPart = {},
+  saved?: Saved,
+): PartLinks => {
   const { values = {} } = part
   if (followsPeople(spec) || takesEither(spec)) return {}
   if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
   if (spec.session && hasBreakdown(values)) return {}
   const own = narrowedTo(part, spec)
-  return { events: eventsLink(own, range), people: peopleLink(own, range) }
+  return { events: eventsLink(own, range, saved), people: peopleLink(own, range, saved) }
 }
 
-/** The one event that a chart is about, with every filter on it. None where it counts several, any, or sessions. */
+/**
+ * The one event that a chart is about, with every filter on it. None where it counts several, any, a saved one, or
+ * sessions.
+ */
 export const chartEvent = (spec: InsightQuerySpec): EventFilter | undefined => {
   const [subject, ...others] = subjectsOf(spec)
   if (!subject?.kind || others.length > 0 || spec.session || followsPeople(spec) || takesEither(spec)) return undefined

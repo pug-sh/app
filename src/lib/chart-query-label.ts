@@ -1,11 +1,13 @@
 import { t } from '@lingui/core/macro'
-import { FilterOperator, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilter, FilterOperator, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
-import { nameComma } from '@/lib/intl'
+import { formatChoice, nameComma } from '@/lib/intl'
 import { i18n } from './language'
+import { nameUnlisted } from './saved-events'
 
 // What a chart reads, by event and filters. The insights without events of their own have one scope for them instead.
 const scopesOf = ({ events, session, topK, map, userFlow }: InsightQuerySpec) => {
@@ -49,8 +51,16 @@ export const chartFiltersLabel = (spec: InsightQuerySpec, say: (filter: Property
 }
 
 // Names a chart by what it reads: "checkout_completed, country India".
-export const chartQueryLabel = (spec: InsightQuerySpec) => {
-  const rows = [...new Set(spec.events.map(({ event }) => event?.kind || t`Any event`))]
+export const chartQueryLabel = (spec: InsightQuerySpec, nameOf = nameUnlisted) => {
+  const rows = [...new Set(spec.events.map(({ event }) => nameOf(event?.kind ?? '') || t`Any event`))]
   const events = (rows.length > 0 ? rows : eventKinds(spec)).join(nameComma())
   return [events || t`all events`, chartFiltersLabel(spec)].filter(Boolean).join(nameComma())
 }
+
+const eventLabel = ({ kind, filters }: EventFilter) => {
+  const conditions = filters.map(filterLabel).join(nameComma())
+  return conditions ? t`${kind} (${conditions})` : kind
+}
+
+/** Says what a saved event counts: "page_view (pathname /welcome) or account_created". */
+export const countsLabel = ({ events }: Pick<SavedEvent, 'events'>) => formatChoice(events.map(eventLabel))

@@ -4,13 +4,16 @@ import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { resolveKind } from './event-aliases'
 import { EVENT_NAME, limitViolation } from './query-limits'
+import { isSavedKind } from './saved-events'
 
 /** Reads what somebody typed as an event's name, which has no spaces. */
 export const asName = (typed: string) => typed.trim().replace(/\s+/g, '_')
 
 /** Why the server would refuse an event's name, in words, or undefined when it takes it. */
 export const nameRefusal = (name: string) => {
-  if (!EVENT_NAME.test(name)) return t`An event's name can have the letters A to Z, digits, _ . and -`
+  // The pattern also takes the id of a saved event, which nobody types.
+  if (isSavedKind(name) || !EVENT_NAME.test(name))
+    return t`An event's name can have the letters A to Z, digits, _ . and -`
   return limitViolation(EventFilterSchema, create(EventFilterSchema, { kind: name }))
 }
 
@@ -74,9 +77,11 @@ export const eventsAlike = <T extends { name: string }>(kind: string, events: re
     .map(({ event }) => event)
 }
 
-/** The event that somebody may have meant, where a single one hasn't come in. */
-export const eventMeantBy = (unseen: readonly string[], events: readonly EventNameMeta[] | null | undefined) =>
-  unseen.length === 1 ? eventsAlike(unseen[0], events ?? [])[0]?.name : undefined
+/** The event that somebody may have meant, where a single one hasn't come in. Nobody writes the id of a saved one. */
+export const eventMeantBy = (unseen: readonly string[], events: readonly EventNameMeta[] | null | undefined) => {
+  if (unseen.length !== 1 || isSavedKind(unseen[0])) return undefined
+  return eventsAlike(unseen[0], events ?? [])[0]?.name
+}
 
 // The server lists this many names and no more, the busiest ones (pug's BuildEventNamesQuery). No proto says so.
 const MOST_NAMES = 1000
