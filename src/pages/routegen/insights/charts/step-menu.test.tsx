@@ -122,10 +122,13 @@ describe('pressing a step of a funnel', () => {
     expect(vi.mocked(trackFeature).mock.calls).toEqual([[seePeople, { openedFrom: 'step' }]])
   })
 
-  it('keeps what it opened for while a new answer comes in', () => {
+  it.each([
+    ['fewer people', [1000, 700, 390, 270]],
+    ['nobody any more', [1000, 700, 0, 0]],
+  ])('keeps what it opened for while a new answer comes in: %s', (_, counts) => {
     const { rerender } = render(chart())
     pressWithFinger(step('payment_started: 400'))
-    rerender(chart([counted([1000, 700, 0, 0])]))
+    rerender(chart([counted(counts)]))
     expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
     expect(screen.getByRole('menu').textContent).toContain('From start40.0%')
   })
@@ -330,6 +333,20 @@ describe('the menu', () => {
     render(chart())
     pressWithFinger(laidOut(step('payment_started: 400')))
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 264px)']))
+  })
+
+  it('keeps its step in front while the pointer is on it', () => {
+    // The vendored funnel draws nothing until it has a size, and happy-dom gives it none.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+    onTestFinished(() => void vi.restoreAllMocks())
+    const { container } = render(chart())
+    const drawn = () => [...container.querySelectorAll<HTMLElement>('.pointer-events-none.shrink-0')]
+    const inFront = () => drawn().map(({ style }) => Number(style.zIndex) > 1)
+    fireEvent.mouseEnter(step('payment_started: 400'))
+    fireEvent.click(step('payment_started: 400'), BY_MOUSE)
+    fireEvent.mouseLeave(step('payment_started: 400'))
+    expect(inFront()).toEqual([false, false, true, false])
   })
 
   it('marks its own text, and leaves the names of the events alone', () => {
