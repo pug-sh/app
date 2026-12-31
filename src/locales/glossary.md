@@ -134,6 +134,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | running total | total acumulado | |
 | trend line, trend | línea de tendencia, tendencia | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | habitual, normalmente, fuera de lo habitual | more or fewer than usual is “más” or “menos de lo habitual” |
+| usual range | rango habitual | the band behind a line. A number in it is “dentro de lo habitual” |
 | not seen, not counted | no detectado, no contado | |
 | still counting | sigue contando | an hour, a day or a funnel whose number can still rise. Up to when one was counted is “contado hasta” |
 | to look at, to fix | por revisar, por corregir | |
@@ -325,6 +326,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | running total | total acumulado | |
 | trend line, trend | linha de tendência, tendência | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
+| usual range | faixa normal | the band behind a line, which is itself the “faixa sombreada”, so the text under a chart calls it “valores normais”. A number in it is “dentro do normal” |
 | not seen, not counted | não detectado, não contado | |
 | still counting | ainda contando | an hour, a day or a funnel whose number can still rise. Up to when one was counted is “contado até” |
 | to look at | a conferir | |
@@ -487,6 +489,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | running total | нарастающий итог | |
 | trend line, trend | линия тренда, тренд | the straight line through a chart, and how fast it grows |
 | usual | обычно | |
+| usual range | обычный диапазон | the band behind a line. A number in it is «в пределах обычного» |
 | still counting | подсчёт идёт | an hour, a day or a funnel whose number can still rise. Until a day is «до конца {day}», since «до {day}» can leave that day out. Up to when one was counted is «посчитано до» |
 | goal | цель | what the team wants visitors to do |
 | idea | идея | what the team thinks brings people back or to a goal |
@@ -646,6 +649,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | running total | 累计 | |
 | trend line, trend | 趋势线, 趋势 | the straight line through a chart, and how fast it grows |
 | usual, usually, unusual | 平常, 平常, 异常 | |
+| usual range | 平常范围 | the band behind a line |
 | surge | 激增 | a note about one is 流量激增备注 |
 | next step | 下一步 | took one is 采取了下一步行动 |
 | what worked, what went wrong | 哪些奏效了, 出了什么问题 | |

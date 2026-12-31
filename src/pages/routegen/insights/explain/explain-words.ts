@@ -174,11 +174,15 @@ export const unitOf = ({ spec }: Finding) => {
   return kind === 'screen_view' ? 'screenViews' : 'events'
 }
 
-// How its count is beside the weeks before.
-const standingOf = (finding: Finding) => {
-  if (weeksThatCount(finding).length === 0) return 'alone'
-  if (finding.observed?.usual) return 'usual'
-  return (finding.observed?.change ?? 0) < 0 ? 'fewer' : 'more'
+// How its count is beside what is usual. An older server says nothing of the usual range, and then the weeks before have
+// the word.
+export const standingOf = (finding: Finding) => {
+  const { observed } = finding
+  if (!observed || weeksThatCount(finding).length === 0) return 'alone'
+  if (observed.usual) return 'usual'
+  if (!observed.usualHigh) return observed.change < 0 ? 'fewer' : 'more'
+  // Pug's note about a fall makes a count unusual that lies in its range.
+  return countOf(observed) > observed.usualHigh ? 'more' : 'fewer'
 }
 
 // Whether there is anything to explain.
@@ -192,7 +196,7 @@ export const headline = (finding: Finding) => {
   const count = finding.observed ? countOf(finding.observed) : 0
   return t`${select(standing, {
     alone: 'Nothing to compare with',
-    usual: 'Nothing unusual',
+    usual: 'Within the usual range',
     fewer: 'Fewer than usual',
     other: 'More than usual',
   })}: ${select(unit, {
@@ -202,6 +206,17 @@ export const headline = (finding: Finding) => {
     screenViews: plural(count, { 0: 'no screen views', one: '# screen view', other: '# screen views' }),
     other: plural(count, { 0: 'no events', one: '# event', other: '# events' }),
   })}.`
+}
+
+// The range its count would be usual in, unless it lies in there and the headline calls it unusual all the same.
+export const usualLine = ({ observed }: Finding) => {
+  if (!observed?.usualHigh) return undefined
+  const { usual, usualLow, usualHigh } = observed
+  const count = countOf(observed)
+  if (!usual && usualLow <= count && count <= usualHigh) return undefined
+  const low = formatCount(Number(usualLow))
+  const high = formatCount(Number(usualHigh))
+  return t`Usually ${low} to ${high}.`
 }
 
 const isOneDay = (shape: Shape) => shape !== 'days' && shape !== 'across'
