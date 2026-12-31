@@ -85,15 +85,21 @@ const everyName = () => [
     retentionSpend: { event: { kind: 'e6' }, amountProperty: 'n4', breakdownProperties: ['p6'] },
   }),
   chart({ insightType: InsightType.FUNNEL, sameProperties: ['p7'] }),
+  chart({
+    insightType: InsightType.USER_FLOW,
+    userFlow: { after: { kind: 'e7' }, before: { kind: 'e8' }, leaveOut: ['e9'] },
+  }),
 ]
 
-const EVENTS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6']
+const EVENTS = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9']
 const PROPERTIES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7']
 const NUMBERS = ['n1', 'n2', 'n3', 'n4']
 
 describe('eventNames', () => {
   it('finds every event that a query names', () => {
-    expect(everyName().flatMap(tile => eventNames(specOf(tile)))).toEqual(EVENTS)
+    // What a flow leaves out isn't in its answer, so nothing waits for it.
+    const counted = EVENTS.filter(name => name !== 'e9')
+    expect(everyName().flatMap(tile => eventNames(specOf(tile)))).toEqual(counted)
   })
 
   it('names one once, and none for any event', () => {
@@ -152,6 +158,12 @@ describe('missingNames', () => {
     expect(missingNames(tiles, project)).toEqual([])
   })
 
+  it('knows that the steps left out of a flow by a property are its values, and no events', () => {
+    const byTotal = { nodeKind: UserFlowQuery_NodeKind.PROPERTY, nodeProperty: 'total' }
+    const userFlow = { ...byTotal, after: { kind: 'signup' }, leaveOut: ['10', '20'] }
+    expect(missingNames([chart({ insightType: InsightType.USER_FLOW, userFlow })], project)).toEqual([])
+  })
+
   it("tells a person's property from an event's of the same name", () => {
     const filters = [{ property: 'role', source: PropertySource.CUSTOM }]
     expect(named(missingNames([chart({ filterGroups: [{ filters }] })], project))).toEqual(['property:role'])
@@ -201,6 +213,13 @@ describe('withMatches', () => {
   })
 })
 
+it('leaves a step out once by two names with the same match', () => {
+  const userFlow = { after: { kind: 'signup' }, leaveOut: ['open', 'app_open', 'scroll'] }
+  const opened = { name: 'app_open', source: PropertySource.UNSPECIFIED }
+  const [flow] = withMatches([chart({ userFlow })], new Map([['event:open', opened]]))
+  expect(specOf(flow).userFlow?.leaveOut).toEqual(['app_open', 'scroll'])
+})
+
 describe('suggestMatches', () => {
   const suggested = (kind: UsedName['kind'], name: string, numeric = false) =>
     suggestMatches([{ kind, name, numeric }], project).get(`${kind}:${name}`)
@@ -247,6 +266,7 @@ const NAMES = [
   'shared.insights.v1.RetentionSpend.breakdown_properties',
   'shared.insights.v1.TopKQuery.metric_property',
   'shared.insights.v1.TopKQuery.property',
+  'shared.insights.v1.UserFlowQuery.leave_out',
   'shared.insights.v1.UserFlowQuery.node_property',
 ]
 const NOT_NAMES = [
@@ -284,6 +304,8 @@ const PLACES = [
   'shared.insights.v1.RetentionSpend.event',
   'shared.insights.v1.SessionQuery.scope',
   'shared.insights.v1.TopKQuery.scope',
+  'shared.insights.v1.UserFlowQuery.after',
+  'shared.insights.v1.UserFlowQuery.before',
   'shared.insights.v1.UserFlowQuery.scope',
 ]
 
