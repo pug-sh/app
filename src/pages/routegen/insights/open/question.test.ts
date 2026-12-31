@@ -115,7 +115,7 @@ describe('openLink', () => {
     ['a flow with nothing chosen', { insightType: USER_FLOW, userFlow: {} }],
     [
       'a flow with its usual sizes written out',
-      { insightType: USER_FLOW, userFlow: { maxHops: 5, maxNodes: 20, maxLinks: 250 } },
+      { insightType: USER_FLOW, userFlow: { maxHops: 5, maxNodes: 7, maxLinks: 250 } },
     ],
     ['what people did after an event', { insightType: USER_FLOW, userFlow: { after: signup.event } }],
     [
@@ -288,7 +288,8 @@ describe('openLink', () => {
     ],
     ['fewer events at a step of a flow', { insightType: USER_FLOW, userFlow: { maxNodes: 5 } }],
     ['fewer links of a flow', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
-    // As many as a visit's start has, and more than an event's paths have here.
+    // As many as a visit's start had before.
+    ['more events at a step of a flow', { insightType: USER_FLOW, userFlow: { maxNodes: 20 } }],
     ['more events at a step after one', { insightType: USER_FLOW, userFlow: { after: signup.event, maxNodes: 20 } }],
     [
       'more filters than one group takes',

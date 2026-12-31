@@ -27,6 +27,7 @@ import type { PathFigures, SankeyChartData, SankeyNodeDatum } from '../user-flow
 import { axisLabelWidth, yAxisLabelWidth } from './helpers'
 import {
   ColumnNames,
+  countName,
   isPickedNode,
   PathNodeBar,
   PathNodeEnd,
@@ -73,10 +74,10 @@ const nameWidth = (name: string, font: TextFont) =>
 const MIN_GUTTER = 72
 // Past this the labels start costing the flow more room than they are worth.
 const MAX_GUTTER_RATIO = 0.24
-// But a flow of people always has room for how many did its event.
+// But the paths of a flow always have room for how many did its event.
 const MIN_PATH_GUTTER_CAP = 100
 
-// A flow of people has the names of its columns in a row of their own. In a box too narrow for all of it, the name of
+// With `path` a flow has the names of its columns in a row of their own. In a box too narrow for all of it, the name of
 // its event is there too, and how many did it below that, since beside the event they take the room of a column.
 const NAMES_ROW = 18
 const PICKED_ROWS = 34
@@ -191,7 +192,7 @@ export const SankeyChart = ({
   data: SankeyChartData
   // The box of a tile. A page has none.
   className?: string
-  // Leaves the steps with a name out of a flow of people, where the chart can be changed.
+  // Leaves the steps with a name out, where the chart can be changed.
   onLeaveOut?: (name: string) => void
 }) => {
   // The outer box positions the hover card; the inner one scrolls and carries the fade
@@ -208,7 +209,7 @@ export const SankeyChart = ({
   const themeRevision = useAtomValue(themeRevisionAtom)
   const font = useAtomValue(themeFontsAtom).text
   const { path } = sankeyData
-  // A page has the room for all of a flow of people, so there it's as tall as it needs, and only scrolls sideways.
+  // A page has the room for all of the paths, so there it's as tall as it needs, and only scrolls sideways.
   const isWhole = path !== undefined && className === undefined
 
   useEffect(() => {
@@ -449,7 +450,7 @@ export const SankeyChart = ({
           every ribbon and node is pointer-driven: there is nothing to tab to. This carries the
           hover card's *link* figures as text, which is the only route to them without a mouse.
           Ordered by volume so the largest paths are read first. The card's per-node summary (step
-          number, and the continued/ended split) has no equivalent here yet, but in a flow of people. */}
+          number, and the continued/ended split) has no equivalent here, but PathList has both. */}
       {path ? (
         <PathList layout={layout} path={path} columns={steps} leads={leads} onPoint={pointTo} onOpen={openFromList} />
       ) : (
@@ -482,7 +483,7 @@ export const SankeyChart = ({
             rows={[
               {
                 color: nodeColors[hoveredLink.source],
-                label: path ? t({ context: 'how many', message: 'People' }) : t`Sessions`,
+                label: path ? countName(path) : t`Sessions`,
                 value: path ? formatCount(hoveredLink.value) : compactNumber(hoveredLink.value),
               },
             ]}

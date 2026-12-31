@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserFlowQuerySchema, UserFlowResultSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inBox } from '@/test/lay-out'
 import { translatePage } from '@/test/page-translator'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, VISITS } from '@/test/path-answers'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import { PathContent, type PathEdits } from './path-content'
@@ -50,7 +50,7 @@ describe('the switch between those who got there and the others', () => {
     expect(container.querySelector('[aria-busy="true"] svg')).toBeTruthy()
   })
 
-  it.each([AFTER, BEFORE])('is there between two events alone', answer => {
+  it.each([AFTER, BEFORE, VISITS])('is there between two events alone', answer => {
     draw(answer, { edits: shown(false) })
     expect(screen.queryAllByRole('button')).toEqual([])
   })
@@ -67,9 +67,9 @@ describe('a tile', () => {
     expect(screen.queryByText(/counts once/)).toBeNull()
   })
 
-  it.each([AFTER, BEFORE])('says nothing where everybody is in it', answer => {
+  it.each([AFTER, BEFORE, VISITS])('says nothing where everybody is in it', answer => {
     const { container } = draw(answer, { compact: true })
-    expect(container.textContent).not.toMatch(/got there|get there/)
+    expect(container.textContent).not.toMatch(/got there|get there|The first steps of/)
   })
 })
 
@@ -115,6 +115,13 @@ describe('the line under the chart', () => {
     draw(DID_NOT, { hasSkippers: true })
     expect(screen.getByText(/^Each person counts once/).textContent).toBe(
       "Each person counts once, with the first price_list_opened in these dates. This also counts people who skipped the funnel's earlier steps. Grey: nothing after it within 7 days. 107 of them still have time.",
+    )
+  })
+
+  it('says how many visits there are, since no step has them all', () => {
+    draw(VISITS)
+    expect(screen.getByText(/^The first steps of/).textContent).toBe(
+      'The first steps of 1,000 visits. Grey: the visit ended there.',
     )
   })
 
@@ -203,6 +210,15 @@ it.each<[string, Props, string[]]>([
   translatePage(container)
   rerender(content({ ...DID_NOT, result: next }, props))
   for (const text of says) expect(container.textContent).toContain(text)
+})
+
+it('has the visits of the next answer on a page that a browser has translated', () => {
+  const next = clone(UserFlowResultSchema, VISITS.result)
+  next.total = 300n
+  const { container, rerender } = render(content(VISITS))
+  translatePage(container)
+  rerender(content({ ...VISITS, result: next }))
+  expect(container.textContent).toContain('The first steps of 300 visits.')
 })
 
 it('has no text that nobody marked', () => {

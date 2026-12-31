@@ -3,11 +3,12 @@ import { UserFlowNode_Role } from '@/api/genproto/shared/insights/v1/insights_pb
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
+import { stepName } from '../helpers'
 import { type PathFigures, type PathForm, partOf, type SankeyNodeDatum } from '../user-flow'
 import type { LaidOutNode } from './sankey-layout'
 
-// What a flow of people draws beside what every flow does: how far each column is from the event, what share of
-// everybody a step has, and a grey end where nothing follows for some of them.
+// What a flow draws beside its steps and bands: how far each column is from the event, what share of everybody a step
+// has, and a grey end where nothing follows for some of them. From the start of a visit it's about visits, not people.
 
 const { PICKED, CAME_BACK_LATER, MORE_STEPS, ARRIVED } = UserFlowNode_Role
 
@@ -25,15 +26,25 @@ export const pathNodeColor = ({ name, role, isOthers }: SankeyNodeDatum) => {
   return isOthers ? OTHERS_SERIES_COLOR.line : getSeriesColor(name).line
 }
 
+/** What a flow counts, as the name of a number. */
+export const countName = ({ form }: PathFigures) =>
+  form === 'start' ? t`Visits` : t({ context: 'how many', message: 'People' })
+
+const peopleText = (people: number) => plural(people, { one: '# person', other: '# people' })
+
+/** So many of what a flow counts. */
+export const countText = (count: number, { form }: PathFigures) =>
+  form === 'start' ? plural(count, { one: '# visit', other: '# visits' }) : peopleText(count)
+
 /** What a node says beside it: its share of everybody or, below an event itself, how many did it. */
-export const pathNodeText = (node: SankeyNodeDatum, { drawn }: PathFigures) => {
+export const pathNodeText = (node: SankeyNodeDatum, path: PathFigures) => {
   const people = node.people ?? 0
-  if (isPickedNode(node)) return { below: plural(people, { one: '# person', other: '# people' }) }
-  return { share: partOf(people, drawn) }
+  return isPickedNode(node) ? { below: countText(people, path) } : { share: partOf(people, path.drawn) }
 }
 
-/** How far a column is from the event. */
+/** How far a column is from the event or, from the start of a visit, which step it is. */
 export const columnName = ({ form }: { form: PathForm }, depth: number, last: number) => {
+  if (form === 'start') return stepName(depth + 1)
   if (form === 'before') {
     const steps = last - depth
     if (steps === 1) return t`right before`
@@ -74,7 +85,7 @@ export const ColumnNames = ({
   })
 }
 
-/** The paints that a flow of people needs, by ids of its own. */
+/** The paints that these need, by ids of its own. */
 export const PathPaints = ({ id, path }: { id: string; path: PathFigures }) => {
   // It fades away from its step.
   const from = path.form === 'before' ? 1 : 0
@@ -170,6 +181,7 @@ export const PathNodeEnd = ({
 
 /** For how many a node is the end. */
 export const endedText = (people: number, { form }: PathFigures) => {
+  if (form === 'start') return plural(people, { other: '# ended here' })
   if (form === 'before') {
     return plural(people, { other: '# did nothing before it' })
   }
@@ -212,7 +224,7 @@ export const PathNodeSummary = ({
         rows={[
           {
             color,
-            label: t({ context: 'how many', message: 'People' }),
+            label: countName(path),
             value: `${formatCount(value)} (${partOf(value, path.drawn)})`,
           },
         ]}

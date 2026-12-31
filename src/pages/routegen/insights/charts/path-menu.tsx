@@ -1,5 +1,4 @@
-import { plural } from '@lingui/core/macro'
-import { Plural, Trans } from '@lingui/react/macro'
+import { Trans } from '@lingui/react/macro'
 import { EyeOff, type LucideIcon, UserRoundCheck, UserRoundX, UsersRound } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, use, useId, useMemo, useState } from 'react'
 import { UserFlowNode_Role } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -17,10 +16,10 @@ import { canName, isListed, type PathNode, type PathPeople } from '@/lib/path-pe
 import { type PathFigures, partOf, type SankeyNodeDatum } from '../user-flow'
 import { countSeePeople, PartLinksContext } from './part-links'
 import { focusFirst } from './part-menu'
-import { type Columns, columnName, endedText, isPickedNode } from './path-marks'
+import { type Columns, columnName, countText, endedText, isPickedNode } from './path-marks'
 import type { LaidOutLink, SankeyLayout } from './sankey-layout'
 
-// Where a node or a band of a flow of people leads: to who did it, and on the page to the chart without it.
+// Where a node or a band of a flow leads: to who did it, and on the page to the chart without it.
 
 /** A node or a band, by its place in the layout. */
 export type Shape = { kind: 'link' | 'node'; index: number }
@@ -78,7 +77,7 @@ export const usePathMenu = ({
   const [isOpen, setIsOpen] = useState(false)
   const nameId = useId()
 
-  // If those who did the event can be listed, so can those of every other place that is one.
+  // If those who did the event can be listed, so can those of every other place that is one. Visits have no such event.
   const canList = useMemo(() => {
     const event = nodes.find(isPickedNode)
     return event !== undefined && linksTo?.({ path: { node: placeOf(event) } })?.people !== undefined
@@ -93,7 +92,7 @@ export const usePathMenu = ({
 
   const itemsOf = ({ kind, index }: Shape): Omit<Opened, 'isBefore' | 'at' | 'byKeyboard'> => {
     const listed = (place: Omit<PathPeople, 'spec'>, count: number) => {
-      const to = count > 0 && isListed(place.node) ? linksTo?.({ path: place })?.people : undefined
+      const to = canList && count > 0 && isListed(place.node) ? linksTo?.({ path: place })?.people : undefined
       return to && { count, to }
     }
     if (kind === 'link') {
@@ -171,7 +170,7 @@ const NodeText = ({ node, path, columns }: { node: SankeyNodeDatum; path: PathFi
   const { people = 0, ended = 0 } = node
   const name = <span translate="no">{node.name}</span>
   const column = columnName(path, node.stepDepth, columns.last)
-  const count = plural(people, { one: '# person', other: '# people' })
+  const count = countText(people, path)
   const share = partOf(people, path.drawn)
   const end = endedText(ended, path)
   if (isPickedNode(node)) {
@@ -196,12 +195,14 @@ const NodeText = ({ node, path, columns }: { node: SankeyNodeDatum; path: PathFi
   )
 }
 
-const BandText = ({ sourceName, targetName, value }: LaidOutLink) => (
-  <Trans>
-    <span translate="no">{sourceName}</span> to <span translate="no">{targetName}</span>:{' '}
-    <Plural value={value} one="# person" other="# people" />
-  </Trans>
-)
+const BandText = ({ link: { sourceName, targetName, value }, path }: { link: LaidOutLink; path: PathFigures }) => {
+  const count = countText(value, path)
+  return (
+    <Trans>
+      <span translate="no">{sourceName}</span> to <span translate="no">{targetName}</span>: {count}
+    </Trans>
+  )
+}
 
 // Where a key goes among so many, or undefined for a key that is the page's.
 const placeAfter = (at: number, count: number, key: string) => {
@@ -212,9 +213,9 @@ const placeAfter = (at: number, count: number, key: string) => {
 }
 
 /**
- * All that a flow of people draws, as text, for whoever can't see it or has no mouse: its nodes from left to right,
- * then its bands, the most people first. What leads somewhere is a button, and they are one stop for the Tab key, with
- * the arrow keys between them. They have no look of their own: the chart lights up the one that has the focus.
+ * All that a flow draws, as text, for whoever can't see it or has no mouse: its nodes from left to right, then its
+ * bands, the largest first. What leads somewhere is a button, and they are one stop for the Tab key, with the arrow
+ * keys between them. They have no look of their own: the chart lights up the one that has the focus.
  */
 export const PathList = ({
   layout: { nodes, links },
@@ -248,7 +249,7 @@ export const PathList = ({
         shape: { kind: 'link' as const, index },
         text: (
           <span key={link.value}>
-            <BandText {...link} />
+            <BandText link={link} path={path} />
           </span>
         ),
       }))

@@ -171,7 +171,7 @@ describe('the event that any other chart has something of', () => {
     [
       'a user flow',
       { insightType: InsightType.USER_FLOW, userFlow: { scope } },
-      { case: 'userFlow', value: { links: [{ source: 'a', target: 'b', value: 2n }] } },
+      { case: 'userFlow', value: { nodes: [{ id: '0:wishlist_added', value: 2n, ended: 2n }], total: 2n } },
       { case: 'userFlow', value: {} },
     ],
     [

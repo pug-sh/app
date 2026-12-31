@@ -23,8 +23,8 @@ export type SankeyLayoutOptions = {
 }
 
 export type LaidOutNode = SankeyNodeDatum & {
-  // Sessions represented by this node: the larger of its inbound and outbound flow. In a flow of people, all
-  // who go through it.
+  // Sessions represented by this node: the larger of its inbound and outbound flow, or all that go through it where the
+  // server says how many.
   value: number
   // Kept separately so a reader can show what arrived vs what carried on. Where a node has both
   // sides, inflow - outflow is the sessions that ended here, the number a drop-off question is

@@ -224,17 +224,11 @@ describe('what counts as a step', () => {
     expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull()
   })
 
-  it('names what was left out, and takes it back', async () => {
-    const config = await draw({ form: 'after', from: PRICE_LIST, leaveOut: ['cart_added', 'heartbeat'] })
+  it.each<UserFlowConfig['form']>(['start', 'after'])('names what was left out, and takes it back: %s', async form => {
+    const config = await draw({ form, from: PRICE_LIST, leaveOut: ['cart_added', 'heartbeat'] })
     await press('Show cart_added again')
     expect(config().leaveOut).toEqual(['heartbeat'])
     expect(screen.getByText('heartbeat')).toBeTruthy()
-  })
-
-  // From the start of a visit there is nothing to leave out yet.
-  it('has nothing left out from the start of a visit', async () => {
-    await draw({ leaveOut: ['heartbeat'] })
-    expect(screen.queryByText('heartbeat')).toBeNull()
   })
 
   // What was left out is a name of an event, or a value of the property.

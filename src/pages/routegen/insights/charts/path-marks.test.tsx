@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { UserFlowQuerySchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getSeriesColor } from '@/lib/event-colors'
 import { inBox } from '@/test/lay-out'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf, VISITS } from '@/test/path-answers'
 import { buildSankeyData } from '../user-flow'
 import { SankeyChart } from './sankey-chart'
 
@@ -248,4 +248,47 @@ it('leaves a flow from the start of a visit as it was', () => {
   expect(container.querySelectorAll('[data-heading], [data-end]')).toHaveLength(0)
   expect(container.querySelector('[data-node]')?.textContent).toBe('price_list_opened')
   expect(container.querySelector('.sr-only li')?.textContent).toContain('sessions')
+})
+
+describe('the chart of how visits start', () => {
+  it('numbers its columns, and has the share of all visits beside each step', () => {
+    const { words, labels } = chartOf(VISITS)
+
+    expect(words('[data-heading]')).toEqual(['Step 1', 'Step 2', 'Step 3'])
+    expect(labels()).toEqual(
+      expect.arrayContaining(['page_view80%', 'app_open20%', 'price_list_opened50%', '(others)10%', 'page_view9%']),
+    )
+  })
+
+  it('fades out where visits end, but beside the names of the last column', () => {
+    const { node, all, words } = chartOf(VISITS)
+    const first = node('page_view')
+    const [end, bar] = [first.querySelector('[data-end]'), first.querySelector('[data-bar]')]
+
+    expect(at(end, 'x')).toBe(at(bar, 'x') + at(bar, 'width'))
+    expect(at(end, 'height')).toBeCloseTo(at(bar, 'height') / 4)
+    expect(all('[data-end]')).toHaveLength(4)
+    // No step has them all, so none has a line of its own.
+    expect(words('[data-end-name]')).toEqual([])
+  })
+
+  it('counts visits on a step and on a band', () => {
+    const { node, all, pointAt } = chartOf(VISITS)
+
+    expect(pointAt(node('faq_opened'))).toBe('faq_openedStep 2Visits150 (15%)62 ended here')
+    expect(all('path').map(band => pointAt(band))).toContain('app_open → faq_openedVisits150')
+  })
+
+  it('tells the same without a mouse', () => {
+    const said = chartOf(VISITS).words('.sr-only li')
+
+    expect(said.slice(0, 5)).toEqual([
+      'page_view, Step 1: 800 visits (80%, 200 ended here)',
+      'app_open, Step 1: 200 visits (20%, 50 ended here)',
+      'price_list_opened, Step 2: 500 visits (50%, 100 ended here)',
+      'faq_opened, Step 2: 150 visits (15%, 62 ended here)',
+      '(others), Step 2: 100 visits (10%)',
+    ])
+    expect(said).toContain('page_view to price_list_opened: 500 visits')
+  })
 })

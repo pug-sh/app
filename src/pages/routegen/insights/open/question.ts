@@ -129,7 +129,7 @@ const spelledOut = (request: QueryRequest) => {
     if (!isOfPeople) userFlow.groupBy ||= UserFlowQuery_GroupBy.SESSION
     userFlow.nodeKind ||= UserFlowQuery_NodeKind.EVENT_KIND
     userFlow.maxHops ||= isOfPeople ? 4 : 5
-    userFlow.maxNodes ||= isOfPeople ? 7 : 20
+    userFlow.maxNodes ||= 7
     userFlow.maxLinks ||= 250
   }
   return asked

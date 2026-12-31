@@ -177,6 +177,7 @@ export const funnelCsv = (
   )
 
 export const userFlowCsv = ({ nodes, links, path }: SankeyChartData) => {
+  const isOfPeople = path !== undefined && path.form !== 'start'
   const step = (node: number) => nodes[node].stepDepth + 1
   return csv(
     (function* () {
@@ -185,7 +186,7 @@ export const userFlowCsv = ({ nodes, links, path }: SankeyChartData) => {
         t({ context: 'where people came from in a user flow', message: 'From' }),
         t`To step`,
         t({ context: 'where people went in a user flow', message: 'To' }),
-        path ? t({ context: 'how many', message: 'People' }) : t`Sessions`,
+        isOfPeople ? t({ context: 'how many', message: 'People' }) : t`Sessions`,
       ]
       // The largest of each step stays first, as the server sends them.
       for (const { source, target, sourceName, targetName, value } of links.toSorted(
