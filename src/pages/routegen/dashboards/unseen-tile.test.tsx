@@ -1,0 +1,304 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { render, screen } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ComponentProps, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpecSchema,
+  InsightType,
+  type QueryRequest,
+  QueryResponseSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
+import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { refreshTimeRange } from '@/lib/date-presets'
+import '@/lib/well-known-events'
+import { showEverything } from '@/test/on-screen'
+import { runClock } from '@/test/run-clock'
+import { sentence } from '@/test/sentence'
+
+const { query, getFilterSchema, list } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  list: vi.fn(),
+}))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Acme' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
+})
+
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 300 }),
+}))
+
+// Its picture is drawn on a canvas, which happy-dom has none of.
+vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
+
+const { DashboardTileBody } = await import('./tiles')
+
+const HOUR = 3_600_000
+const at = (time: string) => new Date(`2026-12-31T${time}Z`)
+const OPENED = at('12:00:30')
+
+// When each event first came in, and when it happened where that was earlier.
+let cameIn: Record<string, Date>
+let happened: Record<string, Date>
+// Those that a phone with a wrong clock dated years ahead.
+let datedAhead: string[]
+// When the server made the answers that it keeps for a board.
+let storedAt: Date | undefined
+const isIn = (kind: string, by: Date) => !!cameIn[kind] && cameIn[kind] <= by
+const dateOf = (kind: string) => happened[kind] ?? cameIn[kind]
+
+type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
+const trend = (...kinds: string[]): Spec => ({
+  insightType: InsightType.TRENDS,
+  events: kinds.map(kind => ({ event: { kind } })),
+})
+const board = async ({
+  spec = trend('wishlist_added'),
+  viewMode = DashboardTileViewMode.LINE,
+  period = 'Last 7 days',
+  ...props
+}: { spec?: Spec; viewMode?: DashboardTileViewMode; period?: string } & Partial<
+  ComponentProps<typeof DashboardTileBody>
+> = {}) => {
+  const store = createStore()
+  const tile = create(DashboardTileSchema, { id: 't1', viewMode, content: { case: 'insight', value: { spec } } })
+  const drawn = (label: string) => {
+    const range = () => refreshTimeRange({ from: OPENED, to: OPENED, label })
+    return (
+      <Provider store={store}>
+        <DashboardTileBody
+          tile={tile}
+          globalTimeRange={range()}
+          globalGranularity={Granularity.DAY}
+          storedAnswers={{
+            refreshes: 0,
+            report: () => {},
+            refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
+          }}
+          {...props}
+        />
+      </Provider>
+    )
+  }
+  const { rerender } = render(drawn(period))
+  await runClock(10)
+  return {
+    pick: (label: string) => {
+      rerender(drawn(label))
+      return runClock(10)
+    },
+  }
+}
+
+const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge) / HOUR)
+const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).timeRange!.to!)
+
+const NONE_YET = sentence('No wishlist_added events yet')
+const NOTHING = 'No events recorded in this period'
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: OPENED })
+  showEverything()
+  clearSchemaCache()
+  cameIn = { purchase: at('02:00:00') }
+  happened = {}
+  datedAhead = []
+  storedAt = undefined
+  list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  getFilterSchema.mockReset().mockImplementation(async () =>
+    create(GetFilterSchemaResponseSchema, {
+      events: [
+        ...Object.keys(cameIn)
+          .filter(kind => isIn(kind, new Date()))
+          .map(name => ({ name, count: 5n, lastSeenAt: timestampFromDate(dateOf(name)) })),
+        ...datedAhead.map(name => ({
+          name,
+          count: 1n,
+          lastSeenAt: timestampFromDate(new Date('2031-01-01T00:00:00Z')),
+        })),
+      ],
+    }),
+  )
+  query.mockReset().mockImplementation(async ({ spec, timeRange, maxAge }: QueryRequest) => {
+    const computedAt = storedAt && maxAge && durationMs(maxAge) > 0 ? storedAt : new Date()
+    const [start, end] = [timestampDate(timeRange!.from!), timestampDate(timeRange!.to!)]
+    const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
+    const isWithin = (date: Date) => date >= start && date <= end
+    const has = (kind: string) => isIn(kind, computedAt) && isWithin(dateOf(kind)) && !spec?.filterGroups.length
+    const answer = (result: MessageInitShape<typeof QueryResponseSchema>['result']) =>
+      create(QueryResponseSchema, { result, computedAt: timestampFromDate(computedAt) })
+    if (spec?.insightType === InsightType.FUNNEL) {
+      const steps = kinds.map((eventKind, i) => ({ eventKind, total: i === 0 && has(eventKind) ? 9 : 0 }))
+      return answer({ case: 'funnel', value: { series: [{ steps }] } })
+    }
+    const series = kinds.filter(has).map(eventKind => {
+      const points = [{ time: timestampFromDate(at('00:00:00')), value: 3 }]
+      return { eventKind, points, total: 3 }
+    })
+    return answer({ case: 'trends', value: { series } })
+  })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe("a board's tile", () => {
+  it('names the event that has not come in', async () => {
+    await board()
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.getByText('This chart fills by itself once they come in')).toBeTruthy()
+  })
+
+  it('never asks for the names while its answers have something of every event', async () => {
+    await board({ spec: trend('purchase') })
+    await runClock(600)
+    expect(getFilterSchema).not.toHaveBeenCalled()
+  })
+
+  it('shows a number as 0, with the event in place of the comparison', async () => {
+    await board({ viewMode: DashboardTileViewMode.KPI })
+    expect(screen.getByText('0')).toBeTruthy()
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(screen.queryByText(/^vs /)).toBeNull()
+  })
+
+  it('names one that comes in and is written almost the same', async () => {
+    await board({ spec: trend('purchse') })
+    expect(screen.getByText(sentence('Did you mean purchase?'))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'purchase' })).toBeNull()
+  })
+
+  it('keeps its usual words anywhere but on a board, and asks for no names', async () => {
+    await board({ storedAnswers: undefined })
+    expect(screen.getByText(NOTHING)).toBeTruthy()
+    expect(getFilterSchema).not.toHaveBeenCalled()
+  })
+})
+
+describe('an event that comes in after the answer of a tile was made', () => {
+  it('runs the tile again, once its minute is over', async () => {
+    await board()
+    expect(query).toHaveBeenCalledTimes(1)
+    cameIn.wishlist_added = at('12:02:10')
+
+    // It is asked for at 12:02:30, and a range that ended then would end at 12:02.
+    await runClock(120)
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(query).toHaveBeenCalledTimes(1)
+    await runClock(30)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(lastEnd()).toEqual(at('12:03:00'))
+    expect(askedAges()).toEqual([24, 0])
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(screen.queryByText(NOTHING)).toBeNull()
+
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs it for one that a phone sent late', async () => {
+    await board()
+    cameIn.wishlist_added = at('12:02:10')
+    happened.wishlist_added = at('11:58:00')
+    await runClock(180)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  it('runs it where the board kept an answer from before', async () => {
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    await board()
+    expect(askedAges()).toEqual([24, 0])
+    expect(screen.queryByText(NOTHING)).toBeNull()
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
+  it('runs it for another period too, whose answer the board kept as well', async () => {
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    const { pick } = await board()
+    await pick('Last 30 days')
+    expect(askedAges()).toEqual([24, 0, 24, 0])
+    expect(screen.queryByText(NOTHING)).toBeNull()
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(4)
+  })
+
+  it('runs it once for one that is dated years ahead', async () => {
+    await board()
+    datedAhead.push('wishlist_added')
+    await runClock(900)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+  })
+
+  it('runs it once and no more where a filter leaves nothing of it', async () => {
+    const inBerlin = createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')
+    await board({ globalFilters: [inBerlin] })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    cameIn.wishlist_added = at('12:02:10')
+    await runClock(900)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+  })
+
+  // Each would ask the server anew on every visit to the board.
+  it.each<[string, Parameters<typeof board>[0]]>([
+    ['a period that is over', { spec: trend('purchase'), period: 'Yesterday' }],
+    ['an event that last came in before the period', { spec: trend('signup'), period: 'Today' }],
+    [
+      'a later step that nobody got to',
+      { spec: { ...trend('page_view', 'purchase'), insightType: InsightType.FUNNEL } },
+    ],
+    [
+      'a filter that leaves nothing of an event that always came in',
+      {
+        spec: trend('purchase'),
+        globalFilters: [createFilter('city', PropertySource.CUSTOM, FilterOperator.EQUALS, 'Berlin')],
+      },
+    ],
+  ])('leaves the kept answer as it is for %s', async (_, props) => {
+    storedAt = at('11:20:00')
+    cameIn = { page_view: at('02:00:00'), purchase: at('11:40:00'), signup: new Date('2026-12-28T12:00:00Z') }
+    await board(props)
+    await runClock(600)
+    expect(askedAges()).toEqual([24])
+  })
+
+  it('is a sum of nothing until then, where the tile adds something up', async () => {
+    const spec = {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'wishlist_added' }, aggregation: AggregationType.SUM, aggregationProperty: 'price' }],
+    }
+    await board({ spec, viewMode: DashboardTileViewMode.KPI })
+    expect(screen.getByText('0')).toBeTruthy()
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+  })
+})

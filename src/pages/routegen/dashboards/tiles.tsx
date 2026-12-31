@@ -198,6 +198,7 @@ const DashboardInsightTile = ({
   storedAnswers,
   bodyRef,
   onShown,
+  onMissed,
   spend,
 }: TileContentProps & {
   globalTimeRange?: TimeRange
@@ -206,6 +207,7 @@ const DashboardInsightTile = ({
   storedAnswers?: StoredAnswers
   bodyRef?: RefObject<HTMLDivElement | null>
   onShown?: (shown: ShownAnswer | undefined) => void
+  onMissed?: () => void
   spend: Spend
 }) => {
   const filters = globalFilters ?? NO_FILTERS
@@ -257,6 +259,7 @@ const DashboardInsightTile = ({
           refreshes={storedAnswers?.refreshes}
           onAnswerAge={storedAnswers ? setAge : undefined}
           onShown={onShown}
+          onMissed={onMissed}
           editing={editing}
           compact
           held={!near || spend.waits}
@@ -374,6 +377,10 @@ export const DashboardTileBody = ({
     [storedAnswers, refreshes],
   )
   const canRefresh = !editing && insight && !!storedAnswers
+  const refresh = () => {
+    setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
+    setRefreshes(count => count + 1)
+  }
 
   // Asked for here, since a menu that asked by itself would lead to other numbers until it knew.
   const { properties: has, loading } = useSentProperties(savedSpec(tile)?.retentionSpend?.event?.kind)
@@ -414,6 +421,7 @@ export const DashboardTileBody = ({
             storedAnswers={answers}
             bodyRef={chartRef}
             onShown={setShown}
+            onMissed={storedAnswers ? refresh : undefined}
             spend={spend}
           />
         )}
@@ -504,8 +512,7 @@ export const DashboardTileBody = ({
                   <DropdownMenuItem
                     onClick={() => {
                       trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
-                      setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
-                      setRefreshes(count => count + 1)
+                      refresh()
                     }}
                   >
                     <RefreshCw className="size-4" />

@@ -52,6 +52,8 @@ type KpiTileProps = {
   lightMetric?: boolean
   // Only for a settled count: a pending query, or an average of nothing, has no value, not zero.
   zeroWhenEmpty?: boolean
+  // Says that one of its events hasn't come in.
+  noneYet?: ReactNode
   pending?: boolean
 }
 
@@ -166,6 +168,7 @@ export const KpiTile = ({
   lowerIsBetter,
   lightMetric,
   zeroWhenEmpty = false,
+  noneYet,
   pending = false,
 }: KpiTileProps) => {
   const current = useMemo(() => {
@@ -222,6 +225,9 @@ export const KpiTile = ({
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null
 
+  // Before its event has come in, a number has nothing to be compared with.
+  const waits = !!noneYet && currentSeries.length === 0
+
   // A KPI prints its value in full, with the text its tile adds, so no one size fits every figure: one too wide for
   // its tile shrinks to fit. A hovered bucket keeps the size of the whole range's figure unless it needs more room, or
   // the number would jump as the pointer moves.
@@ -252,7 +258,8 @@ export const KpiTile = ({
           </span>
         ) : null}
       </div>
-      {compareRow ? <div className={hovered ? 'invisible' : undefined}>{compareRow}</div> : null}
+      {noneYet ? <p className="text-xs text-muted-foreground wrap-anywhere">{noneYet}</p> : null}
+      {compareRow && !waits ? <div className={hovered ? 'invisible' : undefined}>{compareRow}</div> : null}
     </div>
   )
 
