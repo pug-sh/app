@@ -26,6 +26,7 @@ import {
   maxItems,
   PERCENTILE_RANGE,
   QUERY_LIMITS,
+  splitsByLastStep,
 } from './query-limits'
 
 const filters = (n: number) =>
@@ -181,6 +182,23 @@ it.each(cases)('stops at the limit the rules engine holds $name to', ({ limit, r
   if (limit === undefined) throw new Error('no limit read')
   expect(refusals(limit)).not.toContain(rule)
   expect(refusals(limit + 1)).toContain(rule)
+})
+
+// No number is over this one: it is the funnel's last step, however many there are.
+it.each([
+  ['the last step', { breakdownStep: 3 }, true],
+  ['the one before it', { breakdownStep: 2 }, false],
+  ['step 1, which it need not name', {}, false],
+])('knows a funnel that the rules engine refuses, split by %s', (_, step, isLast) => {
+  const funnel = { insightType: InsightType.FUNNEL, events: events(3), breakdowns: [{ property: 'plan' }], ...step }
+  const spec = create(InsightQuerySpecSchema, funnel)
+  expect(refused(InsightQuerySpecSchema, funnel)).toEqual(
+    isLast ? ['insight_query_spec.breakdown_step_before_last'] : [],
+  )
+  expect(splitsByLastStep(spec)).toBe(isLast)
+  expect(limitViolation(InsightQuerySpecSchema, spec)).toBe(
+    isLast ? 'Nothing comes after the last step to compare' : undefined,
+  )
 })
 
 it('takes the percentiles that the rules engine takes', () => {

@@ -9,6 +9,7 @@ import {
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { sentence } from '@/test/sentence'
 import { timed, timedBefore } from '@/test/step-timing'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
@@ -163,6 +164,35 @@ it('compares breakdown values for the selected transition using the same answer'
 
 const funnelOf = (...series: MessageInitShape<typeof FunnelSeriesSchema>[]) =>
   create(QueryResponseSchema, { result: { case: 'funnel', value: { series } } })
+
+describe('a funnel split by its second step', () => {
+  const splitBySecond = (...series: MessageInitShape<typeof FunnelSeriesSchema>[]) => {
+    query.mockResolvedValue(
+      create(QueryResponseSchema, { result: { case: 'funnel', value: { breakdownStep: 2, series } } }),
+    )
+    open(true, 'bs=2')
+  }
+  const NEVER = {
+    beforeBreakdownStep: true,
+    steps: steps(false, 0).map((step, i) => ({ ...step, total: i ? 0 : 100 })),
+  }
+
+  it('has the times from there on, by the names of the whole funnel and without whoever never got there', async () => {
+    const [, ...later] = steps(true, 10)
+    splitBySecond({ breakdown: { $browser: 'Chrome' }, steps: [{ eventKind: 'cart', total: 200 }, ...later] }, NEVER)
+    await showTiming()
+    expect(screen.getByRole('table').querySelector('caption')?.textContent).toBe('checkout → cart (2)')
+    expect(rows()).toEqual([['Chrome', '3', '20s']])
+  })
+
+  it('says so where nobody got there, and draws no plot', async () => {
+    splitBySecond(NEVER)
+    await pickTiming()
+    const line = sentence('Nobody got to checkout, so there are no parts to compare.')
+    expect(await screen.findByText(line)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Conversion time distribution' })).toBeNull()
+  })
+})
 
 describe('a split funnel', () => {
   // As the server sends them: the rest of them first, then by value.
