@@ -32,6 +32,7 @@ import {
   formatAverage,
   hasMoved,
   headline,
+  usualLine,
   weeksLeftOut,
 } from './explain-words'
 import { useExplain } from './use-explain'
@@ -107,12 +108,14 @@ export function FoundAnswer({
     return rows.groups.map(({ heading, rows }) => ({ key: heading, heading: i18n._(HEADINGS[heading]), rows }))
   }
 
+  const lines = comparisonLines(span, granularity, timeZone)
   return (
     <>
-      <div aria-live="polite" className="flex flex-col gap-1">
+      {/* No lower than while it waited, also with a line fewer, so that the rows under it stay. A refusal has none. */}
+      <div aria-live="polite" className={cn('flex flex-col gap-1', !refusal && (lines > 1 ? 'min-h-22' : 'min-h-17'))}>
         {finding ? <Summary finding={finding} same={rows?.same === true} timeZone={timeZone} /> : null}
         {refusal ? <p>{refusal.refused}</p> : null}
-        {answer ? null : <WaitingSummary lines={comparisonLines(span, granularity, timeZone)} />}
+        {answer ? null : <WaitingSummary lines={lines} />}
       </div>
       {refusal && !refusal.final ? (
         <Button variant="outline" size="sm" className="self-start" onClick={retry}>
@@ -161,11 +164,15 @@ export function FoundAnswer({
 }
 
 function Summary({ finding, same, timeZone }: { finding: Finding; same: boolean; timeZone: string }) {
-  const compared = comparison(finding, timeZone)
+  const under = [usualLine(finding), comparison(finding, timeZone)].filter(line => line !== undefined)
   return (
     <>
       <p className="leading-5">{headline(finding)}</p>
-      {compared ? <p className="text-[13px] leading-5 text-muted-foreground">{compared}</p> : null}
+      {under.map(line => (
+        <p key={line} className="text-[13px] leading-5 text-muted-foreground">
+          {line}
+        </p>
+      ))}
       {same && !finding.observed?.usual ? (
         <p className="text-[13px] leading-5 text-muted-foreground">
           <Trans>About the same everywhere: no source, page or group of people stands out.</Trans>
@@ -179,6 +186,7 @@ function Summary({ finding, same, timeZone }: { finding: Finding; same: boolean;
 const WaitingSummary = ({ lines }: { lines: number }) => (
   <>
     <WaitingLine width="w-52" />
+    <WaitingLine width="w-32" />
     <span className="flex flex-col">
       <WaitingLine width="w-72" />
       {lines > 1 ? <WaitingLine width="w-36" /> : null}

@@ -441,6 +441,7 @@ describe('pageSearch', () => {
       breakdowns: ['plan'],
       breakdownLimit: 10,
       nestBreakdowns: true,
+      includeUsualRange: true,
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       topK: DEFAULT_TOP_K,
       map: DEFAULT_MAP,
@@ -449,7 +450,7 @@ describe('pageSearch', () => {
       profileSort: { key: { kind: 'column', column: 'views' }, direction: 'asc' },
       eventSort: { key: { kind: 'column', column: 'event' }, direction: 'asc' },
     })
-    const every = 'bd bl bots cookieless ef es fm fn gr it mp nb pf sort tf tk tt uf xf'
+    const every = 'bd bl bots cookieless ef es fm fn gr it mp nb pf sort tf tk tt uf ur xf'
     expect([...own.searchParams.keys()].sort().join(' ')).toBe(every)
 
     const shared = new URL(own)
@@ -457,6 +458,12 @@ describe('pageSearch', () => {
     shared.searchParams.set('note', 'n1')
     expect(pageSearch(shared.href)).toBe(own.search)
   })
+})
+
+it.each([true, false])('keeps whether a chart has its usual range: %s', includeUsualRange => {
+  const origin = new URL('/insights', window.location.origin)
+  const search = filterQuerySearch(origin, { eventFilters: [], propFilters: [], includeUsualRange })
+  expect(readFilterQueryParams(search)).toMatchObject({ includeUsualRange, parseWarning: null })
 })
 
 describe('how many values of a split an address keeps', () => {

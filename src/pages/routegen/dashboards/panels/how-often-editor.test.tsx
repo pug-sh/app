@@ -171,7 +171,8 @@ describe('the hours of a week, in the tile editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
     expect([isOff('Weekday and hour'), isOff('Area')]).toEqual([true, false])
     fireEvent.focus(screen.getByRole('button', { name: 'Weekday and hour' }))
-    expect(await screen.findByText(reason)).toBeTruthy()
+    // The usual range below can be off for the same reason.
+    expect(await screen.findByText(reason, { selector: '[data-slot="tooltip-content"]' })).toBeTruthy()
   })
 
   it('are no view of sessions', () => {
