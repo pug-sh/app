@@ -538,28 +538,32 @@ export type ProfileSession = Message<"shared.activity.v1.ProfileSession"> & {
   eventCount: bigint;
 
   /**
-   * Browser name from the session's latest event (e.g. "Chrome"). Empty if unavailable.
+   * Browser name (e.g. "Chrome") from the session's latest event that names a browser, an
+   * OS, a version of either or a device. An event sent by a server usually names none.
+   * Empty if unavailable.
    *
    * @generated from field: string browser = 5;
    */
   browser: string;
 
   /**
-   * OS name from the session's latest event (e.g. "Mac OS X"). Empty if unavailable.
+   * OS name (e.g. "Mac OS X") from the same event as browser. Empty if unavailable.
    *
    * @generated from field: string os = 6;
    */
   os: string;
 
   /**
-   * Device model from the session's latest event (e.g. "iPhone"). Empty for desktop browsers.
+   * Device model (e.g. "iPhone") from the same event as browser. Empty for desktop browsers.
    *
    * @generated from field: string device = 7;
    */
   device: string;
 
   /**
-   * Platform from the session's latest event (e.g. "web", "ios"). Empty if unavailable.
+   * Platform (e.g. "web", "ios") from the same event as browser, or from the session's
+   * latest event when none names a browser, an OS, a version of either or a device. Empty
+   * if unavailable.
    *
    * @generated from field: string platform = 8;
    */
@@ -641,8 +645,10 @@ export const GetProfileStatsRequestSchema: GenMessage<GetProfileStatsRequest> = 
   messageDesc(file_shared_activity_v1_activity, 14);
 
 /**
- * ProfileStats holds aggregate event statistics and device/location context
- * derived from the profile's latest event.
+ * ProfileStats holds aggregate event statistics and the profile's last known client and
+ * place. The client (browser, OS, the version of each, and device) comes whole from the
+ * latest event that names any of it, and so does the place (country, region and city). An
+ * event sent by a server usually names neither, and then changes neither.
  *
  * @generated from message shared.activity.v1.ProfileStats
  */
@@ -669,49 +675,49 @@ export type ProfileStats = Message<"shared.activity.v1.ProfileStats"> & {
   totalEvents: bigint;
 
   /**
-   * Browser name from the latest event (e.g. "Chrome"). Empty if unavailable.
+   * Browser name of the last known client (e.g. "Chrome"). Empty if unavailable.
    *
    * @generated from field: string browser = 4;
    */
   browser: string;
 
   /**
-   * Major browser version from the latest event (e.g. "124"). Empty if unavailable.
+   * Major browser version of the last known client (e.g. "124"). Empty if unavailable.
    *
    * @generated from field: string browser_version = 5;
    */
   browserVersion: string;
 
   /**
-   * OS name from the latest event (e.g. "Mac OS X"). Empty if unavailable.
+   * OS name of the last known client (e.g. "Mac OS X"). Empty if unavailable.
    *
    * @generated from field: string os = 6;
    */
   os: string;
 
   /**
-   * Major OS version from the latest event (e.g. "14"). Empty if unavailable.
+   * Major OS version of the last known client (e.g. "14"). Empty if unavailable.
    *
    * @generated from field: string os_version = 7;
    */
   osVersion: string;
 
   /**
-   * Device model from the latest event (e.g. "iPhone"). Empty for desktop browsers.
+   * Device model of the last known client (e.g. "iPhone"). Empty for desktop browsers.
    *
    * @generated from field: string device = 8;
    */
   device: string;
 
   /**
-   * Country name from the latest event (e.g. "United States"). Empty if unavailable.
+   * Country of the last known place (e.g. "United States"). Empty if unavailable.
    *
    * @generated from field: string country = 9;
    */
   country: string;
 
   /**
-   * City name from the latest event (e.g. "San Francisco"). Empty if unavailable.
+   * City of the last known place (e.g. "San Francisco"). Empty if unavailable.
    *
    * @generated from field: string city = 10;
    */
@@ -989,8 +995,8 @@ export const ActivityService: GenService<{
     output: typeof GetProfileSessionsResponseSchema;
   },
   /**
-   * GetProfileStats returns aggregate statistics, device/browser/location context from the
-   * latest event, per-day heatmap data (last 60 days), and profile properties for a profile.
+   * GetProfileStats returns aggregate statistics, the last known browser, device and place,
+   * per-day heatmap data (last 60 days), and profile properties for a profile.
    * Resolves aliases so merged anonymous events are included.
    * Traffic tagged as a bot at ingest is excluded unless include_bots is true, so a
    * profile whose events are all bot-tagged omits stats entirely and returns no heatmap
