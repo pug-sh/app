@@ -156,6 +156,51 @@ describe('a split funnel', () => {
   })
 })
 
+describe('a funnel split by its third step', () => {
+  const split = checkout({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 })
+  const part = { payment_method: 'upi' }
+  const draw = (spec: ReturnType<typeof checkout> | undefined = split) => {
+    const steps = [180, 150].map((count, i) => ({ name: KINDS[i + 2], count }))
+    const never = counted([600, 200], { breakdown: undefined, neverGotTo: 'payment_started' })
+    return render(
+      <PartLinksProvider spec={spec} range={WEEK}>
+        <FunnelBreakdownView series={[counted([], { label: 'UPI', breakdown: part, firstStep: 3, steps }), never]} />
+      </PartLinksProvider>,
+    )
+  }
+  const never = () => screen.getByRole('button', { name: /^Never got to/ })
+
+  // Whoever has a value got to that step.
+  it('leads to a part by the steps of the whole funnel, with nobody who dropped off before its first', () => {
+    const { unmount } = draw()
+    fireEvent.click(step('UPI · payment_started: 180'), BY_MOUSE)
+    expect(items().map(item => leadsTo(item).people)).toEqual([{ side: 'completed', step: 3, part }])
+    unmount()
+    draw()
+    fireEvent.click(step('UPI · order_paid: 150'), BY_MOUSE)
+    expect(items().map(item => leadsTo(item).people)).toEqual([
+      { side: 'completed', step: 4, part },
+      { side: 'before', step: 4, part },
+    ])
+  })
+
+  it('leads to whoever never got to the step', () => {
+    draw()
+    fireEvent.click(never(), BY_MOUSE)
+    expect(texts()).toEqual(['See people'])
+    expect(leadsTo(items()[0]).people).toEqual({ side: 'never', step: 3 })
+  })
+
+  it('has no button for them where the chart leads nowhere', () => {
+    render(
+      <PartLinksProvider spec={undefined} range={WEEK}>
+        <FunnelBreakdownView series={[counted([600, 200], { neverGotTo: 'payment_started' })]} />
+      </PartLinksProvider>,
+    )
+    expect(names()).toEqual([])
+  })
+})
+
 // A shared page and a tile being edited give no links.
 it('has nothing to press where the chart leads nowhere', () => {
   render(

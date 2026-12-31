@@ -17,14 +17,26 @@ import { likelyText } from '../likely-range'
 import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
 import { formatValue } from '../value-format'
+import { LaterStepLine } from './later-step-line'
 import { WORD_BREAKS } from './name-lines'
+import { ROW_BUTTON, rowButton, usePartMenu } from './part-menu'
 import { useStepMenu } from './step-menu'
 
 export interface FunnelSeriesData {
   label: string
   // The values of the split it is for.
   breakdown?: Record<string, string>
-  steps: ReadonlyArray<{ readonly name: string; readonly count: number; readonly timing?: StepTiming }>
+  steps: ReadonlyArray<{
+    readonly name: string
+    // What the whole funnel calls it, where these are only some of its steps.
+    readonly label?: string
+    readonly count: number
+    readonly timing?: StepTiming
+  }>
+  // Which step of the funnel the first of them is, where that isn't step 1.
+  firstStep?: number
+  // Set for whoever never got to the step that splits the funnel, to its name. They are in none of the parts.
+  neverGotTo?: string
   color: string
 }
 
@@ -34,11 +46,11 @@ export interface FunnelSeriesData {
 // chart keys its segments by label, so make them unique.
 const uniqueStepLabels = (steps: FunnelSeriesData['steps']) => {
   const seen = new Map<string, number>()
-  return steps.map(step => {
-    const count = seen.get(step.name) ?? 0
-    seen.set(step.name, count + 1)
-    if (count === 0) return step.name
-    return `${step.name} (${count + 1})`
+  return steps.map(({ name, label = name }) => {
+    const count = seen.get(label) ?? 0
+    seen.set(label, count + 1)
+    if (count === 0) return label
+    return `${label} (${count + 1})`
   })
 }
 
@@ -338,7 +350,57 @@ const Word = ({ word, className }: { word: RealOrChance | undefined; className?:
     </span>
   )
 
-export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesData[]; oncePer?: OncePer }) => {
+// Whoever never got to the step that splits a funnel. They have no value to compare, and so no rate.
+const NeverGotThere = ({ series, oncePer }: { series: FunnelSeriesData; oncePer?: OncePer }) => {
+  const { label, neverGotTo, steps } = series
+  const { leads, open, shown, menu } = usePartMenu('row')
+  // It has the steps before that one.
+  const part = useMemo(() => ({ funnel: { side: 'never' as const, step: steps.length + 1 } }), [steps])
+  const isButton = useMemo(() => leads(part), [leads, part])
+  return (
+    <>
+      <div
+        className={cn(
+          '-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-2.5 text-muted-foreground',
+          isButton && cn(ROW_BUTTON, 'transition-colors hover:bg-muted/40'),
+        )}
+        {...(isButton && rowButton(!!shown, (under, byKeyboard) => open(part, label, under, byKeyboard)))}
+      >
+        {/* In line with the parts, which have a box to tick. */}
+        <span className="w-3.5 shrink-0" />
+        <span className="min-w-0 flex-1 basis-56 truncate text-sm">
+          <Trans>
+            Never got to <span translate="no">{neverGotTo}</span>
+          </Trans>
+        </span>
+        <span className="ml-auto flex min-w-0 items-center gap-3 text-xs">
+          {oncePer ? (
+            <span translate="no" className="truncate font-mono">
+              {oncePer.property}
+            </span>
+          ) : (
+            <Trans context="how many">People</Trans>
+          )}
+          <span className="w-14 shrink-0 text-right font-medium tabular-nums text-foreground">
+            {compactNumber(steps[0]?.count ?? 0)}
+          </span>
+        </span>
+      </div>
+      {menu}
+    </>
+  )
+}
+
+export const FunnelBreakdownView = ({
+  series: all,
+  oncePer,
+}: {
+  // With whoever never got to the step that splits it, if there is one.
+  series: FunnelSeriesData[]
+  oncePer?: OncePer
+}) => {
+  const series = useMemo(() => all.filter(({ neverGotTo }) => !neverGotTo), [all])
+  const never = all.find(({ neverGotTo }) => neverGotTo)
   // Visibility tracked by label (not index) so user toggles persist when bucket
   // ordering shifts. null = use default (first DEFAULT_VISIBLE entries).
   const [visibleLabels, setVisibleLabels] = useState<Set<string> | null>(null)
@@ -374,7 +436,15 @@ export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesD
       return next
     })
 
-  if (!seriesStats.length) return null
+  if (!seriesStats.length) {
+    if (!never) return null
+    return (
+      <div className="mt-4 space-y-4">
+        <LaterStepLine series={all} />
+        <NeverGotThere series={never} oncePer={oncePer} />
+      </div>
+    )
+  }
 
   return (
     <div className="mt-4 space-y-4">
@@ -419,6 +489,8 @@ export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesD
           </div>
         </div>
       </div>
+
+      <LaterStepLine series={all} />
 
       {visibleSeries.length > 0 && (
         <FunnelChart
@@ -467,6 +539,7 @@ export const FunnelBreakdownView = ({ series, oncePer }: { series: FunnelSeriesD
             </div>
           )
         })}
+        {never && <NeverGotThere series={never} oncePer={oncePer} />}
       </div>
     </div>
   )

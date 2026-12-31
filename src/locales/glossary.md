@@ -406,7 +406,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 - «Ёлочки» for quotes. Straight quotes only around a key of a JSON file, as it is written there.
 - An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
 - A no-break space (U+00A0) goes before a unit and before %: 5 мин, 12 %.
-- A date with a year ends in «г.», and a short month in a full stop of its own (20 сент.), so no full stop follows either. Keep a date that is a value away from the end of the sentence.
+- A date with a year ends in «г.», and a short month in a full stop of its own (20 сент.), so no full stop follows either. Keep a date that is a value away from the end of the sentence, and a shortened number too (1 тыс.).
 - A decimal is written with a comma.
 
 ### Words

@@ -439,7 +439,9 @@ export type ProfileListFunnelCondition = Message<"shared.profiles.v1.ProfileList
 
   /**
    * Optional. One of the chart's FunnelSeries.breakdown, sent back, to keep only the people in that
-   * series. Nobody can be listed by "$others", the values beyond breakdown_limit together.
+   * series. Nobody can be listed by "$others", the values beyond breakdown_limit together. With
+   * spec.breakdown_step, whoever never got to that step has no values: leave this out and set
+   * max_step to the step before it.
    *
    * @generated from field: map<string, string> breakdown = 5;
    */

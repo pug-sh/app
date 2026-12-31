@@ -61,7 +61,7 @@ import { eventMeantBy } from '@/lib/event-names'
 import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
-import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
+import { limitReached, limitViolation, QUERY_LIMITS, splitsByLastStep } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -73,6 +73,8 @@ import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis, VIEW_ANALYSIS } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
 import { barsOver, firstBar, hasNoBars } from './bars'
+import { ignoresStep, openedStep, useBreakdownStep } from './breakdown-step'
+import { BreakdownStepChip } from './breakdown-step-chip'
 import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
@@ -133,6 +135,7 @@ import {
   shareCardTitle,
   sortTrendSeries,
 } from './helpers'
+import { LastStepSplit } from './last-step-split'
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
@@ -260,17 +263,6 @@ const Insights = () => {
   // Not includeBotsAtom: showing bots on Events must not change the numbers here.
   const [includeBots, setIncludeBots] = useState(() => readIncludeBotsParam())
 
-  const addBreakdown = useCallback((prop: string) => {
-    setBreakdowns(prev => {
-      if (prev.includes(prop) || prev.length >= BREAKDOWN_MAX) return prev
-      return [...prev, prop]
-    })
-  }, [])
-
-  const removeBreakdown = useCallback((prop: string) => {
-    setBreakdowns(prev => prev.filter(p => p !== prop))
-  }, [])
-
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
   const isSessions = insightType === InsightType.SESSION_STATS
@@ -347,6 +339,8 @@ const Insights = () => {
 
   const {
     schema: globalSchema,
+    anySchema,
+    schemaOf,
     schemaError: globalSchemaError,
     kindSchemas,
     kindError,
@@ -363,6 +357,16 @@ const Insights = () => {
   // Derived query config.
   const validEntries = eventFilters.validEntries
   const isFunnel = insightType === InsightType.FUNNEL
+  const { breakdownStep, pickBreakdownStep, onSplit } = useBreakdownStep({
+    rows: validEntries,
+    breakdowns,
+    schemaOf,
+    opened: openedStep(initialFilterState, initialFilterState.eventFilters),
+  })
+  const splitBy = (next: string[]) => {
+    onSplit(next)
+    setBreakdowns(next)
+  }
   const canShowFunnelTiming = isFunnel && validEntries.length > 1
   const showFunnelTiming = canShowFunnelTiming && funnelView === 'timing'
   // A trend of events or of sessions, which are the same chart.
@@ -389,6 +393,7 @@ const Insights = () => {
       exactStart,
       comparePrior: drawsTrends && comparePrior,
       breakdowns,
+      breakdownStep,
       breakdownLimit,
       nestBreakdowns: isSunburst,
       userFlowConfig: isUserFlow ? userFlowConfig : undefined,
@@ -411,6 +416,7 @@ const Insights = () => {
     exactStart,
     comparePrior,
     breakdowns,
+    breakdownStep,
     breakdownLimit,
     isSunburst,
     isUserFlow,
@@ -505,7 +511,11 @@ const Insights = () => {
             })),
         userFlow: isUserFlow ? buildUserFlowQuery(userFlowConfig) : undefined,
         ...(isFunnel
-          ? { ...funnelOptions, includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming }
+          ? {
+              ...funnelOptions,
+              includeStepTiming: showFunnelTiming || funnelOptions.includeStepTiming,
+              breakdownStep,
+            }
           : undefined),
         filterGroups,
         filterGroupsOperator: LogicalOperator.AND,
@@ -538,6 +548,7 @@ const Insights = () => {
     userFlowConfig,
     funnelOptions,
     breakdowns,
+    breakdownStep,
     breakdownLimit,
     includeCookieless,
     includeBots,
@@ -551,6 +562,9 @@ const Insights = () => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
+  const byLastStep = splitsByLastStep(askedSpec)
+  // Another step can turn out to have the property, which the funnel then goes by.
+  const findsStep = byLastStep && !kindSchemas && !kindError
   const limitReason =
     overLimit ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
@@ -565,6 +579,7 @@ const Insights = () => {
     granularity,
     propFilters,
     breakdowns,
+    breakdownStep: askedSpec.breakdownStep,
     breakdownLimit,
     nested: isSunburst || undefined,
     userFlowConfig: isUserFlow ? userFlowConfig : undefined,
@@ -701,6 +716,7 @@ const Insights = () => {
           includeCookieless,
           includeBots,
           breakdownLimit,
+          breakdownStep,
           ...funnelOptions,
           savedGroups: undefined,
         }),
@@ -815,19 +831,14 @@ const Insights = () => {
 
   const retentionCohorts = useMemo(() => retentionSeriesList[0]?.cohorts ?? EMPTY_ARRAY, [retentionSeriesList])
 
-  const funnelSeriesList = useMemo(() => {
-    if (result.case !== 'funnel') return EMPTY_ARRAY
-    return result.value.series
-  }, [result])
-
   const topKRows = useMemo(() => {
     if (result.case !== 'topK') return EMPTY_ARRAY
     return result.value.rows
   }, [result])
 
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, resultKinds),
-    [funnelSeriesList, resultKinds, themeRevision],
+    () => toFunnelSeriesData(funnelResult, resultKinds),
+    [funnelResult, resultKinds, themeRevision],
   )
 
   const retentionLabels = useMemo(
@@ -883,7 +894,7 @@ const Insights = () => {
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
     (result.case === 'retention' && isOlderAnswer(result.value, resultSpec)) ||
-    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value))
+    (result.case === 'funnel' && (ignoresProperty(resultSpec, result.value) || ignoresStep(resultSpec, result.value)))
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -1282,14 +1293,28 @@ const Insights = () => {
             <>
               {(propFilters.length > 0 || breakdowns.length > 0) && <span className="h-4 w-px bg-border mx-0.5" />}
               {breakdowns.map(prop => (
-                <BreakdownChip key={prop} property={prop} onRemove={() => removeBreakdown(prop)} />
+                <BreakdownChip
+                  key={prop}
+                  property={prop}
+                  onRemove={() => splitBy(breakdowns.filter(other => other !== prop))}
+                />
               ))}
+              {isFunnel && breakdowns.length > 0 && validEntries.length > 1 && (
+                <BreakdownStepChip
+                  rows={validEntries}
+                  breakdowns={breakdowns}
+                  schemaOf={schemaOf}
+                  value={breakdownStep}
+                  onChange={pickBreakdownStep}
+                />
+              )}
               <BreakdownBuilder
-                schema={globalSchema}
+                // One step of a funnel is enough to have it.
+                schema={isFunnel ? anySchema : globalSchema}
                 schemaError={globalSchemaError}
                 breakdowns={breakdowns}
-                onAdd={addBreakdown}
-                onRemove={removeBreakdown}
+                onAdd={prop => splitBy([...breakdowns, prop])}
+                onRemove={prop => splitBy(breakdowns.filter(other => other !== prop))}
                 disabled={noBreakdownReason ? { reason: noBreakdownReason } : undefined}
               />
             </>
@@ -1316,8 +1341,13 @@ const Insights = () => {
           <div ref={chartRef} className="flow-root">
             <PartLinksProvider spec={noteChart} range={queried?.range}>
               <InsightsContent
-                limitReason={limitReason}
-                pending={pending}
+                instead={
+                  byLastStep && !findsStep ? (
+                    <LastStepSplit spec={askedSpec} schemaOf={schemaOf} range={timeRange} granularity={granularity} />
+                  ) : undefined
+                }
+                limitReason={findsStep ? null : limitReason}
+                pending={pending || findsStep}
                 stale={resultKey !== queryKey}
                 error={error}
                 retry={retry}

@@ -50,6 +50,7 @@ export type InsightEditorState = {
   conversionWindow: Duration | undefined
   includeStepTiming: boolean
   sameProperties: string[]
+  breakdownStep: number | undefined
   savedGroups: FilterGroups | undefined
 }
 
@@ -144,6 +145,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
     conversionWindow: spec?.conversionWindow,
     includeStepTiming: spec?.includeStepTiming ?? false,
     sameProperties: spec?.sameProperties ?? [],
+    breakdownStep: spec?.breakdownStep || undefined,
     // A crawler query saves bots as included whatever the chip said, so that save isn't a choice.
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
   }
@@ -183,6 +185,8 @@ type InsightSpecInput = {
   includeBots: boolean
   // Required, or a saved funnel that counts each try would count people.
   sameProperties: string[]
+  // Required too, or a saved split by a later step would go by the first. None for step 1.
+  breakdownStep: number | undefined
   // The editor has no control for this, so a saved tile's own limit rides through an edit.
   breakdownLimit: number
   conversionWindow: Duration | undefined
@@ -240,6 +244,7 @@ const buildSpecBody = ({
   conversionWindow,
   includeStepTiming,
   sameProperties,
+  breakdownStep,
   savedGroups,
 }: InsightSpecInput) => {
   const filters = filterGroupsFor(propFilters, savedGroups)
@@ -307,5 +312,6 @@ const buildSpecBody = ({
     includeCookieless,
     includeStepTiming: insightType === InsightType.FUNNEL && includeStepTiming === true,
     sameProperties: insightType === InsightType.FUNNEL ? sameProperties : [],
+    breakdownStep: insightType === InsightType.FUNNEL && breakdowns.length > 0 ? breakdownStep : undefined,
   })
 }

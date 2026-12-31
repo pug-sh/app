@@ -3,6 +3,7 @@ import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { sentence } from '@/test/sentence'
 import { timed } from '@/test/step-timing'
 import type { OncePer } from '../once-per'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
@@ -289,5 +290,69 @@ describe('a funnel that counts once per property', () => {
     step()
     expect(screen.getByText('From previous')).toBeTruthy()
     expect(container.textContent).not.toMatch(/Without|likely|chance/)
+  })
+})
+
+describe('a funnel split by its third step', () => {
+  const PAID = { UPI: [180, 150], Card: [140, 84], Netbanking: [50, 28], Wallet: [30, 18] }
+  const parts = Object.entries(PAID).map(([label, counts]) => ({
+    label,
+    color: '#888888',
+    breakdown: { payment_method: label },
+    firstStep: 3,
+    steps: ['payment_started', 'order_paid'].map((name, i) => ({ name, label: name, count: counts[i] })),
+  }))
+  const never = {
+    label: 'Never got to payment_started',
+    color: '#888888',
+    neverGotTo: 'payment_started',
+    steps: [
+      { name: 'product_viewed', count: 600 },
+      { name: 'added_to_cart', count: 200 },
+    ],
+  }
+  const STARTS_THERE = /got to payment_started\. Each funnel starts there\.$/
+  const under = (head: string) => screen.getByText(head).parentElement?.textContent
+  const rowOfNever = () => screen.queryByText(sentence('Never got to payment_started'))?.parentElement?.textContent
+
+  it('says how many got there, and has whoever did not in a row without a rate', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={[...parts, never]} />)
+    expect(screen.getByText(sentence(STARTS_THERE)).textContent).toBe(
+      '400 of 1K got to payment_started. Each funnel starts there.',
+    )
+    expect(rowOfNever()).toBe('Never got to payment_startedPeople600')
+    expect(under('Highest conversion rate')).toBe('Highest conversion rateUPI83.3%likely real')
+    expect(under('Most conversions')).toBe('Most conversionsUPI150')
+    // Held against the other parts alone.
+    expect(screen.getAllByText('could be chance')).toHaveLength(2)
+  })
+
+  it('has no such row where everybody got there', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={parts} />)
+    expect(screen.getByText(sentence(STARTS_THERE)).textContent).toBe(
+      '400 of 400 got to payment_started. Each funnel starts there.',
+    )
+    expect(rowOfNever()).toBeUndefined()
+  })
+
+  it('has them alone where nobody got there', () => {
+    render(<FunnelBreakdownView series={[never]} />)
+    expect(screen.getByText(sentence('Nobody got to payment_started, so there are no parts to compare.'))).toBeTruthy()
+    expect(rowOfNever()).toBe('Never got to payment_startedPeople600')
+    expect(screen.queryByText('Highest conversion rate')).toBeNull()
+  })
+
+  it('counts them by the property where the funnel does', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={[...parts, never]} oncePer={{ property: 'order_id', steps: [] }} />)
+    expect(rowOfNever()).toBe('Never got to payment_startedorder_id600')
+  })
+
+  it('says nothing of it in a split by the first step', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={parts.map(({ firstStep: _, ...part }) => part)} />)
+    expect(screen.queryByText(sentence(STARTS_THERE))).toBeNull()
   })
 })

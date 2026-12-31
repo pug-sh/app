@@ -765,6 +765,10 @@ msgstr "{future, plural, one {Ещё # датировано будущим.} few
 msgid "{gone, plural, other {{left} ended}}"
 msgstr "{gone, plural, other {Завершились: {left}}}"
 
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "{got} of {started} got to <0>{name}</0>. Each funnel starts there."
+msgstr "Дошли до шага <0>{name}</0>: {got} (из {started}). С него начинается каждая воронка."
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{heldBack, plural, one {# earlier event not shown} other {# earlier events not shown}}"
 msgstr "{heldBack, plural, one {# более раннее событие не показано} few {# более ранних события не показаны} many {# более ранних событий не показано} other {# более раннего события не показано}}"
@@ -1767,6 +1771,10 @@ msgstr "< 1 мс"
 #: src/lib/duration.ts
 msgid "< 1s"
 msgstr "< 1 с"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "<0>{event}</0> is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "Шаг <0>{event}</0> последний. После него ничего нет, поэтому сравнивать нечего."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
@@ -3525,6 +3533,10 @@ msgstr "Разбить по…"
 #: src/components/event-filters/pickers.tsx
 msgid "Breakdown"
 msgstr "Разбивка"
+
+#: src/hooks/use-filter-query-params.ts
+msgid "breakdown step"
+msgstr "шаг разбивки"
 
 #: src/hooks/use-filter-query-params.ts
 msgid "breakdowns"
@@ -6468,6 +6480,10 @@ msgstr "Почти никто не открывал другие экраны, �
 msgid "Has its own <0>{condition}</0> filter. Both apply."
 msgstr "У виджета свой фильтр <0>{condition}</0>. Действуют оба."
 
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Has no <0>{names}</0>"
+msgstr "Здесь нет: <0>{names}</0>"
+
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
 msgstr "Скрыть подключение ИИ"
@@ -7854,6 +7870,14 @@ msgstr "Нейтрально"
 msgid "Never got to"
 msgstr "Не дошли до шага"
 
+#: src/pages/routegen/insights/funnel-series.ts
+msgid "Never got to {splitName}"
+msgstr "Не дошли до шага {splitName}"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Never got to <0>{neverGotTo}</0>"
+msgstr "Не дошли до шага <0>{neverGotTo}</0>"
+
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"
 msgstr "Визитов не было"
@@ -8373,6 +8397,10 @@ msgstr "За последние 30 дней этого никто не сдел�
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "С одним и тем же значением <0>{property}</0> до шага {number} никто не доходит."
 
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "Nobody got to <0>{name}</0>, so there are no parts to compare."
+msgstr "До шага <0>{name}</0> никто не дошёл, поэтому сравнивать нечего."
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "Пока этого не сделал никто из тех, у кого уже прошла вторая неделя."
@@ -8549,6 +8577,14 @@ msgstr "Какие заметки показывать"
 #: src/pages/routegen/insights/charts/notes-timeline.tsx
 msgid "Notes unavailable"
 msgstr "Заметки недоступны"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Nothing comes after it to compare. Trends can break it down."
+msgstr "После него сравнивать нечего. Разбивку можно посмотреть в трендах."
+
+#: src/lib/query-limits.ts
+msgid "Nothing comes after the last step to compare"
+msgstr "После последнего шага сравнивать нечего"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
@@ -8746,6 +8782,10 @@ msgstr "Только {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "Только {pinned}"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "Only <0>{event}</0> has <1>{onlyThere}</1>, and it is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "Только у события <0>{event}</0> есть <1>{onlyThere}</1>, а это последний шаг. После него ничего нет, поэтому сравнивать нечего."
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Only admins can manage SSO and domains."
@@ -9153,6 +9193,7 @@ msgstr "людей"
 msgid "People"
 msgstr "Люди"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
@@ -10489,6 +10530,10 @@ msgstr "Секунды"
 #: src/components/event-cards/heroes.ts
 msgid "Security key"
 msgstr "Ключ безопасности"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
+msgstr "Показать <0>{event}</0> в трендах, разбивка: <1>{splitBy}</1>"
 
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
@@ -13579,6 +13624,11 @@ msgstr "UTM: ключевое слово"
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "Значение"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgctxt "the number and name of a funnel's step follow"
+msgid "value from step"
+msgstr "значение из шага"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Verification"
