@@ -6,6 +6,7 @@ import { AnnotationsService } from './genproto/dashboard/annotations/v1/annotati
 import { BillingService } from './genproto/dashboard/billing/v1/billing_pb'
 import { CustomersService } from './genproto/dashboard/customers/v1/customers_pb'
 import { DashboardsService } from './genproto/dashboard/dashboards/v1/dashboards_pb'
+import { EndpointsService } from './genproto/dashboard/endpoints/v1/endpoints_pb'
 import { IdeasService } from './genproto/dashboard/ideas/v1/ideas_pb'
 import { InsightSharesService } from './genproto/dashboard/insightshares/v1/insightshares_pb'
 import { MCPGrantsService } from './genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
@@ -55,4 +56,6 @@ export const ideasRPCAtom = atom(get => createClient(IdeasService, get(transport
 // The caller's own choice about the project's alert emails.
 export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))
 export const recordingsRPCAtom = atom(get => createClient(RecordingsService, get(transportAtom)))
+// The proxies on the customer's own site.
+export const endpointsRPCAtom = atom(get => createClient(EndpointsService, get(transportAtom)))
 export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))
