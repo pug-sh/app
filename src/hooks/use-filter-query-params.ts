@@ -16,6 +16,7 @@ import { refreshTimeRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { type FunnelPeople, readFunnelPeople, writeFunnelPeople } from '@/lib/funnel-people'
 import { clampGranularity } from '@/lib/granularity'
 import { formatList } from '@/lib/intl'
+import { type PathPeople, readPathPeople, writePathPeople } from '@/lib/path-people'
 import { QUERY_LIMITS } from '@/lib/query-limits'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { ADDED_UP, TREND_AGGREGATIONS } from '@/pages/routegen/insights/constants'
@@ -97,6 +98,8 @@ const FUNNEL_PEOPLE_PARAM = 'fn'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const RETENTION_PARAM = 'rt'
+// The people at a place in a flow, whom Profiles lists.
+const PATH_PEOPLE_PARAM = 'pn'
 export const INCLUDE_BOTS_PARAM = 'bots'
 const INCLUDE_COOKIELESS_PARAM = 'cookieless'
 const PROFILE_SORT_PARAM = 'sort'
@@ -454,6 +457,10 @@ export const readFilterQueryParams = (
   const funnelPeople = readFunnelPeople(rawFunnelPeople)
   if (rawFunnelPeople && !funnelPeople) warnings.push(t`funnel`)
 
+  const rawPathPeople = params.get(PATH_PEOPLE_PARAM)
+  const pathPeople = readPathPeople(rawPathPeople)
+  if (rawPathPeople && !pathPeople) warnings.push(t`user flow`)
+
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
@@ -486,6 +493,7 @@ export const readFilterQueryParams = (
     topK,
     map,
     retention: { ...parseSpecRetention(), ...readRetention },
+    pathPeople,
     includeCookieless: params.get(INCLUDE_COOKIELESS_PARAM) === '1',
     funnelPeople,
     profileSort,
@@ -511,6 +519,7 @@ type FilterQueryOptions = Partial<FunnelOptions> & {
   topK?: TopKState
   map?: MapState
   retention?: RetentionOptions
+  pathPeople?: PathPeople
   includeCookieless?: boolean
   funnelPeople?: FunnelPeople
   profileSort?: ProfileSort
@@ -575,6 +584,7 @@ export const filterQuerySearch = (
     RETENTION_PARAM,
     retention && serializeRetentionOptions(insightType, eventFilters, retention, breakdowns),
   )
+  setOrDelete(next, PATH_PEOPLE_PARAM, opts.pathPeople && writePathPeople(opts.pathPeople))
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
   setOrDelete(next, INCLUDE_COOKIELESS_PARAM, opts.includeCookieless ? '1' : undefined)
   const { funnelPeople, profileSort, eventSort } = opts

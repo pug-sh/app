@@ -1,19 +1,24 @@
-import { create } from '@bufbuild/protobuf'
+import { create, isFieldSet } from '@bufbuild/protobuf'
+import { type Duration, DurationSchema } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { z } from 'zod'
 import { EventFilterSchema, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import {
   type UserFlowNode,
+  UserFlowNode_Role,
+  type UserFlowQuery,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
   UserFlowQuerySchema,
   type UserFlowResult,
+  UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ActiveFilter, activeFilterSchema } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
-import { formatCount } from '@/lib/intl'
+import { formatCount, formatPercent } from '@/lib/intl'
 import { propertyValueLabel } from '@/lib/property-values'
-import { FLOW_MAX_HOPS } from '@/lib/query-limits'
+import { FLOW_MAX_HOPS, QUERY_LIMITS } from '@/lib/query-limits'
+import { tsToDate, validDate } from '@/lib/timestamp'
 import { othersLabel } from './helpers'
 
 export type UserFlowScope = {
@@ -21,24 +26,52 @@ export type UserFlowScope = {
   filters: ActiveFilter[]
 }
 
+const PATH_FORMS = ['start', 'after', 'before', 'between'] as const
+
+/**
+ * What a flow is about: how visits start, or what people did after an event, before one or between two. The first
+ * counts visits, the others people.
+ */
+export type PathForm = (typeof PATH_FORMS)[number]
+
 export type UserFlowConfig = {
+  // By itself, since the events of a form are picked after it.
+  form: PathForm
+  // The event that paths start at, and the one they get to. A form that has no use for one keeps it for the others.
+  from: UserFlowScope
+  to: UserFlowScope
+  // How far from its event a path goes. Without it, as far as the same visit.
+  within: Duration | undefined
+  // Between two events: the paths of those who didn't get from one to the other.
+  didNotArrive: boolean
   nodeKind: UserFlowQuery_NodeKind
   nodeProperty: string
   groupBy: UserFlowQuery_GroupBy
+  // The only events that are steps, or all.
   scope: UserFlowScope
-  // How many there are to see. The server counts the moves between them, one fewer.
+  // The names of steps that aren't shown.
+  leaveOut: string[]
+  // How many columns there are to see. The server counts the moves between them, one fewer.
   steps: number
 }
 
 export const DEFAULT_USER_FLOW_SCOPE: UserFlowScope = { kind: '', filters: [] }
 
+// As many as the server draws where a query names no number.
+const usualSteps = (form: PathForm) => (form === 'start' ? 6 : 5)
+
 export const DEFAULT_USER_FLOW_CONFIG: UserFlowConfig = {
+  form: 'start',
+  from: DEFAULT_USER_FLOW_SCOPE,
+  to: DEFAULT_USER_FLOW_SCOPE,
+  within: undefined,
+  didNotArrive: false,
   nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
   nodeProperty: '',
   groupBy: UserFlowQuery_GroupBy.SESSION,
   scope: DEFAULT_USER_FLOW_SCOPE,
-  // As many as the server draws where a query names no number.
-  steps: 6,
+  leaveOut: [],
+  steps: usualSteps('start'),
 }
 
 export const userFlowNodeKinds = () => [
@@ -46,21 +79,79 @@ export const userFlowNodeKinds = () => [
   { label: t`Property`, value: UserFlowQuery_NodeKind.PROPERTY },
 ]
 
-const FEWEST_STEPS = 2
+// Two events take the first column and the last.
+const fewestSteps = (form: PathForm) => (form === 'between' ? 3 : 2)
+const MOST_STEPS = FLOW_MAX_HOPS + 1
 
-export const userFlowSteps = () =>
-  Array.from({ length: FLOW_MAX_HOPS }, (_, i) => {
-    const steps = FEWEST_STEPS + i
-    return { label: formatCount(steps), value: steps }
+/**
+ * The numbers of columns to choose from. An event isn't a step of its own paths, so theirs count from the one beside
+ * it.
+ */
+export const userFlowSteps = (form: PathForm) => {
+  const fewest = fewestSteps(form)
+  return Array.from({ length: MOST_STEPS - fewest + 1 }, (_, i) => {
+    const columns = fewest + i
+    return { label: formatCount(form === 'start' ? columns : columns - 1), value: columns }
   })
+}
 
 // Any other number means the usual one, so that the rest of a flow is still read.
-const stepsShape = z
-  .number()
-  .int()
-  .min(FEWEST_STEPS)
-  .max(FLOW_MAX_HOPS + 1)
-  .catch(DEFAULT_USER_FLOW_CONFIG.steps)
+const readSteps = (steps: unknown, form: PathForm) => {
+  const fits = Number.isInteger(steps) && Number(steps) >= fewestSteps(form) && Number(steps) <= MOST_STEPS
+  return fits ? Number(steps) : usualSteps(form)
+}
+
+export const eventName = (kind?: string) => kind || t`Any event`
+
+/** Whether there is an event: one with a name, or any that its filters pick. */
+export const isPicked = ({ kind, filters }: UserFlowScope) => kind.trim() !== '' || filters.length > 0
+
+// The events that a form has a use for.
+const eventsOf = ({ form, from, to }: Pick<UserFlowConfig, 'form' | 'from' | 'to'>) => ({
+  after: form === 'after' || form === 'between' ? from : undefined,
+  before: form === 'before' || form === 'between' ? to : undefined,
+})
+
+/** The events that a flow names: those it is about, and the one that its steps are. */
+export const flowEventKinds = (config: UserFlowConfig) => {
+  const { after, before } = eventsOf(config)
+  return [after?.kind, before?.kind, config.scope.kind].flatMap(kind => kind || [])
+}
+
+/**
+ * The events that the filters of the chart are about, or none for all: of an event's paths that event, and from the
+ * start of a visit the steps.
+ */
+export const flowFilterKinds = (config: UserFlowConfig) => {
+  const { after, before } = eventsOf(config)
+  const { kind } = after ?? before ?? config.scope
+  return kind ? [kind] : []
+}
+
+/** What a flow of people is about, as the name of a tile or a picture. Empty for one from the start of a visit. */
+export const pathTitle = (
+  { form, didNotArrive, ...config }: UserFlowConfig,
+  from = eventName(config.from.kind),
+  to = eventName(config.to.kind),
+) => {
+  if (form === 'after') return t`What people did after ${from}`
+  if (form === 'before') return t`What people did before ${to}`
+  if (form !== 'between') return ''
+  return didNotArrive ? t`What people did after ${from} instead of ${to}` : t`What people did between ${from} and ${to}`
+}
+
+/** The same flow in another form. */
+export const withForm = (config: UserFlowConfig, form: PathForm): UserFlowConfig => {
+  const { from, to, steps } = config
+  return {
+    ...config,
+    form,
+    // What people did after an event leads to what they did before the same one.
+    from: form === 'after' && !isPicked(from) ? to : from,
+    to: form === 'before' && !isPicked(to) ? from : to,
+    steps: hasUsualSteps(config) ? usualSteps(form) : Math.max(steps, fewestSteps(form)),
+  }
+}
 
 const userFlowScopeSchema = z.object({
   kind: z.string(),
@@ -76,7 +167,19 @@ const userFlowConfigShape = z.object({
   nodeProperty: z.string(),
   groupBy: z.nativeEnum(UserFlowQuery_GroupBy),
   scope: userFlowScopeSchema,
-  steps: stepsShape,
+  // Not there for the usual number.
+  steps: z.unknown().optional(),
+  form: z.enum(PATH_FORMS).default('start'),
+  from: userFlowScopeSchema.default(DEFAULT_USER_FLOW_SCOPE),
+  to: userFlowScopeSchema.default(DEFAULT_USER_FLOW_SCOPE),
+  within: z
+    .int()
+    .min(1)
+    .max(QUERY_LIMITS.flowReach ?? Infinity)
+    .optional()
+    .catch(undefined),
+  leaveOut: z.array(z.string()).default([]),
+  didNotArrive: z.boolean().default(false),
 })
 
 // Mirrors the spec-level CEL rule `insight_query_spec.user_flow_property_required`, which pairs
@@ -92,6 +195,8 @@ const NODE_PROPERTY_PATTERN = /^\$?[a-zA-Z0-9_.-]+$/
 // boolean, so a tile that couldn't run fell through to "adjust the query above" on a dashboard
 // that has no query above.
 export const userFlowIncompleteReason = (config: UserFlowConfig): string | null => {
+  const isMissing = Object.values(eventsOf(config)).some(event => event && !isPicked(event))
+  if (isMissing) return config.form === 'between' ? t`Pick both events to start` : t`Pick an event to start`
   if (config.nodeKind !== UserFlowQuery_NodeKind.PROPERTY) return null
   const property = config.nodeProperty.trim()
   if (!property) return t`Select a property to group the flow by`
@@ -106,14 +211,34 @@ export const userFlowIncompleteReason = (config: UserFlowConfig): string | null 
 const normalizeNodeKind = (kind: UserFlowQuery_NodeKind | undefined) =>
   kind === UserFlowQuery_NodeKind.PROPERTY ? UserFlowQuery_NodeKind.PROPERTY : UserFlowQuery_NodeKind.EVENT_KIND
 
-// A stored spec's user-flow query, as it arrives from the proto: every field optional, and scope
-// filters still in wire form.
+type EventInit = { kind?: string; filters?: PropertyFilter[] }
+
+// A stored spec's user-flow query, as it arrives from the proto: every field optional, and the filters
+// of its events still in wire form.
 type UserFlowQueryInit = {
   nodeKind?: UserFlowQuery_NodeKind
   nodeProperty?: string
   groupBy?: UserFlowQuery_GroupBy
-  scope?: { kind?: string; filters?: PropertyFilter[] }
+  scope?: EventInit
   maxHops?: number
+  after?: EventInit
+  before?: EventInit
+  within?: Duration
+  leaveOut?: string[]
+  didNotArrive?: boolean
+}
+
+/** The event of a stored flow that the filters of its chart are about, or none for the start of a visit. */
+export const pickedEvent = (query?: UserFlowQuery) => query?.after ?? query?.before
+
+const readEvent = (event?: EventInit): UserFlowScope => ({
+  kind: event?.kind?.trim() ?? '',
+  filters: (event?.filters ?? []).map(fromProtoFilter),
+})
+
+const formOf = ({ after, before }: Pick<UserFlowQueryInit, 'after' | 'before'>): PathForm => {
+  if (after) return before ? 'between' : 'after'
+  return before ? 'before' : 'start'
 }
 
 // groupBy is pinned to SESSION at both parse boundaries rather than read from the input: GroupBy
@@ -121,19 +246,39 @@ type UserFlowQueryInit = {
 // the node summaries) assumes sessions, while UNSPECIFIED would let the server pick. Note the pin
 // lives in the two parsers, not in a helper: buildUserFlowQuery and serializeUserFlowConfig both
 // pass config.groupBy through verbatim, so a config built by some future path that skips both
-// parsers would not be covered. Add a real GroupBy member and this needs revisiting.
-export const parseUserFlowConfig = (query?: UserFlowQueryInit): UserFlowConfig => ({
-  nodeKind: normalizeNodeKind(query?.nodeKind),
-  nodeProperty: query?.nodeProperty ?? '',
-  groupBy: UserFlowQuery_GroupBy.SESSION,
-  scope: {
-    kind: query?.scope?.kind?.trim() ?? '',
-    filters: (query?.scope?.filters ?? []).map(fromProtoFilter),
-  },
-  steps: stepsShape.parse((query?.maxHops ?? 0) + 1),
-})
+// parsers would not be covered. Add a real GroupBy member and this needs revisiting. It is about the
+// start of a visit alone: the other forms count people, and the server takes no group with them.
+export const parseUserFlowConfig = (query: UserFlowQueryInit = {}): UserFlowConfig => {
+  const form = formOf(query)
+  return {
+    form,
+    from: readEvent(query.after),
+    to: readEvent(query.before),
+    within: query.within,
+    didNotArrive: query.didNotArrive ?? false,
+    nodeKind: normalizeNodeKind(query.nodeKind),
+    nodeProperty: query.nodeProperty ?? '',
+    groupBy: UserFlowQuery_GroupBy.SESSION,
+    scope: readEvent(query.scope),
+    leaveOut: query.leaveOut ?? [],
+    steps: readSteps((query.maxHops ?? 0) + 1, form),
+  }
+}
 
-const hasUsualSteps = ({ steps }: UserFlowConfig) => steps === DEFAULT_USER_FLOW_CONFIG.steps
+const hasUsualSteps = ({ form, steps }: UserFlowConfig) => steps === usualSteps(form)
+
+// What only the paths of an event have. From the start of a visit an address stays as it was before there were any.
+const serializePath = (config: UserFlowConfig) => {
+  const { after, before } = eventsOf(config)
+  return {
+    form: config.form,
+    from: after,
+    to: before,
+    within: config.within && Number(config.within.seconds),
+    leaveOut: config.leaveOut.length > 0 ? config.leaveOut : undefined,
+    didNotArrive: (config.form === 'between' && config.didNotArrive) || undefined,
+  }
+}
 
 export const serializeUserFlowConfig = (config: UserFlowConfig) => ({
   nodeKind: config.nodeKind,
@@ -141,6 +286,7 @@ export const serializeUserFlowConfig = (config: UserFlowConfig) => ({
   groupBy: config.groupBy,
   scope: config.scope,
   steps: hasUsualSteps(config) ? undefined : config.steps,
+  ...(config.form !== 'start' && serializePath(config)),
 })
 
 // Restores as much as the value legitimately carries; null means genuinely unreadable, which is
@@ -149,11 +295,18 @@ export const serializeUserFlowConfig = (config: UserFlowConfig) => ({
 export const parseSerializedUserFlowConfig = (value: unknown): UserFlowConfig | null => {
   const parsed = userFlowConfigShape.safeParse(value)
   if (!parsed.success) return null
+  const { form, from, to, scope, steps, within, leaveOut } = parsed.data
+  const trimmed = (event: UserFlowScope) => ({ ...event, kind: event.kind.trim() })
   return {
     ...parsed.data,
     nodeKind: normalizeNodeKind(parsed.data.nodeKind),
     groupBy: UserFlowQuery_GroupBy.SESSION,
-    scope: { ...parsed.data.scope, kind: parsed.data.scope.kind.trim() },
+    from: trimmed(from),
+    to: trimmed(to),
+    scope: trimmed(scope),
+    within: within === undefined ? undefined : create(DurationSchema, { seconds: BigInt(within) }),
+    leaveOut: [...new Set(leaveOut.filter(Boolean))].slice(0, QUERY_LIMITS.flowLeftOut),
+    steps: readSteps(steps, form),
   }
 }
 
@@ -172,22 +325,31 @@ export const userFlowSpecIncompleteReason = (spec?: { userFlow?: UserFlowQueryIn
 export const userFlowNodeProperty = (config: UserFlowConfig) =>
   config.nodeKind === UserFlowQuery_NodeKind.PROPERTY ? config.nodeProperty.trim() : ''
 
+const toEvent = ({ kind, filters }: UserFlowScope) =>
+  create(EventFilterSchema, { kind: kind.trim(), filters: toProtoFilters(filters) })
+
 export const buildUserFlowQuery = (config: UserFlowConfig) => {
-  const scopeKind = config.scope.kind.trim()
+  const { form, scope } = config
+  const { after, before } = eventsOf(config)
+  // What a form has no use for isn't written out, or this would differ from the same question of an assistant.
+  const ofPeople = form !== 'start' && {
+    groupBy: undefined,
+    after: after && toEvent(after),
+    before: before && toEvent(before),
+    within: config.within,
+    leaveOut: config.leaveOut,
+    didNotArrive: (form === 'between' && config.didNotArrive) || undefined,
+  }
   return create(UserFlowQuerySchema, {
     nodeKind: config.nodeKind,
     nodeProperty: userFlowNodeProperty(config),
     groupBy: config.groupBy,
-    scope: scopeKind
-      ? create(EventFilterSchema, {
-          kind: scopeKind,
-          filters: toProtoFilters(config.scope.filters),
-        })
-      : undefined,
+    scope: isPicked(scope) ? toEvent(scope) : undefined,
     // Written out, the usual number would be another query, which no stored answer is for.
     maxHops: hasUsualSteps(config) ? 0 : config.steps - 1,
     maxNodes: 0,
     maxLinks: 0,
+    ...ofPeople,
   })
 }
 
@@ -200,6 +362,14 @@ export type SankeyNodeDatum = {
   name: string
   stepDepth: number
   isOthers: boolean
+  // The rest is there in a flow of people alone. A node stands for a step, with the name of its events or the value of
+  // their property for a label, or for what its role says.
+  label?: string
+  role?: UserFlowNode_Role
+  // How many go through it. Its links can have fewer.
+  people?: number
+  // For how many of them nothing follows or, in what led to an event, nothing came before.
+  ended?: number
 }
 
 // source/target are *indices into the sibling nodes array*, not ids: the layout reads them
@@ -217,9 +387,30 @@ export type SankeyLinkDatum = {
   targetName: string
 }
 
+/** Who takes part in a flow of people, and what they did. */
+export type PathFigures = {
+  form: Exclude<PathForm, 'start'>
+  didNotArrive: boolean
+  // The names of the events that it starts at and gets to.
+  from: string | undefined
+  to: string | undefined
+  // For how many seconds a path goes on, or none for as long as the same visit.
+  within: number | undefined
+  // Everybody who did the event, or the first of the two. Of them `arrived` got to the second one.
+  total: number
+  arrived: number | undefined
+  // Whom the chart draws, which is the whole of every share in it.
+  drawn: number
+  // How many can still change the answer, and when it will be final.
+  pending: number
+  finalTime: Date | null
+}
+
 export type SankeyChartData = {
   nodes: SankeyNodeDatum[]
   links: SankeyLinkDatum[]
+  // For a flow of people. One of visits has none.
+  path?: PathFigures
 }
 
 // What `buildSankeyData` produces: the drawable graph, plus how much of the response it could not
@@ -229,6 +420,8 @@ export type SankeyChartData = {
 export type SankeyGraph = SankeyChartData & {
   droppedLinks: number
   collapsedNodes: number
+  // It was asked about people, but the server is older than that and answered with how visits start.
+  isOlderAnswer?: boolean
 }
 
 // Why this graph cannot be trusted in full, or null when it can. The chart renders it as a caption
@@ -258,9 +451,47 @@ export const sankeyIncompleteReason = ({ droppedLinks, collapsedNodes }: SankeyG
   return null
 }
 
-// The overflow bucket is identified by is_others (never by id/label string).
-const nodeLabel = (node: UserFlowNode, property: string) =>
-  node.isOthers ? othersLabel() : propertyValueLabel(property, node.label) || node.id
+/** A part of everybody in whole percent. Only nobody at all reads 0. */
+export const partOf = (people: number, all: number) => {
+  const percent = all > 0 ? (people / all) * 100 : 0
+  return percent > 0 && percent < 0.5 ? `<${formatPercent(1)}` : formatPercent(percent)
+}
+
+/** What a node is called. It goes by is_others and by its role, never by its id or label, which can be any name. */
+export const nodeLabel = (
+  node: Pick<UserFlowNode, 'label' | 'role'> & Partial<UserFlowNode>,
+  { nodeProperty, before }: Pick<UserFlowQuery, 'nodeProperty' | 'before'>,
+) => {
+  if (node.isOthers) return othersLabel()
+  if (node.role === UserFlowNode_Role.CAME_BACK_LATER) return t`came back later`
+  if (node.role === UserFlowNode_Role.MORE_STEPS) return t`more steps`
+  if (node.role === UserFlowNode_Role.ARRIVED) return eventName(before?.kind)
+  // The event itself, also where the steps are values of a property.
+  if (node.role === UserFlowNode_Role.PICKED) return eventName(node.label)
+  return propertyValueLabel(nodeProperty, node.label) || (node.id ?? '')
+}
+
+const pathFigures = (result: UserFlowResult, query: UserFlowQuery): PathFigures | undefined => {
+  const form = formOf(query)
+  if (form === 'start') return undefined
+  const { didNotArrive, after, before } = query
+  const total = Number(result.total)
+  const arrived = form === 'between' ? Number(result.arrived) : undefined
+  let drawn = arrived ?? total
+  if (didNotArrive) drawn = total - drawn
+  return {
+    form,
+    didNotArrive,
+    from: after && eventName(after.kind),
+    to: before && eventName(before.kind),
+    within: query.within && Number(query.within.seconds),
+    total,
+    arrived,
+    drawn,
+    pending: Number(result.pending),
+    finalTime: validDate(tsToDate(result.finalTime)),
+  }
+}
 
 // The layout draws every link left-to-right from its source column, so a link that does not
 // advance exactly one step has no sensible geometry: it would run backwards across the columns
@@ -275,7 +506,12 @@ const nodeLabel = (node: UserFlowNode, property: string) =>
 const spansOneStep = (nodes: SankeyNodeDatum[], link: SankeyLinkDatum) =>
   nodes[link.target].stepDepth === nodes[link.source].stepDepth + 1
 
-export const buildSankeyData = (result: UserFlowResult, property = ''): SankeyGraph => {
+export const buildSankeyData = (result: UserFlowResult, query = create(UserFlowQuerySchema)): SankeyGraph => {
+  const isOfPeople = pickedEvent(query) !== undefined
+  // The server says how many people there are, also where there are none. An older one doesn't.
+  const isOlderAnswer = isOfPeople && !isFieldSet(result, UserFlowResultSchema.field.total)
+  const path = isOlderAnswer ? undefined : pathFigures(result, query)
+
   const nodeIndex = new Map<string, number>()
   let collapsedNodes = 0
   const nodes = result.nodes.map((node, index) => {
@@ -286,7 +522,9 @@ export const buildSankeyData = (result: UserFlowResult, property = ''): SankeyGr
     // reports a clean graph.
     if (nodeIndex.has(node.id)) collapsedNodes++
     nodeIndex.set(node.id, index)
-    return { id: node.id, name: nodeLabel(node, property), stepDepth: node.depth, isOthers: node.isOthers }
+    const { id, depth, isOthers, label, role, value, ended } = node
+    const step = { id, name: nodeLabel(node, query), stepDepth: depth, isOthers }
+    return path ? { ...step, label, role, people: Number(value), ended: Number(ended) } : step
   })
 
   let droppedLinks = 0
@@ -321,5 +559,5 @@ export const buildSankeyData = (result: UserFlowResult, property = ''): SankeyGr
     )
   }
 
-  return { nodes, links, droppedLinks, collapsedNodes }
+  return { nodes, links, path, isOlderAnswer, droppedLinks, collapsedNodes }
 }

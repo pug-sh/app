@@ -4,16 +4,15 @@ import { ArrowRight, Filter, X } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ProfileFunnelSummary, ProfileListFunnelCounts } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import type { ProfileFunnelSummary } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { WhyNoProfile } from '@/components/cookieless-note'
 import { OptionChip } from '@/components/option-chip'
 import { SentName } from '@/components/sent-name'
 import { filterLabel } from '@/lib/chart-query-label'
-import { type CountedPeople, type FunnelPeople, type FunnelSide, stepsOf } from '@/lib/funnel-people'
-import { formatChoice, formatCount, nameComma } from '@/lib/intl'
+import { type CountedPeople, type FunnelPeople, type FunnelSide, type PeopleCounts, stepsOf } from '@/lib/funnel-people'
+import { formatChoice, formatCount, formatWholeSpan, nameComma } from '@/lib/intl'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
-import { windowLabel } from '../insights/funnel-options'
 
 // A list can be about one step of a funnel, in the place of an event: who completed it, or who got no further than the
 // step before.
@@ -26,8 +25,8 @@ export const triedBy = ({ sameProperties }: InsightQuerySpec) => sameProperties.
 const joined = (labels: string[], operator: LogicalOperator) =>
   operator === LogicalOperator.OR ? formatChoice(labels) : labels.join(nameComma())
 
-// What narrows the whole funnel: "country India, plan pro".
-const filtersLabel = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
+// What narrows the whole chart: "country India, plan pro".
+export const filtersLabel = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
   const groups = filterGroups.filter(({ filters }) => filters.length > 0)
   return joined(
     groups.map(({ filters, operator }) => joined(filters.map(filterLabel), operator)),
@@ -44,8 +43,17 @@ const partLabel = (part: Record<string, string>) =>
     })
     .join(nameComma())
 
+/** What else is said of a chart, each after a comma. */
+export const Details = ({ of }: { of: ReactNode[] }) =>
+  of.filter(Boolean).map((detail, index) => (
+    <Fragment key={index}>
+      {nameComma()}
+      {detail}
+    </Fragment>
+  ))
+
 const WayThere = ({ spec, step, part }: FunnelPeople) => {
-  const limit = spec.conversionWindow && windowLabel(Number(spec.conversionWindow.seconds))
+  const limit = spec.conversionWindow && formatWholeSpan(Number(spec.conversionWindow.seconds))
   const property = triedBy(spec)
   const filters = filtersLabel(spec)
   const details = [
@@ -57,7 +65,7 @@ const WayThere = ({ spec, step, part }: FunnelPeople) => {
     ),
     part && <span translate="no">{partLabel(part)}</span>,
     filters && <span translate="no">{filters}</span>,
-  ].filter(Boolean)
+  ]
 
   return (
     <div className="px-1 text-xs text-muted-foreground">
@@ -77,12 +85,7 @@ const WayThere = ({ spec, step, part }: FunnelPeople) => {
           </li>
         ))}
       </ol>
-      {details.map((detail, index) => (
-        <Fragment key={index}>
-          {nameComma()}
-          {detail}
-        </Fragment>
-      ))}
+      <Details of={details} />
     </div>
   )
 }
@@ -92,7 +95,32 @@ const sideLabel = (side: FunnelSide) =>
     ? t({ message: 'Completed', context: "the name of a funnel's step follows" })
     : t`Dropped off before`
 
-/** The funnel over its list: whom of it the list has, its dates, and the way through it. */
+/** The chart over the list of its people: whom of it the list has, its dates, and what it is about. */
+export const ChartEntry = ({
+  children,
+  removeLabel,
+  onRemove,
+}: {
+  children: ReactNode
+  removeLabel: string
+  onRemove: () => void
+}) => (
+  <div className="flex items-center gap-2">
+    <div className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1">
+      {children}
+    </div>
+    <button
+      type="button"
+      aria-label={removeLabel}
+      onClick={onRemove}
+      className="self-center rounded p-1 text-faint transition-colors hover:bg-muted/50 hover:text-foreground"
+    >
+      <X className="size-3" />
+    </button>
+  </div>
+)
+
+/** A funnel over its list, with the way through it. */
 export const FunnelEntry = ({
   people,
   dates,
@@ -106,33 +134,23 @@ export const FunnelEntry = ({
 }) => {
   const names = namesOf(people.spec)
   return (
-    <div className="flex items-center gap-2">
-      <div className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-border/60 bg-muted/20 px-2 py-1">
-        <OptionChip
-          label={sideLabel(people.side)}
-          icon={Filter}
-          options={stepsOf(people).map(step => ({ label: `${step}. ${names[step - 1]}`, value: step }))}
-          value={people.step}
-          onChange={onStep}
-          translate="no"
-        />
-        {dates}
-        <WayThere {...people} />
-      </div>
-      <button
-        type="button"
-        aria-label={t`Remove funnel`}
-        onClick={onRemove}
-        className="self-center rounded p-1 text-faint transition-colors hover:bg-muted/50 hover:text-foreground"
-      >
-        <X className="size-3" />
-      </button>
-    </div>
+    <ChartEntry removeLabel={t`Remove funnel`} onRemove={onRemove}>
+      <OptionChip
+        label={sideLabel(people.side)}
+        icon={Filter}
+        options={stepsOf(people).map(step => ({ label: `${step}. ${names[step - 1]}`, value: step }))}
+        value={people.step}
+        onChange={onStep}
+        translate="no"
+      />
+      {dates}
+      <WayThere {...people} />
+    </ChartEntry>
   )
 }
 
-/** How many of a funnel's people have a profile to list. */
-export const listableOf = (counts: ProfileListFunnelCounts) => {
+/** How many of a chart's people have a profile to list. */
+export const listableOf = (counts: PeopleCounts) => {
   const { personCount, cookielessPersonCount, crawlerPersonCount, deletedPersonCount } = counts
   return Number(personCount - cookielessPersonCount - crawlerPersonCount - deletedPersonCount)
 }
@@ -156,20 +174,20 @@ const TriesLine = ({ people, count, persons }: { people: FunnelPeople; count: nu
   )
 }
 
-/** Why a list has fewer people than its funnel counts, a line for each reason there is. */
-export const FunnelNotes = ({
-  funnel: { people, counts },
+/** Why a list has fewer people than its chart counts, a line for each reason there is. */
+export const PeopleNotes = ({
+  counted: { funnel, counts },
   className,
 }: {
-  funnel: CountedPeople
+  counted: CountedPeople
   className?: string
 }) => {
-  const [count, persons] = [Number(counts.count), Number(counts.personCount)]
+  const persons = Number(counts.personCount)
   const [cookieless, crawlers] = [Number(counts.cookielessPersonCount), Number(counts.crawlerPersonCount)]
   const deleted = Number(counts.deletedPersonCount)
   const total = formatCount(persons)
   const lines = [
-    count !== persons && <TriesLine people={people} count={count} persons={persons} />,
+    funnel && funnel.count !== persons && <TriesLine people={funnel} count={funnel.count} persons={persons} />,
     cookieless > 0 && (
       <>
         {plural(cookieless, {
@@ -195,7 +213,7 @@ export const FunnelNotes = ({
   return (
     // Keyed by the counts, since a page translator keeps the numbers of the ones before.
     <div
-      key={[count, persons, cookieless, crawlers, deleted].join()}
+      key={[funnel?.count, persons, cookieless, crawlers, deleted].join()}
       className={cn('space-y-1 text-xs text-muted-foreground', className)}
     >
       {lines.map((line, index) => (

@@ -1,10 +1,13 @@
-import type {
-  FunnelResult,
-  InsightQuerySpec,
-  QueryResponse,
-  RetentionResult,
+import {
+  type FunnelResult,
+  type InsightQuerySpec,
+  type QueryResponse,
+  type RetentionResult,
+  UserFlowNode_Role,
+  type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventNames } from '../dashboards/names'
+import { pickedEvent } from './user-flow'
 
 const inFunnel = ({ events }: InsightQuerySpec, { series, stepEvents }: FunnelResult) => [
   ...series.flatMap(({ steps }) => steps.filter(({ total }) => total > 0).map(({ eventKind }) => eventKind)),
@@ -31,14 +34,23 @@ const inRetention = ({ events, retentionSpend }: InsightQuerySpec, result: Reten
   ]
 }
 
+// Whoever did the event is counted, also if they did nothing after it. Without one, a flow is about its steps alone.
+const inUserFlow = (spec: InsightQuerySpec, { nodes, links, total, arrived }: UserFlowResult) => {
+  const event = pickedEvent(spec.userFlow)
+  if (!event) return links.length > 0 ? eventNames(spec) : []
+  return [
+    total > 0n && event.kind,
+    arrived > 0n && spec.userFlow?.before?.kind,
+    nodes.some(({ role }) => role === UserFlowNode_Role.UNSPECIFIED) && spec.userFlow?.scope?.kind,
+  ]
+}
+
 const hasAnything = (result: QueryResponse['result']) => {
   switch (result.case) {
     case 'trends':
       return result.value.series.length > 0 || result.value.nestedTotals.length > 0
     case 'topK':
       return result.value.rows.length > 0
-    case 'userFlow':
-      return result.value.links.length > 0
     case 'howOften':
       return result.value.ranges.length > 0
     case 'weekdayHour':
@@ -52,6 +64,7 @@ const hasAnything = (result: QueryResponse['result']) => {
 const inAnswer = (spec: InsightQuerySpec, result: QueryResponse['result']) => {
   if (result.case === 'funnel') return inFunnel(spec, result.value)
   if (result.case === 'retention') return inRetention(spec, result.value)
+  if (result.case === 'userFlow') return inUserFlow(spec, result.value)
   if (result.case === 'trends' && spec.events.length > 1) return result.value.series.map(({ eventKind }) => eventKind)
   return hasAnything(result) ? eventNames(spec) : []
 }

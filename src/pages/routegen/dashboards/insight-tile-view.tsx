@@ -194,10 +194,10 @@ export const InsightTileView = ({
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
-  const flowProperty = spec?.userFlow?.nodeProperty
+  const flowQuery = spec?.userFlow
   const userFlow = useMemo(
-    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
-    [result, flowProperty],
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowQuery) : undefined),
+    [result, flowQuery],
   )
   const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
   const drawing = useMemo(

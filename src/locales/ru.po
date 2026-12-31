@@ -309,6 +309,10 @@ msgstr "{atSite} на домене самого сайта"
 msgid "{author} via {clientHost}"
 msgstr "{author} через {clientHost}"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{between, plural, one {More than # step in between} other {More than # steps in between}}"
+msgstr "{between, plural, one {Больше # шага между ними} few {Больше # шагов между ними} many {Больше # шагов между ними} other {Больше # шага между ними}}"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, one {Не больше # разбивки} few {Не больше # разбивок} many {Не больше # разбивок} other {Не больше # разбивки}}"
@@ -578,6 +582,11 @@ msgstr "{deadClickCount, plural, one {# клик впустую} few {# клик
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
 msgstr "{deleted, plural, one {С тех пор удалено: # из {total}.} few {С тех пор удалено: # из {total}.} many {С тех пор удалено: # из {total}.} other {С тех пор удалено: # из {total}.}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps after an event"
+msgid "{depth} after"
+msgstr "{depth}-й после"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1060,6 +1069,14 @@ msgstr "Домен {name} подтверждён"
 msgid "{name} signs it in."
 msgstr "Вход для него обеспечивает {name}."
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share}, {end})"
+msgstr "{name}, {column}: {count} ({share}, {end})"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share})"
+msgstr "{name}, {column}: {count} ({share})"
+
 #: src/pages/routegen/settings/theme-status.tsx
 msgid "{name}, always dark"
 msgstr "{name}, всегда тёмная"
@@ -1104,9 +1121,25 @@ msgstr "{name}, последняя версия (сейчас {release})"
 msgid "{name}, light"
 msgstr "{name}, светлая"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing after it"
+msgstr "{name}, дальше ничего"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing before it"
+msgstr "{name}, до этого ничего"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "{name}, on the same day"
 msgstr "{name}, в тот же день"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count}"
+msgstr "{name}: {count}"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count} ({end})"
+msgstr "{name}: {count} ({end})"
 
 #: src/lib/chart-query-label.ts
 msgid "{named} and {more} more"
@@ -1145,6 +1178,10 @@ msgstr "{outside} и ещё {atSite} на домене самого сайта"
 msgid "{pageCount, plural, one {# page} other {# pages}}"
 msgstr "{pageCount, plural, one {# страница} few {# страницы} many {# страниц} other {# страницы}}"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{pending, plural, one {# of them still has time.} other {# of them still have time.}}"
+msgstr "{pending, plural, one {У # из них ещё есть время.} few {У # из них ещё есть время.} many {У # из них ещё есть время.} other {У # из них ещё есть время.}}"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "{people, plural, one {# person did this in the last 30 days.} other {# people did this in the last 30 days.}}"
 msgstr "{people, plural, one {За последние 30 дней это сделал # человек.} few {За последние 30 дней это сделали # человека.} many {За последние 30 дней это сделали # человек.} other {За последние 30 дней это сделали # человека.}}"
@@ -1161,6 +1198,11 @@ msgstr "{people, plural, =1 {Эту страницу открыл # челове
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, =1 {Этот экран открыл # человек, но с него и начал. Учитываются только те, кто перешёл на него с другого экрана.} one {Этот экран открыл # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} few {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} many {Этот экран открыли # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} other {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.}}"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{people, plural, one {# person} other {# people}}"
+msgstr "{people, plural, one {# человек} few {# человека} many {# человек} other {# человека}}"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently, or there was nothing to divide by.} other {From {count} of # people. The others started too recently, or there was nothing to divide by.}}"
 msgstr "{people, plural, one {Учтено людей: {count} из #. У остальных первое событие было слишком недавно, или делить было не на что.} few {Учтено людей: {count} из #. У остальных первое событие было слишком недавно, или делить было не на что.} many {Учтено людей: {count} из #. У остальных первое событие было слишком недавно, или делить было не на что.} other {Учтено людей: {count} из #. У остальных первое событие было слишком недавно, или делить было не на что.}}"
@@ -1172,6 +1214,14 @@ msgstr "{people, plural, one {Учтено людей: {count} из #. У ост
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, one {Учтено людей: #} few {Учтено людей: #} many {Учтено людей: #} other {Учтено людей: #}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing after it}}"
+msgstr "{people, plural, one {у # после этого ничего не было} few {у # после этого ничего не было} many {у # после этого ничего не было} other {у # после этого ничего не было}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing before it}}"
+msgstr "{people, plural, one {у # до этого ничего не было} few {у # до этого ничего не было} many {у # до этого ничего не было} other {у # до этого ничего не было}}"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
@@ -1289,6 +1339,14 @@ msgstr "{sender} приглашает вас."
 msgid "{sentence}. Kept the first {kept}."
 msgstr "{sentence}. Оставлены первые {kept}."
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} didn't get there: {people} of {all}"
+msgstr "Не дошли {share}: {people} из {all}"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} got there: {people} of {all}"
+msgstr "Дошли {share}: {people} из {all}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{share} of {total} so far"
 msgstr "пока {share} из {total}"
@@ -1388,6 +1446,11 @@ msgstr "{start} – {end}"
 #: src/pages/sign-in.tsx
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "В аккаунты на {stepDomain} входят через SSO."
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps before an event"
+msgid "{steps} before"
+msgstr "{steps}-й до"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
@@ -1779,6 +1842,10 @@ msgstr "<0>{name}</0> за прошедшее время"
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "Из «<0>{sourceName}</0>» в «<1>{targetName}</1>»: {sessions, plural, one {{count} сессия} few {{count} сессии} many {{count} сессий} other {{count} сессии}}"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {value, plural, one {# person} other {# people}}"
+msgstr "Из «<0>{sourceName}</0>» в «<1>{targetName}</1>»: {value, plural, one {# человек} few {# человека} many {# человек} other {# человека}}"
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -2640,6 +2707,11 @@ msgstr "Администратор"
 msgid "Africa"
 msgstr "Африка"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did after an event"
+msgid "after"
+msgstr "после"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "After a fix, a warning stays until the old events age out."
 msgstr "После исправления предупреждение остаётся, пока старые события не выйдут за этот период."
@@ -2768,6 +2840,10 @@ msgstr "Это делают почти все"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Already installed."
 msgstr "Эта тема уже установлена."
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "Already there"
+msgstr "Уже дошли"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Also in these days: <0><1>{list}</1></0>."
@@ -3049,6 +3125,8 @@ msgstr "Антарктида"
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/user-flow-event.tsx
+#: src/pages/routegen/insights/user-flow.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
@@ -3403,6 +3481,11 @@ msgstr "Столбцы (с группировкой)"
 msgid "Bar (stacked)"
 msgstr "Столбцы (с накоплением)"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did before an event"
+msgid "before"
+msgstr "до"
+
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "before tax"
 msgstr "без налогов"
@@ -3435,6 +3518,11 @@ msgstr "Лучшие дни за всё время"
 #: src/components/event-filters/filter-model.ts
 msgid "between"
 msgstr "в диапазоне"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did between two events"
+msgid "between"
+msgstr "между"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Big number"
@@ -3621,6 +3709,10 @@ msgstr "Звонок"
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back"
 msgstr "Вернулись"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "came back later"
+msgstr "вернулись позже"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back on or after"
@@ -5084,6 +5176,10 @@ msgstr "Возможно, вы имели в виду"
 msgid "Did you mean <0>{name}</0>?"
 msgstr "Возможно, вы имели в виду <0>{name}</0>?"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Didn't"
+msgstr "Не дошли"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Different values"
 msgstr "Число разных значений"
@@ -5299,6 +5395,14 @@ msgstr "Каждый участник выбирает свои."
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Each person counts once per <0>{property}</0>."
 msgstr "Каждый человек считается один раз на каждое значение <0>{property}</0>."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates that led to {to}."
+msgstr "Каждый человек считается один раз: по первому событию {from} за эти даты, которое привело к {to}."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates."
+msgstr "Каждый человек считается один раз: по первому событию {from} за эти даты."
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -5567,6 +5671,7 @@ msgstr "событие"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/profiles/_path.tsx
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -5676,9 +5781,17 @@ msgstr "Событий за сессию"
 msgid "Events that stopped"
 msgstr "События, которые перестали поступать"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "every event"
+msgstr "все события"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's"
 msgstr "Ни один запрос не прошёл проверку IP: возможно, ваш сервер стоит за CDN и видит адрес CDN, а не краулера"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Everybody got there"
+msgstr "Дошли все"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown."
@@ -6340,6 +6453,10 @@ msgstr "От начала (%)"
 msgid "From step"
 msgstr "С шага"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "from the start of a visit"
+msgstr "с начала визита"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
 msgstr "Вся"
@@ -6420,6 +6537,10 @@ msgstr "Хорошо"
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Для Google подключение не нужно. Подтвердите домен, и можно будет входить через Google."
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Got there"
+msgstr "Дошли"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -6435,6 +6556,22 @@ msgstr "больше или равно"
 #: src/components/event-filters/filter-model.ts
 msgid "greater than"
 msgstr "больше"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it in that visit."
+msgstr "Серым: после этого в том же визите ничего не было."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it within {span}."
+msgstr "Серым: после этого за {span} ничего не было."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it in that visit."
+msgstr "Серым: до этого в том же визите ничего не было."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it within {span}."
+msgstr "Серым: до этого за {span} ничего не было."
 
 #: src/pages/routegen/insights/charts/funnel-timing-table.tsx
 msgid "Group"
@@ -6686,6 +6823,10 @@ msgstr "Те же часы на {ago} {last, plural, one {неделю} few {н�
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "In the same hours of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "Те же часы предыдущих недель ({without, plural, =0 {{weeks, plural, other {#}}} other {{count} из {weeks, plural, other {#}}}}): {average, plural, =0 {ни одного} one {в среднем #} few {в среднем #} many {в среднем #} other {в среднем #}}."
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "in the same visit"
+msgstr "в том же визите"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "In the workspace"
@@ -7133,6 +7274,10 @@ msgstr "Покинуть"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "Оставьте поле пустым, чтобы сохранить текущий секрет, если издатель и ID клиента не меняются."
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "Leave it out of the chart"
+msgstr "Убрать с графика"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Leave now?"
@@ -7683,6 +7828,14 @@ msgstr "Другие записи этого посетителя"
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More screen views than usual: {count}"
 msgstr "Просмотров экранов больше обычного: {count}"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "more steps"
+msgstr "ещё шаги"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "More than 30 minutes went by"
+msgstr "Прошло больше 30 минут"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More users than usual: {count}"
@@ -8371,6 +8524,10 @@ msgstr "Пока этого никто не сделал."
 msgid "Nobody did the first event in this period"
 msgstr "За этот период первого события ни у кого не было"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Nobody did this event in this period"
+msgstr "За этот период этого события ни у кого не было"
+
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -8380,13 +8537,13 @@ msgstr "За последние 30 дней этого никто не сдел�
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "С одним и тем же значением <0>{property}</0> до шага {number} никто не доходит."
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Nobody got there"
+msgstr "Никто не дошёл"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "Пока этого не сделал никто из тех, у кого уже прошла вторая неделя."
-
-#: src/pages/routegen/insights/user-flow-controls.tsx
-msgid "Node property..."
-msgstr "Свойство для узлов…"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "nodes"
@@ -8561,6 +8718,14 @@ msgstr "Какие заметки показывать"
 msgid "Notes unavailable"
 msgstr "Заметки недоступны"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing after {share}"
+msgstr "дальше ничего: {share}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing before {share}"
+msgstr "до этого ничего: {share}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
 msgstr "Ничего не произошло"
@@ -8702,6 +8867,10 @@ msgstr "В среднем"
 msgid "On the first day"
 msgstr "В первый день"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "On the way from one event to another, or instead of it"
+msgstr "На пути от одного события к другому или вместо него"
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "On: {chart}, remove"
 msgstr "На графике: {chart}, убрать"
@@ -8757,6 +8926,10 @@ msgstr "Только {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "Только {pinned}"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "only <0>{event}</0>"
+msgstr "только <0>{event}</0>"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Only admins can manage SSO and domains."
@@ -9164,13 +9337,20 @@ msgstr "Ожидает"
 msgid "people"
 msgstr "людей"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "whose paths a flow shows"
+msgid "people"
+msgstr "люди"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
 msgstr "Люди"
 
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/sankey-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many"
 msgid "People"
@@ -9333,6 +9513,7 @@ msgstr "Выберите событие в виджете «{name}»"
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/insights/count-once-per-chip.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick an event to start"
 msgstr "Выберите событие, чтобы начать"
 
@@ -9361,6 +9542,7 @@ msgid "Pick both events in {name}"
 msgstr "Выберите оба события в виджете «{name}»"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick both events to start"
 msgstr "Выберите оба события, чтобы начать"
 
@@ -10021,6 +10203,10 @@ msgstr "Убрать эти дни"
 msgid "Remove threshold rule"
 msgstr "Удалить правило порога"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "Remove user flow"
+msgstr "Убрать пути пользователей"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
@@ -10304,6 +10490,14 @@ msgstr "Отозван"
 msgid "Right"
 msgstr "Справа"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right after"
+msgstr "сразу после"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right before"
+msgstr "сразу перед"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Role for new people"
 msgstr "Роль для новых людей"
@@ -10379,10 +10573,6 @@ msgstr "Добавлено в избранное"
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "scale"
 msgstr "шкала"
-
-#: src/pages/routegen/insights/user-flow-scope.tsx
-msgid "Scope limits which events can become nodes. Leave empty to include all events."
-msgstr "Здесь можно указать, какие события станут узлами. Оставьте пустым, чтобы учесть все события."
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Scored {score} out of 10"
@@ -10557,6 +10747,22 @@ msgid "See their traffic in Overview"
 msgstr "Посмотреть их трафик в Обзоре"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "See what led people to an event"
+msgstr "Что привело людей к событию"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did after an event"
+msgstr "Что люди делали после события"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did between two events"
+msgstr "Что люди делали между двумя событиями"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See what they did instead"
+msgstr "Показать, что они сделали вместо этого"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "Из каких стран приходит ваш трафик"
 
@@ -10564,13 +10770,33 @@ msgstr "Из каких стран приходит ваш трафик"
 msgid "See which hours of the week are busy"
 msgstr "В какие часы недели активность выше"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who came back later"
+msgstr "Показать, кто вернулся позже"
+
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who completed it"
 msgstr "Показать, кто его завершил"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did it here"
+msgstr "Показать, кто это сделал здесь"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing after it"
+msgstr "Показать, у кого после этого ничего не было"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing before it"
+msgstr "Показать, у кого до этого ничего не было"
+
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who dropped off before it"
 msgstr "Показать, кто ушёл перед ним"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who went on like this"
+msgstr "Показать, кто пошёл этим путём"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -10886,9 +11112,17 @@ msgstr "Графики по ссылке"
 msgid "Shift+Arrow keys"
 msgstr "Shift+стрелки"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "show"
+msgstr "показывать"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Show {hidden} more"
 msgstr "Показать ещё {hidden}"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Show {name} again"
+msgstr "Снова показать «{name}»"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Show all"
@@ -11982,6 +12216,10 @@ msgstr "Фильтры и разбивка ниже относятся к пер
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Фильтры слишком длинные. Уберите часть значений или выберите более короткие."
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "The first steps of every visit"
+msgstr "Первые шаги каждого визита"
+
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."
 msgstr "Хост ответил кодом {status}."
@@ -12082,6 +12320,10 @@ msgstr "{days, plural, one {Тот же # день} few {Те же # дня} man
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "The same days of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before had {average, plural, =0 {none} other {# on average}}."
 msgstr "Те же дни предыдущих недель ({without, plural, =0 {{weeks, plural, other {#}}} other {{count} из {weeks, plural, other {#}}}}): {average, plural, =0 {ни одного} one {в среднем #} few {в среднем #} many {в среднем #} other {в среднем #}}."
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "the same visit"
+msgstr "один визит"
 
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "The saved default can’t be used. Members see their own theme."
@@ -12299,6 +12541,10 @@ msgstr "На этот адрес уже отправлено приглашен�
 #: src/pages/routegen/members/index.page.tsx
 msgid "This address already has an invitation. Resend it from the list below."
 msgstr "На этот адрес уже отправлено приглашение. Отправьте его ещё раз из списка ниже."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "This also counts people who skipped the funnel's earlier steps."
+msgstr "Учитываются и те, кто пропустил более ранние шаги воронки."
 
 #: src/lib/error-reasons.ts
 msgid "This API key was already revoked."
@@ -12641,6 +12887,10 @@ msgstr "Этот сервер пока не умеет показывать лю
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "Этот сервер пока не умеет отбирать людей по событию"
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list the people of a user flow yet"
+msgstr "Этот сервер пока не умеет показывать людей с графика «Пути пользователей»"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "This server can't make links to charts yet."
@@ -13355,6 +13605,10 @@ msgstr "До {end}"
 msgid "Until {end} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "{weekdays} до этого ({without, plural, =0 {{weeks}} other {{count} из {weeks}}}), до {end}: {average, plural, =0 {ни одного} one {в среднем #} few {в среднем #} many {в среднем #} other {в среднем #}}."
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Until 30 minutes pass without an event"
+msgstr "Пока не пройдёт 30 минут без событий"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "until now"
 msgstr "сейчас"
@@ -13956,6 +14210,42 @@ msgstr "Что происходило в проекте и что из этог�
 msgid "What happened? Link the tweet, launch or campaign. Supports Markdown."
 msgstr "Что произошло? Дайте ссылку на пост, запуск или кампанию. Можно писать в Markdown."
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What led to an event"
+msgstr "Что привело к событию"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form}"
+msgstr "Что люди делали {form}"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} and {to} within {reach}"
+msgstr "Что люди делали {form} {from} и {to} за {reach}"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} within {reach}"
+msgstr "Что люди делали {form} {from} за {reach}"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {to} within {reach}"
+msgstr "Что люди делали {form} {to} за {reach}"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from}"
+msgstr "Что люди делали после события «{from}»"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from} instead of {to}"
+msgstr "Что люди делали после события «{from}» вместо «{to}»"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did before {to}"
+msgstr "Что люди делали до события «{to}»"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did between {from} and {to}"
+msgstr "Что люди делали между событиями «{from}» и «{to}»"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "What people do today counts too, so these numbers can still rise."
 msgstr "То, что люди делают сегодня, тоже учитывается, поэтому эти числа ещё могут вырасти."
@@ -13983,6 +14273,10 @@ msgstr "Чего ожидать, судя по четырём неделям п�
 #: src/pages/routegen/insights/usual-range.ts
 msgid "What the same hour on the days before leads you to expect, weekdays and weekends apart. About 9 in 10 hours fall inside."
 msgstr "Чего ожидать, судя по тому же часу в предыдущие дни, отдельно для будней и выходных. В полосу попадают примерно 9 часов из 10."
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What they did next"
+msgstr "Что они делали дальше"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "What they do more often"
@@ -14064,6 +14358,14 @@ msgstr "За это время"
 msgid "Who did this"
 msgstr "Все, кто это сделал"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who didn't get there"
+msgstr "которые не дошли"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who got there"
+msgstr "которые дошли"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
@@ -14084,6 +14386,10 @@ msgstr "Кто приходит и насколько вовлечён."
 #: src/pages/shared-password.tsx
 msgid "Whoever sent you the link knows it."
 msgstr "Его знает тот, кто прислал вам ссылку."
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Whose paths"
+msgstr "Чьи пути показаны"
 
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -14135,8 +14441,18 @@ msgid "With them"
 msgstr "С ними"
 
 #: src/pages/routegen/profiles/_funnel.tsx
+#: src/pages/routegen/profiles/_path.tsx
 msgid "within {limit}"
 msgstr "срок: {limit}"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "a flow without this event"
+msgid "without"
+msgstr "без"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "without <0>{names}</0>"
+msgstr "без <0>{names}</0>"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"

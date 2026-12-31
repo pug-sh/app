@@ -10,6 +10,8 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   RetentionSeriesSchema,
+  UserFlowNode_Role,
+  UserFlowQuerySchema,
   UserFlowResultSchema,
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -103,6 +105,24 @@ const cameBack = (first: string, second: string, ...sizes: number[]) => {
   }
 }
 
+// What people did between the two events, of whom nobody got to the second.
+const between = (first: string, second: string, total: bigint) => {
+  const userFlow = create(UserFlowQuerySchema, { after: { kind: first }, before: { kind: second }, didNotArrive: true })
+  const nodes = [
+    { id: '0', label: first, value: total, role: UserFlowNode_Role.PICKED },
+    { id: '1', label: 'faq_opened', depth: 1, value: total, ended: total },
+  ]
+  const links = [{ source: '0', target: '1', value: total }]
+  const result = create(UserFlowResultSchema, { total, ...(total > 0n && { nodes, links }) })
+  return {
+    ...NOT_TRENDS,
+    isUserFlow: true,
+    resultCase: 'userFlow',
+    resultSpec: asked({ insightType: InsightType.USER_FLOW, userFlow }),
+    userFlow: buildSankeyData(result, userFlow),
+  }
+}
+
 describe('a chart with nothing to draw', () => {
   it.each<[string, Partial<Props>]>([
     ['a line', {}],
@@ -129,6 +149,7 @@ describe('a chart with nothing to draw', () => {
         userFlow: buildSankeyData(create(UserFlowResultSchema)),
       },
     ],
+    ['the paths of an event', between('wishlist_added', 'purchase', 0n)],
     [
       'how often',
       {
@@ -181,11 +202,12 @@ describe('a chart with nothing to draw', () => {
   })
 
   // The later event isn't why: nobody did the first one, which does come in.
-  it.each([
-    ['a funnel', steps('purchase', 'wishlist_added', 0, 0)],
-    ['a retention', cameBack('purchase', 'wishlist_added')],
-  ])('keeps its usual words where the event is not what %s begins with', (_, props) => {
-    expect(draw({ ...props, movesOn: true }).textContent).toBe('No events recorded in this period')
+  it.each<[string, Partial<Props>, string]>([
+    ['a funnel', steps('purchase', 'wishlist_added', 0, 0), 'No events recorded in this period'],
+    ['a retention', cameBack('purchase', 'wishlist_added'), 'No events recorded in this period'],
+    ['paths', between('purchase', 'wishlist_added', 0n), 'Nobody did the first event in this period'],
+  ])('keeps its usual words where the event is not what %s begins with', (_, props, words) => {
+    expect(draw({ ...props, movesOn: true }).textContent).toBe(words)
   })
 
   it.each<[string, Partial<Props>]>([
@@ -209,6 +231,7 @@ describe('a chart with something to draw beside it', () => {
     ['a split funnel', { ...steps('purchase', 'wishlist_added', 9, 0), breakdowns: ['$country'] }],
     ['a retention', cameBack('purchase', 'wishlist_added', 9, 4)],
     ['a split retention', { ...cameBack('purchase', 'wishlist_added', 9, 4), breakdowns: ['$country'] }],
+    ['paths', between('purchase', 'wishlist_added', 9n)],
   ])('says so in a line below: %s', (_, props) => {
     // Without a size, which happy-dom doesn't have, a funnel draws nothing.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)

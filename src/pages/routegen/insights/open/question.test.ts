@@ -52,6 +52,7 @@ const is = (property: string, value: string) => ({
 })
 const manyFilters = (n: number) => Array.from({ length: n }, (_, i) => is(`p${i}`, 'v'))
 const byProperty = { dimension: TopKQuery_Dimension.PROPERTY, property: '$os', scope: { kind: 'signup' } }
+const WEEK = { seconds: 604_800n }
 
 describe('openLink', () => {
   // The same file is in pug, whose server makes these links: internal/app/server/rpc/shared/insights/testdata.
@@ -115,6 +116,33 @@ describe('openLink', () => {
     [
       'a flow with its usual sizes written out',
       { insightType: USER_FLOW, userFlow: { maxHops: 5, maxNodes: 20, maxLinks: 250 } },
+    ],
+    ['what people did after an event', { insightType: USER_FLOW, userFlow: { after: signup.event } }],
+    [
+      'the same with its usual sizes written out',
+      { insightType: USER_FLOW, userFlow: { after: signup.event, maxHops: 4, maxNodes: 7, maxLinks: 250 } },
+    ],
+    [
+      'what led to any event by some filters',
+      {
+        insightType: USER_FLOW,
+        userFlow: { before: { filters: [is('$pathname', '/pricing')] }, scope: { filters: [is('$os', 'iOS')] } },
+        filterGroups: [{ filters: [is('$country', 'DE')] }],
+      },
+    ],
+    [
+      'what people did instead of getting from one event to another',
+      {
+        insightType: USER_FLOW,
+        userFlow: {
+          after: signup.event,
+          before: { ...purchase.event, filters: [is('plan', 'pro')] },
+          within: WEEK,
+          leaveOut: ['app_open', 'scroll'],
+          didNotArrive: true,
+          maxHops: 8,
+        },
+      },
     ],
     [
       'the sessions with one event',
@@ -256,6 +284,8 @@ describe('openLink', () => {
     ],
     ['fewer events at a step of a flow', { insightType: USER_FLOW, userFlow: { maxNodes: 5 } }],
     ['fewer links of a flow', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
+    // As many as a visit's start has, and more than an event's paths have here.
+    ['more events at a step after one', { insightType: USER_FLOW, userFlow: { after: signup.event, maxNodes: 20 } }],
     [
       'more filters than one group takes',
       {

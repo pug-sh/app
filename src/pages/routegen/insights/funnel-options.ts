@@ -1,6 +1,5 @@
 import { create } from '@bufbuild/protobuf'
 import { type Duration, DurationSchema } from '@bufbuild/protobuf/wkt'
-import { formatSpan } from '@/lib/intl'
 import { isQueryable } from '@/lib/query-limits'
 
 export type FunnelOptions = {
@@ -19,18 +18,6 @@ export const conversionWindowFromSeconds = (seconds: bigint) =>
 
 export const readConversionWindow = (seconds: string) =>
   /^\d{1,12}$/.test(seconds) ? conversionWindowFromSeconds(BigInt(seconds)) : undefined
-
-const UNITS = [
-  { unit: 'day', length: 86_400 },
-  { unit: 'hour', length: 3_600 },
-  { unit: 'minute', length: 60 },
-]
-
-/** A time limit in the largest unit that it is whole in: `7 days`. */
-export const windowLabel = (seconds: number) => {
-  const { unit, length } = UNITS.find(({ length }) => seconds % length === 0) ?? { unit: 'second', length: 1 }
-  return formatSpan(seconds / length, unit)
-}
 
 export const readSameProperties = (property: string) => (isQueryable(property) ? [property] : undefined)
 

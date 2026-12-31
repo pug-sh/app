@@ -9,8 +9,8 @@ type Answer<Row> = {
   query: string
   about?: string
   dates?: { from: Date; to: Date }
-  // For a list of a funnel's people. Whatever is said of its counts goes by this, not by what the page asks for next.
-  funnel?: CountedPeople
+  // For a list of a chart's people. Whatever is said of its counts goes by this, not by what the page asks for next.
+  counted?: CountedPeople
   rows: Row[]
   nextToken: string
   updated: Date
@@ -44,7 +44,7 @@ export const useLastAnswer = <Row>(page: string, query: string) => {
     about: shown?.about,
     // What its rows were asked with. A preset such as Yesterday means other dates by the next day, while they stay up.
     dates: isCurrent ? shown?.dates : undefined,
-    funnel: shown?.funnel,
+    counted: shown?.counted,
     nextToken: shown?.nextToken ?? '',
     lastUpdated: answer?.updated ?? null,
     // Flushed, or React finishes drawing the rows it kept before it turns to the answer that replaces them.

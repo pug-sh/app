@@ -65,10 +65,11 @@ import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { DidYouMean, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
+import { PathContent, type PathEdits } from './path-content'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import type { Counted } from './still-counting'
 import { MAX_TREND_LINES, type Trends } from './trend'
-import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
+import { pickedEvent, type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import type { ChartUsual } from './usual-range'
 import { formatValue, type ValueFormat } from './value-format'
 
@@ -215,6 +216,8 @@ export const InsightsContent = memo(function InsightsContent({
   onCurrency,
   onFilterSpend,
   userFlow,
+  pathEdits,
+  hasSkippers,
   hideLegend,
   legendPosition,
   showPieLabels = true,
@@ -321,6 +324,10 @@ export const InsightsContent = memo(function InsightsContent({
   onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
+  // What of a flow of people can be changed in its chart. A tile has none.
+  pathEdits?: PathEdits
+  // Whether the funnel that led to a flow of people doesn't count all of them.
+  hasSkippers?: boolean
   // Hides the shared series-summary legend. The traffic-analytics
   // main chart opts in via InsightTileView's hideSummary (summing per-bucket session averages is
   // meaningless there, and the stat cards already carry the accurate scalar).
@@ -523,24 +530,30 @@ export const InsightsContent = memo(function InsightsContent({
   // say so.
   const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
 
+  // The paths of an event are empty where nobody did it.
+  const path = userFlow?.path
+  const countsTransitions = showUserFlow && !path
+
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
-    if (byPosition && !emptyQualifier) return t`Nobody did the first event in this period`
+    if ((byPosition || path?.form === 'between') && !emptyQualifier) return t`Nobody did the first event in this period`
+    if (path && !emptyQualifier) return t`Nobody did this event in this period`
     if (emptyQualifier === 'both') {
-      return showUserFlow
+      return countsTransitions
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
         : t`No events recorded in this period under both this tile's filters and the dashboard's`
     }
     if (emptyQualifier === 'dashboard') {
-      return showUserFlow
+      return countsTransitions
         ? t`No transitions recorded in this period under the dashboard filters`
         : t`No events recorded in this period under the dashboard filters`
     }
-    return showUserFlow ? t`No transitions recorded in this period` : t`No events recorded in this period`
+    return countsTransitions ? t`No transitions recorded in this period` : t`No events recorded in this period`
   }
 
-  // A funnel and a retention begin with their first event, so without another one they still have something to draw.
-  const beginsWith = isRetention || resultCase === 'funnel' ? resultSpec?.events[0]?.event?.kind : undefined
+  // A funnel, a retention and paths go from one event, so without another one they still have something to draw.
+  const firstEvent = isRetention || resultCase === 'funnel' ? resultSpec?.events[0]?.event : undefined
+  const beginsWith = (showUserFlow ? pickedEvent(resultSpec?.userFlow) : firstEvent)?.kind
   const waits = unseen.length > 0 && (beginsWith === undefined || unseen.includes(beginsWith))
 
   const renderWaiting = () => (
@@ -788,6 +801,20 @@ export const InsightsContent = memo(function InsightsContent({
       )
     }
     if (!userFlow) return renderLoadingEmptyState()
+    if (userFlow.isOlderAnswer) return renderReason(t`This server doesn't support this kind of chart yet`)
+    if (path?.total === 0) return renderNoEvents()
+    if (path) {
+      return withNoneYet(
+        <PathContent
+          flow={userFlow}
+          path={path}
+          compact={compact}
+          timeZone={timeZone}
+          edits={pathEdits}
+          hasSkippers={hasSkippers}
+        />,
+      )
+    }
 
     // Ask the built graph, not the response: buildSankeyData drops links whose endpoints don't
     // resolve, whose count isn't positive, or that don't advance exactly one step, so a non-empty

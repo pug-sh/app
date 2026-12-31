@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import type { LucideIcon } from 'lucide-react'
+import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -36,7 +36,8 @@ export const OptionChip = <T extends string | number>({
   footer,
   translate,
 }: {
-  label: string
+  // Without one it is a word in a sentence.
+  label?: string
   icon?: LucideIcon
   options: readonly Option<T>[]
   value: T
@@ -115,13 +116,16 @@ export const OptionChip = <T extends string | number>({
     <Popover open={open} onOpenChange={setOpen}>
       {/* On a phone a long value takes two lines, and the chip grows with it. */}
       <PopoverTrigger className="inline-flex min-h-7 text-left text-xs border border-border rounded-md overflow-hidden hover:bg-muted/40 transition-colors">
-        <span className="px-2 text-muted-foreground bg-muted/50 flex items-center text-xs gap-1">
-          {Icon && <Icon className="w-3 h-3" />}
-          {label}
-        </span>
+        {label ? (
+          <span className="px-2 text-muted-foreground bg-muted/50 flex items-center text-xs gap-1">
+            {Icon && <Icon className="w-3 h-3" />}
+            {label}
+          </span>
+        ) : null}
         <span translate={translate} className="px-2 py-1 flex items-center" style={{ minWidth: valueMinWidth }}>
           {displayLabel}
         </span>
+        {label ? null : <ChevronDown className="mr-2 size-3 shrink-0 self-center text-muted-foreground" />}
       </PopoverTrigger>
       <PopoverContent
         align="start"

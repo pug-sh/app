@@ -26,10 +26,14 @@ export interface FunnelPeople {
   part?: Record<string, string>
 }
 
-/** What a list says of its funnel. It is kept with the rows it came with, since only their first page has the counts. */
+/** How many people a chart counts, and how many of them no list has. */
+export type PeopleCounts = Omit<ProfileListFunnelCounts, 'count' | '$typeName' | '$unknown'>
+
+/** What a list says of its chart. It is kept with the rows it came with, since only their first page has the counts. */
 export interface CountedPeople {
-  people: FunnelPeople
-  counts: ProfileListFunnelCounts
+  // The funnel, and how many people or tries it counts. None for a user flow.
+  funnel?: FunnelPeople & { count: number }
+  counts: PeopleCounts
   // How many there are to list, unless filters narrow the list further: the counts leave those out.
   listable?: number
 }
@@ -52,8 +56,8 @@ export const funnelCondition = (
   breakdown: people.part,
 })
 
-/** The same people of a funnel that counts bots too, or doesn't. */
-export const withBots = (people: FunnelPeople, includeBots: boolean): FunnelPeople => {
+/** The same people of a chart that counts bots too, or doesn't. */
+export const withBots = <T extends Pick<FunnelPeople, 'spec'>>(people: T, includeBots: boolean): T => {
   const spec = clone(InsightQuerySpecSchema, people.spec)
   spec.includeBots = includeBots
   return { ...people, spec }

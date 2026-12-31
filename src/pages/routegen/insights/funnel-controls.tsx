@@ -6,8 +6,9 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isComposing } from '@/lib/composing'
+import { formatWholeSpan } from '@/lib/intl'
 import { CountOncePerChip } from './count-once-per-chip'
-import { conversionWindowFromSeconds, type FunnelOptions, windowLabel } from './funnel-options'
+import { conversionWindowFromSeconds, type FunnelOptions } from './funnel-options'
 
 const HOUR = 3_600
 const DAY = 24 * HOUR
@@ -83,7 +84,7 @@ export const FunnelControls = ({
         label={t`Conversion window`}
         options={[
           { label: t`Full date range`, value: 0 },
-          ...presets.map(value => ({ label: windowLabel(value), value })),
+          ...presets.map(value => ({ label: formatWholeSpan(value), value })),
         ]}
         value={value}
         onChange={value => setWindow(conversionWindowFromSeconds(BigInt(value)))}

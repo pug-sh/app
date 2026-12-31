@@ -25,6 +25,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   RetentionDayRangeSchema,
+  UserFlowQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FilterGroupSchema as ProfileFilterGroupSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { formatCount } from './intl'
@@ -58,6 +59,13 @@ const maxNumber = (field: DescField) => {
   const { type } = rulesOf(field)
   if (type.case !== 'int32' || type.value.lessThan.case !== 'lte') return undefined
   return type.value.lessThan.value
+}
+
+// A duration field's `lte` in seconds, or undefined where the proto sets none.
+const maxSeconds = (field: DescField) => {
+  const { type } = rulesOf(field)
+  if (type.case !== 'duration' || type.value.lessThan.case !== 'lte') return undefined
+  return Number(type.value.lessThan.value.seconds)
 }
 
 // A double field's `gte` and `lte`. An end that the proto leaves open stays open.
@@ -96,6 +104,9 @@ export const QUERY_LIMITS = {
   dayRanges: maxItems(InsightQuerySpecSchema.field.retentionDayRanges),
   lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
   splitValues: maxNumber(InsightQuerySpecSchema.field.breakdownLimit),
+  flowReach: maxSeconds(UserFlowQuerySchema.field.within),
+  flowLeftOut: maxItems(UserFlowQuerySchema.field.leaveOut),
+  flowStepLength: maxLength(UserFlowQuerySchema.field.leaveOut),
 }
 
 // Ingest takes any property's name. A query refuses one that is too long or has a space in it.

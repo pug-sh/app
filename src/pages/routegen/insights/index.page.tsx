@@ -39,7 +39,7 @@ import { ShareChartButton } from '@/components/share-chart-button'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import {
   BREAKDOWN_MAX,
@@ -61,6 +61,7 @@ import { eventMeantBy } from '@/lib/event-names'
 import { clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { forgetSkippers, openedWithSkippers } from '@/lib/page-entry'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -137,6 +138,7 @@ import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteRea
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
 import { ignoresProperty, oncePerOf } from './once-per'
+import type { PathEdits } from './path-content'
 import { compareWithPrior } from './period-change'
 import { datesBlockedReason, rowsBlockedReason } from './retention-days'
 import {
@@ -159,7 +161,10 @@ import { usePriorPeriod } from './use-prior-period'
 import {
   buildSankeyData,
   buildUserFlowQuery,
+  flowEventKinds,
+  flowFilterKinds,
   isUserFlowConfigValid,
+  pathTitle,
   sankeyIncompleteReason,
   userFlowIncompleteReason,
 } from './user-flow'
@@ -211,6 +216,7 @@ const Insights = () => {
     visualization: VisualizationOptions
     funnelView: 'conversion' | 'timing'
     timingPlot: TimingPlot
+    hasSkippers: boolean
   }>()
 
   useEffect(() => {
@@ -241,6 +247,15 @@ const Insights = () => {
   const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
+  // Only a funnel's link brings this, and it lasts as long as the two events.
+  const [broughtSkippers] = useState(() => kept?.hasSkippers ?? openedWithSkippers())
+  useEffect(forgetSkippers, [])
+  const openedFlow = initialFilterState.userFlowConfig
+  const hasSkippers =
+    broughtSkippers &&
+    userFlowConfig.form === openedFlow.form &&
+    userFlowConfig.from === openedFlow.from &&
+    userFlowConfig.to === openedFlow.to
   const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
   const [timingPlot, setTimingPlot] = useState(() => kept?.timingPlot ?? 'violin')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
@@ -311,10 +326,15 @@ const Insights = () => {
   const hasNoBuckets = hasNoBars(askedType)
   const granularity = barsOver({ insightType: askedType, ...retentionDays }, pickedGranularity, timeRange)
 
-  // What the chart is about: a user flow's scope event, if it has one, and the events in the rows of every other type.
+  // The events of the chart: a user flow names its own, and every other type has them in its rows.
   const chartEventKinds = () => {
     if (!isUserFlow) return eventFilters.entries.map(e => e.kind)
-    return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
+    return flowEventKinds(userFlowConfig)
+  }
+  // Those whose properties the chart's filters read.
+  const filteredKinds = () => {
+    if (isUserFlow) return flowFilterKinds(userFlowConfig)
+    return filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds()
   }
 
   // Keep range and granularity backend-valid: cap a range too wide for any granularity to the
@@ -356,7 +376,7 @@ const Insights = () => {
   } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
-    selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
+    selectedEventKinds: filteredKinds(),
   })
 
   useEffect(() => {
@@ -431,7 +451,9 @@ const Insights = () => {
     includeBots,
   ])
   const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
-  useEffect(() => keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot }))
+  useEffect(() =>
+    keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot, hasSkippers }),
+  )
   // The address has the last two only while they are drawn.
   const isViewInAddress = pickedView === 'line' || isWeekdayHour || isSunburst
   const hasOwnLook =
@@ -574,7 +596,7 @@ const Insights = () => {
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
     weekdayHourRangeReason(askedType, timeRange)
 
-  const queryKey = JSON.stringify({
+  const queryKey = stringifyQueryKey({
     project: project?.id,
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
@@ -647,7 +669,10 @@ const Insights = () => {
         includeCookieless,
         includeBots: spec.includeBots,
         ...(isUserFlow
-          ? { nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown' }
+          ? {
+              nodeKind: UserFlowQuery_NodeKind[userFlowConfig.nodeKind]?.toLowerCase() ?? 'unknown',
+              pathForm: userFlowConfig.form,
+            }
           : {}),
         ...((isTrends || isHowOften) && askedSpec.events.length > 0
           ? { measures: measureKinds(askedSpec.events) }
@@ -782,7 +807,12 @@ const Insights = () => {
     const [slip] = unseen
     const rename = <T extends { kind: string }>(event: T) => (event.kind === slip ? { ...event, kind: alike } : event)
     resetFilters(store.get(filtersAtom).map(rename))
-    setUserFlowConfig(config => ({ ...config, scope: rename(config.scope) }))
+    setUserFlowConfig(config => ({
+      ...config,
+      from: rename(config.from),
+      to: rename(config.to),
+      scope: rename(config.scope),
+    }))
     updateRetention({ spend: rename(retentionOptions.spend) })
   }
 
@@ -875,9 +905,21 @@ const Insights = () => {
     [eventFilters.entries, sentEntries, insightType, themeRevision],
   )
   const userFlow = useMemo(
-    () => (result.case === 'userFlow' ? buildSankeyData(result.value, resultSpec?.userFlow?.nodeProperty) : undefined),
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, resultSpec?.userFlow) : undefined),
     [result, resultSpec],
   )
+  const { didNotArrive, leaveOut } = userFlowConfig
+  const canLeaveOut = leaveOut.length < (QUERY_LIMITS.flowLeftOut ?? 0)
+  const pathEdits = useMemo<PathEdits>(() => {
+    // The chart still has a step that was just left out, until the next answer.
+    const without = (name: string) =>
+      setUserFlowConfig(config => ({ ...config, leaveOut: [...new Set([...config.leaveOut, name])] }))
+    return {
+      didNotArrive,
+      onSideChange: next => setUserFlowConfig(config => ({ ...config, didNotArrive: next })),
+      onLeaveOut: canLeaveOut ? without : undefined,
+    }
+  }, [didNotArrive, canLeaveOut])
 
   const showCurrency = useCallback(
     (code: string) => {
@@ -917,7 +959,8 @@ const Insights = () => {
     drawing.lacksTotals ||
     (result.case === 'trends' && lacksNesting(resultSpec, result.value)) ||
     (result.case === 'retention' && isOlderAnswer(result.value, resultSpec)) ||
-    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value))
+    (result.case === 'funnel' && ignoresProperty(resultSpec, result.value)) ||
+    !!userFlow?.isOlderAnswer
   const drawnCase = isOlder ? undefined : result.case
   const canShare = canShareInsight({
     insightType: askedType,
@@ -957,7 +1000,7 @@ const Insights = () => {
       }
     }
     // The chart says so where it lacks something, which a file can't.
-    if (userFlow && userFlow.links.length > 0 && !sankeyIncompleteReason(userFlow)) {
+    if (drawnCase === 'userFlow' && userFlow && userFlow.links.length > 0 && !sankeyIncompleteReason(userFlow)) {
       return { name: 'pug-insights-user-flow.csv', write: () => userFlowCsv(userFlow) }
     }
     const { topK, map } = resultSpec
@@ -1010,13 +1053,14 @@ const Insights = () => {
     hasNoBuckets,
   ])
 
-  const chartTitle = shareCardTitle({
+  const typeTitle = shareCardTitle({
     insightType: askedType,
     eventKinds: chartEventKinds(),
     topK,
     sessionMetric: askedSpec.session?.metric,
     oncePer: askedSpec.sameProperties[0],
   })
+  const chartTitle = (isUserFlow && pathTitle(userFlowConfig)) || typeTitle
   const canLink = can('create', 'insight_share') && !!tileSpec && !!timeRange
   const shareLink = (title: string) =>
     tileSpec &&
@@ -1058,7 +1102,7 @@ const Insights = () => {
   return (
     <Page
       title={i18n._(SECTION_LABELS.insights)}
-      description={getPageDescription(askedType)}
+      description={getPageDescription(askedType, userFlowConfig.form)}
       actionsWrap
       actions={
         <>
@@ -1410,6 +1454,8 @@ const Insights = () => {
                 onCurrency={addsUp ? showCurrency : undefined}
                 onFilterSpend={ofSpend && spendHas ? filterSpend : undefined}
                 userFlow={userFlow}
+                pathEdits={pathEdits}
+                hasSkippers={hasSkippers}
                 isMap={isMap}
                 mapIncompleteReason={mapIncomplete}
                 isTopK={isTopK}

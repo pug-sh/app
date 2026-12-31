@@ -34,3 +34,17 @@ export const layOut = (height: number, screen: number) => {
   giveScreenHeight(screen)
   act(() => SizeObserver.watching.forEach(observer => observer.report([])))
 }
+
+/** Gives a chart that fits itself to its box this one, at once. */
+export const inBox = (width: number, height = 420) => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly tell: (entries: unknown[]) => void) {}
+      observe = (target: Element) => this.tell([{ target, contentRect: { width, height } }])
+      unobserve = () => {}
+      disconnect = () => {}
+    },
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+}

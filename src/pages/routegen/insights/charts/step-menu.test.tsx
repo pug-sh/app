@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
-import { asks } from '@/test/insights-address'
+import { asks, opened } from '@/test/insights-address'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import type { OncePer } from '../once-per'
 import type { FunnelSeriesData } from './funnel-chart'
@@ -61,6 +61,7 @@ const pressWithFinger = (button: HTMLElement) => {
 }
 const items = (menu = screen.getByRole('menu')) => within(menu).getAllByRole('menuitem')
 const texts = () => items().map(({ textContent }) => textContent)
+const INSTEAD = 'See what they did instead'
 const leadsTo = (item: HTMLElement) => {
   const { pathname, search } = new URL(item.getAttribute('href') ?? '', window.location.origin)
   const { funnelPeople, eventFilters, timeRange } = readFilterQueryParams(search)
@@ -78,6 +79,7 @@ describe('pressing a step of a funnel', () => {
     fireEvent.click(step('payment_started: 400'), BY_MOUSE)
 
     expect(screen.getByRole('menu', { name: 'payment_started' })).toBeTruthy()
+    // A funnel that counts each order once is about no people whose paths could follow.
     expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
     const of = (side: string) => ({
       pathname: '/profiles',
@@ -89,6 +91,36 @@ describe('pressing a step of a funnel', () => {
       bots: false,
     })
     expect(items().map(leadsTo)).toMatchObject([of('completed'), of('before')])
+  })
+
+  it('leads to what those did who dropped off before it, and counts that as a use of its own', async () => {
+    window.history.replaceState(null, '', '/insights')
+    render(chart())
+    fireEvent.click(step('added_to_cart: 700'), BY_MOUSE)
+    const item = screen.getByRole('menuitem', { name: INSTEAD })
+    const { spec, timeRange } = opened(item.getAttribute('href')?.split('?')[1] ?? '')
+    expect(spec.userFlow).toMatchObject({
+      after: { kind: 'product_viewed' },
+      before: { kind: 'added_to_cart' },
+      within: { seconds: 604_800n },
+      didNotArrive: true,
+    })
+    expect(timeRange).toMatchObject(WEEK)
+
+    await act(async () => void fireEvent.click(item))
+    // Insights reads its address only as it mounts, and it is the page that this funnel can be on.
+    expect(window.history.state).toEqual({ openedChart: expect.any(Number), hasSkippers: false })
+    const seeInstead = { featureId: 'chart.see_instead', featureName: INSTEAD }
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([[seeInstead]])
+  })
+
+  // The paths start at the step before, which people can do without the ones before that.
+  it('tells the page from the third step on that it has people whom the funnel leaves out', async () => {
+    window.history.replaceState(null, '', '/insights')
+    render(chart())
+    fireEvent.click(step('payment_started: 400'), BY_MOUSE)
+    await act(async () => void fireEvent.click(screen.getByRole('menuitem', { name: INSTEAD })))
+    expect(window.history.state).toEqual({ openedChart: expect.any(Number), hasSkippers: true })
   })
 
   it('has nobody dropping off before the first', () => {
@@ -103,7 +135,7 @@ describe('pressing a step of a funnel', () => {
     fireEvent.click(step('added_to_cart: 9'), BY_MOUSE)
     expect(texts()).toEqual(['See who completed it9'])
     fireEvent.click(step('payment_started: 0'), BY_MOUSE)
-    expect(texts()).toEqual(['See who dropped off before it9'])
+    expect(texts()).toEqual(['See who dropped off before it9', INSTEAD])
   })
 
   it('tells two steps with the same event apart', () => {
@@ -126,7 +158,7 @@ describe('pressing a step of a funnel', () => {
     const { rerender } = render(chart())
     pressWithFinger(step('payment_started: 400'))
     rerender(chart([counted([1000, 700, 0, 0])]))
-    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
+    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300', INSTEAD])
     expect(screen.getByRole('menu').textContent).toContain('From start40.0%')
   })
 })
@@ -195,7 +227,7 @@ describe('the box with the numbers of a step', () => {
     render(chart())
     pressWithFinger(step('payment_started: 400'))
     expect(boxOf('payment_started')).toBeNull()
-    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
+    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300', INSTEAD])
     const rates = 'From start40.0%likely 37.0–43.1%From previous57.1%likely 53.4–60.8%'
     expect(screen.getByRole('menu').textContent).toBe(`payment_started${rates}${texts().join('')}`)
   })
@@ -256,7 +288,7 @@ describe('the box with the numbers of a step', () => {
     fireEvent.click(step('payment_started: 400'))
     rerender(chart([counted([1000, 700, 0, 0])], undefined, oncePer && perOrder(0)))
     expect(reads()).toBe(`payment_started${numbers}`)
-    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300'])
+    expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300', INSTEAD])
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(reads()).toContain('Completed0'))
@@ -292,7 +324,11 @@ describe('the menu', () => {
     render(chart())
     fireEvent.click(step('payment_started: 400'), BY_MOUSE)
     expect(unmarkedTexts()).toEqual([])
-    expect(texts()).toEqual([`${wide('See who completed it')}400`, `${wide('See who dropped off before it')}300`])
+    expect(texts()).toEqual([
+      `${wide('See who completed it')}400`,
+      `${wide('See who dropped off before it')}300`,
+      wide(INSTEAD),
+    ])
     expect(screen.getByRole('menu', { name: 'payment_started' })).toBeTruthy()
   })
 })

@@ -40,6 +40,7 @@ import { useFormulas } from '../../insights/formula-state'
 import { FunnelControls } from '../../insights/funnel-controls'
 import { MapControls } from '../../insights/map-controls'
 import { asksForValues, formDays, isOpenEnded, useRetentionOptions } from '../../insights/retention-options'
+import { flowEventKinds, flowFilterKinds } from '../../insights/user-flow'
 import { UserFlowControls } from '../../insights/user-flow-controls'
 import { usualRangeNeeds } from '../../insights/usual-range'
 import { weekdayHourBlockedReason } from '../../insights/weekday-hour-view'
@@ -134,15 +135,18 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     })
   const askedType = isWeekdayHour ? InsightType.WEEKDAY_HOUR : insightType
 
-  // User flow narrows by its scope event, if it has one; every other insight type narrows by the
-  // events in its rows. Reading the rows for a user-flow tile would intersect property keys across
-  // event rows it no longer displays and never sends, silently truncating the property list with
-  // the event bar that would explain it off screen. Same rules as the Insights page.
-  const chartEventKinds = () => {
-    if (!isUserFlow) return eventFilters.entries.map(entry => entry.kind)
-    return userFlowConfig.scope.kind ? [userFlowConfig.scope.kind] : []
-  }
+  // User flow names its events in fields of its own; every other insight type names them in its rows. Reading the rows
+  // for a user-flow tile would intersect property keys across event rows it no longer displays and never sends,
+  // silently truncating the property list with the event bar that would explain it off screen. Same rules as the
+  // Insights page.
+  const chartEventKinds = () =>
+    isUserFlow ? flowEventKinds(userFlowConfig) : eventFilters.entries.map(entry => entry.kind)
   const filtersLookAtFirst = asksForValues(insightType, eventFilters.entries, retention.options)
+  // Those whose properties the chart's filters read.
+  const filteredKinds = () => {
+    if (isUserFlow) return flowFilterKinds(userFlowConfig)
+    return filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds()
+  }
 
   const {
     schema: globalSchema,
@@ -152,7 +156,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   } = useGlobalFilterSchema({
     baseSchema: schema,
     baseSchemaError: schemaError,
-    selectedEventKinds: filtersLookAtFirst ? chartEventKinds().slice(0, 1) : chartEventKinds(),
+    selectedEventKinds: filteredKinds(),
   })
   const unseen = useUnseen(
     retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -339,6 +343,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           <UserFlowControls
             config={userFlowConfig}
             onChange={setUserFlowConfig}
+            asksWho
             schema={schema}
             schemaError={schemaError}
             events={schema?.events}
