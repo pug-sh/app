@@ -134,3 +134,27 @@ describe('rendered x-axis labels never overlap', () => {
     })
   }
 })
+
+// Only a chart that goes down from it as well as up has a stronger one.
+describe('the line at 0 is like the others', () => {
+  for (const [name, Chart] of [
+    ['line', LineChart],
+    ['bar', BarChart],
+  ] as const) {
+    it(`${name} chart`, () => {
+      mockChartSize = { width: 900, height: 400 }
+      const { container } = render(
+        <Chart
+          data={DAY_CROSSING}
+          seriesNames={['page_view']}
+          seriesColors={COLORS}
+          granularity={Granularity.HOUR}
+          timeZone="UTC"
+        />,
+      )
+      const strokes = [...container.querySelectorAll('.chart-grid line')].map(line => line.getAttribute('stroke'))
+      expect(strokes.length).toBeGreaterThan(2)
+      expect(new Set(strokes).size).toBe(1)
+    })
+  }
+})
