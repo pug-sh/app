@@ -69,17 +69,21 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
   const [checking, setChecking] = useState<string[]>([])
   const [asking, setAsking] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string[]>([])
-  // Only the newest list counts, and none that was asked for before a change here.
+  // Only the newest list counts, and none that was asked for before an address was added or removed here.
   const newest = useRef(0)
+  // What checks have found since that list was asked for. It may still say what was so before them.
+  const checked = useRef(new Map<string, Endpoint>())
   const running = useRef(new Map<string, ReturnType<typeof endpointsRPC.check>>())
 
   const load = useCallback(async () => {
     if (!headers) return
     const request = ++newest.current
+    checked.current.clear()
     setError(null)
     try {
       const listed = await endpointsRPC.list({}, { headers })
-      if (request === newest.current) setAnswer(listed)
+      if (request !== newest.current) return
+      setAnswer({ ...listed, endpoints: listed.endpoints.map(e => checked.current.get(e.id) ?? e) })
     } catch (err) {
       if (request !== newest.current) return
       // A server from before proxies.
@@ -98,7 +102,10 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
       old => old && { ...old, endpoints: edit(old.endpoints), unlistedProxy: unlistedProxy ?? old.unlistedProxy },
     )
   }
-  const replace = (found: Endpoint) => change(endpoints => endpoints.map(e => (e.id === found.id ? found : e)))
+  const replace = (found: Endpoint) => {
+    checked.current.set(found.id, found)
+    setAnswer(old => old && { ...old, endpoints: old.endpoints.map(e => (e.id === found.id ? found : e)) })
+  }
 
   // One at a time for each: until the first is through, the server answers a second one with what it knew before.
   const askForCheck = (id: string) => {
@@ -156,7 +163,8 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
     trackFeature({ featureId: 'own_domain.add', featureName: 'Add an own domain' })
     setAdding(false)
     if (!endpoint) return load()
-    change(endpoints => [...endpoints, endpoint], false)
+    // A list that was asked for meanwhile may have it already.
+    change(endpoints => (endpoints.some(e => e.id === endpoint.id) ? endpoints : [...endpoints, endpoint]), false)
     // It runs already, so there is nothing to wait for but Pug's own look at it.
     if (answer?.unlistedProxy) check(endpoint.id)
   }
@@ -194,7 +202,8 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
           </Trans>
         }
       />
-      {!answer && (error ? <LoadError message={error} retry={load} /> : <FormSkeleton />)}
+      {!answer && !error && <FormSkeleton />}
+      {error && <LoadError message={error} retry={load} className={answer ? 'mb-4' : undefined} />}
       {answer?.unlistedProxy && <UnlistedProxy mayAdd={mayAdd} />}
       {endpoints.map(endpoint => (
         <EndpointRow

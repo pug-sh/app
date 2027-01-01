@@ -237,6 +237,30 @@ describe('entering an address', () => {
     expect(screen.getByText('shop.example.com/data')).toBeTruthy()
   })
 
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('shows it once, whatever a list says that lands %s the answer', async (_, isFirst) => {
+    const shop = endpoint({ id: 'e2', address: 'shop.example.com/data' })
+    answers([working, endpoint({ ...quiet, id: 'e3', address: 'old.example.com/data' })])
+    deleteEndpoint.mockResolvedValue({})
+    await mount()
+    const answer = held<{ endpoint: typeof waiting }>()
+    createEndpoint.mockReturnValue(answer.answer)
+    await press('Add another')
+    await setUp('shop.example.com/data')
+    const listed = held<{ endpoints: (typeof waiting)[]; unlistedProxy: boolean }>()
+    list.mockReturnValue(listed.answer)
+    await press('Remove old.example.com/data')
+    await press('Remove?')
+
+    // The server had it by then, or not yet.
+    if (isFirst) await listed.land({ endpoints: [working, shop], unlistedProxy: false })
+    await answer.land({ endpoint: shop })
+    if (!isFirst) await listed.land({ endpoints: [working], unlistedProxy: false })
+    expect(screen.getAllByText('shop.example.com/data')).toHaveLength(1)
+  })
+
   it.each(COMPOSING)('stays open after the Escape pressed while %s', async (_, composing) => {
     answers([working])
     await mount()
@@ -562,19 +586,44 @@ describe('checking', () => {
     expect(screen.queryByText('www.example.com/data')).toBeNull()
   })
 
-  it('goes by the check when a list from before it lands later', async () => {
-    answers([waiting, endpoint({ ...quiet, id: 'e2', address: 'shop.example.com/data' })])
-    await mount()
-    const older = held<{ endpoints: (typeof waiting)[]; unlistedProxy: boolean }>()
-    list.mockReturnValue(older.answer)
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('keeps what it found and what a list from before it says: one that lands %s the list', async (_, isFirst) => {
+    answers([waiting, endpoint({ ...quiet, id: 'e2', address: 'old.example.com/data' })])
     deleteEndpoint.mockResolvedValue({})
-    await press('Remove shop.example.com/data')
+    await mount()
+    const listed = held<{ endpoints: (typeof waiting)[]; unlistedProxy: boolean }>()
+    list.mockReturnValue(listed.answer)
+    await press('Remove old.example.com/data')
     await press('Remove?')
-    check.mockResolvedValue({ endpoint: ready })
+    const found = held<{ endpoint: typeof waiting }>()
+    check.mockReturnValue(found.answer)
     await press('Check now')
 
-    await older.land({ endpoints: [waiting], unlistedProxy: false })
+    // Somebody else has added the second one.
+    const added = endpoint({ id: 'e3', address: 'shop.example.com/data' })
+    const landings = [
+      () => found.land({ endpoint: ready }),
+      () => listed.land({ endpoints: [waiting, added], unlistedProxy: false }),
+    ]
+    for (const land of isFirst ? landings : landings.reverse()) await land()
     expect(pageText()).toContain('Ready, no events yet')
+    expect(screen.getByText('shop.example.com/data')).toBeTruthy()
+  })
+
+  it('gives way to a list that is newer', async () => {
+    answers([waiting, endpoint({ ...quiet, id: 'e2', address: 'old.example.com/data' })])
+    deleteEndpoint.mockResolvedValue({})
+    await mount()
+    check.mockResolvedValue({ endpoint: endpoint({ problem: EndpointProblem.UNREACHABLE }) })
+    await press('Check now')
+    expect(pageText()).toContain("We can't reach www.example.com/data yet.")
+
+    answers([working])
+    await press('Remove old.example.com/data')
+    await press('Remove?')
+    expect(pageText()).toContain('Working, last event 2m ago')
   })
 
   it('happens by itself when somebody comes back, and brings only good news', async () => {
@@ -676,6 +725,40 @@ describe('removing', () => {
     await press('Remove shop.example.com/data')
     expect(button('Remove?')).toBeTruthy()
     expect(pageText()).not.toContain('Otherwise')
+  })
+
+  it('says that events still come through it, also while Pug calls it', async () => {
+    answers([waiting])
+    deleteEndpoint.mockResolvedValue({})
+    await mount()
+    const found = held<{ endpoint: typeof waiting }>()
+    check.mockReturnValue(found.answer)
+    await press('Check now')
+    const listed = held<{ endpoints: []; unlistedProxy: boolean }>()
+    list.mockReturnValue(listed.answer)
+    await press('Remove www.example.com/data')
+    await press('Remove?')
+
+    await found.land({ endpoint: waiting })
+    await listed.land({ endpoints: [], unlistedProxy: true })
+    expect(pageText()).toContain("Events reach this project through a proxy that isn't entered here.")
+    expect(screen.queryByText('www.example.com/data')).toBeNull()
+  })
+
+  it('keeps the others when they could not be loaded again, and offers another try', async () => {
+    answers([quiet, endpoint({ ...quiet, id: 'e2', address: 'shop.example.com/data' })])
+    deleteEndpoint.mockResolvedValue({})
+    await mount()
+    list.mockRejectedValueOnce(new ConnectError('refused', Code.Unknown))
+    await press('Remove shop.example.com/data')
+    await press('Remove?')
+    expect(pageText()).toContain('Failed to load the addresses')
+    expect(screen.getByText('www.example.com/data')).toBeTruthy()
+
+    answers([working])
+    await press('Retry')
+    expect(pageText()).not.toContain('Failed')
+    expect(pageText()).toContain('Working, last event 2m ago')
   })
 
   it('keeps the address until it is gone, and when that fails', async () => {
