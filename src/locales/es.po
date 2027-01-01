@@ -479,6 +479,14 @@ msgstr "{count, plural, one {Pug usa otro nombre para # de los eventos y propied
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, one {Parece del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.} many {Parecen del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.} other {Parecen del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.}}"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # page} other {Views of # pages}}"
+msgstr "{count, plural, one {Vistas de # página} many {Vistas de # de páginas} other {Vistas de # páginas}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # screen} other {Views of # screens}}"
+msgstr "{count, plural, one {Vistas de # pantalla} many {Vistas de # de pantallas} other {Vistas de # pantallas}}"
+
 #: src/components/live-map/marker-views.tsx
 msgid "{count, plural, one {Zoom to # visitor near {place}} other {Zoom to # visitors near {place}}}"
 msgstr "{count, plural, one {Acercar el mapa a # visitante cerca de {place}} many {Acercar el mapa a # de visitantes cerca de {place}} other {Acercar el mapa a # visitantes cerca de {place}}}"
@@ -1741,6 +1749,10 @@ msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo hab
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}: los mismos días de {ago} {last, plural, other {semanas}} antes tuvieron entre {low} y {high}."
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
@@ -12680,6 +12692,10 @@ msgstr "Los filtros y el desglose de abajo se aplican al primer evento. Para aco
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Los filtros son demasiado largos. Usa menos valores o valores más cortos."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "The filters below pick whole visits."
+msgstr "Los filtros de abajo eligen visitas completas."
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "The first one is final at {clock}. Until then the whole line can still rise."
 msgstr "Primeros datos definitivos: {clock}. Hasta entonces, toda la línea aún puede subir."
@@ -13587,6 +13603,10 @@ msgstr "Destino"
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "Si prefieres sumar lo que gastan o hacen las personas, cambia la métrica de B."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "To count only some of a visit's pages, filter the event's own row."
+msgstr "Para contar solo algunas páginas de una visita, agrega un filtro en la fila del evento."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "Por corregir"
@@ -14359,6 +14379,7 @@ msgstr "Lo habitual se calcula con las mismas horas de días parecidos de las ú
 msgid "Usual range"
 msgstr "Rango habitual"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "Normalmente, entre {low} y {high}."
@@ -14521,6 +14542,10 @@ msgstr "Lector"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "Vistas"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "Views of {page}"
+msgstr "Vistas de {page}"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"

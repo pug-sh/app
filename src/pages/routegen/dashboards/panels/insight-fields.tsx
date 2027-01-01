@@ -17,6 +17,7 @@ import { noBreakdownYet } from '../../insights/new-and-lost'
 import { asksForValues, formDays, type RetentionOptionsController } from '../../insights/retention-options'
 import { optionsHint, totalsRowNames } from '../../insights/retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from '../../insights/retention-totals-hint'
+import { SessionsHint } from '../../insights/sessions-hint'
 import { SpendRow } from '../../insights/spend-row'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
@@ -158,6 +159,7 @@ export const InsightFields = ({
               </RowsHint>
             ) : null}
             {addsUp ? <RetentionTotalsHint join={join} days={retentionDays} ofSpend={ofSpend} /> : null}
+            {insightType === InsightType.SESSION_STATS ? <SessionsHint /> : null}
             {isTopK || isMap ? (
               <RowsHint
                 more={

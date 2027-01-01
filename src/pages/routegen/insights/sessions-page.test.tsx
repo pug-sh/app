@@ -134,6 +134,16 @@ describe('a chart of sessions', () => {
     expect(await screen.findByText('60')).toBeTruthy()
   })
 
+  it('says what a filter does in each of its two places', async () => {
+    await open()
+    expect(screen.getByText('The filters below pick whole visits.')).toBeTruthy()
+    fireEvent.focus(document.querySelector('.cursor-help') as HTMLElement)
+    expect(await screen.findByText("To count only some of a visit's pages, filter the event's own row.")).toBeTruthy()
+
+    await select('insight Sessions', 'Trends')
+    expect(screen.queryByText('The filters below pick whole visits.')).toBeNull()
+  })
+
   it('opens without an event, asks about any, and takes a measure', async () => {
     await draw({ it: String(SESSION_STATS) })
     expect(screen.getByText('Any event')).toBeTruthy()

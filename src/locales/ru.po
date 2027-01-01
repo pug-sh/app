@@ -479,6 +479,14 @@ msgstr "{count, plural, one {В Pug есть своё название для # 
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, one {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} few {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} many {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} other {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.}}"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # page} other {Views of # pages}}"
+msgstr "{count, plural, one {Просмотры # страницы} few {Просмотры # страниц} many {Просмотры # страниц} other {Просмотры # страницы}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # screen} other {Views of # screens}}"
+msgstr "{count, plural, one {Просмотры # экрана} few {Просмотры # экранов} many {Просмотры # экранов} other {Просмотры # экрана}}"
+
 #: src/components/live-map/marker-views.tsx
 msgid "{count, plural, one {Zoom to # visitor near {place}} other {Zoom to # visitors near {place}}}"
 msgstr "{count, plural, one {Приблизить: # посетитель, {place}} few {Приблизить: # посетителя, {place}} many {Приблизить: # посетителей, {place}} other {Приблизить: # посетителя, {place}}}"
@@ -1741,6 +1749,10 @@ msgstr "{verdict, select, usual {Ничего необычного} more {Бол
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {Ничего необычного} more {Больше обычного} other {Меньше обычного}}: от {low} до {high} в те же дни на {ago} {last, plural, one {неделю} few {недели} many {недель} other {недели}} раньше."
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {Ничего необычного} more {Больше обычного} other {Меньше обычного}}."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
@@ -12680,6 +12692,10 @@ msgstr "Фильтры и разбивка ниже относятся к пер
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Фильтры слишком длинные. Уберите часть значений или выберите более короткие."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "The filters below pick whole visits."
+msgstr "Фильтры ниже отбирают визиты целиком."
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "The first one is final at {clock}. Until then the whole line can still rise."
 msgstr "Первые окончательные данные появятся в {clock}, а до тех пор вся линия ещё может подняться."
@@ -13587,6 +13603,10 @@ msgstr "Куда"
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "Чтобы вместо этого суммировать траты или действия людей, смените показатель у события B."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "To count only some of a visit's pages, filter the event's own row."
+msgstr "Чтобы учитывать только часть страниц визита, добавьте фильтр в строке события."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "Нужно исправить"
@@ -14359,6 +14379,7 @@ msgstr "«Обычно» считается по тем же часам в по�
 msgid "Usual range"
 msgstr "Обычный диапазон"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "Обычно от {low} до {high}."
@@ -14521,6 +14542,10 @@ msgstr "Наблюдатель"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "Просмотры"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "Views of {page}"
+msgstr "Просмотры: {page}"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
