@@ -12,8 +12,8 @@ export const countIdeaLink = (place: Place) =>
   trackFeature({ featureId: `${place}.test_event`, featureName: 'Test an event' })
 
 /**
- * The sentence of a new idea with an event in it. Undefined where no idea can be about that, where one could only find
- * that almost everybody does it, and for someone who writes none.
+ * The form of a new idea with an event in it. Undefined where no idea can be about that, where one could only find that
+ * almost everybody does it, and for someone who writes none.
  */
 export const useIdeaLink = (event: EventFilter | undefined) => {
   const canWrite = useCan()('create', 'idea')
