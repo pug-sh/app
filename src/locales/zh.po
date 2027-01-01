@@ -471,6 +471,14 @@ msgstr "{count, plural, other {你发送的事件和属性中，有#个在 Pug �
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, other {看起来是网站自己的邮箱地址，例如联系链接中的地址。很可能无需修复。}}"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # page} other {Views of # pages}}"
+msgstr "{count, plural, other {#个页面的浏览量}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # screen} other {Views of # screens}}"
+msgstr "{count, plural, other {#个屏幕的浏览量}}"
+
 #: src/components/live-map/marker-views.tsx
 msgid "{count, plural, one {Zoom to # visitor near {place}} other {Zoom to # visitors near {place}}}"
 msgstr "{count, plural, other {放大查看{place}附近的#位访客}}"
@@ -12612,6 +12620,10 @@ msgstr "下方的筛选条件和细分只针对第一个事件。要缩小第二
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "筛选条件过长。请减少值的数量，或改用更短的值。"
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "The filters below pick whole visits."
+msgstr "下方的筛选条件筛选的是整次访问。"
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "The first one is final at {clock}. Until then the whole line can still rise."
 msgstr "首个最终数据要到{clock}才有。在此之前，整条线仍可能上升。"
@@ -13510,6 +13522,10 @@ msgstr "去向"
 #: src/pages/routegen/insights/index.page.tsx
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "如需累计用户的消费或行为，请更改 B 的指标。"
+
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "To count only some of a visit's pages, filter the event's own row."
+msgstr "要只统计一次访问中的部分页面，请在事件所在的那一行添加筛选条件。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
@@ -14445,6 +14461,10 @@ msgstr "查看者"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Views"
 msgstr "浏览量"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "Views of {page}"
+msgstr "浏览量：{page}"
 
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
