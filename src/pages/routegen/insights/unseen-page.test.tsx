@@ -117,7 +117,11 @@ beforeEach(() => {
   query.mockReset().mockImplementation(async ({ spec, timeRange }: QueryRequest) => {
     const answer = (result: MessageInitShape<typeof QueryResponseSchema>['result']) =>
       create(QueryResponseSchema, { result })
-    if (spec?.insightType === InsightType.USER_FLOW) return answer({ case: 'userFlow', value: {} })
+    if (spec?.insightType === InsightType.USER_FLOW) {
+      // Whoever did the event a path starts at counts, also if they never got to the other one.
+      const start = spec.userFlow?.after?.kind
+      return answer({ case: 'userFlow', value: { total: start && cameIn[start] ? 3n : 0n } })
+    }
     if (spec?.insightType === InsightType.RETENTION) {
       const cohorts = [{ cohort: YESTERDAY.toISOString(), cohortSize: 5, values: [0, 0] }]
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
@@ -314,6 +318,16 @@ describe('a name that is only nearly right', () => {
       'a user flow',
       { insightType: InsightType.USER_FLOW, userFlow: { scope: slip, maxHops: 3 } },
       { userFlow: { scope: right } },
+    ],
+    [
+      'what a path starts from',
+      { insightType: InsightType.USER_FLOW, userFlow: { after: slip, maxHops: 3 } },
+      { userFlow: { after: right } },
+    ],
+    [
+      'where a path leads',
+      { insightType: InsightType.USER_FLOW, userFlow: { after: { kind: 'purchase' }, before: slip, maxHops: 3 } },
+      { userFlow: { after: { kind: 'purchase' }, before: right } },
     ],
     [
       'what a sum is divided by',

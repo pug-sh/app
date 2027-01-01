@@ -7,8 +7,9 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isComposing } from '@/lib/composing'
+import { formatWholeSpan } from '@/lib/intl'
 import { CountOncePerChip } from './count-once-per-chip'
-import { conversionWindowFromSeconds, type FunnelOptions, windowLabel } from './funnel-options'
+import { conversionWindowFromSeconds, type FunnelOptions } from './funnel-options'
 import { sameTimeText } from './over-time-words'
 
 const HOUR = 3_600
@@ -83,7 +84,7 @@ export const FunnelControls = ({
   const value = Number(options.conversionWindow?.seconds ?? 0n)
   const presets = value > 0 && !PRESETS.includes(value) ? [...PRESETS, value].sort((a, b) => a - b) : PRESETS
   const setWindow = (conversionWindow: Duration | undefined) => onChange({ ...options, conversionWindow })
-  const autoText = overTime?.autoLimit && windowLabel(overTime.autoLimit)
+  const autoText = overTime?.autoLimit && formatWholeSpan(overTime.autoLimit)
   const auto = { label: autoText ? t`Auto (${autoText})` : t`Auto`, value: 0 }
   const unlimited = { label: t`Full date range`, value: overTime ? NO_LIMIT : 0 }
 
@@ -94,7 +95,7 @@ export const FunnelControls = ({
         options={[
           ...(overTime ? [auto] : []),
           unlimited,
-          ...presets.map(value => ({ label: windowLabel(value), value })),
+          ...presets.map(value => ({ label: formatWholeSpan(value), value })),
         ]}
         value={value}
         onChange={value => setWindow(conversionWindowFromSeconds(BigInt(value)))}

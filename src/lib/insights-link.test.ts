@@ -1,6 +1,6 @@
 import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -14,6 +14,7 @@ import {
   RetentionMeasure,
   SessionMetric,
   TopKQuery_Dimension,
+  UserFlowNode_Role,
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -38,6 +39,7 @@ import {
   chartEvent,
   chartHref,
   insightsSearchFromSpec,
+  insteadLink,
   noteChartHref,
   noteLinks,
   partLinks,
@@ -231,6 +233,21 @@ const PATHS = spec({
   },
 })
 
+// The events, with a filter each, and everything else that a flow between two can say.
+const INSTEAD = spec({
+  insightType: USER_FLOW,
+  userFlow: {
+    after: { kind: 'signup', filters: [is('$country', 'IN')] },
+    before: { kind: 'purchase', filters: [over('amount', '10')] },
+    within: { seconds: 604_800n },
+    leaveOut: ['app_open', 'scroll'],
+    didNotArrive: true,
+    nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+    maxHops: 8,
+  },
+  ...filteredBy(is('$browser', 'Firefox')),
+})
+
 const FOUR_STEPS = spec({
   insightType: USER_FLOW,
   userFlow: {
@@ -267,6 +284,7 @@ describe('insightsSearchFromSpec', () => {
     ['a map', BY_COUNTRY],
     ['a user flow', PATHS],
     ['a user flow of four steps', FOUR_STEPS],
+    ['what people did instead of a purchase', INSTEAD],
     ['how often', TIMES_EACH],
     ['what each person paid', PAID_BY_EACH],
     ['the hours of a week', HOURS_OF_WEEK],
@@ -559,6 +577,26 @@ describe('tileLinks', () => {
         [],
       ],
       ["a funnel's steps", STEPS, [['signup'], ['purchase']], []],
+      // A chart's filters are about the first of a flow's events alone.
+      [
+        'the events that a flow is between',
+        INSTEAD,
+        [
+          ['signup', '$country', '$browser'],
+          ['purchase', 'amount'],
+        ],
+        [],
+      ],
+      [
+        'any event that a flow leads to, by its filters',
+        spec({
+          insightType: USER_FLOW,
+          userFlow: { before: { filters: [is('$country', 'IN')] }, scope: { kind: 'page_view' } },
+          ...filteredBy(is('$browser', 'Firefox')),
+        }),
+        [],
+        ['$browser', '$country'],
+      ],
       ['the one event a map counts', BY_COUNTRY, [['purchase', 'amount']], []],
       ['every event, by its filters, where none is named', anyEvent(), [], ['$browser', '$country']],
       [
@@ -951,6 +989,21 @@ describe('tileLinks', () => {
       const { propFilters, userFlowConfig } = readFilterQueryParams(searchOf(tileLinks(flow, WINDOW).insights))
       expect(propertiesOf(propFilters)).toEqual(['$country'])
       expect(userFlowConfig.scope).toEqual({ kind: '', filters: [] })
+    })
+
+    // There they would choose who counts, not which steps are drawn.
+    it('leaves them where they are with an event that the paths start at', () => {
+      const flow = spec({
+        insightType: USER_FLOW,
+        userFlow: {
+          after: { kind: 'signup' },
+          scope: { filters: [is('$country', 'IN')] },
+          nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+        },
+      })
+      const { propFilters, userFlowConfig } = readFilterQueryParams(searchOf(tileLinks(flow, WINDOW).insights))
+      expect(propFilters).toEqual([])
+      expect(propertiesOf(userFlowConfig.scope.filters)).toEqual(['$country'])
     })
 
     it("counts them toward a chart's most", () => {
@@ -1356,6 +1409,210 @@ describe('partLinks', () => {
     ])('has no link for %s', (_, of, part) => {
       expect(Object.values(partLinks(of, WEEK, part)).filter(Boolean)).toEqual([])
     })
+  })
+})
+
+describe('a place in a flow of people', () => {
+  const { UNSPECIFIED, PICKED, CAME_BACK_LATER, MORE_STEPS, ARRIVED } = UserFlowNode_Role
+  const place = (depth: number, label: string, role = UNSPECIFIED) => ({ depth, label, role })
+  const FAQ = place(1, 'faq_opened')
+  const userFlow = {
+    nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+    after: { kind: 'signup', filters: [is('$country', 'IN')] },
+    leaveOut: ['scroll'],
+    maxHops: 4,
+  }
+  const paths = (init: Omit<SpecInit, '$typeName' | '$unknown'> = {}) =>
+    spec({ insightType: USER_FLOW, userFlow, ...init })
+  const peopleAt = (path: ChartPart['path'], of = paths()) => partLinks(of, WEEK, { path })
+
+  it.each<[string, NonNullable<ChartPart['path']>]>([
+    ['who did a step', { node: FAQ }],
+    ['who did nothing after it', { node: FAQ, ended: true }],
+    ['who went on from it', { node: FAQ, next: place(2, 'app_open') }],
+    ['who came back later', { node: place(1, '$came_back_later', CAME_BACK_LATER) }],
+    ['everybody', { node: place(0, 'signup', PICKED) }],
+  ])('leads to Profiles with %s, by the whole query and nothing beside it', (_, path) => {
+    // An address of Insights can't say this, so the chart has no page of its own there, but its people have.
+    const either = [{ operator: OR, filters: [is('$os', 'iOS'), is('$os', 'Android')] }]
+    const of = paths({ filterGroups: either, includeCookieless: true })
+    const { events, people } = peopleAt(path, of)
+    expect(events).toBeUndefined()
+    // Bots are in it where they are in the flow, so no switch has a say.
+    expect(people?.includeBots).toBeUndefined()
+
+    const [page, search] = (people?.href ?? '').split('?')
+    expect(page).toBe('/profiles')
+    const { pathPeople, ...read } = readFilterQueryParams(`?${search}`)
+    const { spec: asked = of, ...at } = pathPeople ?? {}
+    expect({ asked: asks(asked), at }).toEqual({ asked: asks(of), at: path })
+    expect(read).toMatchObject({ eventFilters: [], propFilters: [], timeRange: WEEK, parseWarning: null })
+  })
+
+  it.each<[string, NonNullable<ChartPart['path']>]>([
+    ['the rarer steps together', { node: place(1, '$others') }],
+    ['who went on to one of them', { node: FAQ, next: place(2, '$others') }],
+    ['more steps than there is room for', { node: place(2, '$more_steps', MORE_STEPS) }],
+    ['those who are there already', { node: place(1, '$arrived', ARRIVED) }],
+  ])('leads nowhere from %s', (_, path) => {
+    expect(peopleAt(path)).toEqual({ people: undefined })
+  })
+
+  // A crawler has no profile.
+  it('leads nowhere from the paths of crawlers', () => {
+    const userFlow = { nodeKind: UserFlowQuery_NodeKind.EVENT_KIND, after: { kind: 'crawler_request' } }
+    expect(peopleAt({ node: FAQ }, paths({ userFlow }))).toEqual({ people: undefined })
+  })
+})
+
+describe('insteadLink', () => {
+  const LIMIT = { conversionWindow: { seconds: 604_800n } }
+  const SAVED = '@d4v6t2a9o3g1f5u7b0r8'
+  const shop = (init: SpecInit = LIMIT) =>
+    spec({
+      insightType: FUNNEL,
+      events: [
+        { event: { kind: 'price_list_opened', filters: [is('$country', 'IN')] } },
+        { event: { kind: 'cart_added' } },
+        { event: { kind: 'purchase', filters: [over('amount', '10')] } },
+      ],
+      ...init,
+    })
+  const instead = (funnel: InsightQuerySpec, step: number, range = WEEK) => {
+    const href = insteadLink(funnel, step, range)?.href
+    return href === undefined ? undefined : opened(href.slice('/insights?'.length))
+  }
+  const days = (within: { seconds: bigint } | undefined) => Number(within?.seconds) / 86_400
+
+  it('opens what people did after the step before, instead of the step', () => {
+    const { spec: asked, timeRange } = instead(shop(), 3) ?? {}
+    expect(timeRange).toEqual(WEEK)
+    expect(asked?.userFlow).toMatchObject({
+      after: { kind: 'cart_added', filters: [] },
+      before: { kind: 'purchase', filters: [{ property: 'amount', value: '10' }] },
+      within: { seconds: 604_800n },
+      didNotArrive: true,
+      leaveOut: [],
+    })
+    expect(asked?.filterGroups).toEqual([])
+    expect(instead(shop(), 2)?.spec.userFlow?.after).toMatchObject({
+      kind: 'price_list_opened',
+      filters: [{ property: '$country', value: 'IN' }],
+    })
+  })
+
+  it('is there for those who dropped off before a step, and not for those who completed it', () => {
+    const of = (side: 'before' | 'completed') => partLinks(shop(), WEEK, { funnel: { side, step: 3 } })
+    expect(of('before').instead).toEqual(insteadLink(shop(), 3, WEEK))
+    expect(of('completed').people).toBeDefined()
+    expect(of('completed').instead).toBeUndefined()
+  })
+
+  // Paths know the step before, and nothing of those before that one.
+  it.each([
+    [2, false],
+    [3, true],
+  ])("tells whether the page has people whom the funnel doesn't count: step %s", (step, hasSkippers) => {
+    expect(insteadLink(shop(), step, WEEK)?.hasSkippers).toBe(hasSkippers)
+  })
+
+  // A funnel asks them of every step, and paths of the first event alone.
+  it("has the chart's filters on both events", () => {
+    const { userFlow, filterGroups } = instead(shop({ ...LIMIT, ...filteredBy(is('$os', 'iOS')) }), 2)?.spec ?? {}
+    const asksOf = (event?: { filters: { property: string }[] }) => event?.filters.map(({ property }) => property)
+    expect([asksOf(userFlow?.after), asksOf(userFlow?.before), filterGroups]).toEqual([
+      ['$country', '$os'],
+      ['$os'],
+      [],
+    ])
+  })
+
+  it.each([true, false])('counts bots and visitors without cookies where the funnel does: %s', has => {
+    const of = shop({ ...LIMIT, includeBots: has, includeCookieless: has })
+    expect(instead(of, 2)?.spec).toMatchObject({ includeBots: has, includeCookieless: has })
+  })
+
+  it('is there up to the longest time that a path can take, and missing past it', () => {
+    const MONTH = 30n * 86_400n
+    const within = (seconds: bigint) => instead(shop({ conversionWindow: { seconds } }), 2)?.spec.userFlow?.within
+    expect(within(MONTH)).toMatchObject({ seconds: MONTH })
+    expect(within(MONTH + 1n)).toBeUndefined()
+  })
+
+  describe('in a funnel without a time limit', () => {
+    const NOON = new Date(2026, 5, 30, 12, 34)
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(NOON)
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it.each<[string, { from: Date; to: Date }, number]>([
+      ['a week that ends now', { from: new Date(2026, 5, 23), to: NOON }, 8],
+      ['a chart that is some hours old', { from: new Date(2026, 5, 29), to: new Date(2026, 5, 30, 8) }, 2],
+      ['dates to the end of today', { from: new Date(2026, 5, 28), to: new Date(2026, 5, 30, 23, 59, 59, 999) }, 3],
+      // They begin at midnight, so they are some hours longer than a path can take.
+      ['the last 30 days', { from: new Date(2026, 4, 31), to: NOON }, 30],
+    ])('gives people as long as the dates: %s', (_, range, most) => {
+      expect(days(instead(shop({}), 2, range)?.spec.userFlow?.within)).toBe(most)
+    })
+
+    // On the last evening they are 31 days and half an hour long.
+    it('is there for the last 30 days when the clocks were set back in them', () => {
+      const zone = process.env.TZ
+      process.env.TZ = 'America/New_York'
+      onTestFinished(() => void (process.env.TZ = zone))
+      const now = new Date(2026, 10, 2, 23, 30)
+      vi.setSystemTime(now)
+      expect(days(instead(shop({}), 2, { from: new Date(2026, 9, 3), to: now })?.spec.userFlow?.within)).toBe(30)
+    })
+
+    // Who got there on day 40 did so in the funnel, and not on a path.
+    it.each([
+      ['a day more', new Date(2026, 4, 30)],
+      ['a quarter', new Date(2026, 3, 1)],
+    ])('is missing for dates that no path is as long as: %s', (_, from) => {
+      expect(instead(shop({}), 2, { from, to: NOON })).toBeUndefined()
+      expect(instead(shop(), 2, { from, to: NOON })).toBeDefined()
+    })
+
+    // Who got there after the dates did not get there in the funnel, but on a path they did.
+    it('is missing for dates that are over', () => {
+      const lastWeek = { from: new Date(2026, 5, 22), to: new Date(2026, 5, 29, 23, 59, 59, 999) }
+      expect(instead(shop({}), 2, lastWeek)).toBeUndefined()
+      expect(instead(shop(), 2, lastWeek)).toBeDefined()
+    })
+  })
+
+  it.each<[string, InsightQuerySpec, number]>([
+    ['the first step', shop(), 1],
+    ['a step past the last', shop(), 4],
+    ['a funnel that counts each try', shop({ ...LIMIT, sameProperties: ['order_id'] }), 2],
+    [
+      'filters of which one is enough',
+      shop({ ...LIMIT, filterGroups: [{ operator: OR, filters: [is('$os', 'iOS'), is('$os', 'Android')] }] }),
+      2,
+    ],
+    [
+      'an event that is still to be picked',
+      shop({ ...LIMIT, events: [{ event: { kind: 'signup' } }, { event: {} }] }),
+      2,
+    ],
+    ['more filters than an event takes', shop({ ...LIMIT, ...groupsOf(QUERY_LIMITS.eventFilters ?? 0) }), 2],
+    // The server refuses one in a path.
+    ['a saved event', shop({ ...LIMIT, events: [{ event: { kind: 'signup' } }, { event: { kind: SAVED } }] }), 2],
+    ['the step after one', shop({ ...LIMIT, events: [{ event: { kind: SAVED } }, { event: { kind: 'signup' } }] }), 2],
+  ])('is missing for %s', (_, funnel, step) => {
+    expect(insteadLink(funnel, step, WEEK)).toBeUndefined()
+  })
+
+  it("leaves the funnel's own query as it was", () => {
+    const funnel = shop({ ...LIMIT, ...filteredBy(is('$os', 'iOS')) })
+    const before = clone(InsightQuerySpecSchema, funnel)
+    insteadLink(funnel, 2, WEEK)
+    expect(funnel).toEqual(before)
   })
 })
 

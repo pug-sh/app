@@ -1,20 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { expect, it } from 'vitest'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
-import { wholePeriodLimit, windowLabel } from './funnel-options'
-
-describe('windowLabel', () => {
-  it.each([
-    [7 * 86_400, '7 days'],
-    [86_400, '1 day'],
-    [36 * 3_600, '36 hours'],
-    [3_600, '1 hour'],
-    [90 * 60, '90 minutes'],
-    [45, '45 seconds'],
-    [3_601, '3,601 seconds'],
-  ])('says %i seconds as %s', (seconds, text) => {
-    expect(windowLabel(seconds)).toBe(text)
-  })
-})
+import { wholePeriodLimit } from './funnel-options'
 
 // All the others are as long from their first day to their last.
 it('gives a period that still grows the limit of all of it', () => {

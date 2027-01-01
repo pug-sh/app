@@ -47,7 +47,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
 import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
+import { linesAtZero, rangesByStart, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -187,18 +187,22 @@ export const InsightTileView = ({
     rolling,
     runningTotal,
   })
+  const sentSeries = useMemo(
+    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
+    [result, kindOrder],
+  )
+  // Apart from the lines that were sent, which stay the same when a band lands behind them.
   const trendSeries = useMemo(() => {
-    if (result.case !== 'trends') return []
-    const { series } = result.value
-    return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
-  }, [result, kindOrder, usualShown, spec])
+    if (sentSeries.length > 0 || result.case !== 'trends') return sentSeries
+    return linesAtZero(usualShown ? rangesByStart(result.value.usualRange?.points ?? []) : usualHours, spec)
+  }, [sentSeries, result, usualShown, usualHours, spec])
   const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
-  const flowProperty = spec?.userFlow?.nodeProperty
+  const flowQuery = spec?.userFlow
   const userFlow = useMemo(
-    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
-    [result, flowProperty],
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowQuery) : undefined),
+    [result, flowQuery],
   )
   const asked = useTrendsDraw(spec, tileSpec, answersTileSpec)
   const draw = useMemo(() => (unseen ? withoutUnseen(asked, unseen) : asked), [asked, unseen])

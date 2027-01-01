@@ -48,7 +48,7 @@ vi.mock('@/analytics/pug', () => ({
 }))
 
 const Profiles = (await import('./index.page')).default
-const { FunnelNotes } = await import('./_funnel')
+const { PeopleNotes } = await import('./_funnel')
 
 const { AND, OR } = LogicalOperator
 const WEEK = { from: new Date(2026, 2, 1, 10, 30), to: new Date(2026, 2, 8) }
@@ -343,9 +343,10 @@ describe('the counts of a list', () => {
     ],
     ['who has no profile', { cookieless: 12 }, { count: 280, cookieless: 9 }, `9 of the 280 ${CONSENT}`],
   ])('say %s of the next answer, on a page that a browser has translated', (_, before, after, line) => {
-    const notes = (counts: Counts) => (
-      <FunnelNotes funnel={{ people: people({ sameProperties: ['order_id'] }), counts: counted(counts) }} />
-    )
+    const notes = (counts: Counts) => {
+      const funnel = { ...people({ sameProperties: ['order_id'] }), count: counts.count ?? 300 }
+      return <PeopleNotes counted={{ funnel, counts: counted(counts) }} />
+    }
     const { container, rerender } = render(notes(before))
     translatePage(container)
     rerender(notes(after))

@@ -9,6 +9,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
 import { chartEventLimit, formatLimit, limitReason, PERCENTILE_RANGE } from '@/lib/query-limits'
+import type { PathForm } from './user-flow'
 
 const translated = <Value>(options: readonly { label: MessageDescriptor; value: Value }[]) =>
   options.map(({ label, value }) => ({ label: i18n._(label), value }))
@@ -259,14 +260,21 @@ export const viewDrawsNotes = (mode: ViewMode) =>
 export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []
 
-export const getPageDescription = (insightType: InsightType) => {
+const flowDescription = (form: PathForm) => {
+  if (form === 'after') return t`See what people did after an event`
+  if (form === 'before') return t`See what led people to an event`
+  if (form === 'between') return t`See what people did between two events`
+  return t`Explore how sessions move between events`
+}
+
+export const getPageDescription = (insightType: InsightType, form: PathForm) => {
   if (insightType === InsightType.TRENDS) return t`Analyze event trends`
   if (insightType === InsightType.SESSION_STATS) return t`Analyze sessions over time`
   if (insightType === InsightType.WEEKDAY_HOUR) return t`See which hours of the week are busy`
   if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
   if (insightType === InsightType.NEW_AND_LOST) return t`See who is new, who stays and who leaves`
   if (insightType === InsightType.HOW_OFTEN) return t`See how many times people do an event`
-  if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
+  if (insightType === InsightType.USER_FLOW) return flowDescription(form)
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
   if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`
   return t`Analyze step-by-step conversion`
