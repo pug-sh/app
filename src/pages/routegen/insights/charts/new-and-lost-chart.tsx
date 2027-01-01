@@ -2,9 +2,7 @@ import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { memo, useCallback, useMemo } from 'react'
 import type { Granularity, NewAndLostResult } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ChartStableContextProvider, useChartStable } from '@/components/charts/chart-context'
 import { ComposedChart } from '@/components/charts/composed-chart'
-import { type SeriesBarProps, SeriesBar as VendoredSeriesBar } from '@/components/charts/series-bar'
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { composite } from '@/lib/color/contrast'
 import { fromHex, type Oklch, toHex } from '@/lib/color/oklch'
@@ -32,60 +30,27 @@ import { useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { fmtDay } from './helpers'
+import { SeriesBar } from './series-bar'
 import { openBucketText } from './still-counting-text'
 import { Grid, YAxis } from './y-axis'
 
-type Shades = Record<PeopleGroup, { over: string; running: string }>
-
-// Of a bar that isn't over, to what it will be.
-const RUNNING = 0.45
+type Shades = Record<PeopleGroup, string>
 
 // Who came is in the colour of the event, who only stayed in grey, and who was lost in the theme's colour for a loss.
 const useShades = (name: string): Shades => {
   const { data, tokens, style } = useAtomValue(compiledThemeAtom)
   return useMemo(() => {
     const ground = style.tiles === 'card' ? tokens.card : tokens.background
-    const shades = (color: Oklch, strength: number) => ({
-      over: toHex(composite(color, ground, strength)),
-      running: toHex(composite(color, ground, strength * RUNNING)),
-    })
+    const shade = (color: Oklch, strength: number) => toHex(composite(color, ground, strength))
     const event = fromHex(seriesColorIn(data, name).dot)
     return {
-      newcomers: shades(event, 0.95),
-      returned: shades(event, 0.6),
-      stayed: shades(tokens['muted-foreground'], 0.32),
-      lost: shades(fromHex(data.events[ANCHORS.failure].dot), 0.8),
+      newcomers: shade(event, 0.95),
+      returned: shade(event, 0.6),
+      stayed: shade(tokens['muted-foreground'], 0.32),
+      lost: shade(fromHex(data.events[ANCHORS.failure].dot), 0.8),
     }
   }, [name, data, tokens, style])
 }
-
-// Upstream paints a series in one colour, so it draws each twice: the bars that are over, and the one that isn't.
-const PeopleBar = ({ running, runningFill, ...props }: SeriesBarProps & { running: number; runningFill: string }) => {
-  const chart = useChartStable()
-  const [over, open] = useMemo(() => {
-    // With holes and not shorter, since upstream knows a bar by its place.
-    const only = (isIn: (index: number) => boolean) => {
-      const data: typeof chart.data = new Array(chart.data.length)
-      for (const [index, row] of chart.data.entries()) if (isIn(index)) data[index] = row
-      return { ...chart, data }
-    }
-    return [only(index => index !== running), only(index => index === running)]
-  }, [chart, running])
-  return (
-    <>
-      <ChartStableContextProvider value={over}>
-        <VendoredSeriesBar {...props} />
-      </ChartStableContextProvider>
-      <ChartStableContextProvider value={open}>
-        <VendoredSeriesBar {...props} fill={runningFill} />
-      </ChartStableContextProvider>
-    </>
-  )
-}
-
-// The shell files it with its own by name, and minification mangles the function's.
-// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
-PeopleBar.displayName = 'SeriesBar'
 
 const Bars = ({
   bars,
@@ -105,7 +70,7 @@ const Bars = ({
   className?: string
 }) => {
   const names = useMemo(() => [name], [name])
-  const colors = useMemo(() => PEOPLE_GROUPS.map(group => ({ line: shades[group].over, fill: '', dot: '' })), [shades])
+  const colors = useMemo(() => PEOPLE_GROUPS.map(group => ({ line: shades[group], fill: '', dot: '' })), [shades])
   const points = useMemo(
     () =>
       bars.map(({ start, newcomers, returned, stayed, lost = Number.NaN }) => ({
@@ -140,7 +105,7 @@ const Bars = ({
       const index = bars.findIndex(({ start }) => start === point.date)
       if (index < 0) return []
       const rows = rowsOf(bars[index], granularity).map(({ group, label, value }) => ({
-        color: group ? shades[group].over : '',
+        color: group ? shades[group] : '',
         label,
         value,
       }))
@@ -171,12 +136,11 @@ const Bars = ({
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {PEOPLE_GROUPS.map((group, i) => (
-            <PeopleBar
+            <SeriesBar
               key={group}
               dataKey={`series${i}`}
-              fill={shades[group].over}
-              running={running}
-              runningFill={shades[group].running}
+              fill={shades[group]}
+              openFrom={running < 0 ? bars.length : running}
               radius={2}
             />
           ))}
@@ -242,7 +206,7 @@ export const NewAndLostChart = memo(function NewAndLostChart({
         <ul className="flex flex-wrap gap-x-4 gap-y-1 pb-0.5">
           {groups.filter(hasGroup).map(({ group, label, value }) => (
             <li key={group} className="flex items-center gap-1.5 text-xs whitespace-nowrap">
-              <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: shades[group].over }} />
+              <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: shades[group] }} />
               <span className="font-medium text-foreground tabular-nums">{value}</span>{' '}
               <span className="text-muted-foreground">{label}</span>
             </li>
