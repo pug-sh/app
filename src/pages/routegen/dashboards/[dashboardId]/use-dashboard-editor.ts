@@ -13,7 +13,9 @@ import {
   type DashboardTile,
   type DashboardTileInput,
   GridPositionSchema,
+  InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
@@ -22,6 +24,7 @@ import { i18n } from '@/lib/language'
 import { maxItems } from '@/lib/query-limits'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
+import { withStep } from '../../insights/breakdown-step'
 import { untitledDashboard, untitledTile } from '../constants'
 import { withFreeNames } from '../copied'
 import { copyTileAtom } from '../copy.atoms'
@@ -57,6 +60,7 @@ import { buildTemplateContext, type TileTemplate } from '../templates'
 import { isUnreadableTile } from '../tile-settings'
 import { unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
+import { useMissingSteps } from './use-missing-steps'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
 // it without limit, and coalesce a burst of edits to the same target (e.g. typing a
@@ -65,6 +69,7 @@ const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
 const MAX_TILES = maxItems(DashboardsServiceUpsertRequestSchema.field.tiles) ?? Infinity
+const NO_TILES: readonly DashboardTile[] = []
 
 type Step = { draft: Dashboard; label: string }
 
@@ -540,16 +545,15 @@ export const useDashboardEditor = ({
   }, [mode, selectedTileId, storedDraft])
 
   // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
-  // It reaches every step too, or one restored after the panel has closed would bring the old tile back. What Pug found
-  // for a split takes none either, for the same reason, and reaches no other: they hold other splits, or none.
+  // It reaches every step too, or one restored after the panel has closed would bring the old tile back.
   const patchSelectedTile = useCallback(
-    (patch: Partial<DashboardTile>, opening = false, found = false) => {
+    (patch: Partial<DashboardTile>, opening = false) => {
       if (!selectedTileId) return
-      if (opening || found) {
+      if (opening) {
         const current = store.get(draftAtom)
         if (!current || savingRef.current) return
-        const steps = opening ? [...pastRef.current, ...futureRef.current] : []
-        for (const step of steps) step.draft = patchTile(step.draft, selectedTileId, patch)
+        for (const step of [...pastRef.current, ...futureRef.current])
+          step.draft = patchTile(step.draft, selectedTileId, patch)
         setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
         return
       }
@@ -571,6 +575,8 @@ export const useDashboardEditor = ({
     setShortcutsOpen(false)
   }, [mode])
 
+  // The draft as the last delete left it.
+  const deletedRef = useRef<Dashboard | null>(null)
   // Nothing is gone until Save, so a delete asks nothing and offers its undo instead.
   const removeTile = useCallback(
     (tileId: string) => {
@@ -581,6 +587,7 @@ export const useDashboardEditor = ({
       commitDraft(draft => removeDraftTile(draft, tileId), label)
       const deleted = store.get(draftAtom)?.draft
       if (!deleted || deleted.tiles.some(t => t.id === tileId)) return
+      deletedRef.current = deleted
       setSelectedTileId(current => (current === tileId ? null : current))
       toast.message(label, {
         id: DELETED_TOAST,
@@ -589,13 +596,26 @@ export const useDashboardEditor = ({
           // Only while the draft is still the one the delete left: Undo restores the whole draft, so it would also take
           // back a later edit, this tab's or another's.
           onClick: () => {
-            if (store.get(draftAtom)?.draft === deleted) undoRef.current()
+            if (store.get(draftAtom)?.draft === deletedRef.current) undoRef.current()
           },
         },
       })
     },
     [commitDraft, store, draftAtom],
   )
+
+  // Nobody's edit, so Undo goes past it, and what waits on the draft as it was goes on with this one. The tile can have
+  // changed since it was looked at, and then its step is looked for again.
+  const writeStep = (tile: DashboardTile, spec: InsightQuerySpec, step: number) => {
+    const current = store.get(draftAtom)
+    if (!current?.draft.tiles.includes(tile)) return
+    const value = create(InsightTileContentSchema, { spec: withStep(spec, step) })
+    const draft = patchTile(current.draft, tile.id, { content: { case: 'insight', value } })
+    setStoredDraft({ ...current, draft })
+    setInsert(last => (last?.draft === current.draft ? { ...last, draft } : last))
+    if (deletedRef.current === current.draft) deletedRef.current = draft
+  }
+  const findingStep = useMissingSteps(mode === 'edit' && storedDraft ? storedDraft.draft.tiles : NO_TILES, writeStep)
 
   const removeSelectedTile = useCallback(() => {
     if (selectedTileId) removeTile(selectedTileId)
@@ -855,6 +875,7 @@ export const useDashboardEditor = ({
     highlightTileId,
     storedDraft,
     effectiveDashboard,
+    findingStep,
     dirtyCount,
     resumeBanner,
     resumeDrops,

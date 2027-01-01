@@ -21,7 +21,7 @@ export type TileConfigPanelProps = {
   anchor: number | null
   granularity: Granularity | undefined
   onClose: () => void
-  onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
   onWidth: (w: number) => void
   onDelete: () => void
   onDuplicate: () => void

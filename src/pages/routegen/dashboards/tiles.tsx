@@ -191,6 +191,7 @@ const opensNote = () => readNoteParam(window.location.search) !== undefined
 
 const DashboardInsightTile = ({
   tile,
+  findsStep,
   editing,
   onPatch,
   globalTimeRange,
@@ -202,6 +203,7 @@ const DashboardInsightTile = ({
   onMissed,
   spend,
 }: TileContentProps & {
+  findsStep?: boolean
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
@@ -263,6 +265,7 @@ const DashboardInsightTile = ({
           onMissed={onMissed}
           editing={editing}
           compact
+          findsStep={findsStep}
           held={!near || spend.waits}
         />
       </div>
@@ -329,6 +332,7 @@ const CORNER_BUTTON =
 
 export const DashboardTileBody = ({
   tile,
+  findsStep,
   editing,
   onPatch,
   onDuplicate,
@@ -340,6 +344,8 @@ export const DashboardTileBody = ({
   storedAnswers,
 }: {
   tile: DashboardTile
+  // Whether its funnel's split has no step yet.
+  findsStep?: boolean
   editing?: boolean
   onPatch?: (patch: Partial<DashboardTile>) => void
   onDuplicate?: (tile: DashboardTile) => void
@@ -415,6 +421,7 @@ export const DashboardTileBody = ({
         ) : (
           <DashboardInsightTile
             tile={tile}
+            findsStep={findsStep}
             editing={editing}
             onPatch={onPatch}
             globalTimeRange={timeRange}

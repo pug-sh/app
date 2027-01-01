@@ -227,7 +227,8 @@ export const useGlobalFilterSchema = ({
       } else if (failedKinds.length > 0) {
         error = t`Filter schemas failed for: ${failed}. Filter properties may be incomplete.`
       }
-      if (error && schemas.size > 0) toast.warning(error)
+      // Once, however many ask for the same.
+      if (error && schemas.size > 0) toast.warning(error, { id: error })
       setResult({
         key: kindsKey,
         schemas: schemas.size > 0 ? schemas : null,

@@ -1,4 +1,4 @@
-import { clone, create, toJson } from '@bufbuild/protobuf'
+import { clone, create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { msg } from '@lingui/core/macro'
@@ -166,6 +166,12 @@ const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: 
     }),
   )
   act(() => result.current.selectTile('t1'))
+}
+
+const undoOf = (message: ReturnType<typeof vi.spyOn>) => {
+  const action = (message.mock.calls.at(-1)?.[1] as { action?: { onClick: () => void } } | undefined)?.action
+  if (!action) throw new Error('No Undo on the toast')
+  return action.onClick
 }
 
 beforeEach(() => {
@@ -374,30 +380,40 @@ describe('saving a dashboard', () => {
     const SENT: Record<string, string[]> = {
       added_to_cart: ['cart_id'],
       payment_started: ['payment_method'],
-      order_paid: ['payment_method'],
+      order_paid: ['payment_method', 'order_id'],
+      coupon_applied: ['coupon'],
     }
-    const board = create(DashboardSchema, {
-      id: 'd1',
-      displayName: 'Revenue',
-      tiles: [
-        insightTile(
-          't1',
-          'Checkout',
-          create(InsightQuerySpecSchema, {
-            insightType: InsightType.FUNNEL,
-            events: Object.keys(SENT).map(kind => ({ event: { kind } })),
-          }),
-          0,
-        ),
-      ],
-    })
+    const stepsOf = (...kinds: string[]) => kinds.map(kind => ({ event: { kind } }))
+    type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
+    const funnel = (more: Spec = {}) =>
+      create(InsightQuerySpecSchema, {
+        insightType: InsightType.FUNNEL,
+        events: stepsOf('added_to_cart', 'payment_started', 'order_paid'),
+        ...more,
+      })
+    const boardOf = (spec: InsightQuerySpec) =>
+      create(DashboardSchema, {
+        id: 'd1',
+        displayName: 'Revenue',
+        tiles: [
+          insightTile('t1', 'Checkout', spec, 0),
+          insightTile('t2', 'Signups', trendSpec('signup', AggregationType.TOTAL), 18),
+        ],
+      })
+    const board = boardOf(funnel())
+    // By the last step for as long as Pug looks for another.
+    const byMethod = { breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 }
+    const specOf = (read: Dashboard | null | undefined) => {
+      const content = read?.tiles[0]?.content
+      return content?.case === 'insight' ? content.value.spec : undefined
+    }
     const sent = (names: string[]) =>
       create(GetFilterSchemaResponseSchema, {
         events: Object.keys(SENT).map(name => ({ name, count: 5n })),
         customPropertyKeys: names.map(name => ({ name, count: 5n })),
       })
 
-    const splitEarly = async () => {
+    const holdEvents = () => {
       clearSchemaCache()
       let read = () => {}
       let fail = (_: Error) => {}
@@ -410,6 +426,15 @@ describe('saving a dashboard', () => {
         await late
         return sent(SENT[eventKind])
       })
+      return {
+        answer: () => read(),
+        read: () => act(async () => read()),
+        fail: () => act(async () => fail(new Error('down'))),
+      }
+    }
+
+    const splitEarly = async () => {
+      const events = holdEvents()
       const store = createStore()
       store.set(pendingEditDashboardIdAtom, board.id)
       render(
@@ -420,20 +445,171 @@ describe('saving a dashboard', () => {
       fireEvent.click(screen.getByText('Open Checkout'))
       fireEvent.click(await screen.findByRole('button', { name: 'Breakdown' }))
       await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /^payment_method/ })))
-      return {
-        read: () => act(async () => read()),
-        fail: () => act(async () => fail(new Error('down'))),
-        spec: () => {
-          const content = store.get(draftAtomFamily(board.id))?.draft.tiles[0]?.content
-          return content?.case === 'insight' ? content.value.spec : undefined
-        },
-      }
+      return { ...events, spec: () => specOf(store.get(draftAtomFamily(board.id))?.draft) }
     }
+
+    // A draft as a reload leaves it meanwhile, without the settings that the split was made in.
+    const leaveDraft = (spec: InsightQuerySpec = funnel(byMethod)) => {
+      const store = createStore()
+      const draftAtom = draftAtomFamily(board.id)
+      store.set(draftAtom, { draft: boardOf(spec), viewSnapshot: board, startedAt: 1 })
+      const { result } = renderHook(
+        () => useDashboardEditor({ dashboardId: board.id, dashboard: board, setDashboard: vi.fn() }),
+        { wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider> },
+      )
+      return { result, draft: () => store.get(draftAtom), spec: () => specOf(result.current.effectiveDashboard) }
+    }
+    const resume = (spec?: InsightQuerySpec) => {
+      const left = leaveDraft(spec)
+      act(() => left.result.current.resumeEditing())
+      return left
+    }
+    const change = ({ result }: ReturnType<typeof resume>, spec: InsightQuerySpec) =>
+      act(() =>
+        result.current.handlePatchTile('t1', {
+          content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
+        }),
+      )
+    const kindsAsked = () => getFilterSchema.mock.calls.map(([{ eventKind }]) => eventKind).filter(Boolean)
+
     const save = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })))
     const savedSpec = () => {
       const content = (upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).tiles[0]?.content
       return content?.case === 'insight' ? content.value.spec : undefined
     }
+
+    it('finds its step once its settings are closed, and has no step back for that', async () => {
+      const { read, spec } = await splitEarly()
+      fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+      await read()
+      await waitFor(() => expect(spec()).toMatchObject({ ...byMethod, breakdownStep: 2 }))
+
+      await act(async () => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }))
+      })
+      expect(spec()).toMatchObject({ breakdowns: [], breakdownStep: 0 })
+    })
+
+    it('finds its step in a draft that is resumed, which is no change of its own', async () => {
+      const { read } = holdEvents()
+      const { result, spec } = resume()
+      await read()
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+      expect(result.current.canUndo).toBe(false)
+      expect(result.current.dirtyCount).toBe(1)
+    })
+
+    it('asks what its events have only while somebody edits it and its split has no step', async () => {
+      holdEvents()
+      const { result } = leaveDraft()
+      await act(async () => {})
+      expect(kindsAsked()).toEqual([])
+      act(() => result.current.resumeEditing())
+      await waitFor(() => expect(kindsAsked()).toEqual(['added_to_cart', 'order_paid', 'payment_started']))
+    })
+
+    it.each([
+      ['by a later step', funnel({ ...byMethod, breakdownStep: 2 })],
+      ['by the first', funnel({ ...byMethod, breakdownStep: undefined })],
+      ['by nothing', funnel()],
+    ])('asks nothing for one split %s', async (_, spec) => {
+      holdEvents()
+      const { result } = resume(spec)
+      await waitFor(() => expect(getFilterSchema).toHaveBeenCalled())
+      await act(async () => {})
+      expect(result.current.mode).toBe('edit')
+      expect(kindsAsked()).toEqual([])
+    })
+
+    it('writes nothing once the edit was given up, nor into the next one', async () => {
+      const { read } = holdEvents()
+      const { result, draft, spec } = resume()
+      act(() => result.current.handleDiscard())
+      await read()
+      expect(draft()).toBeNull()
+      act(() => void result.current.enterEditMode())
+      await act(async () => {})
+      expect(spec()).toMatchObject({ breakdowns: [], breakdownStep: 0 })
+      expect(result.current.dirtyCount).toBe(0)
+    })
+
+    it('writes nothing into a split that was undone meanwhile', async () => {
+      const { read } = holdEvents()
+      const editor = resume(funnel())
+      change(editor, funnel(byMethod))
+      await waitFor(() => expect(kindsAsked()).toHaveLength(3))
+      act(() => editor.result.current.undo())
+      await read()
+      expect(editor.spec()).toEqual(funnel())
+      expect(editor.result.current.canRedo).toBe(true)
+    })
+
+    it.each([
+      ['removed', funnel()],
+      // Only the last of these has it.
+      ['given other events', funnel({ ...byMethod, events: stepsOf('added_to_cart', 'coupon_applied', 'order_paid') })],
+    ])('writes nothing into a split that was %s meanwhile', async (_, next) => {
+      const { read } = holdEvents()
+      const editor = resume()
+      await waitFor(() => expect(kindsAsked()).toHaveLength(3))
+      change(editor, next)
+      await read()
+      expect(editor.spec()).toEqual(next)
+    })
+
+    // One render has both, and the settings write first.
+    it('keeps an edit that comes with the answer', async () => {
+      const { answer, spec } = await splitEarly()
+      await act(async () => {
+        answer()
+        await new Promise(resolve => setTimeout(resolve, 20))
+        fireEvent.click(screen.getByText('Bots hidden'))
+      })
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+      expect(spec()?.includeBots).toBe(true)
+    })
+
+    // A new draft closes the one and ends the other, where somebody made it.
+    it('leaves an open tile picker alone as it is found, and the Undo of a delete', async () => {
+      const message = vi.spyOn(toast, 'message')
+      const { read } = holdEvents()
+      const { result, spec } = resume()
+      act(() => result.current.removeTile('t2'))
+      act(() => result.current.openInsertAt(18, new Map([['t1', 0]])))
+      await read()
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+      expect(result.current.insertAt).toBe(18)
+
+      act(() => undoOf(message)())
+      expect(result.current.effectiveDashboard?.tiles.map(tile => tile.id)).toEqual(['t1', 't2'])
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+    })
+
+    it('does not revive the Undo of a delete that another edit has ended', async () => {
+      const message = vi.spyOn(toast, 'message')
+      const { read } = holdEvents()
+      const editor = resume()
+      act(() => editor.result.current.removeTile('t2'))
+      change(editor, funnel({ ...byMethod, includeBots: true }))
+      await read()
+      await waitFor(() => expect(editor.spec()?.breakdownStep).toBe(2))
+      act(() => undoOf(message)())
+      expect(editor.spec()).toMatchObject({ includeBots: true, breakdownStep: 2 })
+      expect(editor.result.current.effectiveDashboard?.tiles).toHaveLength(1)
+    })
+
+    it('stays split by its last step where no other has the property, and is not sent', async () => {
+      const error = vi.spyOn(toast, 'error')
+      const { read } = holdEvents()
+      const { result, spec } = resume(funnel({ ...byMethod, breakdowns: [{ property: 'order_id' }] }))
+      expect([...result.current.findingStep]).toEqual(['t1'])
+      await read()
+      await waitFor(() => expect([...result.current.findingStep]).toEqual([]))
+      expect(spec()?.breakdownStep).toBe(3)
+      await act(() => result.current.handleSave())
+      expect(upsert).not.toHaveBeenCalled()
+      expect(error).toHaveBeenCalledWith('Fix the query in Checkout. Nothing comes after the last step to compare.')
+    })
 
     it('sends nothing until its step is found, whether the settings are open or not', async () => {
       const error = vi.spyOn(toast, 'error')
@@ -444,7 +620,7 @@ describe('saving a dashboard', () => {
       expect(upsert).not.toHaveBeenCalled()
       expect(error).toHaveBeenCalledWith('Fix the query in Checkout. Nothing comes after the last step to compare.')
 
-      // Which has opened them again, and they find it.
+      // Which has opened them again.
       await read()
       await waitFor(() => expect(spec()).toMatchObject({ breakdownStep: 2 }))
       await save()
@@ -1249,12 +1425,6 @@ describe('adding a tile between rows', () => {
 })
 
 describe('deleting a tile', () => {
-  const undoOf = (message: ReturnType<typeof vi.spyOn>) => {
-    const action = (message.mock.calls.at(-1)?.[1] as { action?: { onClick: () => void } } | undefined)?.action
-    if (!action) throw new Error('No Undo on the toast')
-    return action.onClick
-  }
-
   it('removes it at once, and its toast takes it back', () => {
     const message = vi.spyOn(toast, 'message')
     const { result } = renderEditor()

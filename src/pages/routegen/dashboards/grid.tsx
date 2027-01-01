@@ -221,6 +221,7 @@ const releasePressedHandle = ({ target }: FocusEvent<HTMLElement>) => {
 
 export const DashboardGrid = ({
   tiles,
+  findingStep,
   mode = 'view',
   selectedTileId,
   highlightTileId,
@@ -242,6 +243,8 @@ export const DashboardGrid = ({
   renderInsert,
 }: {
   tiles: DashboardTile[]
+  // The tiles of funnels whose split has no step yet.
+  findingStep?: ReadonlySet<string>
   mode?: DashboardMode
   // The currently-selected tile id (drives a focus ring in edit mode).
   selectedTileId?: string | null
@@ -381,6 +384,7 @@ export const DashboardGrid = ({
         ) : (
           <GridTileBody
             tile={tile}
+            findsStep={findingStep?.has(tile.id)}
             editing={editable}
             onPatchTile={editable ? onPatchTile : undefined}
             globalTimeRange={globalTimeRange}

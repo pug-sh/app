@@ -60,9 +60,8 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), and `found` the step that
-  // Pug found for a split. Neither is an edit.
-  onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
+  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
   // The board's, which the tile is drawn at.
   granularity?: Granularity
 }
@@ -130,7 +129,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   // The hours of a week are a view of a trend, which the Display column picks, and a type of their own in the query.
   // A row that still waited for its event can bring a second one beside them, which makes the tile a line again.
-  const savedType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
+  const written = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  const savedType = written?.insightType
   const isWeekdayHour =
     isTrends &&
     savedType === InsightType.WEEKDAY_HOUR &&
@@ -172,6 +172,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     schemaOf,
     loading: !kindSchemas && !kindError,
     opened: openedStep(defaults, defaults.eventEntries),
+    written,
   })
   const unseen = useUnseen(
     retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -220,8 +221,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
   // bots a tile reads only with them, which a tile saved without them would never show.
-  const [openedSpec] = useState(spec)
-  const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
+  const specBefore = useRef(spec)
+  const edited = useRef(botsForced && tile.content.case === 'insight' && !written?.includeBots)
   const opening = useRef(true)
   const typeBefore = useRef(savedType)
   useEffect(() => {
@@ -229,11 +230,14 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     opening.current = false
     const typeChanged = typeBefore.current !== savedType
     typeBefore.current = savedType
+    const before = specBefore.current
+    specBefore.current = spec
     if (tile.content.case !== 'insight') return
-    if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
+    // The dashboard found the step of its split, and wrote it.
+    if (isUpToPug && onlyStepDiffers(spec, before)) return
+    if (!edited.current && equals(InsightQuerySpecSchema, spec, before)) return
     edited.current = true
     // The Display column went to the hours of a week or away from them, and wrote the query with the view.
-    const { spec: written } = tile.content.value
     if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
     const asked = clone(InsightQuerySpecSchema, spec)
     // It goes for good with a second event, as the query can't hold it beside one.
@@ -252,7 +256,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch, opened, isUpToPug && !!written && onlyStepDiffers(asked, written))
+    onPatch(patch, opened)
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
