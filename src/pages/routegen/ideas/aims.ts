@@ -1,5 +1,6 @@
+import type { MessageInitShape } from '@bufbuild/protobuf'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
-import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { Idea, OutcomeSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { eventKey, sameEvent } from '../goals/same-event'
 import { pileOf } from './piles'
 import { areMostlyCookieless } from './verdicts'
@@ -27,6 +28,18 @@ export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goa
   ideas: [],
 })
 
+/**
+ * Another one for every choice, and after every test. An element that says what the ideas come to has it as its key, or
+ * a page translator would leave the words from before.
+ */
+export const saidKey = ({ key, ideas }: Aim<unknown>) =>
+  [key, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
+
+/** The same as the server has it, for what an idea says and for who got there. */
+export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof OutcomeSchema> => ({
+  kind: event ? { case: 'sameDayEvent', value: { event } } : { case: 'secondWeekReturn', value: {} },
+})
+
 // Coming back, then each goal in the order of the goals, then any other event that an idea is about, each with the ideas
 // about it. Without coming back where pug can't recognize anybody, unless an idea is about that.
 export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canComeBack = true) => {
@@ -46,7 +59,7 @@ export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canC
   return [...aims.values()]
 }
 
-/** What of it stands as a choice. Who may only look has no use for one without ideas, which leads to writing the first. */
+/** What of it stands as a choice. For who may only look, those with ideas: the others can lead to writing the first. */
 export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
   canWrite ? aims : aims.filter(({ ideas }) => ideas.length > 0)
 

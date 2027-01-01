@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Lightbulb } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
 import { trackFeature } from '@/analytics/pug'
@@ -27,19 +27,25 @@ import { sameEvent } from '../goals/same-event'
 import { readShown, showInAddress } from './address'
 import { type Aim, aimOf, aimsOf, choicesOf, linkedIn, startAim } from './aims'
 import { AskForGoal } from './ask-for-goal'
+import { FewPeople } from './few-people'
 import { IdeaForm } from './idea-form'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
-import { isRecent, NoAnswer } from './no-answer'
+import { isRecent, NoAnswer, WhenMore } from './no-answer'
 import { OneThing } from './one-thing'
+import { askForPeopleAtom, usePeople } from './people'
 import { ideasPrefsAtom } from './picked.atoms'
 import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
 import { useRecognized } from './recognized'
 import { EventName } from './thing-name'
 import { useIsHere } from './use-is-here'
-import { isReturn } from './verdicts'
+import { isReturn, isTooEarly, obstacleHere } from './verdicts'
 
 const BLOCK = 'max-w-full bg-muted-foreground/15'
+
+// How long a page without ideas waits for who got there once it knows all the rest. Often there is nobody to show, and
+// the form would come in the place that is held for them.
+const WAIT_MS = 1000
 
 // The choices, and a name in large between its two lines.
 const Loading = () => (
@@ -63,11 +69,29 @@ const NoIdeas = () => (
   </div>
 )
 
+// The line that stands large, which is another element once something else does. That can come by itself, as the form
+// does where nobody got there, and whoever was on the line goes on to the next one.
+const useLargeLine = () => {
+  const line = useRef<HTMLHeadingElement>(null)
+  const wasOnIt = useRef(false)
+  const ref = useCallback((element: HTMLHeadingElement) => {
+    line.current = element
+    if (wasOnIt.current) element.focus()
+    return () => {
+      wasOnIt.current = document.activeElement === element
+      line.current = null
+    }
+  }, [])
+  return { line, ref }
+}
+
 // What somebody wants more of, and what the ideas about it come to: one of them in large, and the others as names.
+// Until there is one to try, some who got there stand in its place.
 const Ideas = ({
   known,
   opening,
   recognizes,
+  peopleOf,
   goals: read,
   given,
   canWrite,
@@ -79,6 +103,8 @@ const Ideas = ({
   opening?: Aim<Goal>
   // Whether pug can tell who comes back, or null before that is known.
   recognizes: boolean | null
+  // Who got to what somebody wants more of, as far as anybody has asked.
+  peopleOf: ReturnType<typeof usePeople>
   // Left out where they couldn't be read.
   goals?: Goal[]
   // The event that a chart or a listed event led here with.
@@ -90,11 +116,16 @@ const Ideas = ({
   const goals = read ?? []
   const questionId = useId()
   const setPrefs = useSetAtom(ideasPrefsAtom)
+  const askForPeople = useSetAtom(askForPeopleAtom)
   const { ids, isOpen } = readShown(useSearch())
-  // A new idea that somebody asked for, or that a link filled in.
+  // A new idea that somebody asked for or has begun with, or that a link filled in.
   const [started, setStarted] = useState<{ event?: EventFilter } | null>(given ? { event: given } : null)
+  const begin = () => setStarted(was => was ?? {})
   const [picked, setPicked] = useState<{ event?: EventFilter }>()
-  const heading = useRef<HTMLHeadingElement>(null)
+  // Whether the form stood there when somebody picked that. Where nobody got to the one before, mostly nobody got to
+  // this one either, so the form stays until somebody is known who did.
+  const [hadForm, setHadForm] = useState(false)
+  const { line, ref: heading } = useLargeLine()
   const writeButton = useRef<HTMLButtonElement>(null)
   const isHere = useIsHere()
 
@@ -104,7 +135,7 @@ const Ideas = ({
   // Names can stand below what is large, and a button that was pressed can be gone with it.
   const goToLarge = (change: () => void) => {
     flushSync(change)
-    heading.current?.focus()
+    line.current?.focus()
   }
 
   // What an idea is about can't be its own result.
@@ -135,14 +166,24 @@ const Ideas = ({
   const things = [...piles.worth, ...piles.notWorth, ...piles.open]
   const large = things.find(({ idea }) => idea.id === linked?.id) ?? piles.worth.at(0)
   const isShownOpen = isOpen && !!linked
-  const isWriting = canWrite && (!!started || things.length === 0)
-  // What closing the form leads to. Where that has no ideas it would only open again.
+  const people = peopleOf(aim)
+  // Pug shows nobody who came without cookies.
+  const hasNobody = obstacleHere(aim.ideas)?.is === 'cookieless' || people?.journeys?.length === 0
+  const isUnknown = !people?.journeys && !people?.failed
+  const isWriting = canWrite && (!!started || (things.length === 0 && (hasNobody || (isUnknown && hadForm))))
+  const showsPeople = !isWriting && !large && !hasNobody
+  // What closing the form leads to. Where that has nothing to show it would only open again.
   const behind = known.includes(aim) ? aim : (known.find(({ key }) => key === start) ?? known.at(0))
+  const isBehind = !!behind && (behind.ideas.length > 0 || !!peopleOf(behind)?.journeys?.length)
 
   const choose = (event?: EventFilter) => {
     trackFeature({ featureId: 'ideas.choose', featureName: 'Choose what to get more of' })
     const { key } = aimOf(event, goals)
-    if (known.some(each => each.key === key)) setPrefs({ aim: key })
+    const next = known.find(each => each.key === key)
+    if (next) setPrefs({ aim: key })
+    // Nobody asks for them where the form stands.
+    if (isWriting && next?.ideas.length === 0 && !peopleOf(next)) void askForPeople(next)
+    setHadForm(isWriting)
     setPicked({ event })
     showInAddress()
   }
@@ -183,12 +224,13 @@ const Ideas = ({
         goals={goals}
         canComeBack={aims.some(({ event }) => !event)}
         heading={heading}
+        // Or it would go, with what was filled in, where another choice has something to show.
+        onBegun={begin}
         onChoose={event => {
-          // Or the form would go for another one that has ideas.
-          setStarted(was => was ?? {})
+          begin()
           choose(event)
         }}
-        onClose={started && behind?.ideas.length ? closeForm : undefined}
+        onClose={started && isBehind ? closeForm : undefined}
         onWritten={goToWritten}
       />
     )
@@ -209,12 +251,23 @@ const Ideas = ({
         nightly={nightly}
         now={now}
         heading={heading}
+        goToLarge={goToLarge}
         onDeleted={() =>
           goToLarge(() => {
             setPicked({ event: aim.event })
             showInAddress()
           })
         }
+      />
+    )
+  } else if (showsPeople) {
+    place = (
+      <FewPeople
+        key={aim.key}
+        aim={aim}
+        people={people}
+        named={[...aims.flatMap(({ ideas }) => ideas), ...goals]}
+        heading={heading}
       />
     )
   } else if (things.length > 0) {
@@ -262,6 +315,11 @@ const Ideas = ({
             piles={piles}
             aim={aim}
             large={isWriting ? undefined : large}
+            first={
+              showsPeople &&
+              things.length > 0 &&
+              isTooEarly(aim.ideas) && <WhenMore aim={aim} nightly={nightly} now={now} />
+            }
             onShow={show}
             onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
             writeButton={writeButton}
@@ -276,6 +334,7 @@ const ProjectIdeas = () => {
   const found = useAtomValue(ideasAtom)
   const goals = useAtomValue(goalsAtom)?.goals
   const load = useSetAtom(loadIdeasAtom)
+  const askForPeople = useSetAtom(askForPeopleAtom)
   const loadGoals = useSetAtom(loadGoalNamesAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const events = useAtomValue(projectEventsAtom)
@@ -291,18 +350,26 @@ const ProjectIdeas = () => {
   const { ids } = readShown(useSearch())
 
   const ideas = goals || settled ? found?.ideas : null
+  const peopleOf = usePeople()
+  const [peopleThen] = useState(() => peopleOf)
   const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn))
   const aims = ideas && aimsOf(ideas, goals ?? [], recognizes !== false)
   const isApp = startType(events ?? undefined) === 'event'
   // What a link leads to is there already, whatever the page was left with.
   const opening =
     linkedIn(aims ?? [], ids)?.aim ?? startAim(choicesOf(aims ?? [], canWrite), { last, isApp, except: given })
-  // A form that opens by itself goes by what the project sends, and one about coming back by whether pug can tell. The
-  // ideas need none of it.
-  const opensForm = canWrite && (!!given || !opening?.ideas.length)
-  const canOpen = !opensForm || (!!events && (recognizes !== null || !!opening?.event))
-  const shown = wasReady || canOpen ? aims : null
+  // Without ideas the page goes by what the project sends, and one about coming back by whether pug can tell. That was
+  // counted before where the page showed some already, as on the way back from somebody's visit.
+  const isBare = canWrite && (!!given || !opening?.ideas.length)
+  const hadSome = !!opening && !!peopleThen(opening)?.journeys?.length
+  const canOpen = !isBare || (!!events && (recognizes !== null || !!opening?.event || hadSome))
+  const people = opening && peopleOf(opening)
+  const waitsForPeople = isBare && !given && !!opening && !people?.journeys && !people?.failed
+  const shown = wasReady || (canOpen && !waitsForPeople) ? aims : null
   const isReady = !!shown
+  const isHeldUp = !!aims && !isReady && canOpen
+  // Asked for while that is counted, or who has no idea yet would wait for one answer after the other.
+  const asksAhead = canWrite && !wasReady && !!events && opening?.ideas.length === 0 && !people
 
   useEffect(() => {
     void Promise.all([load(), loadGoals()]).then(() => setSettled(true))
@@ -315,6 +382,14 @@ const ProjectIdeas = () => {
   useEffect(() => {
     if (isReady) setWasReady(true)
   }, [isReady])
+  useEffect(() => {
+    if (asksAhead && opening) void askForPeople(opening)
+  }, [asksAhead, opening, askForPeople])
+  useEffect(() => {
+    if (!isHeldUp) return
+    const timer = setTimeout(() => setWasReady(true), WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [isHeldUp])
 
   const retry = async () => {
     setRetrying(true)
@@ -351,6 +426,7 @@ const ProjectIdeas = () => {
             known={shown}
             opening={opening}
             recognizes={recognizes}
+            peopleOf={peopleOf}
             goals={goals ?? undefined}
             given={given}
             canWrite={canWrite}

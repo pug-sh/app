@@ -4,14 +4,13 @@ import { type ReactNode, type Ref, useId, useState } from 'react'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
-import { TEXT_BUTTON } from './look'
+import { NOTE, SMALL_TITLE, TEXT_BUTTON } from './look'
 import { type pilesOf, type Reason, shortListOf, type Thing } from './piles'
 import { AimName, ThingName } from './thing-name'
 
 const NAME = cn(
   'min-w-0 cursor-pointer rounded-sm text-left wrap-anywhere underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=true]:font-medium',
 )
-const NOTE = cn('text-xs text-muted-foreground text-pretty')
 
 // Three things at most are worth trying at once, whatever else there is.
 const MOST_TO_TRY = 3
@@ -131,7 +130,7 @@ const List = ({
   const parts = REASONS.map(reason => ({ reason, those: things.filter(thing => thing.reason === reason) }))
   return (
     <section aria-labelledby={titleId}>
-      <h3 id={titleId} className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      <h3 id={titleId} className={SMALL_TITLE}>
         {title}
       </h3>
       {!short && why ? (
@@ -171,11 +170,12 @@ const List = ({
   )
 }
 
-/** What else was tested for the same, as names beside the one that stands large. */
+/** What else was tested for the same, as names beside what stands large. */
 export const PileLists = ({
   piles: { worth, notWorth, open },
   aim,
   large,
+  first,
   onShow,
   onWrite,
   writeButton,
@@ -183,6 +183,8 @@ export const PileLists = ({
   piles: ReturnType<typeof pilesOf<Goal>>
   aim: Aim<Goal>
   large?: Thing<Goal>
+  // What stands over the lists.
+  first?: ReactNode
   onShow: (id: string) => void
   // Left out for who may not write one, and while somebody does.
   onWrite?: () => void
@@ -191,10 +193,11 @@ export const PileLists = ({
   const goal = aim.event && <AimName event={aim.event} goal={aim.goal} />
   const others = worth.filter(thing => thing !== large)
   const isAlso = others.length < worth.length
-  if (others.length + notWorth.length + open.length === 0 && !onWrite) return null
+  if (others.length + notWorth.length + open.length === 0 && !onWrite && !first) return null
 
   return (
     <div className="space-y-8 border-l border-border pl-8 @max-[43rem]:border-t @max-[43rem]:border-l-0 @max-[43rem]:pt-8 @max-[43rem]:pl-0">
+      {first}
       <List
         title={isAlso ? t`Also worth trying` : t`Worth trying`}
         things={others}
