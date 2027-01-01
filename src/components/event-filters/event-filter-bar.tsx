@@ -92,9 +92,11 @@ export const EventFilterBar = ({
   const pickSaved = (saved: SavedEvent) => {
     // The chart can have become one that takes none.
     if (!offersSaved) return
+    const start = making?.row
     setEntries(prev => {
-      const row = prev.find(({ id }) => id === making?.row?.id)
-      if (row) return prev.map(entry => (entry === row ? asSaved(entry, saved) : entry))
+      if (start && prev.some(({ id }) => id === start.id)) {
+        return prev.map(entry => (entry.id === start.id ? asSaved(entry, saved, start) : entry))
+      }
       const hasRoom = maxEvents === undefined || prev.length < maxEvents
       return hasRoom ? [...prev, createEntry(savedKind(saved))] : prev
     })

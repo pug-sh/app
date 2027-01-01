@@ -77,8 +77,10 @@ const open = async ({
     remove: ({ id }: EventFilterEntry) =>
       act(async () => store.set(filtersAtom, prev => prev.filter(e => e.id !== id))),
     change: (more: object) => rerender(bar(more)),
+    leave: () => rerender(<p>A chart with no such rows</p>),
   }
 }
+type Bar = Awaited<ReturnType<typeof open>>
 const form = () => screen.queryByRole('form', { name: 'New saved event' })
 const chip = (name: string) => screen.getByRole('button', { name })
 const pick = async (name: string | RegExp) => {
@@ -92,6 +94,14 @@ const press = (name: string) => act(async () => fireEvent.click(chip(name)))
 const save = async (name = 'Signed up') => {
   fireEvent.change(within(form()!).getByLabelText('Name'), { target: { value: name } })
   await press('Save')
+}
+// Leaves the save on its way, until the returned function brings the answer.
+const saveSlowly = async () => {
+  let land = () => {}
+  const answer = create(CreateResponseSchema, { savedEvent: SIGNED_UP })
+  savedEventsRPC.create.mockReturnValue(new Promise(resolve => (land = () => resolve(answer))))
+  await save()
+  return () => act(async () => land())
 }
 
 beforeEach(() => {
@@ -192,6 +202,19 @@ describe('a saved event made from a row', () => {
     expect(screen.getByText('Signed up')).toBeTruthy()
   })
 
+  it('leaves no filter on the row that was taken out of it', async () => {
+    const { chart } = await open()
+    await openFrom('page_view')
+    const page = within(form()!).getByText('/welcome').closest('.h-7') as HTMLElement
+    await act(async () => fireEvent.click(within(page).getAllByRole('button').at(-1)!))
+    expect(form()!.textContent).not.toContain('/welcome')
+    savedEventsRPC.create.mockImplementation(async sent =>
+      create(CreateResponseSchema, { savedEvent: create(SavedEventSchema, { ...sent, id: SIGNED_UP.id }) }),
+    )
+    await save()
+    expect(chart()[1]).toMatchObject({ id: VISIT.id, kind: SIGNED_UP_KIND, filters: [PRO] })
+  })
+
   it('becomes a new row where its own is gone', async () => {
     const { chart, remove } = await open()
     await openFrom('page_view')
@@ -208,6 +231,29 @@ describe('a saved event made from a row', () => {
     await save()
     expect(savedEventsRPC.create).toHaveBeenCalledOnce()
     expect(chart()).toEqual([LOGIN, VISIT])
+  })
+
+  it.each([
+    ['takes none', ({ change }: Bar) => change({ offersSaved: false })],
+    ['is one without such rows', ({ leave }: Bar) => leave()],
+  ])('is not picked either where the chart %s once the answer is there', async (_, turn) => {
+    const bar = await open()
+    await openFrom('page_view')
+    const land = await saveSlowly()
+    turn(bar)
+    await land()
+    expect(bar.chart()).toEqual([LOGIN, VISIT])
+    expect(form()).toBeNull()
+  })
+
+  it('gives its row the focus, also where that has moved by then', async () => {
+    const { chart, remove } = await open()
+    await openFrom('page_view')
+    const land = await saveSlowly()
+    await remove(LOGIN)
+    await land()
+    expect(chart()).toEqual([expect.objectContaining({ id: VISIT.id, kind: SIGNED_UP_KIND })])
+    expect(document.activeElement).toBe(screen.getByText('Signed up').closest('button'))
   })
 
   it('changes nothing when it is given up, and the row has the focus again', async () => {
@@ -242,14 +288,19 @@ describe('a saved event made from the control that adds an event', () => {
     expect(chart()).toEqual([LOGIN, VISIT, expect.objectContaining({ kind: SIGNED_UP_KIND, filters: [] })])
   })
 
-  it('adds no row to a chart that has no room for one by now', async () => {
-    const { chart, change } = await open({ maxEvents: 3 })
-    fireEvent.click(addRow())
-    await pick('New saved event')
-    fireEvent.click(within(form()!).getByText('Event'))
-    await pick(/account_created/)
-    change({ maxEvents: 2 })
-    await save()
-    expect(chart()).toEqual([LOGIN, VISIT])
-  })
+  it.each(['before it is saved', 'by the time of the answer'])(
+    'adds no row to a chart that has no room for one %s',
+    async when => {
+      const { chart, change } = await open({ maxEvents: 3 })
+      fireEvent.click(addRow())
+      await pick('New saved event')
+      fireEvent.click(within(form()!).getByText('Event'))
+      await pick(/account_created/)
+      if (when === 'before it is saved') change({ maxEvents: 2 })
+      const land = await saveSlowly()
+      change({ maxEvents: 2 })
+      await land()
+      expect(chart()).toEqual([LOGIN, VISIT])
+    },
+  )
 })

@@ -128,7 +128,8 @@ const SavedEventRow = ({ saved, isUnseen }: { saved: SavedEvent; isUnseen: boole
       </tr>
       {(confirming || removing) && where && (
         <tr>
-          <td colSpan={4} className="pb-2.5 text-xs text-muted-foreground">
+          {/* Keyed by what it says, since a page translator keeps the words of the one before. */}
+          <td key={where} colSpan={4} className="pb-2.5 text-xs text-muted-foreground">
             <Trans>Used in {where}. A chart with it will say that it was deleted, and draw nothing.</Trans>
           </td>
         </tr>

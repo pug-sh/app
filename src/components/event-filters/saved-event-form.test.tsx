@@ -20,6 +20,7 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { COMPOSING } from '@/test/composing'
 import { rows } from '@/test/event-picker'
 import { holdsReloadBack } from '@/test/lost-on-reload'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { OLD_TRIAL, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { insightsRPC, savedEventsRPC } from '@/test/saved-events-rpc'
@@ -244,6 +245,44 @@ describe('what it counts', () => {
     expect(screen.queryByText(/in the last 30 days/)).toBeNull()
   })
 
+  // A browser's translation swaps the words for its own, and what React changes in the old ones never shows.
+  it("says an event's next count on a page that a browser has translated", async () => {
+    await open({ start: START })
+    await counted()
+    translatePage(within(form()).getByRole('listitem'))
+    savedEventsRPC.preview.mockResolvedValue(both)
+    savedEventsRPC.preview.mockResolvedValueOnce(
+      previewOf(
+        [1250, 1216],
+        [
+          [809, 792],
+          [441, 436],
+        ],
+      ),
+    )
+    await addEvent('account_created')
+    await waitFor(() => expect(lines()[1]).toContain('441 times · 436 people'))
+    expect(lines()[0]).toContain('809 times · 792 people')
+  })
+
+  it('says what all come to once one has come in, on a page that a browser has translated', async () => {
+    savedEventsRPC.preview.mockResolvedValue(previewOf([0, 0], [[0, 0]]))
+    const events = [{ kind: 'parcel_opened' }]
+    await open({ saved: create(SavedEventSchema, { id: 'a', displayName: 'Got it', events, etag: '1' }) })
+    const none = 'Nobody did this in the last 30 days.'
+    await waitFor(() => expect(screen.getByText(none)).toBeTruthy())
+    translatePage(screen.getByText(none))
+
+    savedEventsRPC.preview.mockResolvedValue(previewOf([3, 2], [[3, 2]]))
+    insightsRPC.getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, { events: [{ name: 'parcel_opened', count: 3n }] }),
+    )
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(lines()[0]).toContain('3 times · 2 people'))
+    expect(screen.getByText(sentence('3 times by 2 people in the last 30 days.'))).toBeTruthy()
+    expect(screen.queryByText(none)).toBeNull()
+  })
+
   it('can fail, and it can still be saved', async () => {
     savedEventsRPC.preview.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     await open({ start: { ...START, name: 'Signed up' } })
@@ -384,6 +423,19 @@ describe('changing one', () => {
 
     await press('Save')
     expect(savedEventsRPC.update.mock.calls[1][0]).toEqual({ id: USED.id, etag: '5', displayName: 'Registered' })
+  })
+
+  it('says where it is used by then, on a page that a browser has translated', async () => {
+    await open({ saved: USED }, [USED])
+    nameIt('Registered')
+    translatePage(screen.getByText(/^Used in/))
+    savedEventsRPC.update.mockRejectedValueOnce(refusedBecause('SAVED_EVENT_CHANGED', Code.Aborted))
+    savedEventsRPC.list.mockResolvedValue(
+      create(ListResponseSchema, { savedEvents: [now({ etag: '5', tileCount: 4 })] }),
+    )
+    await press('Save')
+    const next = 'Used in 4 tiles and 1 link. A change reaches every chart with it, the past included.'
+    expect(screen.getByText(sentence(next))).toBeTruthy()
   })
 
   it('goes with one that somebody else deleted, and says so', async () => {

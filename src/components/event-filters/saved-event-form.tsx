@@ -2,8 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { plural, t } from '@lingui/core/macro'
 import { Plural, Trans } from '@lingui/react/macro'
 import { atom, useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
-import { useEffect, useId, useState } from 'react'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { useEffect, useId, useRef, useState } from 'react'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   CreateRequestSchema,
@@ -28,7 +27,7 @@ import { cleanName, cutName } from '@/lib/display-name'
 import { sizeViolation } from '@/lib/goal-link'
 import { limitReached, maxItems } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
-import { isSavedKind, usedIn } from '@/lib/saved-events'
+import { usedIn } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import {
   ensureFilterSchemaAtom,
@@ -37,6 +36,7 @@ import {
   projectEventsAtom,
 } from '@/pages/routegen/events/filter-schema.atoms'
 import { sameEvent } from '@/pages/routegen/goals/same-event'
+import { startOf } from './as-saved'
 import { EventQueryRow } from './event-query-row'
 import { fromProtoFilter, toProtoEventFilters } from './filter-proto'
 import { filterViolation } from './filter-validation'
@@ -48,16 +48,15 @@ const lineOf = ({ kind, filters }: EventFilter) => createEntry(kind, { filters: 
 
 const startingLines = (saved?: SavedEvent, row?: EventFilterEntry) => {
   if (saved) return saved.events.map(lineOf)
-  if (!row?.kind || isSavedKind(row.kind)) return []
-  // What a row says of a person isn't what they did, and the server refuses it here.
-  return [createEntry(row.kind, { filters: row.filters.filter(({ source }) => source !== PropertySource.PROFILE) })]
+  return row ? startOf(row) : []
 }
 
 const sameEvents = (a: readonly EventFilter[], b: readonly EventFilter[]) =>
   a.length === b.length && a.every((event, i) => sameEvent(event, b[i]))
 
+// Keyed by its numbers, and each sentence below by what it says: a page translator keeps the words of the last one.
 const LineCount = ({ eventCount, userCount }: SavedEventCounts) => (
-  <span className="px-1 text-muted-foreground tabular-nums">
+  <span key={`${eventCount} ${userCount}`} className="px-1 text-muted-foreground tabular-nums">
     <Plural value={Number(eventCount)} one="# time" other="# times" />
     {userCount > 0n && (
       <>
@@ -112,6 +111,8 @@ const Sum = ({ times, people, several }: { times: number; people: number; severa
 
 // What all of them come to, and why a chart's two measures differ by more than somebody might think.
 const Together = ({ counts: { total, events, overlappingUserCount } }: { counts: PreviewResponse }) => {
+  const times = Number(total?.eventCount ?? 0n)
+  const people = Number(total?.userCount ?? 0n)
   const both = Number(overlappingUserCount)
   const didBoth = () => {
     if (events.length === 2) {
@@ -127,12 +128,8 @@ const Together = ({ counts: { total, events, overlappingUserCount } }: { counts:
   }
   return (
     <>
-      <p>
-        <Sum
-          times={Number(total?.eventCount ?? 0n)}
-          people={Number(total?.userCount ?? 0n)}
-          several={events.length > 1}
-        />
+      <p key={`${times} ${people}`}>
+        <Sum times={times} people={people} several={events.length > 1} />
       </p>
       {both > 0 && <p>{didBoth()}</p>}
     </>
@@ -173,6 +170,16 @@ export const SavedEventForm = ({
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<{ isName: boolean; message: string }>()
   const id = useId()
+  // What a save ends with, by the chart as it is once the answer is there: its kind and its rows can change until then.
+  // Nothing once the form is gone.
+  const atEnd = useRef<{ onSaved?: typeof onSaved; onClose?: typeof onClose }>({})
+
+  useEffect(() => {
+    atEnd.current = { onSaved, onClose }
+    return () => {
+      atEnd.current = {}
+    }
+  })
 
   useEffect(() => {
     void readEvents()
@@ -233,7 +240,7 @@ export const SavedEventForm = ({
       return
     }
     const added = await addSaved({ displayName, events })
-    if (added) onSaved?.(added)
+    if (added) atEnd.current.onSaved?.(added)
   }
 
   const save = async () => {
@@ -242,14 +249,14 @@ export const SavedEventForm = ({
     setProblem(undefined)
     try {
       await send()
-      onClose()
+      atEnd.current.onClose?.()
     } catch (err) {
       setSaving(false)
       const fallback = t`Couldn't save the event`
       const reason = errorReason(err)
       if (reason === 'SAVED_EVENT_NOT_FOUND') {
         toastRPCError(err, fallback)
-        onClose()
+        atEnd.current.onClose?.()
         return
       }
       if (reason === 'SAVED_EVENT_CHANGED') takeChanges()
@@ -379,7 +386,7 @@ export const SavedEventForm = ({
           {problem?.message}
         </FieldError>
         {where && (
-          <p className="text-muted-foreground">
+          <p key={where} className="text-muted-foreground">
             <Trans>Used in {where}. A change reaches every chart with it, the past included.</Trans>
           </p>
         )}

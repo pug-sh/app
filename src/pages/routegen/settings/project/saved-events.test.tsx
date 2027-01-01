@@ -14,9 +14,12 @@ import {
   SavedEventSchema,
   UpdateResponseSchema,
 } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { ensureSavedEventsAtom } from '@/data/saved-events.atoms'
+import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { OLD_TRIAL, SIGNED_UP, TRACKED } from '@/test/saved-events'
 import { insightsRPC, savedEventsRPC } from '@/test/saved-events-rpc'
+import { sentence } from '@/test/sentence'
 import { SavedEvents } from './saved-events'
 
 vi.mock('@/api/rpc', async () => {
@@ -39,8 +42,7 @@ const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const USED = create(SavedEventSchema, { ...SIGNED_UP, tileCount: 3, linkCount: 1 })
 const have = (...savedEvents: SavedEvent[]) =>
   savedEventsRPC.list.mockResolvedValue(create(ListResponseSchema, { savedEvents }))
-const open = async (role = OrgRole.MEMBER) => {
-  const store = createStore()
+const open = async (role = OrgRole.MEMBER, store = createStore()) => {
   store.set(activeOrgAtom, create(OrgSchema, { role }))
   render(
     <Provider store={store}>
@@ -127,6 +129,22 @@ it('says what a deletion does before it, and keeps the others', async () => {
   expect(savedEventsRPC.delete.mock.calls[0][0]).toEqual({ id: USED.id, etag: '1' })
   expect(screen.queryByText('Signed up')).toBeNull()
   expect(screen.getByText('Tracked an order')).toBeTruthy()
+})
+
+it('says where it is used by now, on a page that a browser has translated', async () => {
+  have(USED)
+  // Another page has read them, and this one does so again.
+  const store = createStore()
+  await store.set(ensureSavedEventsAtom)
+  let land = () => {}
+  const now = create(ListResponseSchema, { savedEvents: [{ ...USED, tileCount: 4 }] })
+  savedEventsRPC.list.mockReturnValue(new Promise(resolve => (land = () => resolve(now))))
+  await open(OrgRole.MEMBER, store)
+  await press('Remove Signed up')
+  translatePage(rowOf('Signed up'))
+  await act(async () => land())
+  const next = 'Used in 4 tiles and 1 link. A chart with it will say that it was deleted, and draw nothing.'
+  expect(screen.getByText(sentence(next))).toBeTruthy()
 })
 
 it('only asks where nothing uses it, until the pointer leaves', async () => {
