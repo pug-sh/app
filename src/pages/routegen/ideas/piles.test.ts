@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest'
+import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
+import { BACK, comparison, idea, reaching, SHARES, test } from '@/test/ideas'
+import { aimsOf } from './aims'
+import { pilesOf, shortListOf } from './piles'
+
+const SIGNUP = { id: 'g1', event: pageEvent('/welcome', '/welcome/') }
+const ORDER = { id: 'g2', event: buttonEvent('Order') }
+const goals = [SIGNUP, ORDER]
+
+type Init = Parameters<typeof test>[1]
+// Of 1,000 people, 100 did it, unless it says otherwise.
+const tested = (id: string, verdict: Verdict, init: Init = {}, outcome = BACK) =>
+  idea({
+    id,
+    event: { kind: `did_${id}` },
+    outcome,
+    test: test(verdict, { comparison: comparison({ didCount: 100n }), ...init }),
+  })
+const did = (didCount: bigint) => ({ comparison: { didCount } })
+const ahead = (reachedShare: number) => ({ comparison: { ...SHARES, didCount: 100n, reachedShare } })
+
+const pilesIn = (ideas: Idea[], at = 0) => {
+  const aims = aimsOf(ideas, goals)
+  return pilesOf(aims[at], aims)
+}
+const idsOf = (things: { idea: Idea }[]) => things.map(({ idea: { id } }) => id)
+const reasons = (ideas: Idea[], at?: number) =>
+  Object.fromEntries(pilesIn(ideas, at).notWorth.map(({ idea: { id }, reason }) => [id, reason]))
+
+describe('the piles', () => {
+  it.each([
+    ['worth', Verdict.HOLDS_UP],
+    ['notWorth', Verdict.NO_DIFFERENCE],
+    ['notWorth', Verdict.ONLY_KEEN],
+    ['notWorth', Verdict.OTHER_WAY],
+    ['notWorth', Verdict.ALMOST_EVERYBODY],
+    ['notWorth', Verdict.STOPPED_HOLDING_UP],
+    ['open', Verdict.NEEDS_MORE_PEOPLE],
+    ['open', Verdict.NOT_THROUGHOUT],
+    ['open', Verdict.CANNOT_TELL],
+    ['open', Verdict.UNSPECIFIED],
+  ] as const)('have under "%s" what was found: %s', (name, verdict) => {
+    const { worth, notWorth, open } = pilesIn([tested('a', verdict)])
+    expect({ worth: idsOf(worth), notWorth: idsOf(notWorth), open: idsOf(open) }).toEqual({
+      worth: [],
+      notWorth: [],
+      open: [],
+      [name]: ['a'],
+    })
+  })
+
+  it('have what was never tested with what is open', () => {
+    expect(idsOf(pilesIn([idea({ id: 'a', event: { kind: 'walked' } })]).open)).toEqual(['a'])
+  })
+
+  it('are about one result alone', () => {
+    const ideas = [tested('a', Verdict.HOLDS_UP), tested('b', Verdict.HOLDS_UP, {}, reaching(ORDER.event))]
+    expect(idsOf(pilesIn(ideas).worth)).toEqual(['a'])
+    expect(idsOf(pilesIn(ideas, 2).worth)).toEqual(['b'])
+  })
+})
+
+describe('what is worth trying', () => {
+  it('begins with the biggest difference', () => {
+    const ideas = [
+      tested('a', Verdict.HOLDS_UP, ahead(0.3)),
+      tested('b', Verdict.HOLDS_UP, ahead(0.6)),
+      tested('c', Verdict.HOLDS_UP, ahead(0.4)),
+    ]
+    expect(idsOf(pilesIn(ideas).worth)).toEqual(['b', 'c', 'a'])
+  })
+
+  // Who set a goal knows about it already.
+  it("has the goals' own events after what is news, and addresses after every name", () => {
+    const page = { event: pageEvent('/tour', '/tour/') }
+    const ideas = [
+      idea({ ...tested('page', Verdict.HOLDS_UP, ahead(0.9)), ...page }),
+      idea({ ...tested('goal', Verdict.HOLDS_UP, ahead(0.8)), event: SIGNUP.event }),
+      tested('news', Verdict.HOLDS_UP, ahead(0.3)),
+      // Somebody gave it a name.
+      idea({ ...tested('named', Verdict.HOLDS_UP, ahead(0.4)), ...page, displayName: 'Saw the tour' }),
+    ]
+    expect(idsOf(pilesIn(ideas).worth)).toEqual(['named', 'news', 'goal', 'page'])
+  })
+
+  // The cart before an order is no news.
+  it('ends with what nearly everybody does on the way there', () => {
+    const about = (id: string, init: Init) => tested(id, Verdict.HOLDS_UP, init, reaching(ORDER.event))
+    const ideas = [about('cart', { ...ahead(0.9), usualStep: true }), about('search', ahead(0.3))]
+    expect(idsOf(pilesIn(ideas, 2).worth)).toEqual(['search', 'cart'])
+  })
+})
+
+describe('why something is not worth pushing', () => {
+  it('is that it changes nothing, or that they come back less often', () => {
+    expect(
+      reasons([
+        tested('a', Verdict.NO_DIFFERENCE),
+        tested('b', Verdict.ONLY_KEEN),
+        tested('c', Verdict.STOPPED_HOLDING_UP),
+        tested('d', Verdict.OTHER_WAY),
+      ]),
+    ).toEqual({ a: 'same', b: 'same', c: 'same', d: 'less' })
+  })
+
+  it('is that most people do it anyway', () => {
+    expect(
+      reasons([
+        tested('a', Verdict.NO_DIFFERENCE, did(510n)),
+        tested('b', Verdict.NO_DIFFERENCE, did(490n)),
+        tested('c', Verdict.ALMOST_EVERYBODY),
+      ]),
+    ).toEqual({ a: 'usual', b: 'same', c: 'usual' })
+  })
+
+  // Somebody who reads there that orders aren't worth it stops trusting Pug.
+  it('is that a goal needs it: as the goal itself, on the way to one, or as worth trying for one', () => {
+    const order = reaching(ORDER.event)
+    const ofReached = (didReachedShare: number) => ({
+      reachedCount: 100n,
+      comparison: { didCount: 200n, reachedShare: 0.3, didReachedShare },
+    })
+    const ideas = [
+      idea({ ...tested('goal', Verdict.OTHER_WAY), event: SIGNUP.event }),
+      tested('cart', Verdict.OTHER_WAY),
+      idea({ ...tested('cart', Verdict.NO_DIFFERENCE, { usualStep: true }, order), id: 'x' }),
+      tested('list', Verdict.NO_DIFFERENCE, did(900n)),
+      // 52 of the 100 who ordered had done it.
+      idea({ ...tested('list', Verdict.NO_DIFFERENCE, ofReached(0.26), order), id: 'y' }),
+      tested('search', Verdict.NO_DIFFERENCE),
+      idea({ ...tested('search', Verdict.HOLDS_UP, {}, order), id: 'z' }),
+      tested('help', Verdict.NO_DIFFERENCE),
+      // 48 of them.
+      idea({ ...tested('help', Verdict.NO_DIFFERENCE, ofReached(0.24), order), id: 'w' }),
+    ]
+    expect(reasons(ideas)).toEqual({ goal: 'needed', cart: 'needed', list: 'needed', search: 'needed', help: 'same' })
+  })
+
+  it('is for a goal that it brings people back', () => {
+    const ideas = [
+      tested('a', Verdict.HOLDS_UP),
+      idea({ ...tested('a', Verdict.NO_DIFFERENCE, {}, reaching(ORDER.event)), id: 'b' }),
+    ]
+    expect(reasons(ideas, 2)).toEqual({ b: 'needed' })
+  })
+
+  // No goal needs what leads to an event that is none.
+  it('has nothing to do with an event that is no goal', () => {
+    const ideas = [
+      tested('a', Verdict.NO_DIFFERENCE),
+      idea({ ...tested('a', Verdict.HOLDS_UP, { usualStep: true }, reaching({ kind: 'rated' })), id: 'b' }),
+    ]
+    expect(reasons(ideas)).toEqual({ a: 'same' })
+  })
+})
+
+it('has names first, then buttons and screens, then addresses, each with what most people do on top', () => {
+  const ideas = [
+    idea({ ...tested('page', Verdict.NO_DIFFERENCE, did(400n)), event: pageEvent('/faq', '/faq/') }),
+    idea({ ...tested('button', Verdict.NO_DIFFERENCE, did(300n)), event: buttonEvent('Apply') }),
+    idea({ ...tested('screen', Verdict.NO_DIFFERENCE, did(350n)), event: screenEvent('Home') }),
+    tested('few', Verdict.NO_DIFFERENCE, did(20n)),
+    tested('many', Verdict.NO_DIFFERENCE, did(200n)),
+    idea({ id: 'never', event: { kind: 'walked' } }),
+    tested('waiting', Verdict.NEEDS_MORE_PEOPLE, did(40n)),
+  ]
+  const { notWorth, open } = pilesIn(ideas)
+  expect(idsOf(notWorth)).toEqual(['many', 'few', 'screen', 'button', 'page'])
+  expect(idsOf(open)).toEqual(['waiting', 'never'])
+})
+
+describe('the names on the page', () => {
+  const plain = (id: string, n: bigint) => tested(id, Verdict.NO_DIFFERENCE, did(n))
+  const page = (path: string, n: bigint) => idea({ ...plain(path, n), event: pageEvent(path, `${path}/`) })
+  const short = (ideas: Idea[], largeId?: string) => {
+    const { notWorth } = pilesIn(ideas)
+    const large = notWorth.find(({ idea: { id } }) => id === largeId)
+    const { names, more } = shortListOf(notWorth, { most: 3, large })
+    return [idsOf(names), more]
+  }
+
+  it('are a few, without addresses and without what has another reason', () => {
+    const ideas = [
+      plain('a', 90n),
+      page('/a', 80n),
+      plain('b', 70n),
+      tested('c', Verdict.OTHER_WAY),
+      plain('d', 60n),
+      plain('e', 50n),
+    ]
+    expect(short(ideas)).toEqual([['a', 'b', 'd'], 3])
+    expect(short(ideas.slice(0, 2))).toEqual([['a'], 1])
+  })
+
+  it('are addresses where there is nothing else', () => {
+    expect(short([page('/a', 9n), page('/b', 8n), page('/c', 7n), page('/d', 6n)])).toEqual([['/a', '/b', '/c'], 1])
+  })
+
+  it('are none where each has another reason', () => {
+    expect(short([tested('c', Verdict.OTHER_WAY)])).toEqual([[], 1])
+  })
+
+  // Or it would be gone from its list by the press that showed it.
+  it('have the one that is shown large, in its place', () => {
+    const other = tested('e', Verdict.OTHER_WAY, did(50n))
+    const ideas = [plain('a', 90n), plain('b', 80n), plain('c', 70n), plain('d', 60n), other]
+    expect(short(ideas, 'b')).toEqual([['a', 'b', 'c'], 2])
+    expect(short(ideas, 'd')).toEqual([['a', 'b', 'c', 'd'], 1])
+    expect(short(ideas, 'e')).toEqual([['a', 'b', 'c', 'e'], 1])
+  })
+})

@@ -14,7 +14,7 @@ import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { LikeThem, whyOnlyActive } from './like-them'
-import { DAY_MS, isReturn, limitOf, type Shares, sharesOf } from './verdicts'
+import { isReturn, limitOf, OLD_MS, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
 // about visits where they reach something on the same day, with its name.
@@ -178,9 +178,6 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
     </p>
   )
 }
-
-// The numbers stay while newer tests aren't clear. Once they are this old, the row says when they are from.
-const OLD_MS = 7 * DAY_MS
 
 const ageOf = ({ comparisonTime }: IdeaTest, now: Date) => {
   const from = tsToDate(comparisonTime)

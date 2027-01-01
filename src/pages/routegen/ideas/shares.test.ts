@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { outOf, shareFormat } from './shares'
+import { outOf, pairOf, shareFormat } from './shares'
 
 const written = (...shares: number[]) => shares.map(shareFormat(...shares))
 
@@ -42,4 +42,17 @@ it('says that all of them do only where they do', () => {
   expect(outOf(0.996)).toEqual({ count: 996, of: 1000 })
   expect(outOf(0.99999)).toEqual({ count: 9999, of: 10_000 })
   expect(outOf(1)).toEqual({ count: 100, of: 100 })
+})
+
+it('counts two shares of the same number of people', () => {
+  expect(pairOf(0.334, 0.212)).toEqual({ did: 33, others: 21, of: 100 })
+  // The rarer one decides, or it would be 1 or 2 of 100.
+  expect(pairOf(0.082, 0.015)).toEqual({ did: 82, others: 15, of: 1000 })
+  expect(pairOf(0.0009, 0.0004)).toEqual({ did: 9, others: 4, of: 10_000 })
+})
+
+it('takes more people where a difference would be gone', () => {
+  expect(pairOf(0.074, 0.066, true)).toEqual({ did: 74, others: 66, of: 1000 })
+  expect(pairOf(0.074, 0.066)).toEqual({ did: 7, others: 7, of: 100 })
+  expect(pairOf(0.334, 0.212, true)).toEqual({ did: 33, others: 21, of: 100 })
 })

@@ -55,6 +55,34 @@ export const sharesOf = ({ test }: Idea) => {
   return { now: sharesIn(test.comparison), before: sharesIn(test.earlierComparison) }
 }
 
+// Of everybody a test looked at, those who did it. Once they are enough, its comparison is about those alone who came after
+// the idea was written down, with the others in a second one. That one stays from an older test where all came after it.
+const partsOf = ({ createTime, test }: Idea) => {
+  const first = tsToDate(test?.firstArrivalTime)
+  const written = tsToDate(createTime)
+  const before = first && written && written > first ? test?.earlierComparison : undefined
+  return [test?.comparison, before].filter(part => part !== undefined)
+}
+
+// The numbers stay while newer tests aren't clear. Once they are this old, they say when they are from.
+export const OLD_MS = 7 * DAY_MS
+
+// A part of them that a test counted newly, over all who came by then. Unknown where the two are from different times.
+const shareOf = (idea: Idea, all: bigint | undefined, count: (part: Comparison) => number) => {
+  const parts = partsOf(idea)
+  const [tested, compared] = [tsToDate(idea.test?.testTime), tsToDate(idea.test?.comparisonTime)]
+  const isOld = !!tested && !!compared && tested.getTime() - compared.getTime() > OLD_MS
+  if (!all || parts.length === 0 || isOld) return undefined
+  return Math.min(1, parts.reduce((sum, part) => sum + count(part), 0) / Number(all))
+}
+
+/** How many of all who come do it. */
+export const doNow = (idea: Idea) => shareOf(idea, idea.test?.arrivalCount, ({ didCount }) => Number(didCount))
+
+/** How many of those who reached what an idea is about had done it before. */
+export const reachedAfter = (idea: Idea) =>
+  shareOf(idea, idea.test?.reachedCount, ({ didCount, didReachedShare }) => Number(didCount) * didReachedShare)
+
 // The months that its shares are made of. A single one is all of it.
 export const monthsOf = (idea: Idea) => {
   const months = idea.test?.comparison?.months ?? []
