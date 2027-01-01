@@ -69,7 +69,8 @@ export type BreakdownPanelConfig = {
 }
 
 // What a tab's rows filter on, or undefined for event-kind rows (not cross-filterable). Where a tab counts visits, a click
-// picks those, so that the view is then about as many as the row says.
+// picks those, so that the view is then about as many as the row says. That holds beside a filter by a page too: a server
+// that knows visits measures each one with that page as a whole, so Entry has it under the page it really began on.
 const tabFilter = (tab: BreakdownTab, { kind, name }: NavEvent, lacksVisits: boolean) => {
   if (tab.source === 'eventKind') return undefined
   const { property } = tab

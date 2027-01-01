@@ -1,6 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -10,13 +12,17 @@ import { readPropFiltersParam } from '@/hooks/use-filter-query-params'
 import { showEverything } from '@/test/on-screen'
 
 const { query, lacksVisits } = vi.hoisted(() => ({ query: vi.fn(), lacksVisits: vi.fn() }))
+const { lacksVisitsAtom } = await vi.hoisted(async () => {
+  const { atom } = await import('jotai')
+  return { lacksVisitsAtom: atom(false) }
+})
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom({ query }) }
 })
 
-vi.mock('@/network/transport', () => ({ lacksVisits }))
+vi.mock('@/network/transport', () => ({ lacksVisits, lacksVisitsAtom }))
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
@@ -39,9 +45,20 @@ const is = (property: string, source: PropertySource, value: string) =>
 // Every list has one row, named after its property.
 const nameOf = (property = '') => (property === '$pathname' ? '/search' : `some${property.slice(1)}`)
 
+// The server's answer once it is asked, which then holds for the whole page.
+const answer = (lacks: boolean) =>
+  lacksVisits.mockImplementation(async () => {
+    getDefaultStore().set(lacksVisitsAtom, lacks)
+    return lacks
+  })
+
+const warned = () => vi.mocked(toast.warning).mock.calls.map(([text]) => text)
+
 beforeEach(() => {
   showEverything()
-  lacksVisits.mockResolvedValue(false)
+  vi.spyOn(toast, 'warning')
+  getDefaultStore().set(lacksVisitsAtom, false)
+  answer(false)
   query.mockImplementation(async ({ spec }: QueryRequest) => {
     if (spec?.topK) {
       return {
@@ -123,10 +140,17 @@ it("reads an older link's source as the one that visits began with", async () =>
   ])
 })
 
+it('restores a link that picks visits as it is', async () => {
+  open(is('$pathname', SESSION_ENTRY, '/search'))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(5))
+  expect(chips()).toEqual(['Entry page/search'])
+  expect(warned()).toEqual([])
+})
+
 // It would read a filter by visits as one by each event itself. So a click asks for that, as it did before.
 describe('on a server from before filters by visits', () => {
   beforeEach(() => {
-    lacksVisits.mockResolvedValue(true)
+    answer(true)
   })
 
   it('narrows the lists to the page clicked in Entry, which Exit then has as picked too', async () => {
@@ -144,6 +168,13 @@ describe('on a server from before filters by visits', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^\/search/ }))
     expect(chips()).toEqual([])
     expect(asked()).toEqual([[]])
+    expect(warned()).toEqual([])
+  })
+
+  it('reads a link that picks visits like such a click, and says so', async () => {
+    open(is('$pathname', SESSION_ENTRY, '/search'), is('$country', AUTO, 'IN'))
+    await waitFor(() => expect(chips()).toEqual(['Page/search', 'CountryIndia']))
+    expect(warned()).toEqual(["This server can't filter by visits yet"])
   })
 
   it("keeps an older link's source as it is", async () => {
@@ -155,5 +186,7 @@ describe('on a server from before filters by visits', () => {
       ]),
     )
     expect(chips()).toEqual(['Referrergoogle.com', 'CountryIndia'])
+    // It never picked visits.
+    expect(warned()).toEqual([])
   })
 })

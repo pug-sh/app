@@ -8,7 +8,7 @@ import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/com
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { picksVisits } from '@/components/event-filters/visit-filters'
-import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { readPropFiltersParam, writePropFiltersParam } from '@/hooks/use-filter-query-params'
 import { useLacksVisits } from '@/hooks/use-lacks-visits'
 import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
@@ -67,6 +67,8 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
   // Above the empty state, not inside the view: the write-back rewrites `pf` from what was restored,
   // so a link this view can't honour is warned about and cleaned up on either branch.
   const [restored] = useState(() => readTrafficFilters(nav))
+  // From the link, not from what was restored, where an older link's source is a filter by visits too.
+  const [linkPicksVisits] = useState(() => readPropFiltersParam().filters.some(picksVisits))
   useEffect(() => {
     if (restored.parseWarning) toast.warning(restored.parseWarning, { id: 'traffic-filter-parse-warning' })
   }, [restored])
@@ -78,8 +80,11 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
 
   const lacksVisits = useLacksVisits(filters.some(picksVisits))
   useEffect(() => {
-    if (lacksVisits) setFilters(byEventsAlone)
-  }, [lacksVisits])
+    if (!lacksVisits) return
+    setFilters(byEventsAlone)
+    // Not after a click, which then does what it did before there were such filters.
+    if (linkPicksVisits) toast.warning(t`This server can't filter by visits yet`, { id: 'traffic-filter-visits' })
+  }, [lacksVisits, linkPicksVisits])
 
   // An app has no server for crawlers to read, so only a website gets the setup hint.
   const crawlers = (hasCrawlerRequests || nav?.kind === 'page_view') && (

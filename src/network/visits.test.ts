@@ -1,4 +1,5 @@
 import { Code, createClient } from '@connectrpc/connect'
+import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -31,26 +32,28 @@ const serve = (...answers: (() => Response)[]) => {
   return calls
 }
 
-const by = (source: PropertySource) => ({
-  filters: [{ property: '$utmSource', source, operator: FilterOperator.EQUALS, value: 'google' }],
+const by = (source: PropertySource, value = 'google') => ({
+  filters: [{ property: '$utmSource', source, operator: FilterOperator.EQUALS, value }],
 })
-const chartBy = (source: PropertySource) => ({ filterGroups: [by(source)] })
+const chartBy = (source: PropertySource, value?: string) => ({ filterGroups: [by(source, value)] })
 
 // What was asked before is forgotten with the module.
 const connect = async () => {
   vi.resetModules()
   const { transportAtom } = await import('./transport')
+  const { useLacksVisits } = await import('@/hooks/use-lacks-visits')
   const { getDefaultStore } = await import('jotai')
   const transport = getDefaultStore().get(transportAtom)
   const insights = createClient(InsightsService, transport)
   return {
-    chart: (source: PropertySource) => insights.query({ spec: chartBy(source) }),
+    useLacksVisits,
+    chart: (source: PropertySource, value?: string) => insights.query({ spec: chartBy(source, value) }),
     save: (source: PropertySource) => {
       const content = { case: 'insight' as const, value: { spec: chartBy(source) } }
       return createClient(DashboardsService, transport).upsert({ tiles: [{ content }] })
     },
-    people: async (source: PropertySource) => {
-      const eventCondition = { event: { kind: 'purchase' }, propertyFilters: by(source).filters }
+    people: async (source: PropertySource, value?: string) => {
+      const eventCondition = { event: { kind: 'purchase' }, propertyFilters: by(source, value).filters }
       await createClient(ProfilesService, transport).list({ eventCondition })[Symbol.asyncIterator]().next()
     },
   }
@@ -100,12 +103,28 @@ describe('a filter by visits', () => {
     await chart(SESSION_ENTRY)
     expect(calls).toEqual(['CheckCompatibility', 'CheckCompatibility', 'Query'])
   })
+
+  it('tells an open page whose own question got no answer, once another gets one', async () => {
+    const calls = serve(() => json({ code: 'unavailable', message: 'down' }, 503), withInsights(25))
+    const { chart, useLacksVisits } = await connect()
+    const { result } = renderHook(() => useLacksVisits(true))
+    await expect(chart(SESSION_ENTRY)).rejects.toMatchObject({ code: Code.Unavailable })
+    expect(result.current).toBe(false)
+
+    await expect(chart(SESSION_ENTRY)).rejects.toMatchObject(REFUSED)
+    await waitFor(() => expect(result.current).toBe(true))
+    expect(calls).toEqual(['CheckCompatibility', 'CheckCompatibility'])
+  })
 })
 
-it('asks a server nothing more for any other filter', async () => {
-  const calls = serve(withInsights(25))
-  const { chart, people } = await connect()
-  await chart(AUTO)
-  await people(AUTO)
-  expect(calls).toEqual(['Query', 'List'])
-})
+// The last two are values that read like a filter by visits.
+it.each(['google', 'PROPERTY_SOURCE_SESSION_ENTRY', '"source":"PROPERTY_SOURCE_SESSION_ENTRY"'])(
+  'asks a server nothing more for any other filter, such as one by %s',
+  async value => {
+    const calls = serve(withInsights(25))
+    const { chart, people } = await connect()
+    await chart(AUTO, value)
+    await people(AUTO, value)
+    expect(calls).toEqual(['Query', 'List'])
+  },
+)

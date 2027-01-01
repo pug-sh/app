@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GetFilterSchemaResponseSchema,
@@ -10,16 +10,20 @@ import {
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 
 const { getPropertyValues, lacksVisits } = vi.hoisted(() => ({ getPropertyValues: vi.fn(), lacksVisits: vi.fn() }))
-const { testHeaders, testProject } = await vi.hoisted(async () => {
+const { lacksVisitsAtom, testHeaders, testProject } = await vi.hoisted(async () => {
   const { atom } = await import('jotai')
-  return { testHeaders: atom({ 'x-project-id': 'p1' }), testProject: atom({ id: 'p1' }) }
+  return {
+    lacksVisitsAtom: atom(false),
+    testHeaders: atom({ 'x-project-id': 'p1' }),
+    testProject: atom({ id: 'p1' }),
+  }
 })
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom({ getPropertyValues }) }
 })
 vi.mock('@/data/workspace.atoms', () => ({ activeProjectAtom: testProject, projectHeaderAtom: testHeaders }))
-vi.mock('@/network/transport', () => ({ lacksVisits }))
+vi.mock('@/network/transport', () => ({ lacksVisits, lacksVisitsAtom }))
 
 const { FilterBuilder } = await import('./filter-builder')
 const { FilterChip } = await import('./filter-chip')
@@ -51,17 +55,27 @@ const OF_PURCHASES = create(GetFilterSchemaResponseSchema, {
   autoPropertyKeys: [{ name: '$country', valueType: STRING, count: 9n }],
 })
 
+let store = createStore()
+
+// The server's answer once it is asked, which then holds for the whole page.
+const answer = (lacks: boolean) =>
+  lacksVisits.mockImplementation(async () => {
+    store.set(lacksVisitsAtom, lacks)
+    return lacks
+  })
+
 beforeEach(() => {
+  store = createStore()
   getPropertyValues.mockReset()
   getPropertyValues.mockResolvedValue({ values: ['/', '/search'] })
   lacksVisits.mockReset()
-  lacksVisits.mockResolvedValue(false)
+  answer(false)
 })
 
 const openBuilder = (props: Partial<Parameters<typeof FilterBuilder>[0]> = {}) => {
   const onAdd = vi.fn()
   render(
-    <Provider>
+    <Provider store={store}>
       <FilterBuilder schema={OF_PURCHASES} schemaError={null} onAdd={onAdd} {...props} />
     </Provider>,
   )
@@ -126,7 +140,7 @@ describe('the group Visit in + Filter', () => {
   })
 
   it('goes where the server is from before filters by visits', async () => {
-    lacksVisits.mockResolvedValue(true)
+    answer(true)
     openBuilder({ visitsOf: WEBSITE })
     await waitFor(async () => expect(await headings()).toEqual(['System']))
   })
@@ -143,7 +157,7 @@ describe('the group Visit in + Filter', () => {
     await act(async () => {})
     cleanup()
     render(
-      <Provider>
+      <Provider store={store}>
         <FilterBuilder schema={OF_PURCHASES} schemaError={null} onAdd={vi.fn()} visitsOf={WEBSITE} />
       </Provider>,
     )

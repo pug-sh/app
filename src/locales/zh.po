@@ -13714,6 +13714,7 @@ msgid "This saved event changed since you opened it."
 msgstr "这个已保存的事件在你打开后已被更改。"
 
 #: src/network/transport.ts
+#: src/pages/routegen/overview/traffic-analytics-mode.tsx
 msgid "This server can't filter by visits yet"
 msgstr "此服务器尚不支持按访问筛选"
 

@@ -13714,6 +13714,7 @@ msgid "This saved event changed since you opened it."
 msgstr "Это сохранённое событие изменилось с тех пор, как вы его открыли."
 
 #: src/network/transport.ts
+#: src/pages/routegen/overview/traffic-analytics-mode.tsx
 msgid "This server can't filter by visits yet"
 msgstr "Этот сервер пока не умеет фильтровать по визитам"
 

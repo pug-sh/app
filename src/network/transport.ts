@@ -273,6 +273,9 @@ const authBearer: Interceptor = next => async req => {
 
 let visits: Promise<boolean> | undefined
 
+/** What the server answered to `lacksVisits`, whoever asked. False until it has. */
+export const lacksVisitsAtom = atom(false)
+
 const askForVisits = async () => {
   try {
     const { packages } = await createClient(ProtocolService, store.get(publicTransportAtom)).checkCompatibility({})
@@ -291,11 +294,15 @@ const askForVisits = async () => {
  * answer gives that away, so only its version tells. It is asked once, by what first has or offers such a filter.
  */
 export const lacksVisits = () => {
-  visits ??= askForVisits()
+  visits ??= askForVisits().then(lacks => {
+    store.set(lacksVisitsAtom, lacks)
+    return lacks
+  })
   return visits
 }
 
-const BY_VISITS = /"PROPERTY_SOURCE_SESSION_(ENTRY|EXIT)"/
+// With the key, since anybody can type the rest as a value. The quotes in a value are escaped.
+const BY_VISITS = /"source":"PROPERTY_SOURCE_SESSION_(ENTRY|EXIT)"/
 
 const filtersByVisits = (desc: DescMessage, message: Message) => {
   try {
