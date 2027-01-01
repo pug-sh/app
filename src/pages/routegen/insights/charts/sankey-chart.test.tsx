@@ -1,14 +1,25 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { createStore, Provider } from 'jotai'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
+import { createStore, Provider, useAtomValue } from 'jotai'
+import { useLayoutEffect } from 'react'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import {
+  compiledThemeAtom,
+  installedThemesAtom,
+  themeFontsAtom,
+  themeModeAtom,
+  themeSelectionAtom,
+} from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
 import { fontAt } from '@/test/font-file'
+import { giveCanvas } from '@/test/give-canvas'
+import { fadedSides, inBox, inScroller } from '@/test/lay-out'
 import { speak } from '@/test/speak'
 import { VIVID, wearTheme } from '@/test/wear-theme'
 import { TEXT_FONTS, type TextFont } from '@/theme/fonts'
 import type { SankeyGraph } from '../user-flow'
 import { SankeyChart } from './sankey-chart'
+
+beforeEach(() => void giveCanvas())
 
 const node = (id: string, name: string, stepDepth: number) => ({ id, name, stepDepth, isOthers: false })
 
@@ -330,48 +341,71 @@ describe('SankeyChart colours', () => {
   })
 })
 
-// A name's room is counted in letters, so a font with wider ones has to count more for each.
+const FONTS = Object.keys(TEXT_FONTS) as TextFont[]
+
+// As the app does it: a theme's font is on the page only once everything has been drawn.
+const FontApplier = () => {
+  const { text } = useAtomValue(themeFontsAtom)
+  useLayoutEffect(() => {
+    document.body.style.fontFamily = `"${TEXT_FONTS[text]}", system-ui`
+  }, [text])
+  return null
+}
+
+const drawWith = (data: SankeyGraph, font?: TextFont) => {
+  onTestFinished(() => void document.body.style.removeProperty('font-family'))
+  const store = createStore()
+  const wear = (text: TextFont) => wearTheme(store, {}, VIVID, { text })
+  if (font) wear(font)
+  const chartOf = (data: SankeyGraph) => (
+    <Provider store={store}>
+      <SankeyChart data={data} />
+      <FontApplier />
+    </Provider>
+  )
+  const { container, rerender } = render(chartOf(data))
+  const at = (element: Element | null, name: string) => Number(element?.getAttribute(name))
+  return {
+    wear,
+    answer: (data: SankeyGraph) => rerender(chartOf(data)),
+    box: container.querySelector('.overflow-auto') as HTMLElement,
+    drawn: () => at(container.querySelector('svg[role="img"]'), 'width'),
+    bars: () => [...container.querySelectorAll('g > rect')].map(bar => at(bar, 'x')),
+    names: () =>
+      [...container.querySelectorAll('text')].map(name => ({ text: name.textContent ?? '', x: at(name, 'x') })),
+  }
+}
+
+// Six steps, and the long name of each is a little wider than the room between two of them.
+const RECOMMENDED = 'recommendation_viewed'
+const SIX = graph({
+  nodes: Array.from({ length: 6 }, (_, step) => [
+    node(`a${step}`, RECOMMENDED, step),
+    node(`b${step}`, 'search', step),
+  ]).flat(),
+  links: Array.from({ length: 10 }, (_, i) => {
+    const [sourceName, targetName] = i % 2 ? ['search', 'search'] : [RECOMMENDED, RECOMMENDED]
+    return { source: i, target: i + 2, value: i % 2 ? 50 : 100, sourceName, targetName }
+  }),
+})
+
 describe('SankeyChart names', () => {
   const WIDTH = 1200
   const LONG = 'payment_method_added'
   const WIDE = 'minimum_minimum'
-  const FONTS = Object.keys(TEXT_FONTS) as TextFont[]
   const widthIn = (id: TextFont, text: string) => {
     const font = fontAt(id)
     return (font.layout(text).advanceWidth / font.unitsPerEm) * 12
   }
-  const renderIn = (id: TextFont, data: SankeyGraph) => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(private readonly tell: (entries: unknown[]) => void) {}
-        observe = () => this.tell([{ contentRect: { width: WIDTH, height: 500 } }])
-        disconnect = () => {}
-      },
-    )
-    const store = createStore()
-    wearTheme(store, {}, VIVID, { text: id })
-    const { container } = render(
-      <Provider store={store}>
-        <SankeyChart data={data} />
-      </Provider>,
-    )
-    const at = (element: Element) => Number(element.getAttribute('x'))
-    const names = [...container.querySelectorAll('text')].map(name => ({ text: name.textContent, x: at(name) }))
-    return { names, bars: [...container.querySelectorAll('g > rect')].map(at) }
-  }
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => void inBox(WIDTH))
 
   // The first and last steps are named in the margin. Past the drawing's edge a name is cut off, with no ellipsis to
   // say so.
   it.each(FONTS.flatMap(id => [LONG, WIDE].map(name => ({ id, name }))))(
     '$name is whole in the margins in $id',
     ({ id, name }) => {
-      const { names } = renderIn(
-        id,
-        graph({ nodes: [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)], links: WHOLE.links }),
-      )
-      const [first, , last] = names
+      const nodes = [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)]
+      const [first, , last] = drawWith(graph({ nodes, links: WHOLE.links }), id).names()
       expect([first.text, last.text]).toEqual([name, name])
       expect(first.x - widthIn(id, name)).toBeGreaterThanOrEqual(0)
       expect(last.x + widthIn(id, name)).toBeLessThanOrEqual(WIDTH)
@@ -380,27 +414,181 @@ describe('SankeyChart names', () => {
 
   it('has room for a Chinese name in the margins, whose letters are wider', () => {
     const name = '添加了一种新的付款方式'
-    const { names } = renderIn(
-      'inter',
-      graph({ nodes: [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)], links: WHOLE.links }),
-    )
+    const nodes = [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)]
+    const names = drawWith(graph({ nodes, links: WHOLE.links })).names()
     expect([names[0].text, names[2].text]).toEqual([name, name])
     expect(names[0].x - name.length * 12).toBeGreaterThanOrEqual(0)
     expect(names[2].x + name.length * 12).toBeLessThanOrEqual(WIDTH)
   })
 
-  it.each(FONTS)('stop short of the next step in %s', id => {
+  it.each(FONTS)('stop short of the next step in %s, and no sooner than they have to', id => {
     const nodes = [node('a0', 'home', 0), node('b1', `${LONG}_${LONG}_${LONG}`, 1), node('c2', 'pricing', 2)]
-    const { names, bars } = renderIn(
-      id,
+    const { names, bars } = drawWith(
       graph({
         nodes: [...nodes, node('d3', 'checkout', 3)],
         links: [...WHOLE.links, { source: 2, target: 3, value: 40, sourceName: 'pricing', targetName: 'checkout' }],
       }),
+      id,
     )
-    const { text, x } = names[1]
+    const { text, x } = names()[1]
     expect(text).toMatch(/^payment_method_added_.*…$/)
-    expect(x + widthIn(id, text)).toBeLessThan(bars[2])
+    const left = bars()[2] - x - widthIn(id, text)
+    expect(left).toBeGreaterThan(5)
+    // The gap to the next step, and one letter more would have been in it.
+    expect(left).toBeLessThan(18)
+  })
+
+  it('are measured again in the font that another theme brings', () => {
+    const { wear, names } = drawWith(SIX, 'figtree')
+    const inFigtree = names()
+    act(() => void wear('space-grotesk'))
+    expect(names()).not.toEqual(inFigtree)
+    expect(names()).toEqual(drawWith(SIX, 'space-grotesk').names())
+  })
+
+  // A browser downloads a font once something is drawn in it, and each of its alphabets from a file of its own.
+  const giveFonts = () => {
+    const canvas = giveCanvas()
+    const asked: { font: string; text: string; come: () => void }[] = []
+    const load = (font: string, text: string) => new Promise<void>(come => void asked.push({ font, text, come }))
+    Object.defineProperty(document, 'fonts', { configurable: true, value: Object.assign(new EventTarget(), { load }) })
+    onTestFinished(() => void Reflect.deleteProperty(document, 'fonts'))
+    return {
+      download: () => {
+        canvas.standIn = 20
+      },
+      arrive: (id: TextFont, letter: string) =>
+        act(async () => {
+          canvas.standIn = undefined
+          for (const { font, text, come } of asked) if (font.includes(TEXT_FONTS[id]) && text.includes(letter)) come()
+        }),
+    }
+  }
+
+  it('are measured again once their font has loaded, and so are those of a later answer', async () => {
+    const { download, arrive } = giveFonts()
+    download()
+    const { names, answer } = drawWith(SIX)
+    expect(names()[0].text).toMatch(/^recom.*…$/)
+    await arrive('inter', 'r')
+    expect(names()[0].text).toBe(RECOMMENDED)
+    expect(names()).toEqual(drawWith(SIX).names())
+
+    const inRussian = { ...SIX, nodes: SIX.nodes.map(node => ({ ...node, name: 'оплата_прошла' })) }
+    download()
+    answer(inRussian)
+    expect(names()[0].text).toMatch(/^опла.*…$/)
+    await arrive('inter', 'о')
+    expect(names()[0].text).toBe('оплата_прошла')
+    expect(names()).toEqual(drawWith(inRussian).names())
+  })
+
+  it('are measured again once the font of another theme has loaded', async () => {
+    const { download, arrive } = giveFonts()
+    const { wear, names } = drawWith(SIX, 'figtree')
+    download()
+    act(() => void wear('space-grotesk'))
+    await arrive('space-grotesk', 'r')
+    expect(names()).toEqual(drawWith(SIX, 'space-grotesk').names())
+  })
+})
+
+describe('SankeyChart in a box that is a little too narrow', () => {
+  const longNames = ({ names }: ReturnType<typeof drawWith>) =>
+    names().flatMap(({ text }) => (text.startsWith('recom') ? [text] : []))
+
+  it.each([
+    ['1440px', 1085],
+    ['1366px', 1011],
+  ])('has all of its six steps in sight in a window of %s', (_, width) => {
+    inBox(width)
+    expect(drawWith(SIX).drawn()).toBe(width)
+  })
+
+  it('gives the outer names no more room than the others only where it needs to', () => {
+    inBox(1085)
+    const [first, second, ...others] = longNames(drawWith(SIX))
+    expect([first, others.at(-1)]).toEqual([RECOMMENDED, RECOMMENDED])
+    expect(second).toMatch(/…$/)
+
+    inBox(1011)
+    const all = longNames(drawWith(SIX))
+    expect(all).toHaveLength(6)
+    expect(new Set(all).size).toBe(1)
+    expect(all[0]).toMatch(/^recommendation_.*…$/)
+  })
+
+  it('gives them what short names at the other end leave', () => {
+    inBox(950)
+    const nodes = SIX.nodes.map(node => (node.stepDepth === 0 ? { ...node, name: 'search' } : node))
+    const all = longNames(drawWith({ ...SIX, nodes }))
+    expect(all).toHaveLength(5)
+    expect(new Set(all).size).toBe(1)
+    expect(all[0]).toMatch(/…$/)
+  })
+
+  it('scrolls once even that is too little, with the outer names whole again', () => {
+    inBox(900)
+    const chart = drawWith(SIX)
+    expect(chart.drawn()).toBeGreaterThan(900)
+    const names = longNames(chart)
+    expect([names[0], names.at(-1)]).toEqual([RECOMMENDED, RECOMMENDED])
+  })
+
+  // Their type is in rem, so the browser's font size setting scales it.
+  it('has its steps further apart for larger type', () => {
+    onTestFinished(() => void document.documentElement.style.removeProperty('font-size'))
+    inBox(900)
+    const usual = drawWith(SIX)
+    document.documentElement.style.fontSize = '20px'
+    const large = drawWith(SIX)
+    expect(large.drawn()).toBeGreaterThan(usual.drawn() * 1.1)
+    expect(longNames(large)[1].length).toBeGreaterThanOrEqual(longNames(usual)[1].length)
+  })
+})
+
+describe('SankeyChart edges', () => {
+  const scrollTo = (box: HTMLElement, left: number) => {
+    box.scrollLeft = left
+    fireEvent.scroll(box)
+  }
+
+  it('fade out at the sides where it goes on, and not at its ends', () => {
+    inScroller(900)
+    const { box, drawn } = drawWith(SIX)
+    expect(fadedSides(box)).toEqual(['right'])
+    scrollTo(box, 50)
+    expect(fadedSides(box)).toEqual(['left', 'right'])
+    scrollTo(box, drawn() - 900)
+    expect(fadedSides(box)).toEqual(['left'])
+    // What a browser can leave at the end, since it rounds what a box holds and what it shows each by itself.
+    scrollTo(box, drawn() - 900.6)
+    expect(fadedSides(box)).toEqual(['left'])
+  })
+
+  it('fade out both ways at once where a tile is too small for it', () => {
+    inScroller(400, 200)
+    const { box } = drawWith(SIX)
+    expect(fadedSides(box).sort()).toEqual(['bottom', 'right'])
+    // Otherwise each would show what the other hides.
+    expect(box.style.maskComposite).toBe('intersect')
+  })
+
+  // Those of a Mac lie over the chart, and take no room.
+  it('fade out before the scrollbars, not with them', () => {
+    inScroller(400, 200, 12)
+    const { box } = drawWith(SIX)
+    expect(fadedSides(box).sort()).toEqual(['bottom', 'right'])
+    // One can begin between two pixels of the screen, so the fade ends 1px into it.
+    expect(box.style.maskImage.match(/transparent calc\(100% - 11px\), #000 /g)).toHaveLength(2)
+  })
+
+  it('stop fading once their box has room for all of it', () => {
+    const { resize } = inScroller(900)
+    const { box } = drawWith(SIX)
+    expect(fadedSides(box)).toEqual(['right'])
+    resize(1400)
+    expect(fadedSides(box)).toEqual([])
   })
 })
 
