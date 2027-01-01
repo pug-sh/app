@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import type { Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { Marks } from './marks'
 import { chapterAt, PageTrack, Whereabouts } from './page-track'
-import { chaptersOf, marksOf, type Reached } from './steps'
+import { type Chapter, marksOf, type Reached } from './steps'
 
 // Half the thumb: its middle gets no closer to an end.
 const INSET_PX = 6
@@ -24,7 +24,7 @@ const SLIDER = cn(
 export const SeekBar = ({
   at,
   total,
-  pageUrl,
+  chapters,
   steps,
   reached,
   sliderRef,
@@ -34,7 +34,7 @@ export const SeekBar = ({
 }: {
   at: number
   total: number
-  pageUrl: string
+  chapters: Chapter[]
   steps: Step[]
   reached: Reached[]
   sliderRef: RefObject<HTMLInputElement | null>
@@ -43,7 +43,6 @@ export const SeekBar = ({
   onHold: (held: boolean) => void
 }) => {
   const [pointed, setPointed] = useState<number>()
-  const chapters = useMemo(() => chaptersOf(steps, total || 1, pageUrl), [steps, total, pageUrl])
   const marks = useMemo(() => marksOf(steps, total, reached), [steps, total, reached])
   const chapter = chapterAt(chapters, pointed)
   const [clock, length] = [replayClock(at), replayClock(total)]

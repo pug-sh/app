@@ -24,6 +24,11 @@ describe('loadEvents', () => {
     expect(fetchPage.mock.calls).toEqual([[''], ['1']])
   })
 
+  it('puts them in order of time, since the clock of a device can be set back', async () => {
+    const events = await loadEvents(serve([zip(meta, snapshot, change(8)), zip(change(5), change(9))]))
+    expect(events.map(event => event.timestamp)).toEqual([1, 2, 5, 8, 9])
+  })
+
   it("plays on past a chunk it can't read", async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const events = await loadEvents(serve([zip(meta, snapshot), new Uint8Array([1, 2, 3]), zip(change(9))]))

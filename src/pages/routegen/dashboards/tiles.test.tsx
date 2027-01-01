@@ -174,6 +174,24 @@ it("a KPI's name stays in the text font, where a chart's is a title", () => {
   expect(nameOf(DashboardTileViewMode.KPI, InsightType.FUNNEL)).toEqual(nameOf(DashboardTileViewMode.LINE))
 })
 
+// A few lines of it leave the smallest tile no room for its figure.
+it("keeps a KPI's description to one line, with all of it on hover, and a chart's whole", () => {
+  const description = 'Total time all users spent with the app on screen during the selected date range.'
+  const shown = (viewMode: DashboardTileViewMode) => {
+    const { unmount } = render(
+      <Provider store={createStore()}>
+        <DashboardTileBody tile={create(DashboardTileSchema, { ...trend(viewMode), description })} />
+      </Provider>,
+    )
+    const line = screen.getByText(description)
+    const found = { cut: line.classList.contains('truncate'), title: line.getAttribute('title') }
+    unmount()
+    return found
+  }
+  expect(shown(DashboardTileViewMode.KPI)).toEqual({ cut: true, title: description })
+  expect(shown(DashboardTileViewMode.LINE)).toEqual({ cut: false, title: null })
+})
+
 it('thins the strip of its own colour in a theme of hairlines, and in no other', () => {
   const strip = (line?: number) => {
     const store = createStore()

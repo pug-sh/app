@@ -112,7 +112,12 @@ export const TileShell = ({
             {flag}
           </div>
           {tile.description ? (
-            <p translate="no" className="mt-1 text-xs text-muted-foreground">
+            // The smallest KPI tile has room for one line beside its figure.
+            <p
+              translate="no"
+              className={`mt-1 text-xs text-muted-foreground ${isKpi ? 'truncate' : ''}`}
+              title={isKpi ? tile.description : undefined}
+            >
               {tile.description}
             </p>
           ) : null}
