@@ -5129,6 +5129,10 @@ msgstr "Crear"
 msgid "Create a private key"
 msgstr "Crea una clave privada"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an account"
+msgstr "Crear una cuenta"
+
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
 msgstr "Crear panel"
@@ -7077,6 +7081,10 @@ msgstr "Tiene su propio filtro: <0>{condition}</0>. Se aplican los dos."
 #: src/pages/routegen/insights/breakdown-step-chip.tsx
 msgid "Has no <0>{names}</0>"
 msgstr "No tiene <0>{names}</0>"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a payment declined"
+msgstr "Tener un pago rechazado"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -11403,6 +11411,10 @@ msgstr "Guardar como nota"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Save as PDF"
 msgstr "Guardar como PDF"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save something to the wishlist"
+msgstr "Guardar algo en la lista de deseos"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save to get the redirect URL to add in your identity provider."

@@ -5129,6 +5129,10 @@ msgstr "Создать"
 msgid "Create a private key"
 msgstr "Создайте приватный ключ"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an account"
+msgstr "Создать аккаунт"
+
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
 msgstr "Создать дашборд"
@@ -7077,6 +7081,10 @@ msgstr "У виджета свой фильтр <0>{condition}</0>. Действ
 #: src/pages/routegen/insights/breakdown-step-chip.tsx
 msgid "Has no <0>{names}</0>"
 msgstr "Здесь нет: <0>{names}</0>"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a payment declined"
+msgstr "Получить отказ в оплате"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -11403,6 +11411,10 @@ msgstr "Сохранить как заметку"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Save as PDF"
 msgstr "Сохранить как PDF"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save something to the wishlist"
+msgstr "Добавить что-нибудь в избранное"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save to get the redirect URL to add in your identity provider."

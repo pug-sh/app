@@ -5129,6 +5129,10 @@ msgstr "创建"
 msgid "Create a private key"
 msgstr "创建私有密钥"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an account"
+msgstr "注册账号"
+
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
 msgstr "创建看板"
@@ -7077,6 +7081,10 @@ msgstr "自带 <0>{condition}</0> 筛选条件。两者同时生效。"
 #: src/pages/routegen/insights/breakdown-step-chip.tsx
 msgid "Has no <0>{names}</0>"
 msgstr "没有 <0>{names}</0>"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a payment declined"
+msgstr "付款被拒绝"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -11403,6 +11411,10 @@ msgstr "保存为备注"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Save as PDF"
 msgstr "另存为 PDF"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save something to the wishlist"
+msgstr "将商品加入心愿单"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save to get the redirect URL to add in your identity provider."
