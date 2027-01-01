@@ -7,6 +7,7 @@ import {
   DashboardTileSchema,
   type GridPosition,
   GridPositionSchema,
+  InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { StoredDraft } from './draft-storage'
 import { isUnreadableTile } from './tile-settings'
@@ -43,6 +44,13 @@ export const patchTile = (dashboard: Dashboard, tileId: string, patch: Partial<D
   ...dashboard,
   tiles: dashboard.tiles.map(tile => (tile.id === tileId ? ({ ...tile, ...patch } as DashboardTile) : tile)),
 })
+
+/** Whether a tile asks the same in two versions of its dashboard. */
+export const asksTheSame = (tileId: string, one: Dashboard, other: Dashboard) => {
+  const [before, after] = [one, other].map(({ tiles }) => tiles.find(tile => tile.id === tileId)?.content)
+  if (before?.case !== 'insight' || after?.case !== 'insight') return false
+  return equals(InsightTileContentSchema, before.value, after.value)
+}
 
 // A draft on a server that reads other tiles than the one it began on: with a chart in it that this server doesn't know,
 // the whole save would be refused. Such a tile is taken as saved, with the draft's name, description and place.

@@ -67,6 +67,34 @@ describe('goal grants', () => {
   })
 })
 
+describe('own domain grants', () => {
+  it.each([OrgRole.VIEWER, OrgRole.MEMBER])('lets role %s see how the proxies are doing, and no more', role => {
+    expect(can(role)('read', 'endpoint')).toBe(true)
+    for (const action of ['create', 'update', 'delete'] as const) {
+      expect(can(role)(action, 'endpoint')).toBe(false)
+    }
+  })
+
+  // Pug believes what an entered proxy says about its visitors.
+  it.each(['create', 'update', 'delete'] as const)('lets an admin %s one', action => {
+    expect(can(OrgRole.ADMIN)(action, 'endpoint')).toBe(true)
+  })
+})
+
+describe('saved event grants', () => {
+  // Everyone picks them in charts, and making them is the team's.
+  it('lets a viewer read saved events but not write them', () => {
+    expect(can(OrgRole.VIEWER)('read', 'saved_event')).toBe(true)
+    for (const action of ['create', 'update', 'delete'] as const) {
+      expect(can(OrgRole.VIEWER)(action, 'saved_event')).toBe(false)
+    }
+  })
+
+  it.each(['create', 'update', 'delete'] as const)('lets a member %s one', action => {
+    expect(can(OrgRole.MEMBER)(action, 'saved_event')).toBe(true)
+  })
+})
+
 describe('tracking health grants', () => {
   it.each([OrgRole.VIEWER, OrgRole.MEMBER, OrgRole.ADMIN])('lets role %s read it, and no more', role => {
     expect(can(role)('read', 'tracking_health')).toBe(true)

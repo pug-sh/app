@@ -29,8 +29,10 @@ export type Resource =
   | 'project'
   | 'domain'
   | 'api_key'
+  | 'endpoint'
   | 'annotation'
   | 'goal'
+  | 'saved_event'
   | 'idea'
   | 'dashboard'
   | 'insight'
@@ -69,8 +71,10 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     // Every role reads the key list: it is what the settings page shows, and a private key
     // is only ever returned masked.
     api_key: ['read'],
+    endpoint: ['read'],
     annotation: ['read'],
     goal: ['read'],
+    saved_event: ['read'],
     idea: ['read'],
     dashboard: ['read'],
     insight: ['read'],
@@ -93,6 +97,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
   [OrgRole.MEMBER]: {
     annotation: 'all',
     goal: 'all',
+    saved_event: 'all',
     // Testing an idea is an update.
     idea: 'all',
     dashboard: 'all',
@@ -113,6 +118,8 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     // here rather than with MEMBER (read comes from VIEWER via INHERITS). Not `'all'`: the
     // backend defines no update action for a key, which is created and revoked, never edited.
     api_key: ['create', 'delete'],
+    // Pug believes what an entered proxy says about its visitors. Updating one is having Pug check it.
+    endpoint: 'all',
     // Checkout spends money and the portal reaches invoices. Not `'all'`: the backend defines no
     // update or delete on billing, since an entitlement is written by `pug billing`, never over the wire.
     billing: ['create'],

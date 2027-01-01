@@ -67,6 +67,31 @@ describe('sharedProperties', () => {
   it('has none before there is a step', () => {
     expect(sharedProperties([])).toEqual({ own: [], system: [], hasId: false })
   })
+
+  describe('with an event that has not come in yet', () => {
+    // The server lists Pug's own for it too, with a count of 0.
+    const unseen = (...known: string[]) => ({
+      ...create(GetFilterSchemaResponseSchema, {
+        customPropertyKeys: known.map(name => ({ name })),
+        autoPropertyKeys: [{ name: '$os' }, { name: '$pathname' }],
+      }),
+      unseen: true,
+    })
+
+    it('goes by the others, since it can still bring what they have', () => {
+      const steps = [
+        sent(['level', 'attempt_id'], ['$os']),
+        unseen('score'),
+        sent(['attempt_id', 'seed'], ['$os', '$city']),
+      ]
+      expect(sharedProperties(steps)).toEqual({ own: ['attempt_id'], system: ['$os'], hasId: true })
+    })
+
+    it('goes by what Pug knows of them while none has', () => {
+      const steps = [unseen('price', 'productId', 'my id'), unseen('productId', 'my id', 'amount', 'price')]
+      expect(sharedProperties(steps)).toEqual({ own: ['productId', 'price'], system: [], hasId: true })
+    })
+  })
 })
 
 const ofPeople = create(FunnelResultSchema, { series: [{ steps: [{ eventKind: 'level_started', total: 200 }] }] })

@@ -96,6 +96,15 @@ it.each<[string, EventFilter, string | undefined]>([
   expect(sizeViolation(each)).toBe(why)
 })
 
+// A saved event has several, which the server keeps together.
+it('says so of events that are too long only together', () => {
+  expect(sizeViolation(skus(7), skus(7))).toBeUndefined()
+  expect(sizeViolation(skus(9), skus(9))).toBe('The filters are too long. Use fewer or shorter values.')
+  expect(sizeViolation(event('purchase'), event('purchase', plan('a'.repeat(1025))))).toBe(
+    'A value can be at most 1,024 characters',
+  )
+})
+
 it.each(['', '#top'])('is none in an address without one: "%s"', hash => {
   expect(readGivenEvent(hash)).toBeUndefined()
 })

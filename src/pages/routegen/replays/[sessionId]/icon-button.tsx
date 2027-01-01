@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 // A button that says what it does, and by which key if it has one.
 export const IconButton = ({
@@ -23,7 +24,16 @@ export const IconButton = ({
       aria-label={label}
       aria-keyshortcuts={shortcut}
       onClick={onClick}
-      render={<Button variant="ghost" size="icon-sm" className={className} disabled={disabled} />}
+      render={
+        // It can be what was just pressed, as on the way to the last page, and a plain disabled one drops the focus.
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className={cn('aria-disabled:opacity-50', className)}
+          disabled={disabled}
+          focusableWhenDisabled
+        />
+      }
     >
       {children}
     </TooltipTrigger>

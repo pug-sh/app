@@ -1,5 +1,6 @@
-import type { GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { FunnelResult, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type EventSchema, withoutUnseen } from '@/hooks/use-global-filter-schema'
 import { isQueryable } from '@/lib/query-limits'
 
 // By its name alone. The capitals tell orderId from paid and grid.
@@ -10,18 +11,27 @@ export const looksLikeId = (name: string) =>
 export const sentNames = (keys: PropertyKeyMeta[]) =>
   keys.filter(({ name, count }) => count > 0n && isQueryable(name)).map(({ name }) => name)
 
+/** The project's own that an event was sent with, or that Pug knows one to bring that hasn't come in yet. */
+export const ownNames = ({ unseen, customPropertyKeys }: EventSchema) =>
+  // Nothing is counted of what Pug knows beforehand.
+  unseen ? customPropertyKeys.map(({ name }) => name).filter(isQueryable) : sentNames(customPropertyKeys)
+
 const inEach = ([first = [], ...rest]: string[][]) => {
   const others = rest.map(names => new Set(names))
   return first.filter(name => others.every(names => names.has(name)))
 }
 
-/** What the events of every step were sent with, the project's own named like an ID first. */
-export const sharedProperties = (steps: GetFilterSchemaResponse[]) => {
-  const own = inEach(steps.map(({ customPropertyKeys }) => sentNames(customPropertyKeys)))
+/**
+ * What the events of every step were sent with, the project's own named like an ID first. One that hasn't come in yet can
+ * still bring whatever the others have, so it rules nothing out. While none has come in, it is what Pug knows of them.
+ */
+export const sharedProperties = (steps: EventSchema[]) => {
+  const known = withoutUnseen(steps)
+  const own = inEach(known.map(ownNames))
   const ids = own.filter(looksLikeId)
   return {
     own: [...ids, ...own.filter(name => !looksLikeId(name))],
-    system: inEach(steps.map(({ autoPropertyKeys }) => sentNames(autoPropertyKeys))),
+    system: inEach(known.map(({ autoPropertyKeys }) => sentNames(autoPropertyKeys))),
     hasId: ids.length > 0,
   }
 }

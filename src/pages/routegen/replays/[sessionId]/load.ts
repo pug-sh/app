@@ -3,7 +3,7 @@ import type { ListRecordingChunksResponse, RecordingChunk } from '@/api/genproto
 
 export type ReplayEvent = Replayer['events'][number]
 
-const FULL_SNAPSHOT = 2
+export const FULL_SNAPSHOT = 2
 
 // One that can't be read is left out, as the server leaves out one it doesn't have.
 const eventsIn = async ({ data, sequenceNumber }: RecordingChunk): Promise<ReplayEvent[]> => {
@@ -29,5 +29,7 @@ export const loadEvents = async (fetchPage: (pageToken: string) => Promise<ListR
   } while (pageToken)
   // Anyone can upload a recording, and rrweb throws on what is no event.
   const events = chunks.flat().filter(event => event?.data && Number.isFinite(event.timestamp))
+  // The device's clock can be set back while it records.
+  events.sort((a, b) => a.timestamp - b.timestamp)
   return events.length > 1 && events.some(event => event.type === FULL_SNAPSHOT) ? events : []
 }

@@ -1,9 +1,11 @@
 import { Replayer } from '@rrweb/replay'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'jotai'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReplayEvent } from './load'
-import { Player } from './player'
+import { type Jump, Player } from './player'
+import { type Turn, turnsOf } from './turns'
 
 // rrweb's own player, all but the page it rebuilds, which happy-dom can't. Its clock never stands still, so nothing
 // here can wait inside act().
@@ -24,11 +26,21 @@ const change = (timestamp: number) => ({
   data: { source: 0, adds: [], removes: [], texts: [], attributes: [] },
 })
 
+const visit = { from: 0, to: 60_000 }
+const load = { ...visit, streamId: 'a', url: 'https://shop.example/' }
+
+// As the page around it does: whoever goes somewhere goes through it.
+const Visit = ({ turn, onBroken }: { turn: Turn; onBroken: () => void }) => {
+  const [jump, setJump] = useState<Jump>({ at: 0 })
+  return <Player turn={turn} pages={[]} total={visit.to} jump={jump} onSeek={setJump} onBroken={onBroken} />
+}
+
 const open = (...events: unknown[]) => {
   const onBroken = vi.fn()
+  const [turn] = turnsOf({ ...visit, loads: [load] }, [events as ReplayEvent[]], meta.timestamp)
   render(
     <Provider>
-      <Player events={events as ReplayEvent[]} duration={60_000} onBroken={onBroken} />
+      <Visit turn={turn} onBroken={onBroken} />
     </Provider>,
   )
   return onBroken
@@ -98,8 +110,8 @@ it('goes back to the page as it was, without the styles it had later', async () 
 // rrweb draws in timers of its own, where an error reaches nobody.
 describe('a visit that rrweb fails on', () => {
   it('is broken when it fails before the start', async () => {
-    const onBroken = open(meta, { ...snapshot, timestamp: { valueOf: 0, toString: 0 } })
-    await waitFor(() => expect(onBroken).toHaveBeenCalled())
+    const onBroken = open({ ...meta, data: undefined }, snapshot)
+    await waitFor(() => expect(onBroken).toHaveBeenCalledWith('a'))
   })
 
   it('is broken when its page fails', async () => {

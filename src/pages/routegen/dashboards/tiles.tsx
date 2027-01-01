@@ -112,7 +112,12 @@ export const TileShell = ({
             {flag}
           </div>
           {tile.description ? (
-            <p translate="no" className="mt-1 text-xs text-muted-foreground">
+            // The smallest KPI tile has room for one line beside its figure.
+            <p
+              translate="no"
+              className={`mt-1 text-xs text-muted-foreground ${isKpi ? 'truncate' : ''}`}
+              title={isKpi ? tile.description : undefined}
+            >
               {tile.description}
             </p>
           ) : null}
@@ -193,6 +198,7 @@ const opensNote = () => readNoteParam(window.location.search) !== undefined
 
 const DashboardInsightTile = ({
   tile,
+  findsStep,
   editing,
   onPatch,
   globalTimeRange,
@@ -204,6 +210,7 @@ const DashboardInsightTile = ({
   onMissed,
   spend,
 }: TileContentProps & {
+  findsStep?: boolean
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
@@ -265,6 +272,7 @@ const DashboardInsightTile = ({
           onMissed={onMissed}
           editing={editing}
           compact
+          findsStep={findsStep}
           held={!near || spend.waits}
         />
       </div>
@@ -332,6 +340,7 @@ const CORNER_BUTTON =
 
 export const DashboardTileBody = ({
   tile,
+  findsStep,
   editing,
   onPatch,
   onDuplicate,
@@ -343,6 +352,8 @@ export const DashboardTileBody = ({
   storedAnswers,
 }: {
   tile: DashboardTile
+  // Whether its funnel's split has no step yet.
+  findsStep?: boolean
   editing?: boolean
   onPatch?: (patch: Partial<DashboardTile>) => void
   onDuplicate?: (tile: DashboardTile) => void
@@ -418,6 +429,7 @@ export const DashboardTileBody = ({
         ) : (
           <DashboardInsightTile
             tile={tile}
+            findsStep={findsStep}
             editing={editing}
             onPatch={onPatch}
             globalTimeRange={timeRange}

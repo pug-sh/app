@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
-import { useApiKeys } from '@/hooks/use-api-keys'
+import type { ApiKeyList } from '@/hooks/use-api-keys'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { useTakeBack } from '@/hooks/use-take-back'
@@ -121,10 +121,9 @@ const NewPrivateKey = ({ value, onDismiss }: { value: string; onDismiss: () => v
   )
 }
 
-const ApiKeys = () => {
+const ApiKeys = ({ keys, loading, refreshing, error, reload }: ApiKeyList) => {
   const projectHeaders = useAtomValue(projectHeaderAtom)
   const projectsRPC = useAtomValue(projectsRPCAtom)
-  const { keys, loading, refreshing, error, reload } = useApiKeys()
 
   const [showCreate, setShowCreate] = useState(false)
   const [name, setName] = useState('')

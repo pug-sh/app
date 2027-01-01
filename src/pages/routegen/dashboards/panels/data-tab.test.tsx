@@ -619,9 +619,9 @@ describe('a tile opened with more events than its chart takes', () => {
     render(<DataTab tile={tileOf(InsightType.FUNNEL, 22)} onPatch={onPatch} />)
     removeFirstRow()
     expect(onPatch).toHaveBeenCalledTimes(1)
-    const [patch, opening] = onPatch.mock.calls[0]
+    const [patch, found] = onPatch.mock.calls[0]
     expect(kindsOf(patch)).toEqual(Array.from({ length: 21 }, (_, i) => `event_${i + 1}`))
-    expect(opening).toBe(false)
+    expect(found).toBe(false)
   })
 
   it('keeps every event when its own type is picked again', () => {

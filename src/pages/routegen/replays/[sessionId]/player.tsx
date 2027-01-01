@@ -2,8 +2,8 @@ import { t } from '@lingui/core/macro'
 import { Replayer } from '@rrweb/replay'
 import { useAtom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
-import { Check, Link, Maximize, Minimize, Pause, Play } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Check, Link, Maximize, Minimize, Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { reportError } from '@/analytics/sentry'
 import { OptionChip } from '@/components/option-chip'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,10 +14,10 @@ import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import type { Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { IconButton } from './icon-button'
-import type { ReplayEvent } from './load'
 import { usePlayerKeys } from './player-keys'
 import { SeekBar } from './seek-bar'
-import type { Reached } from './steps'
+import { chaptersOf, type Page, type Reached } from './steps'
+import { eventsOf, type Turn } from './turns'
 import '@rrweb/replay/dist/style.css'
 
 const SPEEDS = [1, 2, 4, 8].map(value => ({ value, label: `${value}×` }))
@@ -39,44 +39,57 @@ const playFrom = (replayer: Replayer, at: number) => {
   replayer.addEvent({ type: 3, data: { source: 16 }, timestamp: replayer.getMetaData().startTime + at })
 }
 
+// How long before a moment the replay starts, to show it happen.
+const LEAD_IN_MS = 1000
+
 const NO_STEPS: Step[] = []
 const NONE: Reached[] = []
 
+// A moment to go to, or to start just before.
+export type Jump = { at: number; before?: boolean }
+
+// Every time is in ms from the start of the visit.
 export const Player = ({
-  events,
-  pageUrl = '',
+  turn,
+  pages,
   steps = NO_STEPS,
   reached = NONE,
-  duration,
+  total,
   jump,
   linkAt,
   onTime,
+  onSeek,
   onEnd,
   onSkip,
   onBroken,
 }: {
-  events: ReplayEvent[] | null
-  // The page it starts on.
-  pageUrl?: string
+  // What to play now, undefined while it loads.
+  turn: Turn | undefined
+  pages: Page[]
   // What to mark on the seek bar.
   steps?: Step[]
   reached?: Reached[]
-  duration: number
+  total: number
   // Goes there, and again for each new one.
-  jump?: { at: number }
+  jump: Jump
   // A link that opens the replay at a moment.
   linkAt?: (at: number) => string
   onTime?: (at: number) => void
+  onSeek: (jump: Jump) => void
+  // To the next turn, if there is one.
   onEnd?: () => void
   // To another replay, by its distance in the list.
   onSkip?: (steps: number) => void
-  onBroken: () => void
+  onBroken: (streamId: string) => void
 }) => {
   const stageRef = useRef<HTMLDivElement>(null)
   const sliderRef = useRef<HTMLInputElement>(null)
-  const [made, setMade] = useState<{ events: ReplayEvent[]; replayer: Replayer } | null>(null)
-  // Never the one of the page load before, which is still there as the next one begins.
-  const replayer = made?.events === events ? made.replayer : null
+  // The last one stays in sight while the next one loads.
+  const shownRef = useRef(turn)
+  shownRef.current = turn ?? shownRef.current
+  const shown = shownRef.current
+  const [made, setMade] = useState<{ turn: Turn; replayer: Replayer } | null>(null)
+  const replayer = turn && made?.turn === turn ? made.replayer : null
   const [playing, setPlaying] = useState(true)
   const [held, setHeld] = useState(false)
   // A hidden tab draws no frames, and the replay would jump ahead once the tab is shown again.
@@ -91,22 +104,30 @@ export const Player = ({
   const [full, setFull] = useState(false)
   const fullRef = useRef(full)
   fullRef.current = full
-  const total = replayer?.getMetaData().totalTime ?? duration
-  const at = replayer ? Math.min(time, total) : 0
+  const onEndRef = useRef(onEnd)
+  onEndRef.current = onEnd
+  const at = replayer ? time : jump.at
   const running = playing && !held && !hidden
+  const chapters = useMemo(() => chaptersOf(pages, total || 1), [pages, total])
+  const page = Math.max(
+    0,
+    pages.findLastIndex(({ from }) => from <= at),
+  )
+  const [previous, next] = [pages[page - 1], pages[page + 1]]
 
   const attempt = <T,>(run: () => T) => {
     try {
       return run()
     } catch (err) {
       reportError(err)
-      onBroken()
+      if (shown) onBroken(shown.load.streamId)
     }
   }
 
-  useEffect(() => {
+  // Before the browser paints, or an empty frame would flash between two pages.
+  useLayoutEffect(() => {
     const stage = stageRef.current
-    if (!events || !stage) return
+    if (!shown || !stage) return
     // Anyone can upload a recording, so never set UNSAFE_replayCanvas: it lets the recorded page run scripts.
     const config = {
       root: stage,
@@ -115,7 +136,7 @@ export const Player = ({
       // Its warnings print what was recorded.
       showWarning: false,
     }
-    const replayer = attempt(() => new Replayer(events, config))
+    const replayer = attempt(() => new Replayer(eventsOf(shown), config))
     if (!replayer) return
     const drawing = replayer as unknown as Drawing
     const { rebuildFullSnapshot, timer } = drawing
@@ -139,9 +160,9 @@ export const Player = ({
     replayer.on('resize', fit)
     replayer.speedService.subscribe(state => setSkipping(state.matches('skipping')))
     replayer.on('finish', () => {
-      setTime(replayer.getMetaData().totalTime)
-      if (onEnd) onEnd()
-      else setPlaying(false)
+      if (onEndRef.current) return onEndRef.current()
+      setTime(total)
+      setPlaying(false)
     })
     // A dialog that opens in the recording takes the focus from the controls, so give it back.
     const keepFocus = ({ target }: FocusEvent) =>
@@ -152,17 +173,16 @@ export const Player = ({
         if (target instanceof HTMLElement) target.focus({ preventScroll: true })
       })
     window.addEventListener('blur', keepFocus, true)
-    setMade({ events, replayer })
-    setTime(0)
+    setMade({ turn: shown, replayer })
+    setTime(shown.from)
     return () => {
       window.removeEventListener('blur', keepFocus, true)
       observer.disconnect()
       replayer.destroy()
       setMade(null)
       setSkipping(false)
-      setPlaying(true)
     }
-  }, [events])
+  }, [shown])
 
   // A new speed ends a skip, so it waits until the skip is over.
   useEffect(() => {
@@ -170,11 +190,14 @@ export const Player = ({
   }, [replayer, speed, skipInactive, skipping])
 
   useEffect(() => {
-    if (!replayer || !running) return
-    // Its clock is far below zero until it has played once.
-    attempt(() => playFrom(replayer, Math.max(0, replayer.getCurrentTime())))
+    if (!replayer || !turn || !running) return
+    const { start, to } = turn
+    const place = replayer.getCurrentTime()
+    // Far below zero until it has played once. The effect below starts a new one.
+    if (place >= 0) attempt(() => playFrom(replayer, place))
     let frame = requestAnimationFrame(function tick() {
-      setTime(replayer.getCurrentTime())
+      const now = start + replayer.getCurrentTime()
+      if (now < to) setTime(now)
       frame = requestAnimationFrame(tick)
     })
     return () => {
@@ -183,29 +206,31 @@ export const Player = ({
     }
   }, [replayer, running])
 
-  const seek = (to: number) => {
-    if (!replayer) return
+  useEffect(() => {
+    if (!replayer || !turn) return
+    const moment = jump.before && running ? jump.at - LEAD_IN_MS : jump.at
+    // Nothing was recorded between two turns.
+    const to = Math.max(turn.from, Math.min(turn.to, moment))
+    const place = to - turn.start
     // Ends a skip, or it would go on at full speed from beyond the place it was skipping to.
     replayer.setConfig({ skipInactive: false })
     replayer.setConfig({ skipInactive })
-    attempt(() => (running ? playFrom(replayer, to) : replayer.pause(to)))
-    setTime(to)
-  }
-
-  // A little before it while the replay runs, to see it happen.
-  const seekBefore = (moment: number) => seek(running ? Math.max(0, moment - 1000) : moment)
-  const seekBeforeRef = useRef(seekBefore)
-  seekBeforeRef.current = seekBefore
-  const onMark = useCallback((mark: number) => {
-    seekBeforeRef.current(mark)
-    sliderRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    if (replayer && jump) seekBeforeRef.current(jump.at)
+    attempt(() => (running ? playFrom(replayer, place) : replayer.pause(place)))
+    setTime(Math.max(turn.from, moment))
   }, [replayer, jump])
 
-  useEffect(() => onTime?.(at), [onTime, at])
+  const seek = (at: number) => onSeek({ at })
+  const onMark = useCallback(
+    (mark: number) => {
+      onSeek({ at: mark, before: true })
+      sliderRef.current?.focus()
+    },
+    [onSeek],
+  )
+
+  useEffect(() => {
+    if (replayer) onTime?.(at)
+  }, [onTime, replayer, at])
 
   const toggle = () => {
     if (!playing && at >= total) seek(0)
@@ -275,12 +300,15 @@ export const Player = ({
           inert
           className="flex size-full items-center justify-center scheme-light *:shrink-0 [&_iframe]:bg-white"
         />
-        {!events && (
-          <Skeleton
+        {!turn && (
+          // Most page loads come quickly, so it is a while before it covers the last one.
+          <div
             role="status"
             aria-label={t`Loading replay`}
-            className="absolute inset-0 rounded-none bg-muted-foreground/8"
-          />
+            className={cn('absolute inset-0', shown && 'animate-in delay-300 fade-in fill-mode-backwards')}
+          >
+            <Skeleton className="size-full rounded-none bg-muted-foreground/8" />
+          </div>
         )}
         {toggled > 0 && (
           <span
@@ -296,16 +324,23 @@ export const Player = ({
       <div className="@container border-t border-border px-3 py-2 text-xs text-muted-foreground tabular-nums print:hidden">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-52 flex-1 items-center gap-3">
-            <IconButton label={playing ? t`Pause` : t`Play`} shortcut="K" onClick={toggle}>
-              {playing ? <Pause /> : <Play />}
-            </IconButton>
+            <div className="flex">
+              <IconButton label={t`Previous page`} disabled={!previous} onClick={() => seek(previous.from)}>
+                <SkipBack />
+              </IconButton>
+              <IconButton label={playing ? t`Pause` : t`Play`} shortcut="K" onClick={toggle}>
+                {playing ? <Pause /> : <Play />}
+              </IconButton>
+              <IconButton label={t`Next page`} disabled={!next} onClick={() => seek(next.from)}>
+                <SkipForward />
+              </IconButton>
+            </div>
             <div className="min-w-0 flex-1 pt-2">
-              {/* The recording's own length places what is on it, so that waits for it. */}
               <SeekBar
                 at={at}
                 total={total}
-                pageUrl={pageUrl}
-                steps={replayer ? steps : NO_STEPS}
+                chapters={chapters}
+                steps={steps}
                 reached={reached}
                 sliderRef={sliderRef}
                 onSeek={seek}
@@ -314,7 +349,9 @@ export const Player = ({
               />
             </div>
             <span>
-              {replayClock(at)} / {replayClock(total)}
+              {replayClock(at)}
+              {/* On a phone the seek bar needs the room, and the header says how long it is. */}
+              <span className="@max-md:hidden"> / {replayClock(total)}</span>
             </span>
           </div>
           {/* Where the slider would get short, they take a second line, and full screen the end of the first. */}

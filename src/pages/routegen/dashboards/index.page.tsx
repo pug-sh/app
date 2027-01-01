@@ -107,13 +107,13 @@ const Dashboards = () => {
     }
   }, [])
 
-  const handleCreate = async ({ from, dashboard, matches }: Incoming) => {
+  const handleCreate = async ({ from, dashboard, matches, saved }: Incoming) => {
     if (!project) return
     setCreating(true)
     try {
       const copy = clone(DashboardsServiceUpsertRequestSchema, dashboard)
       copy.displayName = dashboardName(newName.trim())
-      copy.tiles = withMatches(copy.tiles, matches)
+      copy.tiles = withMatches(copy.tiles, matches, saved)
       const feature = from === 'project' ? COPY_TO_PROJECT : PASTE
       const { id } = await createCopied(copy, { feature, matched: matches.size, projectId: project.id })
       // Somebody who went elsewhere meanwhile stays there.

@@ -151,7 +151,7 @@ const OTHER_FONTS_GLYPH_PX = byGlyph([
   [10.5, 'wжфюФ'],
   [11.5, '#%MшщМЫ'],
   [12, 'mЖ'],
-  [12.5, '@W…Ю'],
+  [12.5, '@WЮ'],
   [13.5, 'ШЩ'],
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
@@ -170,13 +170,15 @@ export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
 export const rootScale = () => (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
 
+// oxlint-disable-next-line pug/no-bare-text -- a CSS font
+const labelFont = (weight: number) => `${weight} ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
+
 let ruler: CanvasRenderingContext2D | null | undefined
 
 const widthIn = (weight: number, label: string) => {
   if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d')
   if (!ruler) return yAxisLabelWidth(label) * rootScale()
-  // oxlint-disable-next-line pug/no-bare-text -- a CSS font
-  ruler.font = `${weight} ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
+  ruler.font = labelFont(weight)
   return ruler.measureText(label).width
 }
 
@@ -185,18 +187,27 @@ export const labelWidth = (label: string) => widthIn(500, label)
 
 export const boldLabelWidth = (label: string) => widthIn(700, label)
 
+export const plainLabelWidth = (label: string) => widthIn(400, label)
+
+export const plainLabelFont = () => labelFont(400)
+
 /** The letters of a text as they are read. An accent stays with its letter, and a flag is one, not two. */
-export const lettersOf = (text: string) => Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
+export function* lettersOf(text: string) {
+  for (const { segment } of new Intl.Segmenter().segment(text)) yield segment
+}
 
 /** Cuts such a label to `room` px, or to nothing where not even its first letter fits. */
-export const shorten = (text: string, room: number) => {
-  if (labelWidth(text) <= room) return text
-  const letters = lettersOf(text)
-  for (let end = letters.length - 1; end > 0; end--) {
-    const cut = `${letters.slice(0, end).join('').trimEnd()}…`
-    if (labelWidth(cut) <= room) return cut
+export const shorten = (text: string, room: number, widthOf = labelWidth) => {
+  if (widthOf(text) <= room) return text
+  let [kept, shortened] = ['', '']
+  // From the start. From the end, an address of a thousand letters would be measured a thousand times.
+  for (const letter of lettersOf(text)) {
+    kept += letter
+    const cut = `${kept.trimEnd()}…`
+    if (widthOf(cut) > room) break
+    shortened = cut
   }
-  return ''
+  return shortened
 }
 
 // The vendored axis scores tick layouts on how even they look, never on whether the labels fit, and

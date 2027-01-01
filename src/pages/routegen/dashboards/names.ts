@@ -1,18 +1,27 @@
 import { clone } from '@bufbuild/protobuf'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
-import { type DashboardTileInput, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type DashboardTile,
+  type DashboardTileInput,
+  DashboardTileInputSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   type InsightQuerySpec,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { PROPERTY_NAME } from '@/lib/query-limits'
+import { findSaved, isSavedKind, liveOnes, savedKind } from '@/lib/saved-events'
 import { filterNumericSchema } from '../insights/numeric-schema'
+import { choseBots } from './query'
 
 // A name that a chart reads: an event, a property of events, or one of people, which only a filter reads. `numeric` is
-// a property that some chart calculates with.
-export type UsedName = { kind: 'event' | 'property' | 'profile'; name: string; numeric: boolean }
+// a property that some chart calculates with. A saved event is named by its id, and `label` is what people call it,
+// where somebody knows.
+export type UsedName = { kind: 'event' | 'property' | 'profile'; name: string; numeric: boolean; label?: string }
 
 export type Match = { name: string; source: PropertySource }
 
@@ -82,16 +91,32 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
   }
 }
 
-const specOf = ({ content }: DashboardTileInput) => (content.case === 'insight' ? content.value.spec : undefined)
+type AnyTile = Pick<DashboardTile | DashboardTileInput, 'content'>
+
+const specOf = ({ content }: AnyTile) => (content.case === 'insight' ? content.value.spec : undefined)
+
+/** The saved events that tiles name, each once. */
+export const savedKindsIn = (tiles: readonly AnyTile[]) => {
+  const names = tiles.flatMap(tile => {
+    const spec = specOf(tile)
+    return spec ? eventNames(spec) : []
+  })
+  return [...new Set(names.filter(isSavedKind))]
+}
 
 const KINDS = ['event', 'property', 'profile'] as const
 
-// The names these tiles read that the project has never sent, events first. None for a project without events, which has
-// nothing to pick from.
-export const missingNames = (tiles: readonly DashboardTileInput[], schema: GetFilterSchemaResponse) => {
+// The names these tiles read that the project has never sent, events first, and the saved events that it doesn't have,
+// which `savedNames` can name. None for a project without events, which has nothing to pick from.
+export const missingNames = (
+  tiles: readonly DashboardTileInput[],
+  schema: GetFilterSchemaResponse,
+  saved: readonly SavedEvent[] = [],
+  savedNames: Readonly<Record<string, string>> = {},
+) => {
   if (schema.events.length === 0) return []
   const known = {
-    event: new Set(schema.events.map(({ name }) => name)),
+    event: new Set([...schema.events.map(({ name }) => name), ...liveOnes(saved).map(savedKind)]),
     property: new Set([...schema.autoPropertyKeys, ...schema.customPropertyKeys].map(({ name }) => name)),
     profile: new Set(schema.profilePropertyKeys.map(({ name }) => name)),
   }
@@ -100,7 +125,9 @@ export const missingNames = (tiles: readonly DashboardTileInput[], schema: GetFi
     // One of pug's own, which every project has.
     if (used.name.startsWith('$') || known[used.kind].has(used.name)) return undefined
     const key = nameKey(used)
-    missing.set(key, { ...used, numeric: used.numeric || !!missing.get(key)?.numeric })
+    const label = isSavedKind(used.name) ? findSaved(used.name, saved)?.displayName || savedNames[used.name] : undefined
+    const numeric = used.numeric || !!missing.get(key)?.numeric
+    missing.set(key, { ...used, numeric, ...(label && { label }) })
     return undefined
   }
   for (const tile of tiles) {
@@ -119,14 +146,20 @@ export const choicesFor = ({ kind, numeric }: UsedName, schema: GetFilterSchemaR
 
 const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
-const suggestFor = (used: UsedName, schema: GetFilterSchemaResponse): Match | undefined => {
-  const written = plain(used.name)
+const suggestFor = (
+  used: UsedName,
+  schema: GetFilterSchemaResponse,
+  saved: readonly SavedEvent[],
+): Match | undefined => {
+  const written = plain(used.label ?? used.name)
   if (!written) return undefined
   const { events, autoPropertyKeys, customPropertyKeys, profilePropertyKeys } = choicesFor(used, schema)
   const alike = ({ name }: { name: string }) => plain(name) === written
   if (used.kind === 'event') {
-    const event = events.find(alike)
-    return event && { name: event.name, source: PropertySource.UNSPECIFIED }
+    // In place of a saved one alone: an event can be in a kind of chart that takes none.
+    const own = isSavedKind(used.name) && liveOnes(saved).find(({ displayName }) => alike({ name: displayName }))
+    const name = own ? savedKind(own) : events.find(alike)?.name
+    return name ? { name, source: PropertySource.UNSPECIFIED } : undefined
   }
   const sources = [
     [PropertySource.CUSTOM, customPropertyKeys],
@@ -141,21 +174,33 @@ const suggestFor = (used: UsedName, schema: GetFilterSchemaResponse): Match | un
 }
 
 // The project's names that are written almost the same, such as signup for sign_up.
-export const suggestMatches = (missing: readonly UsedName[], schema: GetFilterSchemaResponse) => {
+export const suggestMatches = (
+  missing: readonly UsedName[],
+  schema: GetFilterSchemaResponse,
+  saved: readonly SavedEvent[] = [],
+) => {
   const matches = new Map<string, Match>()
   for (const used of missing) {
-    const match = suggestFor(used, schema)
+    const match = suggestFor(used, schema, saved)
     if (match) matches.set(nameKey(used), match)
   }
   return matches
 }
 
-export const withMatches = (tiles: readonly DashboardTileInput[], matches: ReadonlyMap<string, Match>) =>
+/** `saved` are the events that this project has saved, which a match can be one of. */
+export const withMatches = (
+  tiles: readonly DashboardTileInput[],
+  matches: ReadonlyMap<string, Match>,
+  saved: readonly SavedEvent[],
+) =>
   tiles.map(tile => {
     const renamed = clone(DashboardTileInputSchema, tile)
     const spec = specOf(renamed)
     if (!spec) return renamed
+    const areBotsChosen = choseBots(spec)
     mapNames(spec, used => matches.get(nameKey(used)))
+    const includeBots = areBotsChosen || specReadsBotOnlyData(spec, saved)
+    if (spec.includeBots !== includeBots) spec.includeBots = includeBots
     // Two names can have the same match, and the server refuses to split a chart twice by one property.
     const properties = spec.breakdowns.map(({ property }) => property)
     const isFirst = (_: unknown, i: number) => properties.indexOf(properties[i]) === i

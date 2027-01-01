@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import type { Step } from '../profiles/[profileId]/sessions/[sessionId]/fold'
 import { MarkTooltip } from './[sessionId]/marks'
 import { chapterAt, PageTrack, Whereabouts } from './[sessionId]/page-track'
-import { chaptersOf, goalsOf, isPageView, type Mark, marksOf, type Reached } from './[sessionId]/steps'
+import { chaptersOf, goalsOf, isPageView, type Mark, marksOf, pagesOf, type Reached } from './[sessionId]/steps'
 
 // The pointer is taken to mean a mark this near.
 const NEAR_PX = 6
@@ -49,7 +49,10 @@ export const VisitStrip = memo(function VisitStrip({
 }) {
   useAtomValue(themeRevisionAtom)
   const [pointed, setPointed] = useState<number>()
-  const chapters = useMemo(() => chaptersOf(steps, total, firstUrl), [steps, total, firstUrl])
+  const chapters = useMemo(
+    () => chaptersOf(pagesOf(steps, [], [{ streamId: '', url: firstUrl, from: 0, to: total }]), total),
+    [steps, total, firstUrl],
+  )
   const marks = useMemo(() => {
     const told = steps.filter(step => !isPageView(step.event) || goalsOf([step], reached).length > 0)
     return marksOf(told, total, reached)
