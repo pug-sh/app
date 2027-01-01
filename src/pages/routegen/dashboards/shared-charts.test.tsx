@@ -10,7 +10,7 @@ import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/da
 import { type InsightShare, InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { readIncludeBotsParam } from '@/hooks/use-filter-query-params'
+import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
@@ -221,6 +221,18 @@ describe('the menu of a link', () => {
     expect(searchParams.get('ef')).toContain('signup')
     const asked = ['tf', 'tt'].map(name => new Date(Number(searchParams.get(name))).toISOString())
     expect(asked).toEqual(['2026-11-30T00:00:00.000Z', NOW.toISOString()])
+  })
+
+  it('opens it in Insights as the link draws it', async () => {
+    links[1] = create(InsightShareSchema, { ...REVENUE, visualization: { suffix: ' orders', runningTotal: true } })
+    await open()
+    const item = within(await openMenu(1)).getByRole('menuitem', { name: 'Open in Insights' })
+    const { search } = new URL(item.getAttribute('href') ?? '', window.location.origin)
+    expect(readFilterQueryParams(search)).toMatchObject({
+      look: { view: 'bar-grouped', options: { suffix: ' orders', runningTotal: true } },
+      comparePrior: false,
+      parseWarning: null,
+    })
   })
 
   // Insights includes them for that event by itself.

@@ -1,4 +1,4 @@
-import { create, equals } from '@bufbuild/protobuf'
+import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
@@ -9,10 +9,7 @@ import { toast } from 'sonner'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import {
-  type VisualizationOptions,
-  VisualizationOptionsSchema,
-} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { VisualizationOptionsSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   Granularity,
   InsightQuerySpecSchema,
@@ -97,7 +94,6 @@ import {
   insightTypes,
   isIncompleteNumericAggregation,
   measureKinds,
-  type ViewMode,
   viewDrawsNotes,
   viewModes,
   viewShowsRangeValues,
@@ -150,6 +146,7 @@ import {
   sortTrendSeries,
 } from './helpers'
 import { LastStepSplit } from './last-step-split'
+import { formatOnly, isMeasuredAs, isSameLook, type Look, lookOf, measuresOf, withOptions, withoutFormat } from './look'
 import { buildMapQuery, countryCountsFromTopKRows, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
 import { lacksNesting, nestedParts, sunburstBlockedReason } from './nested-totals'
@@ -192,6 +189,7 @@ import {
 } from './user-flow'
 import { UserFlowControls } from './user-flow-controls'
 import { linesAtZero, rangesByStart, showsUsualRange, useChartUsual, usualRangeNeeds } from './usual-range'
+import { tileValueFormat } from './value-format'
 import { notWithWeekdayHour, weekdayHourBlockedReason, weekdayHourRangeReason } from './weekday-hour-view'
 
 // The hours of a week are a view of Trends here, so an address that asks for them opens as one.
@@ -207,12 +205,6 @@ const getInitialGranularity = (initialGranularity: Granularity | undefined) => {
     return initialGranularity
   }
   return Granularity.DAY
-}
-
-// The view that an address asks for. Most are drawn from the same answer as a line, and are not in it.
-const viewAt = ({ insightType, nestBreakdowns }: ReturnType<typeof readFilterQueryParams>): ViewMode => {
-  if (insightType === InsightType.WEEKDAY_HOUR) return 'weekday-hour'
-  return nestBreakdowns ? 'sunburst' : 'line'
 }
 
 const Insights = () => {
@@ -233,11 +225,8 @@ const Insights = () => {
   )
   const [kept, keep] = useKeptPage<{
     timeRange: TimeRange | undefined
-    timelineOpen: boolean
-    viewMode: ViewMode
-    visualization: VisualizationOptions
-    funnelView: 'conversion' | 'timing'
-    timingPlot: TimingPlot
+    look: Look
+    formatOf: readonly string[]
     hasSkippers: boolean
   }>()
 
@@ -263,11 +252,13 @@ const Insights = () => {
   const [pickedGranularity, setGranularity] = useState(() =>
     clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
   )
-  const [pickedView, setPickedView] = useState(() => kept?.viewMode ?? viewAt(initialFilterState))
+  const [look, setLook] = useState(() => kept?.look ?? initialFilterState.look)
+  const changeLook = useCallback((next: Partial<Look>) => setLook(last => ({ ...last, ...next })), [])
+  const { view: pickedView, funnelView, timingPlot, timelineOpen } = look
+  const pickTimingPlot = useCallback((plot: TimingPlot) => changeLook({ timingPlot: plot }), [changeLook])
   const [comparePrior, setComparePrior] = useState(initialFilterState.comparePrior)
   // As it was picked. A second event, bars or an average only put it aside.
   const [usualRange, setUsualRange] = useState(initialFilterState.includeUsualRange)
-  const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
   // Only a funnel's link brings this, and it lasts as long as the two events.
@@ -279,8 +270,6 @@ const Insights = () => {
     userFlowConfig.form === openedFlow.form &&
     userFlowConfig.from === openedFlow.from &&
     userFlowConfig.to === openedFlow.to
-  const [funnelView, setFunnelView] = useState(() => kept?.funnelView ?? 'conversion')
-  const [timingPlot, setTimingPlot] = useState(() => kept?.timingPlot ?? 'violin')
   const [funnelOptions, setFunnelOptions] = useState(() => ({
     conversionWindow: initialFilterState.conversionWindow,
     includeStepTiming: initialFilterState.includeStepTiming,
@@ -424,7 +413,7 @@ const Insights = () => {
   const showFunnelTiming = hasFunnelViews && !showOverTime && funnelView === 'timing'
   const pickFunnelView = (view: typeof funnelView | 'over-time') => {
     setFunnelOptions(last => ({ ...last, includePoints: view === 'over-time' }))
-    setFunnelView(view === 'timing' ? view : 'conversion')
+    changeLook({ funnelView: view === 'timing' ? view : 'conversion' })
   }
   const wholeLimit = useMemo(() => (showOverTime ? wholePeriodLimit(timeRange) : undefined), [showOverTime, timeRange])
   const conversionWindow = funnelOptions.conversionWindow ?? wholeLimit
@@ -445,68 +434,6 @@ const Insights = () => {
   const cookielessPersonBased = isPersonBasedInsight(insightType, topK)
   const cookielessBlocked = cookielessBlockedReason(insightType)
   const countsCookieless = includeCookieless && !cookielessBlocked
-
-  useEffect(() => {
-    writeFilterQueryParams(sentEntries, propFilters, {
-      insightType: askedType,
-      formulas: isTrends ? formulas.formulas : undefined,
-      granularity,
-      timeRange,
-      exactStart,
-      comparePrior: drawsOverDates && comparePrior,
-      breakdowns,
-      breakdownStep,
-      breakdownLimit,
-      nestBreakdowns: isSunburst,
-      includeUsualRange: drawsTrends && usualRange,
-      userFlowConfig: isUserFlow ? userFlowConfig : undefined,
-      ...funnelOptions,
-      topK: isTopK ? topK : undefined,
-      map: isMap ? map : undefined,
-      retention: retentionOptions,
-      includeCookieless: cookielessMatters ? includeCookieless : undefined,
-    })
-    writeIncludeBotsParam(includeBots)
-  }, [
-    sentEntries,
-    formulas.formulas,
-    isTrends,
-    drawsOverDates,
-    propFilters,
-    askedType,
-    granularity,
-    timeRange,
-    exactStart,
-    comparePrior,
-    usualRange,
-    breakdowns,
-    breakdownStep,
-    breakdownLimit,
-    isSunburst,
-    isUserFlow,
-    userFlowConfig,
-    funnelOptions,
-    isTopK,
-    topK,
-    isMap,
-    map,
-    retentionOptions,
-    includeCookieless,
-    cookielessMatters,
-    includeBots,
-  ])
-  const [timelineOpen, setTimelineOpen] = useState(kept?.timelineOpen ?? false)
-  useEffect(() =>
-    keep({ timeRange, timelineOpen, viewMode: pickedView, visualization, funnelView, timingPlot, hasSkippers }),
-  )
-  // The address has the last two only while they are drawn.
-  const isViewInAddress = pickedView === 'line' || isWeekdayHour || isSunburst
-  const hasOwnLook =
-    timelineOpen ||
-    funnelView !== 'conversion' ||
-    timingPlot !== 'violin' ||
-    !isViewInAddress ||
-    !equals(VisualizationOptionsSchema, visualization, create(VisualizationOptionsSchema))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -641,6 +568,70 @@ const Insights = () => {
     own.includeUsualRange = !usualRangeNeeds(own)
     return sentSpec(own)
   }, [spec, usualOf])
+  // Only a link brings how the numbers are printed, as dollars or as "orders", and the page has no control for it. So it
+  // is there for as long as the chart is about the same numbers, and comes back with them.
+  const formSpec = useMemo(() => withFormulas(askedSpec, drawnBy), [askedSpec, drawnBy])
+  const [formatOf] = useState(() => kept?.formatOf ?? measuresOf(formSpec))
+  const { includePoints } = funnelOptions
+  // What the address, a tile and a link to the chart have of it. The rest waits for the chart that it was picked on.
+  const ownLook = useMemo(
+    () =>
+      lookOf({ insightType: askedType, includePoints }, isMeasuredAs(formSpec, formatOf) ? look : withoutFormat(look)),
+    [askedType, includePoints, formSpec, formatOf, look],
+  )
+  useEffect(() => {
+    writeFilterQueryParams(sentEntries, propFilters, {
+      insightType: askedType,
+      formulas: isTrends ? formulas.formulas : undefined,
+      granularity,
+      timeRange,
+      exactStart,
+      comparePrior: drawsOverDates && comparePrior,
+      breakdowns,
+      breakdownStep,
+      breakdownLimit,
+      nestBreakdowns: isSunburst,
+      includeUsualRange: drawsTrends && usualRange,
+      look: ownLook,
+      userFlowConfig: isUserFlow ? userFlowConfig : undefined,
+      ...funnelOptions,
+      topK: isTopK ? topK : undefined,
+      map: isMap ? map : undefined,
+      retention: retentionOptions,
+      includeCookieless: cookielessMatters ? includeCookieless : undefined,
+    })
+    writeIncludeBotsParam(includeBots)
+  }, [
+    sentEntries,
+    formulas.formulas,
+    isTrends,
+    drawsOverDates,
+    propFilters,
+    askedType,
+    granularity,
+    timeRange,
+    exactStart,
+    comparePrior,
+    usualRange,
+    ownLook,
+    breakdowns,
+    breakdownStep,
+    breakdownLimit,
+    isSunburst,
+    isUserFlow,
+    userFlowConfig,
+    funnelOptions,
+    isTopK,
+    topK,
+    isMap,
+    map,
+    retentionOptions,
+    includeCookieless,
+    cookielessMatters,
+    includeBots,
+  ])
+  useEffect(() => keep({ timeRange, look, formatOf, hasSkippers }))
+
   const retentionLacks = totalsMissing(askedSpec)
   // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
   // than the controls add.
@@ -845,7 +836,7 @@ const Insights = () => {
   )
   const overTimeBefore = useOverTime(prior.funnel, reportingTimeZone, nameOf)
 
-  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
+  const analysis = useMemo(() => tileAnalysis(look.options, resultSpec), [look.options, resultSpec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
   const { rolling, runningTotal } = analysis
   const usualShown = showsUsualRange({
@@ -1045,12 +1036,22 @@ const Insights = () => {
     [handleTimeRangeChange, exactStart, limit],
   )
 
+  // The answer on screen can still be about the numbers before.
+  const valueFormat = useMemo(() => {
+    const own = noteChart && isMeasuredAs(noteChart, formatOf) ? formatOnly(look.options) : undefined
+    return sessionFormat(noteChart, tileValueFormat(own))
+  }, [noteChart, formatOf, look.options])
+  // For a tile and a link of its own.
+  const chartOptions = drawsOverDates
+    ? (ownLook.options ?? create(VisualizationOptionsSchema))
+    : formatOnly(ownLook.options)
+
   const chartRef = useRef<HTMLDivElement>(null)
   const timelineId = useId()
   const hasNotes = isNewAndLost || showOverTime || (drawsTrends && viewDrawsNotes(viewMode))
   const toggleTimeline = () => {
     if (!timelineOpen) trackFeature({ featureId: 'notes.timeline', featureName: 'Notes timeline' })
-    setTimelineOpen(!timelineOpen)
+    changeLook({ timelineOpen: !timelineOpen })
   }
   let drawnCount = isSunburst ? nestedTotals.length : resultSeriesCount
   if (result.case === 'topK') drawnCount = topKRows.length
@@ -1195,7 +1196,7 @@ const Insights = () => {
         viewReason={
           showFunnelTiming ? t`A link can't show this view yet. Switch it back to Conversion first.` : undefined
         }
-        visualization={drawsOverDates ? visualization : undefined}
+        visualization={chartOptions}
         granularity={granularity}
         range={timeRange}
       />
@@ -1212,7 +1213,7 @@ const Insights = () => {
       icon={BarChart3}
       options={viewModes(isSessions)}
       value={viewMode}
-      onChange={setPickedView}
+      onChange={view => changeLook({ view })}
       isOptionDisabled={view => {
         if (view === 'sunburst') return sunburstBlocked
         if (view !== 'weekday-hour') return null
@@ -1267,7 +1268,7 @@ const Insights = () => {
                     : undefined
                 }
                 viewMode={viewMode}
-                visualization={drawsOverDates ? visualization : undefined}
+                visualization={chartOptions}
                 range={timeRange}
               />
             ) : null}
@@ -1280,7 +1281,7 @@ const Insights = () => {
     >
       <div
         ref={bar.watch}
-        data-lost-on-reload={hasOwnLook || undefined}
+        data-lost-on-reload={!isSameLook(look, ownLook) || undefined}
         className={cn(
           '-mx-page-gutter px-page-gutter space-y-2 border-b border-border/50 bg-background -mt-4 pt-1 pb-2 mb-4',
           stickyClassName,
@@ -1346,13 +1347,13 @@ const Insights = () => {
               )}
               {(showOverTime || (drawsTrends && takesAnalysis)) && (
                 <AnalysisMenu
-                  viz={visualization}
+                  viz={ownLook.options}
                   view={showOverTime ? 'line' : viewMode}
                   granularity={granularity}
                   buckets={resultKey === queryKey ? countBuckets() : undefined}
                   autoLimit={autoLimit}
                   spec={tileSpec ?? askedSpec}
-                  onChange={next => setVisualization(last => ({ ...last, ...next }))}
+                  onChange={next => setLook(last => ({ ...last, options: withOptions(last.options, next) }))}
                   onUsualRange={setUsualRange}
                 />
               )}
@@ -1627,7 +1628,7 @@ const Insights = () => {
                 funnelSeriesData={funnelSeriesData}
                 funnelResult={funnelResult}
                 timingPlot={showFunnelTiming ? timingPlot : undefined}
-                onTimingPlot={setTimingPlot}
+                onTimingPlot={pickTimingPlot}
                 overTime={overTime}
                 overTimeBefore={overTimeBefore}
                 overTimeHelp={overTimeHelp}
@@ -1639,7 +1640,7 @@ const Insights = () => {
                 alike={alike}
                 onTakeAlike={alike ? takeAlike : undefined}
                 movesOn={queried?.goesOn && !!timeRange?.label}
-                valueFormat={sessionFormat(resultSpec)}
+                valueFormat={valueFormat}
                 spendHas={spendHas}
                 onCurrency={addsUp ? showCurrency : undefined}
                 onFilterSpend={ofSpend && spendHas ? filterSpend : undefined}
@@ -1665,7 +1666,7 @@ const Insights = () => {
             id={timelineId}
             onClose={() => {
               document.getElementById(`${timelineId}-trigger`)?.focus()
-              setTimelineOpen(false)
+              changeLook({ timelineOpen: false })
             }}
           />
         )}

@@ -44,7 +44,9 @@ const BreakdownTile = ({
           via {event}, broken down by {property}
         </Trans>
       }
-      menu={<OverviewTileMenu title={title} query={query} range={range} granularity={granularity} />}
+      menu={
+        <OverviewTileMenu title={title} query={query} range={range} granularity={granularity} viewMode={viewMode} />
+      }
       contentClassName="flex flex-col"
       className="h-[480px]"
     >

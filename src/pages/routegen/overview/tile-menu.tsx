@@ -1,14 +1,17 @@
 import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { MoreHorizontal } from 'lucide-react'
+import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity, QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { cn } from '@/lib/utils'
+import { type CompareTo, drawsPrior } from '../dashboards/compare-query'
 import { getInitialGranularity } from '../dashboards/query'
 import { TileLinkItems } from '../dashboards/tile-links'
+import { tileLook } from '../dashboards/tile-settings'
 import { overviewLinks } from './overview-links'
 
 // An Overview tile's `…` button, for a tile that is a `group/tile`. It is hidden by opacity alone, so its room is kept
@@ -21,6 +24,8 @@ export const OverviewTileMenu = ({
   pageQuery,
   range,
   granularity = getInitialGranularity(query),
+  viewMode = DashboardTileViewMode.LINE,
+  compareTo = 'off',
   className,
 }: {
   title: string
@@ -29,10 +34,15 @@ export const OverviewTileMenu = ({
   pageQuery?: QueryRequest
   range: TimeRange
   granularity: Granularity | undefined
+  // How the tile draws it, where that isn't a plain line or the one way that its kind has.
+  viewMode?: DashboardTileViewMode
+  compareTo?: CompareTo
   className?: string
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const links = overviewLinks(query, { range, granularity, timeZone }, pageQuery)
+  const look = tileLook(query.spec, { viewMode })
+  const comparePrior = drawsPrior(compareTo, viewMode, query.spec)
+  const links = overviewLinks(query, { range, granularity, timeZone, look, comparePrior }, pageQuery)
   if (!links.insights && !links.events && !links.people) return null
   return (
     <DropdownMenu>

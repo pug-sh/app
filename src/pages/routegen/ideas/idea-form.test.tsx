@@ -1,20 +1,35 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { CreateResponseSchema, type Outcome } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { PreviewResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
-import { CALL, counts, goal, HEADERS, have, held, PRICING } from '@/test/goals'
+import { CALL, counts, globex, goal, HEADERS, have, held, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
-import { EXPORTED, haveIdeas, INVITED, mount, UNTESTED } from '@/test/ideas'
+import {
+  chosen,
+  EXPORTED,
+  haveEvents,
+  haveIdeas,
+  haveVisitors,
+  INVITED,
+  idea,
+  ideasAnswer,
+  large,
+  mount,
+  reaching,
+  UNTESTED,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
+import { named } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 vi.mock('@/api/rpc', async () => {
@@ -28,13 +43,15 @@ vi.mock('@/analytics/pug', async importOriginal => ({
   trackFeature: (await import('@/test/goals-rpc')).trackFeature,
 }))
 
-const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+const TEST_IT = 'Let Pug test it'
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: named(name) })
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
-const form = () => screen.queryByRole('form', { name: 'New idea' })
+const form = () => screen.queryByRole('form')
+const inForm = () => within(form() as HTMLElement)
 const said = () => form()?.querySelector('p')?.textContent
-const status = () => within(form() as HTMLElement).getByRole('status')
+const status = () => inForm().getByRole('status')
 // Base UI's buttons that keep the focus say so with aria-disabled.
-const canTest = () => button('Test it').getAttribute('aria-disabled') !== 'true' && !button('Test it').disabled
+const canTest = () => button(TEST_IT).getAttribute('aria-disabled') !== 'true' && !button(TEST_IT).disabled
 const option = (name: string | RegExp) => screen.findByRole('option', { name })
 const pick = async (opener: string, name: string | RegExp) => {
   await press(opener)
@@ -42,10 +59,6 @@ const pick = async (opener: string, name: string | RegExp) => {
   await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
 }
 
-const sends = (...names: string[]) =>
-  insightsRPC.getFilterSchema.mockImplementation(async () =>
-    create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 9n })) }),
-  )
 const APP = ['app_open', 'friend_invited', 'report_exported', 'paid']
 const SITE = ['page_view', 'click', 'signed_up']
 const seen = (...values: string[]) =>
@@ -57,17 +70,29 @@ const sent = () => {
   return { event: plain(event), to: kind.case === 'sameDayEvent' ? plain(kind.value.event) : kind.case }
 }
 
-const openIn = async (...events: string[]) => {
-  sends(...events)
-  await mount()
-  await press('New idea')
+const openIn = (...events: string[]) => {
+  haveEvents(...events)
+  return mount()
 }
+// Beside what the project has tried already.
+const openBeside = async (...events: string[]) => {
+  const store = await openIn(...events)
+  await press(TEST_IT)
+  return store
+}
+
+const COME_BACK =
+  'Pug checks whether people who do it on their first day come back in the second week more often than similar people.'
+const reach = (what: string) =>
+  `Pug checks whether visitors who do it reach “${what}” later that day more often than similar visitors.`
 
 beforeEach(() => {
   vi.resetAllMocks()
+  localStorage.clear()
   window.history.replaceState(null, '', '/p/p1/ideas')
   have()
   haveIdeas()
+  haveVisitors(1000)
   seen()
   goalsRPC.preview.mockResolvedValue(create(PreviewResponseSchema, { counts: counts(3912n, 40n) }))
   ideasRPC.create.mockResolvedValue(create(CreateResponseSchema, { idea: INVITED }))
@@ -75,19 +100,22 @@ beforeEach(() => {
 
 describe('an idea in an app', () => {
   it('starts on an event and on coming back', async () => {
+    have(PRICING)
     await openIn(...APP)
+    expect(large().textContent).toBe('What do you think brings people back?')
+    expect(chosen()).toBe('People coming back')
     expect(button('Event').getAttribute('aria-pressed')).toBe('true')
-    expect(said()).toBe('People who do Pick an event on their first day come back in the second week more often.')
+    expect(said()).toBe(COME_BACK)
     expect(canTest()).toBe(false)
   })
 
-  it('is written down with its event, and leads to its row', async () => {
+  it('is written down with its event, and is large then', async () => {
     haveIdeas(EXPORTED)
-    await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
-    expect(said()).toBe('People who do friend_invited on their first day come back in the second week more often.')
+    await openBeside(...APP)
+    await pick('Pick an event', 'Friend invited')
+    expect(button('Friend invited')).toBeTruthy()
     haveIdeas(EXPORTED, INVITED)
-    await press('Test it')
+    await press(TEST_IT)
 
     expect(ideasRPC.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), HEADERS)
     expect(sent()).toEqual({
@@ -95,7 +123,9 @@ describe('an idea in an app', () => {
       to: 'secondWeekReturn',
     })
     expect(form()).toBeNull()
-    expect(document.activeElement).toBe(button('friend_invited'))
+    expect(large().textContent).toBe('Friend invited')
+    expect(document.activeElement).toBe(large())
+    expect(window.location.search).toBe('?idea=i1')
   })
 })
 
@@ -104,65 +134,114 @@ describe('an idea on a website', () => {
     have(CALL, PRICING)
     seen('/docs')
     await openIn(...SITE)
+    expect(large().textContent).toBe('What do you think leads to “Call us”?')
     expect(button('Page').getAttribute('aria-pressed')).toBe('true')
     await pick('Pick a page', '/docs')
-    expect(said()).toBe('People who open /docs more often reach Call us later that day.')
-    await press('Test it')
+    expect(said()).toBe(reach('Call us'))
+    await press(TEST_IT)
     expect(sent()).toEqual({
       event: plainEvent(pageEvent('/docs', '/docs/')),
       to: plainEvent(buttonEvent('Book a call')),
     })
   })
 
-  it('has no result before one is picked where there is no goal', async () => {
+  it('starts on coming back where there is no goal', async () => {
     seen('/docs')
     await openIn(...SITE)
     await pick('Pick a page', '/docs')
-    expect(said()).toBe('People who open /docs more often pick what they do later that day.')
-    expect(canTest()).toBe(false)
-
-    await pick('pick what they do', 'signed_up')
-    expect(said()).toBe('People who open /docs more often do signed_up later that day.')
+    expect(said()).toBe(COME_BACK)
     expect(canTest()).toBe(true)
   })
 
-  it('says how a button is pressed, and what comes of it in the second week', async () => {
+  // The choice above and the one in the sentence are the same.
+  it('goes on with another choice, wherever that is made', async () => {
+    have(CALL)
     seen('Watch the tour')
     await openIn(...SITE)
     await press('Button')
     await pick('Pick a button', 'Watch the tour')
-    await pick('pick what they do', 'come back in the second week')
-    expect(said()).toBe('People who press Watch the tour on their first day come back in the second week more often.')
+    await press('People coming back')
+    expect(large().textContent).toBe('What do you think brings people back?')
+    expect(said()).toBe(COME_BACK)
+
+    await pick('come back in the second week', 'Call us')
+    expect(chosen()).toBe('Call us')
+    expect(said()).toBe(reach('Call us'))
+    expect(button('Watch the tour')).toBeTruthy()
   })
 })
 
+// What was filled in would be gone.
+it('stays when its sentence goes on to what has ideas already', async () => {
+  have(CALL)
+  haveIdeas(INVITED)
+  await openIn(...APP)
+  await press('Call us')
+  await pick('Pick an event', 'Report exported')
+  await pick('reach “Call us”', 'come back in the second week')
+  expect(large().textContent).toBe('What do you think brings people back?')
+  expect(button('Report exported')).toBeTruthy()
+
+  await press('Cancel')
+  expect(large().textContent).toBe('Friend invited')
+})
+
 describe('what an idea can say', () => {
-  it('offers coming back, each goal by its name, and any other event', async () => {
+  it('offers coming back, each goal by its name, and any other event in words', async () => {
     have(PRICING, goal({ id: 'g4', displayName: 'Paid', event: { kind: 'paid' } }))
-    await openIn('page_view', 'paid', 'signed_up')
-    await press('reach Pricing')
+    await openIn('page_view', 'paid', 'signup', 'tour_finished')
+    await press('reach “Pricing”')
     await option('come back in the second week')
     expect(screen.getAllByRole('option').map(({ textContent }) => textContent)).toEqual([
       'come back in the second week',
       'Pricing',
       'Paid',
-      'page_view',
-      'signed_up',
+      'Open a pagepage_view',
+      'Create an accountsignup',
+      // Its own name says the same.
+      'Tour finished',
     ])
+  })
+
+  it('has an event that is no goal among the choices as long as it is picked', async () => {
+    haveIdeas(EXPORTED)
+    await openBeside(...APP)
+    await pick('come back in the second week', 'Paid')
+    expect(chosen()).toBe('Paid')
+    expect(large().textContent).toBe('What do you think leads to “Paid”?')
+
+    await press('Cancel')
+    expect(chosen()).toBe('People coming back')
+    expect(screen.queryByRole('button', { name: 'Paid' })).toBeNull()
   })
 
   it('leaves out what it is about, and says so when both are the same', async () => {
     await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
+    await pick('Pick an event', 'Friend invited')
     await press('come back in the second week')
-    await option('paid')
-    expect(screen.queryByRole('option', { name: 'friend_invited' })).toBeNull()
-    await act(async () => fireEvent.click(await option('paid')))
-    expect(said()).toBe('People who do friend_invited more often do paid later that day.')
+    await option('Paid')
+    expect(screen.queryByRole('option', { name: 'Friend invited' })).toBeNull()
+    await act(async () => fireEvent.click(await option('Paid')))
+    expect(said()).toBe(reach('Paid'))
 
-    await pick('friend_invited', /^paid/)
-    expect(within(form() as HTMLElement).getByText('An idea needs two different things.')).toBeTruthy()
+    await pick('Friend invited', 'Paid')
+    expect(inForm().getByText('An idea needs two different things.')).toBeTruthy()
     expect(canTest()).toBe(false)
+  })
+
+  // Whoever wrote the code looks for the name in it, and everybody else for what people do.
+  it('finds an event by what people do, and by its own name', async () => {
+    await openIn('app_open', 'signup', 'wishlist_added', 'tour_finished')
+    await press('Pick an event')
+    await option(/Create an account/)
+    const find = async (text: string) => {
+      fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: text } })
+      await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1))
+      return screen.getByRole('option').textContent
+    }
+    expect(await find('account')).toBe('Create an accountsignup')
+    expect(await find('signup')).toBe('Create an accountsignup')
+    expect(await find('tour_f')).toBe('Tour finished')
   })
 
   // The server refuses one that goes by who somebody is. No other test picks this event: its properties are kept for a
@@ -175,7 +254,7 @@ describe('what an idea can say', () => {
         profilePropertyKeys: [{ name: 'company' }],
       }),
     )
-    await pick('Pick an event', /^ordered/)
+    await pick('Pick an event', 'Ordered')
 
     fireEvent.click(await screen.findByText('Filter'))
     expect(await screen.findByText('amount')).toBeTruthy()
@@ -185,7 +264,7 @@ describe('what an idea can say', () => {
   // Whoever saw that would go on until one fits.
   it('says how many did it, and never how many got there', async () => {
     await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
+    await pick('Pick an event', 'Friend invited')
     expect(await screen.findByText('3,912 people did this in the last 30 days.')).toBeTruthy()
     expect(goalsRPC.preview.mock.calls.map(([{ event }]) => event.kind)).toEqual(['friend_invited'])
     expect(form()?.textContent).not.toMatch(/40|%/)
@@ -215,7 +294,7 @@ describe('what an idea can say', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     counting()
     await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
+    await pick('Pick an event', 'Friend invited')
     expect(await screen.findByText("Couldn't count it just now")).toBeTruthy()
     expect(status().querySelector('[data-slot="skeleton"]')).toBeNull()
     expect(canTest()).toBe(true)
@@ -241,23 +320,22 @@ describe('what an idea can say', () => {
 
   it('says only what holds now on a page that a browser has translated', async () => {
     await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
+    await pick('Pick an event', 'Friend invited')
     expect(await screen.findByText('3,912 people did this in the last 30 days.')).toBeTruthy()
     translatePage(status())
 
     goalsRPC.preview.mockReturnValue(held().call)
-    await pick('friend_invited', /^report_exported/)
+    await pick('Friend invited', 'Report exported')
     expect(status().textContent).toBe('')
   })
 })
 
 it('marks all of its text', async () => {
   have(CALL)
-  sends(...APP)
+  haveEvents(...APP, 'signup')
   speakTestLanguage()
   await mount()
-  await press(wide('New idea'))
-  await pick(wide('Pick an event'), /^friend_invited/)
+  await pick(wide('Pick an event'), 'Friend invited')
   await press(wide('come back in the second week'))
   await option('Call us')
   expect(await screen.findByText(wide('people did this in the last 30 days.'), { exact: false })).toBeTruthy()
@@ -266,43 +344,42 @@ it('marks all of its text', async () => {
 
 describe('writing it down', () => {
   const filled = async () => {
-    await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
+    haveIdeas(EXPORTED)
+    const store = await openBeside(...APP)
+    await pick('Pick an event', 'Friend invited')
+    return store
   }
 
-  it('leads to the row that says the same already', async () => {
-    haveIdeas(INVITED, EXPORTED)
-    await openIn(...APP)
-    await pick('Pick an event', /^friend_invited/)
-    await press('Test it')
-    expect(screen.getAllByText('friend_invited')).toHaveLength(1)
-    expect(document.activeElement).toBe(button('friend_invited'))
+  it('leads to the one that says the same already', async () => {
+    haveIdeas(EXPORTED, INVITED)
+    await openBeside(...APP)
+    await pick('Pick an event', 'Friend invited')
+    await press(TEST_IT)
+    expect(large().textContent).toBe('Friend invited')
+    expect(screen.getAllByText('Friend invited')).toHaveLength(1)
     expect(ideasRPC.test).not.toHaveBeenCalled()
   })
 
-  it('puts it on top until the page is opened again', async () => {
-    const names = () => [...document.querySelectorAll('[data-idea] button')].map(({ textContent }) => textContent)
+  it('shows it large while it is tested, whatever else is worth trying', async () => {
     haveIdeas(INVITED)
-    await filled()
+    await openBeside(...APP)
+    await pick('Pick an event', 'Report exported')
     ideasRPC.create.mockResolvedValue(create(CreateResponseSchema, { idea: UNTESTED }))
     ideasRPC.test.mockReturnValue(held().call)
     haveIdeas(INVITED, UNTESTED)
-    await press('Test it')
-    expect(names()).toEqual(['tour_finished', 'friend_invited', 'Set as goal'])
-
-    cleanup()
-    await mount()
-    expect(names()).toEqual(['friend_invited', 'Set as goal', 'tour_finished', 'Test now'])
+    await press(TEST_IT)
+    expect(large().textContent).toBe('Tour finished')
+    expect(screen.getByText('Testing')).toBeTruthy()
   })
 
   it('keeps what was filled in when it is refused, and says why', async () => {
     await filled()
     ideasRPC.create.mockRejectedValue(refusedBecause('IDEA_LIMIT_REACHED', Code.FailedPrecondition))
-    await press('Test it')
+    await press(TEST_IT)
     expect(screen.getByRole('alert').textContent).toBe(
       'A project can have at most 50 ideas. Delete one to add another.',
     )
-    expect(said()).toMatch(/^People who do friend_invited/)
+    expect(button('Friend invited')).toBeTruthy()
     expect(canTest()).toBe(true)
   })
 
@@ -310,7 +387,7 @@ describe('writing it down', () => {
     await filled()
     const written = held()
     ideasRPC.create.mockReturnValue(written.call)
-    await press('Test it')
+    await press(TEST_IT)
     await act(async () => fireEvent.submit(form() as HTMLElement))
     expect(ideasRPC.create).toHaveBeenCalledOnce()
     // And can't be left while it is on its way.
@@ -320,16 +397,76 @@ describe('writing it down', () => {
     expect(form()).toBeNull()
   })
 
+  // A server can leave it out.
+  it('can be pressed again where the answer does not say which idea it is, and shows it with the next list', async () => {
+    await openIn(...APP)
+    await pick('Pick an event', 'Friend invited')
+    ideasRPC.create.mockResolvedValue(create(CreateResponseSchema))
+    const list = held()
+    ideasRPC.list.mockReturnValue(list.call)
+    await press(TEST_IT)
+    expect(canTest()).toBe(true)
+
+    await list.land(ideasAnswer([INVITED]))
+    expect(large().textContent).toBe('Friend invited')
+  })
+
+  it('changes nothing in another project that was opened by then', async () => {
+    const store = await filled()
+    const written = held()
+    ideasRPC.create.mockReturnValue(written.call)
+    await press(TEST_IT)
+    await act(async () => store.set(activeProjectAtom, globex))
+    await written.land(create(CreateResponseSchema, { idea: INVITED }))
+    expect(window.location.search).toBe('')
+    expect(localStorage.getItem('pug:ideas::p2')).toBeNull()
+  })
+
+  it('leaves who has gone on to another choice by then where they are', async () => {
+    have(CALL)
+    haveIdeas(INVITED)
+    await openIn(...APP)
+    await press('Call us')
+    await pick('Pick an event', 'Report exported')
+    const written = held()
+    ideasRPC.create.mockReturnValue(written.call)
+    await press(TEST_IT)
+    await press('People coming back')
+    await written.land(
+      create(CreateResponseSchema, { idea: idea({ ...EXPORTED, outcome: reaching(buttonEvent('Book a call')) }) }),
+    )
+    expect(chosen()).toBe('People coming back')
+    expect(large().textContent).toBe('Friend invited')
+  })
+
   it('is left with Escape or Cancel, and nothing is written', async () => {
     await filled()
     fireEvent.keyDown(form() as HTMLElement, { key: 'Escape' })
     expect(form()).toBeNull()
-    expect(document.activeElement).toBe(button('New idea'))
+    expect(large().textContent).toBe('Nothing stands out yet')
+    expect(document.activeElement).toBe(button(TEST_IT))
 
-    await press('New idea')
+    await press(TEST_IT)
     await press('Cancel')
     expect(form()).toBeNull()
     expect(ideasRPC.create).not.toHaveBeenCalled()
+  })
+
+  it('brings back what was large before it', async () => {
+    haveIdeas(INVITED, EXPORTED)
+    window.history.replaceState(null, '', '/p/p1/ideas?open=i2')
+    await openBeside(...APP)
+    await press('Cancel')
+    expect(large().textContent).toBe('Report exported')
+    expect(button('Hide how Pug knows').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  // There is nothing behind it.
+  it('stays where there is no idea yet', async () => {
+    await openIn(...APP)
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    fireEvent.keyDown(form() as HTMLElement, { key: 'Escape' })
+    expect(form()).toBeTruthy()
   })
 
   it.each(COMPOSING)('stays at an Escape while %s', async (_, key) => {
@@ -342,7 +479,7 @@ describe('writing it down', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await filled()
     ideasRPC.create.mockRejectedValue(new ConnectError('down', Code.Unavailable))
-    await press('Test it')
+    await press(TEST_IT)
     expect(screen.getByRole('alert')).toBeTruthy()
   })
 })

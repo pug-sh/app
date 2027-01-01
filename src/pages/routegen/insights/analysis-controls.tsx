@@ -39,6 +39,8 @@ import { tileValueFormat, type ValueFormat } from './value-format'
 
 const MAX_GOALS = 5
 const GOAL_LABEL_MAX = 40
+// More than any number needs. On Insights each key goes to the address, and Safari takes only 100 in ten seconds.
+const GOAL_VALUE_MAX = 20
 const WEEK_SECONDS = 604_800
 
 type AnalysisProps = {
@@ -233,6 +235,7 @@ function GoalRow({
     <div className="flex items-center gap-1.5">
       <Input
         aria-label={unit ? t`Target in ${unit}` : t`Target`}
+        maxLength={GOAL_VALUE_MAX}
         className="h-7 w-20 shrink-0 px-2 text-xs md:text-xs"
         value={draft ?? typedGoal(goal.value, format)}
         onFocus={event => event.target.select()}

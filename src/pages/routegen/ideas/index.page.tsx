@@ -1,74 +1,276 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Lightbulb, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Lightbulb } from 'lucide-react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
+import { trackFeature } from '@/analytics/pug'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
+import { Choice } from '@/components/choice'
 import Page from '@/components/layout/page'
 import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
-import { SkeletonRows } from '@/components/skeleton-rows'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { dropGivenEvent, readGivenEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
-import { readOpenRows, toggleRow } from '@/lib/open-rows'
+import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, projectEventsAtom } from '@/pages/routegen/events/filter-schema.atoms'
+import { startType } from '../goals/choice-pickers'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
+import { sameEvent } from '../goals/same-event'
+import { readShown, showInAddress } from './address'
+import { type Aim, aimOf, aimsOf, choicesOf, linkedIn, startAim } from './aims'
+import { AskForGoal } from './ask-for-goal'
 import { IdeaForm } from './idea-form'
-import { Columns, Section } from './idea-section'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
-import { sectionsOf } from './outcomes'
-import { isRecent, TopNotes } from './top-notes'
+import { isRecent, NoAnswer } from './no-answer'
+import { OneThing } from './one-thing'
+import { ideasPrefsAtom } from './picked.atoms'
+import { PileLists } from './pile-lists'
+import { pilesOf } from './piles'
+import { useRecognized } from './recognized'
+import { EventName } from './thing-name'
+import { useIsHere } from './use-is-here'
+import { isReturn } from './verdicts'
 
-const SKELETON_BLOCKS = ['ml-9 h-3 w-full max-w-32', 'ml-auto h-3 w-8', 'ml-auto h-3 w-8', 'ml-10 h-3 w-24', []]
+const BLOCK = 'max-w-full bg-muted-foreground/15'
 
-// The rows stand where a section's first ones will: below its heading, the count under that on a phone, and the table's
-// head.
+// The choices, and a name in large between its two lines.
 const Loading = () => (
-  <div className="@container">
-    <div className="max-sm:pb-5.5">
-      <Skeleton className="mb-11 h-3 w-56 bg-muted-foreground/15 @max-2xl:mb-14.25" />
-    </div>
-    <table className="w-full table-fixed @max-2xl:[&_td+td]:hidden">
-      <Columns />
-      <SkeletonRows className="h-10.25 @max-2xl:h-15.5" blocks={SKELETON_BLOCKS} rows={3} />
-    </table>
+  <div>
+    <span className="sr-only">
+      <Trans>Loading</Trans>
+    </span>
+    <Skeleton className={`mt-2 mb-11 h-3 w-80 ${BLOCK}`} />
+    <Skeleton className={`h-3 w-64 ${BLOCK}`} />
+    <Skeleton className={`mt-4 h-7 w-96 ${BLOCK}`} />
+    <Skeleton className={`mt-5 h-3 w-40 ${BLOCK}`} />
   </div>
 )
 
-const NoIdeas = ({ canWrite }: { canWrite: boolean }) => (
+const NoIdeas = () => (
   <div className="flex flex-col items-center py-4 text-center text-sm text-muted-foreground">
     <Lightbulb className="mb-3 size-8 opacity-20" />
     <p>
       <Trans>No ideas yet.</Trans>
     </p>
-    {canWrite && (
-      <p className="mt-1 max-w-sm text-pretty">
-        <Trans>Write down what you think brings people back, and Pug tests it on people who were here already.</Trans>
-      </p>
-    )}
   </div>
 )
 
-// The sentence of a new idea, with the event that a chart or a listed event led here with.
-interface NewIdea {
-  event?: EventFilter
-}
+// What somebody wants more of, and what the ideas about it come to: one of them in large, and the others as names.
+const Ideas = ({
+  known,
+  opening,
+  recognizes,
+  goals: read,
+  given,
+  canWrite,
+  nightly,
+  now,
+}: {
+  // What somebody can want more of, and which of it the page opens with.
+  known: Aim<Goal>[]
+  opening?: Aim<Goal>
+  // Whether pug can tell who comes back, or null before that is known.
+  recognizes: boolean | null
+  // Left out where they couldn't be read.
+  goals?: Goal[]
+  // The event that a chart or a listed event led here with.
+  given?: EventFilter
+  canWrite: boolean
+  nightly: boolean
+  now: Date
+}) => {
+  const goals = read ?? []
+  const questionId = useId()
+  const setPrefs = useSetAtom(ideasPrefsAtom)
+  const { ids, isOpen } = readShown(useSearch())
+  // A new idea that somebody asked for, or that a link filled in.
+  const [started, setStarted] = useState<{ event?: EventFilter } | null>(given ? { event: given } : null)
+  const [picked, setPicked] = useState<{ event?: EventFilter }>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const writeButton = useRef<HTMLButtonElement>(null)
+  const isHere = useIsHere()
 
-const givenIdea = (): NewIdea | null => {
-  const event = readGivenEvent()
-  return event ? { event } : null
-}
+  // By what there is as the page opens, or what comes in later would change it under someone's hands.
+  const [start] = useState(opening?.key)
 
-const rowIn = (list: HTMLElement | null, id: string) =>
-  [...(list?.querySelectorAll('tbody') ?? [])].find(({ dataset }) => dataset.idea === id)
+  // Names can stand below what is large, and a button that was pressed can be gone with it.
+  const goToLarge = (change: () => void) => {
+    flushSync(change)
+    heading.current?.focus()
+  }
+
+  // What an idea is about can't be its own result.
+  const isItself = ({ event, ideas }: Aim<Goal>) => !!event && sameEvent(event, given) && ideas.length === 0
+  if (canWrite && !picked && known.every(isItself)) {
+    return (
+      <AskForGoal
+        goals={goals}
+        except={given}
+        heading={heading}
+        onAdded={event => {
+          if (!isHere()) return
+          setPrefs({ aim: aimOf(event, goals).key })
+          goToLarge(() => setPicked({ event }))
+        }}
+      />
+    )
+  }
+
+  // What is none of them is a choice as long as the form asks for it: an event that is no goal and has no idea.
+  const extra = picked && aimOf(picked.event, goals)
+  const aims = extra && !known.some(({ key }) => key === extra.key) ? [...known, extra] : known
+  const linked = linkedIn(aims, ids)
+  const choices = choicesOf(aims, canWrite)
+  const aim = linked?.aim ?? choices.find(({ key }) => key === (extra?.key ?? start)) ?? choices[0]
+
+  const piles = pilesOf(aim, aims)
+  const things = [...piles.worth, ...piles.notWorth, ...piles.open]
+  const large = things.find(({ idea }) => idea.id === linked?.id) ?? piles.worth.at(0)
+  const isShownOpen = isOpen && !!linked
+  const isWriting = canWrite && (!!started || things.length === 0)
+  // What closing the form leads to. Where that has no ideas it would only open again.
+  const behind = known.includes(aim) ? aim : (known.find(({ key }) => key === start) ?? known.at(0))
+
+  const choose = (event?: EventFilter) => {
+    trackFeature({ featureId: 'ideas.choose', featureName: 'Choose what to get more of' })
+    const { key } = aimOf(event, goals)
+    if (known.some(each => each.key === key)) setPrefs({ aim: key })
+    setPicked({ event })
+    showInAddress()
+  }
+
+  const show = (id: string) => {
+    trackFeature({ featureId: 'ideas.show', featureName: 'Show an idea' })
+    goToLarge(() => {
+      setStarted(null)
+      showInAddress(id, isShownOpen)
+    })
+  }
+
+  const closeForm = () => {
+    flushSync(() => {
+      setStarted(null)
+      if (behind !== aim) setPicked(undefined)
+    })
+    writeButton.current?.focus()
+  }
+
+  // It can also be one that the project had already.
+  const goToWritten = (idea?: Idea) => {
+    setPrefs({ aim: aim.key })
+    goToLarge(() => {
+      setStarted(null)
+      setPicked({ event: aim.event })
+      showInAddress(idea?.id)
+    })
+  }
+
+  let place: ReactNode
+  if (isWriting) {
+    place = (
+      <IdeaForm
+        start={started?.event}
+        autoFocus={!!started}
+        aim={aim}
+        goals={goals}
+        canComeBack={aims.some(({ event }) => !event)}
+        heading={heading}
+        onChoose={event => {
+          // Or the form would go for another one that has ideas.
+          setStarted(was => was ?? {})
+          choose(event)
+        }}
+        onClose={started && behind?.ideas.length ? closeForm : undefined}
+        onWritten={goToWritten}
+      />
+    )
+  } else if (large) {
+    place = (
+      <OneThing
+        key={large.idea.id}
+        thing={large}
+        aim={aim}
+        isFirst={large === piles.worth[0]}
+        // By its event, since a goal keeps its id when another event takes its place.
+        goalId={read ? large.goal?.id : large.idea.goalId}
+        isOpen={isShownOpen}
+        onToggle={() => {
+          if (!isShownOpen) trackFeature({ featureId: 'ideas.how', featureName: 'See how Pug knows' })
+          showInAddress(large.idea.id, !isShownOpen)
+        }}
+        nightly={nightly}
+        now={now}
+        heading={heading}
+        onDeleted={() =>
+          goToLarge(() => {
+            setPicked({ event: aim.event })
+            showInAddress()
+          })
+        }
+      />
+    )
+  } else if (things.length > 0) {
+    place = <NoAnswer aim={aim} nightly={nightly} now={now} heading={heading} />
+  }
+
+  return (
+    <>
+      <div className="mb-9 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span id={questionId} className="text-sm text-muted-foreground">
+          <Trans>What do you want more of?</Trans>
+        </span>
+        <div role="group" aria-labelledby={questionId} className="flex flex-wrap gap-1.5">
+          {choices.map(each => {
+            const name = each.event ? (
+              <EventName event={each.event} goal={each.goal} />
+            ) : (
+              <Trans>People coming back</Trans>
+            )
+            // Its room is held until it is known whether that is a choice, or the others would move for it.
+            if (recognizes === null && !each.event && each !== aim) {
+              return (
+                <Skeleton key={each.key} className={cn('h-7 border border-transparent px-2 text-xs', BLOCK)}>
+                  <span className="invisible">{name}</span>
+                </Skeleton>
+              )
+            }
+            return (
+              <Choice
+                key={each.key}
+                label={<span className="block max-w-60 truncate">{name}</span>}
+                selected={each === aim}
+                onSelect={() => choose(each.event)}
+              />
+            )
+          })}
+        </div>
+      </div>
+      {/* By the page's own room and not the window's, of which the sidebar takes a third on a tablet. */}
+      <div className="@container">
+        <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 @max-[43rem]:grid-cols-1">
+          <div className="@container min-w-0">{place}</div>
+          <PileLists
+            key={aim.key}
+            piles={piles}
+            aim={aim}
+            large={isWriting ? undefined : large}
+            onShow={show}
+            onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
+            writeButton={writeButton}
+          />
+        </div>
+      </div>
+    </>
+  )
+}
 
 const ProjectIdeas = () => {
   const found = useAtomValue(ideasAtom)
@@ -77,31 +279,42 @@ const ProjectIdeas = () => {
   const loadGoals = useSetAtom(loadGoalNamesAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const events = useAtomValue(projectEventsAtom)
+  const { aim: last } = useAtomValue(ideasPrefsAtom)
   const canWrite = useCan()('create', 'idea')
-  const openRows = readOpenRows(useSearch())
+  const [givenEvent] = useState(readGivenEvent)
+  const given = canWrite ? givenEvent : undefined
   // Whether both have answered or failed. The goals name what the ideas are about, so the ideas wait for them.
   const [settled, setSettled] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [started, setStarted] = useState(givenIdea)
-  const writing = canWrite ? started : null
-  // Stays true while a picker asks for them again after a failure, or the form would close under someone's hands.
-  const [knewEvents, setKnewEvents] = useState(false)
-  // The ones written since the page was opened, which stay on top until it is opened again.
-  const [fresh, setFresh] = useState<string[]>([])
-  const newIdea = useRef<HTMLButtonElement>(null)
-  const list = useRef<HTMLDivElement>(null)
+  // Once the page is up it stays, or it would be gone under someone's hands while something is asked for again.
+  const [wasReady, setWasReady] = useState(false)
+  const { ids } = readShown(useSearch())
+
+  const ideas = goals || settled ? found?.ideas : null
+  const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn))
+  const aims = ideas && aimsOf(ideas, goals ?? [], recognizes !== false)
+  const isApp = startType(events ?? undefined) === 'event'
+  // What a link leads to is there already, whatever the page was left with.
+  const opening =
+    linkedIn(aims ?? [], ids)?.aim ?? startAim(choicesOf(aims ?? [], canWrite), { last, isApp, except: given })
+  // A form that opens by itself goes by what the project sends, and one about coming back by whether pug can tell. The
+  // ideas need none of it.
+  const opensForm = canWrite && (!!given || !opening?.ideas.length)
+  const canOpen = !opensForm || (!!events && (recognizes !== null || !!opening?.event))
+  const shown = wasReady || canOpen ? aims : null
+  const isReady = !!shown
 
   useEffect(() => {
     void Promise.all([load(), loadGoals()]).then(() => setSettled(true))
   }, [load, loadGoals])
   useEffect(dropGivenEvent, [])
-  // What the project sends decides how New idea opens, so that is read before anyone presses it.
+  // What the project sends decides how the form opens, so that is read before anyone asks for it.
   useEffect(() => {
     if (canWrite) void readEvents()
   }, [canWrite, readEvents])
   useEffect(() => {
-    if (events) setKnewEvents(true)
-  }, [events])
+    if (isReady) setWasReady(true)
+  }, [isReady])
 
   const retry = async () => {
     setRetrying(true)
@@ -111,89 +324,39 @@ const ProjectIdeas = () => {
     setRetrying(false)
   }
 
-  const closeForm = () => {
-    flushSync(() => setStarted(null))
-    newIdea.current?.focus()
-  }
-
-  // On to its row, which can also be one the project had already.
-  const goToRow = ({ id }: Idea) => {
-    flushSync(() => {
-      setStarted(null)
-      setFresh(ids => [...ids.filter(each => each !== id), id])
-    })
-    rowIn(list.current, id)?.querySelector('button')?.focus()
-  }
-
   const now = new Date()
-  // A form that the address opens would push the ideas down if it came after them.
-  const waitsForEvents = !!writing?.event && !events && !knewEvents
-  const ideas = (goals || settled) && !waitsForEvents ? (found?.ideas ?? null) : null
-  const nightly = isRecent(found?.nightlyTest, now)
   const isMissing = !!found && !found.available
-  const showEmpty = ideas?.length === 0 && !writing
-  const centerEmpty = showEmpty && !found?.failed && !isMissing
-
-  // A link to an idea, as a goal has one, can lead further down than the screen shows.
-  const isDrawn = !!ideas
-  useEffect(() => {
-    const [linked, ...others] = readOpenRows(window.location.search)
-    if (isDrawn && linked && others.length === 0) rowIn(list.current, linked)?.scrollIntoView({ block: 'nearest' })
-  }, [isDrawn])
+  const isEmpty = isReady && !opening && !canWrite
+  const centerEmpty = isEmpty && !found?.failed && !isMissing
 
   return (
     <Page
       title={i18n._(SECTION_LABELS.ideas)}
       description={sectionDescription('ideas')}
       className={centerEmpty ? 'grid grid-rows-[minmax(min-content,1fr)_auto_1fr]' : undefined}
-      actions={
-        canWrite &&
-        !isMissing && (
-          <Button
-            ref={newIdea}
-            variant="outline"
-            size="sm"
-            onClick={() => setStarted({})}
-            disabled={!ideas || !!writing}
-            className="print:hidden"
-          >
-            <Plus />
-            <Trans>New idea</Trans>
-          </Button>
-        )
-      }
     >
       {isMissing && (
         <p className="text-sm text-muted-foreground">
           <Trans>This Pug server doesn't have ideas yet.</Trans>
         </p>
       )}
-      <div ref={list} className={centerEmpty ? undefined : 'max-w-4xl'}>
+      <div className={centerEmpty ? undefined : 'max-w-4xl'}>
         {found?.failed && (
           <LoadError message={t`Couldn't load the ideas`} retry={retry} disabled={retrying} className="mb-6" />
         )}
-        {!isMissing && !ideas && !found?.failed && <Loading />}
-        {ideas && (
-          <>
-            <TopNotes ideas={ideas} nightly={nightly} now={now} />
-            {writing && <IdeaForm start={writing.event} goals={goals ?? []} onClose={closeForm} onWritten={goToRow} />}
-            {showEmpty && <NoIdeas canWrite={canWrite} />}
-            <div className="space-y-10">
-              {sectionsOf(ideas, goals ?? []).map(section => (
-                <Section
-                  key={section.key}
-                  section={section}
-                  goals={goals ?? null}
-                  fresh={fresh}
-                  open={openRows}
-                  onToggle={toggleRow}
-                  nightly={nightly}
-                  now={now}
-                  onDeleted={beside => (beside?.querySelector('button') ?? newIdea.current)?.focus()}
-                />
-              ))}
-            </div>
-          </>
+        {!isMissing && !isReady && !found?.failed && <Loading />}
+        {isEmpty && <NoIdeas />}
+        {shown && !isEmpty && (
+          <Ideas
+            known={shown}
+            opening={opening}
+            recognizes={recognizes}
+            goals={goals ?? undefined}
+            given={given}
+            canWrite={canWrite}
+            nightly={isRecent(found?.nightlyTest, now)}
+            now={now}
+          />
         )}
       </div>
     </Page>

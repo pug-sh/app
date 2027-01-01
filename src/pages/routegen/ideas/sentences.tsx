@@ -14,7 +14,7 @@ import { fmtDate } from '@/lib/date-presets'
 import { formatCount, listParts, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { LikeThem, whyOnlyActive } from './like-them'
-import { DAY_MS, isReturn, limitOf, type Shares, sharesOf } from './verdicts'
+import { isReturn, limitOf, OLD_MS, type Shares, sharesOf } from './verdicts'
 
 // What an opened idea says about its numbers. Each sentence is there twice: about people where they come back, and
 // about visits where they reach something on the same day, with its name.
@@ -138,7 +138,7 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
 }
 
 // How it goes with those who came after the idea was written down, whom nobody can have looked at before. Once they are
-// enough for an answer, the row's numbers are theirs.
+// enough for an answer, the numbers are theirs.
 const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
@@ -179,9 +179,6 @@ const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   )
 }
 
-// The numbers stay while newer tests aren't clear. Once they are this old, the row says when they are from.
-const OLD_MS = 7 * DAY_MS
-
 const ageOf = ({ comparisonTime }: IdeaTest, now: Date) => {
   const from = tsToDate(comparisonTime)
   if (!from || now.getTime() - from.getTime() <= OLD_MS) return undefined
@@ -208,7 +205,7 @@ export const Sentences = ({
     </p>
   )
   if (verdict === Verdict.NEEDS_MORE_PEOPLE) {
-    // Then the row has said it, or the note over all the ideas.
+    // Then that is what stands large.
     if (!comparison?.didCount) return null
     return (
       <>
@@ -249,11 +246,6 @@ export const Sentences = ({
   const limit = limitOf(idea)
   return (
     <>
-      {verdict === Verdict.ALMOST_EVERYBODY && (
-        <p>
-          <Trans>Too few others are left to compare them with.</Trans>
-        </p>
-      )}
       {told && (
         <>
           <p>{verdict === Verdict.ONLY_KEEN ? <AtFirstSight {...told} /> : <Compared {...told} />}</p>

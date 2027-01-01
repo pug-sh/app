@@ -41,6 +41,7 @@ import { eventEntryCap } from '@/pages/routegen/insights/constants'
 import { isChosen, takesAnyEvent } from '@/pages/routegen/insights/event-rows'
 import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
+import type { Look } from '@/pages/routegen/insights/look'
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
 import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
@@ -70,6 +71,10 @@ interface LinkOptions {
   exactStart?: boolean
   // The project's, for a chart that can have one. Without them, the bots it needs would be in the address as a choice.
   saved?: Saved
+  // How the chart is drawn where the link is, and whether beside the period before. A link that asks something else has
+  // neither: the page then draws it plainly.
+  look?: Look
+  comparePrior?: boolean
 }
 
 // The insights page's URL query (`?<this>`) that draws a chart's query over a range.
@@ -77,7 +82,7 @@ export const insightsSearchFromSpec = (
   spec: InsightQuerySpec,
   range: { from: Date; to: Date },
   granularity: Granularity,
-  { exactStart = false, saved }: LinkOptions = {},
+  { exactStart = false, saved, look, comparePrior }: LinkOptions = {},
 ) => {
   const { eventEntries, topK, map, includeBots, ...state } = pageState(spec, saved)
   const search = filterQuerySearch(new URL(window.location.origin), {
@@ -89,6 +94,8 @@ export const insightsSearchFromSpec = (
     map: state.insightType === MAP ? map : undefined,
     breakdownLimit: spec.breakdownLimit || SERVER_BREAKDOWN_LIMIT,
     nestBreakdowns: spec.nestBreakdowns,
+    look,
+    comparePrior,
     timeRange: range,
     exactStart,
     granularity,
@@ -436,14 +443,20 @@ export const tileLinks = (
     granularity,
     timeZone,
     saved,
-  }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string; saved?: Saved },
+    look,
+    comparePrior,
+  }: {
+    range: { from: Date; to: Date }
+    granularity: Granularity
+    timeZone: string
+  } & Pick<LinkOptions, 'saved' | 'look' | 'comparePrior'>,
   pageSpec = spec,
 ): TileLinks => {
   const asked = { from: boardRangeStart(spec.insightType, range, granularity, timeZone), to: range.to }
   // The insights page starts a chart on a whole bucket too, but these two have none there.
   const hasNoBuckets = spec.insightType === HOW_OFTEN || spec.insightType === WEEKDAY_HOUR
   return {
-    insights: chartHref(spec, hasNoBuckets ? asked : range, granularity, { saved }),
+    insights: chartHref(spec, hasNoBuckets ? asked : range, granularity, { saved, look, comparePrior }),
     events: eventsLink(pageSpec, asked, saved),
     people: peopleLink(pageSpec, asked, saved),
   }

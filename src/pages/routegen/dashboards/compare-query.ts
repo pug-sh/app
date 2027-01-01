@@ -197,6 +197,10 @@ export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: Insi
   return null
 }
 
+/** Whether a chart is drawn beside the period just before its own, the only earlier one that Insights has. */
+export const drawsPrior = (compareTo: CompareTo, viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) =>
+  compareTo === 'prior' && !compareBlockedReason(viewMode, spec)
+
 // A month or a year back from a Monday is rarely a Monday, so a weekly line's first point would hold part
 // of a week. It goes back the nearest whole weeks instead.
 export const lineCompareTo = (compareTo: CompareTo, granularity: Granularity) => {

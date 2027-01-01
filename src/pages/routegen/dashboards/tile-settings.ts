@@ -11,6 +11,7 @@ import {
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ViewMode, viewDrawsNotes } from '../insights/constants'
+import { formatOnly, type Look, PLAIN_LOOK } from '../insights/look'
 import { nestBlockedReason } from '../insights/nested-totals'
 
 export const DEFAULT_DASHBOARD_TILE_VIEW_MODE = DashboardTileViewMode.LINE
@@ -164,6 +165,19 @@ export const drawnViewMode = (spec: InsightQuerySpec | undefined, viewMode: Dash
   if (spec?.nestBreakdowns) return DashboardTileViewMode.SUNBURST
   const isLine = viewMode === DashboardTileViewMode.SUNBURST || isPinnedViewMode(viewMode)
   return isLine ? DEFAULT_DASHBOARD_TILE_VIEW_MODE : viewMode
+}
+
+/**
+ * How Insights draws a tile's chart. It has no view for a single number, which is a line there. Such a tile can still
+ * have the targets or the average of a chart that it once was, so that line has none of them.
+ */
+export const tileLook = (
+  spec: InsightQuerySpec | undefined,
+  { viewMode, visualization }: Partial<Pick<DashboardTile, 'viewMode' | 'visualization'>>,
+): Look => {
+  const drawn = drawnViewMode(spec, viewMode)
+  const options = drawn === DashboardTileViewMode.KPI ? formatOnly(visualization) : visualization
+  return { ...PLAIN_LOOK, view: dashboardTileViewModeToViewMode(drawn), options }
 }
 
 // A tile without a view is a line.

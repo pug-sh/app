@@ -10,5 +10,5 @@ export const goalsRPC = {
   update: vi.fn(),
   delete: vi.fn(),
 }
-export const insightsRPC = { getFilterSchema: vi.fn(), getPropertyValues: vi.fn() }
+export const insightsRPC = { getFilterSchema: vi.fn(), getPropertyValues: vi.fn(), query: vi.fn() }
 export const trackFeature = vi.fn()

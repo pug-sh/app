@@ -1,7 +1,7 @@
 import { replaceUrlIfChanged, setOrDelete } from '@/hooks/use-filter-query-params'
 
 // The rows that are open, by id, in the address: Back from where one led finds them as they were.
-const OPEN_PARAM = 'open'
+export const OPEN_PARAM = 'open'
 
 export const readOpenRows = (search: string) => new URLSearchParams(search).get(OPEN_PARAM)?.split(',') ?? []
 
