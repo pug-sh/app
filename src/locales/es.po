@@ -7255,6 +7255,10 @@ msgstr "Si tu sitio tiene una Content-Security-Policy, debe permitir scripts de 
 msgid "If your site loads Pug only through this name, new visitors aren't counted until it works again."
 msgstr "Si tu sitio carga Pug solo a través de este subdominio, los visitantes nuevos no se cuentan hasta que vuelva a funcionar."
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If your site loads Pug only through this proxy, new visitors aren't counted until it works again."
+msgstr "Si tu sitio carga Pug solo a través de este proxy, los visitantes nuevos no se cuentan hasta que vuelva a funcionar."
+
 #: src/components/event-cards/heroes.ts
 msgid "Image"
 msgstr "Imagen"

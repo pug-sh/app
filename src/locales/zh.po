@@ -7255,6 +7255,10 @@ msgstr "如果你的网站设置了 Content-Security-Policy，它需要允许来
 msgid "If your site loads Pug only through this name, new visitors aren't counted until it works again."
 msgstr "如果你的网站只通过这个子域名加载 Pug，那么在它恢复之前，新访客不会被统计。"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If your site loads Pug only through this proxy, new visitors aren't counted until it works again."
+msgstr "如果你的网站只通过这个代理加载 Pug，那么在它恢复之前，新访客不会被统计。"
+
 #: src/components/event-cards/heroes.ts
 msgid "Image"
 msgstr "图片"

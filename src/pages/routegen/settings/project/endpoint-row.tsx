@@ -11,7 +11,7 @@ import { formatLocal } from '@/lib/intl'
 import { formatDateTime, tsToDate, validDate } from '@/lib/timestamp'
 import { RemoveControl } from '../organization/domain-row'
 import { EVENTS_URL } from '../server-url'
-import { EndpointCode } from './endpoint-code'
+import { EndpointCode, Small } from './endpoint-code'
 import { isName } from './endpoint-kind'
 import { isHeldUp, NameTodo } from './name-todo'
 import { DeployProxy, PROXY_SETTING, ProxySteps } from './proxy-steps'
@@ -131,6 +131,14 @@ const ProxyTodo = ({
         </p>
       )}
       {(state === WAITING || state === BROKEN) && <ProxySteps address={address} />}
+      {/* One that sends to another Pug still answers, and no visitor is counted here, old or new. */}
+      {state === BROKEN && problem !== EndpointProblem.OTHER_PUG && (
+        <Small>
+          <Trans>
+            If your site loads Pug only through this proxy, new visitors aren't counted until it works again.
+          </Trans>
+        </Small>
+      )}
       {state === WAITING && (
         <p className="text-xs text-muted-foreground">
           {regularChecks ? (

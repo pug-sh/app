@@ -364,6 +364,25 @@ describe('an address', () => {
     expect(pageText()).toContain(words)
   })
 
+  // The single tag for a strict CSP has no second address to get the script from.
+  it('tells a site that loads Pug only through it what it costs while it is down', async () => {
+    const { UNREACHABLE, REFUSED, OTHER_ANSWER, OTHER_PUG, NO_VISITOR } = EndpointProblem
+    const says = async (one: typeof waiting) => {
+      cleanup()
+      answers([one])
+      await mount()
+      return pageText().includes(
+        "If your site loads Pug only through this proxy, new visitors aren't counted until it works again.",
+      )
+    }
+    for (const problem of [UNREACHABLE, REFUSED, OTHER_ANSWER]) {
+      expect(await says(endpoint({ ...broken, problem }))).toBe(true)
+    }
+    // These two still answer.
+    for (const problem of [OTHER_PUG, NO_VISITOR]) expect(await says(endpoint({ ...broken, problem }))).toBe(false)
+    for (const one of [endpoint({ problem: UNREACHABLE }), ready, working, quiet]) expect(await says(one)).toBe(false)
+  })
+
   it.each([
     ['ready', ready],
     ['working', working],
