@@ -32,6 +32,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     formulas: [],
     propFilters: [],
     breakdowns: [],
+    breakdownStep: undefined,
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
     retention: parseSpecRetention(),
     includeCookieless,
@@ -40,6 +41,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     breakdownLimit: 0,
     conversionWindow: undefined,
     sameProperties: [],
+    includePoints: false,
     savedGroups: undefined,
   })
 
@@ -82,14 +84,15 @@ describe('buildInsightSpec bots', () => {
 })
 
 describe('buildInsightSpec funnel options', () => {
-  it('sends a kept window and property only with a funnel', () => {
-    const spec = (insightType: InsightType) =>
+  it('sends what is kept of a funnel only with a funnel', () => {
+    const spec = (insightType: InsightType, includePoints = false, steps = ['signup', 'purchase']) =>
       buildInsightSpec({
         insightType,
-        entries: [createEntry('signup'), createEntry('purchase')],
+        entries: steps.map(kind => createEntry(kind)),
         formulas: [],
         propFilters: [],
         breakdowns: [],
+        breakdownStep: undefined,
         userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
         retention: parseSpecRetention(),
         includeCookieless: false,
@@ -97,15 +100,23 @@ describe('buildInsightSpec funnel options', () => {
         includeUsualRange: false,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
+        includeStepTiming: true,
         sameProperties: ['attempt_id'],
+        includePoints,
         savedGroups: undefined,
       })
     expect(spec(InsightType.FUNNEL)).toMatchObject({
       conversionWindow: { seconds: 3600n },
+      includeStepTiming: true,
       sameProperties: ['attempt_id'],
+      includePoints: false,
     })
-    expect(spec(InsightType.TRENDS).conversionWindow).toBeUndefined()
-    expect(spec(InsightType.TRENDS).sameProperties).toEqual([])
+    // Over time it shows no times between the steps, and those cost a query of their own.
+    expect(spec(InsightType.FUNNEL, true)).toMatchObject({ includePoints: true, includeStepTiming: false })
+    expect(spec(InsightType.FUNNEL, true, ['signup'])).toMatchObject({ includePoints: false, includeStepTiming: true })
+    const trends = spec(InsightType.TRENDS, true)
+    expect(trends).toMatchObject({ includeStepTiming: false, sameProperties: [], includePoints: false })
+    expect(trends.conversionWindow).toBeUndefined()
   })
 })
 
@@ -152,6 +163,7 @@ describe('buildInsightSpec formulas', () => {
       formulas: expressions.map(expression => ({ expression, name: '' })),
       propFilters: [],
       breakdowns: [],
+      breakdownStep: undefined,
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       retention: parseSpecRetention(),
       includeCookieless: false,
@@ -160,6 +172,7 @@ describe('buildInsightSpec formulas', () => {
       breakdownLimit: 0,
       conversionWindow: undefined,
       sameProperties: [],
+      includePoints: false,
       savedGroups: undefined,
     })
   const hidden = (built: ReturnType<typeof spec>) => built.events.map(entry => entry.hidden)
@@ -251,6 +264,7 @@ describe('buildInsightSpec retention', () => {
       formulas: [{ expression: 'B / A', name: '' }],
       propFilters: [],
       breakdowns: ['plan'],
+      breakdownStep: undefined,
       userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
       retention: parseSpecRetention(),
       includeCookieless: false,
@@ -259,6 +273,7 @@ describe('buildInsightSpec retention', () => {
       breakdownLimit: 0,
       conversionWindow: create(DurationSchema, { seconds: 3600n }),
       sameProperties: [],
+      includePoints: false,
       savedGroups: undefined,
     })
   const built = build(PER_PERSON)

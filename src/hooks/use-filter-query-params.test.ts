@@ -374,6 +374,62 @@ describe('the property that a funnel counts once per', () => {
   })
 })
 
+describe('a funnel over time', () => {
+  const { FUNNEL, TRENDS } = InsightType
+  const read = (search: string) => readFilterQueryParams(search).includePoints
+  const written = (insightType: InsightType, includePoints: boolean, before = '') => {
+    const url = new URL(`/insights?${before}`, window.location.origin)
+    return filterQuerySearch(url, { eventFilters: [], propFilters: [], insightType, includePoints })
+  }
+
+  it('comes back from its address', () => {
+    expect(read(written(FUNNEL, true))).toBe(true)
+    expect(read(written(FUNNEL, false))).toBe(false)
+  })
+
+  it('leaves the address with its view, and is in none of another chart', () => {
+    expect(new URLSearchParams(written(FUNNEL, false, 'fo=1')).has('fo')).toBe(false)
+    expect(new URLSearchParams(written(TRENDS, true, 'fo=1')).has('fo')).toBe(false)
+    expect(read(`?it=${TRENDS}&fo=1`)).toBe(false)
+  })
+})
+
+describe('the step that a funnel is split by', () => {
+  const { FUNNEL, TRENDS } = InsightType
+  const kinds = ['visit', 'cart', 'payment', 'order']
+  const eventFilters = kinds.map(kind => createEntry(kind))
+  const written = (insightType: InsightType, breakdownStep: number | undefined, breakdowns = ['method']) => {
+    const url = new URL('/insights?bs=before', window.location.origin)
+    return filterQuerySearch(url, { eventFilters, propFilters: [], insightType, breakdowns, breakdownStep })
+  }
+  const read = (search: string) => {
+    const { breakdownStep, parseWarning } = readFilterQueryParams(search)
+    return { breakdownStep, parseWarning }
+  }
+  const changed = (value: string) => written(FUNNEL, 3).replace('bs=3', `bs=${value}`)
+
+  // The last one too: the page says why it has no chart.
+  it.each([2, 3, 4])('comes back from its address as step %i', step => {
+    expect(read(written(FUNNEL, step))).toEqual({ breakdownStep: step, parseWarning: null })
+  })
+
+  it.each<[string, string]>([
+    ['a funnel by step 1', written(FUNNEL, undefined)],
+    ['another chart', written(TRENDS, 3)],
+    ['a funnel without a split', written(FUNNEL, 3, [])],
+  ])('is in no address of %s', (_, search) => {
+    expect(new URLSearchParams(search).has('bs')).toBe(false)
+    expect(read(search)).toEqual({ breakdownStep: undefined, parseWarning: null })
+  })
+
+  it.each(['', '0', '5', '-1', '2.0', 'three'])('is left out, and said to be, where the address has "%s"', value => {
+    expect(read(changed(value))).toEqual({
+      breakdownStep: undefined,
+      parseWarning: 'Could not restore breakdown step from URL',
+    })
+  })
+})
+
 describe("a funnel's people in an address", () => {
   const url = () => new URL('/profiles?fn=before&utm_source=mail', window.location.origin)
 

@@ -176,6 +176,52 @@ describe('dashboard tile editor on open', () => {
     expect(spec()?.sameProperties).toEqual(['attempt_id'])
   })
 
+  describe('of a funnel', () => {
+    const funnel = (kinds: string[], more: MessageInitShape<typeof InsightQuerySpecSchema> = {}) =>
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        viewMode: DashboardTileViewMode.BAR_GROUPED,
+        content: {
+          case: 'insight',
+          value: {
+            spec: { insightType: InsightType.FUNNEL, events: kinds.map(kind => ({ event: { kind } })), ...more },
+          },
+        },
+      })
+    const button = (name: string | RegExp) => screen.queryByRole('button', { name })
+    const pick = (chip: string, option: string) => {
+      for (const name of [chip, option]) fireEvent.click(screen.getByRole('button', { name }))
+    }
+
+    it('has it over time too, and keeps its step timing for the way back', () => {
+      const spec = renderTile(funnel(['signup', 'purchase'], { includeStepTiming: true }))
+      expect(spec.patches).toEqual([])
+      pick('view Conversion', 'Over time')
+      expect(spec()).toMatchObject({ includePoints: true, includeStepTiming: false })
+      expect(spec()?.conversionWindow).toBeUndefined()
+      expect(button('Conversion window Auto')).toBeTruthy()
+      expect(button(/^Step timing/)).toBeNull()
+
+      pick('view Over time', 'Conversion')
+      expect(spec()).toMatchObject({ includePoints: false, includeStepTiming: true })
+      expect(button('Conversion window Full date range')).toBeTruthy()
+    })
+
+    it('needs a second step for that', () => {
+      renderTile(funnel(['signup']))
+      expect(button(/^view/)).toBeNull()
+    })
+
+    it.each([
+      ['compares it over time', {}, undefined],
+      ['compares no parts of it', { breakdowns: [{ property: 'plan' }] }, 'true'],
+    ])('%s', (_, more, disabled) => {
+      renderTile(funnel(['signup', 'purchase'], { includePoints: true, ...more }))
+      const compare = screen.getByRole('checkbox', { name: 'Compare to prior period' })
+      expect(compare.getAttribute('aria-disabled') ?? undefined).toBe(disabled)
+    })
+  })
+
   it('says what a funnel by a property loses of the visitors it can count', () => {
     const spec = {
       insightType: InsightType.FUNNEL,

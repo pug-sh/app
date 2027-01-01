@@ -5,7 +5,15 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { speak } from '@/test/speak'
-import { formatAmount, formatTimes, formatValue, formatValues, shareInCell, tileValueFormat } from './value-format'
+import {
+  formatAmount,
+  formatAxisValue,
+  formatTimes,
+  formatValue,
+  formatValues,
+  shareInCell,
+  tileValueFormat,
+} from './value-format'
 
 describe('formatValue', () => {
   it.each([
@@ -162,6 +170,31 @@ describe('a duration', () => {
 
   it('groups its days', () => {
     expect(formatValue(862_569_354_522, { kind: Format.DURATION_MS }, 'full')).toBe('9,983d 11h')
+  })
+})
+
+describe('a rate', () => {
+  const rate = { kind: Format.PERCENT, isRate: true }
+
+  // Below 1% one decimal would say 0.0% of 43 in 100,000.
+  it.each([
+    [0.2741, '27.4%'],
+    [1, '100.0%'],
+    [0.01, '1.0%'],
+    [0.0043, '0.43%'],
+    [0.00043, '0.043%'],
+    [0, '0.0%'],
+  ])('reads %s as %s', (value, text) => {
+    expect(formatValue(value, rate, 'full')).toBe(text)
+    expect(formatValue(value, rate, 'short')).toBe(text)
+  })
+
+  it('is a dash where nobody started', () => {
+    expect(formatValue(Number.NaN, rate, 'full')).toBe('–')
+  })
+
+  it('has only the digits that an axis needs on it', () => {
+    expect([0, 0.05, 0.25, 0.005].map(tick => formatAxisValue(tick, rate))).toEqual(['0%', '5%', '25%', '0.5%'])
   })
 })
 

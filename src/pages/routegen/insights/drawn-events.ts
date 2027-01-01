@@ -6,6 +6,7 @@ import type {
   TrendSeries,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventNames } from '../dashboards/names'
+import { barsOf, hasPeople } from './new-and-lost'
 
 // Each of several events has a line, of zeros where only the others have something. How much amounts vary can be 0 in
 // every bucket and still have a total.
@@ -46,6 +47,8 @@ const hasAnything = (result: QueryResponse['result']) => {
       return result.value.links.length > 0
     case 'howOften':
       return result.value.ranges.length > 0
+    case 'newAndLost':
+      return hasPeople(barsOf(result.value))
     case 'weekdayHour':
       return result.value.hours.some(({ value }) => value !== 0)
     default:

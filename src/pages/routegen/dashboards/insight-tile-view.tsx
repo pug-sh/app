@@ -45,6 +45,7 @@ import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
+import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
@@ -191,7 +192,7 @@ export const InsightTileView = ({
     const { series } = result.value
     return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
   }, [result, kindOrder, usualShown, spec])
-  const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
+  const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const flowProperty = spec?.userFlow?.nodeProperty
@@ -223,9 +224,12 @@ export const InsightTileView = ({
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
-    [funnelSeriesList, kindOrder, themeRevision],
+    () => toFunnelSeriesData(funnelResult, kindOrder),
+    [funnelResult, kindOrder, themeRevision],
   )
+  const overTime = useOverTime({ result, spec, granularity, coveredRange, counted }, timeZone)
+  const funnelBefore = comparePrior && compare && 'funnel' in compare ? compare.funnel : undefined
+  const overTimeBefore = useOverTime(funnelBefore, timeZone)
   const retentionLabels = useMemo(
     () =>
       disambiguateLabels(
@@ -382,13 +386,17 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
-        funnelResult={result.case === 'funnel' ? result.value : undefined}
+        funnelResult={funnelResult}
+        overTime={overTime}
+        overTimeBefore={overTimeBefore}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}
+        isNewAndLost={spec?.insightType === InsightType.NEW_AND_LOST}
+        newAndLost={result.case === 'newAndLost' ? result.value : undefined}
         isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
         weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}

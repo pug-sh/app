@@ -60,6 +60,12 @@ describe('cookielessAffectsQuery', () => {
     }
   })
 
+  // The server refuses to count them there, so there is nothing to choose.
+  it('is false for New and lost, whatever its row measures', () => {
+    const entries = [createEntry('page_view', { aggregation: AggregationType.UNIQUE_USERS })]
+    expect(affects({ insightType: InsightType.NEW_AND_LOST, entries })).toBe(false)
+  })
+
   // Top-K is the one type that consults both predicates: the metric, and the dimension too, since ranking users ranks
   // people themselves.
   it('is true for a top-K over users on a measure that counts events', () => {

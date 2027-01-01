@@ -47,7 +47,8 @@ import {
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } =
+  InsightType
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 const spec = (init: SpecInit) => create(InsightQuerySpecSchema, { filterGroupsOperator: AND, ...init })
@@ -185,6 +186,15 @@ const HOURS_OF_WEEK = spec({
   insightType: WEEKDAY_HOUR,
   events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.UNIQUE_USERS }],
   includeCookieless: true,
+})
+const WHO_LEFT = spec({
+  insightType: NEW_AND_LOST,
+  events: steps.slice(1),
+  ...filteredBy(is('$country', 'IN')),
+})
+const WHO_LEFT_ON_IOS = spec({
+  insightType: NEW_AND_LOST,
+  events: [{ event: { filters: [is('$os', 'iOS')] }, aggregation: AggregationType.TOTAL }],
 })
 const rowsOf = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ event: { kind: `event_${i}` }, aggregation: AggregationType.TOTAL }))
@@ -877,6 +887,14 @@ describe('tileLinks', () => {
       expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(funnel))
     })
 
+    it('keeps a funnel over time, by the bars of its board', () => {
+      const overTime = spec({ insightType: FUNNEL, events: steps, includePoints: true })
+      const { insights } = tileLinks(overTime, { ...WINDOW, granularity: Granularity.WEEK })
+      const there = readFilterQueryParams(searchOf(insights))
+      expect(there).toMatchObject({ includePoints: true, granularity: Granularity.WEEK })
+      expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(overTime))
+    })
+
     it("keeps a ranking's own limit", () => {
       const best = spec({
         insightType: TOP_K,
@@ -958,6 +976,21 @@ describe('tileLinks', () => {
     const { insights, events, people } = tileLinks(of, WINDOW)
     const pages = [insights, events?.href, people?.href].map(href => href?.split('?')[0])
     expect(pages).toEqual(['/insights', '/events', '/profiles'])
+  })
+
+  // A list of everybody who did the event would pass for the people that the chart calls lost.
+  it('has no people for New and lost', () => {
+    const { insights, events, people } = tileLinks(WHO_LEFT, WINDOW)
+    expect([insights, events?.href].map(href => href?.split('?')[0])).toEqual(['/insights', '/events'])
+    expect(people).toBeUndefined()
+  })
+
+  it.each([
+    ['one event', WHO_LEFT],
+    ['any event', WHO_LEFT_ON_IOS],
+  ])('opens New and lost of %s as it is', (_, of) => {
+    const { insights } = tileLinks(of, WINDOW)
+    expect(asks(opened(searchOf(insights).slice(1)).spec)).toEqual(asks(of))
   })
 
   it('reads events and people from what the page asks, where a list leaves a filter of its own out', () => {
@@ -1163,6 +1196,7 @@ describe('partLinks', () => {
     ['a retention', RETURNING, {}],
     ['a retention that adds up', SPENT_SINCE_FIRST, {}],
     ['a user flow', PATHS, {}],
+    ['a week of New and lost', WHO_LEFT, {}],
     [
       'what is outside the top values',
       spec({ insightType: TRENDS, events: [signups], ...splitBy('$os', 'plan') }),
