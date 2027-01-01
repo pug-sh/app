@@ -169,6 +169,12 @@ describe('a passive event', () => {
     expect(within(step).getByText('passive')).toBeTruthy()
   })
 
+  // As their own, the one would head a page and the other a pause, and neither head has the word.
+  it.each(['page_view', 'app_close'])('says so on a %s too', kind => {
+    show([view(0, 'https://pug.sh/'), passive(3, kind, { $url: 'https://pug.sh/pricing' })])
+    expect(screen.getByText('passive')).toBeTruthy()
+  })
+
   it("doesn't count its mark in its card", () => {
     show([view(0, 'https://pug.sh/'), passive(3, 'tap', { $passive: 'true' })])
     // Its mark is all it holds, so there is no card to open.
