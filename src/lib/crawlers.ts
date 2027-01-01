@@ -1,8 +1,8 @@
-import { create, type JsonObject, type MessageInitShape } from '@bufbuild/protobuf'
+import { clone, create, type JsonObject, type MessageInitShape } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import type { InsightQuerySpec, InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type InsightQuerySpec, InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { countedBy, findSaved, type Saved } from './saved-events'
 import { structGet } from './struct'
 
@@ -123,6 +123,14 @@ export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQueryS
       spec.userFlow?.nodeProperty,
     ],
   )
+}
+
+/** A query with the bots that it needs: without them it doesn't find what it asks for. */
+export const withNeededBots = (spec: InsightQuerySpec, saved: Saved) => {
+  if (spec.includeBots || !specReadsBotOnlyData(spec, saved)) return spec
+  const next = clone(InsightQuerySpecSchema, spec)
+  next.includeBots = true
+  return next
 }
 
 /**

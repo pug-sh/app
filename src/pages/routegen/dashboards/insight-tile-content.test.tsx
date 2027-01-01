@@ -1314,6 +1314,24 @@ describe('a tile over a query limit', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  it('holds a placeholder instead while that step only stands for one that is looked for', async () => {
+    const split = { insightType: InsightType.FUNNEL, breakdowns: [{ property: 'plan' }], breakdownStep: 2 }
+    render(
+      <DashboardInsightContent
+        query={create(QueryRequestSchema, { spec: { ...split, events: events(2) } })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.DAY}
+        queryKeyPrefix="test-finds-step"
+        findsStep
+      />,
+    )
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText('Nothing comes after the last step to compare.')).toBeNull()
+    expect(query).not.toHaveBeenCalled()
+  })
+
   it("says when the board's filters took it over", async () => {
     // Groups ORed together, as only a tile made outside the editor has them: each takes the board's filter.
     const saved = create(InsightQuerySpecSchema, {

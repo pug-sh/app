@@ -1,7 +1,9 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, expect, it, vi } from 'vitest'
-import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { EventSchema } from '@/hooks/use-global-filter-schema'
+import { standardProperties } from '@/lib/well-known-events'
 import { sentence } from '@/test/sentence'
 import { CountOncePerChip } from './count-once-per-chip'
 
@@ -21,7 +23,7 @@ const open = ({
   kindError = null,
 }: {
   value?: string
-  kindSchemas?: GetFilterSchemaResponse[] | null
+  kindSchemas?: EventSchema[] | null
   kindError?: string | null
 } = {}) => {
   const onChange = vi.fn()
@@ -46,6 +48,31 @@ it('offers a person first, then what every step was sent with', async () => {
   pick('attempt_id')
   expect(onChange.mock.calls).toEqual([['attempt_id']])
   await waitFor(() => expect(screen.queryAllByRole('option')).toEqual([]))
+})
+
+describe('before an event has come in', () => {
+  const unseen = (kind: string): EventSchema => ({
+    ...create(GetFilterSchemaResponseSchema, {
+      customPropertyKeys: standardProperties(kind),
+      autoPropertyKeys: [{ name: '$os' }],
+    }),
+    unseen: true,
+  })
+
+  // Headed as the filters' lists are: nothing was sent with that step.
+  it.each<[string, EventSchema[], string, string[]]>([
+    ['the others were sent with', [...STEPS, unseen('purchase')], 'Custom', ['attempt_id', 'level']],
+    [
+      'Pug knows all of them to bring',
+      [unseen('checkout_started'), unseen('purchase')],
+      'Standard',
+      ['productId', 'amount', 'currency'],
+    ],
+  ])('offers what %s', (_, kindSchemas, heading, names) => {
+    open({ kindSchemas })
+    expect(screen.getByRole('group', { name: heading }).textContent).toBe(names.join(''))
+    expect(screen.queryByRole('group', { name: 'Sent with every step' })).toBeNull()
+  })
 })
 
 // The name of a property is the customer's.

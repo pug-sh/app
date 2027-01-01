@@ -28,7 +28,7 @@ import {
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import { GOAL_KEYS, GoalLines } from './goal-lines'
-import { type EndCaption, linePaint, OpenDots, OpenShade } from './still-counting'
+import { clearOfWords, type EndCaption, linePaint, OpenDots, OpenShade } from './still-counting'
 import { TrendLines } from './trend-lines'
 import type { ChartPoint } from './types'
 import { useUsualBand } from './usual-band'
@@ -133,10 +133,10 @@ export const AreaChart = memo(function AreaChart({
           <XAxis />
           {/* Its old labels fade out, and a column that narrows under them cuts them. A new key drops them instead. */}
           <YAxis key={takesBand ? margin.left : undefined} formatValue={formatTick} />
-          {open ? <OpenShade open={open} goals={goals} onCaption={onEndCaption} /> : null}
+          {open ? <OpenShade open={open} id={paint} goals={goals} onCaption={onEndCaption} /> : null}
           {usual}
           {/* Behind what comes after it. */}
-          <AnnotationBands />
+          <AnnotationBands clip={clearOfWords(open, paint)} />
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           {/* A formula with no value in a bucket leaves a gap there. */}
           {seriesNames.map((_, si) => (
@@ -157,7 +157,7 @@ export const AreaChart = memo(function AreaChart({
           ) : null}
           {/* Last, to match the row order in the prep. */}
           {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
-          <AnnotationLayer />
+          <AnnotationLayer clip={clearOfWords(open, paint)} />
           <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} />
         </VendoredAreaChart>

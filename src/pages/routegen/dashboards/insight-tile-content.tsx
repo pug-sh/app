@@ -136,6 +136,7 @@ export const DashboardInsightContent = ({
   onShown,
   onMissed,
   editing = false,
+  findsStep = false,
   held = false,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
@@ -183,6 +184,8 @@ export const DashboardInsightContent = ({
   onMissed?: () => void
   // Its board is, so nothing in the chart leads away from it.
   editing?: boolean
+  // Its board looks for the step of its split (see useMissingSteps), so it waits, and says nothing of the one it has.
+  findsStep?: boolean
   // The page hasn't scrolled near it, or its query isn't settled, so it asks for no answer yet, and looks as it does while
   // it waits for one. Held in here rather than mounted later, so that it knows of a Refresh that came before.
   held?: boolean
@@ -464,9 +467,9 @@ export const DashboardInsightContent = ({
           fillRange={data?.fillRange}
           coveredRange={data?.coveredRange}
           error={error}
-          limitReason={limitReason}
+          limitReason={findsStep ? undefined : limitReason}
           limitHint={ofSaved?.hint}
-          pending={canRun && error === null && (data === undefined || waitsForUsual)}
+          pending={findsStep || (canRun && error === null && (data === undefined || waitsForUsual))}
           onRetry={retry}
           compare={compare}
           comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
