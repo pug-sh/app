@@ -5664,7 +5664,6 @@ msgstr "длительность"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/filter-bar.tsx
 msgid "Duration"
 msgstr "Длительность"
@@ -8615,6 +8614,10 @@ msgstr "Сначала новые, изменить на «сначала ста
 msgid "Next 24 hours"
 msgstr "Следующие 24 часа"
 
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Next page"
+msgstr "Следующая страница"
+
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 msgid "Next replay"
 msgstr "Следующая запись"
@@ -9719,14 +9722,9 @@ msgstr "страница"
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 #: src/pages/routegen/replays/filter-bar.tsx
 msgid "Page"
 msgstr "Страница"
-
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
-msgid "Page loads"
-msgstr "Загрузки страниц"
 
 #: src/components/event-cards/sections.ts
 msgid "Page title"
@@ -10265,6 +10263,10 @@ msgstr "Нажата кнопка «{name}»"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Previous best"
 msgstr "Прошлый рекорд"
+
+#: src/pages/routegen/replays/[sessionId]/player.tsx
+msgid "Previous page"
+msgstr "Предыдущая страница"
 
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -11839,7 +11841,6 @@ msgid "Show more"
 msgstr "Показать больше"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
-#: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Show more events"
 msgstr "Показать ещё события"
 
@@ -12413,7 +12414,6 @@ msgstr "Начали"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
-#: src/pages/routegen/replays/[sessionId]/page-loads.tsx
 msgctxt "when a session began"
 msgid "Started"
 msgstr "Начало"

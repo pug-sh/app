@@ -1,13 +1,12 @@
 import { t } from '@lingui/core/macro'
-import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { List } from 'lucide-react'
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import TimelineEventItem, { TimelineSkeleton } from '@/components/timeline-event-item'
-import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
+import { useNearScreen } from '@/hooks/use-near-screen'
 import { replayClock } from '@/lib/duration'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
@@ -16,8 +15,8 @@ import { Notice } from '../notice'
 import { GoalNames } from './goal-names'
 import { goalsOf, type Reached } from './steps'
 
-// Few enough to open while a replay plays.
-const ROWS_PER_BATCH = 200
+// More than are in sight at once, and few enough to draw while a replay plays.
+const ROWS_PER_BATCH = 50
 const ROW_PX = 42
 const FADE_PX = 24
 
@@ -69,10 +68,38 @@ const EventRow = memo(function EventRow({
   )
 })
 
-// What happened during the page load that plays, by the replay's clock.
+// Some of the rows, drawn once the list or the replay gets to them: those of a long visit can be thousands.
+const Batch = memo(function Batch({
+  rows,
+  reached,
+  playing,
+  onSeek,
+  first,
+}: {
+  rows: Step[]
+  reached: Reached[]
+  // The one of them that the replay is at, if any.
+  playing: Step | undefined
+  onSeek: (at: number) => void
+  first: boolean
+}) {
+  const { near, watch } = useNearScreen(() => first, false)
+  const [played, setPlayed] = useState(false)
+  if (playing && !played) setPlayed(true)
+  if (!near && !played) {
+    return (
+      <li aria-hidden className="print:hidden">
+        <div ref={watch} style={{ height: rows.length * ROW_PX }} />
+      </li>
+    )
+  }
+  return rows.map(row => (
+    <EventRow key={row.key} row={row} reached={reached} playing={row === playing} onSeek={onSeek} />
+  ))
+})
+
+// What happened during the visit, by the replay's clock.
 export const Events = ({
-  className,
-  page,
   rows,
   error,
   onRetry,
@@ -80,9 +107,6 @@ export const Events = ({
   playing,
   onSeek,
 }: {
-  className?: string
-  // The address of that page, where the visit has more than one.
-  page?: string
   // Undefined until they are in.
   rows: Step[] | undefined
   error: string | null
@@ -92,9 +116,10 @@ export const Events = ({
   playing: number
   onSeek: (at: number) => void
 }) => {
-  const [shown, setShown] = useState(ROWS_PER_BATCH)
-  // The next ones, once the replay gets to them. A leap far ahead would draw thousands at once, so that waits.
-  if (playing >= shown && playing < shown + ROWS_PER_BATCH) setShown(shown + ROWS_PER_BATCH)
+  const batches = useMemo(() => {
+    const count = Math.ceil((rows?.length ?? 0) / ROWS_PER_BATCH)
+    return Array.from({ length: count }, (_, i) => rows!.slice(i * ROWS_PER_BATCH, (i + 1) * ROWS_PER_BATCH))
+  }, [rows])
 
   const listRef = useRef<HTMLDivElement>(null)
   const lastRef = useRef<Element>(null)
@@ -114,36 +139,24 @@ export const Events = ({
 
   return (
     // Beside the player its own size counts for nothing, so it is as tall as that, and scrolls.
-    <section className={cn('xl:col-start-2 xl:row-start-1 xl:flex xl:min-h-96 xl:flex-col xl:contain-size', className)}>
-      <SectionHeader
-        title={t`Events`}
-        count={
-          page && (
-            <span translate="no" title={page} className="block max-w-60 truncate">
-              {page.replace(/^\w+:\/\//, '')}
-            </span>
-          )
-        }
-      />
+    <section className="xl:col-start-2 xl:row-start-1 xl:flex xl:min-h-96 xl:flex-col xl:contain-size">
+      <SectionHeader title={t`Events`} />
       <div ref={listRef} className="xl:min-h-0 xl:overflow-y-auto xl:mask-b-from-[calc(100%-1.5rem)] xl:pb-6">
         {error && <LoadError message={error} retry={onRetry} />}
         {!rows && !error && <TimelineSkeleton rows={6} rail={false} />}
         {rows?.length === 0 && <Notice icon={List} text={t`No events found`} />}
         <ol>
-          {rows?.slice(0, shown).map((row, i) => (
-            <EventRow key={row.key} row={row} reached={reached} playing={i === playing} onSeek={onSeek} />
+          {batches.map((batch, i) => (
+            <Batch
+              key={i}
+              rows={batch}
+              reached={reached}
+              playing={batch[playing - i * ROWS_PER_BATCH]}
+              onSeek={onSeek}
+              first={i === 0}
+            />
           ))}
         </ol>
-        {rows && shown < rows.length && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="my-4 w-full"
-            onClick={() => setShown(count => count + ROWS_PER_BATCH)}
-          >
-            <Trans>Show more events</Trans>
-          </Button>
-        )}
       </div>
     </section>
   )

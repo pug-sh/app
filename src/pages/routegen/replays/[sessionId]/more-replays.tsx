@@ -12,7 +12,7 @@ import { watchedAtom } from '../watched.atoms'
 
 const MOST_SHOWN = 5
 
-// The SDK can start a new session with each page load, so what one person did in one go can be many replays.
+// Before 0.1.17 the SDK could start a new session with each page load, so one visit can be many replays.
 export const MoreReplays = ({ sessionId, distinctId }: { sessionId: string; distinctId: string }) => {
   const recordingsRPC = useAtomValue(recordingsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
