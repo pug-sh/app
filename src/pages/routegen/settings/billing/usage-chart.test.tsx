@@ -150,26 +150,6 @@ describe('a range by day', () => {
   })
 })
 
-// By their classes, as happy-dom has no layers. One of an element around it can be about it: [&_[data-x]]:z-40.
-const layerOf = (element: Element) => {
-  for (let around = element.parentElement; around; around = around.parentElement) {
-    for (const name of around.classList) {
-      const [, selector, layer] = /^\[&_(.+)\]:z-(\d+)$/.exec(name) ?? []
-      if (selector && element.matches(selector)) return Number(layer)
-    }
-  }
-  return Number(/(?:^| )z-(\d+)/.exec(element.className)?.[1])
-}
-
-// With six projects or more the box reaches down to the date, which would hide its total.
-it('has the box over the date under the bars', async () => {
-  const container = draw('period')
-  await boxOver(container, -1)
-  const date = container.querySelector('[data-date-pill]') as Element
-  expect(withSpaces(date.textContent)).toContain('Dec 17 – Jan 16')
-  expect(layerOf(date)).toBeLessThan(layerOf(container.querySelector('[data-slot="tooltip-panel"]') as Element))
-})
-
 it('stays up when other bars take the place of the one under the pointer', async () => {
   const { container, rerender } = render(chart('period'))
   await boxOver(container, -1)

@@ -81,6 +81,12 @@ it('lets a tile that is narrower cut the names, and not the numbers to the right
   expect(right).toBe(HALF.left + HALF.width - 4)
 })
 
+it('has it over the date under the bars, which would hide the last lines of a long one', async () => {
+  await boxOver(3)
+  const layerOf = (part: string) => Number(/(?:^| )z-(\d+)/.exec(document.querySelector(part)?.className ?? '')?.[1])
+  expect(layerOf('[data-date-pill]')).toBeLessThan(layerOf('[data-slot="tooltip-panel"]'))
+})
+
 it.each([
   ['in the chart', 6],
   ['on the page, if not in the chart', 4],

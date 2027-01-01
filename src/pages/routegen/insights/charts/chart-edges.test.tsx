@@ -384,7 +384,7 @@ describe('chart edges', () => {
     )
 
     expect(document.querySelector('[data-upstream-pill]')).toBeNull()
-    const pill = host.querySelector<HTMLElement>('.z-50')
+    const pill = host.querySelector<HTMLElement>('[data-date-pill]')
     expect(pill?.style.getPropertyValue('--pill-x')).toBe(`${margin.left + innerWidth}`)
     expect(pill?.style.translate).toContain(`clamp(calc(var(--pill-x) * -1px), -50%, calc(${WIDTH}px`)
   })

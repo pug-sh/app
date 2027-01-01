@@ -51,8 +51,6 @@ export const UsageChart = memo(function UsageChart({
       end={openEnd ?? NONE_OPEN}
       hover={hover}
       dateLabels={labels}
-      // With six projects or more the box reaches down to the date, which would lie over its total.
-      className="h-70 w-full [&_[data-date-pill]]:z-40"
     />
   )
 })
