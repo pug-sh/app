@@ -19,13 +19,13 @@ import { Button } from '@/components/ui/button'
 import { storedPrefsAtom } from '@/data/stored-prefs'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useNow } from '@/hooks/use-relative-time'
-import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { USUAL_DOMAIN } from '../server-url'
 import { AddressForm, AddressFormSkeleton } from './address-form'
 import { isName } from './endpoint-kind'
 import { EndpointRow } from './endpoint-row'
 
-type Answer = Pick<ListResponse, 'endpoints' | 'unlistedProxy' | 'regularChecks' | 'namesEnabled'>
+type Answer = Pick<ListResponse, 'endpoints' | 'unlistedProxy' | 'regularChecks' | 'namesEnabled' | 'namesNeedPlan'>
 
 // Pug asks Cloudflare about a name, and may ask it only so often for all customers together.
 const LOOK_AGAIN_MS = 15_000
@@ -36,10 +36,12 @@ const isPending = (endpoint: Endpoint) =>
 
 const hasCode = (err: unknown, code: Code) => err instanceof ConnectError && err.code === code
 
-// Whether the server ran names when this browser last asked. Until it answers, this says how much room the form takes.
-const lastSeenAtom = storedPrefsAtom('pug:ownDomain', stored => ({
-  hasNames: (stored as { hasNames?: unknown } | null)?.hasNames === true,
-}))
+// Whether the server ran names when this browser last asked, and whether they took a plan. Until it answers, this says how
+// much room the form takes.
+const lastSeenAtom = storedPrefsAtom('pug:ownDomain', stored => {
+  const { hasNames, needsPlan } = (stored ?? {}) as { hasNames?: unknown; needsPlan?: unknown }
+  return { hasNames: hasNames === true, needsPlan: needsPlan === true }
+})
 
 // Events that come through a proxy which isn't here. It doesn't say where that runs: anybody could make an address up,
 // and the owner might then put a stranger's on their site.
@@ -96,7 +98,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
       const listed = await endpointsRPC.list({}, { headers })
       if (request !== newest.current) return
       setAnswer({ ...listed, endpoints: listed.endpoints.map(e => checked.current.get(e.id) ?? e) })
-      setLastSeen({ hasNames: listed.namesEnabled })
+      setLastSeen({ hasNames: listed.namesEnabled, needsPlan: listed.namesNeedPlan })
     } catch (err) {
       if (request !== newest.current) return
       // A server from before proxies.
@@ -164,12 +166,17 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
     if (mayCheck && !document.hidden) answer?.endpoints.filter(isDue).forEach(look)
   })
 
-  // Whoever comes back from Cloudflare or a DNS provider may have it running by now.
+  // Whoever comes back from Cloudflare or a DNS provider may have it running by now, and whoever comes back from the plans
+  // may have one.
+  const needsPlan = !!answer?.namesNeedPlan
   useEffect(() => {
-    const onVisible = () => lookAgain(({ state }) => state !== EndpointState.WORKING)
+    const onVisible = () => {
+      lookAgain(({ state }) => state !== EndpointState.WORKING)
+      if (needsPlan && !document.hidden) load()
+    }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
+  }, [needsPlan, load])
 
   const hasPending = !!answer?.endpoints.some(isPending)
   useEffect(() => {
@@ -180,7 +187,11 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
 
   const add = async (address: string, kind: EndpointKind) => {
     if (!headers) return
-    const { endpoint } = await endpointsRPC.create({ address, kind }, { headers })
+    const { endpoint } = await endpointsRPC.create({ address, kind }, { headers }).catch(async err => {
+      // The plan has ended since the list came in.
+      if (errorReason(err) === 'ENDPOINT_NAME_NEEDS_PLAN') await load()
+      throw err
+    })
     const endpointKind = kind === EndpointKind.NAME ? 'name' : 'proxy'
     trackFeature({ featureId: 'own_domain.add', featureName: 'Add an own domain' }, { endpointKind })
     setAdding(false)
@@ -234,7 +245,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
         }
       />
       {/* Most projects have no address yet, and see the form. */}
-      {!answer && !error && <AddressFormSkeleton hasNames={lastSeen.hasNames} />}
+      {!answer && !error && <AddressFormSkeleton {...lastSeen} />}
       {error && <LoadError message={error} retry={load} className={answer ? 'mb-4' : undefined} />}
       {answer?.unlistedProxy && <UnlistedProxy mayAdd={mayAdd} />}
       {endpoints.map(endpoint => (
@@ -242,6 +253,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
           key={endpoint.id}
           endpoint={endpoint}
           isLastProxy={proxies.length === 1 && proxies[0].id === endpoint.id}
+          needsPlan={needsPlan}
           regularChecks={!!answer?.regularChecks}
           publicKey={publicKey}
           now={now}
@@ -259,6 +271,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
           {hasForm ? (
             <AddressForm
               hasNames={answer.namesEnabled}
+              needsPlan={needsPlan}
               isRunning={answer.unlistedProxy}
               onAdd={add}
               onCancel={adding ? () => setAdding(false) : undefined}

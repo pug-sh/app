@@ -227,6 +227,7 @@ const Consequence = ({ endpoint }: { endpoint: Endpoint }) => {
 export const EndpointRow = ({
   endpoint,
   isLastProxy,
+  needsPlan,
   regularChecks,
   publicKey,
   now,
@@ -241,6 +242,8 @@ export const EndpointRow = ({
   endpoint: Endpoint
   // Whether it is the only proxy of the project.
   isLastProxy: boolean
+  // Whether the organization has to have a paid plan before it can add a name.
+  needsPlan: boolean
   // Whether Pug calls it without being asked, and sends the emails.
   regularChecks: boolean
   publicKey?: string
@@ -305,6 +308,11 @@ export const EndpointRow = ({
           <p className="mt-1 text-xs text-muted-foreground">
             <Consequence endpoint={endpoint} />
           </p>
+          {needsPlan && isName(endpoint) && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <Trans>You'd need a paid plan to add it again.</Trans>
+            </p>
+          )}
           <div className="mt-3 flex gap-2">
             <Button variant="destructive" size="sm" onClick={onRemove} disabled={removing}>
               <BusyLabel busy={removing}>

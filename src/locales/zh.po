@@ -4405,6 +4405,10 @@ msgstr "用 + - * / 和 ( ) 组合各行的字母。B / A * 100 表示 B 占 A �
 msgid "come back in the second week"
 msgstr "在第二周回来"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Comes with a paid plan."
+msgstr "包含在付费套餐中。"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Coming back in the second week"
 msgstr "第二周回来"
@@ -8511,6 +8515,10 @@ msgstr "此组织的名称、域名和 SSO"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "此项目的名称、时区和 API 密钥"
+
+#: src/lib/error-reasons.ts
+msgid "Names on your own domain come with a paid plan."
+msgstr "自有域名下的子域名包含在付费套餐中。"
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15059,6 +15067,7 @@ msgid "View insight"
 msgstr "查看分析"
 
 #: src/components/billing/usage-banner.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 msgid "View plans →"
 msgstr "查看套餐 →"
 
@@ -15713,6 +15722,10 @@ msgstr "你为此项目选择了其他主题，因此显示的是该主题。"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "You send"
 msgstr "你发送的名称"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "You'd need a paid plan to add it again."
+msgstr "如果要重新添加它，则需要付费套餐。"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."

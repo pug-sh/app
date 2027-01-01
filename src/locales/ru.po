@@ -4405,6 +4405,10 @@ msgstr "Соединяйте буквы строк знаками + - * / и с�
 msgid "come back in the second week"
 msgstr "возвращаются на второй неделе"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Comes with a paid plan."
+msgstr "Входит в платный тариф."
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Coming back in the second week"
 msgstr "Возвращение на второй неделе"
@@ -8511,6 +8515,10 @@ msgstr "Название, домены и SSO этой организации"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "Название, часовой пояс и API-ключи этого проекта"
+
+#: src/lib/error-reasons.ts
+msgid "Names on your own domain come with a paid plan."
+msgstr "Поддомены вашего домена входят в платный тариф."
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15059,6 +15067,7 @@ msgid "View insight"
 msgstr "Открыть отчёт"
 
 #: src/components/billing/usage-banner.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 msgid "View plans →"
 msgstr "Посмотреть тарифы →"
 
@@ -15713,6 +15722,10 @@ msgstr "Для этого проекта вы выбрали другую тем
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "You send"
 msgstr "Ваше название"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "You'd need a paid plan to add it again."
+msgstr "Чтобы добавить его снова, понадобится платный тариф."
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."

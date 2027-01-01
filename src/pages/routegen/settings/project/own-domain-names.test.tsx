@@ -95,9 +95,17 @@ type Answer = {
   unlistedProxy?: boolean
   regularChecks?: boolean
   namesEnabled?: boolean
+  namesNeedPlan?: boolean
 }
-const answers = (answer: Answer = {}) =>
-  list.mockResolvedValue({ endpoints: [], unlistedProxy: false, regularChecks: true, namesEnabled: true, ...answer })
+const answerOf = (answer: Answer = {}): Required<Answer> => ({
+  endpoints: [],
+  unlistedProxy: false,
+  regularChecks: true,
+  namesEnabled: true,
+  namesNeedPlan: false,
+  ...answer,
+})
+const answers = (answer?: Answer) => list.mockResolvedValue(answerOf(answer))
 
 const mount = async (role = OrgRole.ADMIN) => {
   const store = createStore()
@@ -167,18 +175,24 @@ it('has room for the two ways before the server answers, if it had them the last
     const listed = held<Required<Answer>>()
     list.mockReturnValue(listed.answer)
     await mount()
-    return (namesEnabled: boolean) =>
-      listed.land({ endpoints: [], unlistedProxy: false, regularChecks: true, namesEnabled })
+    return (answer: Answer) => listed.land(answerOf(answer))
   }
 
   let answer = await open()
   expect(room()).toBeNull()
-  await answer(true)
+  await answer({ namesEnabled: true })
   expect(way('A new name')).toBeTruthy()
 
   answer = await open()
   expect(room()).toBeTruthy()
-  await answer(false)
+  expect(room()?.textContent).not.toContain('Comes with a paid plan.')
+  expect(pageText()).toContain("Pick a name you don't use yet.")
+  await answer({ namesNeedPlan: true })
+
+  answer = await open()
+  expect(room()?.textContent).toContain('Comes with a paid plan.')
+  expect(pageText()).toContain("Pick a path your site doesn't use yet.")
+  await answer({ namesEnabled: false })
   expect(room()).toBeNull()
 
   await open()
@@ -331,6 +345,7 @@ describe('entering a name', () => {
     await setUp('data.example.com')
     expect(screen.getByRole('alert').textContent).toBe(words)
     expect(field().value).toBe('data.example.com')
+    expect(list).toHaveBeenCalledOnce()
   })
 
   it('shows the record to add, and has Pug look at the name at once', async () => {
@@ -361,6 +376,109 @@ describe('entering a name', () => {
     expect(check).toHaveBeenCalledOnce()
     expect(toast.error).not.toHaveBeenCalled()
     expect(pageText()).toContain('Waiting for DNS')
+  })
+})
+
+describe('without a paid plan', () => {
+  const plans = () => screen.queryByRole<HTMLAnchorElement>('link', { name: 'View plans →' })
+  const oneOfEach = [working, create(EndpointSchema, { ...proxy, state: WORKING, eventTime: minutesAgo(2) })]
+
+  beforeEach(() => {
+    answers({ namesNeedPlan: true })
+  })
+
+  it('shows what a name is and how to get one, and has the path picked', async () => {
+    await mount()
+    expect(way('A new name').disabled).toBe(true)
+    expect(way('A new name').checked).toBe(false)
+    expect(pageText()).toContain('You add one DNS record. Pug runs the rest.')
+    expect(pageText()).toContain('Comes with a paid plan.')
+    expect(plans()?.getAttribute('href')).toBe('/p/proj1/settings/billing')
+
+    expect(way('A path on your site').disabled).toBe(false)
+    expect(way('A path on your site').checked).toBe(true)
+    expect(field().placeholder).toBe('www.example.com/data')
+    expect(pageText()).toContain("Pick a path your site doesn't use yet.")
+  })
+
+  it('takes a path as ever', async () => {
+    createEndpoint.mockResolvedValue({ endpoint: proxy })
+    await mount()
+    await setUp('www.example.com/data')
+    expect(createEndpoint).toHaveBeenCalledExactlyOnceWith(
+      { address: 'www.example.com/data', kind: EndpointKind.PROXY },
+      HEADERS,
+    )
+  })
+
+  it('counts who looks at the plans from here', async () => {
+    await mount()
+    await act(async () => void fireEvent.click(screen.getByRole('link', { name: 'View plans →' })))
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
+      featureId: 'billing.own_domain',
+      featureName: 'Plans from own domain',
+    })
+  })
+
+  it('leaves a name alone that is there, and says what it takes before another one', async () => {
+    answers({ namesNeedPlan: true, endpoints: [working] })
+    await mount()
+    expect(pageText()).toContain('Working, last event 2m ago')
+    expect(pageText()).not.toContain('paid plan')
+
+    await press('Add another')
+    expect(way('A new name').disabled).toBe(true)
+    expect(way('A path on your site').checked).toBe(true)
+    expect(plans()).toBeTruthy()
+  })
+
+  it('says before a name goes that it takes a plan to have it back, and nothing of the kind about a proxy', async () => {
+    answers({ namesNeedPlan: true, endpoints: oneOfEach })
+    await mount()
+    await press('Remove data.example.com')
+    expect(pageText()).toContain("You'd need a paid plan to add it again.")
+    await press('Keep it')
+    expect(pageText()).not.toContain('paid plan')
+
+    await press('Remove www.example.com/data')
+    expect(pageText()).toContain('Otherwise all visitors seem to be where the proxy is')
+    expect(pageText()).not.toContain('paid plan')
+  })
+
+  it('says so if the plan has ended since the page was opened', async () => {
+    answers()
+    createEndpoint.mockRejectedValue(refusedBecause('ENDPOINT_NAME_NEEDS_PLAN', Code.FailedPrecondition))
+    await mount()
+    await pick('A path on your site')
+    await pick('A new name')
+    expect(plans()).toBeNull()
+
+    answers({ namesNeedPlan: true })
+    await setUp('data.example.com')
+    expect(screen.getByRole('alert').textContent).toBe('Names on your own domain come with a paid plan.')
+    expect(field().value).toBe('data.example.com')
+    expect(way('A new name').disabled).toBe(true)
+    expect(way('A path on your site').checked).toBe(true)
+    expect(plans()).toBeTruthy()
+  })
+
+  it('offers a name as soon as somebody comes back with a plan', async () => {
+    await mount()
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    await comeBack()
+    expect(list).toHaveBeenCalledOnce()
+
+    answers()
+    hidden.mockReturnValue(false)
+    await comeBack()
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(way('A new name').disabled).toBe(false)
+    expect(way('A new name').checked).toBe(true)
+    expect(plans()).toBeNull()
+
+    // With one there is nothing to ask for.
+    await comeBack()
+    expect(list).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -777,6 +895,7 @@ describe('removing', () => {
       "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it.",
     )
     expect(pageText()).not.toContain('still sends events')
+    expect(pageText()).not.toContain('paid plan')
     expect(deleteEndpoint).not.toHaveBeenCalled()
     // The question stands in place of what there is to do for it.
     expect(record()).toEqual([])
@@ -802,6 +921,7 @@ it('has every text marked for translation', async () => {
   const others = [UNREACHABLE, CERTIFICATE, CAA, NAME_REFUSED, INTERNAL].map(problem => ({ problem }))
   const elsewhere = { problem: OTHER_TARGET, foundTarget: 'shops.example.net' }
   answers({
+    namesNeedPlan: true,
     endpoints: [
       ...[...ofRecord, elsewhere].map(endpoint),
       ...others.map(({ problem }) => securing(problem)),
