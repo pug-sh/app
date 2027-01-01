@@ -602,6 +602,18 @@ describe('a passive event', () => {
     expect(kinds(rows[1])).toEqual(['app_open', 'screen_view'])
   })
 
+  it('ends no page, even one that says the app was left', () => {
+    const rows = storyOf(
+      feed(
+        ev(0, 'screen_view', { $url: 'Home' }),
+        passive(10, 'app_close'),
+        passive(12, 'app_background'),
+        ev(20, 'purchase'),
+      ),
+    )
+    expect(rows.map(row => [row.type, kinds(row)])).toEqual([['chapter', ['app_close', 'app_background', 'purchase']]])
+  })
+
   it('stands on its own where no page is open, and never before the start', () => {
     const rows = storyOf(
       feed(
