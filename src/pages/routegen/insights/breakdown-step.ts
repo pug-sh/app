@@ -1,11 +1,5 @@
-import { clearField, clone, equals } from '@bufbuild/protobuf'
 import { useState } from 'react'
-import {
-  type FunnelResult,
-  type InsightQuerySpec,
-  InsightQuerySpecSchema,
-  InsightType,
-} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type FunnelResult, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import type { EventSchema } from '@/hooks/use-global-filter-schema'
 import { isQueryable } from '@/lib/query-limits'
@@ -114,16 +108,6 @@ export const useBreakdownStep = ({
     },
   }
 }
-
-const withoutStep = (spec: InsightQuerySpec) => {
-  const rest = clone(InsightQuerySpecSchema, spec)
-  clearField(rest, InsightQuerySpecSchema.field.breakdownStep)
-  return rest
-}
-
-/** Whether two queries differ in the step of their split, and in nothing else. */
-export const onlyStepDiffers = (one: InsightQuerySpec, other: InsightQuerySpec) =>
-  one.breakdownStep !== other.breakdownStep && equals(InsightQuerySpecSchema, withoutStep(one), withoutStep(other))
 
 /** Whether a server from before there was the choice answered. It goes by step 1, whatever it is asked. */
 export const ignoresStep = (spec: InsightQuerySpec | undefined, { breakdownStep }: FunnelResult) =>

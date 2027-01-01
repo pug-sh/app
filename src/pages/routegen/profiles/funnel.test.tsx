@@ -19,7 +19,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { asks, opened } from '@/test/insights-address'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
-import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { READ, READ_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 
@@ -287,6 +287,15 @@ describe('a funnel with a saved event', () => {
 
 describe('Open in Insights', () => {
   const href = () => screen.getByRole('link', { name: 'Open in Insights' }).getAttribute('href') ?? ''
+
+  // Insights includes them for that event by itself.
+  it('brings no bots as a choice where the funnel has them for its saved event', async () => {
+    listSaved.mockResolvedValue(create(ListResponseSchema, { savedEvents: [READ] }))
+    const events = ['page_view', READ_KIND].map(kind => ({ event: { kind } }))
+    answer()
+    await visit(people({ events, includeBots: true }, { step: 2 }))
+    expect(opened(href().split('?')[1]).spec).toMatchObject({ events, includeBots: false })
+  })
 
   it('leads back to the funnel over the same time, with the filters on top', async () => {
     const lost = people({ filterGroups: [{ operator: AND, filters: [onPro] }], includeBots: true })

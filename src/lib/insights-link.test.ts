@@ -37,8 +37,10 @@ import {
 import {
   OLD_TRIAL,
   OLD_TRIAL_KIND,
+  READ,
   READ_BY_AI,
   READ_BY_AI_KIND,
+  READ_KIND,
   SIGNED_UP,
   SIGNED_UP_KIND,
   TRACKED,
@@ -1475,7 +1477,7 @@ describe('the links of a chart of a saved event', () => {
     expect(linksOf(spec({ ...total, events: total.events.slice(1) })).events).toHaveLength(most + 1)
   })
 
-  it("list the people of a funnel's step, but for one with AI crawlers", () => {
+  it("list the people of a funnel's step, but for one that only AI crawlers get to", () => {
     const funnel = (kind: string) =>
       spec({ insightType: FUNNEL, events: [{ event: { kind: 'page_view' } }, { event: { kind } }] })
     const askedFor = (of: InsightQuerySpec, saved: typeof LISTED | null) => {
@@ -1483,9 +1485,25 @@ describe('the links of a chart of a saved event', () => {
       return people && readFilterQueryParams(people.href.slice(people.href.indexOf('?'))).funnelPeople?.spec
     }
     expect(askedFor(funnel(SIGNED_UP_KIND), LISTED)).toEqual(funnel(SIGNED_UP_KIND))
+    expect(askedFor(funnel(READ_KIND), [READ])).toEqual(funnel(READ_KIND))
     expect(askedFor(funnel(READ_BY_AI_KIND), [READ_BY_AI])).toBeUndefined()
     // It could be one of those.
     expect(askedFor(funnel(SIGNED_UP_KIND), null)).toBeUndefined()
+  })
+
+  // Insights includes them for such an event by itself. As somebody's choice they would stay for the next one.
+  it.each([
+    ['none for an event that needs them', READ_BY_AI_KIND, false],
+    ['those that somebody chose', SIGNED_UP_KIND, true],
+  ])('bring to Insights the bots of a chart: %s', (_, kind, brought) => {
+    const of = spec({ insightType: TRENDS, events: [{ event: { kind } }], includeBots: true })
+    const saved = [READ_BY_AI, SIGNED_UP]
+    const note = create(AnnotationSchema, { chartQuery: of, startTime: timestampFromDate(WEEK.from) })
+    const hrefs = [
+      tileLinks(of, { range: WEEK, granularity: Granularity.DAY, timeZone: 'UTC', saved }).insights,
+      noteChartHref(note, 'UTC', saved),
+    ]
+    expect(hrefs.map(href => readIncludeBotsParam(href?.slice(href.indexOf('?'))))).toEqual([brought, brought])
   })
 
   it('open it in Insights as it is', () => {

@@ -31,7 +31,7 @@ import { annotationsRevisionAtom, rereadNotesAtom } from '@/data/annotations.ato
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { BREAKDOWN_RESPONSE_LIMIT, readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { BREAKDOWN_RESPONSE_LIMIT, readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import { fakeResponse } from '@/test/fake-response'
@@ -64,7 +64,7 @@ import {
 } from '@/test/note-charts'
 import { appReleaseNote, goalSurgeNote, siteReleaseNote, surgeNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
-import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
 import { tap } from '@/test/tap'
@@ -2547,6 +2547,17 @@ describe('the chart a note is written on', () => {
     expect(pathname).toBe('/p/p1/insights')
     expect(eventFilters.map(({ kind }) => kind)).toEqual(['signup'])
     expect(timeRange).toEqual({ from: new Date('2026-04-29T00:00:00Z'), to: new Date('2026-05-05T23:59:59.999Z') })
+  })
+
+  // Insights includes them for that event by itself.
+  it('opens without bots as a choice where it has them for its saved event', async () => {
+    savedEventsRPC.list.mockResolvedValue({ savedEvents: [READ_BY_AI] })
+    const chartQuery = { ...trendsOf(READ_BY_AI_KIND), includeBots: true }
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery })])
+    await openNotes(/^Launch/)
+    expect(await within(drawer()).findByText(sentence('Written on: Read by an assistant'))).toBeTruthy()
+    const { search } = within(drawer()).getByRole<HTMLAnchorElement>('link', openChart)
+    expect(readIncludeBotsParam(search)).toBe(false)
   })
 
   it('does not open where the insights page could not draw it', async () => {

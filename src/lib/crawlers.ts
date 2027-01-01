@@ -2,8 +2,8 @@ import { create, type JsonObject, type MessageInitShape } from '@bufbuild/protob
 import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import type { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { findSaved, type Saved } from './saved-events'
+import type { InsightQuerySpec, InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { countedBy, findSaved, type Saved } from './saved-events'
 import { structGet } from './struct'
 
 // Requests a site's server reports through @pug-sh/crawlers. Ingest tags every one as a bot, under a
@@ -97,3 +97,14 @@ export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQueryS
     ],
   )
 }
+
+/**
+ * Whether nobody but bots gets through a funnel. A saved event that counts something of theirs needs them, and still has
+ * people in it by the rest of what it counts.
+ */
+export const onlyBotsFinish = (funnel: InsightQuerySpec, saved: Saved) =>
+  specReadsBotOnlyData(funnel) ||
+  funnel.events.some(({ event }) => {
+    const counted = event ? countedBy(event, saved) : []
+    return counted.length > 0 && counted.every(({ kind, filters }) => readsBotOnlyData([kind], filters))
+  })

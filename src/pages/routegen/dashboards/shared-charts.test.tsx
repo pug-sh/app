@@ -10,8 +10,11 @@ import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/da
 import { type InsightShare, InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
+import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { fetchSharedChartsAtom } from './shared-charts.atoms'
 
 const { rpc, org, trackFeature } = vi.hoisted(() => ({
@@ -19,7 +22,11 @@ const { rpc, org, trackFeature } = vi.hoisted(() => ({
   org: { role: 0 },
   trackFeature: vi.fn(),
 }))
-vi.mock('@/api/rpc', async () => ({ insightSharesRPCAtom: (await import('jotai')).atom(rpc) }))
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return { insightSharesRPCAtom: atom(rpc), savedEventsRPCAtom: atom(savedEventsRPC) }
+})
 vi.mock('@/analytics/pug', () => ({ trackFeature, trackEvent: vi.fn() }))
 vi.mock('@/analytics/sentry', () => ({ reportError: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
@@ -214,6 +221,18 @@ describe('the menu of a link', () => {
     expect(searchParams.get('ef')).toContain('signup')
     const asked = ['tf', 'tt'].map(name => new Date(Number(searchParams.get(name))).toISOString())
     expect(asked).toEqual(['2026-11-30T00:00:00.000Z', NOW.toISOString()])
+  })
+
+  // Insights includes them for that event by itself.
+  it('opens it without bots as a choice where it has them for its saved event', async () => {
+    savedEventsRPC.list.mockResolvedValue({ savedEvents: [READ_BY_AI] })
+    const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: READ_BY_AI_KIND } }], includeBots: true }
+    links = [create(InsightShareSchema, { ...SIGN_UPS, insight: { spec } })]
+    await open()
+    const item = within(await openMenu()).getByRole('menuitem', { name: 'Open in Insights' })
+    const { search } = new URL(item.getAttribute('href') ?? '', window.location.origin)
+    expect(search).toContain(encodeURIComponent(READ_BY_AI_KIND))
+    expect(readIncludeBotsParam(search)).toBe(false)
   })
 
   it('lets others change the dates, and stops that again', async () => {

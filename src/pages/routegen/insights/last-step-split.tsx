@@ -10,10 +10,11 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import ProjectLink from '@/components/project-link'
 import { SentName } from '@/components/sent-name'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { chartHref } from '@/lib/insights-link'
 import { formatList } from '@/lib/intl'
 import { chartEntry } from '@/lib/page-entry'
-import type { NameOf } from '@/lib/saved-events'
+import { hasSavedEvent, type NameOf } from '@/lib/saved-events'
 import { lacking, type SchemaOf } from './breakdown-step'
 
 /** The people that a funnel's last step counted in each part, as a trend: that needs no step after it. */
@@ -54,7 +55,8 @@ export const LastStepSplit = ({
   const [onlyThere, splitBy] = [formatList(has), formatList(properties)]
   // None for tries: each is a person and a value, and a trend counts one or the other.
   const countsPeople = spec.sameProperties.length === 0
-  const href = range && countsPeople && chartHref(lastStepTrend(spec), range, granularity, { exactStart })
+  const { events: saved } = useSavedEvents(hasSavedEvent(spec))
+  const href = range && countsPeople && chartHref(lastStepTrend(spec), range, granularity, { exactStart, saved })
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-3 py-16 text-center text-sm text-muted-foreground">
