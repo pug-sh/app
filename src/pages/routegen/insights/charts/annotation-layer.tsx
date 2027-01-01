@@ -86,11 +86,12 @@ const MUTED_COUNT_STYLE = { '--chart-marker-badge-background': 'var(--muted-fore
 
 // Draws the notes of the nearest AnnotationsProvider on a time-series chart: bklit's markers over the plot, one at each
 // place that holds notes, the bars of its ranges in a rail under it, and for a member a "+" at the hovered bucket.
-// Clicking any of them opens the notes drawer. Renders nothing without a provider, or with notes turned off.
-export const AnnotationLayer = memo(function AnnotationLayer() {
+// Clicking any of them opens the notes drawer. Renders nothing without a provider, or with notes turned off. clip is
+// where the markers' lines down the plot can be.
+export const AnnotationLayer = memo(function AnnotationLayer({ clip }: { clip?: string }) {
   const annotations = use(ChartAnnotationsContext)
   const labels = useDateLabels()
-  return annotations?.prefs.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
+  return annotations?.prefs.on && labels ? <Rail annotations={annotations} labels={labels} clip={clip} /> : null
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its
@@ -198,7 +199,15 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
   }, [keyOf, labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt, muted, spans])
 }
 
-function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
+function Rail({
+  annotations,
+  labels,
+  clip,
+}: {
+  annotations: ChartAnnotations
+  labels: DateLabelFormatters
+  clip?: string
+}) {
   const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
@@ -388,6 +397,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   return (
     <g
       ref={plotRef}
+      clipPath={clip}
       className={cn(COUNT_CLASS, FLAT_CLASS)}
       style={COUNT_STYLE}
       onMouseMove={keepFromDocument}

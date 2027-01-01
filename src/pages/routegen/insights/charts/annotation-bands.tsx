@@ -15,8 +15,9 @@ const SIDE_FADE = 28
 const FADE_WIDTH = 32
 
 // Frames the time of each range that has a band, for a chart to draw behind its series, and of any that is pointed at: a
-// tint under a line that runs from its marker to its end, so that all of it reads as the note's.
-export function AnnotationBands() {
+// tint under a line that runs from its marker to its end, so that all of it reads as the note's. clip is where the line
+// can be.
+export function AnnotationBands({ clip }: { clip?: string }) {
   const { innerHeight } = useChartStable()
   const spans = useRangeSpans()
   const hovered = useHoveredRange()
@@ -26,6 +27,7 @@ export function AnnotationBands() {
       <Band
         key={span.note.id}
         span={span}
+        clip={clip}
         height={innerHeight}
         lit={span.note.id === hovered}
         dim={hovered !== undefined && span.note.id !== hovered}
@@ -53,7 +55,19 @@ const outlineOf = ({ left, right, startedBefore, continues, live }: RangeSpan, h
   return `${start} ${end}`
 }
 
-function Band({ span, height, lit, dim }: { span: RangeSpan; height: number; lit: boolean; dim: boolean }) {
+function Band({
+  span,
+  clip,
+  height,
+  lit,
+  dim,
+}: {
+  span: RangeSpan
+  clip?: string
+  height: number
+  lit: boolean
+  dim: boolean
+}) {
   const { note, left, right, live } = span
   const color = useCategoryColor(note.category)
   const polarity = useAtomValue(resolvedThemeAtom)
@@ -92,7 +106,7 @@ function Band({ span, height, lit, dim }: { span: RangeSpan; height: number; lit
           fill={color}
           fillOpacity={FILL_OPACITY[polarity]}
         />
-        <path d={outline} fill="none" stroke={`url(#${id}line)`} />
+        <path d={outline} fill="none" stroke={`url(#${id}line)`} clipPath={clip} />
       </g>
     </g>
   )

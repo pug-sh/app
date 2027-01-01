@@ -27,11 +27,14 @@ const SIDE_GAP = 5
 const BOTTOM_GAP = 9
 // Clear of the button for a new note, which reaches into the plot.
 const TOP_GAP = 24
+// How far around the plot a note's frame and marker can reach, and more.
+const AROUND = 100
 // Any smaller, and a row of dots reads as a paler line.
 const LEAST_DOT = 1.2
 
 const solidId = (id: string, series: number) => `${id}solid${series}`
 const dotsId = (id: string, series: number) => `${id}dots${series}`
+const clearId = (id: string) => `${id}clear`
 
 /** What a chart knows of its last buckets. A line isn't dotted where all it has there is a point on its own. */
 export type OpenChart = OpenEnd & { dotted: readonly boolean[] }
@@ -39,6 +42,9 @@ export type OpenChart = OpenEnd & { dotted: readonly boolean[] }
 /** The paint of a series' own line. It stops at the last bucket that is over where the line goes on in dots. */
 export const linePaint = (open: OpenChart | undefined, id: string, series: number, color: SeriesColor | undefined) =>
   open?.dotted[series] ? `url(#${solidId(id, series)})` : color?.line
+
+/** The clip for the lines of notes, which stop above the words in the strip. */
+export const clearOfWords = (open: OpenChart | undefined, id: string) => open && `url(#${clearId(id)})`
 
 // The strip starts halfway between the last bucket that is over and the next.
 const useStrip = ({ dates, from }: OpenEnd) => {
@@ -83,10 +89,12 @@ const useFloor = ({ dates, from }: OpenEnd, goals: readonly Goal[], room: number
 /** The strip behind the buckets that can still rise. */
 export function OpenShade({
   open,
+  id,
   goals,
   onCaption,
 }: {
   open: OpenEnd
+  id: string
   goals: readonly Goal[]
   // Told what to say elsewhere, or undefined where the strip says it. Its identity has to be stable.
   onCaption?: (caption: EndCaption | undefined) => void
@@ -103,6 +111,11 @@ export function OpenShade({
   const floor = useFloor(open, goals, BOTTOM_GAP + words.length * height, right)
   const firstLine = floor - BOTTOM_GAP - (words.length - 1) * height
   const lines = firstLine >= TOP_GAP ? words : []
+  /* oxlint-disable lingui/no-unlocalized-strings -- an SVG path */
+  const all = `M${-AROUND},${-AROUND} H${innerWidth + AROUND} V${innerHeight + AROUND} H${-AROUND} Z`
+  // The words, with their gaps, down to what they stand on.
+  const place = lines.length > 0 ? `M${left},${firstLine - height} H${right + SIDE_GAP} V${floor} H${left} Z` : ''
+  /* oxlint-enable lingui/no-unlocalized-strings */
 
   let caption: EndCaption | undefined
   if (lines.length === 0) caption = isCounting ? 'counting' : 'incomplete'
@@ -114,6 +127,9 @@ export function OpenShade({
 
   return (
     <g pointerEvents="none" data-open-end>
+      <clipPath id={clearId(id)}>
+        <path clipRule="evenodd" d={`${all} ${place}`} />
+      </clipPath>
       <rect x={left} width={Math.max(width, 0)} height={innerHeight} className="fill-foreground/[0.045]" />
       {left > 0 ? (
         <line
