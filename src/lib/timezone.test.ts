@@ -82,6 +82,21 @@ it.each([
   expect(floorToZoneBucket(new Date(instant), Granularity.HOUR, zone)).toEqual(new Date(start))
 })
 
+// A Sunday is the last day of its week, as in the server's buckets.
+it.each([
+  ['a Monday', 'UTC', '2026-03-09T00:00:00Z', '2026-03-09T00:00:00Z'],
+  ['a Wednesday', 'UTC', '2026-03-11T15:00:00Z', '2026-03-09T00:00:00Z'],
+  ['a Sunday', 'UTC', '2026-03-15T23:59:59.999Z', '2026-03-09T00:00:00Z'],
+  ['a Saturday after New Year', 'UTC', '2027-01-02T12:00:00Z', '2026-12-28T00:00:00Z'],
+  // Still Sunday by UTC.
+  ['a Monday', 'Asia/Kolkata', '2026-03-08T18:30:00Z', '2026-03-08T18:30:00Z'],
+  ['the minute before it', 'Asia/Kolkata', '2026-03-08T18:29:00Z', '2026-03-01T18:30:00Z'],
+  // The clocks went forward on that Sunday, so the week had an hour less.
+  ['a Sunday', 'America/New_York', '2026-03-09T03:59:00Z', '2026-03-02T05:00:00Z'],
+])('starts the week of %s in %s, %s, on its Monday', (_, zone, instant, start) => {
+  expect(floorToZoneBucket(new Date(instant), Granularity.WEEK, zone)).toEqual(new Date(start))
+})
+
 describe('nextZoneBucket', () => {
   const utc = (y: number, mo: number, d: number, h = 0) => new Date(Date.UTC(y, mo, d, h))
 

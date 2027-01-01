@@ -351,7 +351,7 @@ const carried = (before: LastValid, formulas: readonly WrittenFormula[]) => {
 
 // The formulas a chart draws, named: each that parses against the chart's rows, or while one doesn't, the last version
 // that did, so its line stays while it's typed. A new count of rows forgets those, as letters may have moved.
-const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => {
+export const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => {
   const lastValid = useRef<LastValid>({ expressions: [], rows: 0, drawn: [] })
   return useMemo(() => {
     const before = lastValid.current

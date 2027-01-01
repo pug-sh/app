@@ -2869,6 +2869,10 @@ msgstr "Adicionar nota"
 msgid "Add note for this range"
 msgstr "Adicionar nota para este período"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Add Pug to your site, app or server. It takes about five minutes."
+msgstr "Adicione o Pug ao seu site, app ou servidor. Leva cerca de cinco minutos."
+
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Add rule"
 msgstr "Adicionar regra"
@@ -2893,6 +2897,10 @@ msgstr "Adicione esta URL de redirecionamento no seu provedor de identidade."
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Add this TXT record at your DNS provider, and keep it there. DNS changes can take a few minutes to show up."
 msgstr "Adicione este registro TXT no seu provedor de DNS e mantenha-o lá. Mudanças de DNS podem levar alguns minutos para aparecer."
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Add this where your app starts"
+msgstr "Adicione isto onde seu app é iniciado"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
@@ -3414,10 +3422,6 @@ msgstr "Chave de API"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "API keys"
-msgstr "Chaves de API"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "API Keys"
 msgstr "Chaves de API"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
@@ -4190,7 +4194,6 @@ msgstr "Verificar"
 msgid "Check again"
 msgstr "Verificar de novo"
 
-#: src/pages/routegen/overview/setup-mode.tsx
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Check now"
 msgstr "Verificar agora"
@@ -4247,6 +4250,10 @@ msgstr "Cidades"
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "City"
 msgstr "Cidade"
+
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Claude Code, Codex or Cursor can do this for you."
+msgstr "Claude Code, Codex ou Cursor podem fazer isso por você."
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Clear"
@@ -4635,6 +4642,7 @@ msgid "Copy"
 msgstr "Copiar"
 
 #: src/components/copyable-code.tsx
+#: src/pages/routegen/overview/setup-mode.tsx
 msgid "Copy {label}"
 msgstr "Copiar {label}"
 
@@ -4685,6 +4693,10 @@ msgstr "Copiar link para este momento"
 msgid "Copy of {name}"
 msgstr "Cópia de {name}"
 
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Copy prompt"
+msgstr "Copiar prompt"
+
 #: src/components/event-details.tsx
 msgid "Copy raw JSON"
 msgstr "Copiar JSON bruto"
@@ -4725,10 +4737,6 @@ msgstr "Não foi possível aplicar o filtro de {property}"
 #: src/components/share-picture.tsx
 msgid "Could not capture chart image"
 msgstr "Não foi possível capturar a imagem do gráfico"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Could not check for events. Please try again."
-msgstr "Não foi possível verificar se há eventos. Tente novamente."
 
 #: src/pages/routegen/dashboards/dashboard-filter-bar.tsx
 msgid "Could not load filters. Retry"
@@ -5105,9 +5113,17 @@ msgstr "Percorre páginas para uma ferramenta de SEO"
 msgid "Create"
 msgstr "Criar"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Create a private key"
+msgstr "Crie uma chave privada"
+
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
 msgstr "Criar painel"
+
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Create it in <0>settings</0>, where it is shown once, and set it as <1>PUG_API_KEY</1> in your server's environment."
+msgstr "Crie-a nas <0>configurações</0>, onde ela aparece uma única vez, e salve-a como <1>PUG_API_KEY</1> nas variáveis de ambiente do seu servidor."
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Create key"
@@ -7377,7 +7393,7 @@ msgstr "Análises e Eventos mostram todas as pessoas que fizeram isso, enquanto 
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install"
-msgstr "Instale"
+msgstr "Instale o SDK"
 
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Install anyway"
@@ -7389,15 +7405,11 @@ msgstr "Instalar de um arquivo…"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install in Xcode: File > Add Package Dependencies"
-msgstr "Instale no Xcode: File > Add Package Dependencies"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Install the SDK"
-msgstr "Instale o SDK"
+msgstr "Instale o SDK no Xcode: File > Add Package Dependencies"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install, then rebuild the app"
-msgstr "Instale e depois recompile o app"
+msgstr "Instale o SDK e depois recompile o app"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Installed"
@@ -7538,6 +7550,10 @@ msgstr "Agora o registro DNS dele aponta para outro lugar. Enquanto isso, os nav
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Its DNS record leads to {found} now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
 msgstr "Agora o registro DNS dele aponta para {found}. Enquanto isso, os navegadores enviam os eventos para {usualHost}, onde bloqueadores de anúncios podem barrar mais deles. Volte para este:"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Its launch becomes the first event. It can take 15 seconds to show up here."
+msgstr "A abertura do app será o primeiro evento. Pode levar 15 segundos para aparecer aqui."
 
 #: src/auth/link-question-screen.tsx
 msgid "Join"
@@ -8735,6 +8751,10 @@ msgstr "Novas: a primeira vez de todas. Ficaram: também no dia anterior. Perdid
 msgid "Newest first, sort Oldest first instead"
 msgstr "Mais recentes primeiro, trocar para mais antigos primeiro"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Next"
+msgstr "A seguir"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next 24 hours"
 msgstr "24 horas seguintes"
@@ -9681,6 +9701,10 @@ msgstr "Abra-o lá e adicione esta rota em Settings, Domains & Routes:"
 msgid "Open this in its own tab"
 msgstr "Abra esta página em uma aba própria"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Open your site"
+msgstr "Abra seu site"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened"
 msgstr "Abriu"
@@ -9708,6 +9732,10 @@ msgstr "Parte aberta"
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
 msgstr "Abriu o app"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Opening your dashboard…"
+msgstr "Abrindo seu painel…"
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
 #: src/pages/routegen/insights/index.page.tsx
@@ -10490,6 +10518,9 @@ msgid "Project default: {inItsMode}"
 msgstr "Tema padrão do projeto: {inItsMode}"
 
 #: src/pages/routegen/overview/setup-mode.tsx
+msgid "project ID"
+msgstr "ID do projeto"
+
 #: src/pages/routegen/settings/project/general.tsx
 msgid "Project ID"
 msgstr "ID do projeto"
@@ -10565,8 +10596,8 @@ msgid "Public access"
 msgstr "Acesso público"
 
 #: src/pages/routegen/overview/setup-mode.tsx
-msgid "Public Key"
-msgstr "Chave pública"
+msgid "public key"
+msgstr "chave pública"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Public keys ship in your app and send events."
@@ -10579,6 +10610,10 @@ msgstr "O Pug adiciona uma quando um site envia muito mais visitantes que o norm
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Pug asks for the openid, profile and email scopes, and your provider must send the email claim."
 msgstr "O Pug pede os escopos openid, profile e email, e seu provedor precisa enviar a claim email."
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Pug can't be reached right now"
+msgstr "Sem conexão com o Pug agora"
 
 #: src/lib/error-reasons.ts
 msgid "Pug can't draw that emoji yet. Pick another one."
@@ -10659,6 +10694,10 @@ msgstr "Pug nos plugins do ChatGPT"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Pug in Claude's directory"
 msgstr "Pug no diretório do Claude"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Pug is listening"
+msgstr "O Pug está na escuta"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
@@ -10780,6 +10819,10 @@ msgstr "Lido"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
 msgstr "Lido em {took}"
+
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Read prompt"
+msgstr "Ler prompt"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Read the <0>upgrade notes</0> first."
@@ -11272,6 +11315,14 @@ msgstr "Média móvel ou total acumulado"
 msgid "Route"
 msgstr "Rota"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Run your app"
+msgstr "Execute seu app"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Run your server"
+msgstr "Inicie seu servidor"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 #: src/pages/routegen/insights/analysis.ts
 msgid "Running total"
@@ -11349,6 +11400,14 @@ msgstr "Exportado do Pug em {date}, {clock} {zone}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Saved to the wishlist"
 msgstr "Salvou na lista de desejos"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Say who your users are, and track what they do."
+msgstr "Diga quem são seus usuários e registre o que eles fazem."
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Say who your users are."
+msgstr "Diga quem são seus usuários."
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "scale"
@@ -11660,6 +11719,10 @@ msgstr "Envie um ID em vez de um endereço em uma propriedade."
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
 msgstr "Passe a enviar o nome usado pelo Pug."
+
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Send your first event"
+msgstr "Envie seu primeiro evento"
 
 #: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Sent with every step"
@@ -13199,6 +13262,10 @@ msgstr "Mesmos dias {without, plural, =0 {{weeks, plural, other {das # semanas}}
 msgid "the same visit"
 msgstr "uma mesma visita"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "The sample purchase becomes the first event. It can take 15 seconds to show up here."
+msgstr "A compra de exemplo será o primeiro evento. Pode levar 15 segundos para aparecer aqui."
+
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "The saved default can’t be used. Members see their own theme."
 msgstr "Não é possível usar o tema padrão salvo. Cada membro vê o próprio tema."
@@ -13230,10 +13297,6 @@ msgstr "O servidor não está disponível agora. Tente novamente em alguns minut
 #: src/pages/routegen/settings/project/general.tsx
 msgid "The server refused {zone}"
 msgstr "O servidor recusou {zone}"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "The server SDK authenticates with a private key. <0>Create one in settings</0>. It is shown once, when created."
-msgstr "O SDK de servidor se autentica com uma chave privada. <0>Crie uma nas configurações</0>. Ela aparece uma única vez, ao ser criada."
 
 #: src/lib/error-reasons.ts
 msgid "The server took too long to answer. Try again in a moment."
@@ -14340,6 +14403,10 @@ msgstr "Tente recarregá-la."
 msgid "Try reloading this dashboard."
 msgstr "Tente recarregar este painel."
 
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Trying again every few seconds."
+msgstr "Nova tentativa a cada poucos segundos."
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Tuesdays"
 msgstr "Terças"
@@ -15063,10 +15130,6 @@ msgstr "vs. ano anterior"
 msgid "Waiting for DNS"
 msgstr "Aguardando o DNS"
 
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Waiting for your first events. This page switches to your dashboard automatically."
-msgstr "Aguardando seus primeiros eventos. Esta página muda para o seu painel automaticamente."
-
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Waiting for your proxy"
 msgstr "Aguardando seu proxy"
@@ -15300,6 +15363,10 @@ msgstr "O que deu errado"
 #: src/pages/routegen/notes/what-worked.tsx
 msgid "What worked"
 msgstr "O que funcionou"
+
+#: src/pages/routegen/overview/setup-steps.tsx
+msgid "What you build with"
+msgstr "Com o que você desenvolve"
 
 #: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."
@@ -15646,6 +15713,10 @@ msgstr "Você usou {share} {included, plural, one {do seu # evento gratuito} man
 msgid "Your account, the same in every organization"
 msgstr "Sua conta, a mesma em todas as organizações"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your app"
+msgstr "Seu app"
+
 #: src/lib/error-reasons.ts
 msgid "Your company doesn't allow creating new organizations."
 msgstr "Sua empresa não permite criar organizações."
@@ -15665,6 +15736,14 @@ msgstr "Seus dados, a documentação, o suporte e os e-mails de alerta continuam
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Your domain's CAA records don't allow our certificate. Add this one to them:"
 msgstr "Os registros CAA do seu domínio não permitem o nosso certificado. Adicione este a eles:"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Your first event is in"
+msgstr "Seu primeiro evento chegou"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Your first event turns this page into your dashboard."
+msgstr "Seu primeiro evento transforma esta página no seu painel."
 
 #: src/components/layout/sections.ts
 msgid "Your ideas about why people come back or reach a goal, and whether they hold up"
@@ -15754,6 +15833,14 @@ msgstr "Sua função não permite criar painéis"
 msgid "Your role doesn't allow this."
 msgstr "Sua função não permite isso."
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your server"
+msgstr "Seu servidor"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your site"
+msgstr "Seu site"
+
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site answers at {address}, but not the proxy. The route is missing, or it leads somewhere else."
 msgstr "Em {address}, quem responde é o seu site, não o proxy. Falta a rota, ou ela leva a outro lugar."
@@ -15798,6 +15885,10 @@ msgstr "Atualizações do seu tema"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "Your theme, {inLight}, shows in projects without one of their own."
 msgstr "Seu tema, {inLight}, aparece nos projetos sem tema próprio."
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your visit becomes the first event. It can take 15 seconds to show up here."
+msgstr "Sua visita será o primeiro evento. Pode levar 15 segundos para aparecer aqui."
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Your visitors, what worked, what went wrong and your goals. No email after a quiet week."

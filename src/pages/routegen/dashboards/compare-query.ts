@@ -53,7 +53,7 @@ const civilDayOfWeek = (c: ZonedCivil) => new Date(Date.UTC(c.year, c.month - 1,
 // Keyed by unit so adding one is a compile error, not a silently wrong answer.
 const UNIT_STARTS: Record<CalendarUnit, (c: ZonedCivil) => boolean> = {
   day: () => true,
-  // Monday-anchored, matching the presets this classifies (the server's chart buckets start Sunday).
+  // Monday-anchored, like the presets this classifies and the weeks of a chart.
   week: c => civilDayOfWeek(c) === 1,
   month: c => c.day === 1,
   year: c => c.month === 1 && c.day === 1,
@@ -100,7 +100,7 @@ const priorUnit = ({ queried, selected, granularity, timeZone, byBucket }: Compa
     u => UNIT_STARTS[u](from) && selected.to <= shiftCalendar(selected.from, u, 1, timeZone),
   )
   if (fits < 0) return 'duration'
-  // Flooring can start the queried window a bucket earlier: Today on weekly buckets starts on Sunday, and a day
+  // Flooring can start the queried window a bucket earlier: Today on weekly buckets starts on Monday, and a day
   // back would land inside it. It goes back up to a whole bucket instead.
   const bucket = BUCKET_UNITS[granularity]
   const last = bucket ? Math.max(fits, CALENDAR_UNITS.indexOf(bucket)) : fits
@@ -197,7 +197,7 @@ export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: Insi
   return null
 }
 
-// A month or a year back from a Sunday is rarely a Sunday, so a weekly line's first point would hold part
+// A month or a year back from a Monday is rarely a Monday, so a weekly line's first point would hold part
 // of a week. It goes back the nearest whole weeks instead.
 export const lineCompareTo = (compareTo: CompareTo, granularity: Granularity) => {
   if (granularity !== Granularity.WEEK) return compareTo

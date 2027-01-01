@@ -110,7 +110,7 @@ describe('a tile of new and lost', () => {
     ['by minute', MINUTE, DAY, '2026-12-22T00:00:00Z'],
     ['by hour', HOUR, DAY, '2026-12-22T00:00:00Z'],
     ['by day', DAY, DAY, '2026-12-22T00:00:00Z'],
-    ['by week', WEEK, WEEK, '2026-12-20T00:00:00Z'],
+    ['by week', WEEK, WEEK, '2026-12-21T00:00:00Z'],
     ['by month', MONTH, MONTH, '2026-12-01T00:00:00Z'],
   ])('asks in days at least on a board %s', async (_, board, asked, start) => {
     show({ range: A_DAY, granularity: board })

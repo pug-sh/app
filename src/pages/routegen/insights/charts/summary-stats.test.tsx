@@ -104,7 +104,18 @@ it('prints people per bucket whole beside an average that is not', () => {
   ])
   expect(screen.getByText('479')).toBeTruthy()
   expect(screen.getByText('2.67')).toBeTruthy()
-  expect(screen.getAllByText('per week')).toHaveLength(1)
+})
+
+// Somebody does more in a week than in a day, while a price is the same in both.
+it('names the bucket beside people and what each of them did, not beside an average of a property', () => {
+  series([
+    [AggregationType.UNIQUE_USERS, [10, 20]],
+    [AggregationType.PER_USER_AVG, [2, 4]],
+    [AggregationType.AVG, [30, 50]],
+    [AggregationType.TOTAL, [5, 7]],
+  ])
+  const unitBeside = (headline: string) => screen.getByText(headline).nextElementSibling?.textContent
+  expect(['15', '3', '40', '12'].map(unitBeside)).toEqual(['per week', 'per week', undefined, undefined])
 })
 
 it('names the bucket beside each split of people per bucket', () => {

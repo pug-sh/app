@@ -163,14 +163,14 @@ describe('priorPeriodRange ignores the alignment that produced its queried windo
   })
 })
 
-// A day back from a window floored to Sunday lands inside it, and the chart called the overlap the previous period.
+// A day back from a window floored to Monday lands inside it, and the chart called the overlap the previous period.
 describe('priorPeriodRange outgrows a day its buckets floored past', () => {
-  // Wednesday Jul 22 2026, read on weekly buckets: sent from Sunday the 19th.
+  // Wednesday Jul 22 2026, read on weekly buckets: sent from Monday the 20th.
   const today = { from: at(2026, 6, 22), to: at(2026, 6, 22, 9) }
 
   it('goes back a week on weekly buckets', () => {
-    const w = win(today, { from: at(2026, 6, 19), to: at(2026, 6, 22, 9) }, Granularity.WEEK)
-    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 6, 12), to: at(2026, 6, 15, 9) })
+    const w = win(today, { from: at(2026, 6, 20), to: at(2026, 6, 22, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 6, 13), to: at(2026, 6, 15, 9) })
     expect(formatComparePeriodLabel(w)).toBe('vs prior week')
   })
 
@@ -200,11 +200,11 @@ describe('priorPeriodRange outgrows a day its buckets floored past', () => {
     expect(priorPeriodRange(w)).toEqual({ from: at(2026, 5, 24), to: at(2026, 5, 25, 9) })
   })
 
-  // Monday's week read on a Sunday spans two weekly buckets, so a week back still overlaps.
+  // July on weekly buckets is sent from Monday, June 29. Read on its 30th, a month back ends on June 30, inside it.
   it('ends at the queried start when no whole bucket fits', () => {
-    const thisWeek = { from: at(2026, 6, 20), to: at(2026, 6, 26, 9) }
-    const w = win(thisWeek, { from: at(2026, 6, 19), to: at(2026, 6, 26, 9) }, Granularity.WEEK)
-    expect(priorPeriodRange(w).to).toEqual(at(2026, 6, 19))
+    const thisMonth = { from: at(2026, 6, 1), to: at(2026, 6, 30, 9) }
+    const w = win(thisMonth, { from: at(2026, 5, 29), to: at(2026, 6, 30, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w).to).toEqual(at(2026, 5, 29))
   })
 })
 
@@ -407,15 +407,15 @@ describe('buildComparisonQuery', () => {
     )
   })
 
-  it("starts a weekly chart's window on a Sunday", () => {
+  it("starts a weekly chart's window on a Monday", () => {
     const weekly = create(QueryRequestSchema, { granularity: Granularity.WEEK })
-    // Last 30 days from a Wednesday, sent from the Sunday before.
+    // Last 30 days from a Friday, sent from the Monday before. As long a window before that starts on a Wednesday.
     const last30 = win(
-      { from: at(2026, 10, 16, 10), to: at(2026, 11, 16, 10) },
-      { from: at(2026, 10, 15), to: at(2026, 11, 16, 10) },
+      { from: at(2026, 10, 18, 10), to: at(2026, 11, 18, 10) },
+      { from: at(2026, 10, 16), to: at(2026, 11, 18, 10) },
     )
     expect(buildComparisonQuery(weekly, { ...last30, byBucket: true }, 'prior')?.timeRange).toEqual(
-      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 9, 11), to: at(2026, 10, 15) })),
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 9, 12), to: at(2026, 10, 16) })),
     )
   })
 

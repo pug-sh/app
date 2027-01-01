@@ -23,6 +23,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/language'
+import { useTileGranularity } from './board-granularity'
 import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
@@ -180,12 +181,23 @@ export const withoutSettingsRow = (items: readonly LayoutItem[]) => {
 const GridTileBody = memo(function GridTileBody({
   tile,
   onPatchTile,
+  globalGranularity,
+  byDay,
   ...props
 }: Omit<ComponentProps<typeof DashboardTileBody>, 'onPatch'> & {
   onPatchTile?: (tileId: string, patch: Partial<DashboardTile>) => void
+  byDay: boolean
 }) {
   const onPatch = useCallback((patch: Partial<DashboardTile>) => onPatchTile?.(tile.id, patch), [onPatchTile, tile.id])
-  return <DashboardTileBody tile={tile} onPatch={onPatchTile ? onPatch : undefined} {...props} />
+  const granularity = useTileGranularity(tile, { granularity: globalGranularity, byDay })
+  return (
+    <DashboardTileBody
+      tile={tile}
+      onPatch={onPatchTile ? onPatch : undefined}
+      globalGranularity={granularity}
+      {...props}
+    />
+  )
 })
 
 // Shaded tracks make each transparent gutter visible instead of representing
@@ -233,6 +245,7 @@ export const DashboardGrid = ({
   onLayoutsChange,
   globalTimeRange,
   globalGranularity,
+  byDay = false,
   globalFilters,
   storedAnswers,
   renderTile,
@@ -259,6 +272,8 @@ export const DashboardGrid = ({
   onLayoutsChange?: (layouts: DashboardLayouts, change?: LayoutChange) => void
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
+  // The range is too short for that one, so a tile goes by day unless it has to keep it.
+  byDay?: boolean
   globalFilters?: readonly ActiveFilter[]
   storedAnswers?: StoredAnswers
   // Override how each tile's body renders. Defaults to the editable DashboardTileBody;
@@ -389,6 +404,7 @@ export const DashboardGrid = ({
             onPatchTile={editable ? onPatchTile : undefined}
             globalTimeRange={globalTimeRange}
             globalGranularity={globalGranularity}
+            byDay={byDay}
             globalFilters={globalFilters}
             storedAnswers={storedAnswers}
             onDuplicate={editable ? onDuplicateTile : undefined}

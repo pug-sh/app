@@ -90,7 +90,7 @@ export const PLATFORM_ORDER = [
 
 export type PlatformId = (typeof PLATFORM_ORDER)[number]
 
-// One labeled code block in a platform's setup flow, rendered top-to-bottom. `code` receives the
+// One labeled code block in a platform's setup flow. `code` receives the
 // project's identifiers so client snippets can interpolate them; sections that don't need them
 // (install commands, and the server snippets, which read the secret key from the environment)
 // ignore both args.
@@ -104,6 +104,45 @@ export type CodeSection = {
   credential: 'public' | 'none'
   code: (projectId: string, publicKey: string) => string
   lang?: LanguageName
+  // Another way to take the step before it.
+  alternative?: boolean
+  // Its name in our own analytics, where the label has changed since and the count goes on.
+  trackAs?: string
+}
+
+// A client SDK sends its first event by itself (page_view, or app_open in an app), so starting it is the last step. The
+// sample user and event stay out of that snippet, or whoever pastes it sends them.
+const START = {
+  label: msg`Add this where your app starts`,
+  credential: 'public',
+  trackAs: 'Initialize & track',
+} as const
+const LATER = {
+  label: msg`Say who your users are, and track what they do.`,
+  credential: 'none',
+  trackAs: 'Identify & track',
+} as const
+const LATER_ON_A_SERVER = {
+  label: msg`Say who your users are.`,
+  credential: 'none',
+  trackAs: 'Identify',
+} as const
+
+// What to do once the code is in, and what its events come from.
+const SITE = {
+  sender: msg`Your site`,
+  title: msg`Open your site`,
+  text: msg`Your visit becomes the first event. It can take 15 seconds to show up here.`,
+}
+const APP = {
+  sender: msg`Your app`,
+  title: msg`Run your app`,
+  text: msg`Its launch becomes the first event. It can take 15 seconds to show up here.`,
+}
+const SERVER = {
+  sender: msg`Your server`,
+  title: msg`Run your server`,
+  text: msg`The sample purchase becomes the first event. It can take 15 seconds to show up here.`,
 }
 
 export type Platform = {
@@ -111,7 +150,11 @@ export type Platform = {
   label: MessageDescriptor | string
   icon: string
   docsUrl: string
+  // Each a numbered step, but for an alternative.
   sections: CodeSection[]
+  // What a first event doesn't need.
+  later: CodeSection
+  run: { sender: MessageDescriptor; title: MessageDescriptor; text: MessageDescriptor }
   // Set when the platform authenticates with a private key. Its snippet reads that key from the
   // environment rather than interpolating it, and a project does not come with one, so the setup
   // screen points at the settings page, the only place to mint one and see it (once).
@@ -123,28 +166,40 @@ export const PLATFORMS: Record<PlatformId, Platform> = {
     label: msg`Web`,
     icon: '/sdk/javascript.svg',
     docsUrl: `${DOCS_BASE}/web/`,
+    run: SITE,
     sections: [
       { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/browser' },
       {
-        label: msg`Initialize & track`,
-        credential: 'public',
-        code: (projectId, publicKey) => `import { init, identify, track } from '@pug-sh/browser'
+        ...START,
+        code: (projectId, publicKey) => `import { init } from '@pug-sh/browser'
 
-// Using a consent banner? Drop trackingConsent and call setTrackingConsent('granted') from it
-init('${projectId}', { apiKey: '${publicKey}', trackingConsent: 'granted' })
+init('${projectId}', {
+  apiKey: '${publicKey}',
+  // Using a consent banner? Drop this and call
+  // setTrackingConsent('granted') from it
+  trackingConsent: 'granted',
+})`,
+      },
+    ],
+    later: {
+      ...LATER,
+      code: () => `import { identify, track } from '@pug-sh/browser'
 
 // Tie events to a user once they sign in
-identify('user_123', { email: 'ada@example.com', plan: 'pro' })
+identify('user_123', {
+  email: 'ada@example.com',
+  plan: 'pro',
+})
 
 // Track what they do
 track('signup', { method: 'google' })`,
-      },
-    ],
+    },
   },
   script: {
     label: msg`Script`,
     icon: '/sdk/html5.svg',
     docsUrl: `${DOCS_BASE}/web/#loader-snippet`,
+    run: SITE,
     sections: [
       {
         label: msg`Add to your <head>`,
@@ -156,21 +211,39 @@ track('signup', { method: 'google' })`,
     s.src = '${PUG_CDN_URL}';
     s.onerror = function () { console.warn('[Pug SDK] Failed to load ' + s.src); };
     d.head.appendChild(s);`,
-            `'${projectId}', { apiKey: '${publicKey}' }`,
+            `'${projectId}', {
+    apiKey: '${publicKey}',
+  }`,
           ),
       },
       {
         label: msg`Or, under a strict CSP (no inline script)`,
         credential: 'public',
+        alternative: true,
         code: (projectId, publicKey) =>
           oneTagSnippet({ src: PUG_CDN_URL, 'data-project-id': projectId, 'data-api-key': publicKey }),
       },
     ],
+    later: {
+      ...LATER,
+      code: () => `// When a visitor accepts cookies
+pug.setTrackingConsent('granted')
+
+// Then tie events to a user once they sign in
+pug.identify('user_123', {
+  email: 'ada@example.com',
+  plan: 'pro',
+})
+
+// Track what they do, with or without cookies
+pug.track('signup', { method: 'google' })`,
+    },
   },
   android: {
     label: 'Android',
     icon: '/sdk/android.svg',
     docsUrl: `${DOCS_BASE}/android/`,
+    run: APP,
     sections: [
       {
         label: msg`Install`,
@@ -182,33 +255,47 @@ dependencies {
 }`,
       },
       {
-        label: msg`Initialize & track`,
-        credential: 'public',
+        ...START,
         lang: 'kotlin',
         code: (projectId, publicKey) => `import android.app.Application
 import sh.pug.android.Options
 import sh.pug.android.Pug
 
-// Register it in AndroidManifest.xml: <application android:name=".App">
+// Register it in AndroidManifest.xml:
+// <application android:name=".App">
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        Pug.init(this, "${projectId}", Options("${publicKey}"))
+        Pug.init(
+            this,
+            "${projectId}",
+            Options("${publicKey}")
+        )
     }
-}
-
-// Tie events to a user once they sign in
-Pug.identify("user_123", mapOf("email" to "ada@example.com", "plan" to "pro"))
+}`,
+      },
+    ],
+    later: {
+      ...LATER,
+      lang: 'kotlin',
+      code: () => `// Tie events to a user once they sign in
+Pug.identify(
+    "user_123",
+    mapOf(
+        "email" to "ada@example.com",
+        "plan" to "pro"
+    )
+)
 
 // Track what they do
 Pug.track.signup(method = "google")`,
-      },
-    ],
+    },
   },
   ios: {
     label: 'iOS',
     icon: '/sdk/ios.svg',
     docsUrl: `${DOCS_BASE}/ios/`,
+    run: APP,
     sections: [
       {
         label: msg`Install in Xcode: File > Add Package Dependencies`,
@@ -216,18 +303,21 @@ Pug.track.signup(method = "google")`,
         code: () => 'https://github.com/pug-sh/sdk-ios',
       },
       {
-        label: msg`Initialize & track`,
-        credential: 'public',
+        ...START,
         lang: 'swift',
         code: (projectId, publicKey) => `import Pug
 import SwiftUI
 
 @main
 struct MyApp: App {
-  // In a UIKit app, call Pug.initialize in application(_:didFinishLaunchingWithOptions:)
+  // In a UIKit app, call Pug.initialize in
+  // application(_:didFinishLaunchingWithOptions:)
   init() {
     do {
-      try Pug.initialize(projectId: "${projectId}", options: Pug.Options(apiKey: "${publicKey}"))
+      try Pug.initialize(
+        projectId: "${projectId}",
+        options: Pug.Options(apiKey: "${publicKey}")
+      )
     } catch {
       assertionFailure("Pug was not started: \\(error)")
     }
@@ -236,63 +326,95 @@ struct MyApp: App {
   var body: some Scene {
     WindowGroup { ContentView() }
   }
-}
-
-// Tie events to a user once they sign in
-Pug.identify("user_123", traits: ["email": "ada@example.com", "plan": "pro"])
+}`,
+      },
+    ],
+    later: {
+      ...LATER,
+      lang: 'swift',
+      code: () => `// Tie events to a user once they sign in
+Pug.identify(
+  "user_123",
+  traits: [
+    "email": "ada@example.com",
+    "plan": "pro",
+  ]
+)
 
 // Track what they do
 Pug.track.signup(method: "google")`,
-      },
-    ],
+    },
   },
   'react-native': {
     label: 'React Native',
     icon: '/sdk/react.svg',
     docsUrl: `${DOCS_BASE}/react-native/`,
+    run: APP,
     sections: [
       { label: msg`Install, then rebuild the app`, credential: 'none', code: () => 'npm install @pug-sh/react-native' },
       {
-        label: msg`Initialize & track`,
-        credential: 'public',
-        code: (projectId, publicKey) => `import { identify, init, track } from '@pug-sh/react-native'
+        ...START,
+        code: (projectId, publicKey) => `import { init } from '@pug-sh/react-native'
 
-// Once, at the top of your entry file, outside any component
-init('${projectId}', { apiKey: '${publicKey}' })
+// At the top of your entry file, outside any component
+init('${projectId}', {
+  apiKey: '${publicKey}',
+})`,
+      },
+    ],
+    later: {
+      ...LATER,
+      code: () => `import { identify, track } from '@pug-sh/react-native'
 
 // Tie events to a user once they sign in
-identify('user_123', { email: 'ada@example.com', plan: 'pro' })
+identify('user_123', {
+  email: 'ada@example.com',
+  plan: 'pro',
+})
 
 // Track what they do
 track('signup', { method: 'google' })`,
-      },
-    ],
+    },
   },
   flutter: {
     label: 'Flutter',
     icon: '/sdk/flutter.svg',
     docsUrl: `${DOCS_BASE}/flutter/`,
+    run: APP,
     sections: [
       { label: msg`Install`, credential: 'none', code: () => 'flutter pub add pug_flutter' },
       {
-        label: msg`Initialize & track`,
-        credential: 'public',
+        ...START,
         code: (projectId, publicKey) => `import 'package:pug_flutter/pug_flutter.dart';
 
-await Pug.init('${projectId}', const PugOptions(apiKey: '${publicKey}'));
+await Pug.init(
+  '${projectId}',
+  const PugOptions(apiKey: '${publicKey}'),
+);`,
+      },
+    ],
+    later: {
+      ...LATER,
+      code: () => `import 'package:pug_flutter/pug_flutter.dart';
 
 // Tie events to a user once they sign in
-await Pug.identify('user_123', traits: {'email': 'ada@example.com', 'plan': 'pro'});
+await Pug.identify(
+  'user_123',
+  traits: {
+    'email': 'ada@example.com',
+    'plan': 'pro',
+  },
+);
 
 // Track what they do
 Pug.track.signup(method: 'google');`,
-      },
-    ],
+    },
   },
   node: {
     label: 'Node',
     icon: '/sdk/nodejs.svg',
     docsUrl: `${DOCS_BASE}/node/`,
+    run: SERVER,
     needsPrivateKey: true,
     sections: [
       { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/node' },
@@ -301,19 +423,31 @@ Pug.track.signup(method: 'google');`,
         credential: 'none',
         code: () => `import { Pug } from '@pug-sh/node'
 
-// Server-side: use your private key, read from the environment (never hardcode it)
+// Your private key, from the environment (never hardcode it)
 const pug = new Pug({ apiKey: process.env.PUG_API_KEY })
 
-await pug.identify('user_123', { email: 'ada@example.com', plan: 'pro' })
+pug.track('user_123', 'purchase', {
+  amount: 49,
+  currency: 'USD',
+})
 
-pug.track('user_123', 'purchase', { amount: 49, currency: 'USD' })`,
+// Drain on shutdown so no queued events are lost
+await pug.close()`,
       },
     ],
+    later: {
+      ...LATER_ON_A_SERVER,
+      code: () => `pug.identify('user_123', {
+  email: 'ada@example.com',
+  plan: 'pro',
+})`,
+    },
   },
   go: {
     label: 'Go',
     icon: '/sdk/go.svg',
     docsUrl: `${DOCS_BASE}/go/`,
+    run: SERVER,
     needsPrivateKey: true,
     sections: [
       { label: msg`Install`, credential: 'none', code: () => 'go get github.com/pug-sh/sdk-go' },
@@ -329,25 +463,37 @@ pug.track('user_123', 'purchase', { amount: 49, currency: 'USD' })`,
 	pug "github.com/pug-sh/sdk-go"
 )
 
-// Server-side: use your private key, read from the environment (never hardcode it)
-client, err := pug.New(pug.Options{APIKey: os.Getenv("PUG_API_KEY")})
+// Your private key, from the environment (never hardcode it)
+client, err := pug.New(pug.Options{
+	APIKey: os.Getenv("PUG_API_KEY"),
+})
 if err != nil {
 	log.Fatal(err)
 }
 
-client.Identify("user_123", pug.Email("ada@example.com"), pug.String("plan", "pro"))
-
-client.Track("user_123", "purchase", pug.Float("amount", 49), pug.String("currency", "USD"))
+client.Track("user_123", "purchase",
+	pug.Float("amount", 49),
+	pug.String("currency", "USD"),
+)
 
 // Drain on shutdown so no queued events are lost
 client.Close(context.Background())`,
       },
     ],
+    later: {
+      ...LATER_ON_A_SERVER,
+      lang: 'go',
+      code: () => `client.Identify("user_123",
+	pug.Email("ada@example.com"),
+	pug.String("plan", "pro"),
+)`,
+    },
   },
   ruby: {
     label: 'Ruby',
     icon: '/sdk/rubygems.svg',
     docsUrl: `${DOCS_BASE}/ruby/`,
+    run: SERVER,
     needsPrivateKey: true,
     sections: [
       { label: msg`Install`, credential: 'none', code: () => 'bundle add pug-sh' },
@@ -357,10 +503,8 @@ client.Close(context.Background())`,
         lang: 'ruby',
         code: () => `require "pug"
 
-# Server-side: use your private key, read from the environment (never hardcode it)
+# Your private key, from the environment (never hardcode it)
 pug = Pug::Client.new(api_key: ENV.fetch("PUG_API_KEY"))
-
-pug.identify("user_123", email: "ada@example.com", plan: "pro")
 
 pug.track("user_123", "purchase", amount: 49, currency: "USD")
 
@@ -368,6 +512,15 @@ pug.track("user_123", "purchase", amount: 49, currency: "USD")
 pug.close`,
       },
     ],
+    later: {
+      ...LATER_ON_A_SERVER,
+      lang: 'ruby',
+      code: () => `pug.identify(
+  "user_123",
+  email: "ada@example.com",
+  plan: "pro"
+)`,
+    },
   },
 }
 

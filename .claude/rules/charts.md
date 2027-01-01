@@ -29,6 +29,8 @@ Wrap it, and pass props, `className` and colours in. `useVendoredChartPrep` and 
 2. **Missing behaviour**: re-provide the chart context. `ChartStableContext` is exported, and `date-labels.tsx` overrides its labels with ones in the project's reporting zone.
 3. **An upstream bug with no way in**: rewrite it in the build (`vite.config.ts`), throw if the text it looks for has moved, and report it upstream. `CHART_PATCHES` there lists the live ones. Each keeps the file's line breaks, as the build gives no new source map.
 
+**Bars by month stand at even distances, since a patch gives each bar's date a place of its own.** So a bar chart's `xScale.domain()` holds every date there, not the first and the last.
+
 Prefer an upstream component over one of ours, and look again at every add: several workarounds went that way.
 
 ## After an add

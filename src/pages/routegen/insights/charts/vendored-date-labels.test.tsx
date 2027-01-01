@@ -4,9 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { Language } from '@/lib/languages'
+import { speak } from '@/test/speak'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { pillScale } from './date-labels'
+import { formatAxisDate } from './helpers'
 import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
@@ -103,6 +106,19 @@ describe('vendored chart date labels', () => {
       expect(await screen.findByText('Wed, Jul 22')).toBeTruthy()
     })
   }
+})
+
+// "Dec 26" for December 2026 reads as a day, most of all beside a chart by day.
+it.each<[Language, string]>([
+  ['en', 'Dec 2026'],
+  ['es', 'dic 2026'],
+  ['pt', 'dez. de 2026'],
+  ['ru', 'дек. 2026 г.'],
+  ['zh', '2026年12月'],
+])('names a month on the axis with its whole year in %s', (language, label) => {
+  speak(language)
+  const december = formatAxisDate(new Date('2026-12-01T00:00:00Z'), Granularity.MONTH, 'UTC')
+  expect(december.replaceAll('\u00a0', ' ')).toBe(label)
 })
 
 // The hover date pill hardcodes its type and padding and exposes no size prop,

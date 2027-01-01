@@ -109,7 +109,7 @@ it('marks the text of product analytics', async () => {
 })
 
 it('marks the text of the setup screen, whichever SDK is picked', async () => {
-  await open([], 'Install the SDK')
+  await open([], 'Send your first event')
   expect(unmarkedTexts()).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: wide('Script') }))
   expect(unmarkedTexts()).toEqual([])

@@ -459,8 +459,8 @@ export const disambiguateLabels = (labels: readonly string[]) => {
 const MAX_GAP_FILL = 4096 // backstop against a non-advancing stepper
 const BUCKET_REACHED_MS = 1000 // a filler within this of the next real bucket IS it
 
-const bucketStart = (ms: number, granularity: Granularity, timeZone: string) =>
-  floorToZoneBucket(new Date(ms), granularity, timeZone).getTime()
+const bucketStart = (ms: number, granularity: Granularity, timeZone: string, weekStart?: Date) =>
+  floorToZoneBucket(new Date(ms), granularity, timeZone, weekStart).getTime()
 
 // A gap stops at the bucket its next one floors to: before bucketExpr's DateTime cast, a week east of the server
 // came back at the server's midnight. Only fillers come from the stepper, so its drift can't move a real bar.
@@ -495,8 +495,10 @@ export const bucketStarts = (
 
   let end = Number.NEGATIVE_INFINITY
   if (range && nextZoneBucket(range.from, granularity, timeZone)) {
-    const first = bucketStart(range.from.getTime(), granularity, timeZone)
-    if (first < bucketStart(instants[0], granularity, timeZone) - BUCKET_REACHED_MS) instants.unshift(first)
+    // Weeks by the weekday of the answer's own: a server older than the app starts them on Sunday.
+    const answered = new Date(instants[0])
+    const first = bucketStart(range.from.getTime(), granularity, timeZone, answered)
+    if (first < bucketStart(instants[0], granularity, timeZone, answered) - BUCKET_REACHED_MS) instants.unshift(first)
     // A custom range runs to the end of its last day, which may not have happened yet.
     end = Math.min(range.to.getTime(), Date.now())
   }
