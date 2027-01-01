@@ -1468,6 +1468,42 @@ describe('a short range on a dashboard by week or month', () => {
     await expectDrawn('WEEK from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
   })
 
+  // Until it can be read again, the number stays that of the version before it, over the same bars.
+  it.each([
+    ['weeks', ['B', 'A'], 'WEEK', 'B /', 'A * 2', 'DAY'],
+    ['days', ['A'], 'DAY', 'A /', 'A / B', 'WEEK'],
+  ])("keeps a number's %s while somebody types its formula", async (_, expressions, before, half, whole, after) => {
+    const events = [
+      { event: { kind: 'purchase' }, aggregation: AggregationType.TOTAL, hidden: true },
+      { event: { kind: 'visit' }, aggregation: AggregationType.UNIQUE_USERS, hidden: true },
+    ]
+    const formulas = expressions.map(expression => ({ expression }))
+    const number = {
+      ...insightTile('t9', ''),
+      viewMode: DashboardTileViewMode.KPI,
+      content: { case: 'insight' as const, value: { spec: { insightType: InsightType.TRENDS, events, formulas } } },
+    }
+    boardBy(Granularity.WEEK, { tiles: [number] })
+    const asked = () => queriesFor('purchase').map(by)
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 7), Date.UTC(2026, 11, 14) - 1)}`, OrgRole.MEMBER)
+    await waitFor(() => expect(asked()).toEqual([`${before} from 2026-12-07`]))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.mouseDown(document.querySelector('[data-tile-stack-item] > div') as HTMLElement)
+    const settings = within(await screen.findByLabelText('Tile settings'))
+    const type = (value: string) =>
+      fireEvent.change(settings.getAllByRole('textbox', { name: 'Formula' })[0], { target: { value } })
+    // The first change writes the whole query as the settings have it, which asks once more.
+    type(`${expressions[0]} * 1`)
+    await settle()
+    expect(asked().at(-1)).toBe(`${before} from 2026-12-07`)
+    query.mockClear()
+    type(half)
+    await settle()
+    expect(asked()).toEqual([])
+    type(whole)
+    await waitFor(() => expect(asked()).toEqual([`${after} from 2026-12-07`]))
+  })
 })
 
 describe('a tile further down than the page has scrolled', () => {

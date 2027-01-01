@@ -23,7 +23,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/language'
-import { tileGranularity } from './board-granularity'
+import { useTileGranularity } from './board-granularity'
 import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
@@ -181,12 +181,23 @@ export const withoutSettingsRow = (items: readonly LayoutItem[]) => {
 const GridTileBody = memo(function GridTileBody({
   tile,
   onPatchTile,
+  globalGranularity,
+  byDay,
   ...props
 }: Omit<ComponentProps<typeof DashboardTileBody>, 'onPatch'> & {
   onPatchTile?: (tileId: string, patch: Partial<DashboardTile>) => void
+  byDay: boolean
 }) {
   const onPatch = useCallback((patch: Partial<DashboardTile>) => onPatchTile?.(tile.id, patch), [onPatchTile, tile.id])
-  return <DashboardTileBody tile={tile} onPatch={onPatchTile ? onPatch : undefined} {...props} />
+  const granularity = useTileGranularity(tile, { granularity: globalGranularity, byDay })
+  return (
+    <DashboardTileBody
+      tile={tile}
+      onPatch={onPatchTile ? onPatch : undefined}
+      globalGranularity={granularity}
+      {...props}
+    />
+  )
 })
 
 // Shaded tracks make each transparent gutter visible instead of representing
@@ -392,7 +403,8 @@ export const DashboardGrid = ({
             editing={editable}
             onPatchTile={editable ? onPatchTile : undefined}
             globalTimeRange={globalTimeRange}
-            globalGranularity={tileGranularity(tile, { granularity: globalGranularity, byDay })}
+            globalGranularity={globalGranularity}
+            byDay={byDay}
             globalFilters={globalFilters}
             storedAnswers={storedAnswers}
             onDuplicate={editable ? onDuplicateTile : undefined}
