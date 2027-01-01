@@ -132,8 +132,8 @@ const pointAt = async (index: number) => {
     Number.parseFloat(bar.getAttribute('width') ?? '') / 2
   const { left, top } = chartRect()
   fireEvent.mouseMove(plot(), { clientX: left + middle, clientY: top + 60 })
-  // Until it is measured, it is where the pointer is.
-  await waitFor(() => expect(Number.parseFloat(box()?.style.left ?? '')).not.toBeCloseTo(middle))
+  // It comes with the next frame, and until it is measured, it is where the pointer is.
+  await waitFor(() => expect(Math.abs(Number.parseFloat(box()?.style.left ?? '') - middle)).toBeGreaterThan(0.01))
   return { ...placeOfBox(), day: left + middle }
 }
 const placeOfBox = () => {
