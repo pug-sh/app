@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/endpoints/v1/endpoints.proto.
  */
 export const file_dashboard_endpoints_v1_endpoints: GenFile = /*@__PURE__*/
-  fileDesc("CiZkYXNoYm9hcmQvZW5kcG9pbnRzL3YxL2VuZHBvaW50cy5wcm90bxIWZGFzaGJvYXJkLmVuZHBvaW50cy52MSIPCgtMaXN0UmVxdWVzdFgCInUKDExpc3RSZXNwb25zZRIzCgllbmRwb2ludHMYASADKAsyIC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50EhYKDnVubGlzdGVkX3Byb3h5GAIgASgIEhYKDnJlZ3VsYXJfY2hlY2tzGAMgASgIWAIiLwoNQ3JlYXRlUmVxdWVzdBIcCgdhZGRyZXNzGAEgASgJQgu6SAjIAQFyAxj0A1gCIkYKDkNyZWF0ZVJlc3BvbnNlEjIKCGVuZHBvaW50GAEgASgLMiAuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFgCIjYKDENoZWNrUmVxdWVzdBIkCgJpZBgBIAEoCUIYukgVyAEBchAyDl5bMC05YS12XXsyMH0kWAIiRQoNQ2hlY2tSZXNwb25zZRIyCghlbmRwb2ludBgBIAEoCzIgLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRW5kcG9pbnRYAiI3Cg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCIrsCCghFbmRwb2ludBIKCgJpZBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEjQKBXN0YXRlGAMgASgOMiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFN0YXRlEjgKB3Byb2JsZW0YBCABKA4yJy5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50UHJvYmxlbRIwCgxwcm9ibGVtX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV2ZW50X3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXByb3h5GAcgASgJEi8KC2NyZWF0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCKrgBCg1FbmRwb2ludFN0YXRlEh4KGkVORFBPSU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWRU5EUE9JTlRfU1RBVEVfV0FJVElORxABEhgKFEVORFBPSU5UX1NUQVRFX1JFQURZEAISGgoWRU5EUE9JTlRfU1RBVEVfV09SS0lORxADEhgKFEVORFBPSU5UX1NUQVRFX1FVSUVUEAQSGQoVRU5EUE9JTlRfU1RBVEVfQlJPS0VOEAUwAirZAQoPRW5kcG9pbnRQcm9ibGVtEiAKHEVORFBPSU5UX1BST0JMRU1fVU5TUEVDSUZJRUQQABIgChxFTkRQT0lOVF9QUk9CTEVNX1VOUkVBQ0hBQkxFEAESHAoYRU5EUE9JTlRfUFJPQkxFTV9SRUZVU0VEEAISIQodRU5EUE9JTlRfUFJPQkxFTV9PVEhFUl9BTlNXRVIQAxIeChpFTkRQT0lOVF9QUk9CTEVNX09USEVSX1BVRxAEEh8KG0VORFBPSU5UX1BST0JMRU1fTk9fVklTSVRPUhAFMAIy7QIKEEVuZHBvaW50c1NlcnZpY2USUQoETGlzdBIjLmRhc2hib2FyZC5lbmRwb2ludHMudjEuTGlzdFJlcXVlc3QaJC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkxpc3RSZXNwb25zZRJXCgZDcmVhdGUSJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNyZWF0ZVJlcXVlc3QaJi5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNyZWF0ZVJlc3BvbnNlElQKBUNoZWNrEiQuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5DaGVja1JlcXVlc3QaJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNoZWNrUmVzcG9uc2USVwoGRGVsZXRlEiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXF1ZXN0GiYuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXNwb25zZUJbWktnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9lbmRwb2ludHMvdjE7ZW5kcG9pbnRzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("CiZkYXNoYm9hcmQvZW5kcG9pbnRzL3YxL2VuZHBvaW50cy5wcm90bxIWZGFzaGJvYXJkLmVuZHBvaW50cy52MSIPCgtMaXN0UmVxdWVzdFgCIowBCgxMaXN0UmVzcG9uc2USMwoJZW5kcG9pbnRzGAEgAygLMiAuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludBIWCg51bmxpc3RlZF9wcm94eRgCIAEoCBIWCg5yZWd1bGFyX2NoZWNrcxgDIAEoCBIVCg1uYW1lc19lbmFibGVkGAQgASgIWAIibQoNQ3JlYXRlUmVxdWVzdBIcCgdhZGRyZXNzGAEgASgJQgu6SAjIAQFyAxj0AxI8CgRraW5kGAIgASgOMiQuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludEtpbmRCCLpIBYIBAhABWAIiRgoOQ3JlYXRlUmVzcG9uc2USMgoIZW5kcG9pbnQYASABKAsyIC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50WAIiNgoMQ2hlY2tSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiJFCg1DaGVja1Jlc3BvbnNlEjIKCGVuZHBvaW50GAEgASgLMiAuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFgCIjcKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIilQMKCEVuZHBvaW50EgoKAmlkGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSNAoFc3RhdGUYAyABKA4yJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50U3RhdGUSOAoHcHJvYmxlbRgEIAEoDjInLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRW5kcG9pbnRQcm9ibGVtEjAKDHByb2JsZW1fdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXZlbnRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFcHJveHkYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKBGtpbmQYCSABKA4yJC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50S2luZBIOCgZ0YXJnZXQYCiABKAkSFAoMZm91bmRfdGFyZ2V0GAsgASgJWAIqYAoMRW5kcG9pbnRLaW5kEh0KGUVORFBPSU5UX0tJTkRfVU5TUEVDSUZJRUQQABIXChNFTkRQT0lOVF9LSU5EX1BST1hZEAESFgoSRU5EUE9JTlRfS0lORF9OQU1FEAIwAirVAQoNRW5kcG9pbnRTdGF0ZRIeChpFTkRQT0lOVF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFkVORFBPSU5UX1NUQVRFX1dBSVRJTkcQARIYChRFTkRQT0lOVF9TVEFURV9SRUFEWRACEhoKFkVORFBPSU5UX1NUQVRFX1dPUktJTkcQAxIYChRFTkRQT0lOVF9TVEFURV9RVUlFVBAEEhkKFUVORFBPSU5UX1NUQVRFX0JST0tFThAFEhsKF0VORFBPSU5UX1NUQVRFX1NFQ1VSSU5HEAYwAiq4AwoPRW5kcG9pbnRQcm9ibGVtEiAKHEVORFBPSU5UX1BST0JMRU1fVU5TUEVDSUZJRUQQABIgChxFTkRQT0lOVF9QUk9CTEVNX1VOUkVBQ0hBQkxFEAESHAoYRU5EUE9JTlRfUFJPQkxFTV9SRUZVU0VEEAISIQodRU5EUE9JTlRfUFJPQkxFTV9PVEhFUl9BTlNXRVIQAxIeChpFTkRQT0lOVF9QUk9CTEVNX09USEVSX1BVRxAEEh8KG0VORFBPSU5UX1BST0JMRU1fTk9fVklTSVRPUhAFEh4KGkVORFBPSU5UX1BST0JMRU1fTk9fUkVDT1JEEAYSIQodRU5EUE9JTlRfUFJPQkxFTV9PVEhFUl9UQVJHRVQQBxIcChhFTkRQT0lOVF9QUk9CTEVNX1BST1hJRUQQCBIgChxFTkRQT0lOVF9QUk9CTEVNX0NFUlRJRklDQVRFEAkSGAoURU5EUE9JTlRfUFJPQkxFTV9DQUEQChIhCh1FTkRQT0lOVF9QUk9CTEVNX05BTUVfUkVGVVNFRBALEh0KGUVORFBPSU5UX1BST0JMRU1fSU5URVJOQUwQDDACMu0CChBFbmRwb2ludHNTZXJ2aWNlElEKBExpc3QSIy5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkxpc3RSZXF1ZXN0GiQuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5MaXN0UmVzcG9uc2USVwoGQ3JlYXRlEiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5DcmVhdGVSZXF1ZXN0GiYuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5DcmVhdGVSZXNwb25zZRJUCgVDaGVjaxIkLmRhc2hib2FyZC5lbmRwb2ludHMudjEuQ2hlY2tSZXF1ZXN0GiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5DaGVja1Jlc3BvbnNlElcKBkRlbGV0ZRIlLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRGVsZXRlUmVxdWVzdBomLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRGVsZXRlUmVzcG9uc2VCW1pLZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9kYXNoYm9hcmQvZW5kcG9pbnRzL3YxO2VuZHBvaW50c3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dashboard.endpoints.v1.ListRequest
@@ -40,7 +40,7 @@ export type ListResponse = Message<"dashboard.endpoints.v1.ListResponse"> & {
   endpoints: Endpoint[];
 
   /**
-   * Whether the project has no endpoint, but got events through a proxy in the last day. Until it is entered, Pug takes the
+   * Whether the project has no proxy here, but got events through one in the last day. Until it is entered, Pug takes the
    * proxy for the visitor, as after Delete. This doesn't say where the proxy runs, since anybody could make that up.
    *
    * @generated from field: bool unlisted_proxy = 2;
@@ -54,6 +54,13 @@ export type ListResponse = Message<"dashboard.endpoints.v1.ListResponse"> & {
    * @generated from field: bool regular_checks = 3;
    */
   regularChecks: boolean;
+
+  /**
+   * Whether names can be entered here. It is false on a server where nobody has set up what they need.
+   *
+   * @generated from field: bool names_enabled = 4;
+   */
+  namesEnabled: boolean;
 };
 
 /**
@@ -68,12 +75,20 @@ export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
  */
 export type CreateRequest = Message<"dashboard.endpoints.v1.CreateRequest"> & {
   /**
-   * Where the proxy runs, with or without https://, as www.example.com/data. It needs a path: a proxy for all of a site
-   * would answer in place of its pages.
+   * Where a proxy runs, with or without https://, as www.example.com/data. It needs a path: a proxy for all of a site would
+   * answer in place of its pages. Or a name, as data.example.com. It has to be below the customer's domain and can't start
+   * with www., since the site is there.
    *
    * @generated from field: string address = 1;
    */
   address: string;
+
+  /**
+   * What address is. Unspecified means a proxy.
+   *
+   * @generated from field: dashboard.endpoints.v1.EndpointKind kind = 2;
+   */
+  kind: EndpointKind;
 };
 
 /**
@@ -165,7 +180,7 @@ export const DeleteResponseSchema: GenMessage<DeleteResponse> = /*@__PURE__*/
   messageDesc(file_dashboard_endpoints_v1_endpoints, 7);
 
 /**
- * A proxy on the customer's own site.
+ * A proxy on the customer's own site, or a name on their domain.
  *
  * @generated from message dashboard.endpoints.v1.Endpoint
  */
@@ -176,7 +191,7 @@ export type Endpoint = Message<"dashboard.endpoints.v1.Endpoint"> & {
   id: string;
 
   /**
-   * Host and path, as www.example.com/data. The host is in small letters.
+   * A proxy's host and path, as www.example.com/data, or a name, as data.example.com. The host is in small letters.
    *
    * @generated from field: string address = 2;
    */
@@ -219,6 +234,26 @@ export type Endpoint = Message<"dashboard.endpoints.v1.Endpoint"> & {
    * @generated from field: google.protobuf.Timestamp create_time = 8;
    */
   createTime?: Timestamp | undefined;
+
+  /**
+   * @generated from field: dashboard.endpoints.v1.EndpointKind kind = 9;
+   */
+  kind: EndpointKind;
+
+  /**
+   * Where a name's DNS record has to lead: a CNAME record at address with this value. Absent for a proxy.
+   *
+   * @generated from field: string target = 10;
+   */
+  target: string;
+
+  /**
+   * Where that record led instead when Pug last looked: a name, or an address. Absent for a proxy, when there was no record,
+   * and when it was hidden.
+   *
+   * @generated from field: string found_target = 11;
+   */
+  foundTarget: string;
 };
 
 /**
@@ -227,6 +262,36 @@ export type Endpoint = Message<"dashboard.endpoints.v1.Endpoint"> & {
  */
 export const EndpointSchema: GenMessage<Endpoint> = /*@__PURE__*/
   messageDesc(file_dashboard_endpoints_v1_endpoints, 8);
+
+/**
+ * @generated from enum dashboard.endpoints.v1.EndpointKind
+ */
+export enum EndpointKind {
+  /**
+   * @generated from enum value: ENDPOINT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A proxy on the customer's own site, which they run.
+   *
+   * @generated from enum value: ENDPOINT_KIND_PROXY = 1;
+   */
+  PROXY = 1,
+
+  /**
+   * A name on the customer's domain, which Pug runs.
+   *
+   * @generated from enum value: ENDPOINT_KIND_NAME = 2;
+   */
+  NAME = 2,
+}
+
+/**
+ * Describes the enum dashboard.endpoints.v1.EndpointKind.
+ */
+export const EndpointKindSchema: GenEnum<EndpointKind> = /*@__PURE__*/
+  enumDesc(file_dashboard_endpoints_v1_endpoints, 0);
 
 /**
  * How an endpoint is doing. An event counts for more than a call of Pug's, since a site's bot protection can refuse the call
@@ -274,13 +339,21 @@ export enum EndpointState {
    * @generated from enum value: ENDPOINT_STATE_BROKEN = 5;
    */
   BROKEN = 5,
+
+  /**
+   * A name's DNS record is right, and Pug can't be reached by the name yet. That takes a few minutes, unless problem says what
+   * is in the way.
+   *
+   * @generated from enum value: ENDPOINT_STATE_SECURING = 6;
+   */
+  SECURING = 6,
 }
 
 /**
  * Describes the enum dashboard.endpoints.v1.EndpointState.
  */
 export const EndpointStateSchema: GenEnum<EndpointState> = /*@__PURE__*/
-  enumDesc(file_dashboard_endpoints_v1_endpoints, 0);
+  enumDesc(file_dashboard_endpoints_v1_endpoints, 1);
 
 /**
  * What Pug's call to an endpoint found.
@@ -327,18 +400,67 @@ export enum EndpointProblem {
    * @generated from enum value: ENDPOINT_PROBLEM_NO_VISITOR = 5;
    */
   NO_VISITOR = 5,
+
+  /**
+   * The name has no DNS record.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_NO_RECORD = 6;
+   */
+  NO_RECORD = 6,
+
+  /**
+   * The name's record leads to found_target instead of target.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_OTHER_TARGET = 7;
+   */
+  OTHER_TARGET = 7,
+
+  /**
+   * The record is at Cloudflare with its proxy on, which hides where it leads. The proxy has to be off until the name works.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_PROXIED = 8;
+   */
+  PROXIED = 8,
+
+  /**
+   * The record is right, and the name has no certificate yet.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_CERTIFICATE = 9;
+   */
+  CERTIFICATE = 9,
+
+  /**
+   * The record is right, and the domain's CAA records forbid the certificate.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_CAA = 10;
+   */
+  CAA = 10,
+
+  /**
+   * The record is right, and Cloudflare, which answers for Pug's names, doesn't take this one.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_NAME_REFUSED = 11;
+   */
+  NAME_REFUSED = 11,
+
+  /**
+   * The record is right, Cloudflare has the name, and Pug still can't be reached by it. Only Pug can do anything about that.
+   *
+   * @generated from enum value: ENDPOINT_PROBLEM_INTERNAL = 12;
+   */
+  INTERNAL = 12,
 }
 
 /**
  * Describes the enum dashboard.endpoints.v1.EndpointProblem.
  */
 export const EndpointProblemSchema: GenEnum<EndpointProblem> = /*@__PURE__*/
-  enumDesc(file_dashboard_endpoints_v1_endpoints, 1);
+  enumDesc(file_dashboard_endpoints_v1_endpoints, 2);
 
 /**
  * EndpointsService keeps where a project's events come in besides Pug's own address: proxies on the customer's own site,
- * which pass on what the browser SDK sends. Pug believes what a proxy says about the visitor only while the project has one
- * here. The project comes from the x-project-id header.
+ * which pass on what the browser SDK sends, and names on the customer's domain, whose DNS record leads to Pug. Pug believes
+ * what a proxy says about the visitor only while the project has a proxy here. The project comes from the x-project-id header.
  *
  * @generated from service dashboard.endpoints.v1.EndpointsService
  */
@@ -354,8 +476,9 @@ export const EndpointsService: GenService<{
     output: typeof ListResponseSchema;
   },
   /**
-   * Create enters the address of a proxy. It gets ENDPOINT_ADDRESS_INVALID for an address that no proxy can have,
-   * ENDPOINT_TAKEN for one that the project has already, and ENDPOINT_LIMIT_REACHED in a project with 20.
+   * Create enters a proxy or a name. It gets ENDPOINT_ADDRESS_INVALID for an address that its kind can't have, and for any
+   * name while names_enabled is false, ENDPOINT_TAKEN for one that the project has already, and ENDPOINT_LIMIT_REACHED in a
+   * project with 20 proxies or an organization with 10 names. A name that several of its projects have counts once.
    *
    * @generated from rpc dashboard.endpoints.v1.EndpointsService.Create
    */
@@ -365,8 +488,9 @@ export const EndpointsService: GenService<{
     output: typeof CreateResponseSchema;
   },
   /**
-   * Check has Pug call an endpoint, and returns how it is doing since. It takes up to 10 seconds. Within 5 seconds of the last
-   * call Pug makes no other, and this returns what that one found.
+   * Check has Pug call an endpoint, and returns how it is doing since. For a name it looks at the DNS record before, and sets
+   * the name up once that is right. It takes a moment as a rule, and up to 10 seconds for a proxy or 45 for a name. Within 5
+   * seconds of the last check Pug makes no other, and this returns what that one found.
    *
    * @generated from rpc dashboard.endpoints.v1.EndpointsService.Check
    */
@@ -376,8 +500,9 @@ export const EndpointsService: GenService<{
     output: typeof CheckResponseSchema;
   },
   /**
-   * Delete removes an endpoint. After the last one, Pug takes the proxy for the visitor: everybody who still comes through
-   * it gets its place and network, and those without a cookie count as one if they use the same browser.
+   * Delete removes an endpoint. After the last proxy, Pug takes the proxy for the visitor: everybody who still comes through
+   * it gets its place and network, and those without a cookie count as one if they use the same browser. A name stops working
+   * for everybody, unless another project of the organization has it.
    *
    * @generated from rpc dashboard.endpoints.v1.EndpointsService.Delete
    */

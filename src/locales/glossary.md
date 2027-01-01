@@ -163,6 +163,7 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | domain | dominio | |
 | proxy | proxy, los proxies | the program on a customer's own site that passes events on to Pug |
 | path, route | ruta | of an address, and what leads to the proxy in Cloudflare. Where both could be meant, it says which |
+| name | subdominio | one on the customer's own domain that leads to Pug, such as `data.example.com`. Of a DNS record it is “nombre” |
 | auto-join, Require SSO | unión automática, exigir SSO | |
 | plan | plan | the Usage & billing tab is “Uso y facturación” |
 | free allowance | límite gratuito | never “cuota”, which is also a fee |
@@ -362,6 +363,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | domain | domínio | |
 | proxy | proxy | the program on a customer's own site that passes events on to Pug |
 | path, route | caminho, rota | of an address, and what leads to the proxy in Cloudflare |
+| name | subdomínio | one on the customer's own domain that leads to Pug, such as `data.example.com`. Of a DNS record it is “nome” |
 | auto-join, Require SSO | entrada automática, exigir SSO | |
 | plan | plano | the Usage & billing tab is “Uso e cobrança” |
 | free allowance | cota gratuita | “Cota” in the sidebar |
@@ -542,6 +544,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | email | эл. почта | the label. An address is «адрес почты», a message is «письмо» |
 | proxy | прокси | the program on a customer's own site that passes events on to Pug. It keeps its form in every case |
 | path, route | путь, маршрут | of an address, and what leads to the proxy in Cloudflare |
+| name | поддомен | one on the customer's own domain that leads to Pug, such as `data.example.com`. Of a DNS record it is «имя» |
+| ad blocker, to stop | блокировщик рекламы, блокировать | what it does with events. «Задерживать» would read as to delay them |
 | link by email | ссылка из письма | |
 | edits | правки | |
 | Discard | Сбросить | |
@@ -697,6 +701,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | domain | 域名 | |
 | proxy | 代理 | the program on a customer's own site that passes events on to Pug |
 | path, route | 路径, 路由 | of an address, and what leads to the proxy in Cloudflare |
+| name | 子域名 | one on the customer's own domain that leads to Pug, such as `data.example.com`. Of a DNS record it is 名称 |
 | auto-join, Require SSO | 自动加入, 强制使用 SSO | |
 | plan | 套餐 | |
 | free allowance | 免费额度 | |

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workers/email/v1/email.proto.
  */
 export const file_workers_email_v1_email: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIs4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABI+Cg1lbmRwb2ludF9uZXdzGAcgASgLMiUud29ya2Vycy5lbWFpbC52MS5FbmRwb2ludE5ld3NQYXlsb2FkSAASHwoLZGlzcGF0Y2hfaWQYBiABKAlCCrpIB8gBAXICEAFCEAoHcGF5bG9hZBIFukgCCAFKBAgBEAJKBAgCEANKBAgEEAVSFXNpZ251cF92ZXJpZnlfd2VsY29tZVIOcGFzc3dvcmRfcmVzZXRSE3ZlcmlmaWNhdGlvbl9yZXNlbmRYAiJ9ChZPcmdNZW1iZXJJbnZpdGVQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEh0KDWludml0YXRpb25faWQYAiABKAlCBrpIA8gBARIVCgV0b2tlbhgDIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAQgASgJWAIiWAoQTWFnaWNMaW5rUGF5bG9hZBIZCgVlbWFpbBgBIAEoCUIKukgHyAEBcgJgARIVCgV0b2tlbhgCIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAMgASgJWAIiiwQKE0VuZHBvaW50TmV3c1BheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHgoKcHJvamVjdF9pZBgCIAEoCUIKukgHyAEBcgIQARIUCgxwcm9qZWN0X25hbWUYAyABKAkSEQoJdGltZV96b25lGAQgASgJEhsKB2FkZHJlc3MYBSABKAlCCrpIB8gBAXICEAESOQoEbmV3cxgGIAEoDjIeLndvcmtlcnMuZW1haWwudjEuRW5kcG9pbnROZXdzQgu6SAjIAQGCAQIQARI1CgluZXdzX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESEgoKaGFzX2V2ZW50cxgIIAEoCBIPCgdwcm9ibGVtGAkgASgJEi0KCXN0b3BfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXA6qgG6SKYBGqMBCh9lbmRwb2ludF9uZXdzX3BheWxvYWQuc3RvcF90aW1lEipzdG9wX3RpbWUgaXMgcmVxdWlyZWQgdW5sZXNzIG5ld3MgaXMgUkVBRFkaVHRoaXMubmV3cyA9PSB3b3JrZXJzLmVtYWlsLnYxLkVuZHBvaW50TmV3cy5FTkRQT0lOVF9ORVdTX1JFQURZfHwgaGFzKHRoaXMuc3RvcF90aW1lKVgCKoIBCgxFbmRwb2ludE5ld3MSHQoZRU5EUE9JTlRfTkVXU19VTlNQRUNJRklFRBAAEhcKE0VORFBPSU5UX05FV1NfUkVBRFkQARIZChVFTkRQT0lOVF9ORVdTX1NUT1BQRUQQAhIdChlFTkRQT0lOVF9ORVdTX1dPUktTX0FHQUlOEAMwAkJXWkdnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvZW1haWwvdjE7ZW1haWx3b3JrZXJ2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIs4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABI+Cg1lbmRwb2ludF9uZXdzGAcgASgLMiUud29ya2Vycy5lbWFpbC52MS5FbmRwb2ludE5ld3NQYXlsb2FkSAASHwoLZGlzcGF0Y2hfaWQYBiABKAlCCrpIB8gBAXICEAFCEAoHcGF5bG9hZBIFukgCCAFKBAgBEAJKBAgCEANKBAgEEAVSFXNpZ251cF92ZXJpZnlfd2VsY29tZVIOcGFzc3dvcmRfcmVzZXRSE3ZlcmlmaWNhdGlvbl9yZXNlbmRYAiJ9ChZPcmdNZW1iZXJJbnZpdGVQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEh0KDWludml0YXRpb25faWQYAiABKAlCBrpIA8gBARIVCgV0b2tlbhgDIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAQgASgJWAIiWAoQTWFnaWNMaW5rUGF5bG9hZBIZCgVlbWFpbBgBIAEoCUIKukgHyAEBcgJgARIVCgV0b2tlbhgCIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAMgASgJWAIisQQKE0VuZHBvaW50TmV3c1BheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHgoKcHJvamVjdF9pZBgCIAEoCUIKukgHyAEBcgIQARIUCgxwcm9qZWN0X25hbWUYAyABKAkSEQoJdGltZV96b25lGAQgASgJEhsKB2FkZHJlc3MYBSABKAlCCrpIB8gBAXICEAESOQoEbmV3cxgGIAEoDjIeLndvcmtlcnMuZW1haWwudjEuRW5kcG9pbnROZXdzQgu6SAjIAQGCAQIQARI1CgluZXdzX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESEgoKaGFzX2V2ZW50cxgIIAEoCBIPCgdwcm9ibGVtGAkgASgJEi0KCXN0b3BfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGdGFyZ2V0GAsgASgJEhQKDGZvdW5kX3RhcmdldBgMIAEoCTqqAbpIpgEaowEKH2VuZHBvaW50X25ld3NfcGF5bG9hZC5zdG9wX3RpbWUSKnN0b3BfdGltZSBpcyByZXF1aXJlZCB1bmxlc3MgbmV3cyBpcyBSRUFEWRpUdGhpcy5uZXdzID09IHdvcmtlcnMuZW1haWwudjEuRW5kcG9pbnROZXdzLkVORFBPSU5UX05FV1NfUkVBRFl8fCBoYXModGhpcy5zdG9wX3RpbWUpWAIqggEKDEVuZHBvaW50TmV3cxIdChlFTkRQT0lOVF9ORVdTX1VOU1BFQ0lGSUVEEAASFwoTRU5EUE9JTlRfTkVXU19SRUFEWRABEhkKFUVORFBPSU5UX05FV1NfU1RPUFBFRBACEh0KGUVORFBPSU5UX05FV1NfV09SS1NfQUdBSU4QAzACQldaR2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vd29ya2Vycy9lbWFpbC92MTtlbWFpbHdvcmtlcnYxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workers.email.v1.EmailJob
@@ -126,8 +126,8 @@ export const MagicLinkPayloadSchema: GenMessage<MagicLinkPayload> = /*@__PURE__*
   messageDesc(file_workers_email_v1_email, 2);
 
 /**
- * Tells one person how a proxy on their own site is doing
- * (docs/architecture/own-domain.md).
+ * Tells one person how a proxy on their own site, or a name on their domain, is
+ * doing (docs/architecture/own-domain.md).
  *
  * @generated from message workers.email.v1.EndpointNewsPayload
  */
@@ -155,7 +155,8 @@ export type EndpointNewsPayload = Message<"workers.email.v1.EndpointNewsPayload"
   timeZone: string;
 
   /**
-   * Host and path, as www.example.com/data.
+   * A proxy's host and path, as www.example.com/data, or a name, as
+   * data.example.com.
    *
    * @generated from field: string address = 5;
    */
@@ -194,6 +195,20 @@ export type EndpointNewsPayload = Message<"workers.email.v1.EndpointNewsPayload"
    * @generated from field: google.protobuf.Timestamp stop_time = 10;
    */
   stopTime?: Timestamp | undefined;
+
+  /**
+   * Where a name's DNS record has to lead. Empty for a proxy.
+   *
+   * @generated from field: string target = 11;
+   */
+  target: string;
+
+  /**
+   * With STOPPED: where a name's record leads instead, if that is known.
+   *
+   * @generated from field: string found_target = 12;
+   */
+  foundTarget: string;
 };
 
 /**

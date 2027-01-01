@@ -3,7 +3,7 @@ import { attributesOf, runLoader } from '@/test/script-snippets'
 import { PUG_CDN_URL, PUG_CDN_VERSION } from '../../overview/setup-platforms'
 
 vi.mock('../server-url', () => ({ EVENTS_URL: 'https://api.pugs.dev' }))
-const { loaderCode, oneTagCode } = await import('./proxy-snippets')
+const { loaderCode, oneTagCode } = await import('./endpoint-snippets')
 
 const THROUGH_PROXY = `https://www.example.com/data/${PUG_CDN_VERSION}/main.js`
 const snippet = ['proj1', 'pub_1', 'www.example.com/data'] as const
@@ -56,4 +56,20 @@ it('says the same in a single tag, for a page that forbids code in it', () => {
     'data-endpoint': 'https://www.example.com/data',
     'data-fallback-endpoint': 'https://api.pugs.dev',
   })
+})
+
+it('asks for the script of a name without the cookies of the domain, from both places', () => {
+  const name = ['proj1', 'pub_1', 'data.example.com', true] as const
+  const { loaded } = runLoader(loaderCode(...name))
+  expect(loaded[0]).toMatchObject({
+    src: `https://data.example.com/${PUG_CDN_VERSION}/main.js`,
+    crossOrigin: 'anonymous',
+  })
+  loaded[0].onerror()
+  expect(loaded[1]).toMatchObject({ src: PUG_CDN_URL, crossOrigin: 'anonymous' })
+  expect(attributesOf(oneTagCode(...name))).toMatchObject({ crossorigin: 'anonymous' })
+})
+
+it('leaves that out for a proxy, which is on the site itself', () => {
+  expect(loaderCode(...snippet)).not.toContain('crossOrigin')
 })

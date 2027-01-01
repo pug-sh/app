@@ -11,19 +11,25 @@ import { formatLocal } from '@/lib/intl'
 import { formatDateTime, tsToDate, validDate } from '@/lib/timestamp'
 import { RemoveControl } from '../organization/domain-row'
 import { EVENTS_URL } from '../server-url'
-import { EndpointCode } from './endpoint-code'
+import { EndpointCode, Small } from './endpoint-code'
+import { isName } from './endpoint-kind'
+import { isHeldUp, NameTodo } from './name-todo'
 import { DeployProxy, PROXY_SETTING, ProxySteps } from './proxy-steps'
 
-const { WAITING, READY, WORKING, QUIET, BROKEN } = EndpointState
+const { WAITING, SECURING, READY, WORKING, QUIET, BROKEN } = EndpointState
 
 type Status = { tone: ComponentProps<typeof StatusLabel>['tone']; text: ReactNode }
 
 // Null for a state that this build doesn't know.
-const statusOf = ({ state, eventTime, problemTime }: Endpoint, now: number): Status | null => {
+const statusOf = (endpoint: Endpoint, now: number): Status | null => {
+  const { state, eventTime, problemTime } = endpoint
   const event = validDate(tsToDate(eventTime))
   const since = validDate(tsToDate(problemTime))
 
+  if (state === WAITING && isName(endpoint)) return { tone: 'caution', text: <Trans>Waiting for DNS</Trans> }
   if (state === WAITING) return { tone: 'caution', text: <Trans>Waiting for your proxy</Trans> }
+  if (state === SECURING && isHeldUp(endpoint)) return { tone: 'caution', text: <Trans>Not working yet</Trans> }
+  if (state === SECURING) return { tone: 'caution', text: <Trans>Getting a certificate</Trans> }
   if (state === READY) return { tone: 'positive', text: <Trans>Ready, no events yet</Trans> }
   if (state === WORKING && event) {
     const ago = <HoverSwap primary={formatRelative(event, now)} secondary={formatDateTime(event)} />
@@ -42,7 +48,7 @@ const statusOf = ({ state, eventTime, problemTime }: Endpoint, now: number): Sta
   return null
 }
 
-// What Pug's last call found, in words that say what to do. Null for a problem that this build doesn't know.
+// What Pug's last call to a proxy found, in words that say what to do. Null for a problem that this build doesn't know.
 const problemOf = (endpoint: Endpoint): ReactNode => {
   const { problem, state } = endpoint
   const address = <span translate="no">{endpoint.address}</span>
@@ -91,8 +97,8 @@ const problemOf = (endpoint: Endpoint): ReactNode => {
   return null
 }
 
-// What there is to do about an endpoint that doesn't work.
-const Todo = ({
+// What there is to do about a proxy that doesn't work.
+const ProxyTodo = ({
   endpoint,
   regularChecks,
   publicKey,
@@ -102,6 +108,7 @@ const Todo = ({
   publicKey?: string
 }) => {
   const { address, problem, state } = endpoint
+  if (state === WORKING) return null
   // One call that failed says nothing about a proxy that has just answered. Three make it broken.
   const wrong = state === READY ? null : problemOf(endpoint)
 
@@ -124,6 +131,14 @@ const Todo = ({
         </p>
       )}
       {(state === WAITING || state === BROKEN) && <ProxySteps address={address} />}
+      {/* One that sends to another Pug still answers, and no visitor is counted here, old or new. */}
+      {state === BROKEN && problem !== EndpointProblem.OTHER_PUG && (
+        <Small>
+          <Trans>
+            If your site loads Pug only through this proxy, new visitors aren't counted until it works again.
+          </Trans>
+        </Small>
+      )}
       {state === WAITING && (
         <p className="text-xs text-muted-foreground">
           {regularChecks ? (
@@ -140,7 +155,7 @@ const Todo = ({
       )}
       {state === READY && (
         <EndpointCode
-          address={address}
+          endpoint={endpoint}
           publicKey={publicKey}
           npm={
             <Trans>
@@ -158,7 +173,7 @@ const Todo = ({
       {/* The visitors may well get through, so this is no reason to wait with the code. */}
       {state === WAITING && problem === EndpointProblem.REFUSED && (
         <EndpointCode
-          address={address}
+          endpoint={endpoint}
           publicKey={publicKey}
           npm={<Trans>Or see whether your visitors get through. Add the two marked lines to your site:</Trans>}
           script={
@@ -171,7 +186,7 @@ const Todo = ({
       )}
       {state === QUIET && (
         <EndpointCode
-          address={address}
+          endpoint={endpoint}
           publicKey={publicKey}
           npm={<Trans>If people still visit your site, check that it still has the two marked lines:</Trans>}
           script={<Trans>If people still visit your site, check that it still has this script:</Trans>}
@@ -181,9 +196,37 @@ const Todo = ({
   )
 }
 
+// What a removal leaves to do elsewhere. Several projects can have the same name, and the record of one that never worked
+// may serve something else.
+const Consequence = ({ endpoint }: { endpoint: Endpoint }) => {
+  if (!isName(endpoint)) {
+    return (
+      <Trans>
+        Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where
+        the proxy is, and Pug may count many of them as one person or as bots.
+      </Trans>
+    )
+  }
+  if (endpoint.state === WORKING) {
+    return (
+      <Trans>
+        Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of
+        its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS
+        record too, unless another project still uses it.
+      </Trans>
+    )
+  }
+  return (
+    <Trans>
+      If it's still in your site's code or in your DNS, remove it there too, unless another project or something else
+      still uses it.
+    </Trans>
+  )
+}
+
 export const EndpointRow = ({
   endpoint,
-  isLast,
+  isLastProxy,
   regularChecks,
   publicKey,
   now,
@@ -196,8 +239,8 @@ export const EndpointRow = ({
   onKeep,
 }: {
   endpoint: Endpoint
-  // Whether the project has no other.
-  isLast: boolean
+  // Whether it is the only proxy of the project.
+  isLastProxy: boolean
   // Whether Pug calls it without being asked, and sends the emails.
   regularChecks: boolean
   publicKey?: string
@@ -214,11 +257,12 @@ export const EndpointRow = ({
   const { state } = endpoint
   const status = statusOf(endpoint, now)
   const address = <span translate="no">{endpoint.address}</span>
-  // Pug believes proxies as long as the project has one.
-  const spoilsNumbers = isLast && state === WORKING
+  // Pug believes proxies as long as the project has one. A name always has a DNS record to think of.
+  const asksInBox = isName(endpoint) || (isLastProxy && state === WORKING)
+  const Todo = isName(endpoint) ? NameTodo : ProxyTodo
 
   return (
-    <div className="group" onMouseLeave={asking && !spoilsNumbers ? onKeep : undefined}>
+    <div className="group" onMouseLeave={asking && !asksInBox ? onKeep : undefined}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/50 py-3">
         {/* On a phone it has a line to itself. It is never cut off, since the path at its end is what tells two apart. */}
         <span translate="no" className="min-w-0 basis-full font-mono text-sm wrap-anywhere sm:flex-1 sm:basis-48">
@@ -245,7 +289,7 @@ export const EndpointRow = ({
         <Can action="delete" resource="endpoint">
           <RemoveControl
             name={endpoint.address}
-            confirming={asking && !spoilsNumbers}
+            confirming={asking && !asksInBox}
             removing={removing}
             onConfirm={onAskRemove}
             onRemove={onRemove}
@@ -253,21 +297,18 @@ export const EndpointRow = ({
           />
         </Can>
       </div>
-      {asking && spoilsNumbers && (
+      {asking && asksInBox ? (
         <div className="mt-3 rounded-md border border-border p-4">
           <p className="text-sm font-medium">
             <Trans>Remove {address}?</Trans>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            <Trans>
-              Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be
-              where the proxy is, and Pug may count many of them as one person or as bots.
-            </Trans>
+            <Consequence endpoint={endpoint} />
           </p>
           <div className="mt-3 flex gap-2">
             <Button variant="destructive" size="sm" onClick={onRemove} disabled={removing}>
               <BusyLabel busy={removing}>
-                <Trans>Remove anyway</Trans>
+                {state === WORKING ? <Trans>Remove anyway</Trans> : <Trans>Remove</Trans>}
               </BusyLabel>
             </Button>
             <Button variant="outline" size="sm" onClick={onKeep} disabled={removing}>
@@ -275,8 +316,9 @@ export const EndpointRow = ({
             </Button>
           </div>
         </div>
+      ) : (
+        <Todo endpoint={endpoint} regularChecks={regularChecks} publicKey={publicKey} />
       )}
-      {state !== WORKING && <Todo endpoint={endpoint} regularChecks={regularChecks} publicKey={publicKey} />}
     </div>
   )
 }

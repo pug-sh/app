@@ -1165,6 +1165,14 @@ msgstr "{name} 的对比度为{has}；需要{needs}"
 msgid "{name} is verified"
 msgstr "{name} 已验证"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "{name} leads somewhere else now. If nothing else uses it, give it the record above instead. Otherwise pick another name."
+msgstr "{name} 目前指向别处。如果没有其他用途，请为它改用上面的记录。否则，请选择其他子域名。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "{name} leads to {found} now. If nothing else uses it, give it the record above instead. Otherwise pick another name."
+msgstr "{name} 目前指向 {found}。如果没有其他用途，请为它改用上面的记录。否则，请选择其他子域名。"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "{name} signs it in."
 msgstr "已由“{name}”负责登录。"
@@ -2436,6 +2444,10 @@ msgstr "取消了消息的置顶。"
 msgid "A new issuer unlinks the people who signed in through this connection. They link again by email at their next sign-in."
 msgstr "更换颁发者后，通过此连接登录过的用户将被解除关联。他们下次登录时会通过邮箱重新关联。"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "A new name"
+msgstr "新的子域名"
+
 #: src/lib/standard-events.ts
 msgid "A new password was set through a reset."
 msgstr "通过重置设置了新密码。"
@@ -2467,6 +2479,10 @@ msgstr "展示了页面。"
 #: src/lib/standard-events.ts
 msgid "A password reset was asked for."
 msgstr "申请了重置密码。"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "A path on your site"
+msgstr "你网站上的路径"
 
 #: src/lib/standard-events.ts
 msgid "A paused subscription was resumed."
@@ -2591,6 +2607,14 @@ msgstr "进行了搜索。"
 #: src/lib/standard-events.ts
 msgid "A setting of a workspace was changed."
 msgstr "更改了工作区的设置。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "A site uses it with the two marked lines:"
+msgstr "网站通过标出的两行使用它："
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "A site uses it with this script:"
+msgstr "网站通过这个脚本使用它："
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -2866,6 +2890,10 @@ msgstr "添加目标线"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Add the server URL to Claude or another MCP client that can sign in, then click Allow when Pug asks."
 msgstr "将服务器 URL 添加到 Claude 或其他支持登录的 MCP 客户端，然后在 Pug 询问时点击“允许”。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Add this record at your DNS provider and keep it there. On Cloudflare, set it to DNS only. If your provider adds your domain to the name itself, enter only the part before it, such as {part} for {whole}."
+msgstr "请在你的 DNS 服务商处添加此记录，并保留它。在 Cloudflare 上，请将其设为“DNS only”。如果服务商会自动在名称后加上你的域名，则只填写域名前面的部分，例如 {whole} 只填 {part}。"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 #: src/pages/routegen/settings/organization/connection-row.tsx
@@ -3282,6 +3310,10 @@ msgstr "一个组织最多可添加10个域名。"
 #: src/lib/error-reasons.ts
 msgid "An organization can add at most 10 SSO connections."
 msgstr "一个组织最多可添加10个 SSO 连接。"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "An organization can have at most 10 names, in all its projects together. Remove one to add another."
+msgstr "一个组织的所有项目合计最多可有10个子域名。要添加新的，请先移除一个。"
 
 #: src/lib/error-reasons.ts
 msgid "An organization needs at least one admin. Make someone else an admin first."
@@ -4324,6 +4356,10 @@ msgstr "关闭了 {app}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Closed the app"
 msgstr "关闭了应用"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Cloudflare doesn't let it lead to Pug. If your domain is in a Cloudflare account of your own, somebody may have put a hold on it there."
+msgstr "Cloudflare 不允许它指向 Pug。如果你的域名在你自己的 Cloudflare 账号中，可能有人在那里对它设置了保留。"
 
 #: src/pages/routegen/insights/helpers.ts
 msgid "Cohort {number}"
@@ -5913,6 +5949,10 @@ msgstr "请输入域名，例如 acme.com"
 msgid "Enter a full link, such as https://example.com"
 msgstr "请输入完整链接，例如 https://example.com"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Enter a name below your domain, without a path, such as data.example.com. It can't be one where your site is, such as www.example.com."
+msgstr "请输入你域名下的一个子域名，不带路径，例如 data.example.com。它不能是你网站所在的子域名，例如 www.example.com。"
+
 #: src/pages/routegen/settings/project/general.tsx
 msgid "Enter a timezone such as America/New_York"
 msgstr "请输入时区，例如 America/New_York"
@@ -6720,6 +6760,10 @@ msgstr "跟随各成员的模式"
 msgid "Follow my mode"
 msgstr "跟随我的模式"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "For a site that runs through Cloudflare. You run a small proxy there. The hardest to block."
+msgstr "适用于通过 Cloudflare 访问的网站。你在那里运行一个小型代理。这种方式最难被拦截。"
+
 #: src/pages/sign-in.tsx
 msgid "For accounts with a password. New to Pug? Sign up with an email link."
 msgstr "适用于已设置密码的账号。第一次使用 Pug？请用邮件链接注册。"
@@ -6904,6 +6948,10 @@ msgstr "在账单门户中获取历史账单并更新银行卡。"
 msgid "Get this by email on Mondays"
 msgstr "每周一通过邮件接收"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Getting a certificate"
+msgstr "正在获取证书"
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "Give everyone {limit}"
 msgstr "给每人{limit}"
@@ -7034,6 +7082,10 @@ msgstr "没有 <0>{names}</0>"
 msgid "Hide AI setup"
 msgstr "隐藏“连接 AI”"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Hide code"
+msgstr "隐藏代码"
+
 #: src/pages/routegen/insights/formula-editor.tsx
 msgid "Hide from the chart"
 msgstr "在图表中隐藏"
@@ -7047,6 +7099,7 @@ msgid "Hide password"
 msgstr "隐藏密码"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Hide record"
 msgstr "隐藏记录"
 
@@ -7146,6 +7199,10 @@ msgstr "如何避免采集邮箱地址"
 msgid "How to send it"
 msgstr "如何发送"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "How to use your own domain"
+msgstr "如何使用自有域名"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "How users move toward your key outcome."
 msgstr "用户如何一步步达成你的关键结果。"
@@ -7191,16 +7248,30 @@ msgid "If a server sends them, its clock must be right and its times in UTC or w
 msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用 UTC 或带有时区偏移。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it."
+msgstr "如果它仍在你网站的代码或 DNS 中，也请在那里移除，除非其他项目仍在使用它，或它另有用途。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "If people still visit your site, check that it still has the two marked lines:"
 msgstr "如果仍有人访问你的网站，请检查它是否还有标出的两行："
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "If people still visit your site, check that it still has this script:"
 msgstr "如果仍有人访问你的网站，请检查它是否还有这段脚本："
 
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
 msgstr "如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If the name ever stops working, browsers send to {usualHost} instead."
+msgstr "如果子域名停止工作，浏览器会改为发送到 {usualHost}。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If the name ever stops working, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "如果子域名停止工作，浏览器会改为发送到 {usualHost}。这需要浏览器 SDK {FALLBACK_SINCE} 或更高版本。"
 
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
@@ -7217,6 +7288,22 @@ msgstr "如果代理停止响应，浏览器会改为发送到 {usualHost}。"
 #: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
 msgstr "如果代理停止响应，浏览器会改为发送到 {usualHost}。这需要浏览器 SDK {FALLBACK_SINCE} 或更高版本。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your site has a Content-Security-Policy, it has to allow connections to {name} and {usualHost}."
+msgstr "如果你的网站设置了 Content-Security-Policy，它需要允许到 {name} 和 {usualHost} 的连接。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your site has a Content-Security-Policy, it has to allow scripts from {name} and {cdnHost}, and connections to {name} and {usualHost}."
+msgstr "如果你的网站设置了 Content-Security-Policy，它需要允许来自 {name} 和 {cdnHost} 的脚本，以及到 {name} 和 {usualHost} 的连接。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "If your site loads Pug only through this name, new visitors aren't counted until it works again."
+msgstr "如果你的网站只通过这个子域名加载 Pug，那么在它恢复之前，新访客不会被统计。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If your site loads Pug only through this proxy, new visitors aren't counted until it works again."
+msgstr "如果你的网站只通过这个代理加载 Pug，那么在它恢复之前，新访客不会被统计。"
 
 #: src/components/event-cards/heroes.ts
 msgid "Image"
@@ -7470,6 +7557,30 @@ msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持�
 msgid "It stops working at once and never comes back."
 msgstr "它会立即失效，且无法恢复。"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is gone. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Put the record back:"
+msgstr "它的 DNS 记录已不存在。在此期间，浏览器会改为发送到 {usualHost}，广告拦截器在那里可能会拦截更多事件。请恢复该记录："
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, and it has a certificate. Now add the two marked lines to your site:"
+msgstr "它的 DNS 记录正确，也有了证书。现在将标出的两行添加到你的网站："
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, and it has a certificate. Now put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "它的 DNS 记录正确，也有了证书。现在用这段代码替换你网站上的 Pug 脚本，并保留你自己的选项："
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, but Pug can't be reached there. That's on Pug's side, so there is nothing for you to do."
+msgstr "它的 DNS 记录正确，但无法通过它访问 Pug。问题出在 Pug 这边，你无需进行任何操作。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record leads somewhere else now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
+msgstr "它的 DNS 记录现在指向别处。在此期间，浏览器会改为发送到 {usualHost}，广告拦截器在那里可能会拦截更多事件。请改回这条记录："
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record leads to {found} now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
+msgstr "它的 DNS 记录现在指向 {found}。在此期间，浏览器会改为发送到 {usualHost}，广告拦截器在那里可能会拦截更多事件。请改回这条记录："
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Its launch becomes the first event. It can take 15 seconds to show up here."
 msgstr "应用启动会成为第一个事件。可能需要15秒才会显示在这里。"
@@ -7526,6 +7637,10 @@ msgstr "不结束"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Keep it"
 msgstr "保留"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Keep its DNS record."
+msgstr "请保留它的 DNS 记录。"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Keep its TXT record at your DNS provider."
@@ -8380,6 +8495,11 @@ msgstr "被永久禁言"
 msgid "Name"
 msgstr "名称"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgctxt "a DNS record"
+msgid "Name"
+msgstr "名称"
+
 #: src/pages/routegen/settings/name-field.tsx
 msgid "Name must be at most 150 characters"
 msgstr "名称最多150个字符"
@@ -8583,6 +8703,10 @@ msgstr "新条目：{name}"
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "New key"
 msgstr "新建密钥"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "New name below your domain"
+msgstr "你域名下的新子域名"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "New organization"
@@ -9234,6 +9358,10 @@ msgstr "不能与移动平均或累计同时使用"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Not working since {time}"
 msgstr "自{time}起不可用"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Not working yet"
+msgstr "尚不可用"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
@@ -10113,9 +10241,17 @@ msgstr "选择按钮"
 msgid "Pick a longer time to see the usual range"
 msgstr "请选择更长的时间范围以查看平常范围"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Pick a name you don't use yet."
+msgstr "请选择一个尚未使用的子域名。"
+
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a page"
 msgstr "选择页面"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Pick a path your site doesn't use yet."
+msgstr "请选择一个网站尚未使用的路径。"
 
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick a span of at least a minute"
@@ -10519,6 +10655,10 @@ msgstr "目前无法连接到 Pug"
 msgid "Pug can't draw that emoji yet. Pick another one."
 msgstr "Pug 还无法显示这个表情符号。请换一个。"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Pug can't reach it. Its DNS record goes through your own Cloudflare account. Look there for what stops Pug's check, or set the record to DNS only."
+msgstr "Pug 无法访问它。它的 DNS 记录经过你自己的 Cloudflare 账号。请在那里查看是什么阻止了 Pug 的检查，或将该记录设为“DNS only”。"
+
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't say yet what brings people back here."
 msgstr "Pug 暂时无法判断是什么让人们回来。"
@@ -10831,6 +10971,7 @@ msgstr "重新加载"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Remove"
 msgstr "移除"
 
@@ -11892,6 +12033,10 @@ msgstr "显示全部{count}个"
 msgid "Show all time"
 msgstr "显示所有时间"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Show code"
+msgstr "显示代码"
+
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Show dark"
 msgstr "显示深色"
@@ -11980,6 +12125,7 @@ msgid "Show pug.sh branding"
 msgstr "显示 pug.sh 标志"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Show record"
 msgstr "显示记录"
 
@@ -12817,6 +12963,11 @@ msgstr "已移出心愿单"
 msgid "Target"
 msgstr "目标值"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgctxt "a DNS record"
+msgid "Target"
+msgstr "目标"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Target in {unit}"
 msgstr "目标值（{unit}）"
@@ -13124,6 +13275,14 @@ msgstr "用户已拒绝"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "The profile id, IP address, location finer than the city, ad-click ids and URL query strings"
 msgstr "用户档案 ID、IP 地址、比城市更精确的位置、广告点击 ID 和 URL 查询字符串"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one."
+msgstr "该记录经过 Cloudflare 的代理，因此我们看不到它指向哪里。如果它就是上面的记录，请将其设为“DNS only”。如果这个子域名另有用途，请选择其他子域名。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."
+msgstr "该记录经过 Cloudflare 的代理，因此我们看不到它指向哪里。请将其设为“DNS only”。"
 
 #: src/lib/standard-events.ts
 msgid "The recording of a call began."
@@ -13591,6 +13750,10 @@ msgid "This note was deleted."
 msgstr "此备注已被删除。"
 
 #: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "This one loads only through the name. While it's down, new visitors aren't counted."
+msgstr "这一种只能通过子域名加载。子域名停止工作期间，新访客不会被统计。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "This one loads only through your proxy. While that is down, new visitors aren't counted."
 msgstr "这一种只能通过你的代理加载。代理停止工作期间，新访客不会被统计。"
 
@@ -13806,6 +13969,10 @@ msgstr "此主题需要更高版本的 Pug"
 #: src/pages/routegen/dashboards/dashboard-filters.ts
 msgid "This tile is over a query limit. {ownSentence}."
 msgstr "此卡片超出了查询限制。{ownSentence}。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "This usually takes a few minutes."
+msgstr "这通常需要几分钟。"
 
 #: src/pages/routegen/settings/tracking-health/index.page.tsx
 msgid "This usually takes a few seconds."
@@ -14331,6 +14498,7 @@ msgstr "TXT 值"
 
 #: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Type"
 msgstr "类型"
 
@@ -14780,6 +14948,7 @@ msgstr "UTM 关键词"
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Value"
 msgstr "值"
 
@@ -15011,6 +15180,10 @@ msgid "vs prior year"
 msgstr "较前一年"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Waiting for DNS"
+msgstr "正在等待 DNS"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Waiting for your proxy"
 msgstr "正在等待你的代理"
 
@@ -15037,6 +15210,10 @@ msgstr "暂时无法访问 {address}。"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "We can't reach {address}."
 msgstr "无法访问 {address}。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "We can't see the record yet. A new one can take a few minutes, sometimes hours."
+msgstr "我们还看不到这条记录。新记录可能需要几分钟才能生效，有时需要几小时。"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method by {deadline} to avoid an interruption."
@@ -15071,8 +15248,13 @@ msgid "We couldn't read the issuer's OpenID configuration. Check the issuer URL,
 msgstr "无法读取颁发者的 OpenID 配置。请检查颁发者 URL，并确认它不在私有网络中。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "We keep checking and email you when it works, so you can close this page. Nothing changes on your site until you change its code."
 msgstr "我们会持续检查，并在它正常工作后发邮件通知你，所以你可以关闭此页面。在你修改网站代码之前，网站不会有任何变化。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "We keep checking while this page is open. Nothing changes on your site until you change its code."
+msgstr "此页面打开期间，我们会持续检查。在你修改网站代码之前，网站不会有任何变化。"
 
 #: src/pages/sign-in.tsx
 msgid "We sent a sign-in link to {sentTo}. Click it to continue. It expires in 15 minutes."
@@ -15476,6 +15658,10 @@ msgstr "昨天"
 msgid "You"
 msgstr "你"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "You add one DNS record. Pug runs the rest."
+msgstr "你只需添加一条 DNS 记录。其余的由 Pug 负责。"
+
 #: src/pages/oauth-authorize.tsx
 msgid "You allow it to do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, add, change and delete things such as dashboards and chart notes, and choose which emails you get about a project. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account."
 msgstr "你允许它在这些项目以及日后加入你所在组织的项目中做你能做的事：读取你的数据和用户档案，添加、更改和删除看板、图表备注等内容，以及选择你会收到哪些项目邮件。这也包括 Pug 日后新增的功能。它不能删除项目、清除某个人的数据，也不能管理成员、账单、API 密钥或你的账号。"
@@ -15600,6 +15786,10 @@ msgstr "你的深色主题的更新"
 msgid "Your data, the docs, support and alert emails stay as they are."
 msgstr "你的数据、帮助文档、客服和提醒邮件仍使用原来的语言。"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Your domain's CAA records don't allow our certificate. Add this one to them:"
+msgstr "你域名的 CAA 记录不允许我们的证书。请在其中添加这一条："
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Your first event is in"
 msgstr "已收到你的第一个事件"
@@ -15715,6 +15905,10 @@ msgstr "你的网站需要通过 Cloudflare 访问。请选择一个网站尚未
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site refuses Pug's check. If that is its bot protection, let {paths} through."
 msgstr "你的网站拒绝了 Pug 的检查。如果是网站的机器人防护所致，请放行 {paths}。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it."
+msgstr "你的网站仍在通过它发送事件，所以请先将网站代码改回来。否则，广告拦截器可能会拦截更多事件；如果网站只通过这个子域名加载 Pug，则不会再收到任何事件。在这里移除后，请把它的 DNS 记录也删除，除非其他项目仍在使用它。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."
