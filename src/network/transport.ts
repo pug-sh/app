@@ -1,4 +1,4 @@
-import { type Message, toJsonString } from '@bufbuild/protobuf'
+import { type DescMessage, type Message, toJsonString } from '@bufbuild/protobuf'
 import { pathToString } from '@bufbuild/protobuf/reflect'
 import {
   Code,
@@ -297,10 +297,19 @@ export const lacksVisits = () => {
 
 const BY_VISITS = /"PROPERTY_SOURCE_SESSION_(ENTRY|EXIT)"/
 
+const filtersByVisits = (desc: DescMessage, message: Message) => {
+  try {
+    return BY_VISITS.test(toJsonString(desc, message))
+  } catch {
+    // The transport can't encode it either, and fails on it where that gets reported.
+    return false
+  }
+}
+
 // Keeps filters by visits from such a server, whatever asks or saves with them.
 const refuseVisits: Interceptor = next => async req => {
   const allowed = async (message: Message) => {
-    if (BY_VISITS.test(toJsonString(req.method.input, message)) && (await lacksVisits())) {
+    if (filtersByVisits(req.method.input, message) && (await lacksVisits())) {
       throw new ConnectError(t`This server can't filter by visits yet`, Code.FailedPrecondition)
     }
     return message

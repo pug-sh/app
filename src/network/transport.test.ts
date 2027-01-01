@@ -595,6 +595,23 @@ describe('the request check', () => {
     })
   })
 
+  // Each request is encoded once before, to look for a filter by visits.
+  it("reports a request that can't be encoded, as the error its caller gets", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const year10000 = { seconds: 253402300800n }
+
+    const error = await store
+      .get(transportAtom)
+      .unary(InsightsService.method.query, undefined, undefined, undefined, { timeRange: { to: year10000 } })
+      .catch((e: unknown) => e)
+
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+    expect(error).toMatchObject({ code: Code.Internal })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   // Only the stored note says whether a range past 400 days ends an ongoing note, so an update's check keeps the
   // minute and the server judges the rest. A new note has no stored one, and its check keeps both.
   describe('a range past 400 days', () => {
