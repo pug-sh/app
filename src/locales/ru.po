@@ -2772,6 +2772,11 @@ msgctxt "people"
 msgid "Active"
 msgstr "Активные"
 
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
+msgid "Active"
+msgstr "Активное"
+
 #: src/pages/routegen/insights/new-and-lost.ts
 msgid "Active so far"
 msgstr "Активные на данный момент"
@@ -3031,6 +3036,11 @@ msgstr "Всё"
 msgctxt "notes"
 msgid "All"
 msgstr "Все"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
+msgid "All"
+msgstr "Любое"
 
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "All continued"
@@ -7795,6 +7805,14 @@ msgstr "Последняя проверка не удалась: хост сли
 msgid "Last day"
 msgstr "Последний день"
 
+#: src/pages/routegen/profiles/_sort.ts
+msgid "Last event"
+msgstr "Последнее событие"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Last Event"
+msgstr "Посл. событие"
+
 #: src/lib/date-presets.ts
 msgid "Last hour"
 msgstr "Последний час"
@@ -7808,6 +7826,19 @@ msgid "Last month"
 msgstr "Прошлый месяц"
 
 #: src/pages/routegen/profiles/_sort.ts
+msgid "Last passive"
+msgstr "Последнее пассивное событие"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Last Passive"
+msgstr "Пассивное"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "Active, Passive or All follows"
+msgid "last seen"
+msgstr "последнее событие"
+
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Last seen"
 msgstr "Последний визит"
@@ -7817,7 +7848,7 @@ msgctxt "an event or an address"
 msgid "Last seen"
 msgstr "Последний раз"
 
-#: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/profiles/_seen-by.tsx
 msgid "Last Seen"
 msgstr "Посл. визит"
 
@@ -9998,6 +10029,11 @@ msgstr "Нейтрал"
 
 #: src/components/event-cards/sections.ts
 msgctxt "an event that came in while the person wasn't there"
+msgid "Passive"
+msgstr "Пассивное"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
 msgid "Passive"
 msgstr "Пассивное"
 
@@ -15469,9 +15505,17 @@ msgstr "Что нового, {unreadCount, plural, one {# непрочитанн
 msgid "When"
 msgstr "Когда"
 
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "When an event last came in without them"
+msgstr "Когда в последний раз пришло событие без участия человека"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "Если выключено, они не могут создавать организации и не получают свою при регистрации. Администраторы этой организации по-прежнему могут."
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "When they were last here"
+msgstr "Когда был последний визит"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Where"
@@ -15500,6 +15544,10 @@ msgstr "Какое событие?"
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Which pages they saw"
 msgstr "Какие страницы смотрели"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Whichever was later"
+msgstr "Более позднее из двух"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "While auto-join is on, they rejoin at their next SSO sign-in or SSO session refresh."

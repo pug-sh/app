@@ -2772,6 +2772,11 @@ msgctxt "people"
 msgid "Active"
 msgstr "活跃"
 
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
+msgid "Active"
+msgstr "主动"
+
 #: src/pages/routegen/insights/new-and-lost.ts
 msgid "Active so far"
 msgstr "目前活跃"
@@ -3029,6 +3034,11 @@ msgstr "全部"
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/notes/list-filter.tsx
 msgctxt "notes"
+msgid "All"
+msgstr "全部"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
 msgid "All"
 msgstr "全部"
 
@@ -7795,6 +7805,14 @@ msgstr "上次检查失败：主机响应时间过长。"
 msgid "Last day"
 msgstr "结束天"
 
+#: src/pages/routegen/profiles/_sort.ts
+msgid "Last event"
+msgstr "最近事件"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Last Event"
+msgstr "最近事件"
+
 #: src/lib/date-presets.ts
 msgid "Last hour"
 msgstr "最近1小时"
@@ -7808,6 +7826,19 @@ msgid "Last month"
 msgstr "上个月"
 
 #: src/pages/routegen/profiles/_sort.ts
+msgid "Last passive"
+msgstr "最近被动事件"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Last Passive"
+msgstr "最近被动事件"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "Active, Passive or All follows"
+msgid "last seen"
+msgstr "最近事件"
+
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Last seen"
 msgstr "最近访问"
@@ -7817,7 +7848,7 @@ msgctxt "an event or an address"
 msgid "Last seen"
 msgstr "最近出现"
 
-#: src/pages/routegen/profiles/index.page.tsx
+#: src/pages/routegen/profiles/_seen-by.tsx
 msgid "Last Seen"
 msgstr "最近访问"
 
@@ -9998,6 +10029,11 @@ msgstr "被动者"
 
 #: src/components/event-cards/sections.ts
 msgctxt "an event that came in while the person wasn't there"
+msgid "Passive"
+msgstr "被动"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgctxt "the kind of events that say when somebody was last seen"
 msgid "Passive"
 msgstr "被动"
 
@@ -15469,9 +15505,17 @@ msgstr "新功能，{unreadCount, plural, other {#条未读}}"
 msgid "When"
 msgstr "时间"
 
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "When an event last came in without them"
+msgstr "用户不在时最近一次收到事件的时间"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
 msgstr "关闭后，他们无法创建组织，注册时也不会自动为他们创建组织。此组织的管理员仍然可以创建。"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "When they were last here"
+msgstr "最近一次访问的时间"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Where"
@@ -15500,6 +15544,10 @@ msgstr "哪一个？"
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Which pages they saw"
 msgstr "他们看了哪些页面"
+
+#: src/pages/routegen/profiles/_seen-by.tsx
+msgid "Whichever was later"
+msgstr "两者中较晚的时间"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "While auto-join is on, they rejoin at their next SSO sign-in or SSO session refresh."

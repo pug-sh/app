@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue } from 'jotai'
+import { useAtom, useAtomValue } from 'jotai'
 import { ContactRound, Loader2, RefreshCw } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -63,6 +63,7 @@ import { FunnelEntry, listableOf, PeopleNotes, Tries, triedBy } from './_funnel'
 import { resolveIdentity } from './_identity'
 import { PathEntry } from './_path'
 import { PropertiesTooltip } from './_properties-tooltip'
+import { hasPassiveAtom, SeenByChip, seenAt, seenHead } from './_seen-by'
 import {
   columnHeaderSort,
   defaultProfileSort,
@@ -74,7 +75,9 @@ import {
   profileSortLabel,
   profileSortRequest,
   profileSortValueKind,
+  type SeenColumn,
   sameProfileSort,
+  seenColumnOf,
   sortedTableColumn,
   toProfileSort,
 } from './_sort'
@@ -94,12 +97,7 @@ const formatLocation = (profile: Profile) => {
   return { secondary, city, country, region: region || undefined }
 }
 
-const formatSeen = (
-  value: Profile['activity'] extends infer T ? T : never,
-  key: 'firstSeen' | 'lastSeen',
-  now: number,
-) => {
-  const date = tsToDate(value?.[key])
+const formatSeen = (date: Date | null, now: number) => {
   if (!date) return '–'
 
   return <HoverSwap primary={formatRelative(date, now)} secondary={formatDateTime(date)} />
@@ -118,6 +116,7 @@ const ProfileRow = memo(function ProfileRow({
   profile,
   eventNumber,
   tries,
+  seen,
   sortedTrait,
   sortKind,
   now,
@@ -127,6 +126,8 @@ const ProfileRow = memo(function ProfileRow({
   eventNumber: string | null | undefined
   // The same for a list of the people behind a funnel's tries.
   tries: ProfileFunnelSummary | null | undefined
+  // What the Last Seen column goes by.
+  seen: SeenColumn
   sortedTrait: string | undefined
   sortKind: SortValueKind
   now: number
@@ -149,6 +150,7 @@ const ProfileRow = memo(function ProfileRow({
             <div className="relative shrink-0">
               <ProfileAvatar identity={identity} bot={activity?.bot} className="size-7 rounded-md" />
               <span className="absolute -right-0.5 -bottom-0.5">
+                {/* Whether they are there, which only their active events tell, whatever the list goes by. */}
                 <StatusDot lastSeen={tsToDate(activity?.lastSeen)} className="size-2" />
               </span>
             </div>
@@ -211,10 +213,10 @@ const ProfileRow = memo(function ProfileRow({
       <td className="py-3 pl-4 text-right text-sm tabular-nums">{compactNumber(activity?.totalEvents ?? 0)}</td>
       <td className="py-3 pl-4 text-right text-sm tabular-nums">{compactNumber(activity?.sessions ?? 0)}</td>
       <td className="py-3 pl-6 pr-3 text-sm text-muted-foreground whitespace-nowrap">
-        {formatSeen(activity, 'lastSeen', now)}
+        {formatSeen(seenAt(activity, seen), now)}
       </td>
       <td className="py-3 pl-4 text-sm text-muted-foreground whitespace-nowrap">
-        {formatSeen(activity, 'firstSeen', now)}
+        {formatSeen(tsToDate(activity?.firstSeen), now)}
       </td>
       {sortedTrait !== undefined && (
         <td
@@ -277,6 +279,13 @@ const Profiles = () => {
   const [picked, setPicked] = useState(initialFilterState.profileSort)
   const defaultSort = defaultProfileSort(!!entry)
   const sort = picked && (entry || sortedTableColumn(picked) !== 'event') ? picked : defaultSort
+  // Which events the list goes by when it goes by when somebody was last seen. There is a choice only in a project that
+  // has passive events, or where the address made one already.
+  const [{ has: hasPassive }, rememberPassive] = useAtom(hasPassiveAtom(project?.id ?? ''))
+  const seen = seenColumnOf(sort)
+  const choosesSeen = !!seen && (hasPassive || seen !== 'lastSeen')
+  // Where the sort chip's removal leads. The choice has a chip of its own, so removing the sort leaves it.
+  const restingSort: ProfileSort = seen && !entry ? { ...sort, direction: 'desc' } : defaultSort
   const request = useMemo(
     () => ({
       filterGroups:
@@ -418,16 +427,25 @@ const Profiles = () => {
 
       try {
         // A stream that ends without a message holds no profiles.
-        let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts' | 'pathCounts'> = {
-          profiles: [],
-          nextPageToken: '',
-        }
+        let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts' | 'pathCounts'> &
+          Partial<Pick<ListResponse, 'hasPassiveEvents'>> = { profiles: [], nextPageToken: '' }
         for await (const resp of profilesRPC.list({ ...request, ...asked, pageToken }, { headers })) {
           response = resp
           break
         }
 
         if (requestId !== latestProfilesRequestRef.current) return
+
+        // The first page says whether there are passive events. Without them, a list by one goes by nothing, and a server
+        // from before them lists in an order of its own, so it goes by when they were last seen instead.
+        const { hasPassiveEvents } = response
+        if (!pageToken && hasPassiveEvents !== undefined) {
+          rememberPassive({ has: hasPassiveEvents })
+          if (!hasPassiveEvents && seen && seen !== 'lastSeen') {
+            setPicked({ key: { kind: 'column', column: 'lastSeen' }, direction: sort.direction })
+            return
+          }
+        }
 
         // A server from before lists by event drops what it doesn't know in the JSON, the condition and the sort by the
         // event alike, and lists everybody. Whoever did the event has their count, so one missing gives it away.
@@ -508,7 +526,22 @@ const Profiles = () => {
         }
       }
     },
-    [headers, profilesRPC, request, entry, chart, funnel, path, range, aboutKey, query, setAnswer],
+    [
+      headers,
+      profilesRPC,
+      request,
+      entry,
+      chart,
+      funnel,
+      path,
+      range,
+      aboutKey,
+      query,
+      setAnswer,
+      rememberPassive,
+      seen,
+      sort.direction,
+    ],
   )
 
   useEffect(() => {
@@ -538,6 +571,13 @@ const Profiles = () => {
     if (sameProfileSort(next, sort)) return
     trackFeature({ featureId: 'profiles.sort', featureName: 'Sort profiles' })
     setPicked(next)
+  }
+
+  // In the same direction, since only the events change. Not counted as a sort: it has a count of its own.
+  const chooseSeen = (column: SeenColumn) => {
+    if (column === seen) return
+    trackFeature({ featureId: 'profiles.seen_by', featureName: 'Choose last seen in profiles' })
+    setPicked({ key: { kind: 'column', column }, direction: sort.direction })
   }
 
   // Starts over with who did it most in the last 30 days, whatever sort was picked before.
@@ -639,16 +679,17 @@ const Profiles = () => {
               onRemove={() => removeFilter(idx)}
             />
           ))}
-          {!sameProfileSort(sort, defaultSort) && (
+          {!sameProfileSort(sort, restingSort) && (
             <SortChip
               label={entry && sortedColumn === 'event' ? <EventLabel entry={entry} /> : profileSortLabel(sort)}
               mono={sort.key.kind === 'property'}
               direction={sort.direction}
               valueKind={sortKind}
               onFlip={() => handleSort(flipProfileSort(sort))}
-              onRemove={() => handleSort(defaultSort)}
+              onRemove={() => handleSort(restingSort)}
             />
           )}
+          {choosesSeen && <SeenByChip value={seen} onChange={chooseSeen} />}
           {!entry && !chart && (
             <EventChip
               value=""
@@ -790,8 +831,8 @@ const Profiles = () => {
                     className="w-[8%] pl-4"
                   />
                   <SortHeader
-                    label={t`Last Seen`}
-                    {...activityHeader('lastSeen')}
+                    label={seenHead(seen ?? 'lastSeen')}
+                    {...activityHeader(seen ?? 'lastSeen')}
                     className="w-[13%] min-w-34 pl-6 pr-3"
                   />
                   <SortHeader
@@ -836,6 +877,7 @@ const Profiles = () => {
                     profile={profile}
                     eventNumber={eventNumber(row)}
                     tries={triesOf(profile)}
+                    seen={seen ?? 'lastSeen'}
                     sortedTrait={sortedTrait}
                     sortKind={sortKind}
                     now={now}
