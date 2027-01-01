@@ -31,7 +31,7 @@ import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data
 import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { useChartNamer } from '@/hooks/use-saved-events'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { useTakeBack } from '@/hooks/use-take-back'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
@@ -39,6 +39,7 @@ import { i18n } from '@/lib/language'
 import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { PickGoals } from '../../goals/pick-goals'
 import { NoteAnswer } from '../explain/note-answer'
@@ -711,8 +712,9 @@ function NoteView({
   // for a new page, whose path may hold ". ".
   const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
   const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
-  const chartHref = noteChartHref(note, timeZone)
-  const nameOf = useChartNamer(note.chartQuery)
+  const { events: saved } = useSavedEvents(hasSavedEvent(note.chartQuery))
+  const chartHref = noteChartHref(note, timeZone, saved)
+  const nameOf = useEventNamer()
   const writtenOn = note.chartQuery && chartQueryLabel(note.chartQuery, nameOf)
   const { name: remove, sure } = removal(note)
   return (

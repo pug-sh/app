@@ -1,13 +1,15 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createEntry } from '@/hooks/use-event-filters'
 import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { savedEventReason } from './saved-event-reason'
+import { sessionQuery } from './sessions'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 
 const { TRENDS, WEEKDAY_HOUR, SEGMENTATION, FUNNEL } = InsightType
-const { RETENTION, HOW_OFTEN, NEW_AND_LOST, SESSION_STATS, USER_FLOW } = InsightType
+const { RETENTION, HOW_OFTEN, NEW_AND_LOST, USER_FLOW } = InsightType
 const LISTED = [SIGNED_UP, OLD_TRIAL]
 
 const about = (insightType: InsightType, ...kinds: string[]): Spec => ({
@@ -27,7 +29,7 @@ describe('why a chart with a saved event is not asked for', () => {
     ['how often', about(HOW_OFTEN, SIGNED_UP_KIND)],
     ['new and lost', about(NEW_AND_LOST, SIGNED_UP_KIND)],
     ['what people did after one', { insightType: USER_FLOW, userFlow: { after: { kind: SIGNED_UP_KIND } } }],
-    ['sessions', { insightType: SESSION_STATS, session: { scope: { kind: SIGNED_UP_KIND } } }],
+    ['sessions, which are asked for as a trend', sessionQuery(createEntry(SIGNED_UP_KIND))],
     ['a retention with a deleted one', about(RETENTION, OLD_TRIAL_KIND, 'purchase')],
   ])('is its kind where that takes none, whether or not the list is there: %s', (_, spec) => {
     for (const saved of [LISTED, null]) {

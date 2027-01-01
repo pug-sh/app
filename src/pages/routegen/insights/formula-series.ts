@@ -391,10 +391,13 @@ export const useTrendsDraw = (
     const events = answered?.events ?? []
     // A row changed since the answer: the screen's letters and flags may no longer line up with its rows, even at the
     // same count (removing a row re-letters the formulas after it, and adding one restores the count), so the answer
-    // draws as it last did until the next one lands.
+    // draws as it last did until the next one lands. Only its events can get another name by then.
     const lined = !own || (current && own.events.length === events.length)
     const kept = last.current
-    if (!lined && kept && kept.answered === answered) return kept.draw
+    if (!lined && kept && kept.answered === answered) {
+      if (kept.draw.nameOf !== nameOf) kept.draw = { ...kept.draw, nameOf }
+      return kept.draw
+    }
     const drawn = lined ? formulas : EMPTY_ARRAY
     const draw = {
       kinds: events.map(entry => entry.event?.kind ?? ''),

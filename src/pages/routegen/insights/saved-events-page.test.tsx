@@ -33,6 +33,7 @@ import {
 } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
+import { INSIGHT_TYPE_VALUES, insightTypes } from './constants'
 
 const { query, getFilterSchema, downloadBlob } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -239,13 +240,19 @@ describe('a funnel with a saved event', () => {
     expect(chip.textContent).toBe('value from step2. Signed up')
   })
 
-  it('says its name where it is the last step that has the property, and leads to its trend', async () => {
-    await open(funnelOf('page_view', SIGNED_UP_KIND))
+  it.each([
+    [SIGNED_UP_KIND, 'Signed up', 'account_created'],
+    // The trend includes the bots for it by itself, so its address has none that somebody would have chosen.
+    [READ_BY_AI_KIND, 'Read by an assistant', 'crawler_request'],
+  ])('says the name of a last step that has the property, and leads to its trend: %s', async (kind, name, counted) => {
+    sentWith('plan', counted)
+    await open(funnelOf('page_view', kind))
     await breakByPlan()
-    expect(screen.getByText(sentence(/^Only Signed up has plan, and it is the last step/))).toBeTruthy()
-    const link = screen.getByText(sentence('See Signed up by plan in Trends')).closest('a')
+    expect(screen.getByText(sentence(new RegExp(`^Only ${name} has plan, and it is the last step`)))).toBeTruthy()
+    const link = screen.getByText(sentence(`See ${name} by plan in Trends`)).closest('a')
     const { spec } = opened(link?.getAttribute('href')?.split('?')[1] ?? '')
-    expect(spec).toMatchObject({ insightType: InsightType.TRENDS, events: [{ event: { kind: SIGNED_UP_KIND } }] })
+    const trend = { insightType: InsightType.TRENDS, events: [{ event: { kind } }], includeBots: false }
+    expect(spec).toMatchObject(trend)
   })
 })
 
@@ -255,21 +262,25 @@ describe('a kind of chart that takes no saved event', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: to })))
     await runClock(5)
   }
-  const typesAsked = () => new Set(query.mock.calls.map(([{ spec }]) => spec.insightType))
+  const { TRENDS, FUNNEL, USER_FLOW, RETENTION } = InsightType
 
-  it.each([
-    ['Retention', [SIGNED_UP_KIND, 'purchase']],
-    // It is about a single event.
-    ['New and lost', [SIGNED_UP_KIND]],
-  ])('says where one works and asks for nothing, and the way back loses nothing: %s', async (type, kinds) => {
+  // Whatever the server is asked instead, as sessions are asked for as a trend.
+  it.each(
+    INSIGHT_TYPE_VALUES.filter(type => ![TRENDS, FUNNEL, USER_FLOW].includes(type)).map(
+      type => [InsightType[type], type] as const,
+    ),
+  )('says where one works and asks for nothing, and the way back loses nothing: %s', async (_, type) => {
+    const name = insightTypes().find(({ value }) => value === type)?.label ?? ''
+    const kinds = type === RETENTION ? [SIGNED_UP_KIND, 'purchase'] : [SIGNED_UP_KIND]
     await open(trendOf(...kinds))
-    await pickType('Trends', type)
+    const asked = query.mock.calls.length
+    await pickType('Trends', name)
     expect(screen.getByText('Saved events work in Trends and Funnel')).toBeTruthy()
     expect(screen.getByText('Pick another event for this chart')).toBeTruthy()
     expect(screen.getByText('Signed up')).toBeTruthy()
-    expect(typesAsked()).toEqual(new Set([InsightType.TRENDS]))
+    expect(query).toHaveBeenCalledTimes(asked)
 
-    await pickType(type, 'Trends')
+    await pickType(name, 'Trends')
     expect(screen.queryByText('Saved events work in Trends and Funnel')).toBeNull()
     expect(query.mock.lastCall?.[0].spec.events).toMatchObject(kinds.map(kind => ({ event: { kind } })))
   })

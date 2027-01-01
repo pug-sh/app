@@ -1,33 +1,31 @@
-import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { type Timestamp, timestampMs } from '@bufbuild/protobuf/wkt'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
-import { findSaved, isSavedKind } from '@/lib/saved-events'
+import { countedBy, type Saved } from '@/lib/saved-events'
 import type { resultFor } from '../insights/helpers'
 import { eventScopes } from './names'
 
 type Answer = Pick<ReturnType<typeof resultFor>, 'spec' | 'coveredRange' | 'goesOn'> & { isNew?: boolean }
-type Known = Pick<EventNameMeta, 'name' | 'lastSeenAt'>
+type Named = Pick<EventNameMeta, 'name' | 'lastSeenAt'>
+// `lastSeenAt` is when the event last came in, or any of those that a saved one counts. A name doesn't say when one last
+// passed a filter, so `countedAt` is when one last came in that is counted whatever it holds.
+type Known = Named & { countedAt?: Timestamp }
 
 /**
  * What the project's names tell of a chart's event, which is nothing of one that hasn't come in. A saved one is in as
- * soon as one of its events is. Its last time is that of the ones it counts whatever they hold, since a name doesn't say
- * when an event last passed a filter.
+ * soon as one of its events is.
  */
-export const whatIsKnown = (
-  name: string,
-  known: readonly Known[],
-  saved: readonly SavedEvent[] | null | undefined,
-): Known | undefined => {
-  const named = (kind: string) => known.filter(event => event.name === kind)
-  if (!isSavedKind(name)) return named(name)[0]
-  const counted = findSaved(name, saved)?.events ?? []
-  if (!counted.some(({ kind }) => named(kind).length > 0)) return undefined
-  const [lastSeenAt] = counted
-    .filter(({ filters }) => filters.length === 0)
-    .flatMap(({ kind }) => named(kind).flatMap(event => event.lastSeenAt ?? []))
-    .sort((a, b) => timestampMs(b) - timestampMs(a))
-  return { name, lastSeenAt }
+export const whatIsKnown = (name: string, known: readonly Named[], saved: Saved): Known | undefined => {
+  const counted = countedBy({ kind: name, filters: [] }, saved)
+  const namesOf = (events: typeof counted) => known.filter(each => events.some(({ kind }) => kind === each.name))
+  const lastOf = (events: typeof counted) =>
+    namesOf(events)
+      .flatMap(({ lastSeenAt }) => lastSeenAt ?? [])
+      .sort((a, b) => timestampMs(b) - timestampMs(a))
+      .at(0)
+  if (namesOf(counted).length === 0) return undefined
+  const unfiltered = counted.filter(({ filters }) => filters.length === 0)
+  return { name, lastSeenAt: lastOf(counted), countedAt: lastOf(unfiltered) }
 }
 
 // The events that an answer has something of as soon as they come in: no filter can leave them out, and in a funnel or
@@ -54,7 +52,7 @@ const plainEvents = (spec: InsightQuerySpec) => {
  * nothing else can have kept the event out.
  */
 export const isMissed = (
-  { name, lastSeenAt }: Known,
+  { name, lastSeenAt, countedAt }: Known,
   { spec, coveredRange, goesOn, isNew }: Answer,
   // The events that the tile said weren't in, those that it knew from before though the list of names lacked them, and
   // those that it was run again for.
@@ -64,7 +62,7 @@ export const isMissed = (
   if (isNew && ranFor.has(name)) return false
   if (awaited.has(name)) return true
   if (!spec || !coveredRange || !lastSeenAt) return false
-  const last = timestampMs(lastSeenAt)
-  if (wasIn.has(name)) return last >= coveredRange.from.getTime()
-  return goesOn && plainEvents(spec).includes(name) && last >= coveredRange.to.getTime()
+  if (wasIn.has(name)) return timestampMs(lastSeenAt) >= coveredRange.from.getTime()
+  if (!goesOn || !countedAt || !plainEvents(spec).includes(name)) return false
+  return timestampMs(countedAt) >= coveredRange.to.getTime()
 }

@@ -20,7 +20,16 @@ import { refreshTimeRange } from '@/lib/date-presets'
 import { eventsAsked } from '@/test/events-asked'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
-import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import {
+  OLD_TRIAL,
+  OLD_TRIAL_KIND,
+  READ_BY_AI,
+  READ_BY_AI_KIND,
+  SIGNED_UP,
+  SIGNED_UP_KIND,
+  TRACKED,
+  TRACKED_KIND,
+} from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
 import { usualOn } from '@/test/trend-answers'
@@ -67,8 +76,16 @@ const YESTERDAY = new Date('2026-12-30T00:00:00Z')
 // Before the end of the tiles' period, so an answer can have whatever came in by then.
 const AN_HOUR_AGO = new Date('2026-12-31T11:00:00Z')
 
+// What the two count that have nothing at first.
+const YET_TO_COME = new Map([
+  [TRACKED_KIND, TRACKED.events],
+  [READ_BY_AI_KIND, READ_BY_AI.events],
+])
+
 // What has come in by now.
 let comeIn: string[]
+// When each of them last did, unless that was an hour ago.
+let lastSeen: Record<string, Date>
 // Those that were in before the tile's period, and have nothing in it that the tile counts.
 let earlier: string[]
 
@@ -114,19 +131,24 @@ beforeEach(() => {
   clearSchemaCache()
   savedEventsRPC.list
     .mockReset()
-    .mockResolvedValue(create(ListResponseSchema, { savedEvents: [SIGNED_UP, TRACKED, OLD_TRIAL] }))
+    .mockResolvedValue(create(ListResponseSchema, { savedEvents: [READ_BY_AI, SIGNED_UP, TRACKED, OLD_TRIAL] }))
   listNotes.mockReset().mockResolvedValue(create(NotesListResponseSchema))
   comeIn = ['page_view', 'account_created', 'purchase']
+  lastSeen = {}
   earlier = []
   getFilterSchema.mockReset().mockImplementation(async () =>
     create(GetFilterSchemaResponseSchema, {
-      events: comeIn.map(name => ({ name, count: 5n, lastSeenAt: timestampFromDate(AN_HOUR_AGO) })),
+      events: comeIn.map(name => ({
+        name,
+        count: 5n,
+        lastSeenAt: timestampFromDate(lastSeen[name] ?? AN_HOUR_AGO),
+      })),
     }),
   )
   query.mockReset().mockImplementation(async ({ spec, timeRange }: QueryRequest) => {
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
-    const hasNone = (kind: string) =>
-      earlier.includes(kind) || (kind === TRACKED_KIND && !TRACKED.events.some(({ kind }) => comeIn.includes(kind)))
+    const isToCome = (kind: string) => YET_TO_COME.get(kind)?.every(event => !comeIn.includes(event.kind))
+    const hasNone = (kind: string) => earlier.includes(kind) || isToCome(kind)
     const series = kinds.flatMap((eventKind, eventIndex) => {
       if (hasNone(eventKind)) return []
       return [{ eventIndex, eventKind, points: [{ time: timestampFromDate(YESTERDAY), value: 3 }], total: 3 }]
@@ -216,6 +238,20 @@ describe('a tile of one of which nothing has come in', () => {
     expect(query).toHaveBeenCalledTimes(2)
   })
 
+  // A board's period ends with the last full minute, so until the next one it would still lack the event.
+  it('fills once the minute is over in which one came in, be it one that it counts by a filter', async () => {
+    await board([trendOf(READ_BY_AI_KIND)])
+    await runClock(100)
+    comeIn.push('crawler_request')
+    lastSeen = { crawler_request: new Date('2026-12-31T12:02:10Z') }
+    await runClock(20)
+    expect(query).toHaveBeenCalledTimes(1)
+
+    await runClock(30)
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(heads()).toContain('Read by an assistant')
+  })
+
   it('says so below a number', async () => {
     await board([trendOf(TRACKED_KIND)], DashboardTileViewMode.KPI)
     expect(screen.getByText('0')).toBeTruthy()
@@ -235,14 +271,20 @@ describe('a tile of one that was in before', () => {
     expect(query).toHaveBeenCalledTimes(1)
   })
 
-  it('is asked for again once one of them is on the list, which had none', async () => {
-    earlier = [TRACKED_KIND]
-    await board([usual(TRACKED_KIND)])
+  it.each([
+    ['', TRACKED_KIND, 'order_tracked'],
+    // Whether it passes the filter only the answer can say.
+    [', and counts it by a filter', READ_BY_AI_KIND, 'crawler_request'],
+  ])('is asked for again once one of them is on the list, which had none%s', async (_, kind, event) => {
+    earlier = [kind]
+    await board([usual(kind)])
     await runClock(300)
     expect(query).toHaveBeenCalledTimes(1)
 
-    comeIn.push('order_tracked')
+    comeIn.push(event)
     await runClock(400)
+    expect(query).toHaveBeenCalledTimes(2)
+    await runClock(600)
     expect(query).toHaveBeenCalledTimes(2)
   })
 })

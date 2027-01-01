@@ -4,10 +4,12 @@ import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevent
 import { findSaved, isSavedKind } from '@/lib/saved-events'
 import { eventNames } from '../dashboards/names'
 import { takesSavedEvents } from './event-rows'
+import { formType } from './sessions'
 
 /** Why a chart can't have the saved event that it has, or undefined where it can. The server refuses it there. */
 export const misplacedReason = (spec: InsightQuerySpec) => {
-  if (takesSavedEvents(spec.insightType) || !eventNames(spec).some(isSavedKind)) return undefined
+  // Sessions are asked for as a trend, and take none.
+  if (takesSavedEvents(formType(spec)) || !eventNames(spec).some(isSavedKind)) return undefined
   return t`Saved events work in Trends and Funnel`
 }
 

@@ -105,6 +105,20 @@ describe("a project's saved events", () => {
     expect(names(store)).toEqual(['Asked for a demo'])
   })
 
+  it("are never another project's where a request fails once that one is open again", async () => {
+    const store = await loaded(signedUp)
+    let fail = () => {}
+    const down = new ConnectError('down', Code.Unavailable)
+    list.mockReturnValueOnce(new Promise((_, reject) => (fail = () => reject(down))))
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p2' }))
+    const reading = store.set(ensureSavedEventsAtom)
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+    fail()
+    await reading
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p2' }))
+    expect(store.get(savedEventsAtom)).toMatchObject({ events: null, failed: true })
+  })
+
   it('are none that this server knows, without an error, where it is too old for them', async () => {
     const store = opened()
     list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))

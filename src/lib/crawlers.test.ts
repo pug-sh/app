@@ -1,7 +1,18 @@
+import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
-import { crawlerOf, isCrawlerId, readsBotOnlyData, specReadsBotOnlyData } from './crawlers'
+import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  OLD_TRIAL,
+  OLD_TRIAL_KIND,
+  READ,
+  READ_BY_AI,
+  READ_BY_AI_KIND,
+  READ_KIND,
+  SIGNED_UP,
+  SIGNED_UP_KIND,
+} from '@/test/saved-events'
+import { crawlerOf, isCrawlerId, onlyBotsFinish, readsBotOnlyData, specReadsBotOnlyData } from './crawlers'
 
 const scope = (kind: string, property?: string) => ({
   kind,
@@ -39,8 +50,9 @@ describe('specReadsBotOnlyData', () => {
 
   it('sees it in what a saved event counts, once that is known', () => {
     const rowOf = (kind: string) => ({ events: [{ event: { kind } }] })
-    const saved = [SIGNED_UP, READ_BY_AI]
+    const saved = [SIGNED_UP, READ_BY_AI, READ]
     expect(specReadsBotOnlyData(rowOf(READ_BY_AI_KIND), saved)).toBe(true)
+    expect(specReadsBotOnlyData(rowOf(READ_KIND), saved)).toBe(true)
     expect(specReadsBotOnlyData(rowOf(READ_BY_AI_KIND), null)).toBe(false)
     expect(specReadsBotOnlyData(rowOf(SIGNED_UP_KIND), saved)).toBe(false)
   })
@@ -87,6 +99,22 @@ describe('specReadsBotOnlyData', () => {
       }),
     ).toBe(false)
     expect(specReadsBotOnlyData({})).toBe(false)
+  })
+})
+
+// A funnel can need bots for what only they do in it, and still have people by the rest.
+describe('onlyBotsFinish', () => {
+  const view = { event: { kind: 'page_view' } }
+  it.each([
+    ['an event of crawlers', { events: [view, { event: { kind: 'crawler_request' } }] }, true],
+    ['a saved one that only they do', { events: [view, { event: { kind: READ_BY_AI_KIND } }] }, true],
+    ['one that people do too', { events: [view, { event: { kind: READ_KIND } }] }, false],
+    ['that one with a filter that people fail', { events: [{ event: scope(READ_KIND, '$crawler_category') }] }, true],
+    ['one that people alone do', { events: [view, { event: { kind: SIGNED_UP_KIND } }] }, false],
+    ['a deleted one, of which nobody knows', { events: [view, { event: { kind: OLD_TRIAL_KIND } }] }, false],
+  ])('tells it of a funnel with %s', (_, spec, onlyBots) => {
+    const funnel = create(InsightQuerySpecSchema, spec)
+    expect(onlyBotsFinish(funnel, [SIGNED_UP, READ_BY_AI, READ, OLD_TRIAL])).toBe(onlyBots)
   })
 })
 

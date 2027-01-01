@@ -37,8 +37,17 @@ export const READ_BY_AI = create(SavedEventSchema, {
   etag: '1',
 })
 
+/** One that people do, and crawlers too. */
+export const READ = create(SavedEventSchema, {
+  id: 'd5l0a1b2c3d4e5f6g7he',
+  displayName: 'Read the guide',
+  events: [{ kind: 'page_view', filters: [is('$pathname', '/guide')] }, { kind: 'crawler_request' }],
+  etag: '1',
+})
+
 /** What a chart of each has as its event. */
 export const SIGNED_UP_KIND = savedKind(SIGNED_UP)
 export const READ_BY_AI_KIND = savedKind(READ_BY_AI)
+export const READ_KIND = savedKind(READ)
 export const OLD_TRIAL_KIND = savedKind(OLD_TRIAL)
 export const TRACKED_KIND = savedKind(TRACKED)
