@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
@@ -9,7 +9,20 @@ import { CreateResponseSchema, UpdateResponseSchema } from '@/api/genproto/share
 import { pageEvent } from '@/test/goal-events'
 import { CALL, goal, HEADERS, have, held, inAcme, PAID, PRICING } from '@/test/goals'
 import { goalsRPC } from '@/test/goals-rpc'
-import { EXPORTED, haveIdeas, INVITED, idea, mount, SHARES, test, UNTESTED, WAITING } from '@/test/ideas'
+import {
+  EXPORTED,
+  haveIdeas,
+  INVITED,
+  idea,
+  inLarge,
+  large,
+  mount,
+  SHARES,
+  shown,
+  test,
+  UNTESTED,
+  WAITING,
+} from '@/test/ideas'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { named } from '@/test/sentence'
@@ -27,15 +40,18 @@ vi.mock('@/analytics/pug', async importOriginal => ({
   trackFeature: (await import('@/test/goals-rpc')).trackFeature,
 }))
 
-const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: named(name) })
+// Of what is large alone: the goals stand among the choices above it too.
+const button = (name: string) => inLarge().getByRole<HTMLButtonElement>('button', { name: named(name) })
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
-const row = (name: string) => within(screen.getByText(name).closest('tbody') as HTMLElement)
+const isGoal = () => inLarge().queryByRole<HTMLAnchorElement>('link', { name: 'Is a goal' })
+const canSet = () => !!inLarge().queryByRole('button', { name: 'Set as goal' })
 const asGoal = ({ event }: Idea, id = 'g9') => goal({ id, displayName: 'Invited', event })
 
 beforeEach(() => {
   vi.resetAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  window.history.replaceState(null, '', '/p/p1/ideas')
+  localStorage.clear()
+  shown('i1', 'open')
   have()
   // The server answers with the goal as it is stored then.
   goalsRPC.create.mockImplementation(async (sent: object) =>
@@ -48,23 +64,31 @@ beforeEach(() => {
 
 it('is offered only for what holds up, to who may set goals', async () => {
   const unsure = idea({ id: 'i5', event: { kind: 'paid' }, test: test(Verdict.CANNOT_TELL, { heldUp: true }) })
-  haveIdeas(INVITED, EXPORTED, WAITING, UNTESTED, unsure)
-  await mount()
-  expect(screen.getAllByRole('button', { name: 'Set as goal' })).toHaveLength(1)
-  expect(row('friend_invited').getByRole('button', { name: 'Set as goal' })).toBeTruthy()
+  const ideas = [INVITED, EXPORTED, WAITING, UNTESTED, unsure]
+  haveIdeas(...ideas)
+  const offered = []
+  for (const { id } of ideas) {
+    shown(id, 'open')
+    await mount()
+    if (canSet()) offered.push(id)
+    cleanup()
+  }
+  expect(offered).toEqual(['i1'])
 })
 
 it('is not offered to who may only look', async () => {
   haveIdeas(INVITED)
   await mount(inAcme(OrgRole.VIEWER))
-  expect(screen.queryByRole('button', { name: 'Set as goal' })).toBeNull()
+  expect(inLarge().getByText('friend_invited')).toBeTruthy()
+  expect(canSet()).toBe(false)
 })
 
 it('says to who may only look that an idea is a goal, also without a test', async () => {
   have(asGoal(UNTESTED))
   haveIdeas(UNTESTED)
+  shown('i4', 'open')
   await mount(inAcme(OrgRole.VIEWER))
-  expect(screen.getByRole('link', { name: 'Is a goal' })).toBeTruthy()
+  expect(isGoal()).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Test now' })).toBeNull()
 })
 
@@ -79,10 +103,12 @@ it('sets the same event as a goal, named by what people do', async () => {
     HEADERS,
   )
   // The button that had the focus is gone.
-  const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'Is a goal' })
+  const link = isGoal() as HTMLAnchorElement
   expect(document.activeElement).toBe(link)
   expect(new URL(link.href).pathname + new URL(link.href).search).toBe('/p/p1/goals?open=g9')
-  expect(screen.queryByRole('button', { name: 'Set as goal' })).toBeNull()
+  expect(canSet()).toBe(false)
+  // It is called as the goal is from then on.
+  expect(large().textContent).toBe('Invited')
 })
 
 // A button that stays would set it a second time.
@@ -95,8 +121,8 @@ it.each([
   goalsRPC.list.mockImplementation(list)
   await press('Set as goal')
 
-  expect(screen.queryByRole('button', { name: 'Set as goal' })).toBeNull()
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Is a goal' }))
+  expect(canSet()).toBe(false)
+  expect(document.activeElement).toBe(isGoal())
 })
 
 it("gives the goal the idea's own name", async () => {
@@ -115,9 +141,10 @@ it('is a goal whoever set it, however they wrote it, and whatever was found sinc
   })
   haveIdeas(stopped)
   have(PRICING)
+  shown('i7', 'open')
   await mount()
-  expect(screen.getByText('Stopped holding up')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Is a goal' })).toBeTruthy()
+  expect(large().textContent).toBe('Pricing')
+  expect(isGoal()).toBeTruthy()
 })
 
 it('takes the place of one of three goals, in one write', async () => {
@@ -140,31 +167,39 @@ it('takes the place of one of three goals, in one write', async () => {
     HEADERS,
   )
   expect(screen.queryByText('Replace one of your 3 goals:')).toBeNull()
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Is a goal' }))
+  expect(document.activeElement).toBe(isGoal())
 })
 
 // The server names an idea's goal by its id, which the goal keeps when another event takes its place.
 it('no longer calls the one that gave way a goal', async () => {
   have(PRICING, CALL, PAID)
   haveIdeas(INVITED, idea({ ...INVITED, id: 'i7', event: CALL.event, goalId: 'g2' }))
+  shown('i7', 'open')
   await mount()
-  expect(row('Book a call').getByRole('link', { name: 'Is a goal' })).toBeTruthy()
+  expect(isGoal()).toBeTruthy()
 
+  const show = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name: named(name) })))
+  await show('Friend invited')
   await press('Set as goal')
   await press('Call us')
   have(PRICING, asGoal(INVITED, 'g2'), PAID)
   await press('Replace Call us?')
-  expect(row('friend_invited').getByRole('link', { name: 'Is a goal' })).toBeTruthy()
-  expect(row('Book a call').queryByRole('link', { name: 'Is a goal' })).toBeNull()
+  expect(isGoal()).toBeTruthy()
+
+  await show('Press “Book a call”')
+  expect(isGoal()).toBeNull()
 })
 
 it("goes by the server's word where the goals can't be read", async () => {
   goalsRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
   haveIdeas(idea({ ...INVITED, goalId: 'g9' }), idea({ ...INVITED, id: 'i7', event: { kind: 'playlist_shared' } }))
   await mount()
-  const link = row('friend_invited').getByRole<HTMLAnchorElement>('link', { name: 'Is a goal' })
-  expect(link.href).toContain('/p/p1/goals?open=g9')
-  expect(row('playlist_shared').getByRole('button', { name: 'Set as goal' })).toBeTruthy()
+  expect(isGoal()?.href).toContain('/p/p1/goals?open=g9')
+
+  cleanup()
+  shown('i7', 'open')
+  await mount()
+  expect(canSet()).toBe(true)
 })
 
 it('asks about one goal at a time, and can be left alone', async () => {

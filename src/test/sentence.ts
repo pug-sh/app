@@ -5,4 +5,4 @@ export const sentence = (text: string | RegExp) => {
 }
 
 /** Matches an accessible name that reads as this. happy-dom puts a space on either side of each span in one. */
-export const named = (text: string) => (name: string) => name.replace(/ (?=[,?])/g, '') === text
+export const named = (text: string) => (name: string) => name.replace(/ (?=[,?”])|(?<=“) /g, '') === text

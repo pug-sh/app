@@ -1,7 +1,8 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { Provider } from 'jotai'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparisonSchema,
@@ -12,9 +13,11 @@ import {
   OutcomeSchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import IdeasPage from '@/pages/routegen/ideas/index.page'
 import { inAcme } from './goals'
+import { insightsRPC } from './goals-rpc'
 import { ideasRPC } from './ideas-rpc'
 
 // Ideas for the tests of their page. Each test file mocks '@/api/rpc' and '@/analytics/pug' with ideas-rpc.ts and
@@ -84,6 +87,28 @@ export const ideasAnswer = (ideas: Idea[], init: MessageInitShape<typeof ListRes
 
 export const haveIdeas = (...ideas: Idea[]) => ideasRPC.list.mockImplementation(async () => ideasAnswer(ideas))
 
+// What the project sends, by which the page picks how a new idea starts.
+export const eventsAnswer = (...names: string[]) =>
+  create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 9n })) })
+
+export const haveEvents = (...names: string[]) =>
+  insightsRPC.getFilterSchema.mockImplementation(async () => eventsAnswer(...names))
+
+const counted = (total: number) => create(QueryResponseSchema, { result: { case: 'segmentation', value: { total } } })
+
+// How many of the last 30 days' visitors pug would know again, and how many there were. Nobody asks where the project's
+// events say that it is an app. A test can hold the answer back.
+export const haveVisitors = (recognized: number, all = recognized, until?: Promise<unknown>) =>
+  insightsRPC.query.mockImplementation(async ({ spec }: QueryRequest) => {
+    await until
+    return counted(spec?.includeCookieless ? all : recognized)
+  })
+
+/** Lets requests go out that wait for a timer, each after the answer to the one before. */
+export const settle = async () => {
+  for (let round = 0; round < 4; round++) await act(() => new Promise<void>(done => setTimeout(done)))
+}
+
 export const mount = async (store = inAcme()) => {
   await act(async () =>
     render(
@@ -94,5 +119,31 @@ export const mount = async (store = inAcme()) => {
       </Provider>,
     ),
   )
+  await settle()
   return store
 }
+
+/** The address that shows one idea large, or with what pug knows about it open. */
+export const shown = (id: string, param: 'idea' | 'open' = 'idea') =>
+  window.history.replaceState(null, '', `/p/p1/ideas?${param}=${id}`)
+
+/** What somebody can want more of, and what of it is chosen. */
+const inChoices = () => within(screen.getByRole('group', { name: 'What do you want more of?' }))
+export const choices = () =>
+  inChoices()
+    .getAllByRole('button')
+    .map(({ textContent }) => textContent)
+export const chosen = () => inChoices().queryByRole('button', { pressed: true })?.textContent
+
+/** What stands large on the page: its name, and everything around that. */
+export const large = () => screen.getByRole('heading', { level: 2 })
+export const inLarge = () => within(large().parentElement as HTMLElement)
+
+/** The names in one of the lists beside it, in their order. */
+export const inList = (name: string) => within(screen.getByRole('region', { name }))
+export const namesIn = (name: string) =>
+  screen.queryByRole('region', { name })
+    ? inList(name)
+        .queryAllByRole('listitem')
+        .map(({ textContent }) => textContent)
+    : undefined
