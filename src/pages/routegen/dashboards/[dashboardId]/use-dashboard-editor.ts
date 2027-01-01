@@ -545,18 +545,16 @@ export const useDashboardEditor = ({
     return storedDraft.draft.tiles.find(tile => tile.id === selectedTileId) ?? null
   }, [mode, selectedTileId, storedDraft])
 
-  // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
+  // What Pug adds to a tile by itself takes no step: Undo would take it back, and the panel, opened again, add it again.
   // It reaches every step with the same query too, or one restored after the panel has closed would bring the old tile
-  // back. The others keep their own query, and the panel adds it to each once that is back. The bots that Pug adds after
-  // an edit take none either, and reach no other.
+  // back. The others keep their own query, and the panel adds it to each once that is back.
   const patchSelectedTile = useCallback(
-    (patch: Partial<DashboardTile>, opening = false, found = false) => {
+    (patch: Partial<DashboardTile>, found = false) => {
       if (!selectedTileId) return
-      if (opening || found) {
+      if (found) {
         const current = store.get(draftAtom)
         if (!current || savingRef.current) return
-        const steps = opening ? [...pastRef.current, ...futureRef.current] : []
-        for (const step of steps) {
+        for (const step of [...pastRef.current, ...futureRef.current]) {
           if (asksTheSame(selectedTileId, step.draft, current.draft))
             step.draft = patchTile(step.draft, selectedTileId, patch)
         }

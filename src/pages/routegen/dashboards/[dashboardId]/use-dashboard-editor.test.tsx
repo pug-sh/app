@@ -175,6 +175,31 @@ const holdSavedEvents = (...savedEvents: SavedEvent[]) => {
   return () => answer()
 }
 
+// A tile saved without the bots that its saved event needs, which Pug knows once the project's list is there.
+const openAssistants = () => {
+  const land = holdSavedEvents(READ_BY_AI)
+  const board = create(DashboardSchema, {
+    id: 'd1',
+    displayName: 'Revenue',
+    tiles: [insightTile('t1', 'Assistants', trendSpec(READ_BY_AI_KIND, AggregationType.UNIQUE_USERS), 0)],
+  })
+  const store = createStore()
+  store.set(pendingEditDashboardIdAtom, board.id)
+  render(
+    <Provider store={store}>
+      <Editor board={board} />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByText('Open Assistants'))
+  const tile = () => store.get(draftAtomFamily(board.id))?.draft.tiles[0]
+  const counts = () => {
+    const content = tile()?.content
+    const spec = content?.case === 'insight' ? content.value.spec : undefined
+    return [spec?.includeBots, spec?.includeCookieless, spec?.events[0]?.aggregation]
+  }
+  return { land: () => act(async () => land()), counts, icon: () => tile()?.header?.icon }
+}
+
 // Edits of one tile within half a second are one step back, so each of these has a second to itself.
 const slowClock = () => {
   let now = Date.now()
@@ -414,33 +439,15 @@ describe('saving a dashboard', () => {
   // Undo took them back alone. Written into every step, they brought the query of one edit into the others.
   it('takes no step for the bots that a late list of saved events brings, and keeps every edit around them', async () => {
     const { pass, undo, redo } = slowClock()
-    const land = holdSavedEvents(READ_BY_AI)
-    const board = create(DashboardSchema, {
-      id: 'd1',
-      displayName: 'Revenue',
-      tiles: [insightTile('t1', 'Assistants', trendSpec(READ_BY_AI_KIND, AggregationType.UNIQUE_USERS), 0)],
-    })
-    const store = createStore()
-    store.set(pendingEditDashboardIdAtom, board.id)
-    render(
-      <Provider store={store}>
-        <Editor board={board} />
-      </Provider>,
-    )
-    const counts = () => {
-      const content = store.get(draftAtomFamily(board.id))?.draft.tiles[0]?.content
-      const spec = content?.case === 'insight' ? content.value.spec : undefined
-      return [spec?.includeBots, spec?.includeCookieless, spec?.events[0]?.aggregation]
-    }
+    const { land, counts } = openAssistants()
     const { PER_USER_AVG, UNIQUE_USERS } = AggregationType
-    fireEvent.click(screen.getByText('Open Assistants'))
     fireEvent.click(screen.getByText('Cookieless excluded'))
     pass()
     fireEvent.click(screen.getByText('Unique users'))
     fireEvent.click(await screen.findByRole('button', { name: 'Avg per user' }))
     expect(counts()).toEqual([false, true, PER_USER_AVG])
     pass()
-    await act(async () => land())
+    await land()
     expect(counts()).toEqual([true, true, PER_USER_AVG])
 
     await undo()
@@ -451,6 +458,22 @@ describe('saving a dashboard', () => {
     expect(counts()).toEqual([true, true, UNIQUE_USERS])
     await redo()
     expect(counts()).toEqual([true, true, PER_USER_AVG])
+  })
+
+  // With its settings closed, nothing adds them again to the tile that a step brings back.
+  it('keeps those bots in the tile as it was before its icon', async () => {
+    const { pass, undo } = slowClock()
+    const { land, counts, icon } = openAssistants()
+    fireEvent.click(screen.getByText('Cookieless excluded'))
+    pass()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Set icon/ })[0])
+    expect(icon()).toBeTruthy()
+    await land()
+    fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+
+    await undo()
+    expect(icon()).toBeFalsy()
+    expect(counts()).toEqual([true, true, AggregationType.UNIQUE_USERS])
   })
 
   // In a big project the properties of a tile's events take seconds to read, and its form takes a breakdown meanwhile.

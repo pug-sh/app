@@ -64,9 +64,8 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  // `found` marks what is no edit, as Pug adds it by itself: the bots that a tile needs and was saved without. With
-  // `opening`, nobody has edited the tile's query before.
-  onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
+  // `found` marks what is no edit, as Pug adds it by itself: the bots that a tile needs and was saved without.
+  onPatch: (patch: Partial<DashboardTile>, found?: boolean) => void
   // The board's, which the tile is drawn at.
   granularity?: Granularity
 }
@@ -266,9 +265,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    const found = asOpened || (!!savedSpec && sameApartFrom(upToPug, asked, savedSpec))
-    // The Display column can have written it meanwhile, which is an edit that Undo has to take back.
-    onPatch(patch, asOpened && savedSpec === openedWith, found)
+    onPatch(patch, asOpened || (!!savedSpec && sameApartFrom(upToPug, asked, savedSpec)))
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
