@@ -9987,6 +9987,11 @@ msgstr "部分差别可能只说明这些人更活跃。"
 msgid "Parts of this file were ignored. They’re listed below."
 msgstr "此文件的部分内容已被忽略。详见下方列表。"
 
+#: src/components/passive-word.tsx
+msgctxt "an event that came in while the person wasn't there"
+msgid "passive"
+msgstr "被动"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Passive"
 msgstr "被动者"

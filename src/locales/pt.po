@@ -9987,6 +9987,11 @@ msgstr "Parte da diferença talvez só mostre quem tem mais interesse."
 msgid "Parts of this file were ignored. They’re listed below."
 msgstr "Partes deste arquivo foram ignoradas. A lista está abaixo."
 
+#: src/components/passive-word.tsx
+msgctxt "an event that came in while the person wasn't there"
+msgid "passive"
+msgstr "passivo"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Passive"
 msgstr "Neutro"

@@ -16,5 +16,11 @@ export const ev = (s: number, kind: string, auto: JsonObject = {}, custom: JsonO
     customProperties: custom,
   })
 
+// One that came without them: a push, a renewal, a tool list that an assistant asked for.
+export const passive = (s: number, kind: string, auto: JsonObject = {}, custom: JsonObject = {}) => ({
+  ...ev(s, kind, auto, custom),
+  passive: true,
+})
+
 // The feed serves a session newest first.
 export const feed = (...events: ActivityEvent[]) => events.toReversed()

@@ -9987,6 +9987,11 @@ msgstr "Возможно, часть разницы лишь в том, что �
 msgid "Parts of this file were ignored. They’re listed below."
 msgstr "Часть этого файла пропущена. Пропущенное перечислено ниже."
 
+#: src/components/passive-word.tsx
+msgctxt "an event that came in while the person wasn't there"
+msgid "passive"
+msgstr "пассивное"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Passive"
 msgstr "Нейтрал"
