@@ -19,6 +19,7 @@ import { customerIdAtom } from '@/auth/jwt.atoms'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
+import { filterSubject } from '@/components/event-filters/visit-filters'
 import Page from '@/components/layout/page'
 import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
@@ -230,7 +231,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     return {
       filters: filters.filter((_, i) => !violations[i]),
       dropped,
-      refused: filters.flatMap((filter, i) => (violations[i] ? [`${filter.property}: ${violations[i]}`] : [])),
+      refused: filters.flatMap((filter, i) => (violations[i] ? [`${filterSubject(filter)}: ${violations[i]}`] : [])),
     }
   })
   const [globalFilters, setGlobalFilters] = useState(restoredFilters.filters)
@@ -252,7 +253,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     for (const filter of next) {
       const violation = filterViolation(filter)
       if (violation) {
-        const { property } = filter
+        const property = filterSubject(filter)
         toast.error(t`Could not apply the ${property} filter`, { description: violation })
         return
       }

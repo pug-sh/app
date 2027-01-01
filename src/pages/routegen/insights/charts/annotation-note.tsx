@@ -204,6 +204,9 @@ export const hoverNoteLines = (chartHeight: number, values: number) =>
 // How many ranges the hover box names, where it has the room.
 const DURING_SHOWN = 3
 
+// How wide a text in the hover box can be for the box to take half the chart, in px.
+export const hoverTextRoom = (chartWidth: number) => chartWidth / 2 - 46
+
 // The ranges a bucket is in the course of, by name: the box of the bucket each starts in has the rest. A name takes a
 // line at most, and so does the count of those left out.
 const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: ReadonlySet<string>; lines: number }) => {
@@ -265,7 +268,7 @@ export const HoverNotes = ({
   return (
     <div
       className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs/4"
-      style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
+      style={{ '--lines': lines, width: Math.min(240, hoverTextRoom(chartWidth)) } as CSSProperties}
     >
       {ownFirst(notes).map(note => (
         <div key={note.id} className="relative pl-5 not-first:mt-1.5">

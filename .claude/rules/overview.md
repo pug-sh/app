@@ -20,6 +20,10 @@ The chart asks one `USUAL_RANGE` query beside its own (`usual-range.ts`), for Vi
 - The fill under the line stays away while a band is expected (`leavesRoom` in `traffic-chart-tile.tsx`), or it would fade in only to go again.
 - The band lands at once and only the line moves (`charts.md`).
 
+## What a click filters by
+
+**A row that counts visits picks those visits** (`tabFilter`), so that the Sessions tile then says what the row says: Entry and a website's Sources by how they began, Exit by how they ended. Pages, places, devices and an app's campaigns are about single events. On a server from before filters by visits, and where page views have another name than `page_view`, every click is about single events.
+
 ## Tiles built on scroll
 
 `DeferredTile` builds a tile, and so sends its queries, once the page has scrolled within 300px of it (`useNearScreen`, which dashboards use too). The map and everything under it wait in Traffic analytics, and the platform breakdown and everything under it in Product analytics.

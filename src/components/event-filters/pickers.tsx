@@ -48,13 +48,17 @@ const PickerGroupItems = ({ group }: { group: PickerGroup }) => (
 
 const queryable = (keys: PropertyKeyMeta[] = []) => keys.filter(({ name }) => isQueryable(name))
 
+// There is no scrollbar, and nine rows end where the usual list does. A taller one shows that another group follows.
+const FULL_ROWS = 9
+const TALL_LIST = 'max-h-[min(21rem,calc(var(--available-height)-3rem))]'
+
 export const PropertyPickerList = ({
   schema,
   schemaError,
   placeholder,
   mode,
   onSelect,
-  extraGroup,
+  leadingGroups = [],
   trailingGroup,
   withProfile = false,
 }: {
@@ -63,7 +67,7 @@ export const PropertyPickerList = ({
   placeholder: string
   mode: PropertyPickerMode
   onSelect: (name: string, source: PropertySource) => void
-  extraGroup?: PickerGroup
+  leadingGroups?: readonly PickerGroup[]
   // Listed after every property group, and always listed, so the picker states a missing schema itself.
   trailingGroup?: PickerGroup
   // Also offers what the project knows about people. Only a filter can use that: it says whose property it means, while
@@ -75,21 +79,24 @@ export const PropertyPickerList = ({
   const customKeys = queryable(schema?.customPropertyKeys)
   const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
-  const hasOthers = !!extraGroup || !!trailingGroup || autoKeys.length + profileKeys.length > 0
+  const hasOthers = leadingGroups.length > 0 || !!trailingGroup || autoKeys.length + profileKeys.length > 0
+  const isFilled = leadingGroups.some(({ items }) => items.length >= FULL_ROWS)
   // Nothing has been counted of an event that hasn't come in.
   const countOf = ({ count }: PropertyKeyMeta) => (schema?.unseen ? null : compactNumber(count))
 
   return (
     <Command>
       <CommandInput placeholder={placeholder} className="text-xs" />
-      <CommandList label={t`Suggestions`}>
+      <CommandList label={t`Suggestions`} className={isFilled ? TALL_LIST : undefined}>
         {/* cmdk draws its empty line only when no item matches, so the trailing group would hide the schema's state. */}
         {trailingGroup && !schema ? (
           <div className="py-4 text-center text-xs">{schemaMessage}</div>
         ) : (
           <CommandEmpty className="py-4 text-xs">{schemaMessage}</CommandEmpty>
         )}
-        {extraGroup && <PickerGroupItems group={extraGroup} />}
+        {leadingGroups.map(group => (
+          <PickerGroupItems key={group.heading} group={group} />
+        ))}
         {autoKeys.length > 0 && (
           <CommandGroup heading={t`System`}>
             {autoKeys.map(pk => (

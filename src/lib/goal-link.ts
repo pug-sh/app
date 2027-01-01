@@ -1,7 +1,7 @@
 import { create, toJsonString } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { propertyOwner } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { filterQuerySearch, readFilterQueryParams, replaceUrlIfChanged } from '@/hooks/use-filter-query-params'
@@ -26,11 +26,11 @@ export const sizeViolation = (...events: EventFilter[]) => {
 }
 
 /**
- * Whether a goal, or what an idea is about, can be exactly this event. None goes by what a person is or counts bots, and
- * the server refuses one with more filters or longer ones than it takes.
+ * Whether a goal, or what an idea is about, can be exactly this event. None goes by what a person is or by the visit it
+ * was in, and none counts bots. The server refuses one with more filters or longer ones than it takes.
  */
 export const canBeGoal = (event: EventFilter) =>
-  !event.filters.some(({ source }) => source === PropertySource.PROFILE) &&
+  !event.filters.some(({ source }) => propertyOwner(source)) &&
   !readsBotOnlyData([event.kind], event.filters) &&
   !sizeViolation(event) &&
   // Reading an address drops a filter that this build doesn't know, such as one with a newer operator, and the form

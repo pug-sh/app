@@ -79,6 +79,11 @@ const over = (property: string, value: string) => ({
   operator: FilterOperator.GT,
   value,
 })
+// On the page that a visit began on.
+const began = (property: string, value: string) => ({
+  ...is(property, value),
+  source: PropertySource.SESSION_ENTRY,
+})
 const filteredBy = (...filters: ReturnType<typeof is>[]) => ({ filterGroups: [{ operator: AND, filters }] })
 const groupsOf = (...sizes: number[]) => ({
   filterGroups: sizes.map((size, group) => ({
@@ -609,6 +614,17 @@ describe('tileLinks', () => {
         [],
         ['$browser', '$country'],
       ],
+      // No event of the list can ask for its visit, and the list asks it of every event.
+      [
+        'the event that a flow starts at, in some visits',
+        spec({
+          insightType: USER_FLOW,
+          userFlow: { after: { kind: 'signup', filters: [is('$country', 'IN')] } },
+          ...filteredBy(is('$browser', 'Firefox'), began('$pathname', '/search')),
+        }),
+        [['signup', '$country', '$browser']],
+        ['$pathname'],
+      ],
       ['the one event a map counts', BY_COUNTRY, [['purchase', 'amount']], []],
       ['every event, by its filters, where none is named', anyEvent(), [], ['$browser', '$country']],
       [
@@ -622,6 +638,14 @@ describe('tileLinks', () => {
       ],
     ])('lists %s', (_, of, events, filters) => {
       expect(listed(of)).toEqual({ events, filters, range: WEEK })
+    })
+
+    // Only the first one has to be in such a visit.
+    it('lists none of a flow between two events where the first is in some visits', () => {
+      const flow = clone(InsightQuerySpecSchema, INSTEAD)
+      flow.filterGroups = spec(filteredBy(began('$pathname', '/search'))).filterGroups
+      expect(tileLinks(INSTEAD, WINDOW).events).toBeDefined()
+      expect(tileLinks(flow, WINDOW).events).toBeUndefined()
     })
 
     it('lists an event measured twice once', () => {
@@ -858,6 +882,22 @@ describe('tileLinks', () => {
       expect(listed(spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(notPro) })).filters).toEqual(['plan'])
     })
 
+    // The server takes no filter by visits on an event.
+    it('asks for the visits beside the event', () => {
+      const chart = spec({
+        insightType: TRENDS,
+        events: [{ event: purchases }],
+        ...filteredBy(began('$referrerDomain', 'google.com')),
+      })
+      expect(listed(chart).filters).toEqual(['$country'])
+      const { eventFilters } = readFilterQueryParams(searchOf(tileLinks(chart, WINDOW).people?.href), {
+        anyEvent: true,
+      })
+      expect(eventConditionRequest(eventFilters[0], WEEK).propertyFilters).toMatchObject([
+        { property: '$referrerDomain', source: PropertySource.SESSION_ENTRY, value: 'google.com' },
+      ])
+    })
+
     it("starts where the tile's first bucket does, in the project's zone", () => {
       const range = { ...WEEK, from: new Date('2026-05-01T10:00:00Z') }
       expect(listed(BY_COUNTRY, { ...WINDOW, range, timeZone: 'Asia/Kolkata' }).range).toEqual({
@@ -982,6 +1022,14 @@ describe('tileLinks', () => {
         href => readFilterQueryParams(searchOf(href)).timeRange?.from,
       )
       expect(starts).toEqual(Array.from({ length: 3 }, () => new Date(start)))
+    })
+
+    it('keeps a filter by visits', () => {
+      const chart = spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(began('$pathname', '/search')) })
+      const { insights = '' } = tileLinks(chart, WINDOW)
+      expect(opened(insights.slice('/insights?'.length)).spec.filterGroups[0].filters).toMatchObject([
+        { property: '$pathname', source: PropertySource.SESSION_ENTRY, value: '/search' },
+      ])
     })
 
     it('keeps the filters of a chart that names no event', () => {
@@ -1138,6 +1186,19 @@ describe('partLinks', () => {
       'CUSTOM amount 10',
       'AUTO $os iOS',
       'CUSTOM plan pro',
+    ])
+  })
+
+  it("asks for a split's value beside the page that visits began on", () => {
+    const chart = spec({
+      insightType: TRENDS,
+      events: [signups],
+      ...filteredBy(began('$pathname', '/search')),
+      ...splitBy('$pathname'),
+    })
+    expect(listed(chart, { events: [0], values: { $pathname: '/cart' } }).filters).toEqual([
+      'SESSION_ENTRY $pathname /search',
+      'AUTO $pathname /cart',
     ])
   })
 
@@ -1708,6 +1769,8 @@ describe('insteadLink', () => {
       2,
     ],
     ['more filters than an event takes', shop({ ...LIMIT, ...groupsOf(QUERY_LIMITS.eventFilters ?? 0) }), 2],
+    // A path asks that of the event it starts at, and a funnel of every step.
+    ['a filter by visits', shop({ ...LIMIT, ...filteredBy(began('$pathname', '/search')) }), 2],
     // The server refuses one in a path.
     ['a saved event', shop({ ...LIMIT, events: [{ event: { kind: 'signup' } }, { event: { kind: SAVED } }] }), 2],
     ['the step after one', shop({ ...LIMIT, events: [{ event: { kind: SAVED } }, { event: { kind: 'signup' } }] }), 2],
@@ -1786,6 +1849,11 @@ describe('chartEvent', () => {
         events: [{ event: signup }],
         filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
       },
+    ],
+    // No event goes by the visit it was in.
+    [
+      'visits that began on a page',
+      { insightType: TRENDS, events: [{ event: signup }], ...filteredBy(began('$pathname', '/search')) },
     ],
   ])('is none for a chart of %s', (_, chart) => {
     expect(chartEvent(spec(chart))).toBeUndefined()

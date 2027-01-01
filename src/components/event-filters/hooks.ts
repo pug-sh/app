@@ -8,8 +8,12 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { arrivalsAtom, buildCommonSchema, type EventSchema, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
 import { useSavedEvents } from '@/hooks/use-saved-events'
 import { isSavedKind, kindsOf } from '@/lib/saved-events'
+import { propertySource } from './filter-model'
+import { picksVisits } from './visit-filters'
 
-export const useSuggestions = (propertyKey: string, source: PropertySource, kindFilter = '') => {
+export const useSuggestions = (propertyKey: string, filterSource: PropertySource, kindFilter = '') => {
+  // A visit began on one of the pages that events have.
+  const source = picksVisits({ source: filterSource }) ? propertySource(propertyKey) : filterSource
   const saved = useSavedEvents(isSavedKind(kindFilter)).events
   const kinds = kindsOf(kindFilter, saved)
   // The server has them for one event, or for all together, which is the nearest to a saved one of several.

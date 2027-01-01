@@ -21,7 +21,7 @@ import { noteTitle } from '../charts/note-text'
 import { explainNote } from './explain-note'
 
 const { TOTAL, UNIQUE_USERS } = AggregationType
-const { AUTO, CUSTOM, PROFILE } = PropertySource
+const { AUTO, CUSTOM, PROFILE, SESSION_ENTRY, SESSION_EXIT } = PropertySource
 const { EQUALS, CONTAINS, IN, IS_SET, IS_NOT_SET, NOT_EQUALS, NOT_CONTAINS, NOT_IN } = FilterOperator
 
 const ist = (time: string) => new Date(`2026-11-${time}+05:30`)
@@ -179,6 +179,21 @@ describe('the title', () => {
       "a person's property that is called like one of pug's",
       { property: '$country', source: PROFILE, operator: EQUALS, value: 'IN' },
       'filtered by country',
+    ],
+    [
+      'the page that visits began on',
+      { property: '$pathname', source: SESSION_ENTRY, operator: EQUALS, value: '/docs' },
+      'Entry page /docs',
+    ],
+    [
+      'every page but one that visits ended on',
+      { property: '$pathname', source: SESSION_EXIT, operator: NOT_EQUALS, value: '/users/ada' },
+      'filtered by Exit page',
+    ],
+    [
+      "an event's own property that visits began with",
+      { property: 'email', source: SESSION_ENTRY, operator: EQUALS, value: 'ada@example.com' },
+      'filtered by email at the start',
     ],
   ])('says that the chart is filtered by %s', (_name, filter, says) => {
     expect(titleOf({}, [filter])).toBe(`Fewer visitors than usual: 1,200 (${says})`)

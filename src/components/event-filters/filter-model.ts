@@ -60,6 +60,12 @@ export const FILTER_OPERATORS: readonly {
 export const propertySource = (property: string) =>
   property.startsWith('$') ? PropertySource.AUTO : PropertySource.CUSTOM
 
+const NOT_THE_EVENTS = [PropertySource.PROFILE, PropertySource.SESSION_ENTRY, PropertySource.SESSION_EXIT]
+
+// Whose a filter's property is: a person's, or that of a visit's first or last page. Every other source names the
+// event's own, and gives undefined.
+export const propertyOwner = (source: PropertySource) => NOT_THE_EVENTS.find(owner => owner === source)
+
 export const createFilter = (
   property: string,
   source: PropertySource,

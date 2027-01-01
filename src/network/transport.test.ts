@@ -18,6 +18,7 @@ import { OrgsService } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { SharedDashboardsService } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
+import { ProtocolService } from '@/api/genproto/public/protocol/v1/protocol_pb'
 import { FindingsService } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { GoalsService } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -434,6 +435,7 @@ describe('the request check', () => {
       SavedEventsService.method.preview,
       IdeasService.method.test,
       SharedDashboardsService.method.unlock,
+      ProtocolService.method.checkCompatibility,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
 
@@ -591,6 +593,23 @@ describe('the request check', () => {
     expect(captureException.mock.calls[0][1]).toEqual({
       tags: { rpc: 'dashboard.annotations.v1.AnnotationsService/Create' },
     })
+  })
+
+  // Each request is encoded once before, to look for a filter by visits.
+  it("reports a request that can't be encoded, as the error its caller gets", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const year10000 = { seconds: 253402300800n }
+
+    const error = await store
+      .get(transportAtom)
+      .unary(InsightsService.method.query, undefined, undefined, undefined, { timeRange: { to: year10000 } })
+      .catch((e: unknown) => e)
+
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+    expect(error).toMatchObject({ code: Code.Internal })
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   // Only the stored note says whether a range past 400 days ends an ongoing note, so an update's check keeps the

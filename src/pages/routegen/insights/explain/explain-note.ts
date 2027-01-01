@@ -4,8 +4,9 @@ import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Finding } from '@/api/genproto/shared/findings/v1/findings_pb'
 import type { EventQuery, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
-import { chartFiltersLabel, filterLabel } from '@/lib/chart-query-label'
+import { chartFiltersLabel, filterLabel, subjectLabel } from '@/lib/chart-query-label'
 import { resolveKind } from '@/lib/event-aliases'
 import { takesEither } from '@/lib/insights-link'
 import { formatCount } from '@/lib/intl'
@@ -102,10 +103,10 @@ export const explainNote = (
   const either = takesEither(spec)
   // A filter's value can be one person's too, such as an email.
   const say = (filter: PropertyFilter) => {
-    const isOurs = [PropertySource.UNSPECIFIED, PropertySource.AUTO].includes(filter.source)
+    const isOurs = [PropertySource.UNSPECIFIED, PropertySource.AUTO].includes(filter.source) || picksVisits(filter)
     const named = isOurs && isDimension(filter.property) && !either ? whatAllHave(filter) : undefined
     if (named && isShared(filter.property, whole, usual)) return filterLabel(named)
-    const property = filter.property.replace(/^\$/, '')
+    const property = subjectLabel(filter)
     return t`filtered by ${property}`
   }
   const title = titleOf(unit, isView(kind) ? '' : shortName(kind), formatCount(whole), rose)

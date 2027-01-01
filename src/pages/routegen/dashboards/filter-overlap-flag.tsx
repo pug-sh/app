@@ -5,6 +5,7 @@ import type { PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
+import { filterSubject } from '@/components/event-filters/visit-filters'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { dashboardFilterOverlap } from './dashboard-filters'
 
@@ -24,7 +25,7 @@ const Name = ({ children }: { children: string }) => (
 const describeFilter = (filter: PropertyFilter) => {
   const active = fromProtoFilter(filter)
   const symbol = FILTER_OPERATORS.find(option => option.value === active.operator)?.symbol
-  return [active.property, symbol, filterValueLabel(active)].filter(Boolean).join(' ')
+  return [filterSubject(active), symbol, filterValueLabel(active)].filter(Boolean).join(' ')
 }
 
 export const FilterOverlapFlag = ({ overlap }: { overlap: Overlap }) => (

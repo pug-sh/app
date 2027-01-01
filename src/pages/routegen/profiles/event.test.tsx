@@ -5,7 +5,8 @@ import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
-import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   type Profile,
   ProfileListEventAggregation,
@@ -13,15 +14,23 @@ import {
   ProfileListSortDirection,
   ProfileSchema,
 } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
+import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { refusedBecause } from '@/test/rpc-errors'
 
-const { list, getFilterSchema } = vi.hoisted(() => ({ list: vi.fn(), getFilterSchema: vi.fn() }))
+const { list, getFilterSchema } = vi.hoisted(() => ({
+  list: vi.fn(),
+  getFilterSchema: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { profilesRPCAtom: atom({ list }), insightsRPCAtom: atom({ getFilterSchema }) }
+  return {
+    profilesRPCAtom: atom({ list }),
+    insightsRPCAtom: atom({ getFilterSchema }),
+  }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -465,6 +474,18 @@ describe('a server from before lists by event', () => {
     await show(store)
     expect(screen.queryAllByText('ana')).toEqual([])
     expect(screen.queryByText('No profiles match these filters')).toBeNull()
+  })
+})
+
+// A chart of some visits lists its people.
+it('asks for who did an event in some visits', async () => {
+  const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
+  answer([did('ana', 2)])
+  await visit({ ef: [{ kind: 'purchase', filters: [fromGoogle] }] })
+  expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
+  expect(asked().eventCondition).toMatchObject({
+    event: { kind: 'purchase', filters: [] },
+    propertyFilters: toProtoFilters([fromGoogle]),
   })
 })
 

@@ -812,10 +812,6 @@ msgstr "{eventCount, plural, one {# событие} few {# события} many 
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "{first, plural, =0 {Ни одного посетителя} one {# посетитель} few {# посетителя} many {# посетителей} other {# посетителя}} за первые 24 часа и {second, plural, =0 {ни одного} other {#}} за следующие, обычно около {usual, plural, other {#}} в день"
 
-#: src/pages/routegen/insights/charts/helpers.ts
-msgid "{first} - {last}"
-msgstr "{first} – {last}"
-
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "{first} → {last} within {within}"
 msgstr "{first} → {last}, срок {within}"
@@ -1429,6 +1425,16 @@ msgstr "Документация: {platformName}"
 #: src/components/event-cards/hero-views.tsx
 msgid "{priority} priority"
 msgstr "Приоритет: {priority}"
+
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the end"
+msgstr "{property} в конце"
+
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the start"
+msgstr "{property} в начале"
 
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{rageClickCount, plural, one {# rage click} other {# rage clicks}}"
@@ -4008,6 +4014,7 @@ msgstr "Вернулись в этот месяц или позже"
 msgid "Came back that week or later"
 msgstr "Вернулись в эту неделю или позже"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -4137,6 +4144,7 @@ msgid "Changed the default range"
 msgstr "Период по умолчанию изменён"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "Channel"
 msgstr "Группа каналов"
@@ -6007,9 +6015,17 @@ msgstr "Переход с {referrer}"
 msgid "Entry"
 msgstr "Вход"
 
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry page"
+msgstr "Страница входа"
+
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "Entry point"
 msgstr "Точка входа"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry screen"
+msgstr "Первый экран"
 
 #: src/components/event-filters/filter-model.ts
 msgid "equals"
@@ -6202,6 +6218,14 @@ msgstr "Выход"
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Exit full screen"
 msgstr "Выйти из полноэкранного режима"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit page"
+msgstr "Страница выхода"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit screen"
+msgstr "Последний экран"
 
 #: src/pages/routegen/live/index.page.tsx
 msgid "Expand panel"
@@ -8267,6 +8291,7 @@ msgstr "Медиана по свойству {property}: {label}"
 msgid "Median time (s)"
 msgstr "Медианное время (с)"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Medium"
@@ -10859,6 +10884,7 @@ msgid "Redo"
 msgstr "Вернуть"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -11791,8 +11817,8 @@ msgid "Sessions"
 msgstr "Сессии"
 
 #: src/pages/routegen/overview/traffic-panels.ts
-msgid "sessions by referrer · unique visitors by UTM"
-msgstr "сессии по рефереру · уникальные посетители по UTM"
+msgid "sessions by the source they began with"
+msgstr "сессии по источнику, с которого они начались"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12484,6 +12510,7 @@ msgstr "Сортировать от Я до А"
 msgid "Sorted lists stop at {cap} events. Narrow the filters or the time range to see the rest."
 msgstr "В отсортированном списке событий не больше {cap}. Чтобы увидеть остальные, уточните фильтры или сократите период."
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/notes/what-worked.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -13849,6 +13876,11 @@ msgstr "Эту запись нельзя воспроизвести."
 msgid "This saved event changed since you opened it."
 msgstr "Это сохранённое событие изменилось с тех пор, как вы его открыли."
 
+#: src/network/transport.ts
+#: src/pages/routegen/overview/traffic-analytics-mode.tsx
+msgid "This server can't filter by visits yet"
+msgstr "Этот сервер пока не умеет фильтровать по визитам"
+
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list a funnel's people yet"
 msgstr "Этот сервер пока не умеет показывать людей из воронки"
@@ -15042,6 +15074,11 @@ msgstr "Просмотры: {page}"
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
 msgstr "Скрипичная диаграмма"
+
+#: src/components/event-filters/visit-filters.ts
+msgctxt "what a filter is about"
+msgid "Visit"
+msgstr "Визит"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"

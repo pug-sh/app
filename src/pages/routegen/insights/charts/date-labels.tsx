@@ -12,14 +12,14 @@ import {
 import { ChartTooltip as VendoredTooltip } from '@/components/charts/tooltip'
 import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-tooltip'
 import { DATE_TICKER_PILL_CLASS, DateTicker } from '@/components/charts/tooltip/date-ticker'
-import { TooltipContent, type TooltipRow } from '@/components/charts/tooltip/tooltip-content'
+import { TooltipContent, TooltipHeader, type TooltipRow } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
 import { useNow } from '@/hooks/use-relative-time'
 import { cn } from '@/lib/utils'
-import { HoverNotes, hoverNoteLines } from './annotation-note'
+import { HoverNotes, hoverNoteLines, hoverTextRoom } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
 import { useDraggedRange, useHoveredNote, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
-import { axisLabelWidth, pickAxisTicks } from './helpers'
+import { axisLabelWidth, labelWidth, pickAxisTicks } from './helpers'
 import { formatWhen } from './note-text'
 
 // Re-provides the context's dateLabels so buckets read in the reporting zone and by granularity. Not upstream's
@@ -159,6 +159,21 @@ export const pillScale = (width: number, height: number) => {
 const PILL_SCALING =
   'px-[calc(var(--pill-scale,1)*1rem)] py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
+// Where a week is too long for a narrow chart, it takes the width of its longer day and breaks after the dash, which
+// may hang into the padding, unless the box is wide enough for it anyway. One line is as high as upstream's heading,
+// and two are only 4px higher, for which hoverNoteLines leaves the room.
+const HoverTitle = ({ title, chartWidth }: { title: string; chartWidth: number }) => {
+  // labelWidth goes by text-xs, and this is in text-sm.
+  const fits = (labelWidth(title) * 14) / 12 <= hoverTextRoom(chartWidth)
+  return (
+    <TooltipHeader className="flex min-h-10.25 items-center py-1.5 leading-4">
+      <span className={cn('min-w-full break-keep', !fits && '-mr-2.5 w-min')}>
+        {title.replace(/(?<!–) /g, '\u00a0')}
+      </span>
+    </TooltipHeader>
+  )
+}
+
 // What the box says of a bucket. A row can turn on what time it is.
 type HoverRows = (point: Record<string, unknown>, now?: Date) => TooltipRow[]
 
@@ -175,19 +190,22 @@ function HoverBox({ point, rows }: { point: Record<string, unknown>; rows?: Hove
   const ranges = during(start)
   const lines = hoverNoteLines(height, values.length)
   return (
-    <TooltipContent rows={values} title={formatters?.title(start)}>
-      {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
-        <HoverNotes
-          during={ranges}
-          notes={notes}
-          muted={muted}
-          formatTime={date => formatters.within(date, start)}
-          timeZone={timeZone}
-          lines={lines}
-          chartWidth={width}
-        />
-      ) : null}
-    </TooltipContent>
+    <>
+      {formatters ? <HoverTitle title={formatters.title(start)} chartWidth={width} /> : null}
+      <TooltipContent rows={values}>
+        {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
+          <HoverNotes
+            during={ranges}
+            notes={notes}
+            muted={muted}
+            formatTime={date => formatters.within(date, start)}
+            timeZone={timeZone}
+            lines={lines}
+            chartWidth={width}
+          />
+        ) : null}
+      </TooltipContent>
+    </>
   )
 }
 

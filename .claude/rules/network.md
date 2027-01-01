@@ -13,9 +13,10 @@ paths:
 `src/network/transport.ts` builds three transports: `transportAtom`, `publicTransportAtom` (no credentials: the auth service and shared dashboards) and the refresh client's own. Interceptors, outermost first:
 
 1. `trackChanges` remembers each change until it is answered, so a deploy's reload can wait for it (`deploy.md`).
-2. `authBearer`, on `transportAtom` only, adds the JWT and refreshes an expired one first.
-3. `protovalidate` checks a save before it is sent.
-4. `reportFaults` is innermost, so it sees what fetch and the server return.
+2. `refuseVisits` stops a request that filters by visits (`PROPERTY_SOURCE_SESSION_ENTRY` or `_EXIT`) where the server is from before such filters. That server drops the source and answers with a number that isn't true under the filter's name. It asks `CheckCompatibility` once, with the first such request, and `useLacksVisits` tells a page the same.
+3. `authBearer`, on `transportAtom` only, adds the JWT and refreshes an expired one first.
+4. `protovalidate` checks a save before it is sent.
+5. `reportFaults` is innermost, so it sees what fetch and the server return. An error that an interceptor further out throws by itself never reaches Sentry, so `refuseVisits` lets a message that can't be encoded through to the transport.
 
 ## Token refresh
 

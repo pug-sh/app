@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { useCallback } from 'react'
+import type { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { propertyValueLabel } from '@/lib/property-values'
@@ -40,7 +41,7 @@ export const TrafficFilterBar = ({
   onClear,
 }: {
   filters: readonly ActiveFilter[]
-  onRemove: (property: string, value: string) => void
+  onRemove: (property: string, value: string, source: PropertySource) => void
   onClear: () => void
 }) => {
   const { watch, sticks } = useStickyBar()
@@ -65,15 +66,15 @@ export const TrafficFilterBar = ({
       <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         <Trans>Filters</Trans>
       </span>
-      {filterChips(filters).map(({ property, value }) => (
+      {filterChips(filters).map(({ property, source, value }) => (
         <button
-          key={`${property}:${value}`}
+          key={`${source}:${property}:${value}`}
           type="button"
-          onClick={() => onRemove(property, value)}
+          onClick={() => onRemove(property, value, source)}
           className="group inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pr-2 pl-2.5 text-xs transition-colors hover:bg-muted"
           title={t`Remove filter`}
         >
-          <span className="shrink-0 text-muted-foreground">{filterPropertyLabel(property)}</span>
+          <span className="shrink-0 text-muted-foreground">{filterPropertyLabel(property, source)}</span>
           <span translate="no" className="max-w-[12rem] truncate font-medium">
             {propertyValueLabel(property, value)}
           </span>

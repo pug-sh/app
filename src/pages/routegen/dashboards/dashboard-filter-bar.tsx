@@ -38,7 +38,12 @@ export const DashboardFilterBar = ({
   const kindsKey = JSON.stringify(isKnown ? [...new Set(counted.flat())] : null)
   const projectId = headers?.['x-project-id'] ?? ''
   const key = JSON.stringify([projectId, kindsKey, attempt])
-  const [result, setResult] = useState<{ key: string; schema: GetFilterSchemaResponse | null } | null>(null)
+  const [result, setResult] = useState<{
+    key: string
+    // What the events on the board have in common, or null where that didn't load.
+    schema: GetFilterSchemaResponse | null
+    project?: GetFilterSchemaResponse
+  } | null>(null)
 
   useEffect(() => {
     const asked = JSON.parse(kindsKey) as string[] | null
@@ -52,7 +57,7 @@ export const DashboardFilterBar = ({
     // A partial intersection could offer properties unavailable to a failed event kind.
     void Promise.all(['', ...asked].map(fetchKind)).then(
       ([base, ...schemas]) => {
-        if (!cancelled) setResult({ key, schema: commonDashboardSchema(base, schemas) })
+        if (!cancelled) setResult({ key, schema: commonDashboardSchema(base, schemas), project: base })
       },
       () => {
         if (!cancelled) setResult({ key, schema: null })
@@ -68,6 +73,7 @@ export const DashboardFilterBar = ({
     <FilterBuilder
       schema={current?.schema ?? null}
       schemaError={null}
+      visitsOf={current?.project}
       onOpen={() => setWanted(true)}
       onAdd={filter => onChange([...filters, filter])}
       disabled={limitReached(filters.length, QUERY_LIMITS.groupFilters, 'filters')}
