@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { resolvedThemeAtom, themeContrastAtom, themeModeAtom } from '@/data/theme.atoms'
@@ -9,6 +10,7 @@ import { categoryColor } from '@/lib/note-categories'
 import { size } from '@/test/annotations-rpc'
 import {
   COLORS,
+  daily,
   findChips,
   hover,
   lineChart,
@@ -24,6 +26,7 @@ import {
 } from '@/test/note-charts'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { LineChart } from './line-chart'
 import { MARKER_Y } from './rail-layout'
 import type { ChartPoint } from './types'
 
@@ -330,6 +333,101 @@ describe('ranges apart from each other', () => {
     await screen.findByText('Sun, May 3')
 
     expect(bands(container).map(isDim)).toEqual([false, false])
+  })
+})
+
+// The last of four days isn't over, and the chart says so at the foot of the plot, from noon on day 3. Each of these
+// notes has a line at 18:00 that day, right where the words are.
+describe.each([
+  ['a line chart', LineChart],
+  ['an area chart', AreaChart],
+])('the line of a note that comes down on the words "Still counting", on %s', (_, Chart) => {
+  const NOW = new Date('2026-05-04T12:00:00Z')
+  const LEVEL = daily([5], [5], [5], [5])
+  const SALE = rangeNote('Sale', '2026-05-01T12:00:00Z', '2026-05-03T18:00:00Z')
+  const unfinished = (data: ChartPoint[]) => (
+    <Chart {...series(data)} counted={{ range: { from: data[0].date, to: NOW }, at: NOW }} />
+  )
+  const draw = async (note: Annotation, data = LEVEL) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    const view = await renderChart(OrgRole.VIEWER, [note], unfinished(data), may(1, 5))
+    await findChips()
+    return view
+  }
+
+  // Whether the clips around an element leave it to be seen at a place in the plot. They are made of rectangles, and
+  // one inside another is a hole.
+  const isShown = (element: Element, x: number, y: number) => {
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      const [, id] = at.getAttribute('clip-path')?.match(/^url\(#(.+)\)$/) ?? []
+      if (!id) continue
+      const d = document.getElementById(id)?.querySelector('path')?.getAttribute('d') ?? ''
+      const around = (d.match(/M[^M]+/g) ?? []).filter(rectangle => {
+        const [left, top, right, foot] = (rectangle.match(/-?[\d.]+/g) ?? []).map(Number)
+        return left <= x && x < right && top <= y && y < foot
+      })
+      if (around.length % 2 === 0) return false
+    }
+    return true
+  }
+  // The part of it that isn't, at 18:00 on day 3, by its first and last px from the marker down to the foot.
+  const gapIn = (container: HTMLElement, element: Element) => {
+    const x = (2.75 / 3) * plotBox(container).width
+    const down = Array.from({ length: plotFoot(container) - MARKER_Y }, (_px, i) => MARKER_Y + i)
+    const hidden = down.filter(y => !isShown(element, x, y))
+    return hidden.length > 0 ? endsOf(hidden) : undefined
+  }
+  const baseline = (container: HTMLElement) =>
+    Number(container.querySelector('[data-open-end] text')?.getAttribute('y') ?? Number.NaN)
+
+  it.each([
+    ['the end of a range', SALE, '[data-note-band] path[fill="none"]'],
+    [
+      'the start of one',
+      rangeNote('Sale', '2026-05-03T18:00:00Z', '2026-05-06T00:00:00Z'),
+      '[data-note-band] path[fill="none"]',
+    ],
+    ['a moment', personNote('Launch', '2026-05-03T18:00:00Z'), '[data-note-marker] line'],
+  ])('stops above them, at %s', async (_note, note, selector) => {
+    const { container } = await draw(note)
+    const line = container.querySelector(selector)
+    expect(line).not.toBeNull()
+    const [from, to] = gapIn(container, line as Element) ?? []
+
+    // Letters this size reach 9 px over their baseline.
+    expect(from).toBeLessThan(baseline(container) - 9)
+    expect(from).toBeGreaterThan(baseline(container) - 20)
+    expect(to).toBe(plotFoot(container) - 1)
+  })
+
+  it('goes on below the line that the words stand on', async () => {
+    const { container } = await draw(SALE, daily([9, 0.4], [9, 0.4], [9, 0.4], [9, 0.4]))
+    const [from, to] = gapIn(container, outlineOf(bands(container)[0])) ?? []
+
+    expect(from).toBeLessThan(baseline(container) - 9)
+    expect(to).toBeGreaterThan(baseline(container))
+    expect(to).toBeLessThan(plotFoot(container) - 5)
+  })
+
+  it('leaves the tint of its range as it is', async () => {
+    const { container } = await draw(SALE)
+    const [band] = bands(container)
+
+    expect(gapIn(container, outlineOf(band))).toBeDefined()
+    expect(gapIn(container, tintOf(band))).toBeUndefined()
+  })
+
+  it('goes all the way down once the strip has no room for them', async () => {
+    const { container, redraw } = await draw(SALE)
+    const gap = () => gapIn(container, outlineOf(bands(container)[0]))
+    expect(gap()).toBeDefined()
+
+    size.width = 300
+    await redraw(unfinished(LEVEL))
+    expect(container.querySelector('[data-open-end]')).not.toBeNull()
+    expect(baseline(container)).toBeNaN()
+    expect(gap()).toBeUndefined()
   })
 })
 
