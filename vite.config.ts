@@ -91,7 +91,7 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ],
     [
       'const updateFlip = () =>',
-      'Object.assign(target, placeBox({ ...target, top: (animate ? topOverride : undefined) ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, chart, container)); const updateFlip = () =>',
+      'Object.assign(target, placeBox({ ...target, top: topOverride ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, chart, container)); const updateFlip = () =>',
     ],
     [
       'if (topOverride === undefined) {\n        moveTo(animatedTop, ty, snap);',

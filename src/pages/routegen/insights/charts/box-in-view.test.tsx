@@ -90,15 +90,21 @@ const box = () => document.querySelector<HTMLElement>('[data-slot="tooltip-panel
 const page = () => document.querySelector('main') as HTMLElement
 const isIn = (selector: string) => !!box()?.closest(selector)
 
+const plot = () => document.querySelector('svg > g[transform^="translate("]') as SVGGElement
+const marginOfPlot = () => {
+  const [left, top] = plot().getAttribute('transform')?.match(/[\d.]+/g)?.map(Number) ?? []
+  return { left, top }
+}
+
 // Where the box is on the screen, and the middle of the bar that the pointer is on.
 const pointAt = async (index: number) => {
-  const plot = document.querySelector('svg > g[transform^="translate("]') as SVGGElement
-  const margin = Number(/translate\(([\d.]+)/.exec(plot.getAttribute('transform') ?? '')?.[1])
   const bar = document.querySelectorAll('.series-bar rect')[index]
   const middle =
-    margin + Number.parseFloat(bar.getAttribute('x') ?? '') + Number.parseFloat(bar.getAttribute('width') ?? '') / 2
+    marginOfPlot().left +
+    Number.parseFloat(bar.getAttribute('x') ?? '') +
+    Number.parseFloat(bar.getAttribute('width') ?? '') / 2
   const { left, top } = chartRect()
-  fireEvent.mouseMove(plot, { clientX: left + middle, clientY: top + 60 })
+  fireEvent.mouseMove(plot(), { clientX: left + middle, clientY: top + 60 })
   // Until it is measured, it is where the pointer is.
   await waitFor(() => expect(Number.parseFloat(box()?.style.left ?? '')).not.toBeCloseTo(middle))
   return { ...placeOfBox(), day: left + middle }
@@ -119,10 +125,14 @@ const boxOver = async (index: number, where: Partial<typeof at> = {}) => {
 
 describe('the box on a page', () => {
   it('lies over its tile, which would cut it', async () => {
-    const { top, bottom } = await boxOver(6)
+    const { bottom } = await boxOver(6)
     expect(isIn(TILE)).toBe(false)
-    expect(top).toBeGreaterThan(chartRect().top)
     expect(bottom).toBeGreaterThan(at.tile.top + at.tile.height)
+  })
+
+  it('begins at the top of the plot, where the chart puts it', async () => {
+    const { top } = await boxOver(6)
+    expect(top).toBe(chartRect().top + marginOfPlot().top)
   })
 
   it('stays inside what our own analytics leave out', async () => {
@@ -222,9 +232,9 @@ describe('the box on a page', () => {
   })
 
   it('leaves nothing on the page when the pointer has gone', async () => {
-    const { container } = await boxOver(6)
+    await boxOver(6)
     expect(page().children).toHaveLength(2)
-    fireEvent.mouseLeave(container.querySelector('svg > g[transform^="translate("]') as SVGGElement)
+    fireEvent.mouseLeave(plot())
     await waitFor(() => expect(page().children).toHaveLength(1))
     expect(box()).toBeNull()
   })
