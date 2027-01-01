@@ -16,7 +16,6 @@ import { TrackingHealthService } from './genproto/dashboard/trackinghealth/v1/tr
 import { UsageService } from './genproto/dashboard/usage/v1/usage_pb'
 import { AuthService } from './genproto/public/auth/v1/auth_pb'
 import { SharedDashboardsService } from './genproto/public/dashboards/v1/dashboards_pb'
-import { ProtocolService } from './genproto/public/protocol/v1/protocol_pb'
 import { ActivityService } from './genproto/shared/activity/v1/activity_pb'
 import { FindingsService } from './genproto/shared/findings/v1/findings_pb'
 import { GoalsService } from './genproto/shared/goals/v1/goals_pb'
@@ -30,8 +29,6 @@ export const authRPCAtom = atom(get => createClient(AuthService, get(publicTrans
 // Shared dashboards are read by anonymous visitors: use the credential-free
 // transport so a logged-in viewer's JWT is never attached to the public read path.
 export const sharedDashboardsRPCAtom = atom(get => createClient(SharedDashboardsService, get(publicTransportAtom)))
-// What the server can do, for the few questions that an older one would answer wrongly without a word.
-export const protocolRPCAtom = atom(get => createClient(ProtocolService, get(publicTransportAtom)))
 
 // Dashboard, org-scoped (JWT auth)
 export const customersRPCAtom = atom(get => createClient(CustomersService, get(transportAtom)))

@@ -70,11 +70,11 @@ export type BreakdownPanelConfig = {
 
 // What a tab's rows filter on, or undefined for event-kind rows (not cross-filterable). Where a tab counts visits, a click
 // picks those, so that the view is then about as many as the row says.
-const tabFilter = (tab: BreakdownTab, { kind, name }: NavEvent) => {
+const tabFilter = (tab: BreakdownTab, { kind, name }: NavEvent, lacksVisits: boolean) => {
   if (tab.source === 'eventKind') return undefined
   const { property } = tab
   // The server knows visits by these two names alone, whatever a project calls its page views.
-  if (tab.source === 'property' || name !== kind) return { property, source: propertySource(property) }
+  if (tab.source === 'property' || name !== kind || lacksVisits) return { property, source: propertySource(property) }
   const isExit = tab.metric === SessionMetric.EXIT
   return { property, source: isExit ? PropertySource.SESSION_EXIT : PropertySource.SESSION_ENTRY }
 }
@@ -214,6 +214,7 @@ export const TrafficBreakdownPanel = ({
   filters,
   onAddFilter,
   eventHref,
+  lacksVisits = false,
 }: {
   config: BreakdownPanelConfig
   nav: NavEvent
@@ -224,10 +225,12 @@ export const TrafficBreakdownPanel = ({
   onAddFilter: (property: string, value: string, source: PropertySource) => void
   // The chart an event's row opens, since events aren't cross-filterable.
   eventHref?: (kind: string) => string | undefined
+  // Whether the server is from before filters by visits, so that a click picks what it always did.
+  lacksVisits?: boolean
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
-  const self = useMemo(() => tabFilter(tab, nav), [tab, nav])
+  const self = useMemo(() => tabFilter(tab, nav, lacksVisits), [tab, nav, lacksVisits])
 
   // Property tabs remember their own visitor/pageview choice (keyed by tab id); session and event-kind
   // tabs have a fixed metric, so the override never applies to them.

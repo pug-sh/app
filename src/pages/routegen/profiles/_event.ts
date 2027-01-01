@@ -1,5 +1,4 @@
 import { isFieldSet } from '@bufbuild/protobuf'
-import type { CheckCompatibilityResponse } from '@/api/genproto/public/protocol/v1/protocol_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import {
   type Profile,
@@ -40,10 +39,6 @@ export const eventConditionRequest = (entry: EventFilterEntry, range: TimeRange)
   // The visits it was in, which the server takes only beside the event.
   propertyFilters: toProtoFilters(entry.filters.filter(picksVisits)),
 })
-
-/** Whether a server lists people by the visits an event was in. One from before would list everybody who did it. */
-export const canListByVisits = ({ packages }: CheckCompatibilityResponse) =>
-  packages.some(({ name, minor }) => name === 'shared.profiles.v1' && minor >= 14)
 
 // The number of each person, in the list's order.
 export const eventNumbers = (profiles: Profile[], entry: EventFilterEntry) => {

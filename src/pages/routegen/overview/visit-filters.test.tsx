@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { Granularity, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -9,12 +9,14 @@ import { type ActiveFilter, createFilter } from '@/components/event-filters/filt
 import { readPropFiltersParam } from '@/hooks/use-filter-query-params'
 import { showEverything } from '@/test/on-screen'
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+const { query, lacksVisits } = vi.hoisted(() => ({ query: vi.fn(), lacksVisits: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom({ query }) }
 })
+
+vi.mock('@/network/transport', () => ({ lacksVisits }))
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
@@ -39,6 +41,7 @@ const nameOf = (property = '') => (property === '$pathname' ? '/search' : `some$
 
 beforeEach(() => {
   showEverything()
+  lacksVisits.mockResolvedValue(false)
   query.mockImplementation(async ({ spec }: QueryRequest) => {
     if (spec?.topK) {
       return {
@@ -55,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   query.mockReset()
+  lacksVisits.mockReset()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
@@ -77,25 +81,24 @@ const open = (...filters: ActiveFilter[]) => {
 
 const chips = () => screen.queryAllByTitle('Remove filter').map(chip => chip.textContent)
 
-// What each question since the last look was narrowed by.
-const asked = () => {
-  const filters = query.mock.calls.map(([{ spec }]) =>
+// What each question was narrowed by.
+const asked = () =>
+  query.mock.calls.map(([{ spec }]) =>
     (spec?.filterGroups ?? []).flatMap(({ filters }: { filters: { property: string; source: PropertySource }[] }) =>
       filters.map(({ property, source }) => [property, source]),
     ),
   )
-  query.mockClear()
-  return filters
-}
 
 it('narrows every other list to the visits that began on the page clicked in Entry', async () => {
   open()
   fireEvent.click(screen.getByRole('button', { name: 'Entry' }))
   const row = await screen.findByRole('button', { name: /^\/search/ })
-  asked()
+  query.mockClear()
+  expect(lacksVisits).not.toHaveBeenCalled()
 
   fireEvent.click(row)
   expect(chips()).toEqual(['Entry page/search'])
+  expect(lacksVisits).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
   // The tab Exit, and the lists of sources, locations, devices and events.
   await waitFor(() => expect(query).toHaveBeenCalledTimes(5))
@@ -118,4 +121,39 @@ it("reads an older link's source as the one that visits began with", async () =>
     ['$referrerDomain', SESSION_ENTRY],
     ['$country', AUTO],
   ])
+})
+
+// It would read a filter by visits as one by each event itself. So a click asks for that, as it did before.
+describe('on a server from before filters by visits', () => {
+  beforeEach(() => {
+    lacksVisits.mockResolvedValue(true)
+  })
+
+  it('narrows the lists to the page clicked in Entry, which Exit then has as picked too', async () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Entry' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^\/search/ }))
+    await waitFor(() => expect(chips()).toEqual(['Page/search']))
+    expect(readPropFiltersParam().filters).toEqual([is('$pathname', AUTO, '/search')])
+    // The lists of sources, locations, devices and events.
+    const byPage = Array.from({ length: 4 }, () => [['$pathname', AUTO]])
+    await waitFor(() => expect(asked().slice(-4)).toEqual(byPage))
+
+    query.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Exit' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^\/search/ }))
+    expect(chips()).toEqual([])
+    expect(asked()).toEqual([[]])
+  })
+
+  it("keeps an older link's source as it is", async () => {
+    open(is('$referrerDomain', AUTO, 'google.com'), is('$country', AUTO, 'IN'))
+    await waitFor(() =>
+      expect(readPropFiltersParam().filters).toEqual([
+        is('$referrerDomain', AUTO, 'google.com'),
+        is('$country', AUTO, 'IN'),
+      ]),
+    )
+    expect(chips()).toEqual(['Referrergoogle.com', 'CountryIndia'])
+  })
 })

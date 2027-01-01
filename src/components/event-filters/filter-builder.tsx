@@ -6,6 +6,7 @@ import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_sc
 import { PropertySource, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useLacksVisits } from '@/hooks/use-lacks-visits'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-model'
@@ -108,6 +109,8 @@ export const FilterBuilder = ({
     () => (allowedOperators ? FILTER_OPERATORS.filter(o => allowedOperators.has(o.value)) : FILTER_OPERATORS),
     [allowedOperators],
   )
+  const visits = visitFiltersOf(visitsOf)
+  const lacksVisits = useLacksVisits(open && visits.length > 0)
   const sortTarget = sortTargetFor(sort, activity, prop, propSource)
   const sortDisabledReason =
     sortTarget?.kind === 'property'
@@ -214,9 +217,8 @@ export const FilterBuilder = ({
     items: activityOptions.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
   }
 
-  const visits = visitFiltersOf(visitsOf)
   const leadingGroups = []
-  if (visits.length > 0) {
+  if (visits.length > 0 && !lacksVisits) {
     const items = visits.map(({ property, source }) => ({
       label: filterSubject({ property, source }),
       onSelect: () => pickProperty(property, source),

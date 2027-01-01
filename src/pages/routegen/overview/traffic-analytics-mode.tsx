@@ -7,7 +7,9 @@ import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { useLacksVisits } from '@/hooks/use-lacks-visits'
 import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
 import { chartHref } from '@/lib/insights-link'
@@ -22,6 +24,7 @@ import { TrafficBreakdownPanel } from './traffic-breakdown-panel'
 import { TrafficChartTile } from './traffic-chart-tile'
 import { TrafficFilterBar } from './traffic-filter-bar'
 import {
+  byEventsAlone,
   readTrafficFilters,
   removeFilter as removeFilterValue,
   toggleFilter,
@@ -73,6 +76,11 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
     writePropFiltersParam(filters)
   }, [filters])
 
+  const lacksVisits = useLacksVisits(filters.some(picksVisits))
+  useEffect(() => {
+    if (lacksVisits) setFilters(byEventsAlone)
+  }, [lacksVisits])
+
   // An app has no server for crawlers to read, so only a website gets the setup hint.
   const crawlers = (hasCrawlerRequests || nav?.kind === 'page_view') && (
     <CrawlerSection
@@ -107,13 +115,15 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
     )
   }
 
-  return <TrafficAnalyticsView nav={nav} filters={filters} setFilters={setFilters} crawlers={crawlers} {...props} />
+  const filtering = { filters, setFilters, lacksVisits }
+  return <TrafficAnalyticsView nav={nav} crawlers={crawlers} {...filtering} {...props} />
 }
 
 const TrafficAnalyticsView = ({
   nav,
   filters,
   setFilters,
+  lacksVisits,
   selectedStat,
   onSelectStat,
   globalTimeRange,
@@ -124,6 +134,7 @@ const TrafficAnalyticsView = ({
   nav: NavEvent
   filters: ActiveFilter[]
   setFilters: Dispatch<SetStateAction<ActiveFilter[]>>
+  lacksVisits: boolean
   crawlers: ReactNode
 }) => {
   const panels = trafficPanels(nav.kind)
@@ -208,11 +219,13 @@ const TrafficAnalyticsView = ({
               <TrafficBreakdownPanel
                 config={panels.destinations}
                 queryKeyPrefix="overview-traffic-destinations"
+                lacksVisits={lacksVisits}
                 {...panelProps}
               />
               <TrafficBreakdownPanel
                 config={panels.sources}
                 queryKeyPrefix="overview-traffic-sources"
+                lacksVisits={lacksVisits}
                 {...panelProps}
               />
               <DeferredTile title={t`Map`} className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">

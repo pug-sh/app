@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -81,13 +82,16 @@ const openOnThePage = (spec: InsightQuerySpec) => {
 
 const openInATile = (spec: InsightQuerySpec) => {
   let saved = spec
+  // A store of its own, since the project's properties stay in one.
   render(
-    <DataTab
-      tile={create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })}
-      onPatch={({ content }) => {
-        if (content?.case === 'insight' && content.value.spec) saved = content.value.spec
-      }}
-    />,
+    <Provider>
+      <DataTab
+        tile={create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })}
+        onPatch={({ content }) => {
+          if (content?.case === 'insight' && content.value.spec) saved = content.value.spec
+        }}
+      />
+    </Provider>,
   )
   return () => saved
 }

@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -9,16 +9,17 @@ import {
 } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 
-const { getPropertyValues } = vi.hoisted(() => ({ getPropertyValues: vi.fn() }))
-const { testHeaders } = await vi.hoisted(async () => {
+const { getPropertyValues, lacksVisits } = vi.hoisted(() => ({ getPropertyValues: vi.fn(), lacksVisits: vi.fn() }))
+const { testHeaders, testProject } = await vi.hoisted(async () => {
   const { atom } = await import('jotai')
-  return { testHeaders: atom({ 'x-project-id': 'p1' }) }
+  return { testHeaders: atom({ 'x-project-id': 'p1' }), testProject: atom({ id: 'p1' }) }
 })
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom({ getPropertyValues }) }
 })
-vi.mock('@/data/workspace.atoms', () => ({ projectHeaderAtom: testHeaders }))
+vi.mock('@/data/workspace.atoms', () => ({ activeProjectAtom: testProject, projectHeaderAtom: testHeaders }))
+vi.mock('@/network/transport', () => ({ lacksVisits }))
 
 const { FilterBuilder } = await import('./filter-builder')
 const { FilterChip } = await import('./filter-chip')
@@ -53,6 +54,8 @@ const OF_PURCHASES = create(GetFilterSchemaResponseSchema, {
 beforeEach(() => {
   getPropertyValues.mockReset()
   getPropertyValues.mockResolvedValue({ values: ['/', '/search'] })
+  lacksVisits.mockReset()
+  lacksVisits.mockResolvedValue(false)
 })
 
 const openBuilder = (props: Partial<Parameters<typeof FilterBuilder>[0]> = {}) => {
@@ -104,9 +107,40 @@ describe('the group Visit in + Filter', () => {
     expect(await groups()).toEqual([group, ['System', '$country']].filter(Boolean))
   })
 
+  const headings = async () => (await groups()).map(([heading]) => heading)
+
   it('is only there where a whole chart is filtered', async () => {
     openBuilder({ schema: WEBSITE })
-    expect((await groups()).map(([heading]) => heading)).toEqual(['System'])
+    expect(await headings()).toEqual(['System'])
+  })
+
+  it('goes where the server is from before filters by visits', async () => {
+    lacksVisits.mockResolvedValue(true)
+    openBuilder({ visitsOf: WEBSITE })
+    await waitFor(async () => expect(await headings()).toEqual(['System']))
+  })
+
+  it('stays where the server leaves that open, since no filter reaches one that is', async () => {
+    lacksVisits.mockRejectedValue(new Error('down'))
+    openBuilder({ visitsOf: WEBSITE })
+    await act(async () => {})
+    expect(await headings()).toEqual(['Visit', 'System'])
+  })
+
+  it('asks the server for that once it is open, and only with such filters to offer', async () => {
+    openBuilder({ visitsOf: project(['signup'], ['$country']) })
+    await act(async () => {})
+    cleanup()
+    render(
+      <Provider>
+        <FilterBuilder schema={OF_PURCHASES} schemaError={null} onAdd={vi.fn()} visitsOf={WEBSITE} />
+      </Provider>,
+    )
+    await act(async () => {})
+    expect(lacksVisits).not.toHaveBeenCalled()
+
+    await act(async () => void fireEvent.click(screen.getByText('Filter')))
+    expect(lacksVisits).toHaveBeenCalledTimes(1)
   })
 
   it('adds a filter by where visits began, with the values that pages have', async () => {

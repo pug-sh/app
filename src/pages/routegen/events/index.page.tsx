@@ -523,11 +523,7 @@ const EventExplorer = () => {
       >
         <div className="flex items-center gap-2 flex-wrap">
           {/* The server finds visits only within dates. */}
-          <DateRangePicker
-            value={timeRange}
-            onChange={handleRangeChange}
-            allowUnset={!propFilters.some(picksVisits)}
-          />
+          <DateRangePicker value={timeRange} onChange={handleRangeChange} allowUnset={!propFilters.some(picksVisits)} />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the picker chip: butted straight against it, it reads as one of
               the chip's own controls rather than an action on the table. The timestamp is the only

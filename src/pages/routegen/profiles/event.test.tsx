@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { CheckCompatibilityResponseSchema } from '@/api/genproto/public/protocol/v1/protocol_pb'
 import {
   type Profile,
   ProfileListEventAggregation,
@@ -21,10 +20,9 @@ import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { refusedBecause } from '@/test/rpc-errors'
 
-const { list, getFilterSchema, checkCompatibility } = vi.hoisted(() => ({
+const { list, getFilterSchema } = vi.hoisted(() => ({
   list: vi.fn(),
   getFilterSchema: vi.fn(),
-  checkCompatibility: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -32,7 +30,6 @@ vi.mock('@/api/rpc', async () => {
   return {
     profilesRPCAtom: atom({ list }),
     insightsRPCAtom: atom({ getFilterSchema }),
-    protocolRPCAtom: atom({ checkCompatibility }),
   }
 })
 
@@ -134,7 +131,6 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(trackFeature).mockClear()
   list.mockReset()
-  checkCompatibility.mockReset()
   getFilterSchema.mockReset().mockResolvedValue(
     create(GetFilterSchemaResponseSchema, {
       events: [{ name: 'purchase' }, { name: 'signup' }, { name: 'crawler_request' }],
@@ -481,52 +477,15 @@ describe('a server from before lists by event', () => {
   })
 })
 
-// A chart of some visits lists its people. A server from before drops the visits from the question without a word, and
-// would list everybody who did the event.
-describe('a list about an event in some visits', () => {
+// A chart of some visits lists its people.
+it('asks for who did an event in some visits', async () => {
   const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
-  const BUYERS_FROM_GOOGLE = { ef: [{ kind: 'purchase', filters: [fromGoogle] }] }
-  const serverWith = (minor: number) =>
-    checkCompatibility.mockResolvedValue(
-      create(CheckCompatibilityResponseSchema, { packages: [{ name: 'shared.profiles.v1', minor }] }),
-    )
-
-  it('asks for the visits', async () => {
-    serverWith(14)
-    answer([did('ana', 2)])
-    await visit(BUYERS_FROM_GOOGLE)
-    expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
-    expect(asked().eventCondition).toMatchObject({
-      event: { kind: 'purchase', filters: [] },
-      propertyFilters: toProtoFilters([fromGoogle]),
-    })
-  })
-
-  it("shows nobody where the server can't tell visits apart, and says why", async () => {
-    serverWith(13)
-    answer([did('ana', 2)])
-    await visit(BUYERS_FROM_GOOGLE)
-    expect(screen.getByText("This server can't list people by their visits yet")).toBeTruthy()
-    expect(screen.queryAllByText('ana')).toEqual([])
-    expect(list).not.toHaveBeenCalled()
-  })
-
-  it('says so when it could not find out, and asks again on a retry', async () => {
-    checkCompatibility.mockRejectedValueOnce(new Error('down'))
-    await visit(BUYERS_FROM_GOOGLE)
-    expect(screen.getByText(FAILED)).toBeTruthy()
-    expect(list).not.toHaveBeenCalled()
-
-    serverWith(14)
-    answer([did('ana', 2)])
-    await press(button('Retry'))
-    expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
-  })
-
-  it('asks any other list nothing more', async () => {
-    answer([did('ana', 2)])
-    await visit(PURCHASE)
-    expect(checkCompatibility).not.toHaveBeenCalled()
+  answer([did('ana', 2)])
+  await visit({ ef: [{ kind: 'purchase', filters: [fromGoogle] }] })
+  expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
+  expect(asked().eventCondition).toMatchObject({
+    event: { kind: 'purchase', filters: [] },
+    propertyFilters: toProtoFilters([fromGoogle]),
   })
 })
 

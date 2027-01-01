@@ -409,7 +409,12 @@ describe('peopleChartHref', () => {
 
   // The server takes no filter by visits on an event.
   it("asks for the visits of a list's event in the whole chart", () => {
-    const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
+    const fromGoogle = createFilter(
+      '$referrerDomain',
+      PropertySource.SESSION_ENTRY,
+      FilterOperator.EQUALS,
+      'google.com',
+    )
     const chart = chartOfPeople({
       entry: createEntry('purchase', { filters: [fromGoogle, over100] }),
       propFilters: [inIndia],

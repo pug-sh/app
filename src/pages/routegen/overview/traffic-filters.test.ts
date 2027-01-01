@@ -3,6 +3,7 @@ import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import {
+  byEventsAlone,
   filterChips,
   filterGroupFields,
   filterPropertyLabel,
@@ -42,13 +43,19 @@ describe('readTrafficFilters', () => {
   // screenName is the only custom key any panel ranks. Admitting the whole CUSTOM source lets an
   // Insights-authored filter narrow every number on the page with no chip that can toggle it off.
   it('drops a custom filter on a key no panel ranks', () => {
-    const restored = readTrafficFilters(WEBSITE, pf(createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'pro')))
+    const restored = readTrafficFilters(
+      WEBSITE,
+      pf(createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'pro')),
+    )
     expect(restored.filters).toEqual([])
     expect(restored.parseWarning).toBe('Could not restore 1 filter from URL')
   })
 
   it('drops a profile filter, which no panel can unset', () => {
-    const restored = readTrafficFilters(WEBSITE, pf(createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')))
+    const restored = readTrafficFilters(
+      WEBSITE,
+      pf(createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')),
+    )
     expect(restored.filters).toEqual([])
     expect(restored.parseWarning).toBe('Could not restore 1 filter from URL')
   })
@@ -60,7 +67,10 @@ describe('readTrafficFilters', () => {
   })
 
   it('drops an exclusion, which would otherwise render as a selected inclusion', () => {
-    const restored = readTrafficFilters(WEBSITE, pf(createFilter('$pathname', AUTO, FilterOperator.NOT_EQUALS, '/docs')))
+    const restored = readTrafficFilters(
+      WEBSITE,
+      pf(createFilter('$pathname', AUTO, FilterOperator.NOT_EQUALS, '/docs')),
+    )
     expect(restored.filters).toEqual([])
     expect(restored.parseWarning).toBe('Could not restore 1 filter from URL')
   })
@@ -78,7 +88,10 @@ describe('readTrafficFilters', () => {
   })
 
   it('counts unparseable entries alongside unrepresentable ones', () => {
-    const restored = readTrafficFilters(WEBSITE, pf({ nonsense: true }, createFilter('$city', AUTO, FilterOperator.IS_SET)))
+    const restored = readTrafficFilters(
+      WEBSITE,
+      pf({ nonsense: true }, createFilter('$city', AUTO, FilterOperator.IS_SET)),
+    )
     expect(restored.filters).toEqual([])
     expect(restored.parseWarning).toBe('Could not restore 2 filters from URL')
   })
@@ -290,4 +303,19 @@ describe('filterGroupFields', () => {
       { property: '$browser', source: AUTO, operator: FilterOperator.EQUALS, value: 'Chrome', values: [] },
     ])
   })
+})
+
+it('asks for the events themselves where a server knows no visits, one filter for each property', () => {
+  const filters = [
+    single('$pathname', '/', ENTRY),
+    single('$country', 'IN'),
+    single('$pathname', '/search'),
+    multi('$pathname', ['/search', '/cart'], EXIT),
+    single('$utmSource', 'google', ENTRY),
+  ]
+  expect(byEventsAlone(filters)).toEqual([
+    multi('$pathname', ['/', '/search', '/cart']),
+    single('$country', 'IN'),
+    single('$utmSource', 'google'),
+  ])
 })

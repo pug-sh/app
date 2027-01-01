@@ -224,7 +224,9 @@ describe('dashboard page filters', () => {
 
   it('names one by visits as its chip does', async () => {
     const warning = vi.spyOn(toast, 'warning')
-    open(`/dashboards/d1?${pf([{ ...tenant, property: '$pathname', source: PropertySource.SESSION_EXIT, values: [] }])}`)
+    open(
+      `/dashboards/d1?${pf([{ ...tenant, property: '$pathname', source: PropertySource.SESSION_EXIT, values: [] }])}`,
+    )
     await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
     expect(warning).toHaveBeenCalledWith(
       'Could not restore some dashboard filters from URL',

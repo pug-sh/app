@@ -1403,6 +1403,16 @@ msgstr "Documentación de {platformName}"
 msgid "{priority} priority"
 msgstr "Prioridad: {priority}"
 
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the end"
+msgstr "{property} al final"
+
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the start"
+msgstr "{property} al inicio"
+
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{rageClickCount, plural, one {# rage click} other {# rage clicks}}"
 msgstr "{rageClickCount, plural, one {# clic de rabia} many {# de clics de rabia} other {# clics de rabia}}"
@@ -3933,6 +3943,7 @@ msgstr "Volvieron ese mes o después"
 msgid "Came back that week or later"
 msgstr "Volvieron esa semana o después"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -4056,6 +4067,7 @@ msgid "Changed the default range"
 msgstr "Período predeterminado cambiado"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "Channel"
 msgstr "Canal"
@@ -5872,9 +5884,17 @@ msgstr "Llegó desde {referrer}"
 msgid "Entry"
 msgstr "Entrada"
 
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry page"
+msgstr "Página de entrada"
+
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "Entry point"
 msgstr "Punto de entrada"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry screen"
+msgstr "Pantalla de entrada"
 
 #: src/components/event-filters/filter-model.ts
 msgid "equals"
@@ -6058,6 +6078,14 @@ msgstr "Salida"
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Exit full screen"
 msgstr "Salir de pantalla completa"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit page"
+msgstr "Página de salida"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit screen"
+msgstr "Pantalla de salida"
 
 #: src/pages/routegen/live/index.page.tsx
 msgid "Expand panel"
@@ -8004,6 +8032,7 @@ msgstr "Mediana de {property}: {label}"
 msgid "Median time (s)"
 msgstr "Mediana del tiempo (s)"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Medium"
@@ -10480,6 +10509,7 @@ msgid "Redo"
 msgstr "Rehacer"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -11375,8 +11405,8 @@ msgid "Sessions"
 msgstr "Sesiones"
 
 #: src/pages/routegen/overview/traffic-panels.ts
-msgid "sessions by referrer · unique visitors by UTM"
-msgstr "sesiones por referente · visitantes únicos por UTM"
+msgid "sessions by the source they began with"
+msgstr "sesiones por la fuente con la que empezaron"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12060,6 +12090,7 @@ msgstr "Ordenar de la Z a la A"
 msgid "Sorted lists stop at {cap} events. Narrow the filters or the time range to see the rest."
 msgstr "Las listas ordenadas llegan hasta {cap} eventos. Ajusta los filtros o acorta el período para ver el resto."
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/notes/what-worked.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -13392,6 +13423,10 @@ msgstr "Esta grabación no se puede reproducir."
 msgid "This saved event changed since you opened it."
 msgstr "Este evento guardado cambió desde que lo abriste."
 
+#: src/network/transport.ts
+msgid "This server can't filter by visits yet"
+msgstr "Este servidor aún no puede filtrar por visitas"
+
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list a funnel's people yet"
 msgstr "Este servidor aún no puede listar las personas de un embudo"
@@ -14558,6 +14593,11 @@ msgstr "Vistas de {page}"
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
 msgstr "Gráfico de violín"
+
+#: src/components/event-filters/visit-filters.ts
+msgctxt "what a filter is about"
+msgid "Visit"
+msgstr "Visita"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"

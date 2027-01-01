@@ -290,7 +290,11 @@ describe('a click on a page', () => {
       const row = await openTab(tab)
       const { spec } = query.mock.lastCall?.[0] as QueryRequest
       const asked = spec?.filterGroups.flatMap(group => group.filters.map(filter => filter.source))
-      expect([tab, row.ariaPressed, asked]).toEqual([tab, `${tab === clicked}`, tab === clicked ? [] : [source]])
+      expect([tab, row.getAttribute('aria-pressed'), asked]).toEqual([
+        tab,
+        `${tab === clicked}`,
+        tab === clicked ? [] : [source],
+      ])
     }
   })
 

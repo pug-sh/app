@@ -1,3 +1,4 @@
+import { type Message, toJsonString } from '@bufbuild/protobuf'
 import { pathToString } from '@bufbuild/protobuf/reflect'
 import {
   Code,
@@ -14,6 +15,7 @@ import { atom, getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
+import { ProtocolService } from '@/api/genproto/public/protocol/v1/protocol_pb'
 import { isDemoHost } from '@/auth/demo'
 import {
   clearSession,
@@ -269,10 +271,55 @@ const authBearer: Interceptor = next => async req => {
   }
 }
 
+let visits: Promise<boolean> | undefined
+
+const askForVisits = async () => {
+  try {
+    const { packages } = await createClient(ProtocolService, store.get(publicTransportAtom)).checkCompatibility({})
+    return !packages.some(({ name, minor }) => name === 'shared.insights.v1' && minor >= 26)
+  } catch (err) {
+    // From before a server could say how old it is.
+    if (err instanceof ConnectError && err.code === Code.Unimplemented) return true
+    // For the next to ask.
+    visits = undefined
+    throw err
+  }
+}
+
+/**
+ * Whether the server is from before filters by visits. It reads one as a filter by each event itself, and nothing in its
+ * answer gives that away, so only its version tells. It is asked once, by what first has or offers such a filter.
+ */
+export const lacksVisits = () => {
+  visits ??= askForVisits()
+  return visits
+}
+
+const BY_VISITS = /"PROPERTY_SOURCE_SESSION_(ENTRY|EXIT)"/
+
+// Keeps filters by visits from such a server, whatever asks or saves with them.
+const refuseVisits: Interceptor = next => async req => {
+  const allowed = async (message: Message) => {
+    if (BY_VISITS.test(toJsonString(req.method.input, message)) && (await lacksVisits())) {
+      throw new ConnectError(t`This server can't filter by visits yet`, Code.FailedPrecondition)
+    }
+    return message
+  }
+  if (!req.stream) {
+    await allowed(req.message)
+    return next(req)
+  }
+  const { message: messages } = req
+  const sent = async function* () {
+    for await (const message of messages) yield allowed(message)
+  }
+  return next({ ...req, message: sent() })
+}
+
 export const transportAtom = atom(() => {
   return createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [trackChanges, authBearer, protovalidate, reportFaults],
+    interceptors: [trackChanges, refuseVisits, authBearer, protovalidate, reportFaults],
     // Without this a hung request hangs until the tab closes, and a page whose only "loading"
     // signal is absent data spins forever. A deadline turns it into a ConnectError the callers
     // already handle. Generous, so a slow insights query over a wide range still lands.

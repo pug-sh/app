@@ -88,7 +88,9 @@ describe('dashboard shared filter loading', () => {
   // The events of its charts needn't have a page.
   it('offers visits by what the whole project sends', async () => {
     const website = create(GetFilterSchemaResponseSchema, { autoPropertyKeys: [{ name: '$pathname' }] })
-    getSchema.mockImplementation(({ eventKind }: { eventKind: string }) => Promise.resolve(eventKind ? scoped : website))
+    getSchema.mockImplementation(({ eventKind }: { eventKind: string }) =>
+      Promise.resolve(eventKind ? scoped : website),
+    )
     render(
       <Provider>
         <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />

@@ -147,11 +147,7 @@ export const removeFilter = (
 }
 
 // The values currently selected for `property` (empty when it isn't filtered).
-export const filterValues = (
-  filters: readonly ActiveFilter[],
-  property: string,
-  source = propertySource(property),
-) => {
+export const filterValues = (filters: readonly ActiveFilter[], property: string, source = propertySource(property)) => {
   const existing = findFilter(filters, property, source)
   return existing ? valuesOf(existing) : []
 }
@@ -177,7 +173,16 @@ export const filterGroupFields = (filters: readonly ActiveFilter[]) => ({
 })
 
 export const filterChips = (filters: readonly ActiveFilter[]) =>
-  filters.flatMap(filter => valuesOf(filter).map(value => ({ property: filter.property, source: filter.source, value })))
+  filters.flatMap(filter =>
+    valuesOf(filter).map(value => ({ property: filter.property, source: filter.source, value })),
+  )
+
+/** The filters by the events themselves alone, for a server that knows no visits, with one for each property. */
+export const byEventsAlone = (filters: readonly ActiveFilter[]) =>
+  filterChips(filters).reduce<ActiveFilter[]>(
+    (kept, { property, value }) => (hasFilter(kept, property, value) ? kept : toggleFilter(kept, property, value)),
+    [],
+  )
 
 const PROPERTY_LABELS: Record<string, MessageDescriptor> = {
   $pathname: msg`Page`,

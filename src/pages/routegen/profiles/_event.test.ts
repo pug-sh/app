@@ -1,11 +1,9 @@
-import { create, createRegistry, type MessageInitShape } from '@bufbuild/protobuf'
-import { createValidator } from '@bufbuild/protovalidate'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import {
-  file_shared_profiles_v1_profiles,
   ListRequestSchema,
   type ProfileEventSummarySchema,
   ProfileListEventAggregation,
@@ -17,6 +15,7 @@ import { type ActiveFilter, createFilter } from '@/components/event-filters/filt
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { defaultRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { validator } from '@/network/validator'
 import { addressRange, eventConditionRequest, eventNumbers, measureOf } from './_event'
 
 const range = { from: new Date('2026-03-01T00:00:00Z'), to: new Date('2026-03-08T00:00:00Z') }
@@ -48,9 +47,6 @@ describe('measureOf', () => {
 
 // The list is a stream, which the transport's own check skips, so these rules would first run on the server.
 describe('eventConditionRequest', () => {
-  const validator = createValidator({
-    registry: createRegistry(file_shared_profiles_v1_profiles, file_common_v1_filters),
-  })
   const check = (request: MessageInitShape<typeof ListRequestSchema>) =>
     validator.validate(ListRequestSchema, create(ListRequestSchema, request)).kind
   const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
