@@ -34,6 +34,7 @@ export const NumbersAndChart = ({
   chart,
   below = false,
   canStandBeside,
+  shrinks,
   question,
   mayLeave = 0,
   placeholder,
@@ -45,6 +46,8 @@ export const NumbersAndChart = ({
   // Whether the numbers go under the chart, where they aren't beside it.
   below?: boolean
   canStandBeside: boolean
+  // Whether the chart gets smaller before a number is left out, where they can't stand beside it.
+  shrinks: boolean
   // What the chart was asked for and how it's drawn. A later answer to the same never moves the numbers.
   question: readonly unknown[]
   // How many of the numbers can still turn out to be of events that have never come in. Those get a line under the
@@ -58,6 +61,7 @@ export const NumbersAndChart = ({
   const box = useRef<HTMLDivElement>(null)
   const under = useRef<HTMLDivElement>(null)
   const last = useRef<{ measured: readonly unknown[]; form: Fit['form'] }>(undefined)
+  const seen = useRef({ height: 0, edited: false, lent: 0 })
   const [fit, setFit] = useState<Fit | undefined>(props ? undefined : { form: 'usual', shown: 0 })
 
   const summary = useMemo(() => props && summarize(props), [props])
@@ -69,7 +73,15 @@ export const NumbersAndChart = ({
   const measure = useEffectEvent(() => {
     if (!summary || !box.current || !under.current) return
     const count = summary.numbers.length
-    const { width, height } = box.current.getBoundingClientRect()
+    const { width, height: inside } = box.current.getBoundingClientRect()
+    // A tile has another header while its board is edited. The numbers stay where they'll be once that is gone.
+    const edited = !!box.current.closest('[data-tile-editing]')
+    const was = seen.current
+    let lent = 0
+    if (edited && was.edited) lent = was.lent
+    else if (edited && was.height > 0) lent = was.height - inside
+    seen.current = { height: inside, edited, lent }
+    const height = inside + lent
     const taken = under.current.getBoundingClientRect().height
     const room = { width, height: taken > 0 ? height - taken - LINE_GAP * rem : height, rem }
     const measured = [...question, canStandBeside, room.width, room.height]
@@ -85,7 +97,7 @@ export const NumbersAndChart = ({
           line: summary.line * rem,
           wholeLine: whole,
         },
-        { canStandBeside, kept },
+        { canStandBeside, shrinks, kept },
       )
 
     // Nothing is laid out, as on a page that isn't shown.

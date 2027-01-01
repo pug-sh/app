@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Fit, fitNumbers } from './fit-numbers'
+import { fitNumbers } from './fit-numbers'
 
 // As summary-stats.tsx works them out for plain counts, whose longest line takes 180px with its whole name.
 const EVENTS = { named: false, column: 144, withTrend: 144, line: 128, wholeLine: 180 }
@@ -7,6 +7,8 @@ const SPLIT = { named: true, column: 128, withTrend: 128, line: 128, wholeLine: 
 
 const HALF = { width: 438, height: 238 }
 const THIRD = { width: 276, height: 238 }
+const PHONE = { width: 324, height: 254 }
+const SMALLEST = { width: 114, height: 185 }
 
 const fit = (
   room: Parameters<typeof fitNumbers>[0],
@@ -23,8 +25,8 @@ describe('numbers that leave the chart its height', () => {
     ['a third at 1280px', THIRD, 2],
     ['a third at 1440px', { width: 329, height: 238 }, 4],
     ['a third at 1920px', { width: 489, height: 238 }, 6],
-    ['a phone', { width: 324, height: 254 }, 4],
-    ['the smallest', { width: 114, height: 185 }, 1],
+    ['a phone', PHONE, 4],
+    ['the smallest', SMALLEST, 1],
   ])('stay as they are, and one more no longer fits: %s', (_, room, most) => {
     expect(fit(room, { ...EVENTS, count: most })).toEqual({ form: 'usual', shown: most })
     expect(fit(room, { ...EVENTS, count: most + 1 }).form).not.toBe('usual')
@@ -92,13 +94,49 @@ describe('numbers that no longer fit above the chart', () => {
 
   it('take as many columns as their names leave, and two with names that are cut', () => {
     const above = { canStandBeside: false }
-    const columns = (wholeLine: number) => (fit(HALF, { ...EVENTS, wholeLine, count: 9 }, above) as Fit).columns
+    const columns = (wholeLine: number) => fit(HALF, { ...EVENTS, wholeLine, count: 9 }, above).columns
     expect([90, 135, 136, 300].map(columns)).toEqual([3, 3, 2, 2])
+  })
+
+  it('have their whole names where there is a line for each, and go in two columns from the next one on', () => {
+    expect(fit(THIRD, { ...EVENTS, count: 3 })).toEqual({ form: 'lines', columns: 1, shown: 3 })
+    expect(fit(THIRD, { ...EVENTS, count: 4 })).toEqual({ form: 'lines', columns: 2, shown: 4 })
+    expect(fit(THIRD, { ...EVENTS, wholeLine: 120, count: 3 })).toEqual({ form: 'lines', columns: 2, shown: 3 })
   })
 
   it('say at least one of them, and how many more there are', () => {
     expect(fit({ width: 114, height: 153 }, { ...EVENTS, count: 2 })).toEqual({ form: 'lines', columns: 1, shown: 2 })
     expect(fit({ width: 114, height: 153 }, { ...EVENTS, count: 5 })).toEqual({ form: 'lines', columns: 1, shown: 1 })
+  })
+})
+
+// Nobody can tell its parts without their names, and it can be read at half the height.
+describe('the numbers of a pie', () => {
+  const pie = { shrinks: true }
+
+  it.each([
+    ['a third at 1280px', THIRD, 12],
+    ['a third at 1440px', { width: 329, height: 238 }, 12],
+    ['a phone', PHONE, 12],
+    ['the smallest', SMALLEST, 4],
+  ])("stay above it while it gets smaller, where they can't stand beside it: %s", (_, room, most) => {
+    expect(fit(room, { ...SPLIT, count: most }, pie)).toEqual({ form: 'usual', shown: most })
+    expect(fit(room, { ...SPLIT, count: most + 1 }, pie).form).toBe('lines')
+  })
+
+  it('do so too where somebody chose that place', () => {
+    const chosen = { ...pie, canStandBeside: false }
+    expect(fit(HALF, { ...SPLIT, count: 18 }, chosen)).toEqual({ form: 'usual', shown: 18 })
+    expect(fit(HALF, { ...SPLIT, count: 19 }, chosen).form).toBe('lines')
+  })
+
+  it('stand beside it as soon as they do beside any other chart', () => {
+    expect(fit(HALF, { ...SPLIT, count: 12 }, pie)).toEqual({ form: 'usual', shown: 12 })
+    expect(fit(HALF, { ...SPLIT, count: 13 }, pie)).toEqual({ form: 'beside', shown: 7 })
+  })
+
+  it('stay there once a later answer has more of them, whose place is for the rest', () => {
+    expect(fit(THIRD, { ...SPLIT, count: 13 }, { ...pie, kept: 'usual' })).toEqual({ form: 'usual', shown: 11 })
   })
 })
 

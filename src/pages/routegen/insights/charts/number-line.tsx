@@ -24,13 +24,14 @@ export const NumberLine = ({
       </span>
       {unit ? <span className="-ml-1 whitespace-nowrap text-xs text-muted-foreground">{unit}</span> : null}
     </span>
-    <span className="flex min-w-0 items-center gap-2">
-      <span translate="no" className="truncate text-xs text-muted-foreground">
+    <span className="flex min-w-0 items-center text-xs text-muted-foreground">
+      <span translate="no" className="truncate">
         {name}
       </span>
       {growth ? (
-        <span className="max-w-[calc((100cqw_-_var(--growth-track)_+_1px)*999)] shrink-0 overflow-hidden whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-          {growth.value}
+        // Its gap goes with it where there is no room for it, or the name would be cut for nothing.
+        <span className="max-w-[calc((100cqw_-_var(--growth-track)_+_1px)*999)] shrink-0 overflow-hidden whitespace-nowrap tabular-nums">
+          <span className="pl-2">{growth.value}</span>
         </span>
       ) : null}
     </span>

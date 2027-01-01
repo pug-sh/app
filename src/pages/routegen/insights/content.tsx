@@ -1204,6 +1204,8 @@ export const InsightsContent = memo(function InsightsContent({
           chart={chart}
           below={resolvedLegendPosition === 'bottom'}
           canStandBeside={!legendChosen && !needsWidth}
+          // Nobody can tell its parts without their names.
+          shrinks={viewMode === 'pie'}
           question={[resultSpec, viewMode, analysis, valueFormat]}
           mayLeave={mayLeave}
           placeholder={renderPending()}

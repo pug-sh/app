@@ -562,11 +562,11 @@ describe('a tile whose numbers may have to move for those words', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const kind of others) cameIn[kind] = at('02:00:00')
-    giveSizes(element =>
-      element.classList.contains('empty:hidden')
-        ? { width: 438, height: element.children.length * 20 }
-        : { width: 438, height: 238 },
-    )
+    giveSizes(element => {
+      if (!element.classList.contains('empty:hidden')) return { width: 438, height: 238 }
+      const lines = element.children.length
+      return { width: lines > 0 ? 438 : 0, height: lines * 20 }
+    })
   })
 
   it('waits for the names, and is then drawn once', async () => {
@@ -576,6 +576,17 @@ describe('a tile whose numbers may have to move for those words', () => {
     expect(drawn()).toBeUndefined()
     expect(document.querySelector('[data-slot="skeleton"]')).toBeTruthy()
 
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(drawn()).toBe('beside')
+  })
+
+  // Without both there is room for the other two above the chart, and without one of them there isn't.
+  it('waits for the names of two events too, of which one may be in', async () => {
+    const landNames = holdNames()
+    await board({ spec: trend('purchase', 'signed_up', 'refunded', 'wishlist_added') })
+    expect(drawn()).toBeUndefined()
+    cameIn.refunded = new Date('2026-12-20T12:00:00Z')
     await landNames({ isThere: true })
     expect(screen.getByText(NONE_YET)).toBeTruthy()
     expect(drawn()).toBe('beside')

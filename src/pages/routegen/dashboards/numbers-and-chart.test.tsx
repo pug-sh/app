@@ -20,7 +20,12 @@ import { giveSizes } from '@/test/lay-out'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}) }
+  return {
+    orgsRPCAtom: atom({}),
+    projectsRPCAtom: atom({}),
+    insightsRPCAtom: atom({}),
+    annotationsRPCAtom: atom({}),
+  }
 })
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
@@ -29,6 +34,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 }))
 
 const { InsightTileView } = await import('./insight-tile-view')
+const { TileShell } = await import('./tiles')
 
 // What a tile has under its title: half of a board, and a third of one, in a window of 1280px.
 const HALF = { width: 438, height: 238 }
@@ -72,16 +78,22 @@ type Tile = Partial<ComponentProps<typeof InsightTileView>> & {
   view?: DashboardTileViewMode
   options?: MessageInitShape<typeof VisualizationOptionsSchema>
   room?: { width: number; height: number }
+  editing?: boolean
 }
-// The tile's own props, and the size it has. `resize` gives it another.
-const draw = ({ view = DashboardTileViewMode.LINE, options, room = HALF, ...props }: Tile = {}) => {
+// The tile's own props, and the size of what it holds. `resize` gives it another, and `growLines` the lines under its
+// chart. While the board is edited its header is taller, which takes 8px from it.
+const draw = ({ view = DashboardTileViewMode.LINE, options, room = HALF, editing = false, ...props }: Tile = {}) => {
   let size = room
+  let lineHeight = 16
+  let isEdited = editing
   const redrawn = vi.fn()
-  // The lines under the chart are 16px each.
-  const sizes = giveSizes(element =>
-    element.classList.contains('empty:hidden') ? { ...size, height: element.children.length * 16 } : size,
-  )
-  const tileOf = (more: Partial<Tile>) => (
+  // Where there are no lines under the chart, nothing is left of their box.
+  const sizes = giveSizes(element => {
+    if (!element.classList.contains('empty:hidden')) return { ...size, height: size.height - (isEdited ? 8 : 0) }
+    const lines = element.children.length
+    return lines > 0 ? { ...size, height: lines * lineHeight } : { width: 0, height: 0 }
+  })
+  const bodyOf = (more: Partial<Tile>) => (
     <Profiler id="tile" onRender={redrawn}>
       <InsightTileView
         tile={create(DashboardTileSchema, { id: 't1', viewMode: view, visualization: more.options ?? options })}
@@ -95,13 +107,32 @@ const draw = ({ view = DashboardTileViewMode.LINE, options, room = HALF, ...prop
       />
     </Profiler>
   )
-  const { rerender } = render(tileOf({}))
+  let body = bodyOf({})
+  const tile = () => (
+    <TileShell tile={create(DashboardTileSchema, { id: 't1' })} editing={isEdited} onPatch={() => {}}>
+      {body}
+    </TileShell>
+  )
+  const { rerender } = render(tile())
   redrawn.mockClear()
   return {
     redrawn,
-    answer: (more: Partial<Tile>) => rerender(tileOf(more)),
+    answer: (more: Partial<Tile>) => {
+      body = bodyOf(more)
+      rerender(tile())
+    },
+    // It leaves the chart alone, so only its size tells.
+    edit: (editing: boolean) => {
+      isEdited = editing
+      rerender(tile())
+      sizes()
+    },
     resize: (next: { width: number; height: number }) => {
       size = next
+      sizes()
+    },
+    growLines: (height: number) => {
+      lineHeight = height
       sizes()
     },
   }
@@ -152,6 +183,7 @@ describe('the numbers of a tile', () => {
 
   it.each([
     ['a tile with no width to spare', { room: THIRD }],
+    ['a split in one', { ...split(12), room: THIRD }],
     ['a table', { view: DashboardTileViewMode.TABLE }],
     ['bars next to each other', { view: DashboardTileViewMode.BAR_GROUPED }],
     ['a place that somebody chose', { options: { legendPosition: VisualizationOptions_LegendPosition.TOP } }],
@@ -177,10 +209,21 @@ describe('the numbers of a tile', () => {
     expect(screen.queryByRole('button', { name: /more/ })).toBeNull()
   })
 
-  it('leave a pie its height as they do a line', () => {
+  it('stand beside a pie too', () => {
     draw({ ...split(13), view: DashboardTileViewMode.PIE })
     expect(form()).toBe('beside')
     expect(names().slice(0, 2)).toEqual(['City 1', 'City 2'])
+  })
+
+  // Nobody can tell its parts without their names, and it can be read at half the height.
+  it.each([
+    ['a tile with no width to spare', 12, { room: THIRD }],
+    ['a place that somebody chose', 18, { options: { legendPosition: VisualizationOptions_LegendPosition.BOTTOM } }],
+  ])('have a pie get smaller before one of them is left out: %s', (_, values, tile) => {
+    draw({ ...split(values), view: DashboardTileViewMode.PIE, ...tile })
+    expect(form()).toBe('usual')
+    expect(names()).toHaveLength(values)
+    expect(screen.queryByRole('button', { name: /more/ })).toBeNull()
   })
 
   it('leave room for a line under the chart', () => {
@@ -188,6 +231,13 @@ describe('the numbers of a tile', () => {
     expect(form()).toBe('usual')
     answer({ options: { rollingWindow: 7 } })
     expect(screen.getByText('7-day average')).toBeTruthy()
+    expect(form()).toBe('beside')
+  })
+
+  it('leave it also once that line takes more of them by itself', () => {
+    const { growLines } = draw({ ...events(2), options: { rollingWindow: 7 } })
+    expect(form()).toBe('usual')
+    growLines(64)
     expect(form()).toBe('beside')
   })
 
@@ -277,6 +327,24 @@ describe('the place of the numbers', () => {
     resize({ width: 1400, height: 238 })
     expect(form()).toBe('usual')
     expect(chart()).toBe(before)
+  })
+
+  it('stays while the board is edited, and goes with a size that the tile is given there', () => {
+    const { edit, resize } = draw(events(4))
+    edit(true)
+    expect(form()).toBe('usual')
+    resize({ width: 438, height: 230 })
+    expect(form()).toBe('beside')
+    resize(HALF)
+    expect(form()).toBe('usual')
+    resize({ width: 438, height: 230 })
+    edit(false)
+    expect(form()).toBe('beside')
+  })
+
+  it('goes by what a tile has there where it is added while the board is edited', () => {
+    draw({ ...events(2), editing: true })
+    expect(form()).toBe('usual')
   })
 
   it('costs nothing for each pixel of a window that somebody drags', () => {
