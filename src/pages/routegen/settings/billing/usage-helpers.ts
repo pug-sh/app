@@ -145,8 +145,12 @@ const lastDayBefore = (end: Date) => new Date(end.getTime() - DAY_MS)
 
 export const formatPeriod = (start: Date, end: Date) => {
   const last = lastDayBefore(end)
-  const sameYear = start.getUTCFullYear() === last.getUTCFullYear()
-  return formatSpan(sameYear ? formatUtcDay(start) : formatUTCDate(start), formatUTCDate(last))
+  const [firstDay, lastDay, year] = [formatUTCDate(start), formatUTCDate(last), start.getUTCFullYear()]
+  if (year !== last.getUTCFullYear()) return formatSpan(firstDay, lastDay)
+  // Once for both, which is before them in Chinese.
+  return firstDay.startsWith(`${year}`)
+    ? formatSpan(firstDay, formatUtcDay(last))
+    : formatSpan(formatUtcDay(start), lastDay)
 }
 
 /** What a chart calls billing periods, each by the day it begins on. */

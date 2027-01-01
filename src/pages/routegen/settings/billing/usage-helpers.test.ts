@@ -1,6 +1,7 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { speak } from '@/test/speak'
 import { inZone } from '@/test/timezone'
 import { bucketsUpTo, DAY_MS } from './usage-buckets'
 import {
@@ -493,6 +494,16 @@ describe('formatPeriod', () => {
   it('gives the start its year when the window crosses one', () => {
     const label = formatPeriod(new Date('2025-10-14T00:00:00Z'), new Date('2026-10-14T00:00:00Z'))
     expect(label).toBe('Oct 14, 2025 – Oct 13, 2026')
+  })
+
+  // A Chinese date begins with its year, so "8月1日 – 2026年8月31日" would give it to the last day alone.
+  it.each([
+    ['zh', '2026年8月1日 – 8月31日', '2025年10月14日 – 2026年10月13日'],
+    ['pt', '1 de ago. – 31 de ago. de 2026', '14 de out. de 2025 – 13 de out. de 2026'],
+  ] as const)('gives the year of both days where %s reads it', (language, ofOneYear, ofTwo) => {
+    speak(language)
+    expect(formatPeriod(new Date('2026-08-01T00:00:00Z'), new Date('2026-09-01T00:00:00Z'))).toBe(ofOneYear)
+    expect(formatPeriod(new Date('2025-10-14T00:00:00Z'), new Date('2026-10-14T00:00:00Z'))).toBe(ofTwo)
   })
 
   it('holds the UTC boundary west of UTC', () => {
