@@ -58,10 +58,24 @@ describe('specReadsBotOnlyData', () => {
       { property: '$bot_reason', operator: FilterOperator.NOT_EQUALS, value: 'GPTBot' },
       { property: '$crawler_company', operator: FilterOperator.NOT_IN, values: ['OpenAI'] },
       { property: '$crawler_verified', operator: FilterOperator.NOT_CONTAINS, value: 'fail' },
-      { property: '$bot', operator: FilterOperator.IS_NOT_SET },
     ]
     expect(specReadsBotOnlyData({ events: [{ event: { kind: 'page_view', filters: negations } }] })).toBe(false)
     expect(specReadsBotOnlyData({ filterGroups: [{ filters: negations }] })).toBe(false)
+  })
+
+  // What people do has the flag too, as "false".
+  it.each([
+    ['is false', { operator: FilterOperator.EQUALS, value: 'false' }, false],
+    ['is not false', { operator: FilterOperator.NOT_EQUALS, value: 'false' }, true],
+    ['is not true', { operator: FilterOperator.NOT_EQUALS, value: 'true' }, false],
+    ['is set', { operator: FilterOperator.IS_SET }, false],
+    ['is among true alone', { operator: FilterOperator.IN, values: ['true'] }, true],
+    ['is among true and false', { operator: FilterOperator.IN, values: ['true', 'false'] }, false],
+    ['is not among false', { operator: FilterOperator.NOT_IN, values: ['false'] }, true],
+    ['contains a part of both', { operator: FilterOperator.CONTAINS, value: 'e' }, false],
+    ['lacks a part of false', { operator: FilterOperator.NOT_CONTAINS, value: 'fa' }, true],
+  ])('sees a filter on the bot flag only where no person passes it: it %s', (_, filter, isSeen) => {
+    expect(specReadsBotOnlyData({ filterGroups: [{ filters: [{ property: '$bot', ...filter }] }] })).toBe(isSeen)
   })
 
   it('leaves an ordinary query alone', () => {
