@@ -91,6 +91,18 @@ export const autoGranularity = (range: TimeRange | undefined) => {
   return Granularity.MONTH
 }
 
+// Under three whole weeks or months, too few bars to read. The hour is for the clocks, as above.
+const SHORT_RANGE_MS: Partial<Record<Granularity, number>> = {
+  [Granularity.WEEK]: 20 * DAY_MS + HOUR_MS,
+  [Granularity.MONTH]: 83 * DAY_MS + HOUR_MS,
+}
+
+// Whether a dashboard by week or month draws the range by day instead (see board-granularity.ts).
+export const isShortFor = (granularity: Granularity, range: TimeRange) => {
+  const short = SHORT_RANGE_MS[granularity]
+  return short !== undefined && rangeDurationMs(range) <= short
+}
+
 // Keep a granularity valid for the range: UNSPECIFIED stays auto, an allowed value is kept
 // as-is, and a too-fine value is bumped to the smallest/finest granularity that still fits.
 // (Day is valid up to exactly 365 days, so a 12-month range keeps Day; a ~400-day range bumps

@@ -184,7 +184,7 @@ describe('How often', () => {
   })
 
   // The number of buckets is no concern of a chart without any, but each size of them has a longest range. January 9,
-  // 2024, was no Sunday, when a week of ours starts.
+  // 2024, was no Monday, when a week starts.
   it.each([
     ['an hour', '2026-01-06T05:30Z', '2026-01-06T05:00Z', Granularity.DAY],
     ['a day in more than two weeks', '2025-12-20T05:30Z', '2025-12-20T00:00Z', Granularity.DAY],

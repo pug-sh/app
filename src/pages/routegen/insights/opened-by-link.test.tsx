@@ -197,8 +197,8 @@ describe('Insights, opened by a link', () => {
   it('starts where the link does until somebody picks other bars', async () => {
     await openExample('a trend from midnight UTC')
 
-    // The Sunday before, as the project has it.
-    expect(startOf(await pick('granularity', 'Week'))).toBe('2026-11-28T18:30:00.000Z')
+    // The Monday before, as the project has it.
+    expect(startOf(await pick('granularity', 'Week'))).toBe('2026-11-29T18:30:00.000Z')
     expect(address().has('xf')).toBe(false)
   })
 

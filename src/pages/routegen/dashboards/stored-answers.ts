@@ -1,5 +1,6 @@
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
+import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { errorReason } from '@/lib/rpc-error'
@@ -83,8 +84,8 @@ export const replaceIfOld = async <T extends { age?: AnswerAge }>(
 export type StoredAnswers = {
   refreshes: number
   report: (tileId: string, computedAt: Date | undefined) => void
-  // The board's range, and its tiles' buckets, as its Refresh would leave them now, for a tile's own Refresh.
-  refreshed: () => { range: TimeRange | undefined; granularity: Granularity | undefined }
+  // The board's range, and a tile's buckets, as the board's Refresh would leave them now, for the tile's own Refresh.
+  refreshed: (tile: DashboardTile) => { range: TimeRange | undefined; granularity: Granularity | undefined }
 }
 
 export const withAnswerTime = (times: ReadonlyMap<string, number>, tileId: string, computedAt: Date | undefined) => {

@@ -297,7 +297,7 @@ export const useVendoredChartPrep = (
     () => ({
       axis: (date: Date) => formatAxisDate(date, granularity, timeZone, axisNeedsDay),
       tooltip: (date: Date) => formatTooltipDate(date, granularity, timeZone),
-      title: (date: Date) => formatTooltipTitle(date, timeZone),
+      title: (date: Date) => formatTooltipTitle(date, granularity, timeZone),
       within: (date: Date, start: Date) => formatWithinBucket(date, start, granularity, timeZone),
       bucketEnd: (start: Date) => nextZoneBucket(start, granularity, timeZone),
     }),

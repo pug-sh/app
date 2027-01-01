@@ -70,6 +70,14 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ['return [0, maxValue <= 0 ? 100 : maxValue * 1.1];', 'return [0, maxValue <= 0 ? 100 : maxValue];'],
     ['return [0, (maxValue > 0 ? maxValue : 100) * 1.1];', 'return [0, maxValue > 0 ? maxValue : 100];'],
   ],
+  // Upstream puts a bar at its date but makes them all as wide as an average month allows, so February's and March's
+  // nearly touched. Here each gets the same room. Only a chart of bars has an inset, and it has a row for every bucket.
+  'time-series-chart-shell.tsx': [
+    [
+      'return scaleTime()\n      .domain([minTime, maxTime])\n      .range([xEdgeInset, innerWidth - xEdgeInset]);',
+      'const bars = xEdgeInset > 0 && !xDomain; return scaleTime()\n      .domain(bars ? plotData.map(xAccessor) : [minTime, maxTime])\n      .range(bars ? plotData.map((_, i) => (2 * i + 1) * xEdgeInset) : [xEdgeInset, innerWidth - xEdgeInset]);',
+    ],
+  ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
   // Treemap's accessible table takes a formatter. Use it for the drawn cells as well, and name a cell by formatRow,
