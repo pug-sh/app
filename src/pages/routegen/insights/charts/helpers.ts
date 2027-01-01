@@ -63,7 +63,8 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
     const day = fmtDay(d, timeZone)
     return `${day} ${clock}`
   }
-  if (granularity === Granularity.MONTH) return fmtInZone(d, timeZone, { month: 'short', year: '2-digit' })
+  // The year in full: "Dec 26" is a day.
+  if (granularity === Granularity.MONTH) return fmtInZone(d, timeZone, { month: 'short', year: 'numeric' })
   return fmtInZone(d, timeZone, { month: 'short', day: 'numeric' })
 }
 
