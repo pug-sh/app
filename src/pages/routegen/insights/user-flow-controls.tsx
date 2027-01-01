@@ -180,15 +180,13 @@ export const UserFlowControls = ({
           value={config.scope}
           onChange={scope => onChange({ ...config, scope })}
         />
-        {form === 'start'
-          ? null
-          : leaveOut.map(name => (
-              <LeftOutChip
-                key={name}
-                name={isProperty ? propertyValueLabel(nodeProperty, name) : name}
-                onRemove={() => onChange({ ...config, leaveOut: leaveOut.filter(other => other !== name) })}
-              />
-            ))}
+        {leaveOut.map(name => (
+          <LeftOutChip
+            key={name}
+            name={isProperty ? propertyValueLabel(nodeProperty, name) : name}
+            onRemove={() => onChange({ ...config, leaveOut: leaveOut.filter(other => other !== name) })}
+          />
+        ))}
       </div>
     </div>
   )

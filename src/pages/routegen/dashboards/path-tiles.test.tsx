@@ -18,7 +18,7 @@ import {
   UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EmptyQualifier } from '@/components/activity-map-view'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, VISITS } from '@/test/path-answers'
 import { sentence } from '@/test/sentence'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
@@ -96,6 +96,7 @@ describe('a tile of the paths of an event', () => {
     ['before', BEFORE, 'nothing before 13%'],
     ['on the way', GOT_THERE, 'more steps'],
     ['instead', DID_NOT, 'came back later'],
+    ['from the start of a visit', VISITS, 'Step 1'],
   ])('draws them: %s', async (_, { query: flow, result }, drawn) => {
     show(flow, result)
     // Once in the drawing, and again in what it says without one.
