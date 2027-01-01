@@ -128,3 +128,9 @@ describe.each(translated)('the texts in %s', async language => {
     expect(wrong(pasted)).toEqual([])
   })
 })
+
+// «Задерживать» can mean to stop, but of events it reads as to delay.
+it('say in Russian that ad blockers stop events, not that they delay them', async () => {
+  const stopped = (await textsOf('ru')).filter(({ english }) => /ad blockers may stop/i.test(english))
+  expect(stopped.map(({ translation }) => translation).filter(words => !words.includes('блокировать'))).toEqual([])
+})

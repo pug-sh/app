@@ -196,7 +196,8 @@ const ProxyTodo = ({
   )
 }
 
-// What a removal leaves to do elsewhere.
+// What a removal leaves to do elsewhere. Several projects can have the same name, and the record of one that never worked
+// may serve something else.
 const Consequence = ({ endpoint }: { endpoint: Endpoint }) => {
   if (!isName(endpoint)) {
     return (
@@ -211,11 +212,16 @@ const Consequence = ({ endpoint }: { endpoint: Endpoint }) => {
       <Trans>
         Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of
         its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS
-        record too.
+        record too, unless another project still uses it.
       </Trans>
     )
   }
-  return <Trans>If it's still in your site's code or in your DNS, remove it there too.</Trans>
+  return (
+    <Trans>
+      If it's still in your site's code or in your DNS, remove it there too, unless another project or something else
+      still uses it.
+    </Trans>
+  )
 }
 
 export const EndpointRow = ({

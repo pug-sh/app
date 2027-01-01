@@ -7218,8 +7218,8 @@ msgid "If a server sends them, its clock must be right and its times in UTC or w
 msgstr "Si los envía un servidor, su reloj debe estar en hora y las horas deben ir en UTC o con la diferencia horaria."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "If it's still in your site's code or in your DNS, remove it there too."
-msgstr "Si aún está en el código de tu sitio o en tu DNS, quítalo también de ahí."
+msgid "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it."
+msgstr "Si aún está en el código de tu sitio o en tu DNS, quítalo también de ahí, a menos que otro proyecto u otra cosa lo siga usando."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 #: src/pages/routegen/settings/project/name-todo.tsx
@@ -13239,6 +13239,10 @@ msgid "The profile id, IP address, location finer than the city, ad-click ids an
 msgstr "El ID del perfil, la dirección IP, la ubicación más precisa que la ciudad, los ID de clics en anuncios y los parámetros de las URL"
 
 #: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one."
+msgstr "El registro pasa por el proxy de Cloudflare, así que no vemos adónde apunta. Si es el de arriba, configúralo como “DNS only”. Si otra cosa usa este subdominio, elige otro."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."
 msgstr "El registro pasa por el proxy de Cloudflare, así que no vemos adónde apunta. Configúralo como “DNS only”."
 
@@ -15854,8 +15858,8 @@ msgid "Your site refuses Pug's check. If that is its bot protection, let {paths}
 msgstr "Tu sitio rechaza la comprobación de Pug. Si es por su protección contra bots, permite el acceso a {paths}."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too."
-msgstr "Tu sitio todavía envía eventos a través de este subdominio, así que primero deja su código como estaba. De lo contrario, los bloqueadores de anuncios pueden detener más eventos, y no llega ninguno si el sitio carga Pug solo a través de este subdominio. Cuando lo hayas quitado aquí, elimina también su registro DNS."
+msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it."
+msgstr "Tu sitio todavía envía eventos a través de este subdominio, así que primero deja su código como estaba. De lo contrario, los bloqueadores de anuncios pueden detener más eventos, y no llega ninguno si el sitio carga Pug solo a través de este subdominio. Cuando lo hayas quitado aquí, elimina también su registro DNS, a menos que otro proyecto lo siga usando."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."

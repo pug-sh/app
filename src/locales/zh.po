@@ -7218,8 +7218,8 @@ msgid "If a server sends them, its clock must be right and its times in UTC or w
 msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用 UTC 或带有时区偏移。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "If it's still in your site's code or in your DNS, remove it there too."
-msgstr "如果它仍在你网站的代码或 DNS 中，也请在那里移除。"
+msgid "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it."
+msgstr "如果它仍在你网站的代码或 DNS 中，也请在那里移除，除非其他项目仍在使用它，或它另有用途。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 #: src/pages/routegen/settings/project/name-todo.tsx
@@ -13239,6 +13239,10 @@ msgid "The profile id, IP address, location finer than the city, ad-click ids an
 msgstr "用户档案 ID、IP 地址、比城市更精确的位置、广告点击 ID 和 URL 查询字符串"
 
 #: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one."
+msgstr "该记录经过 Cloudflare 的代理，因此我们看不到它指向哪里。如果它就是上面的记录，请将其设为“DNS only”。如果这个子域名另有用途，请选择其他子域名。"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."
 msgstr "该记录经过 Cloudflare 的代理，因此我们看不到它指向哪里。请将其设为“DNS only”。"
 
@@ -15854,8 +15858,8 @@ msgid "Your site refuses Pug's check. If that is its bot protection, let {paths}
 msgstr "你的网站拒绝了 Pug 的检查。如果是网站的机器人防护所致，请放行 {paths}。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too."
-msgstr "你的网站仍在通过它发送事件，所以请先将网站代码改回来。否则，广告拦截器可能会拦截更多事件；如果网站只通过这个子域名加载 Pug，则不会再收到任何事件。在这里移除后，请把它的 DNS 记录也删除。"
+msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it."
+msgstr "你的网站仍在通过它发送事件，所以请先将网站代码改回来。否则，广告拦截器可能会拦截更多事件；如果网站只通过这个子域名加载 Pug，则不会再收到任何事件。在这里移除后，请把它的 DNS 记录也删除，除非其他项目仍在使用它。"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."

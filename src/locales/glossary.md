@@ -545,6 +545,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | proxy | прокси | the program on a customer's own site that passes events on to Pug. It keeps its form in every case |
 | path, route | путь, маршрут | of an address, and what leads to the proxy in Cloudflare |
 | name | поддомен | one on the customer's own domain that leads to Pug, such as `data.example.com`. Of a DNS record it is «имя» |
+| ad blocker, to stop | блокировщик рекламы, блокировать | what it does with events. «Задерживать» would read as to delay them |
 | link by email | ссылка из письма | |
 | edits | правки | |
 | Discard | Сбросить | |

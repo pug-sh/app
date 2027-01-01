@@ -52,10 +52,6 @@ const DnsRecord = ({ endpoint: { address, target } }: { endpoint: Endpoint }) =>
   </>
 )
 
-const Hidden = () => (
-  <Trans>The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only.</Trans>
-)
-
 // What is there instead of the record that a new name needs. That may serve something else, or every name of the domain
 // if it is a wildcard, so nobody is told to change it.
 const SeenInstead = ({ endpoint: { address, foundTarget, problem } }: { endpoint: Endpoint }) => {
@@ -89,7 +85,10 @@ const SeenInstead = ({ endpoint: { address, foundTarget, problem } }: { endpoint
   if (problem === PROXIED) {
     return (
       <Found alarming>
-        <Hidden />
+        <Trans>
+          The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to
+          DNS only. If something else uses this name, pick another one.
+        </Trans>
       </Found>
     )
   }
@@ -101,7 +100,11 @@ const LostRecord = ({ endpoint: { foundTarget, problem } }: { endpoint: Endpoint
   const found = <span translate="no">{foundTarget}</span>
   const usualHost = <EventsHost />
 
-  if (problem === PROXIED) return <Hidden />
+  if (problem === PROXIED) {
+    return (
+      <Trans>The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only.</Trans>
+    )
+  }
   if (problem === NO_RECORD) {
     return (
       <Trans>

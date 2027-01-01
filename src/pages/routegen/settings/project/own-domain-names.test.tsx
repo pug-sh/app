@@ -396,7 +396,11 @@ describe('a name', () => {
       '',
       'data.example.com leads somewhere else now. If nothing else uses it, give it the record above instead. Otherwise pick another name.',
     ],
-    [PROXIED, '', "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."],
+    [
+      PROXIED,
+      '',
+      "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one.",
+    ],
   ])('says what Pug sees of its record (%#)', async (problem, foundTarget, words) => {
     answers({ endpoints: [endpoint({ problem, foundTarget })] })
     await mount()
@@ -733,13 +737,13 @@ describe('looking again', () => {
 })
 
 describe('removing', () => {
-  it('says first that the site still uses it, and that its record can go too', async () => {
+  it('says first that the site still uses it, and when its record can go too', async () => {
     answers({ endpoints: [working] })
     deleteEndpoint.mockResolvedValue({})
     await mount()
     await press('Remove data.example.com')
     expect(pageText()).toContain(
-      "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too.",
+      "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it.",
     )
     await press('Keep it')
     expect(pageText()).not.toContain('change its code back')
@@ -758,6 +762,9 @@ describe('removing', () => {
 
   it.each([
     ['waits', waiting],
+    // The page has just told them to pick another name, so its record has to stay.
+    ['serves something else', endpoint({ problem: OTHER_TARGET, foundTarget: 'shops.example.net' })],
+    ['may serve something else', endpoint({ problem: PROXIED })],
     ['is ready', ready],
     ['gets no events any more', quiet],
     ['lost its record', broken(NO_RECORD)],
@@ -766,7 +773,9 @@ describe('removing', () => {
     deleteEndpoint.mockResolvedValue({})
     await mount()
     await press('Remove data.example.com')
-    expect(pageText()).toContain("If it's still in your site's code or in your DNS, remove it there too.")
+    expect(pageText()).toContain(
+      "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it.",
+    )
     expect(pageText()).not.toContain('still sends events')
     expect(deleteEndpoint).not.toHaveBeenCalled()
     // The question stands in place of what there is to do for it.

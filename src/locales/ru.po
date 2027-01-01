@@ -7218,8 +7218,8 @@ msgid "If a server sends them, its clock must be right and its times in UTC or w
 msgstr "Если их отправляет сервер, его часы должны идти верно, а время должно быть в UTC или со смещением."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "If it's still in your site's code or in your DNS, remove it there too."
-msgstr "Если он ещё есть в коде сайта или в DNS, удалите его и там."
+msgid "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it."
+msgstr "Если он ещё есть в коде сайта или в DNS, удалите его и там. Оставьте его, если он используется в другом проекте или для чего-то ещё."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 #: src/pages/routegen/settings/project/name-todo.tsx
@@ -7529,7 +7529,7 @@ msgstr "Она сразу перестанет работать, и вернут
 
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Its DNS record is gone. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Put the record back:"
-msgstr "Его DNS-запись пропала. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут задерживать больше событий. Верните запись:"
+msgstr "Его DNS-запись пропала. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут блокировать больше событий. Верните запись:"
 
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Its DNS record is right, and it has a certificate. Now add the two marked lines to your site:"
@@ -7545,11 +7545,11 @@ msgstr "Его DNS-запись верна, но Pug по нему недост�
 
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Its DNS record leads somewhere else now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
-msgstr "Его DNS-запись теперь ведёт в другое место. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут задерживать больше событий. Верните эту запись:"
+msgstr "Его DNS-запись теперь ведёт в другое место. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут блокировать больше событий. Верните эту запись:"
 
 #: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Its DNS record leads to {found} now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
-msgstr "Его DNS-запись теперь ведёт на {found}. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут задерживать больше событий. Верните эту запись:"
+msgstr "Его DNS-запись теперь ведёт на {found}. Тем временем браузеры отправляют события на {usualHost}, где блокировщики рекламы могут блокировать больше событий. Верните эту запись:"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Its launch becomes the first event. It can take 15 seconds to show up here."
@@ -13239,6 +13239,10 @@ msgid "The profile id, IP address, location finer than the city, ad-click ids an
 msgstr "ID профиля, IP-адрес, местоположение точнее города, ID рекламных кликов и параметры URL"
 
 #: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one."
+msgstr "Запись проходит через прокси Cloudflare, поэтому мы не видим, куда она ведёт. Если это запись, указанная выше, переключите её на «DNS only». Если этот поддомен уже чем-то занят, выберите другой."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."
 msgstr "Запись проходит через прокси Cloudflare, поэтому мы не видим, куда она ведёт. Переключите её на «DNS only»."
 
@@ -15854,8 +15858,8 @@ msgid "Your site refuses Pug's check. If that is its bot protection, let {paths}
 msgstr "Сайт отклоняет проверку Pug. Если дело в защите от ботов, разрешите запросы к {paths}."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
-msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too."
-msgstr "Сайт всё ещё отправляет через него события, поэтому сначала верните прежний код. Иначе блокировщики рекламы могут задерживать больше событий, а если сайт загружает Pug только через этот поддомен, события перестанут приходить совсем. Когда удалите его здесь, удалите и его DNS-запись."
+msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it."
+msgstr "Сайт всё ещё отправляет через него события, поэтому сначала верните прежний код. Иначе блокировщики рекламы могут блокировать больше событий, а если сайт загружает Pug только через этот поддомен, события перестанут приходить совсем. Когда удалите его здесь, удалите и его DNS-запись, если этот поддомен не используется в другом проекте."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."
