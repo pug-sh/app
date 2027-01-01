@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetBillingStatusResponseSchema } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { jwtFor } from '@/test/jwt'
 
 // The RPC atoms are faked, not the transport: a hand-held call is the only way to decide when a
 // response resolves.
@@ -19,10 +20,12 @@ vi.mock('@/api/rpc', async () => {
   return { billingRPCAtom: atom({ getBillingStatus, confirmCheckout }), usageRPCAtom: atom({ getUsage }) }
 })
 
+const { jwtAtom } = await import('@/auth/jwt.atoms')
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const {
   billingAtom,
   confirmCheckoutAtom,
+  dismissedUsageBannerAtom,
   expireBillingAtom,
   loadBillingAtom,
   pollBillingAfterCheckoutAtom,
@@ -435,4 +438,39 @@ describe('expireBillingAtom', () => {
 
     expect(store.get(billingAtom).status?.plan?.slug).toBe('scale')
   })
+})
+
+describe('dismissedUsageBannerAtom', () => {
+  const STORED = 'pug:billingBannerDismissed'
+  const signedIn = () => {
+    const store = newStore()
+    store.set(jwtAtom, jwtFor('cust-1'))
+    return store
+  }
+
+  it('keeps every mark of the period, for each org, and none of an earlier one', () => {
+    const store = signedIn()
+    store.set(dismissedUsageBannerAtom, { orgId: 'org-b', key: '100:over' })
+    for (const key of ['100:over', '100:names', '200:names', '200:caution']) {
+      store.set(dismissedUsageBannerAtom, { orgId: 'org-a', key })
+    }
+    expect(store.get(dismissedUsageBannerAtom)).toEqual({
+      'org-a': ['200:names', '200:caution'],
+      'org-b': ['100:over'],
+    })
+  })
+
+  // Anything can be in storage, and the banner sits on every page.
+  it.each([null, 'a string', { 'org-a': null }, { 'org-a': { caution: true } }, { 'org-a': [5, null] }])(
+    'reads %j as nothing closed',
+    byOrg => {
+      localStorage.setItem(STORED, JSON.stringify({ customerId: 'cust-1', byOrg }))
+      const store = signedIn()
+      const unsubscribe = store.sub(dismissedUsageBannerAtom, () => {})
+      expect(store.get(dismissedUsageBannerAtom)['org-a'] ?? []).toEqual([])
+      store.set(dismissedUsageBannerAtom, { orgId: 'org-a', key: '100:over' })
+      expect(store.get(dismissedUsageBannerAtom)['org-a']).toEqual(['100:over'])
+      unsubscribe()
+    },
+  )
 })

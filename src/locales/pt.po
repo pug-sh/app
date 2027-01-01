@@ -4488,6 +4488,10 @@ msgstr "Combine as letras das linhas com + - * / e ( ). B / A * 100 é B como % 
 msgid "come back in the second week"
 msgstr "voltar na segunda semana"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Comes with a paid plan."
+msgstr "Incluído nos planos pagos."
+
 #: src/pages/routegen/notes/months.ts
 msgid "Coming up"
 msgstr "Em breve"
@@ -8811,6 +8815,14 @@ msgstr "Nome, domínios e SSO desta organização"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "Nome, fuso horário e chaves de API deste projeto"
+
+#: src/components/billing/usage-banner.tsx
+msgid "Names on your own domain come with a paid plan, which {org} doesn't have. Yours keep working for now."
+msgstr "Os subdomínios do seu próprio domínio estão incluídos nos planos pagos, e {org} não tem um plano pago. Os seus continuam funcionando por enquanto."
+
+#: src/lib/error-reasons.ts
+msgid "Names on your own domain come with a paid plan."
+msgstr "Os subdomínios do seu próprio domínio estão incluídos nos planos pagos."
 
 #: src/pages/routegen/ideas/ask-for-goal.tsx
 msgid "Nearly all visitors come without cookies, so Pug can't tell who comes back."
@@ -15692,6 +15704,7 @@ msgid "View insight"
 msgstr "Ver análise"
 
 #: src/components/billing/usage-banner.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 msgid "View plans →"
 msgstr "Ver planos →"
 
@@ -16407,6 +16420,10 @@ msgstr "Você escolheu outro tema para este projeto, então é esse tema que apa
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "You send"
 msgstr "Nome enviado"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "You'd need a paid plan to add it again."
+msgstr "Para adicioná-lo de novo, você precisaria de um plano pago."
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."

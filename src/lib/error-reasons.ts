@@ -49,6 +49,7 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   ENDPOINT_LIMIT_REACHED: msg`A project can have at most 20 addresses. Remove one to add another.`,
   ENDPOINT_TAKEN: msg`This project already has this address.`,
   ENDPOINT_ADDRESS_INVALID: msg`Enter an address with a path, such as www.example.com/data`,
+  ENDPOINT_NAME_NEEDS_PLAN: msg`Names on your own domain come with a paid plan.`,
 
   MCP_OAUTH_DISABLED: msg`This Pug server doesn't let apps connect.`,
 
