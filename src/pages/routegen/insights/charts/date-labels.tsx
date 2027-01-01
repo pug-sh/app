@@ -296,9 +296,11 @@ function TrackedDatePill({ index, x }: { index: number; x: number }) {
 
   // Clamped in CSS so it follows the spring and the ticker's animated width frame by frame:
   // `translate` percentages resolve against the pill's own width.
+  // Under the box, which reaches down to it where it has many lines, and would lose its last ones.
   return createPortal(
     <motion.div
-      className="pointer-events-none absolute z-50"
+      className="pointer-events-none absolute z-45"
+      data-date-pill
       style={
         {
           '--pill-x': discrete ? target : left,

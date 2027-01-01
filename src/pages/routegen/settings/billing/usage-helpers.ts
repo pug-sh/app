@@ -4,9 +4,9 @@ import { getIndexedColor } from '@/lib/event-colors'
 import { dateFormat } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { formatUTCDate, tsToDate, validDate } from '@/lib/timestamp'
+import { asWholeTickerLabel } from '../../insights/charts/helpers'
 import type { ChartPoint } from '../../insights/charts/types'
-
-export const DAY_MS = 24 * 60 * 60 * 1000
+import { bucketsUpTo, DAY_MS, monthAt, openBuckets, sumInto, type UsageBucket } from './usage-buckets'
 
 // Usage is UTC end to end; date-presets.ts anchors on local midnight and would shift every cell a day.
 const floorUtcDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()))
@@ -35,11 +35,29 @@ export const CURRENT_PERIOD = 'period' as const
 
 export type UsageRange = RangeDays | typeof CURRENT_PERIOD
 
-type OrgPeriod = { from: Date; to: Date; label: string }
+// What one bar of a long range is. Shorter ones go by day.
+export type UsageGranularity = 'period' | 'month' | 'day'
+
+// How many billing periods or months each long range has.
+const WHOLE_ONES: Partial<Record<UsageRange, number>> = { 180: 6, 365: 12 }
+
+export const isLongRange = (range: UsageRange) => range in WHOLE_ONES
+
+// `label` names the running one in the list of ranges, `unit` any of them.
+type OrgPeriod = UsageBucket & { label: string; unit: string }
 
 export const rangeOptions = (periodLabel: string | undefined) => {
   const options = RANGE_OPTIONS.map(({ label, value }) => ({ label: i18n._(label), value }))
   return periodLabel ? [{ label: periodLabel, value: CURRENT_PERIOD }, ...options] : options
+}
+
+export const granularityOptions = (periodLabel: string | undefined) => {
+  const options: { label: string; value: UsageGranularity }[] = [
+    { label: t`Month`, value: 'month' },
+    { label: t`Day`, value: 'day' },
+  ]
+  if (periodLabel) options.unshift({ label: periodLabel, value: 'period' })
+  return options
 }
 
 // Whole UTC days [day(start), day(end)), or null when that is empty or past the request's 400-day cap.
@@ -49,13 +67,40 @@ export const orgPeriod = (startMs: number | undefined, endMs: number | undefined
   const to = floorUtcDay(new Date(endMs))
   const span = to.getTime() - from.getTime()
   if (!(span > 0 && span <= 400 * DAY_MS)) return null
-  return { from, to, label: billing ? t`Current billing period` : t`Current period` }
+  if (billing) return { from, to, label: t`Current billing period`, unit: t`Billing period` }
+  return { from, to, label: t`Current period`, unit: t`Period` }
 }
 
-export const resolveUsageWindow = (picked: UsageRange, period: OrgPeriod | null) => {
-  if (picked !== CURRENT_PERIOD) return { key: picked, range: lastNUtcDays(picked) }
-  if (period) return { key: picked, range: { from: period.from, to: period.to }, periodLabel: period.label }
-  return { key: DEFAULT_RANGE_DAYS, range: lastNUtcDays(DEFAULT_RANGE_DAYS) }
+type UsageWindow = {
+  key: UsageRange
+  granularity: UsageGranularity
+  range: UsageBucket
+  // Where a bar isn't a day.
+  buckets?: UsageBucket[]
+  periodLabel?: string
+  granularityLabel?: string
+}
+
+// The granularity is for a long range. Without a period to go by, one goes by month.
+export const resolveUsageWindow = (
+  picked: UsageRange,
+  period: OrgPeriod | null,
+  granularity: UsageGranularity,
+): UsageWindow => {
+  if (picked === CURRENT_PERIOD && period) {
+    const { from, to, label } = period
+    return { key: picked, granularity: 'day', range: { from, to }, periodLabel: label }
+  }
+  const key = picked === CURRENT_PERIOD ? DEFAULT_RANGE_DAYS : picked
+  const count = WHOLE_ONES[key]
+  if (!count || granularity === 'day') return { key, granularity: 'day', range: lastNUtcDays(key) }
+
+  const whole = (running: UsageBucket) => {
+    const buckets = bucketsUpTo(running, count)
+    return { key, range: { from: buckets[0].from, to: running.to }, buckets }
+  }
+  if (granularity === 'period' && period) return { ...whole(period), granularity, granularityLabel: period.unit }
+  return { ...whole(monthAt()), granularity: 'month' }
 }
 
 // The backend's MaxDailyRows; a response this long may have lost its newest days.
@@ -93,13 +138,31 @@ export const formatUtcStamp = (d: Date) =>
 
 const formatUtcDay = (d: Date) => dateFormat({ month: 'short', day: 'numeric', timeZone: 'UTC' }).format(d)
 
-// `end` is exclusive, so the label stops the day before it.
+const formatSpan = (firstDay: string, lastDay: string) => t`${firstDay} – ${lastDay}`
+
+// An end is exclusive, so a label stops the day before it.
+const lastDayBefore = (end: Date) => new Date(end.getTime() - DAY_MS)
+
 export const formatPeriod = (start: Date, end: Date) => {
-  const last = new Date(end.getTime() - DAY_MS)
-  const sameYear = start.getUTCFullYear() === last.getUTCFullYear()
-  const firstDay = sameYear ? formatUtcDay(start) : formatUTCDate(start)
-  const lastDay = formatUTCDate(last)
-  return t`${firstDay} – ${lastDay}`
+  const last = lastDayBefore(end)
+  const [firstDay, lastDay, year] = [formatUTCDate(start), formatUTCDate(last), start.getUTCFullYear()]
+  if (year !== last.getUTCFullYear()) return formatSpan(firstDay, lastDay)
+  // Once for both, which is before them in Chinese.
+  return firstDay.startsWith(`${year}`)
+    ? formatSpan(firstDay, formatUtcDay(last))
+    : formatSpan(formatUtcDay(start), lastDay)
+}
+
+/** What a chart calls billing periods, each by the day it begins on. */
+export const periodLabels = (periods: readonly UsageBucket[]) => {
+  const endOf = (start: Date) => periods.find(({ from }) => from.getTime() === start.getTime())?.to ?? start
+  return {
+    axis: formatUtcDay,
+    // Without the years, or the pill is wider than three bars. The box has them.
+    tooltip: (start: Date) =>
+      asWholeTickerLabel(formatSpan(formatUtcDay(start), formatUtcDay(lastDayBefore(endOf(start))))),
+    title: (start: Date) => formatPeriod(start, endOf(start)),
+  }
 }
 
 const MAX_CHART_SERIES = 6
@@ -125,14 +188,15 @@ export const unmeteredTailDays = (range: { from: Date; to: Date }, meteredAt: Da
   return Math.ceil((to - from) / DAY_MS)
 }
 
-// One point per UTC day, gaps included: the vendored chart sizes bars by row count (the shell's columnWidth)
-// but places them by timestamp, so a sparse series overdraws. Re-check after a re-vendor.
+// One point per UTC day, or per bucket, gaps included: the vendored chart sizes bars by row count (the shell's
+// columnWidth) but places them by timestamp, so a sparse series overdraws. Re-check after a re-vendor.
 export const buildUsageSeries = (
   daily: UsageDay[],
   range: { from: Date; to: Date },
   projectName: (id: string) => string,
   // Later days draw empty rather than zero: they are still to come, or the meter hasn't reached them.
   meteredThrough = new Date(),
+  buckets?: readonly UsageBucket[],
 ) => {
   const totals = new Map<string, number>()
   const byDay = new Map<string, Map<string, number>>()
@@ -140,6 +204,7 @@ export const buildUsageSeries = (
   const toMs = range.to.getTime()
   const lastMeteredMs = floorUtcDay(meteredThrough).getTime()
   let outOfWindow = 0
+  let firstCountedMs = Number.POSITIVE_INFINITY
 
   for (const cell of daily) {
     const day = tsToDate(cell.day)
@@ -149,6 +214,7 @@ export const buildUsageSeries = (
       continue
     }
 
+    firstCountedMs = Math.min(firstCountedMs, day.getTime())
     const count = Number(cell.eventCount)
     const key = utcDayKey(day)
     let row = byDay.get(key)
@@ -175,22 +241,25 @@ export const buildUsageSeries = (
   const names = charted.map(p => p.name)
   if (folded.length > 0) names.push(othersLabel())
 
-  const points: ChartPoint[] = []
+  const days: ChartPoint[] = []
   for (let t = fromMs; t < toMs; t += DAY_MS) {
     const row = byDay.get(utcDayKey(new Date(t)))
     const values = charted.map(p => row?.get(p.projectId) ?? 0)
     if (folded.length > 0) values.push(folded.reduce((sum, p) => sum + (row?.get(p.projectId) ?? 0), 0))
-    points.push({ date: new Date(t), values, pending: t > lastMeteredMs })
+    days.push({ date: new Date(t), values, pending: t > lastMeteredMs })
   }
 
   return {
     names,
-    points,
+    points: buckets ? sumInto(buckets, days, firstCountedMs) : days,
+    openEnd: buckets && openBuckets(buckets, meteredThrough),
     projectTotals,
     outOfWindow,
     windowTotal: projectTotals.reduce((sum, p) => sum + p.total, 0),
   }
 }
+
+export type UsageSeries = ReturnType<typeof buildUsageSeries>
 
 // Colored by index, as a breakdown. ProjectTotal.seriesIndex indexes into this array.
 export const usageSeriesColors = (names: string[]) => names.map((_, i) => getIndexedColor(i))

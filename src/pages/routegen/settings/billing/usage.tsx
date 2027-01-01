@@ -1,11 +1,10 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { CalendarRange, RefreshCw } from 'lucide-react'
+import { CalendarRange, Clock, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { GetUsageResponse } from '@/api/genproto/dashboard/usage/v1/usage_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { usageRPCAtom } from '@/api/rpc'
 import LoadError from '@/components/load-error'
 import { OptionChip } from '@/components/option-chip'
@@ -20,17 +19,20 @@ import { type Usage as Allowance, allowanceUsage, formatEvents, hasLiveSubscript
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { toProtoTimeRange, tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { BarChart } from '../../insights/charts'
 import ProjectBreakdown from './project-breakdown'
+import { UsageChart } from './usage-chart'
 import {
   buildUsageSeries,
   CURRENT_PERIOD,
   DAILY_ROW_CAP,
   formatPeriod,
   formatUtcStamp,
+  granularityOptions,
+  isLongRange,
   orgPeriod,
   rangeOptions,
   resolveUsageWindow,
+  type UsageGranularity,
   type UsageRange,
   unmeteredTailDays,
   usageSeriesColors,
@@ -155,6 +157,7 @@ const Usage = () => {
   const currentPeriod = period && period.to.getTime() > Date.now() ? period : null
 
   const [picked, setPicked] = useState<UsageRange>(CURRENT_PERIOD)
+  const [granularity, setGranularity] = useState<UsageGranularity>('period')
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [fetching, setFetching] = useState(false)
@@ -171,7 +174,7 @@ const Usage = () => {
       return
     }
     // Per call, or a tab left open overnight refreshes into yesterday's window.
-    const requested = resolveUsageWindow(picked, currentPeriod)
+    const requested = resolveUsageWindow(picked, currentPeriod, granularity)
     const protoRange = toProtoTimeRange(requested.range)
     setFetching(true)
 
@@ -193,7 +196,7 @@ const Usage = () => {
     if (requestId !== latestRequestRef.current) return
     setLoaded({ ...requested, usage: resp })
     setError(null)
-  }, [usageRPC, org, picked, currentPeriod])
+  }, [usageRPC, org, picked, granularity, currentPeriod])
 
   // Waits for billing so a cold load doesn't draw 30 days and then swap to the period, but never past BILLING_WAIT_MS.
   const [billingWaitOver, setBillingWaitOver] = useState(false)
@@ -231,6 +234,7 @@ const Usage = () => {
         loaded?.range ?? NO_RANGE,
         projectName,
         validDate(tsToDate(loaded?.usage.usageComputedAt)) ?? undefined,
+        loaded?.buckets,
       ),
     [loaded, projectName],
   )
@@ -247,7 +251,7 @@ const Usage = () => {
   if (!loaded && !billingSettled) return null
 
   // Once a window is on screen, names that one, not the pending pick.
-  const shown = loaded ?? resolveUsageWindow(picked, currentPeriod)
+  const shown = loaded ?? resolveUsageWindow(picked, currentPeriod, granularity)
   const state =
     loaded && windowState(loaded.usage, loaded.range, series.projectTotals.length > 0 || series.outOfWindow === 0)
   const metered = state?.kind === 'metered'
@@ -332,13 +336,11 @@ const Usage = () => {
         )}
         <div className="mt-6">
           {metered && series.projectTotals.length > 0 ? (
-            <BarChart
-              data={series.points}
-              seriesNames={series.names}
-              seriesColors={seriesColors}
-              granularity={Granularity.DAY}
-              timeZone="UTC"
-              stacked
+            <UsageChart
+              series={series}
+              colors={seriesColors}
+              granularity={loaded.granularity}
+              buckets={loaded.buckets}
             />
           ) : (
             <EmptyWindow unusable={series.outOfWindow} metered={metered && unmeteredDays === 0} />
@@ -358,7 +360,7 @@ const Usage = () => {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           {figure()}
           {/* First on a phone, where it takes a line of its own, so the bar stays under its figure. */}
-          <div className="flex shrink-0 items-center gap-2 max-sm:order-first max-sm:w-full">
+          <div className="flex shrink-0 items-center gap-2 max-sm:order-first max-sm:w-full max-sm:flex-wrap">
             <OptionChip
               label={t`range`}
               icon={CalendarRange}
@@ -371,6 +373,21 @@ const Usage = () => {
                 trackFeature({ featureId: 'usage.range', featureName: 'Usage range' })
               }}
             />
+            {isLongRange(shown.key) && (
+              <div className="max-sm:order-last max-sm:w-full">
+                <OptionChip
+                  label={t`granularity`}
+                  icon={Clock}
+                  options={granularityOptions(shown.granularityLabel ?? currentPeriod?.unit)}
+                  value={shown.granularity}
+                  onChange={value => {
+                    if (value === granularity) load()
+                    else setGranularity(value)
+                    trackFeature({ featureId: 'usage.granularity', featureName: 'Usage granularity' })
+                  }}
+                />
+              </div>
+            )}
             <Button variant="ghost" size="sm" onClick={refresh} disabled={fetching} aria-label={t`Refresh usage`}>
               <RefreshCw className={fetching && loaded ? 'size-3.5 animate-spin' : 'size-3.5'} />
             </Button>

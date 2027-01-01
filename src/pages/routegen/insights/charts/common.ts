@@ -137,7 +137,7 @@ export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 /** What the hover says of a bucket in a chart's own words. */
 export type ChartHover = {
   // In place of a series' value.
-  value: (bucket: number, series: number) => string
+  value?: (bucket: number, series: number) => string
   // Below the values, as what they are worked out of.
   rows?: (bucket: number) => { label: string; value: string }[]
 }
@@ -254,7 +254,7 @@ export const useVendoredChartPrep = (
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,
-        value: hover ? hover.value(bucket, si) : value(point[`series${si}`]),
+        value: hover?.value ? hover.value(bucket, si) : value(point[`series${si}`]),
       }))
       if (comparison) {
         rows.push({ color: comparison.color.line, label: comparison.label, value: value(point[COMPARE_KEY]) })
@@ -270,7 +270,7 @@ export const useVendoredChartPrep = (
         })
       }
       rows.push(...(hover?.rows?.(bucket) ?? []).map(row => ({ color: '', ...row })))
-      if (open && bucket >= open.from) {
+      if (open && bucket >= open.from && !point[PENDING_KEY]) {
         rows.push({ color: '', label: openBucketText(open, bucket, timeZone, now), value: '' })
       }
       return rows

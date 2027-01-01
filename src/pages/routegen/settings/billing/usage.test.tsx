@@ -46,6 +46,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 400 }),
 }))
 
+const { trackFeature } = await import('@/analytics/pug')
 const { activeOrgAtom, commitProjectsAtom, projectsAtom } = await import('@/data/workspace.atoms')
 const { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } = await import('@/data/theme.atoms')
 const { setSeriesPalette } = await import('@/lib/event-colors')
@@ -313,9 +314,9 @@ describe('usage: the window on screen', () => {
       Number(req.range.to.seconds - req.range.from.seconds)
     expect(span(firstReq)).toBe(30 * 24 * 60 * 60)
 
-    pickRange('Last 12 months')
+    pickRange('Last 90 days')
     await waitFor(() => expect(getUsage).toHaveBeenCalledTimes(2))
-    expect(span(getUsage.mock.calls[1][0])).toBe(365 * 24 * 60 * 60)
+    expect(span(getUsage.mock.calls[1][0])).toBe(90 * 24 * 60 * 60)
   })
 
   it('keeps the loaded data on screen when a refresh fails', async () => {
@@ -560,6 +561,168 @@ describe('usage: the current period', () => {
 
     await screen.findByText('15', HEADLINE)
     expect(screen.getByText(lastDays(90))).toBeTruthy()
+  })
+})
+
+describe('usage: the bars of a long range', () => {
+  const PERIOD = {
+    periodStart: timestampFromDate(new Date('2026-12-17T00:00:00Z')),
+    periodEnd: timestampFromDate(new Date('2027-01-17T00:00:00Z')),
+  }
+  const subscribe = () => {
+    billing.current = {
+      loaded: true,
+      status: create(GetBillingStatusResponseSchema, {
+        subscriptionStatus: SubscriptionStatus.ACTIVE,
+        currentPeriodStart: timestampFromDate(new Date('2026-12-17T09:30:00Z')),
+        currentPeriodEnd: timestampFromDate(new Date('2027-01-17T09:30:00Z')),
+      }),
+    }
+  }
+  const counted = (events: number) => usage([day('2027-01-10T00:00:00Z', 'p1', events)])
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-12T14:20:00Z') })
+    getUsage.mockImplementation(async () => counted(10))
+  })
+
+  const granularityChip = () => screen.queryByText('granularity')?.closest('button')?.textContent
+  const granularities = () => {
+    fireEvent.click(screen.getByText('granularity'))
+    const options = ['Billing period', 'Period', 'Month', 'Day'].filter(name => screen.queryByRole('button', { name }))
+    fireEvent.click(screen.getByText('granularity'))
+    return options
+  }
+  const pickGranularity = (name: string) => {
+    fireEvent.click(screen.getByText('granularity'))
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+  const pickAndWait = async (range: string) => {
+    pickRange(range)
+    await waitFor(() => expect(rangeChip()).toBe(`range${range}`))
+  }
+  // The first day and the one after the last.
+  const asked = () => {
+    const { range } = getUsage.mock.lastCall?.[0] as Record<'range', Record<'from' | 'to', { seconds: bigint }>>
+    return [range.from, range.to].map(({ seconds }) => new Date(Number(seconds) * 1000).toISOString().slice(0, 10))
+  }
+  const barsIn = (container: HTMLElement) => container.querySelectorAll('g.series-bar rect').length
+
+  it('are billing periods over 6 and 12 months, with the running one last', async () => {
+    subscribe()
+    const { container } = mount()
+    await screen.findByText('10', HEADLINE)
+
+    await pickAndWait('Last 12 months')
+    expect(granularityChip()).toBe('granularityBilling period')
+    expect(asked()).toEqual(['2026-01-17', '2027-01-17'])
+    expect(screen.getByText('Jan 17, 2026 – Jan 16, 2027')).toBeTruthy()
+    expect(barsIn(container)).toBe(12)
+
+    await pickAndWait('Last 6 months')
+    expect(asked()).toEqual(['2026-07-17', '2027-01-17'])
+    expect(barsIn(container)).toBe(6)
+  })
+
+  it('leave nothing to pick over a shorter range', async () => {
+    subscribe()
+    mount()
+    await screen.findByText('10', HEADLINE)
+    expect(rangeChip()).toContain('Current billing period')
+    expect(granularityChip()).toBeUndefined()
+    for (const range of ['Last 30 days', 'Last 90 days']) {
+      await pickAndWait(range)
+      expect(granularityChip()).toBeUndefined()
+    }
+  })
+
+  it.each([
+    ['Month', ['2026-02-01', '2027-02-01'], 'Feb 1, 2026 – Jan 31, 2027', 12],
+    ['Day', ['2026-01-13', '2027-01-13'], 'Jan 13, 2026 – Jan 12, 2027', 365],
+  ])('go by %s when that is picked', async (name, days, dates, bars) => {
+    subscribe()
+    const { container } = mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+    expect(granularities()).toEqual(['Billing period', 'Month', 'Day'])
+
+    pickGranularity(name)
+    await waitFor(() => expect(granularityChip()).toBe(`granularity${name}`))
+    expect(granularities()).toEqual(['Billing period', 'Month', 'Day'])
+    expect(asked()).toEqual(days)
+    expect(screen.getByText(dates)).toBeTruthy()
+    expect(barsIn(container)).toBe(bars)
+    expect(trackFeature).toHaveBeenCalledWith({ featureId: 'usage.granularity', featureName: 'Usage granularity' })
+  })
+
+  it('stay as picked after a shorter range', async () => {
+    subscribe()
+    mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+    pickGranularity('Month')
+    await waitFor(() => expect(granularityChip()).toBe('granularityMonth'))
+
+    await pickAndWait('Last 30 days')
+    await pickAndWait('Last 6 months')
+    expect(granularityChip()).toBe('granularityMonth')
+    expect(asked()).toEqual(['2026-08-01', '2027-02-01'])
+  })
+
+  it('are periods, not billing periods, without a subscription', async () => {
+    billing.current = { loaded: true, status: create(GetBillingStatusResponseSchema, PERIOD) }
+    mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+    expect(granularityChip()).toBe('granularityPeriod')
+    expect(granularities()).toEqual(['Period', 'Month', 'Day'])
+    expect(asked()).toEqual(['2026-01-17', '2027-01-17'])
+  })
+
+  it('are months where no period is known', async () => {
+    mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+    expect(granularityChip()).toBe('granularityMonth')
+    expect(granularities()).toEqual(['Month', 'Day'])
+    expect(asked()).toEqual(['2026-02-01', '2027-02-01'])
+  })
+
+  it('stay what they are when another pick fails, which can be picked again', async () => {
+    subscribe()
+    const { container } = mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+
+    getUsage.mockRejectedValueOnce(new Error('nope'))
+    pickGranularity('Day')
+    await screen.findByText(/Showing the last data that loaded/)
+    expect(granularityChip()).toBe('granularityBilling period')
+    expect(screen.getByText('Jan 17, 2026 – Jan 16, 2027')).toBeTruthy()
+    expect(barsIn(container)).toBe(12)
+    // On the axis, where a month has no day.
+    expect(container.textContent).toMatch(/(Mar|Apr|May|Jun|Jul|Aug|Sep)\s17/)
+
+    pickGranularity('Day')
+    await waitFor(() => expect(granularityChip()).toBe('granularityDay'))
+    expect(barsIn(container)).toBe(365)
+  })
+
+  it('keep their name until months have taken their place', async () => {
+    subscribe()
+    const { rerender } = mount()
+    await screen.findByText('10', HEADLINE)
+    await pickAndWait('Last 12 months')
+
+    const months = deferred<unknown>()
+    getUsage.mockReturnValueOnce(months.promise)
+    billing.current = { loaded: true, status: null }
+    rerender(<Usage />)
+    await waitFor(() => expect(asked()).toEqual(['2026-02-01', '2027-02-01']))
+    expect(granularityChip()).toBe('granularityBilling period')
+
+    await act(async () => months.settle(counted(20)))
+    expect(granularityChip()).toBe('granularityMonth')
   })
 })
 
