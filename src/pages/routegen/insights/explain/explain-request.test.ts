@@ -11,7 +11,8 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validator } from '@/network/validator'
-import { explainableEvents, explainBlocked, explainRequest } from './explain-request'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
+import { explainableEvents, explainBlocked, explainRequest, namedEvents } from './explain-request'
 
 const { TOTAL, UNIQUE_USERS, UNSPECIFIED, SUM, PER_USER_AVG } = AggregationType
 const { MINUTE, HOUR, DAY, MONTH } = Granularity
@@ -53,6 +54,13 @@ describe('whether part of a chart can be explained', () => {
     expect(explainBlocked(chart, DAY, lasting(24))).toBe(reason)
   })
 
+  it('says why not of a saved event, as the server does', () => {
+    const saved = spec({ insightType: InsightType.TRENDS, events: [{ event: { kind: SIGNED_UP_KIND } }] })
+    expect(explainBlocked(saved, DAY, lasting(24))).toBe("Doesn't work on saved events yet")
+    const request = explainRequest(saved, saved.events[0], DAY, lasting(24))
+    expect(validator.validate(ExplainRequestSchema, request).kind).toBe('invalid')
+  })
+
   it('names the charts of the Overview that can, on another there', () => {
     expect(explainBlocked(SESSIONS, DAY, lasting(24), { name: 'Bounce rate' })).toBe('Works on Visitors and Pageviews')
   })
@@ -90,6 +98,13 @@ describe('the events of a chart to choose from', () => {
     const chart = spec(counting(SUM, TOTAL, UNIQUE_USERS, TOTAL))
     chart.events[1].hidden = true
     expect(explainableEvents(chart)).toEqual(chart.events.slice(2))
+  })
+
+  it('leaves out a saved one, and numbers the others as the chart does', () => {
+    const kinds = ['signup', SIGNED_UP_KIND, 'signup']
+    const chart = spec({ insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) })
+    expect(namedEvents(chart).map(({ name }) => name)).toEqual(['signup', 'signup (2)'])
+    expect(explainBlocked(chart, DAY, lasting(24))).toBeUndefined()
   })
 })
 

@@ -1,4 +1,4 @@
-import { clearField, clone, create, equals } from '@bufbuild/protobuf'
+import { clearField, clone, create } from '@bufbuild/protobuf'
 import { useState } from 'react'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
@@ -152,10 +152,6 @@ export const withStep = (spec: InsightQuerySpec, step = 1) => {
   else clearField(next, InsightQuerySpecSchema.field.breakdownStep)
   return next
 }
-
-/** Whether two queries differ in the step of their split, and in nothing else. */
-export const onlyStepDiffers = (one: InsightQuerySpec, other: InsightQuerySpec) =>
-  one.breakdownStep !== other.breakdownStep && equals(InsightQuerySpecSchema, withStep(one), withStep(other))
 
 /** Whether a server from before there was the choice answered. It goes by step 1, whatever it is asked. */
 export const ignoresStep = (spec: InsightQuerySpec | undefined, { breakdownStep }: FunnelResult) =>

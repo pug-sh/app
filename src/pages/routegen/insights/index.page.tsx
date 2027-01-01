@@ -52,6 +52,7 @@ import {
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useKeptPage } from '@/hooks/use-kept-page'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
@@ -119,7 +120,7 @@ import {
   weekdayHourCsv,
 } from './csv-export'
 import { drawnEvents, usualEvents } from './drawn-events'
-import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesAnyEvent } from './event-rows'
+import { askedRows, rowMeasure, rowsFor, rowsMeasure, takesAnyEvent, takesSavedEvents } from './event-rows'
 import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
 import {
   drawnSpec,
@@ -168,6 +169,7 @@ import {
 } from './retention-options'
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
+import { savedEventReason } from './saved-event-reason'
 import { formType, sessionFormat, sessionQuery } from './sessions'
 import { SessionsHint } from './sessions-hint'
 import { ShareLink } from './share-link'
@@ -400,6 +402,7 @@ const Insights = () => {
   useEffect(() => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
+  const { events: savedEvents } = useSavedEvents()
 
   // Derived query config.
   const validEntries = eventFilters.validEntries
@@ -592,7 +595,7 @@ const Insights = () => {
         includeCookieless: countsCookieless,
       }
     }
-    const forced = specReadsBotOnlyData(base)
+    const forced = specReadsBotOnlyData(base, savedEvents)
     return { spec: { ...base, includeBots: includeBots || forced }, botsForced: forced }
   }, [
     propFilters,
@@ -621,6 +624,7 @@ const Insights = () => {
     includeCookieless,
     countsCookieless,
     includeBots,
+    savedEvents,
   ])
 
   const drawnBy = useMemo(
@@ -644,10 +648,13 @@ const Insights = () => {
     const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
   }, [askedSpec])
-  const byLastStep = splitsByLastStep(askedSpec)
+  const ofSaved = savedEventReason(askedSpec, savedEvents)
+  // With a deleted event in it there is no way to split it either.
+  const byLastStep = !ofSaved && splitsByLastStep(askedSpec)
   // Another step can turn out to have the property, which the funnel then goes by.
   const findsStep = byLastStep && readsKinds
   const limitReason =
+    ofSaved?.reason ??
     overLimit ??
     (isRetention ? datesBlockedReason(retentionDays, granularity) : null) ??
     weekdayHourRangeReason(askedType, timeRange)
@@ -748,6 +755,7 @@ const Insights = () => {
 
   // Result normalization.
   const result = queried?.result ?? EMPTY_RESULT
+  const nameOf = useEventNamer(queried?.eventNames)
   const resultGranularity = queried?.granularity ?? granularity
   const unknownResultCase = isUnknownCase(result.case)
   useEffect(() => {
@@ -773,7 +781,7 @@ const Insights = () => {
   }, [result, resultKinds])
 
   const funnelResult = result.case === 'funnel' ? result.value : undefined
-  const overTime = useOverTime(queried, reportingTimeZone)
+  const overTime = useOverTime(queried, reportingTimeZone, nameOf)
   const limit = overTime?.limit
   // The one that goes without a pick, once the server has said which.
   const autoLimit = durationSeconds(wholeLimit ?? (resultSpec?.conversionWindow ? undefined : limit))
@@ -789,7 +797,7 @@ const Insights = () => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
   }, [emptySeriesResult])
 
-  const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
+  const draw = useTrendsDraw(resultSpec, drawnBy, nameOf, resultKey === queryKey)
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
   // The page asks for the raw events. A saved query also keeps the formulas and which rows they hide.
   const tileSpec = queryConfigured()
@@ -806,6 +814,7 @@ const Insights = () => {
           retention: retentionOptions,
           includeCookieless,
           includeBots,
+          saved: savedEvents,
           includeUsualRange: usualRange,
           breakdownLimit,
           breakdownStep,
@@ -834,7 +843,7 @@ const Insights = () => {
     timeRange,
     reportingTimeZone,
   )
-  const overTimeBefore = useOverTime(prior.funnel, reportingTimeZone)
+  const overTimeBefore = useOverTime(prior.funnel, reportingTimeZone, nameOf)
 
   const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
   // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
@@ -960,8 +969,8 @@ const Insights = () => {
   }, [result])
 
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelResult, resultKinds),
-    [funnelResult, resultKinds, themeRevision],
+    () => toFunnelSeriesData(funnelResult, resultKinds, nameOf),
+    [funnelResult, resultKinds, nameOf, themeRevision],
   )
 
   const retentionLabels = useMemo(
@@ -1166,7 +1175,7 @@ const Insights = () => {
 
   const typeTitle = shareCardTitle({
     insightType: askedType,
-    eventKinds: chartEventKinds(),
+    eventKinds: chartEventKinds().map(nameOf),
     topK,
     sessionMetric: askedSpec.session?.metric,
     oncePer: askedSpec.sameProperties[0],
@@ -1377,6 +1386,7 @@ const Insights = () => {
                 seriesColors={eventFilterColors}
                 getEventColor={getEventColorDot}
                 unseen={unseen}
+                offersSaved={takesSavedEvents(askedType)}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
                 capReason={eventCapReason(askedType)}
@@ -1516,6 +1526,7 @@ const Insights = () => {
                   rows={validEntries}
                   breakdowns={breakdowns}
                   schemaOf={schemaOf}
+                  nameOf={nameOf}
                   value={breakdownStep}
                   onChange={pickBreakdownStep}
                 />
@@ -1559,6 +1570,7 @@ const Insights = () => {
                     <LastStepSplit
                       spec={askedSpec}
                       schemaOf={schemaOf}
+                      nameOf={nameOf}
                       range={timeRange}
                       granularity={granularity}
                       exactStart={exactStart}
@@ -1566,6 +1578,7 @@ const Insights = () => {
                   ) : undefined
                 }
                 limitReason={findsStep ? null : limitReason}
+                limitHint={ofSaved?.hint}
                 pending={pending || findsStep}
                 stale={resultKey !== queryKey}
                 error={error}
@@ -1620,6 +1633,7 @@ const Insights = () => {
                 retentionLacks={retentionLacks}
                 retentionResult={result.case === 'retention' ? result.value : undefined}
                 resultSpec={resultSpec}
+                nameOf={nameOf}
                 unseen={unseen}
                 alike={alike}
                 onTakeAlike={alike ? takeAlike : undefined}

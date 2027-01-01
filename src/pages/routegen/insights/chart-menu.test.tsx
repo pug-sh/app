@@ -5,19 +5,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { readGivenEvent } from '@/lib/goal-link'
 import { QUERY_LIMITS } from '@/lib/query-limits'
-import { manyFilters } from '@/test/events-asked'
+import { eventsAsked, manyFilters } from '@/test/events-asked'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import { answer, CALL, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
+import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { ChartMenu } from './chart-menu'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   const { goalsRPC, insightsRPC } = await import('@/test/goals-rpc')
   const { rpc } = await import('@/test/annotations-rpc')
-  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC), annotationsRPCAtom: atom(rpc) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return {
+    goalsRPCAtom: atom(goalsRPC),
+    insightsRPCAtom: atom(insightsRPC),
+    annotationsRPCAtom: atom(rpc),
+    savedEventsRPCAtom: atom(savedEventsRPC),
+  }
 })
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),
@@ -73,6 +82,15 @@ it.each([
   await open()
   fireEvent.click(item(featureName))
   expect(trackFeature.mock.calls).toEqual([[{ featureId, featureName }, { openedFrom: 'chart' }]])
+})
+
+it('leads to the events that a saved one counts, which can be no goal and no idea yet', async () => {
+  savedEventsRPC.list.mockResolvedValue(create(ListResponseSchema, { savedEvents: [SIGNED_UP] }))
+  show([{ kind: SIGNED_UP_KIND }])
+  await act(async () => {})
+  await open()
+  expect(items()).toEqual(['See events'])
+  expect(eventsAsked(item('See events')).events).toEqual(['page_view', 'account_created'])
 })
 
 describe('Set as goal', () => {

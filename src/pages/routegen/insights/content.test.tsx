@@ -690,7 +690,14 @@ describe('InsightsContent of a funnel over time', () => {
   const answer = (buckets: string, first = '2026-12-08', limit?: number) =>
     pointsAnswer({ '': buckets }, daysFrom(first, buckets.split(' ').length), { limit })
   const ratesOf = (result: ReturnType<typeof answer>, kinds = KINDS) =>
-    overTimeOf(result, { kinds, granularity: DAY, timeZone: 'UTC', range: undefined, counted: undefined })
+    overTimeOf(result, {
+      kinds,
+      nameOf: kind => kind,
+      granularity: DAY,
+      timeZone: 'UTC',
+      range: undefined,
+      counted: undefined,
+    })
   // As the page and a tile hand an answer on.
   const drawn = (result = answer(repeat(14, '1000/300'))) => ({
     ...base,
@@ -701,7 +708,7 @@ describe('InsightsContent of a funnel over time', () => {
     points: [],
     resultSpec: spec,
     funnelResult: result,
-    funnelSeriesData: toFunnelSeriesData(result, KINDS),
+    funnelSeriesData: toFunnelSeriesData(result, KINDS, kind => kind),
     overTime: ratesOf(result),
     timeZone: 'UTC',
   })
@@ -732,7 +739,7 @@ describe('InsightsContent of a funnel over time', () => {
     const kinds = ['app_open', 'cart', 'purchase']
     const result = pointsAnswer({}, daysFrom('2026-12-08', 14), { kinds, splitStep: 2, never: 600 })
     const props = { ...drawn(result), overTime: ratesOf(result, kinds) }
-    render(<InsightsContent {...props} funnelSeriesData={toFunnelSeriesData(result, kinds)} />)
+    render(<InsightsContent {...props} funnelSeriesData={toFunnelSeriesData(result, kinds, kind => kind)} />)
     expect(screen.getByText(sentence('Nobody got to cart, so there are no parts to compare.'))).toBeTruthy()
   })
 

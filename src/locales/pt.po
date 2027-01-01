@@ -19,6 +19,10 @@ msgstr "\"__proto__\" não pode dar nome a um evento, então foi ignorado"
 msgid "“{displayName}”"
 msgstr "“{displayName}”"
 
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "“{displayName}” was deleted"
+msgstr "O evento “{displayName}” foi excluído"
+
 #: src/theme/format.ts
 msgid "\"{key}\" is limited to {limit} characters, so it was ignored"
 msgstr "\"{key}\" pode ter no máximo {limit} caracteres, então foi ignorado"
@@ -54,6 +58,10 @@ msgstr "“{text}”"
 #: src/pages/routegen/insights/formula.ts
 msgid "\"{text}\" isn't a number."
 msgstr "“{text}” não é um número."
+
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "“<0>{list}</0>” hasn't happened yet"
+msgstr "“<0>{list}</0>” ainda não aconteceu"
 
 #: src/theme/format.ts
 msgid "\"bright\" has {has} colours for the {needs} in \"categorical\", so it was ignored"
@@ -919,6 +927,10 @@ msgstr "{items, plural, one {# item no checkout} many {# de itens no checkout} o
 #: src/components/event-cards/hero-views.tsx
 msgid "{items, plural, one {# item in the cart} other {# items in the cart}}"
 msgstr "{items, plural, one {# item no carrinho} many {# de itens no carrinho} other {# itens no carrinho}}"
+
+#: src/lib/chart-query-label.ts
+msgid "{kind} ({conditions})"
+msgstr "{kind} ({conditions})"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "{label} · N/A"
@@ -2476,6 +2488,10 @@ msgid "A project can have at most 50 ideas. Delete one to add another."
 msgstr "Um projeto pode ter no máximo 50 ideias. Exclua uma para adicionar outra."
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 50 saved events. Delete one to add another."
+msgstr "Um projeto pode ter no máximo 50 eventos salvos. Exclua um para adicionar outro."
+
+#: src/lib/error-reasons.ts
 msgid "A project with this name already exists."
 msgstr "Já existe um projeto com este nome."
 
@@ -2514,6 +2530,10 @@ msgstr "Não foi possível fazer um reembolso."
 #: src/pages/routegen/insights/trend.ts
 msgid "A running total always rises"
 msgstr "O total acumulado sempre sobe"
+
+#: src/lib/error-reasons.ts
+msgid "A saved event in this chart was deleted. Pick another event in its place."
+msgstr "Este gráfico usa um evento salvo que foi excluído. Escolha outro evento no lugar dele."
 
 #: src/lib/standard-events.ts
 msgid "A saved payment method was removed."
@@ -3161,6 +3181,10 @@ msgstr "Um evento pode ter no máximo {max} filtros"
 #: src/lib/query-limits.ts
 msgid "An event name can be at most {max} characters"
 msgstr "O nome de um evento pode ter no máximo {max} caracteres"
+
+#: src/lib/error-reasons.ts
+msgid "An event or another saved event already has this name."
+msgstr "Já existe um evento ou outro evento salvo com este nome."
 
 #: src/lib/event-names.ts
 msgid "An event's name can have the letters A to Z, digits, _ . and -"
@@ -4939,6 +4963,14 @@ msgstr "País"
 msgid "Country code"
 msgstr "Código do país"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Counts {counts}"
+msgstr "Conta {counts}"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Counts <0>{counts}</0>"
+msgstr "Conta <0>{counts}</0>"
+
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
 msgstr "Falha"
@@ -5288,6 +5320,10 @@ msgstr "Excluir o bloco"
 msgid "Delete?"
 msgstr "Excluir?"
 
+#: src/components/event-filters/pickers.tsx
+msgid "deleted"
+msgstr "excluído"
+
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Deleted {name}"
 msgstr "Bloco “{name}” excluído"
@@ -5446,6 +5482,10 @@ msgstr "Não pode ser usado com intervalos de dias"
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with Weekday and hour"
 msgstr "Não pode ser usado com “Dia da semana e hora”"
+
+#: src/pages/routegen/insights/explain/explain-request.ts
+msgid "Doesn't work on saved events yet"
+msgstr "Ainda não funciona com eventos salvos"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -5927,6 +5967,7 @@ msgstr "Volume de eventos"
 msgid "events"
 msgstr "eventos"
 
+#: src/components/event-filters/pickers.tsx
 #: src/components/layout/sections.ts
 #: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/events/index.page.tsx
@@ -6152,6 +6193,7 @@ msgid "Failed to load events"
 msgstr "Não foi possível carregar os eventos"
 
 #: src/components/event-filters/hooks.ts
+#: src/hooks/use-global-filter-schema.ts
 #: src/pages/routegen/events/filter-schema.atoms.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Failed to load filter schema"
@@ -8879,6 +8921,10 @@ msgstr "nenhum de {total}"
 msgid "none of {total} so far"
 msgstr "nenhum de {total} até agora"
 
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "None of its events has come in. This chart fills by itself once one does."
+msgstr "Nenhum dos eventos dele chegou. Este gráfico se preenche sozinho quando um deles chegar."
+
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "none yet"
@@ -9859,6 +9905,10 @@ msgstr "Escolha um evento no bloco “{name}”"
 #: src/pages/routegen/insights/user-flow.ts
 msgid "Pick an event to start"
 msgstr "Escolha um evento para começar"
+
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "Pick another event for this chart"
+msgstr "Escolha outro evento para este gráfico"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Pick at least one domain"
@@ -10924,6 +10974,18 @@ msgstr "Salve para obter a URL de redirecionamento que deve ser adicionada no se
 #: src/pages/routegen/settings/saved.tsx
 msgid "Saved"
 msgstr "Salvo"
+
+#: src/lib/saved-events.ts
+msgid "Saved event"
+msgstr "Evento salvo"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Saved events"
+msgstr "Eventos salvos"
+
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "Saved events work in Trends and Funnel"
+msgstr "Eventos salvos funcionam em Tendências e Funil"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Saved from Pug on {date}, {clock}"
@@ -13038,7 +13100,11 @@ msgstr "Isso não pode ser desfeito."
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "Este gráfico não pode ser exibido agora. Ele continua salvo."
 
-#: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart counts an event that was deleted."
+msgstr "Este gráfico conta um evento que foi excluído."
+
+#: src/pages/routegen/insights/none-yet.tsx
 msgid "This chart fills by itself once they come in"
 msgstr "Este gráfico se preenche sozinho quando eles chegarem"
 
@@ -13323,6 +13389,10 @@ msgstr "Esta consulta demorou demais. Escolha um período menor ou menos detalha
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
 msgid "This replay can't be played."
 msgstr "Esta gravação não pode ser reproduzida."
+
+#: src/lib/error-reasons.ts
+msgid "This saved event changed since you opened it."
+msgstr "Este evento salvo mudou depois que você o abriu."
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list a funnel's people yet"
@@ -14617,6 +14687,10 @@ msgstr "Não foi possível encontrar esta organização."
 #: src/lib/error-reasons.ts
 msgid "We couldn't find this replay. It may be too short, not saved yet, or too old."
 msgstr "Não foi possível encontrar esta gravação. Ela pode ser curta demais, ainda não ter sido salva ou ser antiga demais."
+
+#: src/lib/error-reasons.ts
+msgid "We couldn't find this saved event. It may have been deleted."
+msgstr "Não foi possível encontrar este evento salvo. Ele pode ter sido excluído."
 
 #: src/lib/error-reasons.ts
 msgid "We couldn't reach DNS to check the record. Try again in a minute."

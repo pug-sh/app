@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StepTiming } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { getSeriesColor } from '@/lib/event-colors'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import { timed } from '@/test/step-timing'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import type { TimingPlot } from '../funnel-timing'
@@ -262,6 +264,12 @@ describe('the names beside the boxes', () => {
     const container = drawSteps(step('sign_up', 5, timed(TIMES)))
     expect(container.querySelector('tbody th')?.innerHTML).toContain('sign_<wbr>up')
   })
+})
+
+it('draws the times of a saved event in the colour of its row, which goes by its id', () => {
+  const { innerHTML } = drawSteps({ ...step('Signed up', 5, timed(TIMES)), kind: SIGNED_UP_KIND })
+  expect(innerHTML).toContain(getSeriesColor(SIGNED_UP_KIND, 1).line)
+  expect(innerHTML).not.toContain(getSeriesColor('Signed up', 1).line)
 })
 
 describe('the violin', () => {

@@ -17,15 +17,23 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
+import type { Saved } from '@/lib/saved-events'
 import { validator } from '@/network/validator'
 import { asks } from '@/test/insights-address'
 import { DAY_RANGES, FIRST_TIME_EVER, ON_OR_AFTER, RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
+import { READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { INSIGHT_TYPE_VALUES } from '../insights/constants'
 import { parseSpecRetention } from '../insights/retention-options'
 import { DEFAULT_USER_FLOW_CONFIG } from '../insights/user-flow'
-import { buildInsightSpec, getInsightEditorDefaults } from './query'
+import { buildInsightSpec, getInsightEditorDefaults, parseSpec, sameApartFrom } from './query'
 
-const build = (insightType: InsightType, includeCookieless: boolean, includeBots = false, kind = 'page_view') =>
+const build = (
+  insightType: InsightType,
+  includeCookieless: boolean,
+  includeBots = false,
+  kind = 'page_view',
+  saved?: Saved,
+) =>
   buildInsightSpec({
     insightType,
     entries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
@@ -37,6 +45,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     retention: parseSpecRetention(),
     includeCookieless,
     includeBots,
+    saved,
     includeUsualRange: false,
     breakdownLimit: 0,
     conversionWindow: undefined,
@@ -80,6 +89,14 @@ describe('buildInsightSpec bots', () => {
     for (const insightType of [InsightType.TRENDS, InsightType.FUNNEL, InsightType.TOP_K, InsightType.MAP]) {
       expect(build(insightType, false, false, 'crawler_request').includeBots).toBe(true)
     }
+  })
+
+  it('includes bots for a saved event that only they do, once it is known', () => {
+    const saved = [READ_BY_AI, SIGNED_UP]
+    const botsOf = (kind: string, known: Saved) => build(InsightType.TRENDS, false, false, kind, known).includeBots
+    expect(botsOf(READ_BY_AI_KIND, saved)).toBe(true)
+    expect(botsOf(READ_BY_AI_KIND, null)).toBe(false)
+    expect(botsOf(SIGNED_UP_KIND, saved)).toBe(false)
   })
 })
 
@@ -152,6 +169,14 @@ describe('getInsightEditorDefaults bots', () => {
   // must not keep them.
   it('does not read a crawler tile saved flag as the choice', () => {
     expect(getInsightEditorDefaults(tileOn('crawler_request', false)).includeBots).toBe(false)
+  })
+
+  it('does not read that of a saved event that needs them as the choice, once it is known', () => {
+    const chosen = (kind: string, saved: Saved) => parseSpec(build(InsightType.TRENDS, false, true, kind), saved)
+    const saved = [READ_BY_AI, SIGNED_UP]
+    expect(chosen(READ_BY_AI_KIND, saved).includeBots).toBe(false)
+    expect(chosen(READ_BY_AI_KIND, null).includeBots).toBe(true)
+    expect(chosen(SIGNED_UP_KIND, saved).includeBots).toBe(true)
   })
 })
 
@@ -373,4 +398,22 @@ describe('buildInsightSpec retention', () => {
     expect(isFieldSet(cameBack, InsightQuerySpecSchema.field.retentionMeasure)).toBe(false)
     expect(openedOn(cameBack).eventEntries.map(entry => entry.retentionMeasure)).toEqual([undefined, undefined])
   })
+})
+
+it('tells what Pug found for a query from an edit', () => {
+  const split = (breakdownStep?: number, property = 'payment_method', includeBots = false) =>
+    create(InsightQuerySpecSchema, {
+      insightType: InsightType.FUNNEL,
+      breakdowns: [{ property }],
+      breakdownStep,
+      includeBots,
+    })
+  const [step, bots] = [{ breakdownStep: true }, { includeBots: true }]
+  expect(sameApartFrom(step, split(4), split(3))).toBe(true)
+  expect(sameApartFrom(step, split(4), split())).toBe(true)
+  expect(sameApartFrom(step, split(4), split(3, 'cart_id'))).toBe(false)
+  expect(sameApartFrom(step, split(4), split(4, 'payment_method', true))).toBe(false)
+  expect(sameApartFrom(bots, split(4), split(4, 'payment_method', true))).toBe(true)
+  expect(sameApartFrom(bots, split(4), split(3))).toBe(false)
+  expect(sameApartFrom({ ...step, ...bots }, split(4), split(3, 'payment_method', true))).toBe(true)
 })

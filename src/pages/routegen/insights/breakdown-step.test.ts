@@ -9,15 +9,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
 import { standardProperties } from '@/lib/well-known-events'
-import {
-  findStep,
-  firstStepWith,
-  lacking,
-  onlyStepDiffers,
-  openedStep,
-  useBreakdownStep,
-  withStep,
-} from './breakdown-step'
+import { findStep, firstStepWith, lacking, openedStep, useBreakdownStep, withStep } from './breakdown-step'
 
 // What the events of a step were sent with. Pug's own are listed for every event, also where none of them has one.
 const sent = (...own: string[]) =>
@@ -111,13 +103,6 @@ const split = (breakdownStep?: number, property = 'payment_method') =>
 it('splits by another step, and by the first as a query that names none', () => {
   expect(withStep(split(4), 3)).toEqual(split(3))
   expect(withStep(split(4), 1)).toEqual(split())
-})
-
-it('tells a found step from an edit', () => {
-  expect(onlyStepDiffers(split(4), split(3))).toBe(true)
-  expect(onlyStepDiffers(split(4), split())).toBe(true)
-  expect(onlyStepDiffers(split(3), split(3))).toBe(false)
-  expect(onlyStepDiffers(split(4), split(3, 'cart_id'))).toBe(false)
 })
 
 describe('the step of a split', () => {

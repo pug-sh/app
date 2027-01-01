@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import type { NoteDraft } from '@/data/annotations.atoms'
+import { useChartNamer } from '@/hooks/use-saved-events'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
@@ -64,7 +65,8 @@ export function NoteForm({
   onCancel: () => void
 }) {
   const { text, start, end, ongoing, emoji, category, uri, chartQuery } = draft
-  const chart = chartQuery && chartQueryLabel(chartQuery)
+  const nameOf = useChartNamer(chartQuery)
+  const chart = chartQuery && chartQueryLabel(chartQuery, nameOf)
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
