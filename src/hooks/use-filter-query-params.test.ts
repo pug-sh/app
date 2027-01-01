@@ -550,6 +550,31 @@ it('says so when it cannot read whom a flow counts', () => {
   expect(readFilterQueryParams('?pn=')).toMatchObject({ pathPeople: undefined, parseWarning: null })
 })
 
+describe('an address that the browser refuses', () => {
+  const refuse = (name: string) =>
+    vi.spyOn(window.history, 'replaceState').mockImplementationOnce(() => {
+      throw new DOMException('Attempt to use history.replaceState() more than 100 times per 10 seconds', name)
+    })
+  const write = () => writeFilterQueryParams([], [], { insightType: InsightType.FUNNEL })
+
+  beforeEach(() => window.history.replaceState(null, '', '/insights?it=1'))
+  afterEach(() => vi.restoreAllMocks())
+
+  // A key held down in a field is enough in Safari, and an error there would take the whole page with it.
+  it('waits for the next change', () => {
+    refuse('SecurityError')
+    write()
+    expect(window.location.search).toBe('?it=1')
+    write()
+    expect(window.location.search).toBe('?it=3')
+  })
+
+  it('hides no other error', () => {
+    refuse('DataCloneError')
+    expect(write).toThrow()
+  })
+})
+
 describe('how many values of a split an address keeps', () => {
   const written = (breakdownLimit?: number, breakdowns = ['plan']) =>
     filterQuerySearch(new URL('/insights', window.location.origin), {

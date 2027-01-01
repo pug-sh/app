@@ -280,8 +280,13 @@ export const setOrDelete = (url: URL, key: string, value: string | undefined) =>
 export const replaceUrlIfChanged = (url: URL, state = window.history.state) => {
   const next = `${url.pathname}${url.search}${url.hash}`
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
-  if (next !== current || state !== window.history.state) {
+  if (next === current && state === window.history.state) return
+  try {
     window.history.replaceState(state, '', next)
+  } catch (error) {
+    // Safari refuses more than 100 in ten seconds, which a key held down in a field gets to. An error here would take
+    // the page with it, and the next change writes all of the address anyway.
+    if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error
   }
 }
 

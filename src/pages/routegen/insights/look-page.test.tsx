@@ -147,6 +147,19 @@ describe('the number format that a link brings', () => {
   })
 })
 
+describe('a target line in the address', () => {
+  it('is there as it is typed', async () => {
+    await open({ ef: [SPENT] })
+    fireEvent.click(screen.getByRole('button', { name: /^analysis/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add target line' }))
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Target' })
+    fireEvent.change(field, { target: { value: '500' } })
+    expect(address().get('vo')).toBe('{"goalLines":[{"value":500}]}')
+    // Each key writes the address, and a browser takes only so many in ten seconds.
+    expect(field.maxLength).toBe(20)
+  })
+})
+
 describe('the view in the address', () => {
   it('follows the one that is picked', async () => {
     await open({ ef: [SPENT] })
