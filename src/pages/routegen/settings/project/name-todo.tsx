@@ -24,7 +24,8 @@ const {
 // Cloudflare answers for the names, so a call fails in these ways only while the customer's own proxy there is on.
 const IN_OWN_ACCOUNT = [UNREACHABLE, REFUSED, OTHER_ANSWER, OTHER_PUG]
 
-// Cloudflare gets a name's certificate from Google, or from Let's Encrypt if the domain's CAA records allow only that.
+// Cloudflare chooses who signs a name's certificate, and keeps to what the domain's CAA records allow. So a record for any
+// one of those it works with is enough.
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- what goes into DNS
 const CAA_VALUE = '0 issue "letsencrypt.org"'
 
