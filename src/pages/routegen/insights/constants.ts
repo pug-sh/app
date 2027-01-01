@@ -169,6 +169,7 @@ const INSIGHT_TYPES = [
   { label: msg`Sessions`, value: InsightType.SESSION_STATS },
   { label: msg`Funnel`, value: InsightType.FUNNEL },
   { label: msg`Retention`, value: InsightType.RETENTION },
+  { label: msg`New and lost`, value: InsightType.NEW_AND_LOST },
   { label: msg`How often`, value: InsightType.HOW_OFTEN },
   { label: msg`User flow`, value: InsightType.USER_FLOW },
   { label: msg`Top K`, value: InsightType.TOP_K },
@@ -188,14 +189,15 @@ export const insightName = (insightType: InsightType) => {
 const TAKES_ONE_EVENT = new Set([
   InsightType.SESSION_STATS,
   InsightType.HOW_OFTEN,
+  InsightType.NEW_AND_LOST,
   InsightType.WEEKDAY_HOUR,
   InsightType.TOP_K,
   InsightType.MAP,
 ])
 
-// Retention takes 2 events (cohort + return), sessions, how often and the hours of a week 1, and so do top-k and map
-// (the optional scope event): their shape, not a limit, so their "+ Event" just goes once full. Every other chart is
-// held to the server's limit, and says so.
+// Retention takes 2 events (cohort + return), sessions, how often, new and lost and the hours of a week 1, and so do
+// top-k and map (the optional scope event): their shape, not a limit, so their "+ Event" just goes once full. Every
+// other chart is held to the server's limit, and says so.
 export const eventShapeCap = (insightType: InsightType) => {
   if (insightType === InsightType.RETENTION) return 2
   return TAKES_ONE_EVENT.has(insightType) ? 1 : undefined
@@ -270,6 +272,7 @@ export const getPageDescription = (insightType: InsightType, form: PathForm) => 
   if (insightType === InsightType.SESSION_STATS) return t`Analyze sessions over time`
   if (insightType === InsightType.WEEKDAY_HOUR) return t`See which hours of the week are busy`
   if (insightType === InsightType.RETENTION) return t`Analyze retention over time`
+  if (insightType === InsightType.NEW_AND_LOST) return t`See who is new, who stays and who leaves`
   if (insightType === InsightType.HOW_OFTEN) return t`See how many times people do an event`
   if (insightType === InsightType.USER_FLOW) return flowDescription(form)
   if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`

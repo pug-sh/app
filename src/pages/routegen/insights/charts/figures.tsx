@@ -1,7 +1,10 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-type Stat = { label?: string; value: string }
+// A label can have a name in it, which is an element of its own.
+type Stat = { label?: ReactNode; value: string }
+
+const keyOf = ({ label, value }: Stat) => (typeof label === 'string' ? label : value)
 
 export type ChartFigures = {
   headline: string
@@ -43,7 +46,7 @@ export const Figures = ({
 }) => {
   const context = stats.map((stat, i) =>
     wraps ? (
-      <Fragment key={stat.label}>
+      <Fragment key={keyOf(stat)}>
         {/* With the dot glued to it, or the dot would have a line to itself after a figure that takes two. */}
         <span className="inline-block">
           <SmallFigure {...stat} />
@@ -51,7 +54,7 @@ export const Figures = ({
         </span>{' '}
       </Fragment>
     ) : (
-      <Fragment key={stat.label}>
+      <Fragment key={keyOf(stat)}>
         {i > 0 && <Dot />}
         <SmallFigure {...stat} />
       </Fragment>
@@ -96,7 +99,9 @@ export const Figures = ({
           ) : null}
           {change ? (
             <>
-              <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
+              {(stats.length > 0 || growth) && (
+                <span className={cn('text-muted-foreground/30', !change.value && 'invisible')}> · </span>
+              )}
               {/* On top of the longest it can be, so the line breaks at the same place with and without it. */}
               <span className="inline-grid tabular-nums *:[grid-area:1/1]">
                 <span className="invisible">

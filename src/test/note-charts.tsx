@@ -201,7 +201,7 @@ export const trendsOf = (...kinds: string[]) =>
   })
 
 // What a page can have besides a window: a way to change it, and a query of its charts.
-type Page = Pick<ComponentProps<typeof AnnotationsProvider>, 'onZoom' | 'chartQuery' | 'figure'>
+type Page = Pick<ComponentProps<typeof AnnotationsProvider>, 'onZoom' | 'onShowFunnel' | 'chartQuery' | 'figure'>
 
 // Charts over a window whose notes they draw, as a page or a tile has them.
 export const withNotes = (charts: ReactElement, range = may(1, 4), page?: Page) => (

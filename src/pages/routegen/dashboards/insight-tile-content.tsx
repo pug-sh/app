@@ -1,7 +1,7 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
+import { createContext, type RefObject, use, useEffect, useMemo, useRef, useState } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -23,6 +23,7 @@ import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-quer
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import { shortestBars } from '../insights/bars'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
@@ -30,6 +31,7 @@ import { PartLinksProvider } from '../insights/charts/part-links'
 import type { EndCaption } from '../insights/charts/still-counting'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, sentSpec, useTrendsDraw } from '../insights/formula-series'
+import { isLimitOpen, withLimit, withWholeLimit } from '../insights/funnel-options'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { boardBlockedReason } from '../insights/retention-days'
@@ -120,6 +122,7 @@ export const DashboardInsightContent = ({
   seriesColor,
   onComparisonCaption,
   usual,
+  usualComing = false,
   onBandDrawn,
   onUsualMatch,
   onEndCaption,
@@ -156,10 +159,11 @@ export const DashboardInsightContent = ({
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
   // Drawn as a band behind an area chart's line.
   usual?: UsualBand
+  // One is expected and hasn't landed yet. An answer without a line waits for it, since a band makes it a line at 0.
+  usualComing?: boolean
   // True while a band is on the chart. Needs a stable identity, as onComparisonCaption does.
   onBandDrawn?: (drawn: boolean) => void
-  // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
-  // stable identity too.
+  // Gets the `usual` that goes with the answer on the chart, and undefined while none does. Needs a stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
   onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
@@ -203,14 +207,14 @@ export const DashboardInsightContent = ({
     // A Refresh resolves the tile's own range again, so a board without a range of its own moves to now too.
     [defaultTimeRange, timeRangeOverride, embeddedFromMs, embeddedToMs, refreshes],
   )
+  const insightType = query?.spec?.insightType
   const effectiveGranularity = useMemo(
-    () => granularityOverride ?? getInitialGranularity(query),
-    [granularityOverride, query],
+    () => shortestBars(insightType, granularityOverride ?? getInitialGranularity(query)),
+    [insightType, granularityOverride, query],
   )
 
   // The window actually sent. Compare-vs-prior derives from this and not the raw range, so the two
   // periods stay equal-length and adjacent rather than overlapping by the flooring slice.
-  const insightType = query?.spec?.insightType
   const alignedTimeRange = useMemo(
     () => ({
       from: boardRangeStart(insightType, effectiveTimeRange, effectiveGranularity, timeZone),
@@ -236,14 +240,14 @@ export const DashboardInsightContent = ({
   const isNumber = drawnView === DashboardTileViewMode.KPI
   const effectiveQuery = useMemo(() => {
     if (!query) return undefined
-    const spec = query.spec && sentSpec(query.spec)
+    const spec = query.spec && withWholeLimit(sentSpec(query.spec), effectiveTimeRange)
     return create(QueryRequestSchema, {
       ...query,
       spec: spec && isNumber ? ofAllSessions(spec) : spec,
       granularity: effectiveGranularity,
       timeRange: create(TimeRangeSchema, toProtoTimeRange(alignedTimeRange)),
     })
-  }, [effectiveGranularity, alignedTimeRange, query, isNumber])
+  }, [effectiveGranularity, effectiveTimeRange, alignedTimeRange, query, isNumber])
 
   // The Refresh each query last landed, so a Refresh runs the tile again until it lands, and only then.
   const mainRefreshes = useRef(refreshes)
@@ -319,10 +323,19 @@ export const DashboardInsightContent = ({
   const answered = dataKey === queryKey
   const waitsForFigure = !pairsBuckets && !answered && alignedTimeRange.to.getTime() > Date.now()
   const countedTo = !pairsBuckets && answered ? data?.countedTo : undefined
+  // The earlier dates can be more or fewer than these, for which the server would pick another limit. So they wait for
+  // the one that this answer went by.
+  const needsLimit = isLimitOpen(effectiveQuery?.spec)
+  const limit =
+    needsLimit && answered && data?.result.case === 'funnel' ? data.result.value.conversionWindow : undefined
   const comparisonQuery = useMemo(() => {
     const queried = countedTo ? untilNow(compareWindow.queried, countedTo.getTime()) : compareWindow.queried
-    return buildComparisonQuery(effectiveQuery, { ...compareWindow, queried }, compareSetting)
-  }, [effectiveQuery, compareWindow, compareSetting, countedTo])
+    const query =
+      effectiveQuery?.spec && limit
+        ? { ...effectiveQuery, spec: withLimit(effectiveQuery.spec, limit) }
+        : effectiveQuery
+    return buildComparisonQuery(query, { ...compareWindow, queried }, compareSetting)
+  }, [effectiveQuery, compareWindow, compareSetting, countedTo, limit])
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,
     projectId,
@@ -342,7 +355,7 @@ export const DashboardInsightContent = ({
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery && !waitsForFigure && (!needsLimit || !!limit), debounceMs: 0 },
   )
 
   const { unseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })
@@ -370,6 +383,7 @@ export const DashboardInsightContent = ({
       return { pending: true, label: compareLabel }
     }
     const { result, granularity, fillRange, coveredRange } = comparisonData
+    if (result.case === 'funnel') return { funnel: comparisonData, label: compareLabel }
     if (result.case !== 'trends') return undefined
     // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
     if (result.value.series.every(series => series.points.length === 0)) {
@@ -396,17 +410,28 @@ export const DashboardInsightContent = ({
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
   // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
   const noteFigure = answered ? ownFigure : data?.figure
+  const hasNoLine = data?.result.case === 'trends' && data.result.value.series.length === 0
+  const [lastShown, setLastShown] = useState<UsualBand>()
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
-    if (!usual || !data?.spec || !data.picked) return undefined
-    const sameLine = equals(InsightQuerySpecSchema, usual.spec, data.spec) && sameEnds(usual.range, data.picked)
-    return sameLine ? usual : undefined
-  }, [usual, data?.spec, data?.picked])
+    const goesWithAnswer = (band: UsualBand | undefined) =>
+      band &&
+      data?.spec &&
+      data.picked &&
+      equals(InsightQuerySpecSchema, band.spec, data.spec) &&
+      sameEnds(band.range, data.picked)
+    if (goesWithAnswer(usual)) return usual
+    // A line at 0 is drawn from its band alone, so it keeps that one until the next answer.
+    return hasNoLine && goesWithAnswer(lastShown) ? lastShown : undefined
+  }, [usual, lastShown, hasNoLine, data?.spec, data?.picked])
+  if (usualShown && usualShown !== lastShown) setLastShown(usualShown)
 
   useEffect(() => {
     onUsualMatch?.(usualShown)
   }, [onUsualMatch, usualShown])
+
+  const waitsForUsual = usualComing && hasNoLine && !usualShown
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
@@ -432,7 +457,7 @@ export const DashboardInsightContent = ({
           coveredRange={data?.coveredRange}
           error={error}
           limitReason={limitReason}
-          pending={canRun && data === undefined && error === null}
+          pending={canRun && error === null && (data === undefined || waitsForUsual)}
           onRetry={retry}
           compare={compare}
           comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}

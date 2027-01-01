@@ -79,11 +79,11 @@ export const runningTotalBlockedReason = (spec: InsightQuerySpec | undefined) =>
 }
 
 // A stored running total outlives a switch to unique users, so it stands only where the rows add up. A stored trend line
-// outlives a running total, which always rises.
+// outlives a running total, which always rises. The rates of a funnel over time take neither a total nor an average.
 export const tileAnalysis = (viz: VisualizationOptions | undefined, spec: InsightQuerySpec | undefined): Analysis => {
-  const runningTotal = viz?.runningTotal === true && !runningTotalBlockedReason(spec)
+  const runningTotal = viz?.runningTotal === true && !spec?.includePoints && !runningTotalBlockedReason(spec)
   return {
-    rolling: viz?.rollingWindow || undefined,
+    rolling: spec?.includePoints ? undefined : viz?.rollingWindow || undefined,
     runningTotal,
     percentStack: viz?.percentStack === true,
     trendLine: viz?.trendLine === true && !runningTotal,
@@ -132,6 +132,8 @@ export const rowTransform = (
 }
 
 export const SHARE_FORMAT: ValueFormat = { kind: VisualizationOptions_YAxisFormat.PERCENT }
+/** Of a funnel over time. */
+export const RATE_FORMAT: ValueFormat = { ...SHARE_FORMAT, isRate: true }
 
 // Each value over its bucket's whole, or no value where the bucket holds nothing.
 export const bucketShares = (points: readonly ChartPoint[]): ChartPoint[] =>

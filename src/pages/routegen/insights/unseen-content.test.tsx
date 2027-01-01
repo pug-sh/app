@@ -9,12 +9,14 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   RetentionSeriesSchema,
   UserFlowNode_Role,
   UserFlowQuerySchema,
   UserFlowResultSchema,
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { answerWith, periodFrom } from '@/test/new-and-lost-answers'
 import { sentence } from '@/test/sentence'
 import { InsightsContent } from './content'
 import { buildSankeyData } from './user-flow'
@@ -160,6 +162,16 @@ describe('a chart with nothing to draw', () => {
         resultCase: 'howOften',
         howOften: create(HowOftenResultSchema, {}),
         resultSpec: asked({ insightType: InsightType.HOW_OFTEN, events: about('wishlist_added') }),
+      },
+    ],
+    [
+      'new and lost',
+      {
+        ...NOT_TRENDS,
+        isNewAndLost: true,
+        resultCase: 'newAndLost',
+        newAndLost: create(NewAndLostResultSchema, answerWith(Granularity.WEEK, [periodFrom('2026-12-20', [0, 0, 0])])),
+        resultSpec: asked({ insightType: InsightType.NEW_AND_LOST, events: about('wishlist_added') }),
       },
     ],
     [

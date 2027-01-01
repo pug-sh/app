@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { AggregationType, InsightType, TopKQuery_Dimension } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import type { MapState } from './map'
@@ -29,8 +30,15 @@ export const isPersonBasedInsight = (insightType: InsightType, topK: TopKState) 
   PERSON_INSIGHT_TYPES.has(insightType) ||
   (insightType === InsightType.TOP_K && topK.dimension === TopKQuery_Dimension.USER)
 
+/** Why a chart about people can't count them at all, or undefined where that is for its owner to choose. */
+export const cookielessBlockedReason = (insightType: InsightType) =>
+  insightType === InsightType.NEW_AND_LOST
+    ? t`Visitors who declined cookies get a new id every day, so each would look new. They are always left out here.`
+    : undefined
+
 // Whether includeCookieless changes this query's answer. The control is hidden when false: a chip
 // that does nothing reads as proof there are no cookieless visitors, the opposite of the truth.
+// Unless it says why it does nothing (cookielessBlockedReason).
 export const cookielessAffectsQuery = ({
   insightType,
   entries,
@@ -45,6 +53,8 @@ export const cookielessAffectsQuery = ({
   if (isPersonBasedInsight(insightType, topK)) return true
   // The server counts everybody's sessions, whatever the flag says.
   if (insightType === InsightType.SESSION_STATS) return false
+  // Nor does it ever take them here: with an id for each day, they would all be new.
+  if (insightType === InsightType.NEW_AND_LOST) return false
   // It is about people, whether it counts what they did or adds it up.
   if (insightType === InsightType.HOW_OFTEN) return true
   if (insightType === InsightType.TOP_K) return COUNTS_PEOPLE[topK.metric]

@@ -96,9 +96,9 @@ export const useStepMenu = ({
   const numbersId = useId()
 
   const sides = useMemo(() => {
-    const { breakdown, steps } = series
+    const { breakdown, steps, firstStep = 1 } = series
     const listed = (side: FunnelSide, index: number, count: number): Side | undefined => {
-      const step = index + 1
+      const step = firstStep + index
       const { people: to, instead } = (count > 0 && linksTo?.({ values: breakdown, funnel: { side, step } })) || {}
       return to && { count, to, instead }
     }

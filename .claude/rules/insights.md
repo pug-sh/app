@@ -77,6 +77,13 @@ Rolling average, running total, percent stack, trend line (`trend.ts`) and targe
 - **Groups are judged against all the others together**, `$others` among them, and the more strictly the more there are. That holds only where each person is in one group, as in a funnel or a retention, which take the value of a person's first event.
 - **A funnel that counts once per property has no range and no word** (`oncePer`). Both are worked out for people. One person's tries are too much alike for that, and can be in several groups.
 
+## New and lost
+
+- **Everybody in a bar is in one of three groups**: new (for the first time ever), back (known from before, but not in the bar before) or stayed (in the bar before too). Lost are those of the bar before who aren't in this one, so stayed and lost add up to the bar before.
+- **`lost_count` is missing while a bar is still running**, and reads 0 off the message. `barsOf` asks whether it's set. That 0 is never printed, nor written to a file.
+- **Its bars are a day, a week or a month.** `shortestBars` makes a day of anything shorter before the app asks, and the server does the same for a dashboard by the hour. So label by the answer's `granularity`, never by the one picked.
+- It has no breakdown and no comparison yet, and never counts visitors who declined cookies. The form keeps what the chart before it had, sends none of it, and gives it back with that chart.
+
 ## User flows
 
 - **From the start of a visit a flow counts visits, and at an event it counts people**, each of them once. No chart mixes the two. The form keeps which in `form`, and `pickedEvent` tells it of a query.
