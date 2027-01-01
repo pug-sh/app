@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { eventMeantBy, isKindUnseen } from '@/lib/event-names'
+import { isSavedKind } from '@/lib/saved-events'
 import { ensureFilterSchemaAtom, knownEventsAtom, projectEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
@@ -56,7 +57,8 @@ export const useTileEvents = ({
 
   const known = useAtomValue(knownEventsAtom)
   const waitsForNames = useAtomValue(projectEventsAtom) === null
-  const saved = useAtomValue(savedEventsAtom)?.events
+  const savedEvents = useAtomValue(savedEventsAtom)
+  const saved = savedEvents?.events
   const unseen = useUnseen(lacking, { before })
   const awaited = useRef(new Set<string>())
   // Those from before that the list of names lacked, so what it says of one later is news to the tile.
@@ -96,10 +98,12 @@ export const useTileEvents = ({
 
   // One that has just come in is missing from the chart until its run is done.
   const comesIn = missed.map(({ name }) => name).filter(name => awaited.current.has(name))
+  // What a saved event counts is known from the project's list of those.
+  const isOpen = (name: string) => waitsForNames || (!!known && !savedEvents && isSavedKind(name))
   return {
     unseen: useStable(lacking.filter(name => unseen.includes(name) || comesIn.includes(name))),
-    // Those that may be too, until the list of names is there or has failed.
-    maybeUnseen: useStable(waitsForNames ? [...lacking] : []),
+    // Those that may be too, until the lists that tell are there or have failed.
+    maybeUnseen: useStable(lacking.filter(isOpen)),
     alike: eventMeantBy(unseen, known),
   }
 }

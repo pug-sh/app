@@ -45,7 +45,8 @@ export type Fit = {
 const howMany = (room: number, each: number, gap: number) => Math.floor((room + gap) / (each + gap) + 1e-6)
 
 /**
- * Where the numbers of a tile go, and how many it has room for. They stay as ever while that leaves the chart its height.
+ * Where the numbers of a tile go, and how many it has room for. They stay as ever while that leaves the chart its
+ * height.
  *
  * `kept` is where they are, for a later answer to the same question, which can have a value more or fewer.
  */
@@ -63,19 +64,21 @@ export const fitNumbers = (
     kept?: Fit['form']
   },
 ): Fit => {
-  if (count === 1) return { form: 'usual', shown: 1 }
+  const mayBeUsual = !kept || kept === 'usual'
+  // One alone stays above the chart however low the tile is.
+  if (count === 1 && mayBeUsual) return { form: 'usual', shown: 1 }
   // A later answer can have longer numbers, or shorter ones. That never moves them beside the chart, or away from it.
   const fitsBeside = canStandBeside && width >= list + BESIDE_GAP_REM * rem + chart
   const hasRoomBeside = kept === 'beside' || (kept !== 'lines' && fitsBeside)
   const left = height - (shrinks && !hasRoomBeside ? SHRUNK_HEIGHT : CHART_HEIGHT) - GAP_REM * rem
   const rowsIn = (room: number, { height, rowGap }: typeof LINE) => howMany(room, height * rem, rowGap * rem)
-  const upTo = (places: number) => (count <= places ? count : places - 1)
+  const upTo = (places: number) => (count <= places ? count : Math.max(0, places - 1))
 
   const usual = named ? LINE : BLOCK
   const track = width >= 2 * withTrend + rem ? withTrend : column
   const columns = Math.max(1, howMany(width, track, usual.columnGap * rem))
   const places = columns * rowsIn(left, usual)
-  if (!kept || kept === 'usual') {
+  if (mayBeUsual) {
     if (count <= places) return { form: 'usual', shown: count }
     if (kept && named && places > 1) return { form: 'usual', shown: places - 1 }
   }

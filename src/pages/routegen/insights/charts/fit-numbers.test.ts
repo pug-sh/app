@@ -17,7 +17,7 @@ const fit = (
 ) => fitNumbers(room, numbers, { canStandBeside: true, ...options })
 
 describe('numbers that leave the chart its height', () => {
-  // The widest and the lowest tile of each kind, measured in a browser: half of a board, a third, the smallest, a phone.
+  // The widest and the lowest tile of each kind, as measured in a browser.
   it.each([
     ['half at 1280px', HALF, 4],
     ['half at 1440px', { width: 518, height: 238 }, 6],
@@ -41,8 +41,10 @@ describe('numbers that leave the chart its height', () => {
     expect(fit(room, { ...SPLIT, count: most + 1 }).form).not.toBe('usual')
   })
 
-  it('has one alone stay in the lowest tile', () => {
-    expect(fit({ width: 114, height: 150 }, { ...EVENTS, count: 1 })).toEqual({ form: 'usual', shown: 1 })
+  it.each([114, 438])('has one alone stay in the lowest tile, also at the next answer: %ipx', width => {
+    const room = { width, height: 150 }
+    expect(fit(room, { ...EVENTS, count: 1 })).toEqual({ form: 'usual', shown: 1 })
+    expect(fit(room, { ...EVENTS, count: 1 }, { kept: 'usual' })).toEqual({ form: 'usual', shown: 1 })
   })
 
   it('counts the columns that a longer value leaves', () => {
@@ -111,6 +113,10 @@ describe('numbers that no longer fit above the chart', () => {
     expect(fit(THIRD, { ...EVENTS, wholeLine: 120, count: 3 })).toEqual({ form: 'lines', columns: 2, shown: 3 })
   })
 
+  it('are all left out beside a chart that is lower than a line', () => {
+    expect(fit({ width: 438, height: 12 }, { ...EVENTS, count: 5 })).toEqual({ form: 'beside', shown: 0 })
+  })
+
   it('say at least one of them, and how many more there are', () => {
     expect(fit({ width: 114, height: 153 }, { ...EVENTS, count: 2 })).toEqual({ form: 'lines', columns: 1, shown: 2 })
     expect(fit({ width: 114, height: 153 }, { ...EVENTS, count: 5 })).toEqual({ form: 'lines', columns: 1, shown: 1 })
@@ -156,6 +162,11 @@ describe('a later answer to the same question', () => {
   it('leaves it beside the chart, or in its lines, also once it would fit as ever', () => {
     expect(fit(HALF, { ...SPLIT, count: 9 }, { kept: 'beside' })).toEqual({ form: 'beside', shown: 7 })
     expect(fit(THIRD, { ...SPLIT, count: 8 }, { kept: 'lines' })).toEqual({ form: 'lines', columns: 2, shown: 5 })
+  })
+
+  it('leaves it there as well once it has a single number', () => {
+    expect(fit(HALF, { ...SPLIT, count: 1 }, { kept: 'beside' })).toEqual({ form: 'beside', shown: 1 })
+    expect(fit(THIRD, { ...SPLIT, count: 1 }, { kept: 'lines' })).toEqual({ form: 'lines', columns: 2, shown: 1 })
   })
 
   it('leaves it there as well where its numbers are longer now, or shorter', () => {

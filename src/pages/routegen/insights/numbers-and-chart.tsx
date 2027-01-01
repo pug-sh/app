@@ -18,6 +18,9 @@ const CUT_NAME_WIDTH = 3
 const CHART_WIDTH = 184
 const PLOT_WIDTH = 143
 
+// A chart without numbers.
+const ALONE: Fit = { form: 'usual', shown: 0 }
+
 const widest = (widths: number[]) => Math.max(0, ...widths)
 
 // The widths that `fitNumbers` goes by, in px. A number is in text-sm, and the text around it in text-xs.
@@ -68,8 +71,8 @@ export const NumbersAndChart = ({
   canStandBeside: boolean
   // Whether the chart gets smaller before a number is left out, where they can't stand beside it.
   shrinks: boolean
-  // What the chart was asked for and how it's drawn. A later answer to the same never moves the numbers.
-  question: readonly unknown[]
+  // What the chart was asked for and how it's drawn, as text. A later answer to the same never moves the numbers.
+  question: string
   // How many of the numbers can still turn out to be of events that have never come in. Those get a line under the
   // chart instead.
   mayLeave?: number
@@ -80,18 +83,16 @@ export const NumbersAndChart = ({
 }) => {
   const box = useRef<HTMLDivElement>(null)
   const under = useRef<HTMLDivElement>(null)
-  const last = useRef<{ measured: readonly unknown[]; form: Fit['form'] }>(undefined)
+  const last = useRef<{ asked: string; width: number; height: number; form: Fit['form'] }>(undefined)
   const seen = useRef({ height: 0, edited: false, lent: 0 })
-  const [fit, setFit] = useState<Fit | undefined>(props ? undefined : { form: 'usual', shown: 0 })
+  const [fit, setFit] = useState<Fit | undefined>(props ? undefined : ALONE)
 
   const summary = useMemo(() => props && summarize(props), [props])
   // A pie has no axis.
   const widths = useMemo(() => summary && widthsOf(summary, !shrinks), [summary, shrinks])
 
   const measure = useEffectEvent(() => {
-    if (!summary || !widths || !box.current || !under.current) return
-    const { rem, ...least } = widths
-    const count = summary.numbers.length
+    if (!box.current || !under.current) return
     const { width, height: inside } = box.current.getBoundingClientRect()
     // A tile has another header while its board is edited. The numbers stay where they'll be once that is gone.
     const edited = !!box.current.closest('[data-tile-editing]')
@@ -100,19 +101,35 @@ export const NumbersAndChart = ({
     if (edited && was.edited) lent = was.lent
     else if (edited && was.height > 0) lent = was.height - inside
     seen.current = { height: inside, edited, lent }
+    if (!summary || !widths) {
+      // Somebody took the numbers away while it was still open where they go.
+      if (!fit) setFit(ALONE)
+      return
+    }
+
+    const { rem, ...least } = widths
+    const count = summary.numbers.length
     const height = inside + lent
     const taken = under.current.getBoundingClientRect().height
     const room = { width, height: taken > 0 ? height - taken - LINE_GAP * rem : height, rem }
-    const measured = [...question, canStandBeside, room.width, room.height]
-    const kept = last.current?.measured.every((part, i) => part === measured[i]) ? last.current.form : undefined
+    const asked = `${canStandBeside} ${question}`
+    const isNew = last.current?.asked !== asked
+    const isSameRoom = last.current?.width === width && last.current.height === room.height
+    const kept = !isNew && isSameRoom ? last.current?.form : undefined
     const fitFor = (count: number, height = room.height) =>
       fitNumbers({ ...room, height }, { count, named: summary.named, ...least }, { canStandBeside, shrinks, kept })
 
     // Nothing is laid out, as on a page that isn't shown.
     const next: Fit = width > 0 ? fitFor(count) : { form: 'usual', shown: count }
-    const withLine = [1, mayLeave].map(gone => fitFor(count - gone, room.height - NONE_YET_LINE * rem).form)
-    if (!fit && mayLeave > 0 && withLine.some(form => form !== next.form)) return
-    last.current = { measured, form: next.form }
+    // It waits rather than moves once it is drawn.
+    if (isNew && mayLeave > 0) {
+      const withLine = [1, mayLeave].map(gone => fitFor(count - gone, room.height - NONE_YET_LINE * rem).form)
+      if (withLine.some(form => form !== next.form)) {
+        if (fit) setFit(undefined)
+        return
+      }
+    }
+    last.current = { asked, width, height: room.height, form: next.form }
     if (fit?.form !== next.form || fit.shown !== next.shown || fit.columns !== next.columns) setFit(next)
   })
 

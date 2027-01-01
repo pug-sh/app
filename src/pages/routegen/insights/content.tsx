@@ -1,3 +1,4 @@
+import { toJson } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
@@ -9,6 +10,7 @@ import {
   type Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
+  InsightQuerySpecSchema,
   type NestedTotal,
   type NewAndLostResult,
   type RetentionResult,
@@ -1196,7 +1198,8 @@ export const InsightsContent = memo(function InsightsContent({
 
     const isRight = !legendHidden && resolvedLegendPosition === 'right'
     if (compact && !alone && !isRight) {
-      // A table needs the width for its columns, and so do bars next to each other, or those of one day run into the next.
+      // A table needs the width for its columns, and so do bars next to each other, or those of one day run into the
+      // next.
       const needsWidth = viewMode === 'table' || viewMode === 'bar-grouped'
       return (
         <NumbersAndChart
@@ -1206,7 +1209,13 @@ export const InsightsContent = memo(function InsightsContent({
           canStandBeside={!legendChosen && !needsWidth}
           // Nobody can tell its parts without their names.
           shrinks={viewMode === 'pie'}
-          question={[resultSpec, viewMode, analysis, valueFormat]}
+          // By content, since a Refresh can build the same query anew.
+          question={JSON.stringify([
+            resultSpec && toJson(InsightQuerySpecSchema, resultSpec),
+            viewMode,
+            analysis,
+            valueFormat,
+          ])}
           mayLeave={mayLeave}
           placeholder={renderPending()}
         >

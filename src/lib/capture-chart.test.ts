@@ -91,6 +91,7 @@ test('says what a control says on paper, where it leaves the control out', async
   const displayOf = (text: string) => markup.match(new RegExp(`<p[^>]*[ "]display: (\\w+)[^>]*>${text}`))?.[1]
   expect(displayOf('2 more not shown')).toBe('block')
   expect(displayOf('only for paper')).toBe('none')
+  expect(markup).not.toContain('+2 more')
 })
 
 test('drops the edge fade of a scroller it opens, and keeps any other', async () => {

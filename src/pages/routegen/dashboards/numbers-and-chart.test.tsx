@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { type ComponentProps, Profiler, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -17,6 +17,7 @@ import {
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { giveSizes } from '@/test/lay-out'
+import { sentence } from '@/test/sentence'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -67,12 +68,12 @@ const ofEvents = (events: number, times?: number): ComponentProps<typeof Insight
     })),
   }),
 })
-const ofValues = (values: number): ComponentProps<typeof InsightTileView>['result'] => ({
+const ofValues = (values: number, by = 'city'): ComponentProps<typeof InsightTileView>['result'] => ({
   case: 'trends',
   value: create(TrendsResultSchema, {
     series: upTo(values).map(index => ({
       eventKind: nameOf(0),
-      breakdown: { city: `City ${index + 1}` },
+      breakdown: { [by]: `City ${index + 1}` },
       points: points(values - index),
     })),
   }),
@@ -145,7 +146,7 @@ const events = (count: number, aggregations?: AggregationType[]) => ({
   spec: specOf(count, undefined, aggregations),
   result: ofEvents(count),
 })
-const split = (count: number) => ({ spec: specOf(1, 'city'), result: ofValues(count) })
+const split = (count: number, by = 'city') => ({ spec: specOf(1, by), result: ofValues(count, by) })
 
 const numbers = () => document.querySelector<HTMLElement>('[data-numbers]')
 const form = () => numbers()?.dataset.numbers
@@ -154,6 +155,7 @@ const chart = () => document.querySelector('svg, table')
 const isBelow = (element: Element | null, other: Element | null) =>
   !!element && !!other && !!(other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
 const more = (count: number) => screen.queryByRole('button', { name: `${count} more not shown` })
+const placeholder = () => document.querySelector('[data-slot="skeleton"]')
 
 describe('the numbers of a tile', () => {
   it('stand beside its chart with their names, once they no longer fit above it', () => {
@@ -170,6 +172,12 @@ describe('the numbers of a tile', () => {
     expect(more(2)?.textContent).toBe('+2 more')
   })
 
+  it('say it of them all where there is room for none', () => {
+    draw({ ...events(5), room: { width: 438, height: 12 } })
+    expect(names()).toEqual([])
+    expect(more(5)?.textContent).toBe('+5 more')
+  })
+
   it.each([
     ['four events', events(4)],
     ['a split into twelve', split(12)],
@@ -177,7 +185,7 @@ describe('the numbers of a tile', () => {
   ])('stay as they are where they all fit above it: %s', (_, answer) => {
     draw({ ...answer, room: { width: 0, height: 0 } })
     const before = numbers()?.outerHTML
-    document.body.replaceChildren()
+    cleanup()
 
     draw(answer)
     expect(form()).toBe('usual')
@@ -225,7 +233,7 @@ describe('the numbers of a tile', () => {
     const formOf = (tile: Tile) => {
       draw({ ...events(9), ...tile })
       const place = form()
-      document.body.replaceChildren()
+      cleanup()
       return place
     }
     expect(formOf({ options })).toBe('lines')
@@ -245,7 +253,7 @@ describe('the numbers of a tile', () => {
         room: THIRD,
       })
       const columns = numbers()?.style.gridTemplateColumns
-      document.body.replaceChildren()
+      cleanup()
       return columns
     }
     expect(columnsOf(AggregationType.TOTAL)).toBe('repeat(2, minmax(0, 1fr))')
@@ -256,7 +264,7 @@ describe('the numbers of a tile', () => {
     const tile = { ...split(13), options: { prefix: 'about ', suffix: ' orders' }, room: { width: 470, height: 238 } }
     draw({ ...tile, view: DashboardTileViewMode.PIE })
     expect(form()).toBe('beside')
-    document.body.replaceChildren()
+    cleanup()
     draw(tile)
     expect(form()).toBe('lines')
   })
@@ -359,9 +367,28 @@ describe('the place of the numbers', () => {
     expect(form()).toBe('beside')
   })
 
-  it('is found anew for another question', () => {
+  it.each([
+    ['beside it', HALF, 'beside'],
+    ['in lines above it', THIRD, 'lines'],
+  ])('stays %s once a later answer has a single one', (_, room, place) => {
+    const { spec } = split(13)
+    const { answer } = draw({ spec, result: ofValues(13), room })
+    expect(form()).toBe(place)
+    answer({ spec, result: ofValues(1) })
+    expect(form()).toBe(place)
+    expect(names()).toEqual(['City 1'])
+  })
+
+  // As a Refresh does with a formula that isn't fully written.
+  it('stays where the same query is only built anew', () => {
     const { answer } = draw(split(13))
     answer(split(12))
+    expect(form()).toBe('beside')
+  })
+
+  it('is found anew for another question', () => {
+    const { answer } = draw(split(13))
+    answer(split(12, 'town'))
     expect(form()).toBe('usual')
   })
 
@@ -388,6 +415,16 @@ describe('the place of the numbers', () => {
     expect(form()).toBe('beside')
   })
 
+  // The switch for it is only there while the board is edited.
+  it('is the one they have after Save where somebody has the tile show them', () => {
+    const { edit, answer } = draw({ ...events(4), options: { hideLegend: true } })
+    edit(true)
+    answer({ options: {} })
+    expect(form()).toBe('usual')
+    edit(false)
+    expect(form()).toBe('usual')
+  })
+
   it('goes by what a tile has there where it is added while the board is edited', () => {
     draw({ ...events(2), editing: true })
     expect(form()).toBe('usual')
@@ -399,5 +436,42 @@ describe('the place of the numbers', () => {
     expect(redrawn).not.toHaveBeenCalled()
     for (let width = 379; width >= 330; width--) resize({ width, height: 238 })
     expect(redrawn).toHaveBeenCalledTimes(1)
+  })
+})
+
+// An event that turns out never to have come in has a line under the chart instead of its number.
+describe('a tile that may still get such a line', () => {
+  const open = { ...events(4), maybeUnseen: [nameOf(3)] }
+
+  it('waits with a new question as with its first', () => {
+    const { answer } = draw(events(3))
+    expect(form()).toBe('usual')
+    answer(open)
+    expect(placeholder()).toBeTruthy()
+    expect(form()).toBeUndefined()
+
+    answer({ ...events(4), unseen: [nameOf(3)] })
+    expect(screen.getByText(sentence('No event_4 events yet'))).toBeTruthy()
+    expect(form()).toBe('beside')
+  })
+
+  it('stays as it is drawn for a later answer to the same, and in another size', () => {
+    const { answer, resize } = draw(events(4))
+    const before = chart()
+    answer(open)
+    expect(form()).toBe('usual')
+    resize({ width: 450, height: 238 })
+    expect(form()).toBe('usual')
+    expect(chart()).toBe(before)
+  })
+
+  it('has its chart at once where somebody hides the numbers meanwhile, and waits again once they are back', () => {
+    const { answer } = draw(open)
+    expect(placeholder()).toBeTruthy()
+    answer({ options: { hideLegend: true } })
+    expect(placeholder()).toBeNull()
+    expect(chart()).toBeTruthy()
+    answer({ options: {} })
+    expect(placeholder()).toBeTruthy()
   })
 })

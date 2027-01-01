@@ -3,7 +3,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 import type { NamedFigures } from './number-line'
 
-/** Stands for the numbers that a tile has no room for, and opens all of them. Paper and a picture say how many they are. */
+/**
+ * Stands for the numbers that a tile has no room for, and opens all of them. Paper and a picture say how many they are.
+ */
 export const MoreNumbers = ({
   numbers,
   shown,
