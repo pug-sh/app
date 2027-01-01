@@ -404,7 +404,7 @@ describe('noteChartHref', () => {
     [
       'three weeks around one that is too long for days with some around it',
       { start: '2026-02-05T00:00:00Z', end: '2026-04-26T00:00:00Z' },
-      { from: '2026-01-11T00:00:00.000Z', to: '2026-05-16T23:59:59.999Z', granularity: 'WEEK' },
+      { from: '2026-01-12T00:00:00.000Z', to: '2026-05-17T23:59:59.999Z', granularity: 'WEEK' },
     ],
   ])('opens a range with %s', (_name, { start, end }, window) => {
     expect(opens(noteOn(STEPS, start, { end }))).toEqual(window)
@@ -1006,7 +1006,7 @@ describe('tileLinks', () => {
     ])('takes the days that a tile of %s counts on a board by week', (_, of) => {
       const { insights } = tileLinks(of, { ...WINDOW, granularity: Granularity.WEEK })
       expect(readFilterQueryParams(searchOf(insights)).timeRange).toEqual({
-        from: new Date('2026-04-26T00:00:00Z'),
+        from: new Date('2026-04-27T00:00:00Z'),
         to: WEEK.to,
       })
     })

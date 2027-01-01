@@ -1,12 +1,12 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { DataPointSchema, Granularity, type TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { isWholeBucket } from './analysis'
 import type { ChartComparison } from './charts/common'
 import { drawTrendComparison, drawTrends } from './formula-series'
-import { aggregationReadsAsZero, collapseValues, fillBucketGrid, SERIES_COLLAPSE } from './helpers'
+import { aggregationReadsAsZero, bucketStarts, collapseValues, SERIES_COLLAPSE } from './helpers'
 import { periodsDiffer, type RealOrChance } from './real-or-chance'
 
 // A chart's one figure against the earlier period's: by how many percent, and what that is worth where it can be said.
@@ -19,10 +19,12 @@ type Current = Parameters<typeof drawTrendComparison>[1] & {
   coveredRange: TimeRange | undefined
 }
 
-// The starts of the buckets that a range holds from end to end.
-const wholeBuckets = (range: TimeRange, granularity: Granularity, timeZone: string) => {
+// The starts of the buckets that a range holds from end to end. They go by the answer's own where it has any: a server
+// older than the app starts its weeks on Sunday.
+const wholeBuckets = (series: readonly TrendSeries[], range: TimeRange, granularity: Granularity, timeZone: string) => {
+  const own = series.flatMap(({ points }) => points.flatMap(({ time }) => (time ? [timestampMs(time)] : [])))
   const first = floorToZoneBucket(range.from, granularity, timeZone).getTime()
-  const starts = fillBucketGrid([first], granularity, timeZone, Math.min(range.to.getTime(), Date.now()))
+  const starts = bucketStarts(own.length > 0 ? own : [first], granularity, timeZone, range)
   return starts.map(ms => new Date(ms)).filter(start => isWholeBucket(start, granularity, timeZone, range))
 }
 
@@ -51,7 +53,7 @@ const changeSince = (prior: Prior, current: Current): PeriodChange | undefined =
   const earlierRange = prior.coveredRange ?? prior.fillRange
   const periods = [current, { ...prior, coveredRange: earlierRange }].map(({ series, coveredRange }) => ({
     series,
-    starts: coveredRange ? wholeBuckets(coveredRange, granularity, timeZone) : [],
+    starts: coveredRange ? wholeBuckets(series, coveredRange, granularity, timeZone) : [],
   }))
   const count = Math.min(...periods.map(({ starts }) => starts.length))
   if (count === 0) return undefined

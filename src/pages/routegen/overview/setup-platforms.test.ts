@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { attributesOf, runLoader } from '@/test/script-snippets'
-import { PLATFORMS } from './setup-platforms'
+import { PLATFORM_ORDER, PLATFORMS } from './setup-platforms'
 
 const [loader, oneTag] = PLATFORMS.script.sections.map(section => section.code('proj1', 'pub_1'))
 const FROM_CDN = expect.stringMatching(/^https:\/\/cdn\.pugs\.dev\/v\d+\.\d+\.\d+\/pug\.min\.js$/)
@@ -31,4 +31,22 @@ it('says the same in a single tag, for a page that forbids code in it', () => {
     'data-project-id': 'proj1',
     'data-api-key': 'pub_1',
   })
+})
+
+// Whoever pastes a snippet sends what is in it. An app sends its first event by itself, and a server only what it is told.
+it.each(PLATFORM_ORDER)('keeps the sample user out of the steps on %s', id => {
+  const code = PLATFORMS[id].sections.map(section => section.code('proj1', 'pub_1')).join('\n')
+  expect(code).not.toContain('ada@example.com')
+  expect(code.includes('user_123')).toBe(!!PLATFORMS[id].needsPrivateKey)
+})
+
+it('asks for consent before it says who somebody is, which the script tag ignores without it', () => {
+  const later = PLATFORMS.script.later.code('proj1', 'pub_1')
+  const { queued } = runLoader(loader.replace('</script>', `${later}</script>`))
+  expect(queued).toEqual([
+    ['init', ['proj1', { apiKey: 'pub_1' }]],
+    ['setTrackingConsent', ['granted']],
+    ['identify', ['user_123', { email: 'ada@example.com', plan: 'pro' }]],
+    ['track', ['signup', { method: 'google' }]],
+  ])
 })

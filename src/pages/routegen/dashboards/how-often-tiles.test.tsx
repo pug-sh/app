@@ -167,16 +167,16 @@ describe('a tile of the hours of a week', () => {
   })
 })
 
-// The server reads the hours of a week over 365 days at most. The Sunday that a year's first week begins on can be too
+// The server reads the hours of a week over 365 days at most. The Monday that a year's first week begins on can be too
 // early for that, and so can the year's own first day: a board's "1 year" is 365 days and today.
 it.each([
-  ['a year of how often', HOW_OFTEN, '2025-03-03T00:00Z', '2025-03-02T00:00Z'],
-  ['a year of the hours of a week', WEEKDAY_HOUR, '2025-03-03T00:00Z', '2025-03-03T00:00Z'],
-  ["a board's own year of them", WEEKDAY_HOUR, '2025-03-02T00:00Z', '2025-03-03T00:00Z'],
-  ['one that starts in a browser five hours behind', WEEKDAY_HOUR, '2025-03-02T05:00Z', '2025-03-03T00:00Z'],
-  ['one that starts in a browser two hours ahead', WEEKDAY_HOUR, '2025-03-01T22:00Z', '2025-03-02T22:00Z'],
+  ['a year of how often', HOW_OFTEN, '2025-03-05T00:00Z', '2025-03-03T00:00Z'],
+  ['a year of the hours of a week', WEEKDAY_HOUR, '2025-03-05T00:00Z', '2025-03-05T00:00Z'],
+  ["a board's own year of them", WEEKDAY_HOUR, '2025-03-04T00:00Z', '2025-03-05T00:00Z'],
+  ['one that starts in a browser five hours behind', WEEKDAY_HOUR, '2025-03-04T05:00Z', '2025-03-05T00:00Z'],
+  ['one that starts in a browser two hours ahead', WEEKDAY_HOUR, '2025-03-03T22:00Z', '2025-03-04T22:00Z'],
 ])('starts %s as early as it can on a board by week', async (_, insightType, from, start) => {
-  const year = { from: new Date(from), to: new Date('2026-03-02T12:00Z') }
+  const year = { from: new Date(from), to: new Date('2026-03-04T12:00Z') }
   show(of(insightType), {}, year, Granularity.WEEK)
   await vi.waitFor(() => expect(query).toHaveBeenCalled())
   const [{ timeRange, granularity }] = query.mock.calls[0] as [QueryRequest]

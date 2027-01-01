@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Language } from '@/lib/languages'
 import { openIn } from '@/test/speak'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { DateRangePicker } from './date-range-picker'
@@ -32,12 +33,12 @@ describe('date range picker keys', () => {
       ['ArrowDown', 'Thursday, November 12th, 2026'],
       ['ArrowLeft', 'Wednesday, November 11th, 2026'],
       ['ArrowUp', 'Wednesday, November 4th, 2026'],
-      ['Home', 'Sunday, November 1st, 2026'],
-      ['ArrowLeft', 'Saturday, October 31st, 2026'],
-      ['ArrowRight', 'Sunday, November 1st, 2026'],
-      ['End', 'Saturday, November 7th, 2026'],
-      ['PageUp', 'Wednesday, October 7th, 2026'],
-      ['PageDown', 'Saturday, November 7th, 2026'],
+      ['Home', 'Monday, November 2nd, 2026'],
+      ['ArrowUp', 'Monday, October 26th, 2026'],
+      ['ArrowDown', 'Monday, November 2nd, 2026'],
+      ['End', 'Sunday, November 8th, 2026'],
+      ['PageUp', 'Thursday, October 8th, 2026'],
+      ['PageDown', 'Sunday, November 8th, 2026'],
     ]
 
     const reached = steps.map(([key]) => {
@@ -80,4 +81,17 @@ it('has its calendar in the language chosen', async () => {
   fireEvent.click(screen.getByRole('button', { name: /За всё время/ }))
   expect(screen.getByText('Ноябрь 2026 г.')).toBeTruthy()
   expect(screen.getByRole('button', { name: /среда, 4 ноября/ })).toBeTruthy()
+})
+
+// The chart beside it has its weeks from Monday in every language, and Portuguese has a calendar that starts on Sunday.
+it.each<[Language, RegExp, string]>([
+  ['en', /All time/, 'Monday'],
+  ['pt', /Todo o período/, 'segunda-feira'],
+])('has its weeks from Monday in %s', async (language, closed, monday) => {
+  await openIn(language)
+  const { DateRangePicker: Picker } = await import('./date-range-picker')
+  const { container } = render(<Picker value={undefined} onChange={vi.fn()} allowUnset />)
+  fireEvent.click(screen.getByRole('button', { name: closed }))
+  const first = [...container.ownerDocument.querySelectorAll('thead th:first-child')]
+  expect(first.map(day => day.getAttribute('aria-label'))).toEqual([monday, monday])
 })

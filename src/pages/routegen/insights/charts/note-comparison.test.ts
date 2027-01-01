@@ -121,7 +121,7 @@ describe('isCount', () => {
 describe('isOneBucket', () => {
   const now = new Date('2026-12-26T12:00Z')
 
-  // December 6 is a Sunday, and a chart's weeks start on one.
+  // December 7 is a Monday, and a chart's weeks start on one.
   it.each<[string, string, Origin, string, string | undefined, boolean]>([
     ['a day', 'UTC', PERSON, '2026-12-04T00:00Z', '2026-12-05T00:00Z', true],
     ['a day of 23 hours', 'Europe/London', PERSON, '2027-03-28T00:00Z', '2027-03-28T23:00Z', true],
@@ -130,23 +130,23 @@ describe('isOneBucket', () => {
     ['two days', 'UTC', PERSON, '2026-12-04T00:00Z', '2026-12-06T00:00Z', false],
     ['an hour', 'Asia/Kolkata', PERSON, '2026-12-04T15:30Z', '2026-12-04T16:30Z', true],
     ['an hour of two', 'Asia/Kolkata', PERSON, '2026-12-04T15:00Z', '2026-12-04T16:00Z', false],
-    ['a week', 'UTC', PERSON, '2026-12-06T00:00Z', '2026-12-13T00:00Z', true],
-    ['a week from Monday', 'UTC', PERSON, '2026-12-07T00:00Z', '2026-12-14T00:00Z', false],
-    ['the days after a Sunday', 'UTC', PERSON, '2026-12-06T00:00Z', undefined, true],
-    ['the days after a Monday', 'UTC', PERSON, '2026-12-07T00:00Z', undefined, false],
-    ['the days after a Sunday, not over yet', 'UTC', PERSON, '2026-12-20T00:00Z', undefined, false],
-    ['the days after a surge of one day', 'UTC', TRAFFIC_SOURCE, '2026-12-06T00:00Z', '2026-12-07T00:00Z', false],
-    ['the days after a surge on a Saturday', 'UTC', TRAFFIC_SOURCE, '2026-12-05T00:00Z', '2026-12-06T00:00Z', true],
+    ['a week', 'UTC', PERSON, '2026-12-07T00:00Z', '2026-12-14T00:00Z', true],
+    ['a week from Sunday', 'UTC', PERSON, '2026-12-06T00:00Z', '2026-12-13T00:00Z', false],
+    ['the days after a Monday', 'UTC', PERSON, '2026-12-07T00:00Z', undefined, true],
+    ['the days after a Sunday', 'UTC', PERSON, '2026-12-06T00:00Z', undefined, false],
+    ['the days after a Monday, not over yet', 'UTC', PERSON, '2026-12-21T00:00Z', undefined, false],
+    ['the days after a surge of one day', 'UTC', TRAFFIC_SOURCE, '2026-12-07T00:00Z', '2026-12-08T00:00Z', false],
+    ['the days after a surge on a Sunday', 'UTC', TRAFFIC_SOURCE, '2026-12-06T00:00Z', '2026-12-07T00:00Z', true],
   ])('%s', (_name, timeZone, origin, start, end, is) => {
     const note = noted(origin, new Date(start), end ? new Date(end) : undefined)
     expect(isOneBucket(note, timeZone, now)).toBe(is)
   })
 
   it.each([
-    ['back', '2026-11-01T04:00Z', '2026-11-08T05:00Z'],
-    ['forward', '2027-03-14T05:00Z', '2027-03-21T04:00Z'],
-  ])('ends the days after a Sunday with the week when the clocks go %s', (_, sunday, next) => {
-    const note = noted(PERSON, new Date(sunday))
+    ['back', '2026-10-26T04:00Z', '2026-11-02T05:00Z'],
+    ['forward', '2027-03-08T05:00Z', '2027-03-15T04:00Z'],
+  ])('ends the days after a Monday with the week when the clocks go %s', (_, monday, next) => {
+    const note = noted(PERSON, new Date(monday))
     const end = new Date(next)
     const asked = [new Date(end.getTime() - MINUTE_MS), end]
     expect(asked.map(at => isOneBucket(note, 'America/New_York', at))).toEqual([false, true])

@@ -2855,6 +2855,10 @@ msgstr "添加备注"
 msgid "Add note for this range"
 msgstr "为此时段添加备注"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Add Pug to your site, app or server. It takes about five minutes."
+msgstr "将 Pug 添加到你的网站、应用或服务器。大约需要5分钟。"
+
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Add rule"
 msgstr "添加规则"
@@ -2875,6 +2879,10 @@ msgstr "请在你的身份提供商处添加此重定向 URL。"
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Add this TXT record at your DNS provider, and keep it there. DNS changes can take a few minutes to show up."
 msgstr "请在你的 DNS 服务商处添加此 TXT 记录，并保留它。DNS 更改可能需要几分钟才能生效。"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Add this where your app starts"
+msgstr "在应用启动的位置添加这段代码"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
@@ -3392,10 +3400,6 @@ msgstr "API 密钥"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "API keys"
-msgstr "API 密钥"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "API Keys"
 msgstr "API 密钥"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
@@ -4170,7 +4174,6 @@ msgstr "检查"
 msgid "Check again"
 msgstr "重新检查"
 
-#: src/pages/routegen/overview/setup-mode.tsx
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Check now"
 msgstr "立即检查"
@@ -4227,6 +4230,10 @@ msgstr "城市"
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "City"
 msgstr "城市"
+
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Claude Code, Codex or Cursor can do this for you."
+msgstr "Claude Code、Codex 或 Cursor 可以帮你完成这些步骤。"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Clear"
@@ -4611,6 +4618,7 @@ msgid "Copy"
 msgstr "复制"
 
 #: src/components/copyable-code.tsx
+#: src/pages/routegen/overview/setup-mode.tsx
 msgid "Copy {label}"
 msgstr "复制“{label}”"
 
@@ -4661,6 +4669,10 @@ msgstr "复制当前时刻的链接"
 msgid "Copy of {name}"
 msgstr "{name}（副本）"
 
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Copy prompt"
+msgstr "复制提示词"
+
 #: src/components/event-details.tsx
 msgid "Copy raw JSON"
 msgstr "复制原始 JSON"
@@ -4701,10 +4713,6 @@ msgstr "无法应用 {property} 筛选条件"
 #: src/components/share-picture.tsx
 msgid "Could not capture chart image"
 msgstr "无法生成图表图片"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Could not check for events. Please try again."
-msgstr "无法检查是否已收到事件。请重试。"
 
 #: src/pages/routegen/dashboards/dashboard-filter-bar.tsx
 msgid "Could not load filters. Retry"
@@ -5081,9 +5089,17 @@ msgstr "为 SEO 工具抓取页面"
 msgid "Create"
 msgstr "创建"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Create a private key"
+msgstr "创建私有密钥"
+
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
 msgstr "创建看板"
+
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Create it in <0>settings</0>, where it is shown once, and set it as <1>PUG_API_KEY</1> in your server's environment."
+msgstr "在<0>设置</0>中创建它（仅显示一次），然后将其保存到服务器的环境变量 <1>PUG_API_KEY</1> 中。"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Create key"
@@ -7332,10 +7348,6 @@ msgstr "从文件安装…"
 msgid "Install in Xcode: File > Add Package Dependencies"
 msgstr "在 Xcode 中安装：File > Add Package Dependencies"
 
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Install the SDK"
-msgstr "安装 SDK"
-
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install, then rebuild the app"
 msgstr "安装，然后重新构建应用"
@@ -7455,6 +7467,10 @@ msgstr "地图需要 WebGL2，但它在此浏览器中已关闭或不受支持�
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "It stops working at once and never comes back."
 msgstr "它会立即失效，且无法恢复。"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Its launch becomes the first event. It can take 15 seconds to show up here."
+msgstr "应用启动会成为第一个事件。可能需要15秒才会显示在这里。"
 
 #: src/auth/link-question-screen.tsx
 msgid "Join"
@@ -8640,6 +8656,10 @@ msgstr "新增：历史首次。留存：前一天也来过。流失：前一天
 msgid "Newest first, sort Oldest first instead"
 msgstr "当前从新到旧排序，点击改为从旧到新"
 
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Next"
+msgstr "下一步"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next 24 hours"
 msgstr "随后24小时"
@@ -9582,6 +9602,10 @@ msgstr "在 Cloudflare 中打开它，并在 Settings、Domains & Routes 下添�
 msgid "Open this in its own tab"
 msgstr "请在单独的标签页中打开"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Open your site"
+msgstr "打开你的网站"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened"
 msgstr "已打开"
@@ -9609,6 +9633,10 @@ msgstr "当前层级"
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened the app"
 msgstr "打开了应用"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Opening your dashboard…"
+msgstr "正在打开概览…"
 
 #: src/pages/routegen/dashboards/panels/insight-fields.tsx
 #: src/pages/routegen/insights/index.page.tsx
@@ -10383,6 +10411,9 @@ msgid "Project default: {inItsMode}"
 msgstr "项目默认主题：{inItsMode}"
 
 #: src/pages/routegen/overview/setup-mode.tsx
+msgid "project ID"
+msgstr "项目 ID"
+
 #: src/pages/routegen/settings/project/general.tsx
 msgid "Project ID"
 msgstr "项目 ID"
@@ -10458,7 +10489,7 @@ msgid "Public access"
 msgstr "公开访问"
 
 #: src/pages/routegen/overview/setup-mode.tsx
-msgid "Public Key"
+msgid "public key"
 msgstr "公开密钥"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
@@ -10472,6 +10503,10 @@ msgstr "当某个网站带来的访客远多于平常、应用中许多访客打
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Pug asks for the openid, profile and email scopes, and your provider must send the email claim."
 msgstr "Pug 会请求 openid、profile 和 email 权限范围，你的身份提供商必须返回 email 声明。"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Pug can't be reached right now"
+msgstr "目前无法连接到 Pug"
 
 #: src/lib/error-reasons.ts
 msgid "Pug can't draw that emoji yet. Pick another one."
@@ -10548,6 +10583,10 @@ msgstr "ChatGPT 插件中的 Pug"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Pug in Claude's directory"
 msgstr "Claude 目录中的 Pug"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Pug is listening"
+msgstr "Pug 正在倾听"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
@@ -10669,6 +10708,10 @@ msgstr "已读取"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
 msgstr "已读取，用时{took}"
+
+#: src/pages/routegen/overview/agent-prompt.tsx
+msgid "Read prompt"
+msgstr "查看提示词"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Read the <0>upgrade notes</0> first."
@@ -11161,6 +11204,14 @@ msgstr "移动平均或累计"
 msgid "Route"
 msgstr "路由"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Run your app"
+msgstr "运行你的应用"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Run your server"
+msgstr "启动你的服务器"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 #: src/pages/routegen/insights/analysis.ts
 msgid "Running total"
@@ -11238,6 +11289,14 @@ msgstr "于{date} {clock}（{zone}）从 Pug 保存"
 #: src/components/event-cards/hero-views.tsx
 msgid "Saved to the wishlist"
 msgstr "已加入心愿单"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Say who your users are, and track what they do."
+msgstr "告诉 Pug 你的用户是谁，并记录他们的行为。"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Say who your users are."
+msgstr "告诉 Pug 你的用户是谁。"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "scale"
@@ -11549,6 +11608,10 @@ msgstr "请在属性中发送 ID，而不是邮箱地址。"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
 msgstr "请改为发送 Pug 使用的名称。"
+
+#: src/pages/routegen/overview/setup-mode.tsx
+msgid "Send your first event"
+msgstr "发送你的第一个事件"
 
 #: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Sent with every step"
@@ -13075,6 +13138,10 @@ msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{we
 msgid "the same visit"
 msgstr "同一次访问"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "The sample purchase becomes the first event. It can take 15 seconds to show up here."
+msgstr "示例中的购买会成为第一个事件。可能需要15秒才会显示在这里。"
+
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "The saved default can’t be used. Members see their own theme."
 msgstr "已保存的默认主题无法使用。成员看到的是各自的主题。"
@@ -13106,10 +13173,6 @@ msgstr "服务器目前不可用。请几分钟后重试。"
 #: src/pages/routegen/settings/project/general.tsx
 msgid "The server refused {zone}"
 msgstr "服务器拒绝了 {zone}"
-
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "The server SDK authenticates with a private key. <0>Create one in settings</0>. It is shown once, when created."
-msgstr "服务端 SDK 使用私有密钥进行身份验证。<0>在设置中创建</0>。密钥仅在创建时显示一次。"
 
 #: src/lib/error-reasons.ts
 msgid "The server took too long to answer. Try again in a moment."
@@ -14212,6 +14275,10 @@ msgstr "请尝试重新加载。"
 msgid "Try reloading this dashboard."
 msgstr "请尝试重新加载此看板。"
 
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Trying again every few seconds."
+msgstr "每隔几秒会自动重试。"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Tuesdays"
 msgstr "周二"
@@ -14934,10 +15001,6 @@ msgstr "较前一周"
 msgid "vs prior year"
 msgstr "较前一年"
 
-#: src/pages/routegen/overview/setup-mode.tsx
-msgid "Waiting for your first events. This page switches to your dashboard automatically."
-msgstr "正在等待第一批事件。收到后，此页面会自动显示你的数据。"
-
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Waiting for your proxy"
 msgstr "正在等待你的代理"
@@ -15162,6 +15225,10 @@ msgstr "出了什么问题"
 #: src/pages/routegen/notes/what-worked.tsx
 msgid "What worked"
 msgstr "哪些奏效了"
+
+#: src/pages/routegen/overview/setup-steps.tsx
+msgid "What you build with"
+msgstr "你使用的开发平台"
 
 #: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."
@@ -15504,6 +15571,10 @@ msgstr "{org} 的所有项目本周期已用掉免费额度（{included, plural,
 msgid "Your account, the same in every organization"
 msgstr "你的账号，在每个组织中都相同"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your app"
+msgstr "你的应用"
+
 #: src/lib/error-reasons.ts
 msgid "Your company doesn't allow creating new organizations."
 msgstr "你的公司不允许创建新组织。"
@@ -15519,6 +15590,14 @@ msgstr "你的深色主题的更新"
 #: src/pages/routegen/settings/appearance/how-you-see-it.tsx
 msgid "Your data, the docs, support and alert emails stay as they are."
 msgstr "你的数据、帮助文档、客服和提醒邮件仍使用原来的语言。"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Your first event is in"
+msgstr "已收到你的第一个事件"
+
+#: src/pages/routegen/overview/first-event-tile.tsx
+msgid "Your first event turns this page into your dashboard."
+msgstr "收到第一个事件后，此页面会显示概览。"
 
 #: src/components/layout/sections.ts
 msgid "Your ideas about why people come back or reach a goal, and whether they hold up"
@@ -15608,6 +15687,14 @@ msgstr "你的角色无权创建看板"
 msgid "Your role doesn't allow this."
 msgstr "你的角色无权执行此操作。"
 
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your server"
+msgstr "你的服务器"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your site"
+msgstr "你的网站"
+
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site answers at {address}, but not the proxy. The route is missing, or it leads somewhere else."
 msgstr "{address} 返回的是你的网站，而不是代理。路由尚未添加，或指向了别处。"
@@ -15648,6 +15735,10 @@ msgstr "你的主题的更新"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "Your theme, {inLight}, shows in projects without one of their own."
 msgstr "你的主题 {inLight} 用于没有专属主题的项目。"
+
+#: src/pages/routegen/overview/setup-platforms.ts
+msgid "Your visit becomes the first event. It can take 15 seconds to show up here."
+msgstr "你的访问会成为第一个事件。可能需要15秒才会显示在这里。"
 
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "Your visitors, what worked, what went wrong and your goals. No email after a quiet week."

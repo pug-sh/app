@@ -9,7 +9,11 @@ import { toast } from 'sonner'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
-import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type Dashboard,
+  DashboardSchema,
+  type DashboardTile,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -29,12 +33,13 @@ import {
   writeTimeGranularityQueryParams,
 } from '@/hooks/use-filter-query-params'
 import { isDashboardTimeRangePreset, refreshTimeRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
-import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity } from '@/lib/granularity'
+import { autoGranularity, clampGranularity, clampRange, isShortFor, resolveTileGranularity } from '@/lib/granularity'
 import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { NotesPrint } from '../../insights/charts/notes-print'
+import { keepsGranularity, tileGranularity } from '../board-granularity'
 import { newDashboardDraftKey, untitledDashboard } from '../constants'
 import {
   dashboardListAtom,
@@ -58,25 +63,49 @@ import { useDashboardEditor } from './use-dashboard-editor'
 
 // "Auto" derives from the range; an explicit saved pick is clamped to that range's cap. The two
 // helpers use deliberately different ladders, so this must not collapse into one call.
-const resolveDefaultGranularity = (dashboard: Dashboard, range: TimeRange) => {
-  if (dashboard.defaultGranularity === Granularity.UNSPECIFIED) return autoGranularity(range)
+const resolveDefaultGranularity = (dashboard: Dashboard | null, range: TimeRange) => {
+  if (!dashboard || dashboard.defaultGranularity === Granularity.UNSPECIFIED) return autoGranularity(range)
   return clampGranularity(dashboard.defaultGranularity, range)
 }
 
-// The range and granularity a dashboard opens on. A picked range (from the URL, a shared or bookmarked link) wins over
-// the saved default; with neither, the range stays empty and each tile draws the last 7 days.
-const openingControls = (picked: { timeRange?: TimeRange; granularity?: Granularity }, dashboard: Dashboard | null) => {
-  const { timeRange, granularity: pickedGranularity } = picked
+// What the page draws, and by what. On a picked range that is too short for the dashboard's weeks or months, tiles go
+// by day (`byDay`), but for those that keep them. A granularity that somebody picked (`isPicked`) holds for every tile,
+// and only that one goes into the address: days would stay there for a longer range. One from the menu (`fromMenu`)
+// always counts as picked. From an address, the dashboard's own does on a short range, where it makes a difference, and
+// until the dashboard is read: an address had it once, whether anybody had picked it or not.
+const controlsFor = (
+  asked: {
+    range: TimeRange | undefined
+    own: boolean
+    pickedGranularity: Granularity | undefined
+    fromMenu: boolean
+  },
+  dashboard: Dashboard | null,
+) => {
+  const { range, own, pickedGranularity } = asked
+  const ownGranularity = range ? resolveDefaultGranularity(dashboard, range) : Granularity.UNSPECIFIED
+  // Clamped to the range's cap: it may have been picked for another. What comes out then, nobody picked.
+  const picked = clampGranularity(pickedGranularity ?? Granularity.UNSPECIFIED, range)
+  const fromMenu = asked.fromMenu && picked === pickedGranularity
+  const short = !own && range !== undefined && isShortFor(ownGranularity, range)
+  const counts = fromMenu || !dashboard || short || picked !== ownGranularity
+  const isPicked = picked !== Granularity.UNSPECIFIED && counts
+  const granularity = isPicked ? picked : ownGranularity
+  return { range, own, pickedGranularity, fromMenu, granularity, isPicked, byDay: short && !isPicked }
+}
+
+// What a dashboard opens on. A picked range (from the URL, a shared or bookmarked link) wins over the saved default;
+// with neither, the range stays empty and each tile draws the last 7 days.
+const openingControls = (
+  picked: { timeRange?: TimeRange; granularity?: Granularity; fromMenu?: boolean },
+  dashboard: Dashboard | null,
+) => {
+  const { timeRange, granularity: pickedGranularity, fromMenu = false } = picked
   if (timeRange || !isDashboardTimeRangePreset(dashboard?.defaultTimeRange)) {
-    const granularity = pickedGranularity ?? autoGranularity(timeRange)
-    return { range: timeRange, own: false, granularity, pickedGranularity }
+    return controlsFor({ range: timeRange, own: false, pickedGranularity, fromMenu }, dashboard)
   }
   const range = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
-  if (pickedGranularity === undefined) {
-    return { range, own: true, granularity: resolveDefaultGranularity(dashboard, range), pickedGranularity }
-  }
-  // Clamped to the range's cap: it was picked for the range the dashboard had then.
-  return { range, own: true, granularity: clampGranularity(pickedGranularity, range), pickedGranularity }
+  return controlsFor({ range, own: true, pickedGranularity, fromMenu }, dashboard)
 }
 
 export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
@@ -104,14 +133,14 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   // Global time and granularity controls, mirrored to the URL query string. All but the dashboard's own range (`own`): as
   // times, a reload the next day would ask for yesterday's window, which no stored answer matches.
   const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), copy))
-  const { range: globalTimeRange, granularity: globalGranularity, own: ownRange } = controls
+  const { range: globalTimeRange, granularity: globalGranularity, own: ownRange, isPicked, byDay } = controls
 
   useEffect(() => {
     writeTimeGranularityQueryParams({
       timeRange: ownRange ? undefined : globalTimeRange,
-      granularity: globalGranularity,
+      granularity: isPicked ? globalGranularity : undefined,
     })
-  }, [globalGranularity, globalTimeRange, ownRange])
+  }, [globalGranularity, globalTimeRange, ownRange, isPicked])
 
   // Dashboard data
   // The fields the change count compares, set as a fetched one has them: the editor spreads its draft, which drops a
@@ -155,7 +184,9 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       if (drawn && !replacesCopy(nextDashboard, drawn)) return
       // Batched with setDashboard: set after the tiles mounted, they made every tile query twice.
       setControls(prev =>
-        prev.range && !prev.own ? prev : openingControls({ granularity: prev.pickedGranularity }, nextDashboard),
+        prev.range && !prev.own
+          ? controlsFor(prev, nextDashboard)
+          : openingControls({ granularity: prev.pickedGranularity, fromMenu: prev.fromMenu }, nextDashboard),
       )
       setDashboard(nextDashboard)
     } catch (err) {
@@ -241,12 +272,10 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
         return
       }
       const clamped = clampRange(range)
-      setControls(prev => ({
-        ...prev,
-        range: clamped,
-        own: false,
-        granularity: clampGranularity(prev.granularity, clamped),
-      }))
+      setControls(prev => {
+        const pickedGranularity = prev.isPicked ? prev.granularity : undefined
+        return controlsFor({ range: clamped, own: false, pickedGranularity, fromMenu: prev.fromMenu }, dashboard)
+      })
     },
     [dashboard],
   )
@@ -261,22 +290,25 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       setAnswerTimes(times => withAnswerTime(times, tileId, computedAt)),
     [setAnswerTimes],
   )
-  const refreshedRange = useCallback(() => {
+  const refreshedControls = useCallback(() => {
     // The own range has no preset label to resolve again, so resolve the saved default: an edit may have changed it.
-    if (ownRange && dashboard) return resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
-    return refreshTimeRange(globalTimeRange)
-  }, [ownRange, dashboard, globalTimeRange])
+    const range =
+      controls.own && dashboard
+        ? resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
+        : refreshTimeRange(controls.range)
+    return controlsFor({ ...controls, range }, dashboard)
+  }, [controls, dashboard])
   const storedAnswers = useMemo(() => {
-    const refreshed = () => {
-      const range = refreshedRange()
-      return { range, granularity: resolveTileGranularity(clampGranularity(globalGranularity, range), range) }
+    const refreshed = (tile: DashboardTile) => {
+      const next = refreshedControls()
+      const granularity = resolveTileGranularity(next.granularity, next.range)
+      return { range: next.range, granularity: tileGranularity(tile, { granularity, byDay: next.byDay }) }
     }
     return { refreshes, report: reportAnswer, refreshed }
-  }, [refreshes, reportAnswer, refreshedRange, globalGranularity])
+  }, [refreshes, reportAnswer, refreshedControls])
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
-    const range = refreshedRange()
-    setControls(prev => ({ ...prev, range, granularity: clampGranularity(prev.granularity, range) }))
+    setControls(refreshedControls())
     setRefreshes(count => count + 1)
   }
 
@@ -372,6 +404,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   }
 
   const tiles = editor.effectiveDashboard?.tiles ?? []
+  const showsDays = byDay && tiles.some(tile => !keepsGranularity(tile))
   const editBarProps = {
     dirtyCount: editor.dirtyCount,
     saving: editor.saving,
@@ -395,10 +428,10 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       autoFocusName={editor.autoFocusName}
       onPatchMeta={editor.patchDraftMeta}
       globalTimeRange={globalTimeRange}
-      globalGranularity={globalGranularity}
+      globalGranularity={showsDays ? Granularity.DAY : globalGranularity}
       onTimeRangeChange={handleGlobalTimeRangeChange}
       onGranularityChange={granularity =>
-        setControls(prev => ({ ...prev, granularity, pickedGranularity: granularity }))
+        setControls(prev => controlsFor({ ...prev, pickedGranularity: granularity, fromMenu: true }, dashboard))
       }
       answerTimes={answerTimes}
       onRefresh={handleRefresh}
@@ -455,6 +488,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
             editor={editor}
             globalTimeRange={globalTimeRange}
             tileGranularityOverride={tileGranularityOverride}
+            byDay={byDay}
             globalFilters={globalFilters}
             storedAnswers={storedAnswers}
             deleteTarget={deleteTarget}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { alignRangeStart, autoGranularity, GRANULARITY_MAX_RANGE_MS } from './granularity'
+import { alignRangeStart, autoGranularity, GRANULARITY_MAX_RANGE_MS, isShortFor } from './granularity'
 
 // Fixed UTC instants and named zones, so the result doesn't depend on the machine's local zone.
 describe('alignRangeStart', () => {
@@ -46,5 +46,36 @@ describe('autoGranularity', () => {
     ['the 95 hours of four days when the clocks go forward', '2026-03-06T05:00:00Z', '2026-03-10T03:59:59.999Z'],
   ])('splits %s into days', (_, from, to) => {
     expect(autoGranularity({ from: new Date(from), to: new Date(to) })).toBe(Granularity.DAY)
+  })
+})
+
+describe('isShortFor', () => {
+  const { HOUR, DAY, WEEK, MONTH } = Granularity
+
+  it.each([
+    ['twenty days', WEEK, '2026-09-07T04:00:00Z', '2026-09-27T03:59:59.999Z', true],
+    ['three weeks', WEEK, '2026-09-07T04:00:00Z', '2026-09-28T03:59:59.999Z', false],
+    [
+      'the 481 hours of twenty days when the clocks go back',
+      WEEK,
+      '2026-10-20T04:00:00Z',
+      '2026-11-09T04:59:59.999Z',
+      true,
+    ],
+    [
+      'the 503 hours of three weeks when they go forward',
+      WEEK,
+      '2026-03-01T05:00:00Z',
+      '2026-03-22T03:59:59.999Z',
+      false,
+    ],
+    ['83 days', MONTH, '2026-06-01T04:00:00Z', '2026-08-23T03:59:59.999Z', true],
+    ['84 days', MONTH, '2026-06-01T04:00:00Z', '2026-08-24T03:59:59.999Z', false],
+    // "Last 3 months", picked on the first minute of a May.
+    ['the shortest three months there are', MONTH, '2026-02-02T05:00:00Z', '2026-05-01T04:01:00Z', false],
+    ['one day', DAY, '2026-09-07T04:00:00Z', '2026-09-08T03:59:59.999Z', false],
+    ['one hour', HOUR, '2026-09-07T04:00:00Z', '2026-09-07T05:00:00Z', false],
+  ])('knows whether %s are too few for a board by its granularity (%i)', (_, granularity, from, to, short) => {
+    expect(isShortFor(granularity, { from: new Date(from), to: new Date(to) })).toBe(short)
   })
 })

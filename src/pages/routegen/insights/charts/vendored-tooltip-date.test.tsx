@@ -140,7 +140,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
   it('starts a month and a weekday with a capital in a language that writes them without one', () => {
     speak('ru')
     expect(formatTooltipDate(AT, Granularity.MONTH, 'UTC')).toBe('Июнь')
-    expect(formatTooltipTitle(new Date('2026-12-20T12:00:00Z'), 'UTC')).toBe('Вс, 20 дек.')
+    expect(formatTooltipTitle(new Date('2026-12-20T12:00:00Z'), Granularity.DAY, 'UTC')).toBe('Вс, 20 дек.')
   })
 
   it('keeps the year on a day label inside the ticker grammar', () => {
@@ -165,13 +165,13 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     })
   })
 
-  // Los Angeles falls back inside its own Sunday-anchored bucket for the week of Nov 2 2025, so
-  // 144 elapsed hours land at 23:00 on the 7th and the week read as ending a day early.
+  // Cairo falls back on the Thursday of its week of Oct 27 2025, so 144 elapsed hours land at 23:00
+  // on the Saturday and the week read as ending a day early.
   it('ends the week six calendar days on when the reporting zone falls back', () => {
     inZone('UTC', () => {
-      const sunday = new Date('2025-11-02T07:00:00Z')
-      const label = formatTooltipDate(sunday, Granularity.WEEK, 'America/Los_Angeles')
-      expect(label.replaceAll('\u00a0', ' ')).toBe('Nov 2, 2025 - Nov 8, 2025')
+      const monday = new Date('2025-10-26T21:00:00Z')
+      const label = formatTooltipDate(monday, Granularity.WEEK, 'Africa/Cairo')
+      expect(label.replaceAll('\u00a0', ' ')).toBe('Oct 27, 2025 - Nov 2, 2025')
     })
   })
 
@@ -187,6 +187,30 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     const label = formatTooltipDate(AT, Granularity.WEEK, 'Asia/Kolkata')
     expect(label.split(' ')).toHaveLength(1)
     expect(label.replace(/\u00a0/g, ' ')).toBe('Jun 21 - Jun 27')
+  })
+})
+
+// The numbers under it are the whole bucket's, not those of the day on which it begins.
+describe('the heading of the box over a bucket', () => {
+  const headed = (granularity: Granularity, start: string, timeZone = 'UTC') => {
+    const data: ChartPoint[] = [{ date: new Date(start), values: [1] }]
+    const { result } = renderHook(() => useVendoredChartPrep(data, ['a'], COLORS, granularity, timeZone))
+    return result.current.dateLabelFormatters.title(data[0].date).replaceAll('\u00a0', ' ')
+  }
+
+  it('names the month in a chart by month, and the year if it is another one', () => {
+    expect(headed(Granularity.MONTH, '2026-02-01T00:00:00Z')).toBe('February')
+    expect(headed(Granularity.MONTH, '2025-12-01T00:00:00Z')).toBe('December 2025')
+    speak('ru')
+    expect(headed(Granularity.MONTH, '2025-12-01T00:00:00Z')).toBe('Декабрь 2025 г.')
+  })
+
+  it('names the month of the reporting zone, which can begin on the last day of the one before in UTC', () => {
+    expect(headed(Granularity.MONTH, '2026-01-31T18:30:00Z', 'Asia/Kolkata')).toBe('February')
+  })
+
+  it('names the day in a chart by day', () => {
+    expect(headed(Granularity.DAY, '2026-02-01T00:00:00Z')).toBe('Sun, Feb 1')
   })
 })
 
