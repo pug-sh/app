@@ -277,8 +277,10 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
   return spansDays ? dayAndTime(fmtDay(d, timeZone), clock) : clock
 }
 
-export const formatTooltipTitle = (d: Date, timeZone?: string) =>
-  capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+export const formatTooltipTitle = (d: Date, granularity: Granularity, timeZone?: string) =>
+  granularity === Granularity.MONTH
+    ? formatTooltipDate(d, granularity, timeZone)
+    : capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
 
 // The same for a row, which can be of another year and then says which.
 export const formatRowDay = (d: Date, timeZone?: string) => {

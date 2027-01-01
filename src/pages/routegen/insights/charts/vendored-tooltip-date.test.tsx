@@ -140,7 +140,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
   it('starts a month and a weekday with a capital in a language that writes them without one', () => {
     speak('ru')
     expect(formatTooltipDate(AT, Granularity.MONTH, 'UTC')).toBe('Июнь')
-    expect(formatTooltipTitle(new Date('2026-12-20T12:00:00Z'), 'UTC')).toBe('Вс, 20 дек.')
+    expect(formatTooltipTitle(new Date('2026-12-20T12:00:00Z'), Granularity.DAY, 'UTC')).toBe('Вс, 20 дек.')
   })
 
   it('keeps the year on a day label inside the ticker grammar', () => {
@@ -187,6 +187,30 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     const label = formatTooltipDate(AT, Granularity.WEEK, 'Asia/Kolkata')
     expect(label.split(' ')).toHaveLength(1)
     expect(label.replace(/\u00a0/g, ' ')).toBe('Jun 21 - Jun 27')
+  })
+})
+
+// The numbers under it are the whole bucket's, not those of the day on which it begins.
+describe('the heading of the box over a bucket', () => {
+  const headed = (granularity: Granularity, start: string, timeZone = 'UTC') => {
+    const data: ChartPoint[] = [{ date: new Date(start), values: [1] }]
+    const { result } = renderHook(() => useVendoredChartPrep(data, ['a'], COLORS, granularity, timeZone))
+    return result.current.dateLabelFormatters.title(data[0].date).replaceAll('\u00a0', ' ')
+  }
+
+  it('names the month in a chart by month, and the year if it is another one', () => {
+    expect(headed(Granularity.MONTH, '2026-02-01T00:00:00Z')).toBe('February')
+    expect(headed(Granularity.MONTH, '2025-12-01T00:00:00Z')).toBe('December 2025')
+    speak('ru')
+    expect(headed(Granularity.MONTH, '2025-12-01T00:00:00Z')).toBe('Декабрь 2025 г.')
+  })
+
+  it('names the month of the reporting zone, which can begin on the last day of the one before in UTC', () => {
+    expect(headed(Granularity.MONTH, '2026-01-31T18:30:00Z', 'Asia/Kolkata')).toBe('February')
+  })
+
+  it('names the day in a chart by day', () => {
+    expect(headed(Granularity.DAY, '2026-02-01T00:00:00Z')).toBe('Sun, Feb 1')
   })
 })
 
