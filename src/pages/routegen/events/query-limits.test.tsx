@@ -71,6 +71,20 @@ it('stops adding filters at 20, and still sorts and picks a user', async () => {
   expect(screen.getByRole('button', { name: 'Sort A to Z' })).toBeTruthy()
 })
 
+// The server finds where a visit began and ended by the events around a list's dates, so such a list needs some.
+it.each([
+  ['any events', [], true],
+  ['the events of some visits', [PropertySource.SESSION_ENTRY], false],
+])('offers all time for %s: %#', async (_, sources, offered) => {
+  const pages = sources.map(source => createFilter('$pathname', source, FilterOperator.EQUALS, '/search'))
+  window.history.replaceState(null, '', `/events?${param('pf', pages)}`)
+  render(<EventExplorer />)
+
+  fireEvent.click(await screen.findByRole('button', { name: /^time/ }))
+  expect(screen.getByText('Last 7 days')).toBeTruthy()
+  expect(screen.queryByText('All time') !== null).toBe(offered)
+})
+
 it('stops adding events at 50', async () => {
   window.history.replaceState(null, '', `/events?${param('ef', rows(50))}`)
   render(<EventExplorer />)

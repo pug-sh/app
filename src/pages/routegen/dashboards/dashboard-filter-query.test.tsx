@@ -231,10 +231,10 @@ describe('dashboard filter overlap flag', () => {
     tile('unrelated', { filterGroups: [{ filters: [equals('$os', 'iOS')] }] }),
   ]
   const safari = [createFilter('$browser', PropertySource.AUTO, FilterOperator.EQUALS, 'Safari')]
-  const view = (globalFilters: typeof safari, mode: 'view' | 'edit' = 'view') => (
+  const view = (globalFilters: typeof safari, mode: 'view' | 'edit' = 'view', shown = tiles) => (
     <Provider>
       <DashboardGrid
-        tiles={tiles}
+        tiles={shown}
         mode={mode}
         onPatchTile={() => {}}
         globalTimeRange={range}
@@ -269,6 +269,14 @@ describe('dashboard filter overlap flag', () => {
     expect(await screen.findByText('$browser = Chrome')).toBeTruthy()
     fireEvent.focus(split)
     expect(await screen.findByText(/which the dashboard filters/)).toBeTruthy()
+  })
+
+  it('names a condition on whole visits as its chip does', async () => {
+    const source = PropertySource.SESSION_ENTRY
+    const began = tile('began', { filterGroups: [{ filters: [{ ...equals('$pathname', '/search'), source }] }] })
+    render(view([createFilter('$pathname', source, FilterOperator.EQUALS, '/pricing')], 'view', [began]))
+    fireEvent.focus(flags()[0])
+    expect(await screen.findByText('Entry page = /search')).toBeTruthy()
   })
 
   it('marks a shared image as filtered while dashboard filters apply', () => {

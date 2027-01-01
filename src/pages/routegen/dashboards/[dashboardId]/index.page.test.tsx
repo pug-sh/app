@@ -231,6 +231,18 @@ describe('dashboard page filters', () => {
     expect(window.location.search).not.toContain('plan')
   })
 
+  it('names one by visits as its chip does', async () => {
+    const warning = vi.spyOn(toast, 'warning')
+    open(
+      `/dashboards/d1?${pf([{ ...tenant, property: '$pathname', source: PropertySource.SESSION_EXIT, values: [] }])}`,
+    )
+    await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+    expect(warning).toHaveBeenCalledWith(
+      'Could not restore some dashboard filters from URL',
+      expect.objectContaining({ description: expect.stringMatching(/^Exit page: .*not be empty/) }),
+    )
+  })
+
   describe('with a restored filter over a limit', () => {
     const long = createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'x'.repeat(1025))
     const REASON = "This board's filters take this tile over a query limit. A value can be at most 1,024 characters."

@@ -12,6 +12,7 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { findSaved, isSavedKind, liveOnes, savedKind } from '@/lib/saved-events'
@@ -62,7 +63,7 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
       const found = match({ kind, name: filter.property, numeric: false })
       if (!found) continue
       filter.property = found.name
-      filter.source = found.source
+      if (!picksVisits(filter)) filter.source = found.source
     }
   }
 

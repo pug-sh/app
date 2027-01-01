@@ -41,12 +41,20 @@ describe('trafficPanels', () => {
     ['page_view', web],
     ['screen_view', app],
   ] as const)('names its counts as the stat row does on %s', (kind, panels) => {
-    const people = trafficStatLabel('users', kind).toLowerCase()
-    const views = trafficStatLabel('pageviews', kind).toLowerCase()
+    const [people, visits, views] = (['users', 'sessions', 'pageviews'] as const).map(stat =>
+      trafficStatLabel(stat, kind).toLowerCase(),
+    )
     expect(i18n._(panels.destinations.footer)).toContain(views)
     expect(i18n._(panels.mapFooter)).toContain(views)
-    for (const panel of [panels.sources, panels.locations, panels.devices]) {
+    // A website's sources are those of its visits. An app's brought the people who installed it.
+    expect(i18n._(panels.sources.footer)).toContain(kind === 'page_view' ? visits : `unique ${people}`)
+    for (const panel of [panels.locations, panels.devices]) {
       expect(i18n._(panel.footer)).toContain(`unique ${people}`)
     }
+  })
+
+  it("counts a website's visits under each source, and never both visits and visitors", () => {
+    expect(web.sources.tabs.map(tab => tab.source)).toEqual(['session', 'session', 'session', 'session'])
+    expect(i18n._(web.sources.footer)).not.toContain('visitors')
   })
 })

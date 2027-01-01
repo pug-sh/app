@@ -812,10 +812,6 @@ msgstr "{eventCount, plural, other {#个事件}}"
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "最初24小时{first, plural, =0 {没有访客} other {有#位访客}}，随后24小时{second, plural, =0 {没有访客} other {有#位}}，平常每天约{usual, plural, other {#位}}"
 
-#: src/pages/routegen/insights/charts/helpers.ts
-msgid "{first} - {last}"
-msgstr "{first} – {last}"
-
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "{first} → {last} within {within}"
 msgstr "{first} → {last}（{within}内）"
@@ -1421,6 +1417,16 @@ msgstr "{platformName} 文档"
 #: src/components/event-cards/hero-views.tsx
 msgid "{priority} priority"
 msgstr "优先级：{priority}"
+
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the end"
+msgstr "结束时的 {property}"
+
+#: src/components/event-filters/filter-chip.tsx
+#: src/components/event-filters/visit-filters.ts
+msgid "{property} at the start"
+msgstr "开始时的 {property}"
 
 #: src/pages/routegen/replays/replay-row.tsx
 msgid "{rageClickCount, plural, one {# rage click} other {# rage clicks}}"
@@ -3976,6 +3982,7 @@ msgstr "当月或之后回访"
 msgid "Came back that week or later"
 msgstr "当周或之后回访"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/lib/note-categories.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -4105,6 +4112,7 @@ msgid "Changed the default range"
 msgstr "更改了默认时间范围"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "Channel"
 msgstr "渠道"
@@ -5967,9 +5975,17 @@ msgstr "从 {referrer} 进入"
 msgid "Entry"
 msgstr "入口"
 
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry page"
+msgstr "入口页面"
+
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "Entry point"
 msgstr "入口"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Entry screen"
+msgstr "入口屏幕"
 
 #: src/components/event-filters/filter-model.ts
 msgid "equals"
@@ -6162,6 +6178,14 @@ msgstr "出口"
 #: src/pages/routegen/replays/[sessionId]/player.tsx
 msgid "Exit full screen"
 msgstr "退出全屏"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit page"
+msgstr "出口页面"
+
+#: src/components/event-filters/visit-filters.ts
+msgid "Exit screen"
+msgstr "出口屏幕"
 
 #: src/pages/routegen/live/index.page.tsx
 msgid "Expand panel"
@@ -8152,6 +8176,7 @@ msgstr "{property} 的中位数：{label}"
 msgid "Median time (s)"
 msgstr "用时中位数（秒）"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/overview/traffic-filters.ts
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Medium"
@@ -10719,6 +10744,7 @@ msgid "Redo"
 msgstr "重做"
 
 #: src/components/event-cards/sections.ts
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/insights/charts/pug-note.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -11650,8 +11676,8 @@ msgid "Sessions"
 msgstr "会话"
 
 #: src/pages/routegen/overview/traffic-panels.ts
-msgid "sessions by referrer · unique visitors by UTM"
-msgstr "引荐来源按会话数 · UTM 按独立访客"
+msgid "sessions by the source they began with"
+msgstr "按开始时的来源统计的会话数"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12338,6 +12364,7 @@ msgstr "按 Z 到 A 排序"
 msgid "Sorted lists stop at {cap} events. Narrow the filters or the time range to see the rest."
 msgstr "排序后的列表最多显示{cap}个事件。缩小筛选范围或时间范围可查看其余事件。"
 
+#: src/components/event-filters/visit-filters.ts
 #: src/pages/routegen/notes/what-worked.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
@@ -13686,6 +13713,11 @@ msgstr "此回放无法播放。"
 msgid "This saved event changed since you opened it."
 msgstr "这个已保存的事件在你打开后已被更改。"
 
+#: src/network/transport.ts
+#: src/pages/routegen/overview/traffic-analytics-mode.tsx
+msgid "This server can't filter by visits yet"
+msgstr "此服务器尚不支持按访问筛选"
+
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list a funnel's people yet"
 msgstr "此服务器尚不支持列出漏斗中的用户"
@@ -14873,6 +14905,11 @@ msgstr "浏览量：{page}"
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
 msgstr "小提琴图"
+
+#: src/components/event-filters/visit-filters.ts
+msgctxt "what a filter is about"
+msgid "Visit"
+msgstr "访问"
 
 #: src/pages/routegen/overview/traffic-queries.ts
 msgid "Visit duration"

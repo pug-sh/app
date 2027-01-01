@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -81,13 +82,16 @@ const openOnThePage = (spec: InsightQuerySpec) => {
 
 const openInATile = (spec: InsightQuerySpec) => {
   let saved = spec
+  // A store of its own, since the project's properties stay in one.
   render(
-    <DataTab
-      tile={create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })}
-      onPatch={({ content }) => {
-        if (content?.case === 'insight' && content.value.spec) saved = content.value.spec
-      }}
-    />,
+    <Provider>
+      <DataTab
+        tile={create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })}
+        onPatch={({ content }) => {
+          if (content?.case === 'insight' && content.value.spec) saved = content.value.spec
+        }}
+      />
+    </Provider>,
   )
   return () => saved
 }
@@ -245,6 +249,26 @@ describe.each([
     open(create(InsightQuerySpecSchema, { insightType: RETENTION, ...asks, events }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Filter' }).at(-1) as HTMLElement)
     await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
+  })
+
+  // Whatever the chart counts. A purchase has no page.
+  it('offers where visits began for the filters of the whole chart, and for none of an event', async () => {
+    const website = create(GetFilterSchemaResponseSchema, {
+      events: [{ name: 'purchase' }, { name: 'page_view' }],
+      autoPropertyKeys: [{ name: '$pathname', valueType: PropertyValueType.STRING, count: 9n }],
+    })
+    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) => (eventKind ? SCHEMA : website))
+    open(create(InsightQuerySpecSchema, { insightType: TRENDS, events: [{ event: { kind: 'purchase' } }] }))
+
+    const [ofEvent, ofChart] = screen.getAllByRole('button', { name: 'Filter' })
+    fireEvent.click(ofChart)
+    expect(await screen.findByRole('option', { name: 'Entry page' })).toBeTruthy()
+    fireEvent.click(ofChart)
+    await waitFor(() => expect(offered()).toEqual([]))
+
+    fireEvent.click(ofEvent)
+    await waitFor(() => expect(offered()).toContain('$browser'))
+    expect(screen.queryByRole('option', { name: 'Entry page' })).toBeNull()
   })
 
   // Nobody does an ad's spend, so the server refuses one of a person's on it.

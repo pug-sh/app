@@ -514,7 +514,7 @@ describe('pointing at a value', () => {
   it('says until when a week goes, whose row has its first day alone', async () => {
     draw(answer(total(5, [1]), [cohort('2026-12-13T00:00:00', 5, [2])]), { granularity: Granularity.WEEK })
     pointAt('$2.00')
-    expect(await screen.findByText('Dec 13 - Dec 19 · Start')).toBeTruthy()
+    expect(await screen.findByText('Dec 13 – Dec 19 · Start')).toBeTruthy()
   })
 
   it('names the value a day belongs to', async () => {
@@ -1264,6 +1264,8 @@ describe('a sum divided by another event', () => {
     const google = is('$utmSource', 'google')
     const seasons = ['spring', 'summer']
     const ofPeople = (filter: Filter) => ({ ...filter, source: PropertySource.PROFILE })
+    const began = { ...is('$pathname', '/pricing'), source: PropertySource.SESSION_ENTRY }
+    const ended = { ...is('$pathname', '/thanks'), source: PropertySource.SESSION_EXIT }
 
     it.each<[string, Filters, string]>([
       ['the chart by what that event may not have', { chart: [inIndia] }, '$country'],
@@ -1314,6 +1316,8 @@ describe('a sum divided by another event', () => {
         '$utmCampaign',
       ],
       ['people by two things', { chart: [google], people: [spring] }, '$utmSource and $utmCampaign'],
+      // Both go by $pathname, so it takes the names on their chips.
+      ['the chart by where visits began and ended', { chart: [began, ended] }, 'Entry page and Exit page'],
       [
         'people by having no campaign',
         { people: [{ property: '$utmCampaign', operator: IS_NOT_SET }] },

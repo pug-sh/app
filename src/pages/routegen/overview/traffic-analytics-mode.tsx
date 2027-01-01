@@ -4,10 +4,12 @@ import { Route } from 'lucide-react'
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
-import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { picksVisits } from '@/components/event-filters/visit-filters'
+import { readPropFiltersParam, writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { useLacksVisits } from '@/hooks/use-lacks-visits'
 import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
 import { chartHref } from '@/lib/insights-link'
@@ -22,6 +24,7 @@ import { TrafficBreakdownPanel } from './traffic-breakdown-panel'
 import { TrafficChartTile } from './traffic-chart-tile'
 import { TrafficFilterBar } from './traffic-filter-bar'
 import {
+  byEventsAlone,
   readTrafficFilters,
   removeFilter as removeFilterValue,
   toggleFilter,
@@ -63,7 +66,9 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
 
   // Above the empty state, not inside the view: the write-back rewrites `pf` from what was restored,
   // so a link this view can't honour is warned about and cleaned up on either branch.
-  const restored = useMemo(() => readTrafficFilters(), [])
+  const [restored] = useState(() => readTrafficFilters(nav))
+  // From the link, not from what was restored, where an older link's source is a filter by visits too.
+  const [linkPicksVisits] = useState(() => readPropFiltersParam().filters.some(picksVisits))
   useEffect(() => {
     if (restored.parseWarning) toast.warning(restored.parseWarning, { id: 'traffic-filter-parse-warning' })
   }, [restored])
@@ -72,6 +77,14 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
   useEffect(() => {
     writePropFiltersParam(filters)
   }, [filters])
+
+  const lacksVisits = useLacksVisits(filters.some(picksVisits))
+  useEffect(() => {
+    if (!lacksVisits) return
+    setFilters(byEventsAlone)
+    // Not after a click, which then does what it did before there were such filters.
+    if (linkPicksVisits) toast.warning(t`This server can't filter by visits yet`, { id: 'traffic-filter-visits' })
+  }, [lacksVisits, linkPicksVisits])
 
   // An app has no server for crawlers to read, so only a website gets the setup hint.
   const crawlers = (hasCrawlerRequests || nav?.kind === 'page_view') && (
@@ -107,13 +120,15 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
     )
   }
 
-  return <TrafficAnalyticsView nav={nav} filters={filters} setFilters={setFilters} crawlers={crawlers} {...props} />
+  const filtering = { filters, setFilters, lacksVisits }
+  return <TrafficAnalyticsView nav={nav} crawlers={crawlers} {...filtering} {...props} />
 }
 
 const TrafficAnalyticsView = ({
   nav,
   filters,
   setFilters,
+  lacksVisits,
   selectedStat,
   onSelectStat,
   globalTimeRange,
@@ -124,6 +139,7 @@ const TrafficAnalyticsView = ({
   nav: NavEvent
   filters: ActiveFilter[]
   setFilters: Dispatch<SetStateAction<ActiveFilter[]>>
+  lacksVisits: boolean
   crawlers: ReactNode
 }) => {
   const panels = trafficPanels(nav.kind)
@@ -133,18 +149,20 @@ const TrafficAnalyticsView = ({
   const granularity = globalGranularity ?? autoGranularity(range)
 
   const addFilter = useCallback(
-    (property: string, value: string) => {
+    (property: string, value: string, source?: PropertySource) => {
       // Id predates the rename from web to traffic; renaming it would end the shipped series and restart it
       // at zero with no backfill.
       trackFeature({ featureId: 'overview.web.filter', featureName: 'Filter traffic analytics' })
-      setFilters(prev =>
-        property === COUNTRY_PROPERTY ? toggleSingleFilter(prev, property, value) : toggleFilter(prev, property, value),
-      )
+      setFilters(prev => {
+        if (property === COUNTRY_PROPERTY) return toggleSingleFilter(prev, property, value)
+        return toggleFilter(prev, property, value, source)
+      })
     },
     [setFilters],
   )
   const removeFilter = useCallback(
-    (property: string, value: string) => setFilters(prev => removeFilterValue(prev, property, value)),
+    (property: string, value: string, source: PropertySource) =>
+      setFilters(prev => removeFilterValue(prev, property, value, source)),
     [setFilters],
   )
   const clearFilters = useCallback(() => setFilters([]), [setFilters])
@@ -206,11 +224,13 @@ const TrafficAnalyticsView = ({
               <TrafficBreakdownPanel
                 config={panels.destinations}
                 queryKeyPrefix="overview-traffic-destinations"
+                lacksVisits={lacksVisits}
                 {...panelProps}
               />
               <TrafficBreakdownPanel
                 config={panels.sources}
                 queryKeyPrefix="overview-traffic-sources"
+                lacksVisits={lacksVisits}
                 {...panelProps}
               />
               <DeferredTile title={t`Map`} className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">

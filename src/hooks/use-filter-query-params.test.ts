@@ -463,6 +463,14 @@ describe('filterQuerySearch', () => {
     expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ bots: '1', it: String(InsightType.TRENDS) })
     expect(url.search).toBe('?bots=1&it=2&bd=%5B%22plan%22%5D')
   })
+
+  it('keeps whether a filter goes by where a visit began or ended', () => {
+    const { AUTO, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    const sources = [AUTO, SESSION_ENTRY, SESSION_EXIT]
+    const propFilters = sources.map(source => createFilter('$pathname', source, FilterOperator.EQUALS, '/search'))
+    const search = filterQuerySearch(new URL('/insights', window.location.origin), { eventFilters: [], propFilters })
+    expect(readFilterQueryParams(search).propFilters.map(({ source }) => source)).toEqual(sources)
+  })
 })
 
 // Profiles alone can ask who did anything at all, and its box is the one that shows such an entry.

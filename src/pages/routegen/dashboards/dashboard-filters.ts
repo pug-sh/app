@@ -12,10 +12,11 @@ import {
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   RetentionSpendSchema,
+  SessionMetric,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, propertyOwner } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { type EventSchema, withoutUnseen } from '@/hooks/use-global-filter-schema'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
@@ -72,8 +73,12 @@ const splitProperties = (spec: InsightQuerySpec) => {
   return properties
 }
 
-// Auto, custom and unspecified sources all name the same event property; only profile traits are separate.
-const isProfile = (source: PropertySource) => source === PropertySource.PROFILE
+// What a split is by: what events say, and for sessions what their first one says, or their last.
+const splitSources = ({ session }: InsightQuerySpec) => {
+  if (!session) return [PropertySource.UNSPECIFIED]
+  const end = session.metric === SessionMetric.EXIT ? PropertySource.SESSION_EXIT : PropertySource.SESSION_ENTRY
+  return [PropertySource.UNSPECIFIED, end]
+}
 
 // `spendHas` is what the event a sum is divided by is known to have. A filter on anything else would leave none of it.
 export const dashboardFilterOverlap = (
@@ -82,15 +87,16 @@ export const dashboardFilterOverlap = (
   spendHas: readonly string[] = [],
 ) => {
   if (!spec) return { filters: [], splits: [] }
-  const isFiltered = (property: string, source = PropertySource.UNSPECIFIED) =>
-    filters.some(filter => filter.property === property && isProfile(filter.source) === isProfile(source))
+  const isFiltered = (property: string, source: PropertySource) =>
+    filters.some(filter => filter.property === property && propertyOwner(filter.source) === propertyOwner(source))
+  const sources = splitSources(spec)
   const onSpend = boardSpendFilters(spec, filters, spendHas).map(({ property }) => property)
   return {
     filters: [
       ...ownFilters(spec).filter(filter => isFiltered(filter.property, filter.source)),
       ...(spec.retentionSpend?.event?.filters ?? []).filter(({ property }) => onSpend.includes(property)),
     ],
-    splits: splitProperties(spec).filter(property => isFiltered(property)),
+    splits: splitProperties(spec).filter(property => sources.some(source => isFiltered(property, source))),
   }
 }
 

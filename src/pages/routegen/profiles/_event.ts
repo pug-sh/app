@@ -7,6 +7,7 @@ import {
 } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { defaultRange } from '@/lib/date-presets'
 import { compactNumber } from '@/lib/format'
@@ -32,9 +33,11 @@ export const measureOf = ({ aggregation, aggregationProperty }: EventFilterEntry
 }
 
 export const eventConditionRequest = (entry: EventFilterEntry, range: TimeRange) => ({
-  event: { kind: entry.kind, filters: toProtoFilters(entry.filters) },
+  event: { kind: entry.kind, filters: toProtoFilters(entry.filters.filter(filter => !picksVisits(filter))) },
   timeRange: toProtoTimeRange(range),
   measure: measureOf(entry),
+  // The visits it was in, which the server takes only beside the event.
+  propertyFilters: toProtoFilters(entry.filters.filter(picksVisits)),
 })
 
 // The number of each person, in the list's order.
