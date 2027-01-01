@@ -1,5 +1,5 @@
 import { inspect } from 'node:util'
-import { clone, create, isFieldSet } from '@bufbuild/protobuf'
+import { clone, create, isFieldSet, type MessageInitShape } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -13,6 +13,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
+  ComparePeriod,
   type Dashboard,
   DashboardSchema,
   DashboardsServiceUpdateRequestSchema,
@@ -21,6 +22,7 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
+  AggregationType,
   Granularity,
   InsightType,
   type QueryRequest,
@@ -374,8 +376,8 @@ describe('the range and granularity it opens on', () => {
     expect(urlParam('tf')).toBe(`${new Date(2026, 10, 29).getTime()}`)
   })
 
-  // The URL of a dashboard on its own range holds the granularity alone, so this is what a reload opens. Hours don't
-  // fit 30 days.
+  // The URL of a dashboard on its own range holds a picked granularity alone, so this is what a reload opens. Hours
+  // don't fit 30 days.
   it.each([
     [Granularity.MONTH, Granularity.MONTH],
     [Granularity.HOUR, Granularity.DAY],
@@ -1122,6 +1124,301 @@ describe('dashboard stored answers', () => {
     open('/dashboards/d3')
     await waitFor(() => expect(queriesFor('visit').length).toBeGreaterThan(0))
     expect(window.location.search).not.toContain('tf=')
+  })
+})
+
+describe('a short range on a dashboard by week or month', () => {
+  // A number of people is an average of its bars, so it keeps them while the others go by day.
+  const TILES = ['signup', 'purchase', 'visit']
+  const numberTile = (id: string, kind: string, aggregation: AggregationType) => ({
+    ...insightTile(id, kind),
+    viewMode: DashboardTileViewMode.KPI,
+    content: {
+      case: 'insight' as const,
+      value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind }, aggregation }] } },
+    },
+  })
+  const boardBy = (defaultGranularity: Granularity, fields: MessageInitShape<typeof DashboardSchema> = {}) => {
+    const board = create(DashboardSchema, {
+      id: 'd5',
+      displayName: 'Five',
+      defaultTimeRange: TimeRangePreset.LAST_90_DAYS,
+      defaultGranularity,
+      tiles: [
+        insightTile('t6', 'signup'),
+        numberTile('t7', 'purchase', AggregationType.TOTAL),
+        numberTile('t8', 'visit', AggregationType.UNIQUE_USERS),
+      ],
+      ...fields,
+    })
+    getDashboard.mockResolvedValue({ dashboard: board })
+    return board
+  }
+
+  const named = (label: string) => ({ name: new RegExp(`^${label}`) })
+  const chip = (label: string) => screen.getByRole('button', named(label))
+  const pick = async (label: string, option: string) => {
+    fireEvent.click(await screen.findByRole('button', named(label)))
+    const popup = await screen.findByRole('dialog')
+    await act(async () => fireEvent.click(within(popup).getByText(option)))
+  }
+  const from = ({ timeRange }: QueryRequest) =>
+    timeRange?.from && timestampDate(timeRange.from).toISOString().slice(0, 10)
+  const by = (request: QueryRequest) => `${Granularity[request.granularity]} from ${from(request)}`
+  // How each tile asked last.
+  const drawn = () =>
+    TILES.map(kind => {
+      const last = queriesFor(kind).at(-1)
+      return last && by(last)
+    })
+  const expectDrawn = (...expected: string[]) => waitFor(() => expect(drawn()).toEqual(expected))
+  const expectAll = (expected: string) => expectDrawn(expected, expected, expected)
+  const between = (first: number, last: number) => `tf=${first}&tt=${last}`
+
+  // A Friday.
+  beforeEach(atNoon)
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    [Granularity.WEEK, 'WEEK from 2026-09-14', 'WEEK from 2026-12-14'],
+    [Granularity.MONTH, 'MONTH from 2026-09-01', 'MONTH from 2026-12-01'],
+  ])('goes by day, but for a tile whose number is an average of its bars (%i)', async (granularity, before, kept) => {
+    boardBy(granularity)
+    open('/dashboards/d5')
+    await expectAll(before)
+    await pick('time', 'Yesterday')
+    await expectDrawn('DAY from 2026-12-17', 'DAY from 2026-12-17', kept)
+  })
+
+  it('says so in its header, and keeps it out of the address', async () => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    expect(chip('granularity').textContent).toBe('granularityWeek')
+    await pick('time', 'Last week')
+    expect(chip('granularity').textContent).toBe('granularityDay')
+    expect(urlParam('tf')).toBe(`${Date.UTC(2026, 11, 7)}`)
+    expect(urlParam('gr')).toBeNull()
+  })
+
+  it.each([
+    ['at once', async () => {}],
+    [
+      'after a reload',
+      async () => {
+        cleanup()
+        load()
+      },
+    ],
+    [
+      'from a copied link',
+      async () => {
+        const link = window.location.pathname + window.location.search
+        cleanup()
+        open(link)
+      },
+    ],
+  ])('goes back to its own weeks with a longer range, %s', async (_, meanwhile) => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'Last week')
+    await expectDrawn('DAY from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
+    query.mockClear()
+    await meanwhile()
+    await pick('time', 'Last 6 months')
+    await expectAll('WEEK from 2026-06-15')
+    expect(chip('granularity').textContent).toBe('granularityWeek')
+    expect(urlParam('gr')).toBeNull()
+  })
+
+  it.each([
+    [
+      'a link',
+      async (search: string) => {
+        boardBy(Granularity.WEEK)
+        open(`/dashboards/d5${search}`)
+      },
+    ],
+    ['the list', (search: string) => openListed(boardBy(Granularity.WEEK), undefined, search)],
+  ])('opens by day from %s with a short range in its address, and asks once for each tile', async (_, openIt) => {
+    await openIt(`?${between(Date.UTC(2026, 11, 7), Date.UTC(2026, 11, 14) - 1)}`)
+    await expectDrawn('DAY from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
+    await settle()
+    expect(query).toHaveBeenCalledTimes(3)
+  })
+
+  it('opens by its own months from an address with a longer range', async () => {
+    boardBy(Granularity.MONTH)
+    open(`/dashboards/d5?${between(Date.UTC(2026, 8, 1), Date.UTC(2026, 11, 1) - 1)}`)
+    await expectAll('MONTH from 2026-09-01')
+  })
+
+  it('stays by week on a short range that it was saved with', async () => {
+    boardBy(Granularity.WEEK, { defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-12-07')
+    expect(chip('granularity').textContent).toBe('granularityWeek')
+  })
+
+  it('has every tile by the granularity that somebody picks, also once it is loaded again', async () => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'Yesterday')
+    await pick('granularity', 'Week')
+    await expectAll('WEEK from 2026-12-14')
+    expect(urlParam('gr')).toBe(`${Granularity.WEEK}`)
+
+    query.mockClear()
+    cleanup()
+    load()
+    await expectAll('WEEK from 2026-12-14')
+    await pick('granularity', 'Day')
+    await expectAll('DAY from 2026-12-17')
+    await pick('time', 'Last 3 months')
+    await expectAll('DAY from 2026-09-19')
+  })
+
+  it('has every tile by day once somebody picks the Day that it already says', async () => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'Yesterday')
+    await pick('granularity', 'Day')
+    await expectAll('DAY from 2026-12-17')
+    expect(urlParam('gr')).toBe(`${Granularity.DAY}`)
+  })
+
+  it('says Week where each of its tiles keeps its weeks', async () => {
+    boardBy(Granularity.WEEK, { tiles: [numberTile('t8', 'visit', AggregationType.UNIQUE_USERS)] })
+    open('/dashboards/d5')
+    await waitFor(() => expect(queriesFor('visit').map(by)).toEqual(['WEEK from 2026-09-14']))
+    await pick('time', 'Last week')
+    await waitFor(() => expect(queriesFor('visit').map(by).at(-1)).toBe('WEEK from 2026-12-07'))
+    expect(chip('granularity').textContent).toBe('granularityWeek')
+  })
+
+  // An address had the granularity of its dashboard too once, whether anybody had picked one or not.
+  it('goes by day for the next short range where its address has its own granularity', async () => {
+    boardBy(Granularity.WEEK)
+    open(`/dashboards/d5?gr=${Granularity.WEEK}`)
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'Yesterday')
+    await expectDrawn('DAY from 2026-12-17', 'DAY from 2026-12-17', 'WEEK from 2026-12-14')
+  })
+
+  // Its dashboard may never be read, and then it is loaded again.
+  it('keeps the granularity of a link in its address until its dashboard is read, and after that', async () => {
+    const answer = holdRead()
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 7), Date.UTC(2026, 11, 14) - 1)}&gr=${Granularity.DAY}`)
+    await settle()
+    expect(urlParam('gr')).toBe(`${Granularity.DAY}`)
+    await answer(boardBy(Granularity.MONTH))
+    await expectAll('DAY from 2026-12-07')
+    expect(urlParam('gr')).toBe(`${Granularity.DAY}`)
+  })
+
+  // The dashboard went from weeks to days since this browser's copy of it, and somebody picked weeks there after that.
+  it('has the granularity of a link, though its copy from before had the same for its own', async () => {
+    const answer = holdRead()
+    const updateTime = (minute: number) => timestampFromDate(new Date(Date.UTC(2026, 11, 18, 9, minute)))
+    await openListed(boardBy(Granularity.WEEK, { updateTime: updateTime(0) }), undefined, `?gr=${Granularity.WEEK}`)
+    await expectAll('WEEK from 2026-09-14')
+    await answer(boardBy(Granularity.DAY, { updateTime: updateTime(1) }))
+    await settle()
+    await expectAll('WEEK from 2026-09-14')
+    expect(urlParam('gr')).toBe(`${Granularity.WEEK}`)
+  })
+
+  it('takes its own granularity again after a range that it was too fine for', async () => {
+    boardBy(Granularity.DAY)
+    open(`/dashboards/d5?${between(Date.UTC(2024, 11, 2), Date.UTC(2026, 11, 14) - 1)}`)
+    await expectAll('WEEK from 2024-12-02')
+    await pick('time', 'Last 30 days')
+    await expectAll('DAY from 2026-11-18')
+  })
+
+  it('goes by day for the part of a chart that somebody zooms in to', async () => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Zoom in' }))[0])
+    await expectDrawn('DAY from 2026-05-02', 'DAY from 2026-05-02', 'WEEK from 2026-04-27')
+  })
+
+  const refresh = () => fireEvent.click(screen.getByLabelText('Refresh dashboard'))
+
+  it('asks for the same again on Refresh, and by week from the day that this month has three of them', async () => {
+    vi.setSystemTime(new Date('2026-12-19T12:00:00Z'))
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'This month')
+    await expectDrawn('DAY from 2026-12-01', 'DAY from 2026-12-01', 'WEEK from 2026-11-30')
+
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    query.mockClear()
+    refresh()
+    await expectDrawn('DAY from 2026-12-01', 'DAY from 2026-12-01', 'WEEK from 2026-11-30')
+    expect(TILES.map(maxAgesFor)).toEqual([[0], [0], [0]])
+
+    vi.setSystemTime(new Date('2026-12-21T12:00:00Z'))
+    refresh()
+    await expectAll('WEEK from 2026-11-30')
+  })
+
+  it("keeps a tile's own bars on a Refresh of that tile", async () => {
+    boardBy(Granularity.WEEK)
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 17), Date.UTC(2026, 11, 18) - 1)}`)
+    await expectDrawn('DAY from 2026-12-17', 'DAY from 2026-12-17', 'WEEK from 2026-12-14')
+    for (const [tile, kind] of [
+      [0, 'signup'],
+      [2, 'visit'],
+    ] as const) {
+      const [before] = queriesFor(kind)
+      fireEvent.click(screen.getAllByRole('button', { name: 'Tile menu' })[tile])
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Refresh this tile' }))
+      await waitFor(() => expect(maxAgesFor(kind)).toEqual([DAY_MS, 0]))
+      expect(queriesFor(kind).map(by)).toEqual([by(before), by(before)])
+    }
+  })
+
+  // By day an answer is old after an hour, by week after six.
+  it('shows the oldest answer of both in its header, and asks again by what each tile is drawn by', async () => {
+    query.mockImplementation(async ({ granularity, maxAge }: QueryRequest) => {
+      if (granularity === Granularity.WEEK) return ranMinutesAgo(300)
+      return ranMinutesAgo(maxAge && durationMs(maxAge) === DAY_MS ? 120 : 40)
+    })
+    boardBy(Granularity.WEEK)
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 14), Date.UTC(2026, 11, 18, 12))}`)
+    await waitFor(() => expect(TILES.map(maxAgesFor)).toEqual([[DAY_MS, HOUR_MS], [DAY_MS, HOUR_MS], [DAY_MS]]))
+    const header = screen.getByLabelText('Refresh dashboard').parentElement
+    await waitFor(() => expect(header?.textContent).toContain('Updated 5h ago'))
+  })
+
+  it('compares each tile with as long a time before its own', async () => {
+    const board = boardBy(Granularity.WEEK)
+    for (const tile of board.tiles) tile.compare = ComparePeriod.PRIOR
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 17), Date.UTC(2026, 11, 18) - 1)}`)
+    await waitFor(() =>
+      expect(TILES.map(kind => queriesFor(kind).map(by).sort())).toEqual([
+        ['DAY from 2026-12-16', 'DAY from 2026-12-17'],
+        ['DAY from 2026-12-16', 'DAY from 2026-12-17'],
+        ['WEEK from 2026-12-07', 'WEEK from 2026-12-14'],
+      ]),
+    )
+  })
+
+  // One that is picked keeps the tile by week, so the days on screen must not be what it is offered in.
+  it("offers averages of its own weeks in a tile's settings", async () => {
+    boardBy(Granularity.WEEK)
+    open(`/dashboards/d5?${between(Date.UTC(2026, 11, 7), Date.UTC(2026, 11, 14) - 1)}`, OrgRole.MEMBER)
+    await expectDrawn('DAY from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.mouseDown(document.querySelector('[data-tile-stack-item] > div') as HTMLElement)
+    const settings = within(await screen.findByLabelText('Tile settings'))
+    fireEvent.click(settings.getByRole('button', { name: '4-week average' }))
+    await expectDrawn('WEEK from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
   })
 })
 

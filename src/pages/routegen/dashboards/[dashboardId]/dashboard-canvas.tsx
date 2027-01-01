@@ -21,6 +21,7 @@ export const DashboardCanvas = ({
   editor,
   globalTimeRange,
   tileGranularityOverride,
+  byDay,
   globalFilters,
   storedAnswers,
   deleteTarget,
@@ -31,6 +32,7 @@ export const DashboardCanvas = ({
   editor: ReturnType<typeof useDashboardEditor>
   globalTimeRange: TimeRange | undefined
   tileGranularityOverride: Granularity | undefined
+  byDay: boolean
   globalFilters: readonly ActiveFilter[]
   storedAnswers: StoredAnswers
   deleteTarget: DashboardDeleteTarget | null
@@ -137,6 +139,7 @@ export const DashboardCanvas = ({
               highlightTileId={highlightTileId}
               globalTimeRange={globalTimeRange}
               globalGranularity={tileGranularityOverride}
+              byDay={byDay}
               globalFilters={globalFilters}
               storedAnswers={storedAnswers}
               onLayoutsChange={handleLayoutsChange}
@@ -162,6 +165,7 @@ export const DashboardCanvas = ({
                     key={`${selectedTile.id}:${rewinds}`}
                     tile={selectedTile}
                     anchor={anchor}
+                    // Its own, also while the chart is by day: an average that is picked here is one of its weeks.
                     granularity={tileGranularityOverride}
                     onClose={deselectTile}
                     onPatch={patchSelectedTile}

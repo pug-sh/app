@@ -23,6 +23,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { i18n } from '@/lib/language'
+import { tileGranularity } from './board-granularity'
 import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
@@ -232,6 +233,7 @@ export const DashboardGrid = ({
   onLayoutsChange,
   globalTimeRange,
   globalGranularity,
+  byDay = false,
   globalFilters,
   storedAnswers,
   renderTile,
@@ -256,6 +258,8 @@ export const DashboardGrid = ({
   onLayoutsChange?: (layouts: DashboardLayouts, change?: LayoutChange) => void
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
+  // The range is too short for that one, so a tile goes by day unless it has to keep it.
+  byDay?: boolean
   globalFilters?: readonly ActiveFilter[]
   storedAnswers?: StoredAnswers
   // Override how each tile's body renders. Defaults to the editable DashboardTileBody;
@@ -384,7 +388,7 @@ export const DashboardGrid = ({
             editing={editable}
             onPatchTile={editable ? onPatchTile : undefined}
             globalTimeRange={globalTimeRange}
-            globalGranularity={globalGranularity}
+            globalGranularity={tileGranularity(tile, { granularity: globalGranularity, byDay })}
             globalFilters={globalFilters}
             storedAnswers={storedAnswers}
             onDuplicate={editable ? onDuplicateTile : undefined}

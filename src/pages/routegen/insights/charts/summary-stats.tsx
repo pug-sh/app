@@ -121,7 +121,8 @@ export const SummaryStats = ({
   const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
   // What stands beside a headline that isn't the number for the whole range.
   const unitOf = (si: number) => {
-    if (collapses[si] === 'avg-count') return perBucket
+    // Of people, or of what each of them did: both grow with the bucket.
+    if (collapses[si] === 'avg-count' || aggregations[si] === AggregationType.PER_USER_AVG) return perBucket
     return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
   }
   const growths = series.map((_, si) => growthFigure(trends?.[si], granularity ?? Granularity.DAY))

@@ -383,7 +383,7 @@ export const DashboardTileBody = ({
   )
   const canRefresh = !editing && insight && !!storedAnswers
   const refresh = () => {
-    setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
+    setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed(tile) })
     setRefreshes(count => count + 1)
   }
 

@@ -141,6 +141,7 @@ const Editor = ({ board = dashboard }: { board?: Dashboard }) => {
         editor={editor}
         globalTimeRange={undefined}
         tileGranularityOverride={undefined}
+        byDay={false}
         globalFilters={[]}
         storedAnswers={{
           refreshes: 0,
@@ -327,6 +328,7 @@ describe('saving a dashboard', () => {
           editor={editor}
           globalTimeRange={undefined}
           tileGranularityOverride={undefined}
+          byDay={false}
           globalFilters={[]}
           storedAnswers={{
             refreshes: 0,
