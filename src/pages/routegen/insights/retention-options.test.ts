@@ -194,6 +194,14 @@ it('lacks the filters of the chart and of the first event once each, not those o
   ])
 })
 
+// An ad brought the visit, and the spend has the same tag.
+it('takes the source that visits began with', () => {
+  const spec = create(InsightQuerySpecSchema, { retentionSpend: { event: { kind: 'ad_spend' } } })
+  const google = createFilter('$utmSource', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google')
+  const source = createFilter('source', PropertySource.CUSTOM, FilterOperator.EQUALS, 'google')
+  expect(spendFilters(parseSpecRetention(spec), [google])).toEqual([source])
+})
+
 // Another event has other properties, and a filter of the same one has the same.
 it('drops the names of the breakdowns with the event that has them', () => {
   const chosen = { ...opened, spendProperties: { $utmCampaign: 'campaign_name' } }

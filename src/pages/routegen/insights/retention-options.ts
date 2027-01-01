@@ -10,6 +10,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ActiveFilter, propertySource } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { filterSubject } from '@/components/event-filters/visit-filters'
 import { createEntry, type EventFilterEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { rowsMeasure } from './event-rows'
 import { type RetentionDays, sortedRanges } from './retention-days'
@@ -134,7 +135,7 @@ export const boardSpendFilters = (spec: InsightQuerySpec, filters: readonly Acti
   return spendFilters(options, filters, has).filter(filter => !isInSpend(filter, options.spend.filters, people))
 }
 
-/** Filters on people that the spend lacks: the names of their properties, and those filters that it can take. */
+/** Filters on people that the spend lacks: what each goes by, and those filters that it can take. */
 export const missingInSpend = (spec: InsightQuerySpec, has?: readonly string[]) => {
   const options = parseSpecRetention(spec)
   const { filters: inSpend } = options.spend
@@ -163,7 +164,7 @@ export const missingInSpend = (spec: InsightQuerySpec, has?: readonly string[]) 
   })
   const filters = spendFilters(options, missing, has)
   return {
-    names: [...new Set(missing.map(({ property }) => property))],
+    names: [...new Set(missing.map(filterSubject))],
     filters: filters.filter((filter, i) => filters.findIndex(other => isSame(other, filter)) === i),
   }
 }
