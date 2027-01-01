@@ -8,8 +8,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import type { EventSchema } from '@/hooks/use-global-filter-schema'
-import { isQueryable } from '@/lib/query-limits'
-import { sentNames } from './once-per'
+import { ownNames, sentNames } from './once-per'
 
 // A split funnel takes the values of its breakdowns from one of its steps. As in the query, steps are counted from 1.
 
@@ -23,12 +22,9 @@ export type SchemaOf = (kind: string) => Sent
  */
 export const lacking = (sent: Sent, properties: readonly string[]) => {
   if (!sent) return undefined
-  const { unseen, autoPropertyKeys, customPropertyKeys } = sent
-  // Nothing is counted of what Pug knows beforehand.
-  const own = unseen ? customPropertyKeys.map(({ name }) => name).filter(isQueryable) : sentNames(customPropertyKeys)
-  const names = new Set([...sentNames(autoPropertyKeys), ...own])
+  const names = new Set([...sentNames(sent.autoPropertyKeys), ...ownNames(sent)])
   const missing = properties.filter(property => !names.has(property))
-  return unseen && missing.length > 0 ? undefined : missing
+  return sent.unseen && missing.length > 0 ? undefined : missing
 }
 
 /**

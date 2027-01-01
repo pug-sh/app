@@ -410,6 +410,20 @@ describe('the list of what it can count once per', () => {
     expect(offered()).toEqual(['Person', 'attempt_id', 'level'])
   })
 
+  it('offers what the other steps were sent with while one has not come in', async () => {
+    const { customPropertyKeys } = WITH_ID.level_started
+    getFilterSchema.mockImplementation(async ({ eventKind }) =>
+      create(GetFilterSchemaResponseSchema, {
+        events: [{ name: 'level_started', count: 5n }],
+        customPropertyKeys: eventKind === 'level_started' ? customPropertyKeys : [],
+      }),
+    )
+    open()
+    openList()
+    await waitFor(() => expect(screen.queryByText('Loading...')).toBeNull())
+    expect(offered()).toEqual(['Person', 'attempt_id', 'level'])
+  })
+
   // The filters' list offers what the others have. Here it would say that this step has it too.
   it('offers no property where those of one step are missing', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})

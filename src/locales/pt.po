@@ -5036,6 +5036,7 @@ msgstr "Tela atual"
 #: src/components/event-cards/sections.ts
 #: src/components/event-details.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgid "Custom"
 msgstr "Personalizadas"
 
@@ -12056,6 +12057,7 @@ msgid "Standard"
 msgstr "Padrão"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/insights/count-once-per-chip.tsx
 msgctxt "properties"
 msgid "Standard"
 msgstr "Padrão"
