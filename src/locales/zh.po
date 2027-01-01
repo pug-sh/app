@@ -158,10 +158,11 @@ msgstr "{0, plural, other {每月#个免费事件}}"
 msgid "{0, plural, one {# name used here isn't in this project.} other {# names used here aren't in this project.}}"
 msgstr "{0, plural, other {此项目缺少这里用到的#个名称。}}"
 
+#. placeholder {0}: Number(userCount)
 #. placeholder {0}: hero.people
 #. placeholder {0}: row.people
-#. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {# person} other {# people}}"
@@ -176,6 +177,11 @@ msgstr "{0, plural, other {#件商品}}"
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, other {#项需要修复}}"
+
+#. placeholder {0}: Number(eventCount)
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{0, plural, one {# time} other {# times}}"
+msgstr "{0, plural, other {#次}}"
 
 #. placeholder {0}: hero.count
 #: src/components/event-cards/hero-views.tsx
@@ -361,6 +367,14 @@ msgstr "{author}，通过 {clientHost}"
 msgid "{between, plural, one {More than # step in between} other {More than # steps in between}}"
 msgstr "{between, plural, other {中间超过#个步骤}}"
 
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did both. Total events counts them twice, Unique users once.} other {# of them did both. Total events counts them twice, Unique users once.}}"
+msgstr "{both, plural, other {其中#人两个事件都触发过。“事件总数”会计两次，“独立用户”只计一次。}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did more than one of these. Total events counts each time, Unique users counts them once.} other {# of them did more than one of these. Total events counts each time, Unique users counts them once.}}"
+msgstr "{both, plural, other {其中#人触发过不止一个事件。“事件总数”每次都计，“独立用户”每人只计一次。}}"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
@@ -431,6 +445,10 @@ msgstr "{count, plural, other {#个事件}}"
 msgid "{count, plural, one {# filter} other {# filters}}"
 msgstr "{count, plural, other {#个筛选条件}}"
 
+#: src/lib/saved-events.ts
+msgid "{count, plural, one {# link} other {# links}}"
+msgstr "{count, plural, other {#个链接}}"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{count, plural, one {# of {of} new people does} other {# of {of} new people do}}"
 msgstr "{count, plural, other {每{of}个新来的人中有#人}}"
@@ -447,6 +465,7 @@ msgstr "{count, plural, other {#个区间}}"
 msgid "{count, plural, one {# replay} other {# replays}}"
 msgstr "{count, plural, other {#个回放}}"
 
+#: src/lib/saved-events.ts
 #: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, other {#张卡片}}"
@@ -2002,6 +2021,14 @@ msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{count}"
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{sessions, plural, other {{count}次会话}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "最近30天<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> in the last 30 days."
+msgstr "最近30天<0>{times, plural, other {#次}}</0>。"
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -3968,6 +3995,7 @@ msgstr "无法判断"
 msgid "Can't tell yet"
 msgstr "暂时无法判断"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/incoming-panel.tsx
@@ -4042,6 +4070,10 @@ msgstr "在账单门户中更改套餐"
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
 msgstr "更改转化目标"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Change the saved event"
+msgstr "更改已保存的事件"
 
 #: src/components/event-cards/heroes.ts
 msgid "Changed plan"
@@ -4720,6 +4752,7 @@ msgstr "无法与之前几周比较。"
 msgid "Couldn't connect the app. Try again."
 msgstr "无法连接应用。请重试。"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/count-line.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
@@ -4793,6 +4826,10 @@ msgstr "无法加载地图"
 msgid "Couldn't load the notes."
 msgstr "无法加载备注。"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't load the saved events"
+msgstr "无法加载已保存的事件"
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
 msgstr "无法加载此爬虫的摘要。"
@@ -4853,6 +4890,10 @@ msgstr "无法连接服务器。请检查网络连接后重试。"
 msgid "Couldn't remove the goal"
 msgstr "无法移除转化目标"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't remove the saved event"
+msgstr "无法移除已保存的事件"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Couldn't rename the idea"
 msgstr "无法重命名想法"
@@ -4864,6 +4905,10 @@ msgstr "无法在此浏览器中保存。存储空间已满或被阻止。"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Couldn’t save the default theme"
 msgstr "无法保存默认主题"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Couldn't save the event"
+msgstr "无法保存事件"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
@@ -4963,6 +5008,11 @@ msgstr "国家/地区"
 msgid "Country code"
 msgstr "国家/地区代码"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "what a saved event counts"
+msgid "Counts"
+msgstr "统计内容"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Counts {counts}"
 msgstr "统计 {counts}"
@@ -4970,6 +5020,10 @@ msgstr "统计 {counts}"
 #: src/components/event-filters/pickers.tsx
 msgid "Counts <0>{counts}</0>"
 msgstr "统计 <0>{counts}</0>"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Counts when any of these happens"
+msgstr "发生以下任一事件时计入"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -5666,6 +5720,7 @@ msgid "Edit"
 msgstr "编辑"
 
 #: src/pages/routegen/goals/goal-row.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Edit {displayName}"
 msgstr "编辑“{displayName}”"
 
@@ -5911,6 +5966,7 @@ msgstr "事件"
 
 #: src/components/event-filters/event-filter-bar.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
@@ -8188,6 +8244,7 @@ msgstr "被禁言{until}"
 msgid "Muted indefinitely"
 msgstr "被永久禁言"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -8195,6 +8252,7 @@ msgstr "被永久禁言"
 #: src/pages/routegen/settings/organization/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/general.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Name"
 msgstr "名称"
 
@@ -8434,6 +8492,16 @@ msgstr "新商品：{name}"
 #: src/components/layout/sidebar.tsx
 msgid "New project"
 msgstr "新建项目"
+
+#: src/components/event-filters/pickers.tsx
+#: src/components/event-filters/saved-event-form.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "New saved event"
+msgstr "新建已保存的事件"
+
+#: src/components/event-filters/pickers.tsx
+msgid "New saved event “<0>{newName}</0>”"
+msgstr "新建已保存的事件“<0>{newName}</0>”"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "New signups"
@@ -8879,6 +8947,7 @@ msgstr "此时间范围内没有人触发第一个事件"
 msgid "Nobody did this event in this period"
 msgstr "此时间范围内没有人触发此事件"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -8926,6 +8995,7 @@ msgstr "尚未收到它统计的任何事件。收到任意一个后，此图表
 
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "none yet"
 msgstr "暂无"
 
@@ -9286,6 +9356,10 @@ msgstr "访客数连续两天远低于平常时，发送一封邮件。"
 msgid "One email while they are still coming, and at most two in 24 hours."
 msgstr "在访客仍不断到来时发送一封邮件，24小时内最多两封。"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "One name for something that comes in as different events, or only under some conditions. Pick it in a chart like any event."
+msgstr "用一个名称代表会以不同事件形式出现，或仅在某些条件下才计入的行为。可像其他事件一样在图表中选择。"
+
 #: src/lib/error-reasons.ts
 msgid "One of these filters isn't valid. Change it or remove it."
 msgstr "其中一个筛选条件无效。请更改或移除它。"
@@ -9422,6 +9496,7 @@ msgid "Optionally scope the ranking to a single event (with per-event filters). 
 msgstr "可将排行限定为单个事件（可带该事件自己的筛选条件）。不限定时，统计所有事件。"
 
 #: src/auth/saved-accounts-screen.tsx
+#: src/components/event-filters/saved-event-form.tsx
 msgid "or"
 msgstr "或"
 
@@ -9886,6 +9961,7 @@ msgstr "请选择至少1分钟的时段"
 msgid "Pick an emoji"
 msgstr "选择表情符号"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick an event"
 msgstr "选择事件"
@@ -9957,6 +10033,10 @@ msgstr "设定转化目标"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "选择行为"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Pick what to use instead. A chart without one draws nothing."
+msgstr "请选择替代的事件。未选择替代事件的图表不会显示任何内容。"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
@@ -10558,6 +10638,7 @@ msgstr "重新加载"
 msgid "Remove"
 msgstr "移除"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"
@@ -10943,6 +11024,7 @@ msgstr "桑基图"
 msgid "Saturdays"
 msgstr "周六"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
@@ -10979,6 +11061,7 @@ msgid "Saved event"
 msgstr "已保存的事件"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Saved events"
 msgstr "已保存的事件"
 
@@ -13315,6 +13398,10 @@ msgstr "此项目没有 API 密钥。"
 msgid "This project has no public key. <0>Create one</0> to start sending events."
 msgstr "此项目没有公开密钥。<0>创建一个</0>即可开始发送事件。"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "This project has no saved events."
+msgstr "此项目没有已保存的事件。"
+
 #: src/lib/error-reasons.ts
 msgid "This project has too many queries running. Try again in a moment."
 msgstr "此项目正在运行的查询过多。请稍后重试。"
@@ -13636,6 +13723,10 @@ msgstr "去向步骤"
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "Today"
 msgstr "今天"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Together <0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "最近30天合计<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
 
 #: src/hooks/use-maplibre-map.ts
 msgid "Toggle attribution"
@@ -14316,6 +14407,19 @@ msgstr "请使用 {domain} 的账号。"
 #: src/auth/sso-required-screen.tsx
 msgid "Use your {domain} Google Workspace account."
 msgstr "请使用 {domain} 的 Google Workspace 账号。"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "the tiles and links with a saved event"
+msgid "Used in"
+msgstr "使用位置"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Used in {where}. A change reaches every chart with it, the past included."
+msgstr "用于{where}。更改会影响所有使用它的图表，包括过去的数据。"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Used in {where}. A chart with it will say that it was deleted, and draw nothing."
+msgstr "用于{where}。使用它的图表会提示它已被删除，且不会显示任何内容。"
 
 #: src/pages/routegen/settings/appearance/personal-strip.tsx
 msgid "Used in projects without a default"
@@ -15312,92 +15416,3 @@ msgstr "当前按 Z 到 A 排序，点击改为 A 到 Z"
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "Zoom in"
 msgstr "放大"
-
-#. placeholder {0}: Number(eventCount)
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{0, plural, one {# time} other {# times}}"
-msgstr "{0, plural, other {#次}}"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{both, plural, one {# of them did both. Total events counts them twice, Unique users once.} other {# of them did both. Total events counts them twice, Unique users once.}}"
-msgstr "{both, plural, other {其中#人两个事件都触发过。“事件总数”会计两次，“独立用户”只计一次。}}"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{both, plural, one {# of them did more than one of these. Total events counts each time, Unique users counts them once.} other {# of them did more than one of these. Total events counts each time, Unique users counts them once.}}"
-msgstr "{both, plural, other {其中#人触发过不止一个事件。“事件总数”每次都计，“独立用户”每人只计一次。}}"
-
-#: src/lib/saved-events.ts
-msgid "{count, plural, one {# link} other {# links}}"
-msgstr "{count, plural, other {#个链接}}"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "<0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
-msgstr "最近30天<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "<0>{times, plural, one {# time} other {# times}}</0> in the last 30 days."
-msgstr "最近30天<0>{times, plural, other {#次}}</0>。"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Change the saved event"
-msgstr "更改已保存的事件"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Couldn't load the saved events"
-msgstr "无法加载已保存的事件"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Couldn't remove the saved event"
-msgstr "无法移除已保存的事件"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Couldn't save the event"
-msgstr "无法保存事件"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgctxt "what a saved event counts"
-msgid "Counts"
-msgstr "统计内容"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Counts when any of these happens"
-msgstr "发生以下任一事件时计入"
-
-#: src/components/event-filters/pickers.tsx
-#: src/components/event-filters/saved-event-form.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "New saved event"
-msgstr "新建已保存的事件"
-
-#: src/components/event-filters/pickers.tsx
-msgid "New saved event “<0>{newName}</0>”"
-msgstr "新建已保存的事件“<0>{newName}</0>”"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "One name for something that comes in as different events, or only under some conditions. Pick it in a chart like any event."
-msgstr "用一个名称代表会以不同事件形式出现，或仅在某些条件下才计入的行为。可像其他事件一样在图表中选择。"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "This project has no saved events."
-msgstr "此项目没有已保存的事件。"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Together <0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
-msgstr "最近30天合计<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgctxt "the tiles and links with a saved event"
-msgid "Used in"
-msgstr "使用位置"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Used in {where}. A change reaches every chart with it, the past included."
-msgstr "用于{where}。更改会影响所有使用它的图表，包括过去的数据。"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Used in {where}. A chart with it will say that it was deleted, and draw nothing."
-msgstr "用于{where}。使用它的图表会提示它已被删除，且不会显示任何内容。"
-
-#: src/pages/routegen/dashboards/incoming-panel.tsx
-msgid "Pick what to use instead. A chart without one draws nothing."
-msgstr "请选择替代的事件。未选择替代事件的图表不会显示任何内容。"
