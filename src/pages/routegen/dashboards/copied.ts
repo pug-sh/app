@@ -9,22 +9,16 @@ import {
   DashboardTileInputSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { maxLength } from '@/lib/query-limits'
-import { findSaved, isSavedKind, type Saved } from '@/lib/saved-events'
 import { loadValidator } from '@/network/load-validator'
 import { untitledDashboard, untitledTile } from './constants'
 import { buildDuplicateTileInput } from './duplicate-tile'
-import { savedKindsIn } from './names'
 import { isUnreadableTile } from './tile-settings'
 import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
 
 // What an export file and the clipboard hold: what a save would send, with its IDs blanked. A save never holds the
 // share link. A copied tile is a dashboard of one. Only the clipboard names the project, whose own names need no
-// matching. A saved event is an id in a chart, so its name goes along for another project.
-export type Copied = {
-  dashboard: DashboardsServiceUpsertRequest
-  projectId?: string
-  savedNames?: Readonly<Record<string, string>>
-}
+// matching.
+export type Copied = { dashboard: DashboardsServiceUpsertRequest; projectId?: string }
 
 const TYPE = 'pug-dashboard'
 const VERSION = 1
@@ -67,39 +61,19 @@ export const copyOfTile = (tile: DashboardTile) => {
   })
 }
 
-const namesFrom = (names: [kind: string, name: string][]) => (names.length > 0 ? Object.fromEntries(names) : undefined)
-
-/** What the saved events in a copy are called, as far as that is known. Undefined for a copy without any. */
-export const savedNamesIn = ({ tiles }: Pick<DashboardsServiceUpsertRequest, 'tiles'>, saved: Saved) =>
-  namesFrom(
-    savedKindsIn(tiles).flatMap(kind => {
-      const name = findSaved(kind, saved)?.displayName
-      return name ? [[kind, name]] : []
-    }),
-  )
-
-export const writeCopied = ({ dashboard, projectId, savedNames }: Copied) =>
+export const writeCopied = ({ dashboard, projectId }: Copied) =>
   JSON.stringify(
     {
       type: TYPE,
       version: VERSION,
       projectId,
-      savedEvents: savedNames,
       dashboard: toJson(DashboardsServiceUpsertRequestSchema, dashboard),
     },
     null,
     2,
   )
 
-interface Stored {
-  type?: unknown
-  version?: unknown
-  projectId?: unknown
-  savedEvents?: unknown
-  dashboard?: JsonValue
-}
-
-const parse = (text: string): Stored => {
+const parse = (text: string): { type?: unknown; version?: unknown; projectId?: unknown; dashboard?: JsonValue } => {
   try {
     return JSON.parse(text) ?? {}
   } catch {
@@ -109,17 +83,10 @@ const parse = (text: string): Stored => {
 
 export const isCopied = (text: string) => parse(text).type === TYPE
 
-// Somebody can have written anything there.
-const readNames = (stored: unknown) => {
-  const isName = (entry: [string, unknown]): entry is [string, string] =>
-    isSavedKind(entry[0]) && typeof entry[1] === 'string'
-  return namesFrom(Object.entries(stored ?? {}).filter(isName))
-}
-
 // `foreign` is any other text. `unreadable` is one of ours with something this build doesn't know, which is refused
 // whole: a chart without a setting nobody mentioned would look right and be wrong.
 export const readCopied = async (text: string): Promise<Copied | 'foreign' | 'unreadable'> => {
-  const { type, version, projectId, savedEvents, dashboard: stored } = parse(text)
+  const { type, version, projectId, dashboard: stored } = parse(text)
   if (type !== TYPE) return 'foreign'
   try {
     // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
@@ -134,11 +101,7 @@ export const readCopied = async (text: string): Promise<Copied | 'foreign' | 'un
     const saved = { ...dashboard, id: 'new' }
     const checked = (await loadValidator())?.validate(DashboardsServiceUpsertRequestSchema, saved)
     if (checked && checked.kind !== 'valid') throw checked.error
-    return {
-      dashboard,
-      projectId: typeof projectId === 'string' ? projectId : undefined,
-      savedNames: readNames(savedEvents),
-    }
+    return { dashboard, projectId: typeof projectId === 'string' ? projectId : undefined }
   } catch (err) {
     console.error('Failed to read a copied dashboard:', err)
     return 'unreadable'

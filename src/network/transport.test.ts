@@ -22,7 +22,6 @@ import { FindingsService } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { GoalsService } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import { SavedEventsService } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 
 const refreshSession = vi.hoisted(() => vi.fn())
 const captureException = vi.hoisted(() => vi.fn())
@@ -417,7 +416,6 @@ describe('the request check', () => {
       OrgsService.method.inviteMember,
       OrgsService.method.resendInvite,
       IdeasService.method.create,
-      SavedEventsService.method.create,
     ]
     const others = [
       auth.refreshSession,
@@ -430,8 +428,6 @@ describe('the request check', () => {
       ProjectsService.method.batchGet,
       GoalsService.method.preview,
       GoalsService.method.suggest,
-      SavedEventsService.method.list,
-      SavedEventsService.method.preview,
       IdeasService.method.test,
       SharedDashboardsService.method.unlock,
     ]

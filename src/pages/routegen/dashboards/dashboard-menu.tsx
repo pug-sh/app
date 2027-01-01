@@ -10,11 +10,9 @@ import { canAtom } from '@/auth/permissions'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { activeProjectAtom, projectsAtom } from '@/data/workspace.atoms'
-import { useSavedEvents } from '@/hooks/use-saved-events'
 import { CopyRefused, copyOfDashboard } from './copied'
 import { copyDashboardAtom, exportDashboardAtom } from './copy.atoms'
 import { MenuList, menuListPopup } from './menu-list'
-import { savedKindsIn } from './names'
 import { useCopyToProject } from './use-copy-to-project'
 
 const ProjectList = ({ projects, onPick }: { projects: Project[]; onPick: (project: Project) => void }) => {
@@ -67,8 +65,6 @@ export const DashboardMenu = ({
   const copyDashboard = useSetAtom(copyDashboardAtom)
   const exportDashboard = useSetAtom(exportDashboardAtom)
   const copyToProject = useCopyToProject()
-  // Their names go along with a copy, which can't wait for them.
-  useSavedEvents(savedKindsIn(dashboard.tiles).length > 0)
   const openId = useAtomValue(activeProjectAtom)?.id
   // Those of this organization, where the role is the same.
   const others = useAtomValue(projectsAtom).filter(project => project.id !== openId)

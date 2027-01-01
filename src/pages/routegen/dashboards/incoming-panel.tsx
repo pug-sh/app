@@ -5,13 +5,12 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import BusyLabel from '@/components/busy-label'
-import { EventPopoverList, PropertyPickerList, SavedMark } from '@/components/event-filters/pickers'
+import { EventPopoverList, PropertyPickerList } from '@/components/event-filters/pickers'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { isComposing } from '@/lib/composing'
 import { getSeriesColor } from '@/lib/event-colors'
 import { sentenceGap } from '@/lib/intl'
-import { eventNamer, isSavedKind, liveOnes, nameUnlisted } from '@/lib/saved-events'
 import { bringIntoView } from './bring-into-view'
 import type { Incoming } from './copy.atoms'
 import { choicesFor, type Match, nameKey, type UsedName } from './names'
@@ -21,25 +20,15 @@ const kindLabel = (kind: UsedName['kind']) => {
   return kind === 'property' ? t`property` : t`profile`
 }
 
-const EventMark = ({ kind }: { kind: string }) => {
-  const color = getSeriesColor(kind).dot
-  if (isSavedKind(kind)) return <SavedMark color={color} />
-  return <span className="size-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-}
-
-const removeLabel = (name: string) => t`Remove ${name}`
-
 const NameRow = ({
   used,
   match,
   schema,
-  saved,
   onMatch,
 }: {
   used: UsedName
   match: Match | undefined
   schema: GetFilterSchemaResponse
-  saved: Incoming['saved']
   onMatch: (match: Match | undefined) => void
 }) => {
   const [open, setOpen] = useState(false)
@@ -48,10 +37,7 @@ const NameRow = ({
     setOpen(false)
     onMatch({ name, source })
   }
-  const isSaved = isSavedKind(used.name)
-  const name = used.label ?? nameUnlisted(used.name)
-  const picked = match && eventNamer(saved)(match.name)
-  const undo = isSaved && picked ? removeLabel(picked) : t`Keep ${name}`
+  const { name } = used
   return (
     <tr className="border-b border-border/50 transition-colors hover:bg-muted/40">
       <th scope="row" id={`${id}-name`} translate="no" className="break-all py-1.5 pr-4 text-left font-normal">
@@ -69,15 +55,18 @@ const NameRow = ({
                 {kindLabel(used.kind)}
               </span>
               <span className="flex min-w-0 items-center gap-1.5 px-2">
-                {match && used.kind === 'event' ? <EventMark kind={match.name} /> : null}
-                {picked ? (
+                {match && used.kind === 'event' ? (
+                  <span
+                    className="size-1 shrink-0 rounded-full"
+                    style={{ backgroundColor: getSeriesColor(match.name).dot }}
+                  />
+                ) : null}
+                {match ? (
                   <span translate="no" className="truncate">
-                    {picked}
+                    {match.name}
                   </span>
                 ) : (
-                  <span className="truncate text-muted-foreground">
-                    {isSaved ? t`Pick an event` : t`Keep the name`}
-                  </span>
+                  <span className="truncate text-muted-foreground">{t`Keep the name`}</span>
                 )}
               </span>
             </PopoverTrigger>
@@ -85,7 +74,6 @@ const NameRow = ({
               {used.kind === 'event' ? (
                 <EventPopoverList
                   events={schema.events}
-                  saved={isSaved ? liveOnes(saved) : undefined}
                   value={match?.name ?? ''}
                   loaded
                   schemaError={null}
@@ -106,8 +94,8 @@ const NameRow = ({
           {match ? (
             <button
               type="button"
-              aria-label={undo}
-              title={undo}
+              aria-label={t`Keep ${name}`}
+              title={t`Keep ${name}`}
               onClick={() => onMatch(undefined)}
               className="flex h-full items-center px-1.5 text-faint transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring/50"
             >
@@ -142,7 +130,7 @@ export const IncomingPanel = ({
   onAdd: () => void
   onCancel: () => void
 }) => {
-  const { missing, matches, schema, saved } = incoming
+  const { missing, matches, schema } = incoming
   const match = (used: UsedName, found: Match | undefined) => {
     const next = new Map(matches)
     if (found) next.set(nameKey(used), found)
@@ -188,13 +176,9 @@ export const IncomingPanel = ({
               other: "# names used here aren't in this project.",
             })}
             {sentenceGap()}
-            {missing.every(({ name }) => isSavedKind(name)) ? (
-              <Trans>Pick what to use instead. A chart without one draws nothing.</Trans>
-            ) : (
-              <Trans>
-                Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it.
-              </Trans>
-            )}
+            <Trans>
+              Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it.
+            </Trans>
           </p>
           <table className="w-full max-w-2xl table-fixed">
             <thead>
@@ -214,7 +198,6 @@ export const IncomingPanel = ({
                   used={used}
                   match={matches.get(nameKey(used))}
                   schema={schema}
-                  saved={saved}
                   onMatch={found => match(used, found)}
                 />
               ))}

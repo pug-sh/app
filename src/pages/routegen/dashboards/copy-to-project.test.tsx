@@ -11,11 +11,8 @@ import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboar
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ListResponseSchema, SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { refusedBecause } from '@/test/rpc-errors'
-import { SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
-import { savedEventsRPC } from '@/test/saved-events-rpc'
 
 const { rpc, getFilterSchema, trackFeature } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
@@ -33,10 +30,8 @@ vi.mock('@/analytics/pug', () => ({
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
-  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
   return {
     ...actual,
-    savedEventsRPCAtom: atom(savedEventsRPC),
     dashboardsRPCAtom: atom(rpc),
     insightsRPCAtom: atom({ getFilterSchema }),
     insightSharesRPCAtom: atom({ list: async () => ({ insightShares: [] }) }),
@@ -67,11 +62,6 @@ const growth = (events = 1) =>
     displayName: 'Growth',
     tiles: [{ id: 't1', displayName: 'Signups', content: counting(events) }],
   })
-const countingSaved = () => {
-  const spec = { insightType: InsightType.TRENDS, events: [{ event: { kind: SIGNED_UP_KIND } }] }
-  const tile = { id: 't1', displayName: 'Signups', content: { case: 'insight' as const, value: { spec } } }
-  return create(DashboardSchema, { id: 'd1', projectId: 'p1', displayName: 'Growth', tiles: [tile] })
-}
 const sending = (...names: string[]) => create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name })) })
 const projectOf = (call: unknown[]) => (call[1] as { headers: Record<string, string> }).headers['x-project-id']
 
@@ -89,7 +79,6 @@ beforeEach(() => {
   rpc.upsert.mockReset().mockResolvedValue({})
   rpc.delete.mockReset().mockResolvedValue({})
   clearSchemaCache()
-  savedEventsRPC.list.mockReset()
   getFilterSchema.mockReset().mockResolvedValue(sending('sign_up'))
   trackFeature.mockReset()
 })
@@ -196,56 +185,6 @@ it('opens a project that lacks a name, asks there what to use, and creates the c
     ],
   ])
   expect(history.at(-1)).toBe('/p/p2/dashboards/new')
-})
-
-it('asks for a saved event by its name, with the one of that name there', async () => {
-  const own = create(SavedEventSchema, {
-    id: 'e5l0a1b2c3d4e5f6g7h8',
-    displayName: 'signed up',
-    events: [{ kind: 'sign_up' }],
-  })
-  const savedIn: Record<string, typeof own> = { p1: SIGNED_UP, p2: own }
-  savedEventsRPC.list.mockImplementation(async (_, { headers }) =>
-    create(ListResponseSchema, { savedEvents: [savedIn[headers['x-project-id']]] }),
-  )
-  rpc.list.mockImplementation(async (_, { headers }) => ({
-    dashboards: headers['x-project-id'] === 'p1' ? [countingSaved()] : [],
-  }))
-  await open()
-  await pick('Shop')
-  const panel = within(await screen.findByRole('form', { name: 'Copy to project' }))
-  expect(panel.getByRole('button', { name: /^Signed up event signed up$/ })).toBeTruthy()
-
-  await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Create dashboard' })))
-  expect(rpc.upsert.mock.calls[0]?.[0].tiles[0].content.value.spec.events[0].event.kind).toBe('@e5l0a1b2c3d4e5f6g7h8')
-})
-
-// Somebody can paste it, or open the file, in a project where the ids mean nothing.
-it.each([
-  ['is copied', 'Copy'],
-  ['becomes a template', 'Export as template'],
-])('takes the names of its saved events along as it %s', async (_, action) => {
-  savedEventsRPC.list.mockResolvedValue(create(ListResponseSchema, { savedEvents: [SIGNED_UP] }))
-  rpc.list.mockResolvedValue({ dashboards: [countingSaved()] })
-  const written: Blob[] = []
-  const clipboard = { writeText: async (text: string) => void written.push(new Blob([text])) }
-  vi.stubGlobal('navigator', { ...window.navigator, userAgent: window.navigator.userAgent, clipboard })
-  vi.spyOn(URL, 'createObjectURL').mockImplementation(file => {
-    written.push(file as Blob)
-    return 'blob:template'
-  })
-  await open()
-  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: action })))
-  vi.unstubAllGlobals()
-  const text = await written[0].text()
-  expect(JSON.parse(text).savedEvents).toEqual({ [SIGNED_UP_KIND]: 'Signed up' })
-})
-
-it('asks no project for its saved events where the dashboard has none', async () => {
-  await open()
-  await pick('Shop')
-  await waitFor(() => expect(toasts.success).toHaveBeenCalled())
-  expect(savedEventsRPC.list).not.toHaveBeenCalled()
 })
 
 it('asks once: the page it was given up on opens without it', async () => {

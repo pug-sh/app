@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
+  BreakdownSchema,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
@@ -104,6 +105,14 @@ const showTable = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'view Line' }))
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Table' })))
 }
+// Of all the events here, only this one is sent with the property.
+const sentWith = (property: string, by: string) =>
+  getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
+    create(GetFilterSchemaResponseSchema, {
+      events: comeIn.map(name => ({ name, count: 5n })),
+      customPropertyKeys: eventKind === by ? [{ name: property, count: 5n }] : [],
+    }),
+  )
 const heads = () => [...document.querySelectorAll('th')].map(({ textContent }) => textContent?.trim())
 
 beforeEach(() => {
@@ -204,23 +213,18 @@ describe('a funnel with a saved event', () => {
   beforeEach(() => {
     downloadBlob.mockReset()
     query.mockImplementation(async (request: QueryRequest) => answerByDay(request))
-    // Of the two that it counts, one is sent with a property that no other event here has.
-    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
-      create(GetFilterSchemaResponseSchema, {
-        events: comeIn.map(name => ({ name, count: 5n })),
-        customPropertyKeys: eventKind === 'account_created' ? [{ name: 'plan', count: 5n }] : [],
-      }),
-    )
+    // One of the two that it counts.
+    sentWith('plan', 'account_created')
   })
 
   it('has its name over time too, and in the file', async () => {
     await open({
       ...funnelOf('page_view', SIGNED_UP_KIND, 'purchase'),
       includePoints: true,
-      breakdowns: [{ property: '$country' }],
+      breakdowns: [create(BreakdownSchema, { property: '$country' })],
       breakdownStep: 2,
     })
-    expect(screen.getByText('Signed up → purchase within 1 day')).toBeTruthy()
+    expect(screen.getByText(sentence(/^Each line counts only those who got to Signed up/))).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
     const [blob] = downloadBlob.mock.calls[0] as [Blob]
     expect(await blob.text()).toContain('Date,$country,Got to Signed up,Completed,Conversion (%),Final\r\n')
@@ -288,7 +292,7 @@ describe('a kind of chart that takes no saved event', () => {
 })
 
 describe('a saved event that was deleted', () => {
-  // No other split would help the second.
+  // The page would say of the second that nothing comes after its last step, and no other split helps.
   it.each<[string, Spec]>([
     ['a trend', trendOf('purchase', OLD_TRIAL_KIND)],
     [
@@ -296,11 +300,12 @@ describe('a saved event that was deleted', () => {
       {
         ...trendOf('page_view', OLD_TRIAL_KIND, 'purchase'),
         insightType: InsightType.FUNNEL,
-        breakdowns: [{ property: 'coupon' }],
+        breakdowns: [create(BreakdownSchema, { property: 'coupon' })],
         breakdownStep: 3,
       },
     ],
   ])('is named in place of the chart, which asks for nothing: %s', async (_, spec) => {
+    sentWith('coupon', 'purchase')
     await open(spec)
     expect(screen.getByText('“Trial started” was deleted')).toBeTruthy()
     expect(screen.getByText('Pick another event for this chart')).toBeTruthy()

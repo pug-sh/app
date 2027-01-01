@@ -4,13 +4,11 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardSchema,
   DashboardTileInputSchema,
-  DashboardTileSchema,
   DashboardTileViewMode,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED } from '@/test/saved-events'
-import { copyOfDashboard, copyOfTile, readCopied, savedNamesIn, withFreeNames, writeCopied } from './copied'
+import { copyOfDashboard, copyOfTile, readCopied, withFreeNames, writeCopied } from './copied'
 
 const board = () =>
   create(DashboardSchema, {
@@ -114,39 +112,6 @@ describe('a copied dashboard', () => {
     note.content = { case: 'markdown', value: create(MarkdownTileContentSchema) }
     expect(() => copyOfTile(note)).toThrow('Write something in Notes')
     expect(() => copyOfDashboard({ ...board(), tiles: [chart, note] })).toThrow('Write something in Notes')
-  })
-})
-
-describe('the saved events in a copy', () => {
-  const counting = (...kinds: string[]) => {
-    const spec = { insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) }
-    const content = { case: 'insight', value: { spec } } as const
-    return copyOfTile(
-      create(DashboardTileSchema, { displayName: 'Sign-ups', viewMode: DashboardTileViewMode.LINE, content }),
-    )
-  }
-  const LISTED = [SIGNED_UP, TRACKED, OLD_TRIAL]
-
-  it('go along by name, a deleted one too', async () => {
-    const dashboard = counting('page_view', SIGNED_UP_KIND, OLD_TRIAL_KIND)
-    const { savedNames } = await read(writeCopied({ dashboard, savedNames: savedNamesIn(dashboard, LISTED) }))
-    expect(savedNames).toEqual({ [SIGNED_UP_KIND]: 'Signed up', [OLD_TRIAL_KIND]: 'Trial started' })
-  })
-
-  it('are no part of a copy without any, or whose names nobody knows', () => {
-    expect(savedNamesIn(counting('page_view'), LISTED)).toBeUndefined()
-    expect(savedNamesIn(counting(SIGNED_UP_KIND), null)).toBeUndefined()
-    expect(written()).not.toContain('savedEvents')
-  })
-
-  it.each([
-    ['nothing', null],
-    ['a list', ['Signed up']],
-    ['a text', 'Signed up'],
-    ['names of something else', { purchase: 'Bought', [SIGNED_UP_KIND]: 5 }],
-  ])('have no names where somebody wrote %s', async (_, savedEvents) => {
-    const text = JSON.stringify({ ...JSON.parse(written()), savedEvents })
-    expect((await read(text)).savedNames).toBeUndefined()
   })
 })
 

@@ -8,18 +8,16 @@ import type {
   DashboardsServiceUpsertRequest,
   DashboardTile,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
-import { dashboardsRPCAtom, insightsRPCAtom, savedEventsRPCAtom } from '@/api/rpc'
-import { savedEventsAtom } from '@/data/saved-events.atoms'
+import { dashboardsRPCAtom, insightsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
 import { downloadBlob } from '@/lib/capture-chart'
 import { withMod } from '@/lib/shortcut-keys'
 import { slugify } from '@/lib/slugify'
 import { untitledTile } from './constants'
-import { type Copied, CopyRefused, copyOfDashboard, copyOfTile, readCopied, savedNamesIn, writeCopied } from './copied'
+import { CopyRefused, copyOfDashboard, copyOfTile, readCopied, writeCopied } from './copied'
 import { freeDashboardName } from './dashboard.atoms'
-import { type Match, missingNames, savedKindsIn, suggestMatches, type UsedName } from './names'
+import { type Match, missingNames, suggestMatches, type UsedName } from './names'
 
 const sayFailed = (err: unknown) => {
   if (err instanceof CopyRefused) {
@@ -31,17 +29,11 @@ const sayFailed = (err: unknown) => {
   toast.error(t`Copy failed. Export the dashboard as a template instead.`)
 }
 
-// As far as this project's saved events are known. Whoever offers a copy asks for them beforehand.
-const namesIn = (get: Getter, dashboard: DashboardsServiceUpsertRequest) =>
-  savedNamesIn(dashboard, get(savedEventsAtom)?.events)
-
-const forClipboard = (get: Getter, dashboard: DashboardsServiceUpsertRequest) =>
-  writeCopied({ dashboard, projectId: get(activeProjectAtom)?.id, savedNames: namesIn(get, dashboard) })
-
 // Safari lets a page write only as a key or a button is pressed, so nothing is awaited before it.
 export const copyTileAtom = atom(null, async (get, _set, tile: DashboardTile) => {
   try {
-    await navigator.clipboard.writeText(forClipboard(get, copyOfTile(tile)))
+    const dashboard = copyOfTile(tile)
+    await navigator.clipboard.writeText(writeCopied({ dashboard, projectId: get(activeProjectAtom)?.id }))
   } catch (err) {
     sayFailed(err)
     return
@@ -57,7 +49,7 @@ export const copyDashboardAtom = atom(null, async (get, _set, source: Dashboard)
   try {
     const dashboard = copyOfDashboard(source)
     name = dashboard.displayName
-    await navigator.clipboard.writeText(forClipboard(get, dashboard))
+    await navigator.clipboard.writeText(writeCopied({ dashboard, projectId: get(activeProjectAtom)?.id }))
   } catch (err) {
     sayFailed(err)
     return
@@ -69,11 +61,10 @@ export const copyDashboardAtom = atom(null, async (get, _set, source: Dashboard)
   })
 })
 
-export const exportDashboardAtom = atom(null, (get, _set, source: Dashboard) => {
+export const exportDashboardAtom = atom(null, (_get, _set, source: Dashboard) => {
   try {
     const dashboard = copyOfDashboard(source)
-    const text = writeCopied({ dashboard, savedNames: namesIn(get, dashboard) })
-    const file = new Blob([text], { type: 'application/json' })
+    const file = new Blob([writeCopied({ dashboard })], { type: 'application/json' })
     downloadBlob(file, `${slugify(dashboard.displayName) || 'dashboard'}.json`)
   } catch (err) {
     if (!(err instanceof CopyRefused)) throw err
@@ -92,8 +83,6 @@ export type Incoming = {
   matches: ReadonlyMap<string, Match>
   // Null where nothing had to be looked up.
   schema: GetFilterSchemaResponse | null
-  // The project's saved events, looked up only for a copy that has some.
-  saved: readonly SavedEvent[]
 }
 
 // What still waits as the first save of a new dashboard moves it to a page of its own.
@@ -104,33 +93,26 @@ export const arrivingAtom = atom<{ projectId: string; incoming: Incoming } | nul
 
 const lookUpNames = async (
   get: Getter,
-  { from, dashboard, savedNames }: Pick<Incoming, 'from'> & Pick<Copied, 'dashboard' | 'savedNames'>,
+  { from, dashboard }: Pick<Incoming, 'from' | 'dashboard'>,
   headers: Record<string, string>,
 ): Promise<Incoming> => {
-  const listSaved = async () => {
-    if (savedKindsIn(dashboard.tiles).length === 0) return []
-    return (await get(savedEventsRPCAtom).list({ showDeleted: true }, { headers })).savedEvents
-  }
-  const [schema, saved] = await Promise.all([
-    // Asked again after a failure, which is what trying again is for.
-    fetchSchemaForKind('', get(insightsRPCAtom), headers, { force: true }),
-    listSaved(),
-  ])
-  const missing = missingNames(dashboard.tiles, schema, saved, savedNames)
-  return { from, dashboard, missing, matches: suggestMatches(missing, schema, saved), schema, saved }
+  // Asked again after a failure, which is what trying again is for.
+  const schema = await fetchSchemaForKind('', get(insightsRPCAtom), headers, { force: true })
+  const missing = missingNames(dashboard.tiles, schema)
+  return { from, dashboard, missing, matches: suggestMatches(missing, schema), schema }
 }
 
 export const receiveAtom = atom(null, async (get, _set, text: string, from: Incoming['from']) => {
   const copied = await readCopied(text)
   if (typeof copied === 'string') return copied
-  const { dashboard, projectId, savedNames } = copied
+  const { dashboard, projectId } = copied
   const headers = get(projectHeaderAtom)
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!headers) throw new Error('No active project')
   if (projectId === headers['x-project-id']) {
-    return { from, dashboard, missing: [], matches: new Map(), schema: null, saved: [] } satisfies Incoming
+    return { from, dashboard, missing: [], matches: new Map(), schema: null } satisfies Incoming
   }
-  return lookUpNames(get, { from, dashboard, savedNames }, headers)
+  return lookUpNames(get, { from, dashboard }, headers)
 })
 
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
@@ -140,9 +122,8 @@ export const prepareForProjectAtom = atom(
   null,
   async (get, _set, dashboard: DashboardsServiceUpsertRequest, projectId: string) => {
     const headers = { 'x-project-id': projectId }
-    const savedNames = namesIn(get, dashboard)
     const [incoming, { dashboards }] = await Promise.all([
-      lookUpNames(get, { from: 'project', dashboard, savedNames }, headers),
+      lookUpNames(get, { from: 'project', dashboard }, headers),
       get(dashboardsRPCAtom).list({}, { headers }),
     ])
     dashboard.displayName = freeDashboardName(dashboard.displayName, dashboards)

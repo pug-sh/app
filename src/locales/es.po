@@ -9872,7 +9872,6 @@ msgstr "Elige un período de al menos un minuto"
 msgid "Pick an emoji"
 msgstr "Elegir un emoji"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick an event"
 msgstr "Elige un evento"
@@ -9944,10 +9943,6 @@ msgstr "Elegir qué cuenta"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "elige una acción"
-
-#: src/pages/routegen/dashboards/incoming-panel.tsx
-msgid "Pick what to use instead. A chart without one draws nothing."
-msgstr "Elige qué usar en su lugar. Un gráfico sin reemplazo no muestra nada."
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
@@ -10549,7 +10544,6 @@ msgstr "Recargar"
 msgid "Remove"
 msgstr "Quitar"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "Quitar {name}"

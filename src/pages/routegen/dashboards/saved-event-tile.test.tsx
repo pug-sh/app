@@ -126,8 +126,7 @@ beforeEach(() => {
   query.mockReset().mockImplementation(async ({ spec, timeRange }: QueryRequest) => {
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
     const hasNone = (kind: string) =>
-      earlier.includes(kind) ||
-      (kind === TRACKED_KIND && !TRACKED.events.some(({ kind }) => comeIn.includes(kind)))
+      earlier.includes(kind) || (kind === TRACKED_KIND && !TRACKED.events.some(({ kind }) => comeIn.includes(kind)))
     const series = kinds.flatMap((eventKind, eventIndex) => {
       if (hasNone(eventKind)) return []
       return [{ eventIndex, eventKind, points: [{ time: timestampFromDate(YESTERDAY), value: 3 }], total: 3 }]

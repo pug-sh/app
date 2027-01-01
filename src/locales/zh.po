@@ -9872,7 +9872,6 @@ msgstr "请选择至少1分钟的时段"
 msgid "Pick an emoji"
 msgstr "选择表情符号"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick an event"
 msgstr "选择事件"
@@ -9944,10 +9943,6 @@ msgstr "设定转化目标"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "选择行为"
-
-#: src/pages/routegen/dashboards/incoming-panel.tsx
-msgid "Pick what to use instead. A chart without one draws nothing."
-msgstr "请选择替代的事件。未选择替代事件的图表不会显示任何内容。"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
@@ -10549,7 +10544,6 @@ msgstr "重新加载"
 msgid "Remove"
 msgstr "移除"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"

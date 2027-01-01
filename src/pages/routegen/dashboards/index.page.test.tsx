@@ -10,14 +10,10 @@ import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboar
 import { InsightShareSchema } from '@/api/genproto/dashboard/insightshares/v1/insightshares_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { routes } from '@/pages/routes'
-import { rows } from '@/test/event-picker'
 import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
-import { OLD_TRIAL, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
-import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { copyOfDashboard, writeCopied } from './copied'
 
 const { rpc, listLinks, getFilterSchema, reportError } = vi.hoisted(() => ({
@@ -29,9 +25,7 @@ const { rpc, listLinks, getFilterSchema, reportError } = vi.hoisted(() => ({
 vi.mock('@/analytics/sentry', () => ({ reportError }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
   return {
-    savedEventsRPCAtom: atom(savedEventsRPC),
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom(rpc),
@@ -328,45 +322,6 @@ describe('a dashboard from elsewhere', () => {
     await settle()
     expect(reportError).toHaveBeenCalled()
     expect(failure).not.toHaveBeenCalled()
-  })
-
-  describe('with a saved event', () => {
-    const counting = (...kinds: string[]) => {
-      const spec = { insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) }
-      const tiles = [{ displayName: 'Signups', content: { case: 'insight' as const, value: { spec } } }]
-      const dashboard = copyOfDashboard(create(DashboardSchema, { displayName: 'Growth', tiles }))
-      return writeCopied({ dashboard, savedNames: { [SIGNED_UP_KIND]: 'Signed up' } })
-    }
-
-    beforeEach(() => {
-      const savedEvents = [TRACKED, OLD_TRIAL]
-      savedEventsRPC.list.mockReset().mockResolvedValue(create(ListResponseSchema, { savedEvents }))
-    })
-
-    it('offers the ones of this project in its place', async () => {
-      await open()
-      await paste(counting(SIGNED_UP_KIND))
-      expect(panel().getByText(/A chart without one draws nothing\.$/)).toBeTruthy()
-      fireEvent.click(panel().getByRole('button', { name: /^Signed up event Pick an event$/ }))
-      expect(rows()).toEqual(['Tracked an order | none yet', 'signup | 0', 'order_paid | 0'])
-      fireEvent.click(screen.getByRole('option', { name: /^Tracked an order/ }))
-      expect(panel().getByRole('button', { name: /^Signed up event Tracked an order$/ })).toBeTruthy()
-      fireEvent.click(panel().getByRole('button', { name: 'Remove Tracked an order' }))
-      expect(panel().getByRole('button', { name: /^Signed up event Pick an event$/ })).toBeTruthy()
-
-      fireEvent.click(panel().getByRole('button', { name: /^Signed up event Pick an event$/ }))
-      fireEvent.click(screen.getByRole('option', { name: /^Tracked an order/ }))
-      await createIt()
-      expect(kinds()).toEqual([TRACKED_KIND])
-    })
-
-    it('offers none for an event, which other charts can have too', async () => {
-      await open()
-      await paste(counting(SIGNED_UP_KIND, 'refund'))
-      expect(panel().getByText(/its charts may stay empty until the project sends it\.$/)).toBeTruthy()
-      fireEvent.click(panel().getByRole('button', { name: /^refund event Keep the name$/ }))
-      expect(rows()).toEqual(['signup | 0', 'order_paid | 0'])
-    })
   })
 
   it("filters by the person's property that is picked for one", async () => {
