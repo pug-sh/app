@@ -46,6 +46,10 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
   }
 }
 
+/** A week by its first and its last day. */
+export const formatWeek = (start: Date, timeZone?: string) =>
+  `${fmtDay(start, timeZone)} – ${fmtDayAfter(start, 6, timeZone)}`
+
 // True when the buckets don't all fall on one day in the reporting zone.
 export const spansMultipleDays = (dates: readonly Date[], timeZone?: string): boolean => {
   const first = dates[0]
@@ -277,10 +281,11 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
   return spansDays ? dayAndTime(fmtDay(d, timeZone), clock) : clock
 }
 
-export const formatTooltipTitle = (d: Date, granularity: Granularity, timeZone?: string) =>
-  granularity === Granularity.MONTH
-    ? formatTooltipDate(d, granularity, timeZone)
-    : capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+export const formatTooltipTitle = (d: Date, granularity: Granularity, timeZone?: string) => {
+  if (granularity === Granularity.WEEK) return formatWeek(d, timeZone)
+  if (granularity === Granularity.MONTH) return formatTooltipDate(d, granularity, timeZone)
+  return capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+}
 
 // The same for a row, which can be of another year and then says which.
 export const formatRowDay = (d: Date, timeZone?: string) => {

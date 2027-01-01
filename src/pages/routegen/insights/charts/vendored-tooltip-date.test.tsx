@@ -198,6 +198,33 @@ describe('the heading of the box over a bucket', () => {
     return result.current.dateLabelFormatters.title(data[0].date).replaceAll('\u00a0', ' ')
   }
 
+  it('names the first and the last day of the week in a chart by week', () => {
+    expect(headed(Granularity.WEEK, '2026-06-15T00:00:00Z')).toBe('Jun 15 – Jun 21')
+    expect(headed(Granularity.WEEK, '2026-06-29T00:00:00Z')).toBe('Jun 29 – Jul 5')
+    // A server from before v0.0.127 begins it on Sunday.
+    expect(headed(Granularity.WEEK, '2026-06-14T00:00:00Z')).toBe('Jun 14 – Jun 20')
+  })
+
+  it('has the year of each of its days that is in another one', () => {
+    expect(headed(Granularity.WEEK, '2025-12-29T00:00:00Z')).toBe('Dec 29, 2025 – Jan 4')
+    expect(headed(Granularity.WEEK, '2025-12-22T00:00:00Z')).toBe('Dec 22, 2025 – Dec 28, 2025')
+  })
+
+  it('goes by the days of the reporting zone, also in the week in which its clocks go back', () => {
+    expect(headed(Granularity.WEEK, '2026-06-14T18:30:00Z', 'Asia/Kolkata')).toBe('Jun 15 – Jun 21')
+    expect(headed(Granularity.WEEK, '2026-10-26T04:00:00Z', 'America/New_York')).toBe('Oct 26 – Nov 1')
+  })
+
+  it.each<[Language, string]>([
+    ['es', '29 jun – 5 jul'],
+    ['pt', '29 de jun. – 5 de jul.'],
+    ['ru', '29 июн. – 5 июл.'],
+    ['zh', '6月29日 – 7月5日'],
+  ])('names the week in %s', (language, week) => {
+    speak(language)
+    expect(headed(Granularity.WEEK, '2026-06-29T00:00:00Z')).toBe(week)
+  })
+
   it('names the month in a chart by month, and the year if it is another one', () => {
     expect(headed(Granularity.MONTH, '2026-02-01T00:00:00Z')).toBe('February')
     expect(headed(Granularity.MONTH, '2025-12-01T00:00:00Z')).toBe('December 2025')
