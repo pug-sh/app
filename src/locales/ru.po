@@ -4245,6 +4245,10 @@ msgctxt "where there is little room"
 msgid "Chart it"
 msgstr "График"
 
+#: src/hooks/use-filter-query-params.ts
+msgid "chart options"
+msgstr "параметры графика"
+
 #: src/components/share-chart-button.tsx
 msgid "Chart title"
 msgstr "Название графика"
@@ -15700,6 +15704,7 @@ msgstr "Видео"
 msgid "Video call"
 msgstr "Видеозвонок"
 
+#: src/hooks/use-filter-query-params.ts
 #: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
