@@ -9,6 +9,9 @@ import {
   GridPositionSchema,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { withNeededBots } from '@/lib/crawlers'
+import type { Saved } from '@/lib/saved-events'
 import type { StoredDraft } from './draft-storage'
 import { isUnreadableTile } from './tile-settings'
 
@@ -45,11 +48,21 @@ export const patchTile = (dashboard: Dashboard, tileId: string, patch: Partial<D
   tiles: dashboard.tiles.map(tile => (tile.id === tileId ? ({ ...tile, ...patch } as DashboardTile) : tile)),
 })
 
-/** Whether a tile asks the same in two versions of its dashboard. */
-export const asksTheSame = (tileId: string, one: Dashboard, other: Dashboard) => {
-  const [before, after] = [one, other].map(({ tiles }) => tiles.find(tile => tile.id === tileId)?.content)
-  if (before?.case !== 'insight' || after?.case !== 'insight') return false
-  return equals(InsightTileContentSchema, before.value, after.value)
+const specOf = (tile: DashboardTile | undefined) =>
+  tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+
+// A draft that Undo or Redo brings back, with the bots that its tiles need. A tile's settings add them where it was saved
+// without (see DataTab), but that is no step, and they can be closed by now. A tile that asks the same as in the current
+// draft stays as it is: nobody may have opened it.
+export const keepBots = (draft: Dashboard, current: Dashboard, saved: Saved): Dashboard => {
+  const tiles = draft.tiles.map(tile => {
+    const spec = specOf(tile)
+    const now = specOf(current.tiles.find(({ id }) => id === tile.id))
+    if (!spec || !now || equals(InsightQuerySpecSchema, spec, now)) return tile
+    const value = create(InsightTileContentSchema, { spec: withNeededBots(spec, saved) })
+    return { ...tile, content: { case: 'insight' as const, value } }
+  })
+  return { ...draft, tiles }
 }
 
 // A draft on a server that reads other tiles than the one it began on: with a chart in it that this server doesn't know,

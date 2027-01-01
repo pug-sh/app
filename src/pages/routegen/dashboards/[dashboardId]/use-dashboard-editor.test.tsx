@@ -133,6 +133,24 @@ const dashboard = create(DashboardSchema, {
   ],
 })
 
+// Its second tile was saved without the bots that it needs.
+const crawlers = create(DashboardSchema, {
+  id: 'd1',
+  displayName: 'Revenue',
+  tiles: [
+    insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL), 0),
+    insightTile(
+      't2',
+      'Crawlers',
+      create(InsightQuerySpecSchema, {
+        insightType: InsightType.TRENDS,
+        events: [{ event: { kind: 'crawler_request' }, aggregation: AggregationType.TOTAL }],
+      }),
+      18,
+    ),
+  ],
+})
+
 const renderEditor = (store = createStore()) => {
   const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
   return renderHook(() => useDashboardEditor({ dashboardId: dashboard.id, dashboard, setDashboard: vi.fn() }), {
@@ -368,22 +386,6 @@ describe('saving a dashboard', () => {
   // Saved over MCP without bots, a crawler tile reads nothing, so opening it writes them in. That is no edit to take
   // back: as a step, each Undo took it back and the panel, opened again, wrote it again.
   it('takes no step for what a tile writes as it opens, so Undo goes past it', () => {
-    const crawlers = create(DashboardSchema, {
-      id: 'd1',
-      displayName: 'Revenue',
-      tiles: [
-        insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL), 0),
-        insightTile(
-          't2',
-          'Crawlers',
-          create(InsightQuerySpecSchema, {
-            insightType: InsightType.TRENDS,
-            events: [{ event: { kind: 'crawler_request' }, aggregation: AggregationType.TOTAL }],
-          }),
-          18,
-        ),
-      ],
-    })
     const store = createStore()
     store.set(pendingEditDashboardIdAtom, crawlers.id)
     let editor: ReturnType<typeof useDashboardEditor> | undefined
@@ -462,9 +464,9 @@ describe('saving a dashboard', () => {
     expect(counts()).toEqual([true, true, PER_USER_AVG])
   })
 
-  // With its settings closed, nothing adds them again to the tile that a step brings back.
-  it('keeps those bots in the tile as it was before its icon', async () => {
-    const { pass, undo } = slowClock()
+  // With its settings closed, nothing else adds them again to the tile that a step brings back.
+  it('keeps those bots in the tile as it was before its icon, and before its query changed', async () => {
+    const { pass, undo, redo } = slowClock()
     const { land, counts, icon } = openAssistants()
     fireEvent.click(screen.getByText('Cookieless excluded'))
     pass()
@@ -476,6 +478,25 @@ describe('saving a dashboard', () => {
     await undo()
     expect(icon()).toBeFalsy()
     expect(counts()).toEqual([true, true, AggregationType.UNIQUE_USERS])
+    await undo()
+    expect(counts()).toEqual([true, false, AggregationType.UNIQUE_USERS])
+    await redo()
+    expect(counts()).toEqual([true, true, AggregationType.UNIQUE_USERS])
+  })
+
+  it('adds no bots to a tile that nobody opened, whichever step is taken back', () => {
+    const { result } = renderHook(
+      () => useDashboardEditor({ dashboardId: crawlers.id, dashboard: crawlers, setDashboard: vi.fn() }),
+      { wrapper: Provider },
+    )
+    act(() => void result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
+    act(() => result.current.undo())
+    expect(result.current.dirtyCount).toBe(0)
+    act(() => result.current.removeTile('t2'))
+    act(() => result.current.undo())
+    expect(result.current.effectiveDashboard?.tiles).toHaveLength(2)
+    expect(result.current.dirtyCount).toBe(0)
   })
 
   // In a big project the properties of a tile's events take seconds to read, and its form takes a breakdown meanwhile.
@@ -549,7 +570,8 @@ describe('saving a dashboard', () => {
       fireEvent.click(screen.getByText('Open Checkout'))
       fireEvent.click(await screen.findByRole('button', { name: 'Breakdown' }))
       await act(async () => void fireEvent.click(await screen.findByRole('option', { name: /^payment_method/ })))
-      return { ...events, spec: () => specOf(store.get(draftAtomFamily(board.id))?.draft) }
+      const draft = () => store.get(draftAtomFamily(board.id))?.draft
+      return { ...events, spec: () => specOf(draft()), icon: () => draft()?.tiles[0]?.header?.icon }
     }
 
     // A draft as a reload leaves it meanwhile, without the settings that the split was made in.
@@ -574,6 +596,8 @@ describe('saving a dashboard', () => {
           content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
         }),
       )
+    // Once what has just come is on the screen, for what shouldn't follow from it.
+    const drawn = () => act(async () => void (await new Promise(resolve => setTimeout(resolve, 20))))
     const kindsAsked = () => getFilterSchema.mock.calls.map(([{ eventKind }]) => eventKind).filter(Boolean)
 
     const save = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save' })))
@@ -794,30 +818,84 @@ describe('saving a dashboard', () => {
     })
 
     // The step comes with the properties of the events, and the bots that a saved one needs with the project's list.
-    it.each([
+    const ORDERS: [string, string[]][] = [
       ['the step first', ['step', 'bots']],
       ['the bots first', ['bots', 'step']],
       ['both at once', ['step and bots']],
-    ])('is one step back with its step and the bots of a saved event, %s', async (_, comes) => {
-      const { pass, undo, redo } = slowClock()
+    ]
+    const through = stepsOf('added_to_cart', 'payment_started', READ_BY_AI_KIND, 'order_paid')
+    const whole = { ...byMethod, breakdownStep: 2, includeBots: true }
+    const splitThrough = async () => {
       const land = holdSavedEvents(READ_BY_AI)
-      const through = stepsOf('added_to_cart', 'payment_started', READ_BY_AI_KIND, 'order_paid')
-      const { answer, spec } = await splitEarly(funnel({ events: through }))
-      expect(spec()).toMatchObject({ ...byMethod, breakdownStep: 4, includeBots: false })
+      const { answer, ...tile } = await splitEarly(funnel({ events: through }))
+      expect(tile.spec()).toMatchObject({ ...byMethod, breakdownStep: 4, includeBots: false })
+      const come = async (what: string) => {
+        if (what.includes('step')) answer()
+        if (what.includes('bots')) land()
+        await drawn()
+      }
+      return { ...tile, come }
+    }
+
+    it.each(ORDERS)('is one step back with its step and the bots of a saved event, %s', async (_, comes) => {
+      const { pass, undo, redo } = slowClock()
+      const { spec, come } = await splitThrough()
       for (const what of comes) {
         pass()
-        await act(async () => {
-          if (what.includes('step')) answer()
-          if (what.includes('bots')) land()
-        })
+        await come(what)
       }
-      const whole = { ...byMethod, breakdownStep: 2, includeBots: true }
       await waitFor(() => expect(spec()).toMatchObject(whole))
 
       await undo()
       expect(spec()).toMatchObject({ breakdowns: [], breakdownStep: 0, includeBots: true })
       await redo()
       await waitFor(() => expect(spec()).toMatchObject(whole))
+    })
+
+    // Its step is found again then, so it can be saved, and its settings aren't there to add the bots.
+    describe.each(ORDERS)('with its settings closed, %s', (_, comes) => {
+      it.each([
+        ['its icon', () => screen.getAllByRole('button', { name: /^Set icon/ })[1]],
+        ['its query', () => screen.getByText('Cookieless excluded')],
+      ])('keeps both through Undo and Redo of a change to %s', async (_, control) => {
+        const { pass, undo, redo } = slowClock()
+        const { spec, icon, come } = await splitThrough()
+        pass()
+        fireEvent.click(screen.getAllByRole('button', { name: /^Set icon/ })[0])
+        const first = icon()
+        pass()
+        fireEvent.click(control())
+        const changed = { icon: icon(), includeCookieless: spec()?.includeCookieless }
+        await undo()
+        for (const what of comes) await come(what)
+        fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+
+        await redo()
+        await waitFor(() => expect(spec()).toMatchObject(whole))
+        expect({ icon: icon(), includeCookieless: spec()?.includeCookieless }).toEqual(changed)
+        await undo()
+        await waitFor(() => expect(spec()).toMatchObject({ ...whole, includeCookieless: false }))
+        expect(icon()).toBe(first)
+        await undo()
+        await waitFor(() => expect(spec()).toMatchObject(whole))
+        expect(icon()).toBeFalsy()
+        await save()
+        expect(savedSpec()).toMatchObject(whole)
+      })
+    })
+
+    // Found before the project's list is there, it could be saved without them.
+    it('gets its step and the bots of a saved event together while its settings are closed', async () => {
+      const land = holdSavedEvents(READ_BY_AI)
+      const { read } = holdEvents()
+      const { result, spec } = resume(funnel({ ...byMethod, breakdownStep: 4, events: through }))
+      await read()
+      await drawn()
+      expect([...result.current.findingStep]).toEqual(['t1'])
+      expect(spec()).toMatchObject({ breakdownStep: 4, includeBots: false })
+      await act(async () => land())
+      await waitFor(() => expect(spec()).toMatchObject(whole))
+      expect(result.current.canUndo).toBe(false)
     })
   })
 

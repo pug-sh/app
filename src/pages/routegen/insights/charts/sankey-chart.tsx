@@ -107,21 +107,38 @@ const fadeAlong = (side: 'bottom' | 'right', before: number, after: number, scro
   const [atStart, atEnd] = [before > 1, after > 1]
   if (!atStart && !atEnd) return []
   const from = atStart ? `transparent 0, #000 ${FADE_PX}px` : '#000 0'
-  if (!atEnd) return [`linear-gradient(to ${side}, ${from}, #000 100%)`]
-  // It ends 1px into the scrollbar, which can begin between two pixels of the screen.
-  const end = scrollbar > 0 ? `calc(100% - ${scrollbar - 1}px), #000 calc(100% - ${scrollbar - 1}px)` : '100%'
-  return [`linear-gradient(to ${side}, ${from}, #000 calc(100% - ${scrollbar + FADE_PX}px), transparent ${end})`]
+  const to = atEnd ? `#000 calc(100% - ${scrollbar + FADE_PX}px), transparent calc(100% - ${scrollbar}px)` : '#000 100%'
+  return [`linear-gradient(to ${side}, ${from}, ${to})`]
 }
+
+// How much of its box a scrollbar takes, but for 1px, since it can begin between two pixels of the screen.
+const barRoom = (whole: number, inside: number) => Math.max(whole - inside - 1, 0)
 
 // Fading the content rather than laying a coloured panel over it means the chart carries
 // no assumption about the surface behind it: it reads the same on a card, a tile, or the
-// canvas. Only the edges that actually have content past them fade, and no scrollbar does.
+// canvas. Only the edges that actually have content past them fade.
 const fadesOf = (el: HTMLElement) => {
   const { scrollTop: above, scrollLeft: left, clientWidth, clientHeight } = el
+  const below = barRoom(el.offsetHeight, clientHeight)
+  const beside = barRoom(el.offsetWidth, clientWidth)
+  const fades = [
+    ...fadeAlong('bottom', above, el.scrollHeight - clientHeight - above, below),
+    ...fadeAlong('right', left, el.scrollWidth - clientWidth - left, beside),
+  ]
+  if (fades.length === 0) return ''
+  // A mask covers the scrollbars too, and each fade crosses one of them. So both have a strip that shows all of it.
   return [
-    ...fadeAlong('bottom', above, el.scrollHeight - clientHeight - above, el.offsetHeight - clientHeight),
-    ...fadeAlong('right', left, el.scrollWidth - clientWidth - left, el.offsetWidth - clientWidth),
+    `linear-gradient(to top, #000 ${below}px, transparent 0)`,
+    `linear-gradient(to left, #000 ${beside}px, transparent 0)`,
+    ...fades,
   ].join(', ')
+}
+
+// What either fade hides stays hidden, except in the two strips. Chrome knew that only by its second name before
+// version 120.
+const MASK_COMPOSITE = {
+  maskComposite: 'add, add, intersect',
+  WebkitMaskComposite: 'source-over, source-over, source-in',
 }
 /* oxlint-enable lingui/no-unlocalized-strings */
 
@@ -400,12 +417,7 @@ export const SankeyChart = ({
         ref={scrollRef}
         className={cn('w-full overflow-auto print:mask-none!', !isWhole && 'h-full')}
         onScroll={onScroll}
-        // What either of two fades hides stays hidden. Chrome knew that only by its second name before version 120.
-        style={
-          maskImage
-            ? { maskImage, WebkitMaskImage: maskImage, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' }
-            : undefined
-        }
+        style={maskImage ? { maskImage, WebkitMaskImage: maskImage, ...MASK_COMPOSITE } : undefined}
       >
         {canvas.width > 0 && drawnHeight > 0 ? (
           // Nobody can scroll on paper, so there a drawing larger than its box is shrunk to it, and no edge fades.

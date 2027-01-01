@@ -276,13 +276,14 @@ describe('the chart of a flow of people', () => {
 
   // A long name is wider than the room beside the next heading.
   it.each([
-    ['after an event', AFTER],
-    ['before one', BEFORE],
-    ['between two', GOT_THERE],
-  ])('has the name of an event, its people and the headings each in a row of their own there: %s', (_, answer) => {
+    ['after an event', AFTER, ['price_list_opened1,000 people']],
+    ['before one', BEFORE, ['purchase800 people']],
+    ['between two', GOT_THERE, ['price_list_opened360 people', 'purchase360 people']],
+  ])('has an event’s name, its people and the headings each in a row of their own there: %s', (_, answer, labels) => {
     inBox(360)
     const { all } = chartOf(answer)
-    const events = all('[data-node]').filter(node => labelOf(node).endsWith('people'))
+    const events = all('[data-node]').filter(node => labels.includes(labelOf(node)))
+    expect(events.map(labelOf)).toEqual(labels)
     const [names, people] = [0, 1].map(row =>
       events.map(event => at(event.querySelectorAll('text:not([data-end-name])')[row], 'y')),
     )

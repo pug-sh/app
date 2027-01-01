@@ -356,18 +356,20 @@ describe.each([
     return view
   }
 
-  // Whether the clips around an element leave it to be seen at a place in the plot. They are made of rectangles, and
-  // one inside another is a hole.
+  // Whether the clips around an element leave it to be seen at a place in the plot. They are made of rectangles, all
+  // drawn the same way round, so one inside another is a hole only by the even-odd rule.
   const isShown = (element: Element, x: number, y: number) => {
     for (let at: Element | null = element; at; at = at.parentElement) {
       const [, id] = at.getAttribute('clip-path')?.match(/^url\(#(.+)\)$/) ?? []
       if (!id) continue
-      const d = document.getElementById(id)?.querySelector('path')?.getAttribute('d') ?? ''
+      const path = document.getElementById(id)?.querySelector('path')
+      const d = path?.getAttribute('d') ?? ''
       const around = (d.match(/M[^M]+/g) ?? []).filter(rectangle => {
         const [left, top, right, foot] = (rectangle.match(/-?[\d.]+/g) ?? []).map(Number)
         return left <= x && x < right && top <= y && y < foot
       })
-      if (around.length % 2 === 0) return false
+      const isHole = path?.getAttribute('clip-rule') === 'evenodd' && around.length % 2 === 0
+      if (around.length === 0 || isHole) return false
     }
     return true
   }

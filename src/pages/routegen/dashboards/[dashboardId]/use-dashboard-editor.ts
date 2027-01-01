@@ -18,13 +18,14 @@ import {
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
+import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { reasonMessage } from '@/lib/error-reasons'
 import { i18n } from '@/lib/language'
 import { maxItems } from '@/lib/query-limits'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
+import type { Saved } from '@/lib/saved-events'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
-import { withStep } from '../../insights/breakdown-step'
 import { untitledDashboard, untitledTile } from '../constants'
 import { withFreeNames } from '../copied'
 import { copyTileAtom } from '../copy.atoms'
@@ -39,12 +40,12 @@ import {
 import type { DashboardTemplate } from '../dashboard-templates'
 import {
   appendDraftTiles,
-  asksTheSame,
   cloneForDraft,
   countDashboardChanges,
   type DashboardMetaPatch,
   dashboardVersion,
   insertDraftTile,
+  keepBots,
   losesChange,
   patchDashboardMetadata,
   patchTile,
@@ -76,9 +77,12 @@ type Step = { draft: Dashboard; label: string }
 
 // The draft as a step has it, but under the id a first save created, or the next Save creates another. The tiles the
 // server can't read are as the latest answer has them, which another tab may have got.
-const restored = (current: StoredDraft, step: Step): StoredDraft => ({
+const restored = (current: StoredDraft, step: Step, saved: Saved): StoredDraft => ({
   ...current,
-  draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
+  draft: {
+    ...keepBots(syncUnreadable(step.draft, current.viewSnapshot), current.draft, saved),
+    id: current.draft.id,
+  },
 })
 
 const countChanges = (stored: StoredDraft | null) =>
@@ -226,12 +230,12 @@ export const useDashboardEditor = ({
     if (!step) return
     futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft(restored(storedDraft, step))
+    setStoredDraft(restored(storedDraft, step, store.get(savedEventsAtom)?.events))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
     syncHistory()
-  }, [mode, storedDraft, setStoredDraft, syncHistory])
+  }, [mode, storedDraft, store, setStoredDraft, syncHistory])
 
   const redo = useCallback(() => {
     if (mode !== 'edit' || !storedDraft || savingRef.current || futureRef.current.length === 0) return
@@ -239,12 +243,12 @@ export const useDashboardEditor = ({
     if (!step) return
     pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft(restored(storedDraft, step))
+    setStoredDraft(restored(storedDraft, step, store.get(savedEventsAtom)?.events))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
     syncHistory()
-  }, [mode, storedDraft, setStoredDraft, syncHistory])
+  }, [mode, storedDraft, store, setStoredDraft, syncHistory])
 
   // Resolve the project's events so suggested templates can seed real,
   // project-specific events (and gate tiles like Revenue). Read once per edit:
@@ -546,18 +550,13 @@ export const useDashboardEditor = ({
   }, [mode, selectedTileId, storedDraft])
 
   // What Pug adds to a tile by itself takes no step: Undo would take it back, and the panel, opened again, add it again.
-  // It reaches every step with the same query too, or one restored after the panel has closed would bring the old tile
-  // back. The others keep their own query, and the panel adds it to each once that is back.
+  // Each step keeps its own query, and gets what that needs as it comes back (see keepBots and useMissingSteps).
   const patchSelectedTile = useCallback(
     (patch: Partial<DashboardTile>, found = false) => {
       if (!selectedTileId) return
       if (found) {
         const current = store.get(draftAtom)
         if (!current || savingRef.current) return
-        for (const step of [...pastRef.current, ...futureRef.current]) {
-          if (asksTheSame(selectedTileId, step.draft, current.draft))
-            step.draft = patchTile(step.draft, selectedTileId, patch)
-        }
         setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
         return
       }
@@ -610,10 +609,10 @@ export const useDashboardEditor = ({
 
   // Nobody's edit, so Undo goes past it, and what waits on the draft as it was goes on with this one. The tile can have
   // changed since it was looked at, and then its step is looked for again.
-  const writeStep = (tile: DashboardTile, spec: InsightQuerySpec, step: number) => {
+  const writeStep = (tile: DashboardTile, spec: InsightQuerySpec) => {
     const current = store.get(draftAtom)
     if (!current?.draft.tiles.includes(tile)) return
-    const value = create(InsightTileContentSchema, { spec: withStep(spec, step) })
+    const value = create(InsightTileContentSchema, { spec })
     const draft = patchTile(current.draft, tile.id, { content: { case: 'insight', value } })
     setStoredDraft({ ...current, draft })
     setInsert(last => (last?.draft === current.draft ? { ...last, draft } : last))

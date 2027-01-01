@@ -12,7 +12,7 @@ import {
 import { setSeriesPalette } from '@/lib/event-colors'
 import { fontAt } from '@/test/font-file'
 import { giveCanvas } from '@/test/give-canvas'
-import { fadedSides, inBox, inScroller } from '@/test/lay-out'
+import { fadedSides, inBox, inScroller, shownAt } from '@/test/lay-out'
 import { speak } from '@/test/speak'
 import { VIVID, wearTheme } from '@/test/wear-theme'
 import { TEXT_FONTS, type TextFont } from '@/theme/fonts'
@@ -570,17 +570,37 @@ describe('SankeyChart edges', () => {
     inScroller(400, 200)
     const { box } = drawWith(SIX)
     expect(fadedSides(box).sort()).toEqual(['bottom', 'right'])
-    // Otherwise each would show what the other hides.
-    expect(box.style.maskComposite).toBe('intersect')
   })
 
   // Those of a Mac lie over the chart, and take no room.
-  it('fade out before the scrollbars, not with them', () => {
+  it('fade out before the scrollbars, which are whole from end to end', () => {
     inScroller(400, 200, 12)
     const { box } = drawWith(SIX)
-    expect(fadedSides(box).sort()).toEqual(['bottom', 'right'])
-    // One can begin between two pixels of the screen, so the fade ends 1px into it.
-    expect(box.style.maskImage.match(/transparent calc\(100% - 11px\), #000 /g)).toHaveLength(2)
+    const along = (length: number) => Array.from({ length: length / 2 }, (_, i) => i * 2 + 1)
+    const look = (left: number, top: number) => {
+      box.scrollTop = top
+      scrollTo(box, left)
+      const shown = [...along(412).map(x => shownAt(box, x, 206)), ...along(212).map(y => shownAt(box, 406, y))]
+      return { sides: fadedSides(box).sort(), leastOfBars: Math.min(...shown) }
+    }
+    expect(look(0, 0)).toEqual({ sides: ['bottom', 'right'], leastOfBars: 1 })
+    expect(look(40, 40)).toEqual({ sides: ['bottom', 'left', 'right', 'top'], leastOfBars: 1 })
+    expect(look(box.scrollWidth - 400, box.scrollHeight - 200)).toEqual({ sides: ['left', 'top'], leastOfBars: 1 })
+  })
+
+  it('fade out to the very end at a side without a scrollbar', () => {
+    inScroller(900, undefined, 12)
+    const { box } = drawWith(SIX)
+    expect(shownAt(box, 899.5, 100)).toBeLessThan(0.05)
+    expect(shownAt(box, 899.5, box.clientHeight + 6)).toBe(1)
+  })
+
+  // Or what is under the last pixel before it would show as a line.
+  it('leave nothing of the chart beside a scrollbar that begins between two pixels of the screen', () => {
+    inScroller(400, 200, 12)
+    const { box } = drawWith(SIX)
+    expect(shownAt(box, 400.5, 100)).toBeLessThan(0.05)
+    expect(shownAt(box, 200, 200.5)).toBeLessThan(0.05)
   })
 
   it('stop fading once their box has room for all of it', () => {
