@@ -7,6 +7,9 @@ import { EVENTS_URL } from '../server-url'
 
 type Snippet = (projectId: string, publicKey: string, address: string) => string
 
+// The first browser SDK that knows `fallbackEndpoint`. An older one ignores it, and loses what the proxy doesn't take.
+export const FALLBACK_SINCE = '0.1.17'
+
 // Pug's server hands the bundle out under this name too. A block list may name pug.min.js one day, and pasted code stays.
 const scriptAt = (address: string) => `https://${address}/${PUG_CDN_VERSION}/main.js`
 

@@ -407,6 +407,17 @@ describe("the site's code", () => {
     ])
   })
 
+  it('says which SDK knows the second address, where the site brings its own', async () => {
+    answers([ready])
+    await mount()
+    expect(pageText()).toContain(
+      'If your proxy ever stops answering, browsers send to api.pugs.dev instead. That needs browser SDK 0.1.17 or later.',
+    )
+    await press('Script')
+    expect(pageText()).toContain('browsers send to api.pugs.dev instead.')
+    expect(pageText()).not.toContain('or later')
+  })
+
   it('can be copied in a project without a public key', async () => {
     answers([ready])
     await mount(OrgRole.ADMIN, { publicKey: '' })

@@ -7043,6 +7043,10 @@ msgstr "Si quitaste uno a propósito, saldrá de esta lista 90 días después de
 msgid "If your proxy ever stops answering, browsers send to {usualHost} instead."
 msgstr "Si tu proxy deja de responder, los navegadores envían los eventos a {usualHost}."
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "Si tu proxy deja de responder, los navegadores envían los eventos a {usualHost}. Para eso se necesita la versión {FALLBACK_SINCE} o posterior del SDK para navegador."
+
 #: src/components/event-cards/heroes.ts
 msgid "Image"
 msgstr "Imagen"

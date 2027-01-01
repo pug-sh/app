@@ -7,7 +7,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { PUBLIC_KEY_PLACEHOLDER } from '@/hooks/use-api-keys'
 import { cn } from '@/lib/utils'
 import { EVENTS_URL } from '../server-url'
-import { loaderCode, npmCode, oneTagCode } from './proxy-snippets'
+import { FALLBACK_SINCE, loaderCode, npmCode, oneTagCode } from './proxy-snippets'
 
 const ADDED = /^ {2}(endpoint|fallbackEndpoint):/
 
@@ -65,7 +65,14 @@ export const EndpointCode = ({
         <CodeBlock code={npmCode(...snippet)} marked={ADDED} copyable={copyable} context="own_domain_snippet:npm" />
       )}
       <Small>
-        <Trans>If your proxy ever stops answering, browsers send to {usualHost} instead.</Trans>
+        {hasTag ? (
+          <Trans>If your proxy ever stops answering, browsers send to {usualHost} instead.</Trans>
+        ) : (
+          <Trans>
+            If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK{' '}
+            {FALLBACK_SINCE} or later.
+          </Trans>
+        )}
       </Small>
       {hasTag && (
         <div className="space-y-2 pt-2">

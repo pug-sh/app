@@ -7043,6 +7043,10 @@ msgstr "Если вы убрали событие намеренно, оно и�
 msgid "If your proxy ever stops answering, browsers send to {usualHost} instead."
 msgstr "Если прокси перестанет отвечать, браузеры будут отправлять события на {usualHost}."
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "Если прокси перестанет отвечать, браузеры будут отправлять события на {usualHost}. Для этого нужен браузерный SDK версии {FALLBACK_SINCE} или новее."
+
 #: src/components/event-cards/heroes.ts
 msgid "Image"
 msgstr "Изображение"
