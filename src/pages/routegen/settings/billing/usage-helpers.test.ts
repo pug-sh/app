@@ -1,16 +1,19 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { inZone } from '@/test/timezone'
+import { bucketsUpTo, DAY_MS } from './usage-buckets'
 import {
   buildUsageSeries,
   CURRENT_PERIOD,
-  DAY_MS,
   DEFAULT_RANGE_DAYS,
   formatPeriod,
   formatUtcStamp,
+  granularityOptions,
+  isLongRange,
   lastNUtcDays,
   orgPeriod,
+  periodLabels,
   RANGE_OPTIONS,
   resolveUsageWindow,
   unmeteredTailDays,
@@ -129,6 +132,8 @@ describe('orgPeriod', () => {
       'Current billing period',
     )
     expect(orgPeriod(ms('2026-10-08T00:00:00Z'), ms('2026-11-08T00:00:00Z'), false)?.label).toBe('Current period')
+    expect(orgPeriod(ms('2026-10-08T00:00:00Z'), ms('2026-11-08T00:00:00Z'), true)?.unit).toBe('Billing period')
+    expect(orgPeriod(ms('2026-10-08T00:00:00Z'), ms('2026-11-08T00:00:00Z'), false)?.unit).toBe('Period')
   })
 
   it('is null without both ends', () => {
@@ -146,19 +151,125 @@ describe('orgPeriod', () => {
 })
 
 describe('resolveUsageWindow', () => {
-  const period = { ...range('2026-10-08T00:00:00Z', '2026-11-08T00:00:00Z'), label: 'Current billing period' }
+  const period = {
+    ...range('2026-12-17T00:00:00Z', '2027-01-17T00:00:00Z'),
+    label: 'Current billing period',
+    unit: 'Billing period',
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-12T14:20:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('follows the period until another range is picked', () => {
-    expect(resolveUsageWindow(CURRENT_PERIOD, period)).toEqual({
+    expect(resolveUsageWindow(CURRENT_PERIOD, period, 'period')).toEqual({
       key: CURRENT_PERIOD,
+      granularity: 'day',
       range: { from: period.from, to: period.to },
       periodLabel: 'Current billing period',
     })
-    expect(resolveUsageWindow(90, period).key).toBe(90)
+    expect(resolveUsageWindow(90, period, 'period').key).toBe(90)
   })
 
   it('falls back to the default without a period', () => {
-    expect(resolveUsageWindow(CURRENT_PERIOD, null).key).toBe(DEFAULT_RANGE_DAYS)
+    expect(resolveUsageWindow(CURRENT_PERIOD, null, 'period').key).toBe(DEFAULT_RANGE_DAYS)
+  })
+
+  it('goes by whole billing periods over a long range, the last of them running', () => {
+    const year = resolveUsageWindow(365, period, 'period')
+    expect(year).toMatchObject({ key: 365, granularity: 'period', granularityLabel: 'Billing period' })
+    expect(year.range).toEqual(range('2026-01-17T00:00:00Z', '2027-01-17T00:00:00Z'))
+    expect(year.buckets).toEqual(bucketsUpTo(period, 12))
+
+    const half = resolveUsageWindow(180, period, 'period')
+    expect(half.range).toEqual(range('2026-07-17T00:00:00Z', '2027-01-17T00:00:00Z'))
+    expect(half.buckets).toHaveLength(6)
+  })
+
+  it('goes by whole months over a long range, the last of them running', () => {
+    const year = resolveUsageWindow(365, period, 'month')
+    expect(year).toMatchObject({ key: 365, granularity: 'month' })
+    expect(year.range).toEqual(range('2026-02-01T00:00:00Z', '2027-02-01T00:00:00Z'))
+    expect(year.buckets).toHaveLength(12)
+
+    const half = resolveUsageWindow(180, period, 'month')
+    expect(half.range).toEqual(range('2026-08-01T00:00:00Z', '2027-02-01T00:00:00Z'))
+    expect(half.buckets).toHaveLength(6)
+  })
+
+  it('goes by month where no period is known', () => {
+    const year = resolveUsageWindow(365, null, 'period')
+    expect(year).toEqual(resolveUsageWindow(365, null, 'month'))
+    expect(year.granularity).toBe('month')
+  })
+
+  it.each([180, 365] as const)('goes by day over the last %i days when that is picked', days => {
+    expect(resolveUsageWindow(days, period, 'day')).toEqual({
+      key: days,
+      granularity: 'day',
+      range: lastNUtcDays(days),
+    })
+  })
+
+  it('goes by day over a shorter range, whatever is picked for a long one', () => {
+    for (const days of [30, 90] as const) {
+      expect(resolveUsageWindow(days, period, 'month')).toEqual(resolveUsageWindow(days, period, 'day'))
+      expect(resolveUsageWindow(days, period, 'month').range).toEqual(lastNUtcDays(days))
+    }
+  })
+
+  // 400 days are the most a request can ask for, and the meter keeps about 390.
+  it('never asks for more days than are kept', () => {
+    for (const { value } of RANGE_OPTIONS.filter(option => isLongRange(option.value))) {
+      for (let day = 1; day <= 31; day++) {
+        const running = { ...period, from: new Date(Date.UTC(2026, 11, day)), to: new Date(Date.UTC(2027, 0, day)) }
+        for (const granularity of ['period', 'month', 'day'] as const) {
+          const { from, to } = resolveUsageWindow(value, running, granularity).range
+          expect(to.getTime() - from.getTime()).toBeLessThanOrEqual(390 * DAY_MS)
+        }
+      }
+    }
+  })
+})
+
+describe('the ways to split a long range', () => {
+  it('are for 6 and 12 months', () => {
+    expect(RANGE_OPTIONS.map(({ value }) => value).filter(isLongRange)).toEqual([180, 365])
+    expect(isLongRange(CURRENT_PERIOD)).toBe(false)
+  })
+
+  it('have the period first, where one is known', () => {
+    expect(granularityOptions('Billing period')).toEqual([
+      { label: 'Billing period', value: 'period' },
+      { label: 'Month', value: 'month' },
+      { label: 'Day', value: 'day' },
+    ])
+    expect(granularityOptions(undefined).map(({ value }) => value)).toEqual(['month', 'day'])
+  })
+})
+
+describe('periodLabels', () => {
+  const buckets = bucketsUpTo(range('2026-12-17T00:00:00Z', '2027-01-17T00:00:00Z'), 3)
+  const [october, , december] = buckets
+
+  it('names a period by its first day on the axis, and by both its ends under the pointer', () => {
+    const { axis, tooltip, title } = periodLabels(buckets)
+    expect(axis(december.from)).toBe('Dec 17')
+    // One word to the pill, which splits a label at its first space.
+    expect(tooltip(december.from)).toBe('Dec\u00a017\u00a0–\u00a0Jan\u00a016')
+    expect(title(december.from)).toBe('Dec 17, 2026 – Jan 16, 2027')
+    expect(title(october.from)).toBe('Oct 17 – Nov 16, 2026')
+  })
+
+  it('holds the UTC days west of UTC', () => {
+    inZone(WESTERN, () => {
+      const { axis, tooltip } = periodLabels(buckets)
+      expect(axis(december.from)).toBe('Dec 17')
+      expect(tooltip(december.from)).toBe('Dec\u00a017\u00a0–\u00a0Jan\u00a016')
+    })
   })
 })
 
@@ -320,6 +431,56 @@ describe('buildUsageSeries', () => {
 
     expect(series.windowTotal).toBe(15)
     expect(series.outOfWindow).toBe(0)
+  })
+
+  describe('by whole buckets', () => {
+    const buckets = bucketsUpTo(range('2026-12-17T00:00:00Z', '2027-01-17T00:00:00Z'), 3)
+    const window = { from: buckets[0].from, to: buckets[2].to }
+    const meteredAt = new Date('2027-01-12T14:08:00Z')
+
+    it('has one point for each, which add up to the total', () => {
+      const series = buildUsageSeries(
+        [
+          cell('2026-10-17T00:00:00Z', 'a', 10),
+          cell('2026-11-16T00:00:00Z', 'a', 5),
+          cell('2026-11-17T00:00:00Z', 'b', 7),
+          cell('2027-01-12T00:00:00Z', 'a', 100),
+        ],
+        window,
+        named,
+        meteredAt,
+        buckets,
+      )
+
+      expect(series.names).toEqual(['Project a', 'Project b'])
+      expect(series.points.map(({ date, values }) => [date, ...values])).toEqual([
+        [buckets[0].from, 15, 0],
+        [buckets[1].from, 0, 7],
+        [buckets[2].from, 100, 0],
+      ])
+      expect(series.windowTotal).toBe(122)
+      // Of which the last can still rise.
+      expect(series.openEnd?.from).toBe(2)
+    })
+
+    // The answer doesn't say when counting began, so its first row does.
+    it('has no number for one before the first counted day, nor for one the meter has not reached', () => {
+      const pending = (daily: UsageDay[], at: Date) =>
+        buildUsageSeries(daily, window, named, at, buckets).points.map(point => !!point.pending)
+      expect(pending([cell('2026-11-20T00:00:00Z', 'a', 1)], meteredAt)).toEqual([true, false, false])
+      expect(pending([cell('2026-10-20T00:00:00Z', 'a', 1)], new Date('2026-12-16T23:00:00Z'))).toEqual([
+        false,
+        false,
+        true,
+      ])
+    })
+
+    it('names a day outside the window as missing, as by day', () => {
+      const daily = [cell('2026-10-16T00:00:00Z', 'a', 1000), cell('2026-10-17T00:00:00Z', 'a', 5)]
+      const series = buildUsageSeries(daily, window, named, meteredAt, buckets)
+      expect(series.outOfWindow).toBe(1)
+      expect(series.windowTotal).toBe(5)
+    })
   })
 })
 

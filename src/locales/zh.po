@@ -3776,6 +3776,10 @@ msgstr "指标卡（KPI）"
 msgid "Billed usage"
 msgstr "计费用量"
 
+#: src/pages/routegen/settings/billing/usage-helpers.ts
+msgid "Billing period"
+msgstr "计费周期"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Billing period ended {date}"
 msgstr "计费周期已于{date}结束"
@@ -5293,6 +5297,7 @@ msgid "Date"
 msgstr "日期"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "Day"
 msgstr "天"
 
@@ -6955,6 +6960,7 @@ msgstr "到达 {from}"
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
+#: src/pages/routegen/settings/billing/usage.tsx
 #: src/pages/shared-chart.tsx
 #: src/pages/shared-dashboard.tsx
 msgid "granularity"
@@ -8256,6 +8262,7 @@ msgid "Mondays"
 msgstr "周一"
 
 #: src/pages/routegen/insights/constants.ts
+#: src/pages/routegen/settings/billing/usage-helpers.ts
 msgid "Month"
 msgstr "月"
 
@@ -10076,6 +10083,10 @@ msgstr "百分位数"
 #: src/pages/routegen/insights/constants.ts
 msgid "Percentile"
 msgstr "百分位数"
+
+#: src/pages/routegen/settings/billing/usage-helpers.ts
+msgid "Period"
+msgstr "周期"
 
 #: src/pages/routegen/insights/csv-export.ts
 msgid "Period {offset}"
@@ -14102,6 +14113,7 @@ msgstr "合计"
 
 #: src/components/event-cards/hero-views.tsx
 #: src/pages/routegen/settings/billing/billed-usage.tsx
+#: src/pages/routegen/settings/billing/usage-chart.tsx
 msgid "Total"
 msgstr "合计"
 

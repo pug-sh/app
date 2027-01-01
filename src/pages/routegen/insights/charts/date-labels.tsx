@@ -299,6 +299,7 @@ function TrackedDatePill({ index, x }: { index: number; x: number }) {
   return createPortal(
     <motion.div
       className="pointer-events-none absolute z-50"
+      data-date-pill
       style={
         {
           '--pill-x': discrete ? target : left,
