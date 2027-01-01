@@ -192,7 +192,16 @@ export const TrafficChartTile = ({
           shown
         )
       }
-      menu={<OverviewTileMenu title={statLabel} query={query} range={range} granularity={granularity} />}
+      menu={
+        <OverviewTileMenu
+          title={statLabel}
+          query={query}
+          range={range}
+          granularity={granularity}
+          viewMode={DashboardTileViewMode.AREA}
+          compareTo={lineTo}
+        />
+      }
       contentClassName="flex flex-col"
       className="h-[420px]"
     >

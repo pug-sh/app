@@ -69,10 +69,10 @@ const maxSeconds = (field: DescField) => {
   return Number(type.value.lessThan.value.seconds)
 }
 
-// A double field's `gte` and `lte`. An end that the proto leaves open stays open.
+// A double or int32 field's `gte` and `lte`. An end that the proto leaves open stays open.
 const numberRange = (field: DescField) => {
   const { type } = rulesOf(field)
-  const rules = type.case === 'double' ? type.value : undefined
+  const rules = type.case === 'double' || type.case === 'int32' ? type.value : undefined
   return {
     min: rules?.greaterThan.case === 'gte' ? rules.greaterThan.value : -Infinity,
     max: rules?.lessThan.case === 'lte' ? rules.lessThan.value : Infinity,
@@ -210,3 +210,25 @@ function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string,
 // this before they run, so it reads the fields' options itself: the rules engine is slow to start.
 export const limitViolation = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>) =>
   brokenLimits(reflect(schema, message)).next().value
+
+const keepsRules = (field: DescField, value: unknown): boolean => {
+  if (isReflectMessage(value)) return keepsFieldRules(value)
+  if (isReflectList(value)) {
+    return value.size <= (maxItems(field) ?? Infinity) && [...value].every(item => keepsRules(field, item))
+  }
+  if (typeof value === 'string') return [...value].length <= (maxLength(field) ?? Infinity)
+  if (typeof value !== 'number') return true
+  const { type } = rulesOf(field)
+  if (type.case === 'enum' && type.value.definedOnly) return !!field.enum?.values.some(({ number }) => number === value)
+  const { min, max } = numberRange(field)
+  return value >= min && value <= max && (type.case !== 'double' || !type.value.finite || Number.isFinite(value))
+}
+
+/**
+ * Whether every field of a message keeps to the server's own rules for it, as far as these know them. An address is read
+ * before the rules engine is there. What the server asks of a message as a whole is left to the caller.
+ */
+export const keepsFieldRules = (message: ReflectMessage): boolean =>
+  message.fields.every(field =>
+    message.isSet(field) ? keepsRules(field, message.get(field)) : !rulesOf(field).required,
+  )

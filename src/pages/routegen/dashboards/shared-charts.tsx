@@ -60,7 +60,7 @@ import {
   sharedChartsAtom,
   updateSharedChartAtom,
 } from './shared-charts.atoms'
-import { drawnViewMode } from './tile-settings'
+import { drawnViewMode, tileLook } from './tile-settings'
 
 const VIEW_ICONS: Record<DashboardTileViewMode, LucideIcon> = {
   [DashboardTileViewMode.UNSPECIFIED]: ChartLine,
@@ -164,7 +164,7 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
 
   const range = linkRange(chart, timeZone)
   const dates = datesInWords(chart, range, timeZone)
-  const insightsHref = spec && range && chartHref(spec, range, granularity, { saved })
+  const insightsHref = spec && range && chartHref(spec, range, granularity, { saved, look: tileLook(spec, chart) })
   // A view that this version doesn't know would take the whole list with it.
   const ViewIcon = VIEW_ICONS[drawnViewMode(spec, chart.viewMode) ?? DashboardTileViewMode.LINE] ?? ChartLine
   const { Icon: MarkIcon, label: mark } = shareMark({ hasSharePassword: hasPassword })
