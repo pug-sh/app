@@ -161,7 +161,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     inZone('Pacific/Auckland', () => {
       const monday = new Date('2025-09-22T00:00:00Z')
       const label = formatTooltipDate(monday, Granularity.WEEK, 'UTC')
-      expect(label.replaceAll('\u00a0', ' ')).toBe('Sep 22, 2025 - Sep 28, 2025')
+      expect(label.replaceAll('\u00a0', ' ')).toBe('Sep 22, 2025 – Sep 28, 2025')
     })
   })
 
@@ -171,7 +171,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     inZone('UTC', () => {
       const monday = new Date('2025-10-26T21:00:00Z')
       const label = formatTooltipDate(monday, Granularity.WEEK, 'Africa/Cairo')
-      expect(label.replaceAll('\u00a0', ' ')).toBe('Oct 27, 2025 - Nov 2, 2025')
+      expect(label.replaceAll('\u00a0', ' ')).toBe('Oct 27, 2025 – Nov 2, 2025')
     })
   })
 
@@ -182,11 +182,11 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     expect(() => formatTooltipDate(undefined as unknown as Date, Granularity.WEEK, 'UTC')).not.toThrow()
   })
 
-  // A range names its own months, so hoisting the first into the month column left "Jun  21 - Jun 27".
+  // A range names its own months, so hoisting the first into the month column left "Jun  21 – Jun 27".
   it('keeps a week range whole rather than splitting its first month off', () => {
     const label = formatTooltipDate(AT, Granularity.WEEK, 'Asia/Kolkata')
     expect(label.split(' ')).toHaveLength(1)
-    expect(label.replace(/\u00a0/g, ' ')).toBe('Jun 21 - Jun 27')
+    expect(label.replace(/\u00a0/g, ' ')).toBe('Jun 21 – Jun 27')
   })
 })
 

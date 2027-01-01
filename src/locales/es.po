@@ -812,10 +812,6 @@ msgstr "{eventCount, plural, one {# evento} many {# de eventos} other {# eventos
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "{first, plural, =0 {Ningún visitante} one {# visitante} many {# de visitantes} other {# visitantes}} en las primeras 24 horas y {second, plural, =0 {ninguno} other {#}} en las siguientes, normalmente cerca de {usual, plural, other {#}} al día"
 
-#: src/pages/routegen/insights/charts/helpers.ts
-msgid "{first} - {last}"
-msgstr "{first} – {last}"
-
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "{first} → {last} within {within}"
 msgstr "{first} → {last} en {within}"
