@@ -4414,6 +4414,10 @@ msgstr "Combina las letras de las filas con + - * / y ( ). B / A * 100 es B como
 msgid "come back in the second week"
 msgstr "volver en la segunda semana"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Comes with a paid plan."
+msgstr "Incluido en los planes de pago."
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "Coming back in the second week"
 msgstr "Regreso en la segunda semana"
@@ -8520,6 +8524,14 @@ msgstr "Nombre, dominios y SSO de esta organización"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "Nombre, zona horaria y claves de API de este proyecto"
+
+#: src/components/billing/usage-banner.tsx
+msgid "Names on your own domain come with a paid plan, which {org} doesn't have. Yours keep working for now."
+msgstr "Los subdominios de tu propio dominio están incluidos en los planes de pago, y {org} no tiene un plan de pago. Los tuyos siguen funcionando por ahora."
+
+#: src/lib/error-reasons.ts
+msgid "Names on your own domain come with a paid plan."
+msgstr "Los subdominios de tu propio dominio están incluidos en los planes de pago."
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15068,6 +15080,7 @@ msgid "View insight"
 msgstr "Ver análisis"
 
 #: src/components/billing/usage-banner.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 msgid "View plans →"
 msgstr "Ver planes →"
 
@@ -15722,6 +15735,10 @@ msgstr "Elegiste otro tema para este proyecto, así que es el que ves."
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "You send"
 msgstr "Nombre enviado"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "You'd need a paid plan to add it again."
+msgstr "Para volver a agregarlo, necesitarías un plan de pago."
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."
