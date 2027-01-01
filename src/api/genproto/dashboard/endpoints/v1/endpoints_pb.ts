@@ -40,8 +40,8 @@ export type ListResponse = Message<"dashboard.endpoints.v1.ListResponse"> & {
   endpoints: Endpoint[];
 
   /**
-   * Whether the project has no endpoint, but got events through a proxy in the last day. Pug takes everybody who comes
-   * through it for one visitor until it is entered. This doesn't say where the proxy runs, since anybody could make that up.
+   * Whether the project has no endpoint, but got events through a proxy in the last day. Until it is entered, Pug takes the
+   * proxy for the visitor, as after Delete. This doesn't say where the proxy runs, since anybody could make that up.
    *
    * @generated from field: bool unlisted_proxy = 2;
    */
@@ -322,7 +322,7 @@ export enum EndpointProblem {
   OTHER_PUG = 4,
 
   /**
-   * It doesn't tell Pug who the visitor is, so everybody who comes through it looks like one.
+   * It doesn't tell Pug who the visitor is, so Pug takes the proxy for the visitor, as after Delete.
    *
    * @generated from enum value: ENDPOINT_PROBLEM_NO_VISITOR = 5;
    */
@@ -376,7 +376,8 @@ export const EndpointsService: GenService<{
     output: typeof CheckResponseSchema;
   },
   /**
-   * Delete removes an endpoint. After the last one, Pug takes everybody who still comes through a proxy for one visitor.
+   * Delete removes an endpoint. After the last one, Pug takes the proxy for the visitor: everybody who still comes through
+   * it gets its place and network, and those without a cookie count as one if they use the same browser.
    *
    * @generated from rpc dashboard.endpoints.v1.EndpointsService.Delete
    */

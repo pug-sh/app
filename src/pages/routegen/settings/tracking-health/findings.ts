@@ -4,6 +4,7 @@ import type { Release } from '@/api/genproto/common/releases/v1/releases_pb'
 import type {
   NonstandardEventName,
   NonstandardNameDetails,
+  RepeatedPageViewDetails,
 } from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type BeforeProjectDetails,
@@ -20,13 +21,28 @@ import {
 import { formatEvents } from '@/lib/billing'
 import { dateFormat, formatList, formatPercent, sentenceGap } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
-import { knownZone } from '@/lib/timezone'
+import { knownZone, zonedCivil } from '@/lib/timezone'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
-  TrackingCheckKind
+const {
+  OLD_BROWSER_SDK,
+  REPEATED_PAGE_VIEWS,
+  EMAIL_ADDRESSES,
+  CLOCKS_AHEAD,
+  NONSTANDARD_NAMES,
+  STOPPED_EVENTS,
+  BEFORE_PROJECT,
+} = TrackingCheckKind
 
-// In the order they are drawn. The first four go by the window's events, and the last two look back further.
-const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT]
+// In the order they are drawn. The first five go by the window's events, and the last two look back further.
+const CHECK_KINDS = [
+  OLD_BROWSER_SDK,
+  REPEATED_PAGE_VIEWS,
+  EMAIL_ADDRESSES,
+  CLOCKS_AHEAD,
+  NONSTANDARD_NAMES,
+  STOPPED_EVENTS,
+  BEFORE_PROJECT,
+]
 
 // `look` is a note that may be a problem, which Pug can't tell. `unsure` is a check that had too little to go on.
 export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unsure' | 'unknown'
@@ -46,12 +62,21 @@ export type OtherName = { name: string; own: string; on?: string; lastSeen?: Dat
 // than the server lists.
 export type OtherNames = { instead: OtherName[]; drop: OtherName[]; look: OtherName[]; more: boolean }
 
+// A site where about `tenths` in 10 page views of the last `days` days were repeats. `version` is the browser SDK's that
+// sent the most of them, or "" when something else did. An `old` one repeats page views by itself.
+export type RepeatingSite = { host: string; tenths: number; days: number; version: string; old: boolean }
+// `fixedIn` is the browser SDK's first version that isn't old. There may be `more` sites than the server lists.
+export type Repeats = { sites: RepeatingSite[]; more: boolean; fixedIn: string }
+
 type Says = {
   mark: Mark
   text: string
-  // An old SDK's only: when it last sent an event, and the version to update to.
+  // When an old SDK last sent an event, or a page view last repeated.
   lastSeen?: Date
+  // An old SDK's only: the version to update to.
   fixedIn?: string
+  // Repeated page views' only, unless there are none. The row says on which sites before the text.
+  repeats?: Repeats
   // Email addresses' only, unless there are none.
   places?: Place[]
   // Stopped events' only, unless there are none. `more` stopped than the server lists.
@@ -60,6 +85,8 @@ type Says = {
   names?: OtherNames
 }
 export type Finding = Says & { kind: TrackingCheckKind }
+// What the first five checks go by: the last `days` days up to `end`.
+type Checked = { end: Date; days: number }
 export type Health = { title: string; note: string; findings: Finding[] }
 
 const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
@@ -72,8 +99,10 @@ const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
 // only of a day with enough events and visitors to judge.
 const MANY_AHEAD = 0.05
 
-// The most events, and the most properties, the server lists under another name.
-const MAX_NAMES = 20
+// The most sites, events under another name, or properties under one, that the server lists.
+const MAX_LISTED = 20
+
+const DAY_MS = 86_400_000
 
 const dateOf = (ts: Timestamp | undefined) => validDate(tsToDate(ts)) ?? undefined
 const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(sentenceGap())
@@ -90,12 +119,21 @@ const yearOf = (d: Date, zone: string) => inZone(d, zone, { year: 'numeric' })
 // Without the year when it is this one.
 const dayOf = (d: Date, zone: string, now: Date) =>
   yearOf(d, zone) === yearOf(now, zone) ? inZone(d, zone, { month: 'short', day: 'numeric' }) : fullDay(d, zone)
+// Counts the calendar days from one moment to another, with the days of both.
+const daysOf = (from: Date, to: Date, zone: string) => {
+  const [first, last] = [from, to].map(d => {
+    const { year, month, day } = zonedCivil(d, zone)
+    return Date.UTC(year, month - 1, day)
+  })
+  return (last - first) / DAY_MS + 1
+}
 // h23, since older browsers print midnight as 24:00 with hour12: false.
 const clock = (d: Date, zone: string) => inZone(d, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 // What each check says when it finds nothing. While they run, the page holds the room of the same words.
 export const FINE = {
   oldBrowserSdk: (firstFixedVersion: string) => t`No events from versions before ${firstFixedVersion}.`,
+  repeatedPageViews: () => t`Found no site where many page views are repeats.`,
   emailAddresses: () => t`Found none in page URLs, and no property or clicked text that is an address.`,
   clocksAhead: () => t`No events were dated 5 minutes or more after they arrived.`,
   nonstandardNames: () => t`Everything you send that Pug has a name for goes by that name.`,
@@ -132,6 +170,42 @@ const oldBrowserSdk = (check: TrackingCheck, details: OldBrowserSdkDetails, mark
     text: sentences(from, bots),
     lastSeen: dateOf(check.newestEventTime),
     fixedIn: firstFixedVersion,
+  }
+}
+
+const repeatedPageViews = (
+  check: TrackingCheck,
+  details: RepeatedPageViewDetails,
+  mark: Mark,
+  zone: string,
+  checked: Checked,
+): Says | null => {
+  const { judgedSiteCount, pageViewCount, firstFixedVersion } = details
+  if (mark === 'fine') {
+    if (judgedSiteCount > 0n) return { mark, text: FINE.repeatedPageViews() }
+    if (pageViewCount === 0n) return { mark, text: t`No page views to check.` }
+    return { mark: 'unsure', text: t`Pug can't tell yet. It needs 50 page views from 10 visitors on one site.` }
+  }
+
+  const sites = details.sites.flatMap(site => {
+    const start = dateOf(site.startTime)
+    if (!start) return []
+    const tenths = Math.round((Number(site.repeatCount) / Number(site.pageViewCount)) * 10)
+    return {
+      host: site.hostname,
+      tenths: Math.min(tenths, 9),
+      // The window starts in the middle of a day, which would be one too many.
+      days: Math.min(daysOf(start, checked.end, zone), checked.days),
+      version: site.browserSdkVersion,
+      old: site.beforeFixedVersion,
+    }
+  })
+  if (sites.length === 0) return null
+  return {
+    mark: mark === 'note' ? 'look' : mark,
+    text: t`So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too.`,
+    lastSeen: dateOf(check.newestEventTime),
+    repeats: { sites, more: sites.length >= MAX_LISTED, fixedIn: firstFixedVersion },
   }
 }
 
@@ -259,7 +333,7 @@ const nonstandardNames = ({ events, properties }: NonstandardNameDetails, mark: 
       ],
       drop: named(events.filter(event => event.duplicate)),
       look: named(once.filter(event => event.wellKnownEventCount > 0n)),
-      more: events.length >= MAX_NAMES || properties.length >= MAX_NAMES,
+      more: events.length >= MAX_LISTED || properties.length >= MAX_LISTED,
     },
   }
 }
@@ -314,11 +388,13 @@ const beforeProject = (check: TrackingCheck, details: BeforeProjectDetails, mark
 }
 
 // Null for a check this build can't read: one that failed, a state it doesn't know, or details that aren't its kind's.
-const read = (check: TrackingCheck, zone: string, now: Date) => {
+const read = (check: TrackingCheck, zone: string, now: Date, checked: Checked) => {
   const { kind, details } = check
   const mark = MARKS[check.state]
   if (!mark) return null
   if (kind === OLD_BROWSER_SDK && details.case === 'oldBrowserSdk') return oldBrowserSdk(check, details.value, mark)
+  if (kind === REPEATED_PAGE_VIEWS && details.case === 'repeatedPageViews')
+    return repeatedPageViews(check, details.value, mark, zone, checked)
   if (kind === EMAIL_ADDRESSES && details.case === 'emailAddresses') return emailAddresses(details.value, mark)
   if (kind === CLOCKS_AHEAD && details.case === 'clocksAhead') return clocksAhead(check, details.value, mark, zone, now)
   if (kind === NONSTANDARD_NAMES && details.case === 'nonstandardNames') return nonstandardNames(details.value, mark)
@@ -339,13 +415,13 @@ export const readHealth = (answer: GetTrackingHealthResponse, timeZone: string, 
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (checks.length === 0) throw new Error('tracking health: an answer without a check this build knows')
   const zone = knownZone(timeZone)
+  const days = Math.round((end.getTime() - start.getTime()) / DAY_MS)
   const findings: Finding[] = checks.map(check => ({
     kind: check.kind,
-    ...(read(check, zone, now) ?? { mark: 'unknown', text: t`Couldn't check this time.` }),
+    ...(read(check, zone, now, { end, days }) ?? { mark: 'unknown', text: t`Couldn't check this time.` }),
   }))
   const marked = (mark: Mark) => findings.filter(finding => finding.mark === mark)
 
-  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
   const times = checks.find(({ kind }) => kind === CLOCKS_AHEAD)?.details
   const counted = times?.case === 'clocksAhead' ? times.value.checkedEventCount : undefined
   // One that failed, or found events dated in the future, says there may be some.

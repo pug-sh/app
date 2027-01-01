@@ -4,10 +4,9 @@ import { cn } from '@/lib/utils'
 
 export const CONSENT_DOCS_URL = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
 
-// Says why a list of people can be missing some: their visits are cookieless, and never make a profile.
-export const CookielessNote = ({ className }: { className?: string }) => (
-  <p className={cn('text-xs text-muted-foreground', className)}>
-    <Trans>Visitors who haven't accepted tracking don't get a profile.</Trans>
+// Follows a sentence about visitors who haven't accepted tracking.
+export const WhyNoProfile = () => (
+  <>
     {sentenceGap()}
     <a
       href={CONSENT_DOCS_URL}
@@ -17,5 +16,13 @@ export const CookielessNote = ({ className }: { className?: string }) => (
     >
       <Trans>Why?</Trans>
     </a>
+  </>
+)
+
+// Says why a list of people can be missing some: their visits are cookieless, and never make a profile.
+export const CookielessNote = ({ className }: { className?: string }) => (
+  <p className={cn('text-xs text-muted-foreground', className)}>
+    <Trans>Visitors who haven't accepted tracking don't get a profile.</Trans>
+    <WhyNoProfile />
   </p>
 )

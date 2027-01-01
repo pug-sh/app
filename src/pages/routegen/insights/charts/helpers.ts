@@ -171,14 +171,18 @@ export const rootScale = () => (Number.parseFloat(getComputedStyle(document.docu
 
 let ruler: CanvasRenderingContext2D | null | undefined
 
-// How wide a label in the plot is drawn, in text-xs font-medium.
-export const labelWidth = (label: string) => {
+const widthIn = (weight: number, label: string) => {
   if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d')
   if (!ruler) return yAxisLabelWidth(label) * rootScale()
-  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS font
-  ruler.font = `500 ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
+  // oxlint-disable-next-line pug/no-bare-text -- a CSS font
+  ruler.font = `${weight} ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
   return ruler.measureText(label).width
 }
+
+// How wide a label in the plot is drawn, in text-xs font-medium.
+export const labelWidth = (label: string) => widthIn(500, label)
+
+export const boldLabelWidth = (label: string) => widthIn(700, label)
 
 /** The letters of a text as they are read. An accent stays with its letter, and a flag is one, not two. */
 export const lettersOf = (text: string) => Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)

@@ -31,10 +31,12 @@ export function PartLinksProvider({
   return <PartLinksContext value={linksTo}>{children}</PartLinksContext>
 }
 
-type OpenedFrom = 'bucket' | 'range' | 'row' | 'country' | 'chart'
+type OpenedFrom = 'bucket' | 'range' | 'row' | 'country' | 'step' | 'chart'
 
 // Count a use of a chart's links, by what of the chart it was opened from.
 export const countSeeEvents = (openedFrom: OpenedFrom) =>
   trackFeature({ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom })
 export const countSeePeople = (openedFrom: OpenedFrom) =>
   trackFeature({ featureId: 'chart.see_people', featureName: 'See people' }, { openedFrom })
+export const countSeeInstead = () =>
+  trackFeature({ featureId: 'chart.see_instead', featureName: 'See what they did instead' })

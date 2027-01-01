@@ -181,6 +181,12 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   RECORDING_UNAVAILABLE: null,
   RECORDING_REFUSED: null,
   RECORDING_BUDGET_EXHAUSTED: null,
+  SAVED_EVENT_NOT_FOUND: null,
+  SAVED_EVENT_DELETED: null,
+  SAVED_EVENT_CHANGED: null,
+  SAVED_EVENT_LIMIT_REACHED: null,
+  SAVED_EVENT_NAME_TAKEN: null,
+  SAVED_EVENT_INVALID: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

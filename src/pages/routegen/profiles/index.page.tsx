@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import type { ListResponse, Profile, ProfileFunnelSummary } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
@@ -45,7 +45,10 @@ import { useStickyBar } from '@/hooks/use-sticky-bar'
 import { CRAWLER_REQUEST_EVENT, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { compactNumber } from '@/lib/format'
-import { peopleChartHref } from '@/lib/open-in-insights'
+import { funnelCondition, withBots } from '@/lib/funnel-people'
+import { formatCount } from '@/lib/intl'
+import { listedChartHref, peopleChartHref } from '@/lib/open-in-insights'
+import { pathCondition } from '@/lib/path-people'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -54,7 +57,9 @@ import { ProfileAvatar } from './_avatar'
 import { ProfilesEmptyState } from './_cookieless'
 import { addressRange, eventConditionRequest, eventNumbers } from './_event'
 import { EventLabel } from './_event-label'
+import { FunnelEntry, listableOf, PeopleNotes, Tries, triedBy } from './_funnel'
 import { resolveIdentity } from './_identity'
+import { PathEntry } from './_path'
 import { PropertiesTooltip } from './_properties-tooltip'
 import {
   columnHeaderSort,
@@ -110,6 +115,7 @@ const ShrinkableCell = ({ children }: { children: ReactNode }) => (
 const ProfileRow = memo(function ProfileRow({
   profile,
   eventNumber,
+  tries,
   sortedTrait,
   sortKind,
   now,
@@ -117,6 +123,8 @@ const ProfileRow = memo(function ProfileRow({
   profile: Profile
   // Undefined on a list that isn't about an event, and null until the number arrives.
   eventNumber: string | null | undefined
+  // The same for a list of the people behind a funnel's tries.
+  tries: ProfileFunnelSummary | null | undefined
   sortedTrait: string | undefined
   sortKind: SortValueKind
   now: number
@@ -160,6 +168,11 @@ const ProfileRow = memo(function ProfileRow({
           </DetailTooltip>
         </ShrinkableCell>
       </td>
+      {tries !== undefined && (
+        <td className="py-3 pr-5">
+          {tries ? <Tries summary={tries} /> : <Skeleton className="h-3 w-20 bg-muted-foreground/15" />}
+        </td>
+      )}
       {eventNumber !== undefined && (
         <td className="py-3 pr-8 text-right text-sm tabular-nums">
           {eventNumber ?? <Skeleton className="ml-auto h-3 w-8 bg-muted-foreground/15" />}
@@ -239,8 +252,18 @@ const Profiles = () => {
   const initialFilterState = useMemo(() => readFilterQueryParams(undefined, { anyEvent: true }), [])
   const [keptRange, keep] = useKeptPage<TimeRange>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
-  // The event the list is about, if any, and its dates: only who did it in them is listed.
-  const { entries, filtersAtom, reset: setEntries } = useEventFilters(initialFilterState.eventFilters.slice(0, 1))
+  // The chart the list is about, if any: one step of a funnel, or one place in a user flow, over the same dates as an
+  // event's.
+  const [funnel, setFunnel] = useState(initialFilterState.funnelPeople)
+  const [path, setPath] = useState(funnel ? undefined : initialFilterState.pathPeople)
+  const chart = funnel ?? path
+  const property = funnel && triedBy(funnel.spec)
+  // The event the list is about, if any, and its dates: only who did it in them is listed. It has one or the other.
+  const {
+    entries,
+    filtersAtom,
+    reset: setEntries,
+  } = useEventFilters(chart ? [] : initialFilterState.eventFilters.slice(0, 1))
   const entry = entries.at(0)
   const [range, setRange] = useState(
     () => refreshTimeRange(keptRange) ?? initialFilterState.timeRange ?? defaultRange(),
@@ -256,19 +279,31 @@ const Profiles = () => {
       filterGroups:
         propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : [],
       filterGroupsOperator: LogicalOperator.AND,
-      includeBots: includeBots || botsForced,
+      // A chart counts bots or not by itself, and its list does as it does.
+      includeBots: chart ? chart.spec.includeBots : includeBots || botsForced,
       // One page a request: without a size the server starts on the next one, which nobody reads.
       pageSize: 100,
       ...profileSortRequest(sort),
     }),
-    [propFilters, includeBots, botsForced, sort],
+    [propFilters, chart, includeBots, botsForced, sort],
   )
   // Made of what is asked, since the entry's own id is new on every visit. A preset by its name, since its dates move
   // with the clock.
-  const eventKey =
-    entry && stringifyQueryKey({ ...eventConditionRequest(entry, range), timeRange: range.label ?? range })
-  const query = stringifyQueryKey({ projectId: project?.id, request, eventKey })
-  const { rows: profiles, about, dates, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
+  const condition =
+    (funnel && funnelCondition(funnel, range)) ??
+    (path && pathCondition(path, range)) ??
+    (entry && eventConditionRequest(entry, range))
+  const aboutKey = condition && stringifyQueryKey({ ...condition, timeRange: range.label ?? range })
+  const query = stringifyQueryKey({ projectId: project?.id, request, aboutKey })
+  const {
+    rows: profiles,
+    about,
+    dates,
+    counted,
+    nextToken,
+    lastUpdated,
+    setAnswer,
+  } = useLastAnswer<Profile>('profiles', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own page token: a filter or toggle change re-runs page one while
   // nextToken still holds the previous query's cursor, so retrying off nextToken would append page
@@ -307,9 +342,14 @@ const Profiles = () => {
   }, []) // Fire on mount; explicit toast id dedupes the StrictMode double-call in dev.
 
   useEffect(() => {
-    const timeRange = entries.length > 0 ? addressRange(range) : undefined
-    writeFilterQueryParams(entries, propFilters, { profileSort: sort, timeRange })
-  }, [entries, propFilters, sort, range])
+    const timeRange = chart || entries.length > 0 ? addressRange(range) : undefined
+    writeFilterQueryParams(entries, propFilters, {
+      funnelPeople: funnel,
+      pathPeople: path,
+      profileSort: sort,
+      timeRange,
+    })
+  }, [entries, chart, funnel, path, propFilters, sort, range])
   useEffect(() => keep(range))
 
   useEffect(() => {
@@ -367,11 +407,19 @@ const Profiles = () => {
       setError(null)
       if (!pageToken) askedRangeRef.current = refreshTimeRange(range, { exactEnd: true }) ?? range
       const eventCondition = entry && eventConditionRequest(entry, askedRangeRef.current)
+      const asked = {
+        eventCondition,
+        funnelCondition: funnel && funnelCondition(funnel, askedRangeRef.current),
+        pathCondition: path && pathCondition(path, askedRangeRef.current),
+      }
 
       try {
         // A stream that ends without a message holds no profiles.
-        let response: { profiles: Profile[]; nextPageToken: string } = { profiles: [], nextPageToken: '' }
-        for await (const resp of profilesRPC.list({ ...request, eventCondition, pageToken }, { headers })) {
+        let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts' | 'pathCounts'> = {
+          profiles: [],
+          nextPageToken: '',
+        }
+        for await (const resp of profilesRPC.list({ ...request, ...asked, pageToken }, { headers })) {
           response = resp
           break
         }
@@ -382,6 +430,17 @@ const Profiles = () => {
         // event alike, and lists everybody. Whoever did the event has their count, so one missing gives it away.
         if (eventCondition && response.profiles.some(profile => !profile.eventSummary)) {
           setError({ message: t`This server can't list people by an event yet`, pageToken: '' })
+          setAnswer(null)
+          return
+        }
+        // One from before lists by a chart does the same. The first page of such a list always has its counts.
+        const { funnelCounts, pathCounts } = response
+        const counts = funnel ? funnelCounts : pathCounts
+        if (chart && !pageToken && !counts) {
+          const message = funnel
+            ? t`This server can't list a funnel's people yet`
+            : t`This server can't list the people of a user flow yet`
+          setError({ message, pageToken: '' })
           setAnswer(null)
           return
         }
@@ -399,10 +458,16 @@ const Profiles = () => {
           // Only a fresh load restamps `updated`. "Load more" appends rows below ones still fetched at the
           // original time, so bumping it there would overstate how current the list is.
           const { from, to } = askedRangeRef.current
+          const listable = counts && request.filterGroups.length === 0 ? listableOf(counts) : undefined
           setAnswer({
             query,
-            about: eventKey,
+            about: aboutKey,
             dates: { from, to },
+            counted: counts && {
+              funnel: funnel && funnelCounts && { ...funnel, count: Number(funnelCounts.count) },
+              counts,
+              listable,
+            },
             rows: response.profiles,
             nextToken,
             updated: new Date(),
@@ -421,7 +486,7 @@ const Profiles = () => {
         }
         // The usual words for these two also offer fewer breakdowns, which a list has none of.
         const reason = errorReason(err)
-        if (eventCondition && (reason === 'QUERY_TOO_SLOW' || reason === 'QUERY_TOO_MUCH_MEMORY')) {
+        if (aboutKey && (reason === 'QUERY_TOO_SLOW' || reason === 'QUERY_TOO_MUCH_MEMORY')) {
           const message = t`These dates hold too many events to list. Pick a shorter time range.`
           console.error('These dates hold too many events to list:', err)
           setError({ message, pageToken })
@@ -431,16 +496,16 @@ const Profiles = () => {
           setError({ message: rpcErrorMessage(err, fallback), pageToken })
           toastRPCError(err, fallback)
         }
-        // Rows asked for under another event, or under none, go: those people may never have done this one. After the
-        // error, since setAnswer draws at once and takes it along.
-        setAnswer(prev => (prev?.about === eventKey ? prev : null))
+        // Rows asked for under another event or step, or under none, go: those people may never have done this one. After
+        // the error, since setAnswer draws at once and takes it along.
+        setAnswer(prev => (prev?.about === aboutKey ? prev : null))
       } finally {
         if (requestId === latestProfilesRequestRef.current) {
           setLoading(false)
         }
       }
     },
-    [headers, profilesRPC, request, entry, range, eventKey, query, setAnswer],
+    [headers, profilesRPC, request, entry, chart, funnel, path, range, aboutKey, query, setAnswer],
   )
 
   useEffect(() => {
@@ -505,10 +570,22 @@ const Profiles = () => {
   const sortedTrait = sortedColumn === 'trait' && sort.key.kind === 'property' ? sort.key.property : undefined
 
   const numbers = useMemo(() => (entry && profiles ? eventNumbers(profiles, entry) : []), [entry, profiles])
-  // Rows stay up while another event loads, and their numbers mustn't stand under its name.
+  // Rows stay up while another event or step loads, and their numbers mustn't stand under its name.
   const eventNumber = (row: number) => {
     if (!entry) return undefined
-    return about === eventKey ? numbers[row] : null
+    return about === aboutKey ? numbers[row] : null
+  }
+  const triesOf = ({ funnelSummary }: Profile) => {
+    if (!property) return undefined
+    return about === aboutKey && funnelSummary ? funnelSummary : null
+  }
+  // How many are listed, and of how many where a chart's counts say so.
+  const headCount = (rows: number) => {
+    const count = formatCount(rows)
+    if (!nextToken) return count
+    const all = counted?.listable ?? 0
+    const total = formatCount(all)
+    return all > rows ? t({ message: `${count} of ${total}`, context: 'how many of a list are shown' }) : `${count}+`
   }
 
   if (!project) return <NoProject title={t`Profiles`} icon={ContactRound} />
@@ -522,6 +599,21 @@ const Profiles = () => {
           !bar.sticks && 'static',
         )}
       >
+        {funnel && (
+          <FunnelEntry
+            people={funnel}
+            dates={<DateRangePicker value={range} onChange={next => next && setRange(next)} />}
+            onStep={step => setFunnel({ ...funnel, step })}
+            onRemove={() => setFunnel(undefined)}
+          />
+        )}
+        {path && (
+          <PathEntry
+            people={path}
+            dates={<DateRangePicker value={range} onChange={next => next && setRange(next)} />}
+            onRemove={() => setPath(undefined)}
+          />
+        )}
         {entry && (
           <EventQueryRow
             key={entry.id}
@@ -554,7 +646,7 @@ const Profiles = () => {
               onRemove={() => handleSort(defaultSort)}
             />
           )}
-          {!entry && (
+          {!entry && !chart && (
             <EventChip
               value=""
               onChange={addEvent}
@@ -570,7 +662,15 @@ const Profiles = () => {
             sort={filterSort}
             disabled={limitReached(propFilters.length, QUERY_LIMITS.profileFilters, 'filters')}
           />
-          <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
+          <IncludeBotsToggle
+            includeBots={chart ? chart.spec.includeBots : includeBots}
+            forced={botsForced}
+            onChange={bots => {
+              if (funnel) setFunnel(withBots(funnel, bots))
+              else if (path) setPath(withBots(path, bots))
+              else setIncludeBots(bots)
+            }}
+          />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as
               one of their controls rather than an action on the table. The timestamp is the only
@@ -599,14 +699,18 @@ const Profiles = () => {
             )}
           </div>
           <OnwardLink
-            href={peopleChartHref({
-              entry,
-              range: dates ?? range,
-              timeZone,
-              propFilters,
-              includeBots,
-              projectEvents,
-            })}
+            href={
+              chart
+                ? listedChartHref(chart, { range: dates ?? range, propFilters })
+                : peopleChartHref({
+                    entry,
+                    range: dates ?? range,
+                    timeZone,
+                    propFilters,
+                    includeBots,
+                    projectEvents,
+                  })
+            }
             onClick={() =>
               trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
             }
@@ -627,7 +731,8 @@ const Profiles = () => {
         </div>
       ) : profiles?.length === 0 ? (
         <ProfilesEmptyState
-          filtered={propFilters.length > 0 || !!entry}
+          filtered={propFilters.length > 0 || !!entry || !!chart}
+          note={counted && <PeopleNotes counted={counted} className="max-w-sm text-center" />}
           schema={schema}
           schemaFailed={schemaError !== null}
         />
@@ -637,12 +742,10 @@ const Profiles = () => {
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <Trans>Profiles</Trans>
             </span>
-            <span className="text-xs text-muted-foreground">
-              {profiles?.length}
-              {nextToken && '+'}
-            </span>
+            <span className="text-xs text-muted-foreground">{profiles && headCount(profiles.length)}</span>
           </div>
-          <CookielessNote className="mb-3" />
+          {counted && <PeopleNotes counted={counted} className="mb-3" />}
+          {!counted && !chart && <CookielessNote className="mb-3" />}
           {/* Only clip keeps overflow-y visible for the sticky header. Where the table doesn't fit, reach beats
               sticking. */}
           <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'} data-fits-paper>
@@ -656,6 +759,15 @@ const Profiles = () => {
                     <Trans>User</Trans>
                   </th>
                   {/* Beside the name: at the end, where a sorted trait goes, a laptop's screen may not show it. */}
+                  {property && (
+                    <th
+                      translate="no"
+                      title={property}
+                      className="max-w-48 truncate py-2 pr-5 text-left font-mono font-medium normal-case tracking-normal"
+                    >
+                      {property}
+                    </th>
+                  )}
                   {entry && (
                     <SortHeader
                       label={<EventLabel entry={entry} />}
@@ -706,7 +818,12 @@ const Profiles = () => {
               {!profiles && (
                 <SkeletonRows
                   className="h-[63.5px]"
-                  blocks={entry ? SKELETON_BLOCKS.toSpliced(1, 0, 'mr-8 ml-auto h-3 w-8') : SKELETON_BLOCKS}
+                  blocks={SKELETON_BLOCKS.toSpliced(
+                    1,
+                    0,
+                    ...(property ? ['h-3 w-20'] : []),
+                    ...(entry ? ['mr-8 ml-auto h-3 w-8'] : []),
+                  )}
                 />
               )}
               <tbody>
@@ -715,6 +832,7 @@ const Profiles = () => {
                     key={profile.id}
                     profile={profile}
                     eventNumber={eventNumber(row)}
+                    tries={triesOf(profile)}
                     sortedTrait={sortedTrait}
                     sortKind={sortKind}
                     now={now}

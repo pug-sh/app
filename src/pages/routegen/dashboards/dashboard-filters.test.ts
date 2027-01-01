@@ -14,6 +14,7 @@ import {
   RetentionMeasure,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
+  UserFlowQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -259,6 +260,18 @@ describe('shared dashboard properties', () => {
     expect(dashboardEventKinds(tiles)).toEqual(['flow', 'page_view', 'purchase', 'rank', 'signup', 'visit'])
   })
 
+  // A board's filters are about the first of the events that a flow picks, never about its other steps.
+  it('collects the event that chooses the people of a flow, where it picks one', () => {
+    const [signup, purchase, scope] = [{ kind: 'signup' }, { kind: 'purchase' }, { kind: 'page_view' }]
+    const kinds = (userFlow: Parameters<typeof create<typeof UserFlowQuerySchema>>[1]) =>
+      dashboardEventKinds([tile({ insightType: InsightType.USER_FLOW, userFlow })])
+    expect(kinds({ after: signup, scope })).toEqual(['signup'])
+    expect(kinds({ before: purchase, scope })).toEqual(['purchase'])
+    expect(kinds({ after: signup, before: purchase, scope })).toEqual(['signup'])
+    // Any event by its filters is no reason to ask for the properties of another one.
+    expect(kinds({ after: { filters: [{ property: 'plan' }] }, scope })).toEqual([])
+  })
+
   // A board's filters choose the people of such a retention by their first event, never by what follows.
   it('collects the first event alone for a retention whose answer has values', () => {
     const events = [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }]
@@ -284,6 +297,8 @@ describe('dashboard filter overlap', () => {
     ['a top-K scope', spec({ topK: { scope: { filters: [chrome] } } })],
     ['a map scope', spec({ map: { scope: { filters: [chrome] } } })],
     ['a user-flow scope', spec({ userFlow: { scope: { filters: [chrome] } } })],
+    ['the event that paths start at', spec({ userFlow: { after: { filters: [chrome] } } })],
+    ['the event that paths get to', spec({ userFlow: { after: { kind: 'signup' }, before: { filters: [chrome] } } })],
   ])('finds the tile filter on a dashboard-filtered property in %s', (_, tileSpec) => {
     expect(dashboardFilterOverlap(tileSpec, [browser]).filters.map(filter => filter.value)).toEqual(['Chrome'])
   })
@@ -386,6 +401,19 @@ describe('a tile over a query limit', () => {
     expect(tileLimitReason(saved, applyDashboardFilters(saved, [plan]))).toBe(
       "This board's filters take this tile over a query limit. A chart can have at most 50 filter groups.",
     )
+  })
+
+  // No number is over a limit there.
+  it("says it plainly of a funnel split by its last step, whatever the board's filters", () => {
+    const saved = trends({
+      insightType: InsightType.FUNNEL,
+      events: events(3),
+      breakdowns: [{ property: 'plan' }],
+      breakdownStep: 3,
+    })
+    const sentence = 'Nothing comes after the last step to compare.'
+    expect(tileLimitReason(saved, saved)).toBe(sentence)
+    expect(tileLimitReason(saved, applyDashboardFilters(saved, [plan]))).toBe(sentence)
   })
 
   it('runs a tile of 50 filters under 50 board filters, a group of each', () => {

@@ -659,7 +659,8 @@ describe('the request check', () => {
     const dir = join(process.cwd(), 'src/api/genproto')
     const modules = await Promise.all(
       readdirSync(dir, { recursive: true, encoding: 'utf8' })
-        .filter(path => path.endsWith('_pb.ts'))
+        // What is in workers/ only the server's own processes send each other.
+        .filter(path => path.endsWith('_pb.ts') && !path.startsWith('workers/'))
         .map(path => import(/* @vite-ignore */ join(dir, path))),
     )
     const unresolved = modules

@@ -9,10 +9,14 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   RetentionSeriesSchema,
+  UserFlowNode_Role,
+  UserFlowQuerySchema,
   UserFlowResultSchema,
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { answerWith, periodFrom } from '@/test/new-and-lost-answers'
 import { sentence } from '@/test/sentence'
 import { InsightsContent } from './content'
 import { buildSankeyData } from './user-flow'
@@ -61,13 +65,15 @@ const base: Props = {
   unseen: ['wishlist_added'],
 }
 
+// The event that isn't in has a line of zeros, as in the server's answer.
+const days = daily(3, 5, 4).map(({ date, values }) => ({ date, values: [...values, 0] }))
 const purchases = {
-  resultSeriesCount: 1,
-  chartData: daily(3, 5, 4),
-  points: daily(3, 5, 4),
-  seriesNames: ['purchase'],
-  seriesColors: [{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }],
-  seriesAggregations: [AggregationType.TOTAL],
+  resultSeriesCount: 2,
+  chartData: days,
+  points: days,
+  seriesNames: ['purchase', 'wishlist_added'],
+  seriesColors: ['#4c8dff', '#e0803a'].map(line => ({ line, fill: `${line}1a`, dot: line })),
+  seriesAggregations: [AggregationType.TOTAL, AggregationType.TOTAL],
 }
 
 const NONE_YET = 'No wishlist_added events yet'
@@ -103,6 +109,24 @@ const cameBack = (first: string, second: string, ...sizes: number[]) => {
   }
 }
 
+// What people did between the two events, of whom nobody got to the second.
+const between = (first: string, second: string, total: bigint) => {
+  const userFlow = create(UserFlowQuerySchema, { after: { kind: first }, before: { kind: second }, didNotArrive: true })
+  const nodes = [
+    { id: '0', label: first, value: total, role: UserFlowNode_Role.PICKED },
+    { id: '1', label: 'faq_opened', depth: 1, value: total, ended: total },
+  ]
+  const links = [{ source: '0', target: '1', value: total }]
+  const result = create(UserFlowResultSchema, { total, ...(total > 0n && { nodes, links }) })
+  return {
+    ...NOT_TRENDS,
+    isUserFlow: true,
+    resultCase: 'userFlow',
+    resultSpec: asked({ insightType: InsightType.USER_FLOW, userFlow }),
+    userFlow: buildSankeyData(result, userFlow),
+  }
+}
+
 describe('a chart with nothing to draw', () => {
   it.each<[string, Partial<Props>]>([
     ['a line', {}],
@@ -129,6 +153,7 @@ describe('a chart with nothing to draw', () => {
         userFlow: buildSankeyData(create(UserFlowResultSchema)),
       },
     ],
+    ['the paths of an event', between('wishlist_added', 'purchase', 0n)],
     [
       'how often',
       {
@@ -137,6 +162,16 @@ describe('a chart with nothing to draw', () => {
         resultCase: 'howOften',
         howOften: create(HowOftenResultSchema, {}),
         resultSpec: asked({ insightType: InsightType.HOW_OFTEN, events: about('wishlist_added') }),
+      },
+    ],
+    [
+      'new and lost',
+      {
+        ...NOT_TRENDS,
+        isNewAndLost: true,
+        resultCase: 'newAndLost',
+        newAndLost: create(NewAndLostResultSchema, answerWith(Granularity.WEEK, [periodFrom('2026-12-20', [0, 0, 0])])),
+        resultSpec: asked({ insightType: InsightType.NEW_AND_LOST, events: about('wishlist_added') }),
       },
     ],
     [
@@ -181,11 +216,12 @@ describe('a chart with nothing to draw', () => {
   })
 
   // The later event isn't why: nobody did the first one, which does come in.
-  it.each([
-    ['a funnel', steps('purchase', 'wishlist_added', 0, 0)],
-    ['a retention', cameBack('purchase', 'wishlist_added')],
-  ])('keeps its usual words where the event is not what %s begins with', (_, props) => {
-    expect(draw({ ...props, movesOn: true }).textContent).toBe('No events recorded in this period')
+  it.each<[string, Partial<Props>, string]>([
+    ['a funnel', steps('purchase', 'wishlist_added', 0, 0), 'No events recorded in this period'],
+    ['a retention', cameBack('purchase', 'wishlist_added'), 'No events recorded in this period'],
+    ['paths', between('purchase', 'wishlist_added', 0n), 'Nobody did the first event in this period'],
+  ])('keeps its usual words where the event is not what %s begins with', (_, props, words) => {
+    expect(draw({ ...props, movesOn: true }).textContent).toBe(words)
   })
 
   it.each<[string, Partial<Props>]>([
@@ -209,6 +245,7 @@ describe('a chart with something to draw beside it', () => {
     ['a split funnel', { ...steps('purchase', 'wishlist_added', 9, 0), breakdowns: ['$country'] }],
     ['a retention', cameBack('purchase', 'wishlist_added', 9, 4)],
     ['a split retention', { ...cameBack('purchase', 'wishlist_added', 9, 4), breakdowns: ['$country'] }],
+    ['paths', between('purchase', 'wishlist_added', 9n)],
   ])('says so in a line below: %s', (_, props) => {
     // Without a size, which happy-dom doesn't have, a funnel draws nothing.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)

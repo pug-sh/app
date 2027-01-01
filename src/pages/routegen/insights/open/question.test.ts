@@ -23,7 +23,7 @@ import { openLink } from './question'
 
 type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
 const { SEGMENTATION, SESSION_STATS, USUAL_RANGE } = InsightType
 const { AND, OR } = LogicalOperator
 
@@ -52,6 +52,7 @@ const is = (property: string, value: string) => ({
 })
 const manyFilters = (n: number) => Array.from({ length: n }, (_, i) => is(`p${i}`, 'v'))
 const byProperty = { dimension: TopKQuery_Dimension.PROPERTY, property: '$os', scope: { kind: 'signup' } }
+const WEEK = { seconds: 604_800n }
 
 describe('openLink', () => {
   // The same file is in pug, whose server makes these links: internal/app/server/rpc/shared/insights/testdata.
@@ -116,6 +117,37 @@ describe('openLink', () => {
       'a flow with its usual sizes written out',
       { insightType: USER_FLOW, userFlow: { maxHops: 5, maxNodes: 20, maxLinks: 250 } },
     ],
+    ['what people did after an event', { insightType: USER_FLOW, userFlow: { after: signup.event } }],
+    [
+      'what people did after an event, of any event',
+      { insightType: USER_FLOW, userFlow: { after: signup.event, scope: {} } },
+    ],
+    [
+      'the same with its usual sizes written out',
+      { insightType: USER_FLOW, userFlow: { after: signup.event, maxHops: 4, maxNodes: 7, maxLinks: 250 } },
+    ],
+    [
+      'what led to any event by some filters',
+      {
+        insightType: USER_FLOW,
+        userFlow: { before: { filters: [is('$pathname', '/pricing')] }, scope: { filters: [is('$os', 'iOS')] } },
+        filterGroups: [{ filters: [is('$country', 'DE')] }],
+      },
+    ],
+    [
+      'what people did instead of getting from one event to another',
+      {
+        insightType: USER_FLOW,
+        userFlow: {
+          after: signup.event,
+          before: { ...purchase.event, filters: [is('plan', 'pro')] },
+          within: WEEK,
+          leaveOut: ['app_open', 'scroll'],
+          didNotArrive: true,
+          maxHops: 8,
+        },
+      },
+    ],
     [
       'the sessions with one event',
       { insightType: TRENDS, session: { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } } },
@@ -130,6 +162,10 @@ describe('openLink', () => {
           { ...purchase, aggregation: AggregationType.PERCENTILE, aggregationProperty: 'amount', percentile: 95 },
         ],
       },
+    ],
+    [
+      'a funnel by its first step, with the number of that written out',
+      { insightType: FUNNEL, events: [signup, purchase], breakdowns: [{ property: 'plan' }], breakdownStep: 1 },
     ],
     [
       'a retention whose events have measures it ignores',
@@ -177,6 +213,8 @@ describe('openLink', () => {
     ['one event beside all of them', { insightType: TRENDS, events: [signup, anyEvent] }],
     ['any event by some filters', { insightType: TRENDS, events: [{ event: { filters: [is('$os', 'iOS')] } }] }],
     ['the hours of a week for any event', { insightType: WEEKDAY_HOUR, events: [{ ...anyEvent, combineKinds: true }] }],
+    ['who is new and who is lost', { insightType: NEW_AND_LOST, events: [signup] }],
+    ['who is new and who is lost of everybody', { insightType: NEW_AND_LOST, events: [anyEvent] }],
     [
       'events of one kind that are to be one line for all kinds',
       { insightType: TRENDS, events: [{ ...signup, combineKinds: true }] },
@@ -187,6 +225,15 @@ describe('openLink', () => {
     ],
   ])('opens a question however it is written: %s', (_name, spec) => {
     expect(openLink(questionLink(asking(spec)))).toEqual({ search: expect.any(String) })
+  })
+
+  it('opens a funnel over time by its own bars, and without the times it draws none of', () => {
+    const overTime = { insightType: FUNNEL, events: [signup, purchase], includePoints: true }
+    const byWeek = openLink(questionLink(asking(overTime, { granularity: Granularity.WEEK })))
+    expect(new URLSearchParams(byWeek.search).get('gr')).toBe(String(Granularity.WEEK))
+    expect(byWeek).not.toEqual(openLink(questionLink(asking(overTime))))
+    const timed = openLink(questionLink(asking({ ...overTime, includeStepTiming: true })))
+    expect(new URLSearchParams(timed.search).get('fo')).toBe('1')
   })
 
   // The server counts all of them then, with a line for each kind.
@@ -256,6 +303,8 @@ describe('openLink', () => {
     ],
     ['fewer events at a step of a flow', { insightType: USER_FLOW, userFlow: { maxNodes: 5 } }],
     ['fewer links of a flow', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
+    // As many as a visit's start has, and more than an event's paths have here.
+    ['more events at a step after one', { insightType: USER_FLOW, userFlow: { after: signup.event, maxNodes: 20 } }],
     [
       'more filters than one group takes',
       {
@@ -273,6 +322,13 @@ describe('openLink', () => {
     // The server refuses these as well, but a later one may not.
     ['a month by the hour', { insightType: TRENDS, events: [signup] }, { granularity: Granularity.HOUR }],
     ['how often for two events', { insightType: HOW_OFTEN, events: [signup, purchase] }],
+    ['who is lost of two events', { insightType: NEW_AND_LOST, events: [signup, purchase] }],
+    // Its page has days at least.
+    [
+      'who is lost by the hour',
+      { insightType: NEW_AND_LOST, events: [signup] },
+      { ...BY_MINUTE, granularity: Granularity.HOUR },
+    ],
     ['the hours of a week for no event', { insightType: WEEKDAY_HOUR }],
     ['the hours of a week for two events', { insightType: WEEKDAY_HOUR, events: [signup, purchase] }],
     [

@@ -77,6 +77,23 @@ Rolling average, running total, percent stack, trend line (`trend.ts`) and targe
 - **Groups are judged against all the others together**, `$others` among them, and the more strictly the more there are. That holds only where each person is in one group, as in a funnel or a retention, which take the value of a person's first event.
 - **A funnel that counts once per property has no range and no word** (`oncePer`). Both are worked out for people. One person's tries are too much alike for that, and can be in several groups.
 
+## New and lost
+
+- **Everybody in a bar is in one of three groups**: new (for the first time ever), back (known from before, but not in the bar before) or stayed (in the bar before too). Lost are those of the bar before who aren't in this one, so stayed and lost add up to the bar before.
+- **`lost_count` is missing while a bar is still running**, and reads 0 off the message. `barsOf` asks whether it's set. That 0 is never printed, nor written to a file.
+- **Its bars are a day, a week or a month.** `shortestBars` makes a day of anything shorter before the app asks, and the server does the same for a dashboard by the hour. So label by the answer's `granularity`, never by the one picked.
+- It has no breakdown and no comparison yet, and never counts visitors who declined cookies. The form keeps what the chart before it had, sends none of it, and gives it back with that chart.
+
+## User flows
+
+- **From the start of a visit a flow counts visits, and at an event it counts people**, each of them once. No chart mixes the two. The form keeps which in `form`, and `pickedEvent` tells it of a query.
+- **Between two events its two numbers are those of a funnel** with the same events, dates and time limit. The server works them out twice, so what changes in one changes in the other.
+- **A node goes by `is_others` and `role`, never by its id or label.** An event can have any name.
+- **Three nodes are grey, and each looks different**: other steps together are plain, a pause is hollow, more steps are striped. None is an event, so none has an event's colour.
+- **Only an answer with a `total` is about people.** An older server drops `after` and `before` and answers from the start of each visit. The chart says so instead of drawing it.
+- **The usual number of steps is sent as 0.** Written out it would be another query, which no stored answer is for.
+- "(others)" leads to no people: no list can ask for it.
+
 ## Retention
 
 - **An answer comes in one of two shapes.** Who came back in each bucket has points, within the dates of the chart. Everything else has `values`, one for each column, and counts until now: every other measure, and who came back too once a day is 24 hours or the columns are ranges. Ask `hasValues` of a query and `asksForValues` of a form.
@@ -120,7 +137,7 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **A part of a chart leads to its events and people too**: what a click or a drag marks, a ranking's row, a country, and on the Insights page the whole chart. `partLinks` adds the part's value as a filter, which the server counts as the chart did, with the empty value as "is not set".
 - **A click on none of several series, or a drag across them, leads to their events only.** Somebody can be in more than one, so the chart has no number for their people.
 - **A list of people can be shorter than the chart's number.** A trend counts IDs, so somebody who looks around and then signs in is two there, and one in the list.
-- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
+- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and retention, which follows people from event to event. A step or a band of a user flow leads to its people by the flow's whole query (`lib/path-people.ts`). A flow from the start of a visit counts visits, so it leads nowhere. A funnel's step leads to its people by the funnel's whole query (`lib/funnel-people.ts`).
 - **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.
 
 ## Links from an assistant

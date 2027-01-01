@@ -1,11 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { i18n } from '@/lib/language'
+import { translatePage } from '@/test/page-translator'
+import { sentence } from '@/test/sentence'
 import { timed } from '@/test/step-timing'
 import type { OncePer } from '../once-per'
 import { FunnelBreakdownView, FunnelChart } from './funnel-chart'
+import { LaterStepLine } from './later-step-line'
 
 const EMBER = {
   id: 'installed-ember' as const,
@@ -105,7 +109,7 @@ it('keeps the box of a step inside the chart, even one as wide as the chart', ()
   }
 })
 
-describe('a name too long for its step', () => {
+describe('the name of a step', () => {
   const part = (label: string) => ({
     label,
     color: '#888888',
@@ -132,6 +136,98 @@ describe('a name too long for its step', () => {
     expect(named('truncate', { compact: true })).toEqual(names)
     cleanup()
     expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+  })
+
+  // The vendored chart gives it 16% of the funnel's height, and so little is less than a line in a small tile.
+  it('keeps the height of its line however low the funnel is, and so does its count', () => {
+    const names = ['checkout_started', 'checkout_completed']
+    expect(named('min-h-5', { compact: true })).toEqual(names)
+    cleanup()
+    expect(named('min-h-5', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+    cleanup()
+    expect(named('min-h-6', { parts: ['Chrome', 'Firefox'] })).toEqual(['9', '4'])
+  })
+})
+
+describe('in a narrow box', () => {
+  const COUNTS = [12_400, 10_168, 8_338, 6_837, 5_606, 4_597, 3_769, 3_091]
+  const part = (label: string, steps: number, counts = COUNTS) => ({
+    label,
+    color: '#888888',
+    steps: stepsOf(...counts.slice(0, steps)),
+  })
+
+  const drawn = (width: number, ...series: ReturnType<typeof part>[]) => {
+    cleanup()
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(128)
+    const { container } = render(<FunnelChart series={series} />)
+    return [...container.querySelectorAll<HTMLElement>('.isolate')].map(chart => {
+      const numbers = [...chart.querySelectorAll('.cursor-pointer.absolute span')].map(el => el.textContent)
+      return {
+        counts: numbers.filter(text => /^[\d.]+K?$/.test(text ?? '')).length,
+        percentages: numbers.filter(text => text?.endsWith('%')),
+      }
+    })
+  }
+  const SHARES = ['100%', '82%', '67%', '55%', '45%', '37%', '30%', '25%']
+
+  it('leaves out numbers that are wider than a step, and has them in its box', () => {
+    expect(drawn(275, part('All', 4))).toEqual([{ counts: 4, percentages: SHARES.slice(0, 4) }])
+    expect(drawn(340, part('All', 8))).toEqual([{ counts: 0, percentages: SHARES }])
+    // 100% says the least, so it goes first, wherever it stands.
+    expect(drawn(300, part('All', 8))).toEqual([{ counts: 0, percentages: SHARES.slice(1) }])
+    const nobodyLeftAtFirst = [COUNTS[0], ...COUNTS]
+    expect(drawn(300, part('All', 8, nobodyLeftAtFirst))).toEqual([{ counts: 0, percentages: SHARES.slice(1, 7) }])
+    expect(drawn(200, part('All', 8))).toEqual([{ counts: 0, percentages: [] }])
+
+    fireEvent.mouseEnter(document.querySelectorAll('.cursor-pointer.absolute')[1])
+    expect(screen.getByText('Completed').nextSibling?.textContent).toBe('10.2K')
+    expect(screen.getByText('From start').nextSibling?.textContent).toBe('82.0%')
+  })
+
+  it('leaves them out of all the parts of a split, or of none', () => {
+    const small = part('Japan', 8, [638, 523, 429, 352, 288, 237, 194, 159])
+    expect(drawn(340, small)[0].counts).toBe(8)
+    expect(drawn(340, part('India', 8), small).map(({ counts }) => counts)).toEqual([0, 0])
+  })
+
+  it('keeps each part of a split high enough for its numbers', () => {
+    drawn(112, part('India', 3), part('Japan', 3))
+    const charts = [...document.querySelectorAll('.isolate')]
+    expect(charts.map(chart => chart.classList.contains('min-h-32'))).toEqual([true, true])
+  })
+
+  it('takes the space beside a percentage first', () => {
+    const spaceAt = (width: number) => {
+      drawn(width, part('All', 8))
+      const chart = document.querySelector<HTMLElement>('.isolate')
+      // The vendored chart has no prop for it, so ours finds the percentages by a class that an update can change.
+      const [, target = 'none'] = chart?.className.match(/\[&_(\S+)]:px-\(--space\)/) ?? []
+      expect(chart?.querySelectorAll(target)).toHaveLength(8)
+      expect(chart?.className).toContain(`[&_${target}:empty]:hidden`)
+      return Number.parseFloat(chart?.style.getPropertyValue('--space') ?? '')
+    }
+    expect(spaceAt(800)).toBe(12)
+    expect(spaceAt(360)).toBeGreaterThan(1)
+    expect(spaceAt(360)).toBeLessThan(12)
+  })
+
+  it('has two funnels beside each other only where every step has room in both', () => {
+    const least = (steps: number) => {
+      cleanup()
+      const { container } = render(<FunnelChart series={[part('India', steps), part('Japan', steps)]} />)
+      const columns = container.querySelector<HTMLElement>('.grid')?.style.gridTemplateColumns
+      return Number(columns?.match(/min\(100%, ([\d.]+)px\)/)?.[1])
+    }
+    expect(least(2)).toBe(192)
+    expect(least(4)).toBe(192)
+    expect(least(8)).toBe(384)
+
+    // 12.4K is longer in Russian.
+    i18n.loadAndActivate({ locale: 'ru', messages: {} })
+    onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
+    expect(least(4)).toBeGreaterThan(192)
   })
 })
 
@@ -289,5 +385,79 @@ describe('a funnel that counts once per property', () => {
     step()
     expect(screen.getByText('From previous')).toBeTruthy()
     expect(container.textContent).not.toMatch(/Without|likely|chance/)
+  })
+})
+
+describe('a funnel split by its third step', () => {
+  const PAID = { UPI: [180, 150], Card: [140, 84], Netbanking: [50, 28], Wallet: [30, 18] }
+  const parts = Object.entries(PAID).map(([label, counts]) => ({
+    label,
+    color: '#888888',
+    breakdown: { payment_method: label },
+    firstStep: 3,
+    steps: ['payment_started', 'order_paid'].map((name, i) => ({ name, label: name, count: counts[i] })),
+  }))
+  const never = {
+    label: 'Never got to payment_started',
+    color: '#888888',
+    neverGotTo: 'payment_started',
+    steps: [
+      { name: 'product_viewed', count: 600 },
+      { name: 'added_to_cart', count: 200 },
+    ],
+  }
+  const STARTS_THERE = /got to payment_started\. Each funnel starts there\.$/
+  const under = (head: string) => screen.getByText(head).parentElement?.textContent
+  const rowOfNever = () => screen.queryByText(sentence('Never got to payment_started'))?.parentElement?.textContent
+
+  it('says how many got there, and has whoever did not in a row without a rate', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={[...parts, never]} />)
+    expect(screen.getByText(sentence(STARTS_THERE)).textContent).toBe(
+      '400 of 1K got to payment_started. Each funnel starts there.',
+    )
+    expect(rowOfNever()).toBe('Never got to payment_startedPeople600')
+    expect(under('Highest conversion rate')).toBe('Highest conversion rateUPI83.3%likely real')
+    expect(under('Most conversions')).toBe('Most conversionsUPI150')
+    // Held against the other parts alone.
+    expect(screen.getAllByText('could be chance')).toHaveLength(2)
+  })
+
+  it('has no such row where everybody got there', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={parts} />)
+    expect(screen.getByText(sentence(STARTS_THERE)).textContent).toBe(
+      '400 of 400 got to payment_started. Each funnel starts there.',
+    )
+    expect(rowOfNever()).toBeUndefined()
+  })
+
+  it('has them alone where nobody got there', () => {
+    render(<FunnelBreakdownView series={[never]} />)
+    expect(screen.getByText(sentence('Nobody got to payment_started, so there are no parts to compare.'))).toBeTruthy()
+    expect(rowOfNever()).toBe('Never got to payment_startedPeople600')
+    expect(screen.queryByText('Highest conversion rate')).toBeNull()
+  })
+
+  it('counts them by the property where the funnel does', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={[...parts, never]} oncePer={{ property: 'order_id', steps: [] }} />)
+    expect(rowOfNever()).toBe('Never got to payment_startedorder_id600')
+  })
+
+  it.each([
+    ['how many got there', parts, '400 of 400 got to payment_started. Each funnel starts there.'],
+    ['that nobody did', [never], 'Nobody got to payment_started, so there are no parts to compare.'],
+  ])('says %s after the next answer, on a page that a browser has translated', (_, next, line) => {
+    const { container, rerender } = render(<LaterStepLine series={[...parts, never]} />)
+    translatePage(container)
+    rerender(<LaterStepLine series={next} />)
+    expect(container.textContent).toBe(line)
+  })
+
+  it('says nothing of it in a split by the first step', () => {
+    giveSize()
+    render(<FunnelBreakdownView series={parts.map(({ firstStep: _, ...part }) => part)} />)
+    expect(screen.queryByText(sentence(STARTS_THERE))).toBeNull()
   })
 })

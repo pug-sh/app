@@ -25,7 +25,7 @@ import { formatTooltipDate } from '../insights/charts/helpers'
 import type { EndCaption } from '../insights/charts/still-counting'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
+import { drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
 import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
@@ -45,8 +45,9 @@ import { lowerIsBetter, sessionFormat } from '../insights/sessions'
 import type { Counted } from '../insights/still-counting'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { seriesTrends } from '../insights/trend'
+import { useOverTime } from '../insights/use-over-time'
 import { buildSankeyData, userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { linesAtZero, showsUsualRange, useChartUsual } from '../insights/usual-range'
+import { linesAtZero, rangesByStart, showsUsualRange, useChartUsual } from '../insights/usual-range'
 import { formatValue, tileValueFormat } from '../insights/value-format'
 import { SERVER_BREAKDOWN_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiReason, KpiTile, kpiBlockedReason } from './kpi-tile'
@@ -186,20 +187,25 @@ export const InsightTileView = ({
     rolling,
     runningTotal,
   })
+  const sentSeries = useMemo(
+    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
+    [result, kindOrder],
+  )
+  // Apart from the lines that were sent, which stay the same when a band lands behind them.
   const trendSeries = useMemo(() => {
-    if (result.case !== 'trends') return []
-    const { series } = result.value
-    return series.length === 0 && usualShown ? linesAtZero(result.value, spec) : sortTrendSeries(series, kindOrder)
-  }, [result, kindOrder, usualShown, spec])
-  const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
+    if (sentSeries.length > 0 || result.case !== 'trends') return sentSeries
+    return linesAtZero(usualShown ? rangesByStart(result.value.usualRange?.points ?? []) : usualHours, spec)
+  }, [sentSeries, result, usualShown, usualHours, spec])
+  const funnelResult = result.case === 'funnel' ? result.value : undefined
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
-  const flowProperty = spec?.userFlow?.nodeProperty
+  const flowQuery = spec?.userFlow
   const userFlow = useMemo(
-    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowProperty) : undefined),
-    [result, flowProperty],
+    () => (result.case === 'userFlow' ? buildSankeyData(result.value, flowQuery) : undefined),
+    [result, flowQuery],
   )
-  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const asked = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const draw = useMemo(() => (unseen ? withoutUnseen(asked, unseen) : asked), [asked, unseen])
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
     [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
@@ -222,9 +228,12 @@ export const InsightTileView = ({
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(
-    () => toFunnelSeriesData(funnelSeriesList, kindOrder),
-    [funnelSeriesList, kindOrder, themeRevision],
+    () => toFunnelSeriesData(funnelResult, kindOrder),
+    [funnelResult, kindOrder, themeRevision],
   )
+  const overTime = useOverTime({ result, spec, granularity, coveredRange, counted }, timeZone)
+  const funnelBefore = comparePrior && compare && 'funnel' in compare ? compare.funnel : undefined
+  const overTimeBefore = useOverTime(funnelBefore, timeZone)
   const retentionLabels = useMemo(
     () =>
       disambiguateLabels(
@@ -381,13 +390,17 @@ export const InsightTileView = ({
         retentionCohorts={retentionCohorts}
         coveredRange={coveredRange}
         funnelSeriesData={funnelSeriesData}
-        funnelResult={result.case === 'funnel' ? result.value : undefined}
+        funnelResult={funnelResult}
+        overTime={overTime}
+        overTimeBefore={overTimeBefore}
         retentionLacks={totalsMissing(spec)}
         retentionResult={result.case === 'retention' ? result.value : undefined}
         resultSpec={spec}
         userFlow={userFlow}
         isHowOften={spec?.insightType === InsightType.HOW_OFTEN}
         howOften={result.case === 'howOften' ? result.value : undefined}
+        isNewAndLost={spec?.insightType === InsightType.NEW_AND_LOST}
+        newAndLost={result.case === 'newAndLost' ? result.value : undefined}
         isWeekdayHour={spec?.insightType === InsightType.WEEKDAY_HOUR}
         weekdayHour={result.case === 'weekdayHour' ? result.value : undefined}
         isMap={isMap}

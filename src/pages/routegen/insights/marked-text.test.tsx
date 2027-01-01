@@ -22,6 +22,7 @@ import { createFilter } from '@/components/event-filters/filter-model'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SUMS, TIMES } from '@/test/how-often-answers'
 import { COUNTRIES } from '@/test/nested-answers'
+import { WEEKS } from '@/test/new-and-lost-answers'
 import { DAY_RANGES, PER_PAYING_PERSON, RETURN_ON_SPEND } from '@/test/retention-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { byTry } from '@/test/tries'
@@ -382,6 +383,14 @@ it.each([
   await open(`it=${InsightType.HOW_OFTEN}`, param('ef', [{ ...rows()[0], ...measure }]))
   await answered()
   expect(screen.getByText(wide(unit))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS.slice(0, 1))
+})
+
+it('marks the text of new and lost', async () => {
+  query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'newAndLost', value: WEEKS } }))
+  await open(`it=${InsightType.NEW_AND_LOST}`, param('ef', rows().slice(0, 1)))
+  await answered()
+  expect(screen.getAllByText(wide('Back after a break')).length).toBeGreaterThan(0)
   expect(unmarked()).toEqual(LETTERS.slice(0, 1))
 })
 

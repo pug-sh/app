@@ -22,9 +22,11 @@ import {
 import {
   EventQuerySchema,
   FilterGroupSchema,
+  type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   RetentionDayRangeSchema,
+  UserFlowQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FilterGroupSchema as ProfileFilterGroupSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { formatCount } from './intl'
@@ -58,6 +60,13 @@ const maxNumber = (field: DescField) => {
   const { type } = rulesOf(field)
   if (type.case !== 'int32' || type.value.lessThan.case !== 'lte') return undefined
   return type.value.lessThan.value
+}
+
+// A duration field's `lte` in seconds, or undefined where the proto sets none.
+const maxSeconds = (field: DescField) => {
+  const { type } = rulesOf(field)
+  if (type.case !== 'duration' || type.value.lessThan.case !== 'lte') return undefined
+  return Number(type.value.lessThan.value.seconds)
 }
 
 // A double field's `gte` and `lte`. An end that the proto leaves open stays open.
@@ -96,6 +105,9 @@ export const QUERY_LIMITS = {
   dayRanges: maxItems(InsightQuerySpecSchema.field.retentionDayRanges),
   lastDay: maxNumber(RetentionDayRangeSchema.field.lastDay),
   splitValues: maxNumber(InsightQuerySpecSchema.field.breakdownLimit),
+  flowReach: maxSeconds(UserFlowQuerySchema.field.within),
+  flowLeftOut: maxItems(UserFlowQuerySchema.field.leaveOut),
+  flowStepLength: maxLength(UserFlowQuerySchema.field.leaveOut),
 }
 
 // Ingest takes any property's name. A query refuses one that is too long or has a space in it.
@@ -104,11 +116,15 @@ export const isQueryable = (property: string) =>
 
 export const PERCENTILE_RANGE = numberRange(EventQuerySchema.field.percentile)
 
-// The limits no field option holds: they sit in two CEL rules on InsightQuerySpec, `insight_query_spec.funnel_max_steps`
-// and `insight_query_spec.user_flow_max_hops_range`. query-limits.test.ts runs the validator at each of them and one past
-// it, so they can't drift apart.
+// The limits no field option holds: they sit in three CEL rules on InsightQuerySpec, `insight_query_spec.funnel_max_steps`,
+// `insight_query_spec.user_flow_max_hops_range` and `insight_query_spec.breakdown_step_before_last`. query-limits.test.ts
+// runs the validator at each of them and one past it, so they can't drift apart.
 export const FUNNEL_MAX_STEPS = 20
 export const FLOW_MAX_HOPS = 10
+
+/** Whether a funnel is split by what people had at its last step. Nothing comes after that one to compare. */
+export const splitsByLastStep = ({ insightType, events, breakdowns, breakdownStep }: InsightQuerySpec) =>
+  insightType === InsightType.FUNNEL && breakdowns.length > 0 && breakdownStep > 1 && breakdownStep >= events.length
 
 export const formatLimit = formatCount
 
@@ -187,6 +203,7 @@ function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string,
   const spec = message.message
   if (!isMessage(spec, InsightQuerySpecSchema) || spec.insightType !== InsightType.FUNNEL) return
   if (spec.events.length > FUNNEL_MAX_STEPS) yield funnelSteps()
+  if (splitsByLastStep(spec)) yield t`Nothing comes after the last step to compare`
 }
 
 // The first limit a message breaks, in plain words, or undefined when it keeps to every limit. The Overview's charts ask
