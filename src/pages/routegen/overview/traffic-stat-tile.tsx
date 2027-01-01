@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { type Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { emptyValueLabel } from '@/lib/property-values'
 import type { CompareTo } from '../dashboards/compare-query'
 import { StatTile } from './stat-tile'
 import { filterValues, SCREEN_NAME_PROPERTY } from './traffic-filters'
@@ -23,7 +24,8 @@ import {
 // text, or a page that a browser translates keeps the one before.
 const pageviewsLabel = (kind: NavKind, filters: readonly ActiveFilter[]) => {
   const isWeb = kind === 'page_view'
-  const pages = filterValues(filters, isWeb ? '$pathname' : SCREEN_NAME_PROPERTY)
+  const property = isWeb ? '$pathname' : SCREEN_NAME_PROPERTY
+  const pages = filterValues(filters, property)
   const count = pages.length
   if (count === 0) return trafficStatLabel('pageviews', kind)
   if (count > 1) {
@@ -31,9 +33,11 @@ const pageviewsLabel = (kind: NavKind, filters: readonly ActiveFilter[]) => {
       ? plural(count, { one: 'Views of # page', other: 'Views of # pages' })
       : plural(count, { one: 'Views of # screen', other: 'Views of # screens' })
   }
+  // A link can hold an empty one.
+  const name = pages[0] || emptyValueLabel(property)
   const page = (
-    <span translate="no" title={pages[0]}>
-      {pages[0]}
+    <span translate="no" title={name}>
+      {name}
     </span>
   )
   return (

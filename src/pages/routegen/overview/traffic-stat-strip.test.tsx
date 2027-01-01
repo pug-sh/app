@@ -166,6 +166,7 @@ describe('the name of Pageviews', () => {
   it.each<[string, NavKind, [property: string, value: string][], string]>([
     ['without a filter', 'page_view', [], 'Pageviews'],
     ['of a page', 'page_view', [[PAGE, '/search']], 'Views of /search'],
+    ['of a page without a name', 'page_view', [[PAGE, '']], 'Views of (not set)'],
     [
       'of a page and a source',
       'page_view',
@@ -186,6 +187,7 @@ describe('the name of Pageviews', () => {
     ],
     ['of a source', 'page_view', [[SOURCE, 'google.com']], 'Pageviews'],
     ['of a screen', 'screen_view', [[SCREEN_NAME_PROPERTY, 'Search']], 'Views of Search'],
+    ['of a screen without a name', 'screen_view', [[SCREEN_NAME_PROPERTY, '']], 'Views of (not set)'],
     [
       'of two screens',
       'screen_view',
