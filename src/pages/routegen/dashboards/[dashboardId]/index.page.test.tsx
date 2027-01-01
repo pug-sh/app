@@ -1181,6 +1181,7 @@ describe('a short range on a dashboard by week or month', () => {
   const expectDrawn = (...expected: string[]) => waitFor(() => expect(drawn()).toEqual(expected))
   const expectAll = (expected: string) => expectDrawn(expected, expected, expected)
   const between = (first: number, last: number) => `tf=${first}&tt=${last}`
+  const updatedAt = (minute: number) => timestampFromDate(new Date(Date.UTC(2026, 11, 18, 9, minute)))
 
   // A Friday.
   beforeEach(atNoon)
@@ -1297,6 +1298,46 @@ describe('a short range on a dashboard by week or month', () => {
     expect(urlParam('gr')).toBe(`${Granularity.DAY}`)
   })
 
+  // By week anyway, the 30 days say nothing of what was picked.
+  it('has every tile by the Week that somebody picked also after a longer range', async () => {
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2026-09-14')
+    await pick('time', 'Yesterday')
+    await pick('granularity', 'Week')
+    await expectAll('WEEK from 2026-12-14')
+    await pick('time', 'Last 30 days')
+    await expectAll('WEEK from 2026-11-16')
+    await pick('time', 'Yesterday')
+    await expectAll('WEEK from 2026-12-14')
+    expect(chip('granularity').textContent).toBe('granularityWeek')
+  })
+
+  it('has it in the address too, and after a newer version of the dashboard is read', async () => {
+    const answer = holdRead()
+    await openListed(boardBy(Granularity.WEEK, { updateTime: updatedAt(0) }))
+    await pick('granularity', 'Week')
+    expect(urlParam('gr')).toBe(`${Granularity.WEEK}`)
+    await answer(boardBy(Granularity.WEEK, { updateTime: updatedAt(1) }))
+    await pick('time', 'Yesterday')
+    await expectAll('WEEK from 2026-12-14')
+  })
+
+  // With February 29 among them, 12 months are too long to go by day. Nobody picked their weeks.
+  it('goes by day again after a range that was too long for the Day that somebody picked', async () => {
+    vi.setSystemTime(new Date('2028-12-18T12:00:00Z'))
+    boardBy(Granularity.WEEK)
+    open('/dashboards/d5')
+    await expectAll('WEEK from 2028-09-18')
+    await pick('time', 'Yesterday')
+    await pick('granularity', 'Day')
+    await expectAll('DAY from 2028-12-17')
+    await pick('time', 'Last 12 months')
+    await expectAll('WEEK from 2027-12-13')
+    await pick('time', 'Yesterday')
+    await expectDrawn('DAY from 2028-12-17', 'DAY from 2028-12-17', 'WEEK from 2028-12-11')
+  })
+
   it('says Week where each of its tiles keeps its weeks', async () => {
     boardBy(Granularity.WEEK, { tiles: [numberTile('t8', 'visit', AggregationType.UNIQUE_USERS)] })
     open('/dashboards/d5')
@@ -1329,10 +1370,9 @@ describe('a short range on a dashboard by week or month', () => {
   // The dashboard went from weeks to days since this browser's copy of it, and somebody picked weeks there after that.
   it('has the granularity of a link, though its copy from before had the same for its own', async () => {
     const answer = holdRead()
-    const updateTime = (minute: number) => timestampFromDate(new Date(Date.UTC(2026, 11, 18, 9, minute)))
-    await openListed(boardBy(Granularity.WEEK, { updateTime: updateTime(0) }), undefined, `?gr=${Granularity.WEEK}`)
+    await openListed(boardBy(Granularity.WEEK, { updateTime: updatedAt(0) }), undefined, `?gr=${Granularity.WEEK}`)
     await expectAll('WEEK from 2026-09-14')
-    await answer(boardBy(Granularity.DAY, { updateTime: updateTime(1) }))
+    await answer(boardBy(Granularity.DAY, { updateTime: updatedAt(1) }))
     await settle()
     await expectAll('WEEK from 2026-09-14')
     expect(urlParam('gr')).toBe(`${Granularity.WEEK}`)
@@ -1427,6 +1467,7 @@ describe('a short range on a dashboard by week or month', () => {
     fireEvent.click(settings.getByRole('button', { name: '4-week average' }))
     await expectDrawn('WEEK from 2026-12-07', 'DAY from 2026-12-07', 'WEEK from 2026-12-07')
   })
+
 })
 
 describe('a tile further down than the page has scrolled', () => {
