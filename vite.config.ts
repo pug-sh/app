@@ -61,6 +61,18 @@ const CUT_NAME = `export function fitLabel(polygon, options) {
   return longest;
 }`.replaceAll('\n', ' ')
 
+// Where neither side of the pointer has room for the box, as on a phone, upstream lets it run past the page, or the tile
+// of a dashboard, which cut it. It stops at their left edge, or at the right one where it is wider than they are, since
+// its numbers are on that side.
+const KEEP_IN_VIEW = `function keepInView(left, width, container) {
+  if (left >= 0) return left;
+  let edge = container;
+  while (edge.parentElement && !/clip|hidden|auto|scroll/.test(getComputedStyle(edge).overflowX)) edge = edge.parentElement;
+  const view = edge.getBoundingClientRect();
+  const start = view.left - container.getBoundingClientRect().left;
+  return Math.max(left, Math.min(start + 4, start + view.width - width - 4));
+}`.replaceAll('\n', ' ')
+
 // bklit pads the y-domain a tenth past the peak, then rounds it at d3's default ten ticks while labelling five, so plots
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
 const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
@@ -77,6 +89,10 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
       'return scaleTime()\n      .domain([minTime, maxTime])\n      .range([xEdgeInset, innerWidth - xEdgeInset]);',
       'const bars = xEdgeInset > 0 && !xDomain; return scaleTime()\n      .domain(bars ? plotData.map(xAccessor) : [minTime, maxTime])\n      .range(bars ? plotData.map((_, i) => (2 * i + 1) * xEdgeInset) : [xEdgeInset, innerWidth - xEdgeInset]);',
     ],
+  ],
+  'tooltip/tooltip-box.tsx': [
+    ['function resolveTooltipTarget(', `${KEEP_IN_VIEW} function resolveTooltipTarget(`],
+    ['const tx = target.left;', 'const tx = keepInView(target.left, tooltipWidthRef.current, container);'],
   ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
