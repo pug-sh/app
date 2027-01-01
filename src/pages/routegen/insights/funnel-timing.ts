@@ -49,7 +49,9 @@ export const isEstimated = ({ timed = 0, sample }: TimingRow) => timed > sample.
 
 const hasSample = ({ timing }: FunnelStep) => !!timing?.sampleSeconds.length
 
-export const drawsTimes = ({ steps }: Pick<FunnelSeriesData, 'steps'>) => steps.some(hasSample)
+/** Whether a plot shows any of its times. It leaves out whoever never got to the step that splits the funnel. */
+export const drawsTimes = ({ neverGotTo, steps }: Pick<FunnelSeriesData, 'neverGotTo' | 'steps'>) =>
+  !neverGotTo && steps.some(hasSample)
 
 /** Whether an older server answered, which measures times and doesn't send any of them. */
 export const lacksSamples = (series: readonly Pick<FunnelSeriesData, 'steps'>[]) =>

@@ -35,6 +35,20 @@ const trendTile = (viewMode = DashboardTileViewMode.PIE) =>
     },
   })
 
+it('offers a funnel over time what can be drawn beside a rate', () => {
+  const events = ['signup', 'purchase'].map(kind => ({ event: { kind } }))
+  const spec = { insightType: InsightType.FUNNEL, events, includePoints: true }
+  const tile = create(DashboardTileSchema, {
+    viewMode: DashboardTileViewMode.BAR_GROUPED,
+    content: { case: 'insight', value: { spec } },
+  })
+  render(<DisplayTab tile={tile} onPatch={vi.fn()} />)
+  expect(screen.getByRole('checkbox', { name: 'Trend line' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Add target line' })).toBeTruthy()
+  for (const name of ['Running total', 'Percent stack', 'Show legend']) expect(screen.queryByText(name)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^view/ })).toBeNull()
+})
+
 describe('DisplayTab legend options', () => {
   it('shows the legend by default and stores the inverse hide flag', () => {
     const onPatch = vi.fn()

@@ -985,23 +985,30 @@ describe('a chart given what is usual', () => {
     })
   })
 
-  it('says when a band is drawn, and when it goes with a range that has no events', async () => {
+  it.each<[string, ContentProps['usual'], Granularity]>([
+    ['nothing usual', undefined, Granularity.HOUR],
+    ['what is usual for one hour alone', usualAt(PLAIN, NEXT_DAY, NEXT_DAY.from.getTime()), Granularity.HOUR],
+    ['daily buckets', usualFor(PLAIN, NEXT_DAY), Granularity.DAY],
+  ])('says when a band is drawn, and when it goes with a range that has no events and %s', async (_, usual, by) => {
     const onBandDrawn = vi.fn()
     const { rerender } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
     await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
 
     query.mockImplementation(async (request: QueryRequest) => hoursOf(request, []))
-    rerender(chart(PLAIN, usualFor(PLAIN, NEXT_DAY), { timeRangeOverride: NEXT_DAY, onBandDrawn }))
+    rerender(chart(PLAIN, usual, { timeRangeOverride: NEXT_DAY, granularityOverride: by, onBandDrawn }))
     expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
-    expect(onBandDrawn).toHaveBeenLastCalledWith(false)
+    await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(false))
   })
 
-  it('keeps the band over a range that has only zeros, and says so', async () => {
+  it.each([
+    ['no events', []],
+    ['only zeros', [0, 0, 0]],
+  ])('keeps the band over a range that has %s, and says so', async (_, counts) => {
     const onBandDrawn = vi.fn()
-    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [0, 0, 0]))
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, counts))
     const { container } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
-    await waitFor(() => expect(bands(container)).toHaveLength(1))
-    expect(onBandDrawn).toHaveBeenLastCalledWith(true)
+    await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
+    expect(bands(container)).toHaveLength(1)
     expect(screen.queryByText('No events recorded in this period')).toBeNull()
   })
 
@@ -1295,6 +1302,15 @@ describe('a tile over a query limit', () => {
 
     // Held back or not: what it says is known already.
     expect(screen.getByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  // Only one made outside the editor can be saved like that. A tile has no room for a link.
+  it('says of a funnel split by its last step why there is no chart', async () => {
+    const split = { insightType: InsightType.FUNNEL, breakdowns: [{ property: 'plan' }], breakdownStep: 2 }
+    render(tile(DAY, Granularity.HOUR, create(QueryRequestSchema, { spec: { ...split, events: events(2) } })))
+    expect(await screen.findByText('Nothing comes after the last step to compare.')).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
     expect(query).not.toHaveBeenCalled()
   })
 

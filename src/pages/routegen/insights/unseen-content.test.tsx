@@ -9,10 +9,12 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   RetentionSeriesSchema,
   UserFlowResultSchema,
   WeekdayHourResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { answerWith, periodFrom } from '@/test/new-and-lost-answers'
 import { sentence } from '@/test/sentence'
 import { InsightsContent } from './content'
 import { buildSankeyData } from './user-flow'
@@ -61,13 +63,15 @@ const base: Props = {
   unseen: ['wishlist_added'],
 }
 
+// The event that isn't in has a line of zeros, as in the server's answer.
+const days = daily(3, 5, 4).map(({ date, values }) => ({ date, values: [...values, 0] }))
 const purchases = {
-  resultSeriesCount: 1,
-  chartData: daily(3, 5, 4),
-  points: daily(3, 5, 4),
-  seriesNames: ['purchase'],
-  seriesColors: [{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }],
-  seriesAggregations: [AggregationType.TOTAL],
+  resultSeriesCount: 2,
+  chartData: days,
+  points: days,
+  seriesNames: ['purchase', 'wishlist_added'],
+  seriesColors: ['#4c8dff', '#e0803a'].map(line => ({ line, fill: `${line}1a`, dot: line })),
+  seriesAggregations: [AggregationType.TOTAL, AggregationType.TOTAL],
 }
 
 const NONE_YET = 'No wishlist_added events yet'
@@ -137,6 +141,16 @@ describe('a chart with nothing to draw', () => {
         resultCase: 'howOften',
         howOften: create(HowOftenResultSchema, {}),
         resultSpec: asked({ insightType: InsightType.HOW_OFTEN, events: about('wishlist_added') }),
+      },
+    ],
+    [
+      'new and lost',
+      {
+        ...NOT_TRENDS,
+        isNewAndLost: true,
+        resultCase: 'newAndLost',
+        newAndLost: create(NewAndLostResultSchema, answerWith(Granularity.WEEK, [periodFrom('2026-12-20', [0, 0, 0])])),
+        resultSpec: asked({ insightType: InsightType.NEW_AND_LOST, events: about('wishlist_added') }),
       },
     ],
     [

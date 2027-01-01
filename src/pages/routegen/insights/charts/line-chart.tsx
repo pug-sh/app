@@ -7,7 +7,7 @@ import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart } from '@/lib/insights-link'
 import type { Goal } from '../analysis'
-import type { Counted } from '../still-counting'
+import type { Counted, OpenEnd } from '../still-counting'
 import type { Trends } from '../trend'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
@@ -16,6 +16,7 @@ import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import {
   type ChartBand,
   type ChartComparison,
+  type ChartHover,
   compareLineProps,
   quietWidth,
   SERIES_CURVE,
@@ -47,6 +48,8 @@ export const LineChart = memo(function LineChart({
   goals = [],
   trends,
   counted,
+  end,
+  hover,
   onEndCaption,
   className = 'h-70 w-full',
 }: {
@@ -63,6 +66,9 @@ export const LineChart = memo(function LineChart({
   goals?: readonly Goal[]
   trends?: Trends
   counted?: Counted
+  // In place of `counted`, where a bucket can still rise after it is over.
+  end?: OpenEnd
+  hover?: ChartHover
   onEndCaption?: (caption: EndCaption | undefined) => void
   className?: string
 }) {
@@ -72,7 +78,7 @@ export const LineChart = memo(function LineChart({
     seriesColors,
     granularity,
     timeZone,
-    { valueFormat, comparison, band, goals, trends, counted },
+    { valueFormat, comparison, band, goals, trends, counted, end, hover },
   )
   const style = useAtomValue(themeStyleAtom)
   const paint = useId()

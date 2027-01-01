@@ -1,7 +1,11 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type GetFilterSchemaResponse,
+  GetFilterSchemaResponseSchema,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
 
 const { getFilterSchema } = vi.hoisted(() => ({ getFilterSchema: vi.fn() }))
 
@@ -149,5 +153,94 @@ describe("a whole chart's properties", () => {
   it('are still told apart by event', async () => {
     const { kindSchemas } = await offered('purchase', 'wishlist_added')
     expect(kindSchemas?.map(({ unseen }) => !!unseen)).toEqual([false, true])
+  })
+})
+
+// A funnel can be split by a property that only one of its steps has.
+describe('what any of its events has', () => {
+  const keys = (of: Record<string, number>) =>
+    Object.entries(of).map(([name, count]) => ({ name, count: BigInt(count) }))
+  const sent = (own: Record<string, number>, auto: Record<string, number> = {}) =>
+    create(GetFilterSchemaResponseSchema, {
+      events: ['added', 'started', 'paid'].map(name => ({ name })),
+      customPropertyKeys: keys(own),
+      autoPropertyKeys: keys(auto),
+    })
+  const SENT: Record<string, GetFilterSchemaResponse> = {
+    added: sent({ product_id: 90, cart_id: 60 }, { $country: 90 }),
+    started: sent({ cart_id: 50, payment_method: 50 }, { $country: 50 }),
+    paid: sent({ order_id: 30, payment_method: 30 }, { $country: 30, $city: 9 }),
+  }
+  const ALL = sent({ plan: 1 })
+
+  const open = (first: string[]) =>
+    renderHook(
+      ({ kinds }) => useGlobalFilterSchema({ baseSchema: ALL, baseSchemaError: null, selectedEventKinds: kinds }),
+      { initialProps: { kinds: first } },
+    )
+  const counted = (schema: GetFilterSchemaResponse | null) =>
+    schema && [...schema.autoPropertyKeys, ...schema.customPropertyKeys].map(({ name, count }) => [name, Number(count)])
+
+  beforeEach(() => {
+    getFilterSchema.mockImplementation(async ({ eventKind }) => SENT[eventKind] ?? sent({}))
+  })
+
+  it('is listed apart from what all of them have, the most sent first', async () => {
+    const { result } = open(['added', 'started', 'paid'])
+    await waitFor(() => expect(counted(result.current.schema)).toEqual([['$country', 90]]))
+    expect(counted(result.current.anySchema)).toEqual([
+      ['$country', 170],
+      ['$city', 9],
+      ['cart_id', 110],
+      ['product_id', 90],
+      ['payment_method', 80],
+      ['order_id', 30],
+    ])
+  })
+
+  it('is the same list for one event, and for none', async () => {
+    const { result, rerender } = open(['paid'])
+    await waitFor(() => expect(counted(result.current.anySchema)).toEqual(counted(SENT.paid)))
+    expect(result.current.schema).toEqual(result.current.anySchema)
+    rerender({ kinds: [] })
+    expect(counted(result.current.anySchema)).toEqual([['plan', 1]])
+  })
+
+  it('is what Pug knows beforehand only where none of them has come in', async () => {
+    const { result, rerender } = open(['paid', 'wishlist_added'])
+    await waitFor(() => expect(result.current.schemaOf('wishlist_added')?.unseen).toBe(true))
+    expect(counted(result.current.anySchema)).toEqual(counted(SENT.paid))
+    rerender({ kinds: ['add_to_cart', 'wishlist_added'] })
+    await waitFor(() => expect(result.current.anySchema?.unseen).toBe(true))
+    // Only the second has it.
+    expect(names(result.current.anySchema?.customPropertyKeys)).toContain('wishlistId')
+    expect(names(result.current.schema?.customPropertyKeys)).not.toContain('wishlistId')
+  })
+
+  it('is known of one while those of another load', async () => {
+    const { result, rerender } = open(['added'])
+    expect(result.current.schemaOf('added')).toBeUndefined()
+    await waitFor(() => expect(result.current.schemaOf('added')).toBe(SENT.added))
+    expect(result.current.schemaOf('paid')).toBeUndefined()
+
+    getFilterSchema.mockReturnValue(new Promise(() => {}))
+    rerender({ kinds: ['added', 'paid'] })
+    expect(result.current.schemaOf('added')).toBe(SENT.added)
+    expect(result.current.schemaOf('paid')).toBeUndefined()
+    // The lists would say that the new one has all that the others have.
+    expect(result.current.kindSchemas).toBeNull()
+  })
+
+  // They are read in the order of the alphabet, so the failed one is between the other two.
+  it('is known of those that were read where another could not be', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    getFilterSchema.mockImplementation(async ({ eventKind }) => {
+      if (eventKind === 'paid') throw new Error('unavailable')
+      return SENT[eventKind]
+    })
+    const { result } = open(['added', 'started', 'paid'])
+    await waitFor(() => expect(result.current.schemaOf('started')).toBe(SENT.started))
+    expect(result.current.schemaOf('added')).toBe(SENT.added)
+    expect(result.current.schemaOf('paid')).toBeUndefined()
   })
 })

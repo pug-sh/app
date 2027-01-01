@@ -6,7 +6,15 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber, losesFigures } from '@/lib/format'
-import { formatCount, formatDecimal, formatPercent, formatShare, formatShort, numberFormat } from '@/lib/intl'
+import {
+  formatCount,
+  formatDecimal,
+  formatPercent,
+  formatRate,
+  formatShare,
+  formatShort,
+  numberFormat,
+} from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
 // map's key, a band's hover row), 27,412 in full.
@@ -146,6 +154,8 @@ export type ValueFormat = {
   wholeSeconds?: boolean
   // Leaves the decimals off an axis' whole numbers: 25%, beside a line that reads 19.7%. No tile sets it.
   wholeTicks?: boolean
+  // For a share of people, which reads 27.4%. An axis has the digits its ticks need. No tile sets it.
+  isRate?: boolean
 }
 
 // As a clock shows it, and the Overview: with only whole minutes from an hour on, and whole hours from a day on.
@@ -201,6 +211,7 @@ const affix = (format: ValueFormat | undefined, text: string) => `${format?.pref
 
 export const formatValue = (value: number, format: ValueFormat | undefined, room: Room) => {
   if (!Number.isFinite(value)) return '–'
+  if (format?.isRate) return formatRate(value)
   const kind = format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
   const decimals = format?.decimals
   const shown = format?.wholeSeconds ? clockSeconds(value) : value
@@ -213,8 +224,14 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   return affix(format, text)
 }
 
-export const formatAxisValue = (value: number, format: ValueFormat | undefined) =>
-  formatValue(value, format?.wholeTicks && Number.isInteger(value) ? { ...format, decimals: 0 } : format, 'short')
+export const formatAxisValue = (value: number, format: ValueFormat | undefined) => {
+  if (format?.isRate) return percent(value)
+  return formatValue(
+    value,
+    format?.wholeTicks && Number.isInteger(value) ? { ...format, decimals: 0 } : format,
+    'short',
+  )
+}
 
 // Values printed side by side share one precision in Plain, at least two decimals, so 36.5 doesn't sit beside 31.98.
 // Plain keeps its own digits nearer zero than 0.01, and where room is short, from 1,000.

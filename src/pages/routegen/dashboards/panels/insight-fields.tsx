@@ -13,6 +13,7 @@ import { askedRows, rowsMeasure, takesAnyEvent } from '../../insights/event-rows
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
+import { noBreakdownYet } from '../../insights/new-and-lost'
 import { asksForValues, formDays, type RetentionOptionsController } from '../../insights/retention-options'
 import { optionsHint, totalsRowNames } from '../../insights/retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from '../../insights/retention-totals-hint'
@@ -30,6 +31,9 @@ export type InsightFieldsProps = {
   eventFilters: EventFiltersController
   filterState: FilterStateController
   breakdowns: string[]
+  breakdownSchema: GetFilterSchemaResponse | null
+  // Which step of a funnel its breakdowns go by.
+  breakdownStep?: ReactNode
   addBreakdown: (property: string) => void
   removeBreakdown: (property: string) => void
   // Paired so the top-k editor is wired all-or-nothing (passing only one half
@@ -54,6 +58,8 @@ export const InsightFields = ({
   eventFilters,
   filterState,
   breakdowns,
+  breakdownSchema,
+  breakdownStep,
   addBreakdown,
   removeBreakdown,
   topKEditor,
@@ -72,6 +78,7 @@ export const InsightFields = ({
   const isTopK = insightType === InsightType.TOP_K
   const isMap = insightType === InsightType.MAP
   const isHowOften = insightType === InsightType.HOW_OFTEN
+  const isNewAndLost = insightType === InsightType.NEW_AND_LOST
   const { propFilters, addFilter, updateFilter, removeFilter } = filterState
 
   const maxEvents = eventEntryCap(insightType)
@@ -79,8 +86,11 @@ export const InsightFields = ({
   const rows = sentRows.length
   const formulaEditor = insightType === InsightType.TRENDS ? formulas : undefined
   const getEventColor = (eventName: string) => getSeriesColor(eventName).dot
+  // It has none yet, and those of the chart before it are back with that one.
+  const splits = isNewAndLost ? [] : breakdowns
   const breakdownsOff = () => {
     if (insightType === InsightType.WEEKDAY_HOUR) return { reason: notWithWeekdayHour() }
+    if (isNewAndLost) return { reason: noBreakdownYet() }
     return breakdowns.length >= 5 ? { reason: t`Up to 5 breakdowns` } : undefined
   }
 
@@ -180,14 +190,15 @@ export const InsightFields = ({
         {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown), how often or user flow. */}
         {!isTopK && !isMap && !isUserFlow && !isHowOften && (
           <>
-            {propFilters.length > 0 || breakdowns.length > 0 ? <span className="mx-0.5 h-4 w-px bg-border" /> : null}
-            {breakdowns.map(property => (
+            {propFilters.length > 0 || splits.length > 0 ? <span className="mx-0.5 h-4 w-px bg-border" /> : null}
+            {splits.map(property => (
               <BreakdownChip key={property} property={property} onRemove={() => removeBreakdown(property)} />
             ))}
+            {breakdownStep}
             <BreakdownBuilder
-              schema={globalSchema}
+              schema={breakdownSchema}
               schemaError={globalSchemaError}
-              breakdowns={breakdowns}
+              breakdowns={splits}
               onAdd={addBreakdown}
               onRemove={removeBreakdown}
               disabled={breakdownsOff()}

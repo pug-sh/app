@@ -109,6 +109,15 @@ describe('missingId', () => {
     return missingId({ property: 'attempt_id', steps }, series)
   }
 
+  it('takes the steps before a part that starts later for steps they got past', () => {
+    const steps = [780, 421, 203, 90].map(events => ({ events, skipped: 0 }))
+    const countsOf = (...tries: number[]) => tries.map(count => ({ count }))
+    const parts = [{ firstStep: 3, steps: countsOf(203, 90) }]
+    expect(missingId({ property: 'attempt_id', steps }, [...parts, { steps: countsOf(577, 0) }])).toBeUndefined()
+    const nobody = [{ firstStep: 3, steps: countsOf(203, 0) }, { steps: countsOf(577, 218) }]
+    expect(missingId({ property: 'attempt_id', steps }, nobody)).toEqual({ case: 'never', step: 3 })
+  })
+
   it.each<[string, [number, number][], number[]]>([
     [
       'every event has it',

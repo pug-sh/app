@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type Annotation,
   ComparedWindowSchema,
@@ -27,8 +27,7 @@ vi.mock('@/api/rpc', async importOriginal => {
   return { ...actual, annotationsRPCAtom: atom(rpc) }
 })
 
-const YEAR = new Date().getUTCFullYear()
-const at = (month: number, day: number, hour = 0) => new Date(Date.UTC(YEAR, month - 1, day, hour))
+const at = (month: number, day: number, hour = 0) => new Date(Date.UTC(2026, month - 1, day, hour))
 const NOW = at(6, 20, 12)
 const trendsOf = (...kinds: string[]) =>
   create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) })
@@ -98,8 +97,11 @@ const table = () => {
 const answered = () => screen.findByText(/^Nothing unusual/)
 
 beforeEach(() => {
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   rpc.compare.mockReset().mockResolvedValue(answerOf())
 })
+afterEach(() => void vi.useRealTimers())
 
 describe('NoteComparisonRows', () => {
   it('sets what the chart had after a note beside the week before', async () => {
