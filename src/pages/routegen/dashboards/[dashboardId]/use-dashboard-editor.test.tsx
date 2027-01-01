@@ -33,11 +33,19 @@ import {
   InsightQuerySpecSchema,
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  ListResponseSchema,
+  type SavedEvent,
+  SavedEventSchema,
+} from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { savedKind } from '@/lib/saved-events'
 import { refusedBecause } from '@/test/rpc-errors'
+import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { createFormula } from '../../insights/formula-state'
 import { fetchDashboardsAtom, pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
@@ -53,11 +61,13 @@ const { upsert, get, list, getFilterSchema } = vi.hoisted(() => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ upsert, get, list }),
     insightsRPCAtom: atom({ getFilterSchema }),
+    savedEventsRPCAtom: atom(savedEventsRPC),
   }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -156,6 +166,30 @@ const Editor = ({ board = dashboard }: { board?: Dashboard }) => {
   )
 }
 
+// The project's saved events, which come once the test says so.
+const holdSavedEvents = (...savedEvents: SavedEvent[]) => {
+  let answer = () => {}
+  savedEventsRPC.list.mockReturnValue(
+    new Promise(resolve => (answer = () => resolve(create(ListResponseSchema, { savedEvents })))),
+  )
+  return () => answer()
+}
+
+// Edits of one tile within half a second are one step back, so each of these has a second to itself.
+const slowClock = () => {
+  let now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  onTestFinished(() => void clock.mockRestore())
+  const pass = () => void (now += 1_000)
+  const press = (shiftKey = false) => {
+    pass()
+    return act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey, bubbles: true }))
+    })
+  }
+  return { pass, undo: () => press(), redo: () => press(true) }
+}
+
 // Edit the Purchases tile's measure the way its data tab does, then leave it for the other tile.
 const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: InsightQuerySpec) => {
   act(() => result.current.enterEditMode())
@@ -179,6 +213,7 @@ beforeEach(() => {
   upsert.mockReset().mockResolvedValue({ dashboard })
   get.mockReset()
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
+  savedEventsRPC.list.mockReset().mockResolvedValue(create(ListResponseSchema))
 })
 
 describe('saving a dashboard', () => {
@@ -375,6 +410,49 @@ describe('saving a dashboard', () => {
     expect(editor?.canRedo).toBe(true)
   })
 
+  // Whether a saved event needs bots is known with the project's list, and that can come after an edit. As a step, each
+  // Undo took them back alone. Written into every step, they brought the query of one edit into the others.
+  it('takes no step for the bots that a late list of saved events brings, and keeps every edit around them', async () => {
+    const { pass, undo, redo } = slowClock()
+    const land = holdSavedEvents(READ_BY_AI)
+    const board = create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [insightTile('t1', 'Assistants', trendSpec(READ_BY_AI_KIND, AggregationType.UNIQUE_USERS), 0)],
+    })
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, board.id)
+    render(
+      <Provider store={store}>
+        <Editor board={board} />
+      </Provider>,
+    )
+    const counts = () => {
+      const content = store.get(draftAtomFamily(board.id))?.draft.tiles[0]?.content
+      const spec = content?.case === 'insight' ? content.value.spec : undefined
+      return [spec?.includeBots, spec?.includeCookieless, spec?.events[0]?.aggregation]
+    }
+    const { PER_USER_AVG, UNIQUE_USERS } = AggregationType
+    fireEvent.click(screen.getByText('Open Assistants'))
+    fireEvent.click(screen.getByText('Cookieless excluded'))
+    pass()
+    fireEvent.click(screen.getByText('Unique users'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Avg per user' }))
+    expect(counts()).toEqual([false, true, PER_USER_AVG])
+    pass()
+    await act(async () => land())
+    expect(counts()).toEqual([true, true, PER_USER_AVG])
+
+    await undo()
+    expect(counts()).toEqual([true, true, UNIQUE_USERS])
+    await undo()
+    expect(counts()).toEqual([true, false, UNIQUE_USERS])
+    await redo()
+    expect(counts()).toEqual([true, true, UNIQUE_USERS])
+    await redo()
+    expect(counts()).toEqual([true, true, PER_USER_AVG])
+  })
+
   // In a big project the properties of a tile's events take seconds to read, and its form takes a breakdown meanwhile.
   describe('with a funnel split before its events are read', () => {
     const SENT: Record<string, string[]> = {
@@ -382,6 +460,7 @@ describe('saving a dashboard', () => {
       payment_started: ['payment_method'],
       order_paid: ['payment_method', 'order_id'],
       coupon_applied: ['coupon'],
+      crawler_request: ['$crawler_category'],
     }
     const stepsOf = (...kinds: string[]) => kinds.map(kind => ({ event: { kind } }))
     type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -433,13 +512,13 @@ describe('saving a dashboard', () => {
       }
     }
 
-    const splitEarly = async () => {
+    const splitEarly = async (spec = funnel()) => {
       const events = holdEvents()
       const store = createStore()
       store.set(pendingEditDashboardIdAtom, board.id)
       render(
         <Provider store={store}>
-          <Editor board={board} />
+          <Editor board={boardOf(spec)} />
         </Provider>,
       )
       fireEvent.click(screen.getByText('Open Checkout'))
@@ -637,30 +716,83 @@ describe('saving a dashboard', () => {
 
     // As a step, each Undo took it back, and the settings, opened again, found it again.
     it('takes no step for finding it, so Undo goes past it', async () => {
-      let now = Date.now()
-      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
-      onTestFinished(() => void clock.mockRestore())
-      const press = (shiftKey = false) => {
-        now += 1_000
-        return act(async () => {
-          document.body.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey, bubbles: true }),
-          )
-        })
-      }
+      const { pass, undo, redo } = slowClock()
       const { read, spec } = await splitEarly()
-      now += 1_000
+      pass()
       fireEvent.click(screen.getByText('Bots hidden'))
-      now += 1_000
+      pass()
       await read()
       await waitFor(() => expect(spec()).toMatchObject({ includeBots: true, breakdownStep: 2 }))
 
-      await press()
+      await undo()
       await waitFor(() => expect(spec()).toMatchObject({ includeBots: false, breakdownStep: 2 }))
-      await press()
+      await undo()
       expect(spec()?.breakdowns).toEqual([])
-      await press(true)
+      await redo()
       await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+    })
+
+    // Only one of the two that it counts has the property.
+    it('goes by what any event of a saved one has, once the project’s are known', async () => {
+      const paying = create(SavedEventSchema, {
+        id: 'd5l0a1b2c3d4e5f6g7hf',
+        displayName: 'Paying',
+        events: [{ kind: 'coupon_applied' }, { kind: 'payment_started' }],
+      })
+      const land = holdSavedEvents(paying)
+      const { read } = holdEvents()
+      const { result, spec } = resume(
+        funnel({ ...byMethod, events: stepsOf('added_to_cart', savedKind(paying), 'order_paid') }),
+      )
+      await read()
+      expect([...result.current.findingStep]).toEqual(['t1'])
+      expect(spec()?.breakdownStep).toBe(3)
+      await act(async () => land())
+      await waitFor(() => expect(spec()?.breakdownStep).toBe(2))
+      expect([...result.current.findingStep]).toEqual([])
+      expect(result.current.canUndo).toBe(false)
+    })
+
+    // Only then does the tile say what is wrong with it.
+    it.each([
+      ['was deleted', () => Promise.resolve(create(ListResponseSchema))],
+      ['can’t be read', () => Promise.reject(new Error('down'))],
+    ])('stops looking where a saved event %s', async (_, list) => {
+      savedEventsRPC.list.mockImplementation(list)
+      const { read } = holdEvents()
+      const { result } = resume(
+        funnel({ ...byMethod, events: stepsOf('added_to_cart', READ_BY_AI_KIND, 'order_paid') }),
+      )
+      expect([...result.current.findingStep]).toEqual(['t1'])
+      await read()
+      await waitFor(() => expect([...result.current.findingStep]).toEqual([]))
+    })
+
+    // The step comes with the properties of the events, and the bots that a saved one needs with the project's list.
+    it.each([
+      ['the step first', ['step', 'bots']],
+      ['the bots first', ['bots', 'step']],
+      ['both at once', ['step and bots']],
+    ])('is one step back with its step and the bots of a saved event, %s', async (_, comes) => {
+      const { pass, undo, redo } = slowClock()
+      const land = holdSavedEvents(READ_BY_AI)
+      const through = stepsOf('added_to_cart', 'payment_started', READ_BY_AI_KIND, 'order_paid')
+      const { answer, spec } = await splitEarly(funnel({ events: through }))
+      expect(spec()).toMatchObject({ ...byMethod, breakdownStep: 4, includeBots: false })
+      for (const what of comes) {
+        pass()
+        await act(async () => {
+          if (what.includes('step')) answer()
+          if (what.includes('bots')) land()
+        })
+      }
+      const whole = { ...byMethod, breakdownStep: 2, includeBots: true }
+      await waitFor(() => expect(spec()).toMatchObject(whole))
+
+      await undo()
+      expect(spec()).toMatchObject({ breakdowns: [], breakdownStep: 0, includeBots: true })
+      await redo()
+      await waitFor(() => expect(spec()).toMatchObject(whole))
     })
   })
 
