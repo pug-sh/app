@@ -42,6 +42,7 @@ export const EventQueryRow = memo(
     getEventColor,
     unseen,
     offersSaved,
+    onNewSaved,
   }: {
     filtersAtom: PrimitiveAtom<EventFilterEntry[]>
     entry: EventFilterEntry
@@ -70,6 +71,8 @@ export const EventQueryRow = memo(
     getEventColor?: (eventName: string) => string
     unseen?: readonly string[]
     offersSaved?: boolean
+    // Makes a saved event from the row.
+    onNewSaved?: (name: string, entry: EventFilterEntry) => void
   }) => {
     const setEntries = useSetAtom(filtersAtom)
     const {
@@ -156,6 +159,7 @@ export const EventQueryRow = memo(
             getEventColor={getEventColor}
             unseen={unseen}
             offersSaved={offersSaved}
+            onNewSaved={onNewSaved && (name => onNewSaved(name, entry))}
           />
           {dates}
           {(entry.kind || anyEvent) && (

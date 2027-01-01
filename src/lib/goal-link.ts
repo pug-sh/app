@@ -9,14 +9,19 @@ import { sameEvent } from '@/pages/routegen/goals/same-event'
 import { readsBotOnlyData } from './crawlers'
 import { limitViolation } from './query-limits'
 
-// The most that the server keeps of a goal's event, as JSON. None of the proto's rules says so.
+// The most that the server keeps of a goal's event, or of a saved event's together, as JSON. None of the proto's rules
+// says so.
 const MAX_BYTES = 8 * 1024
 const bytesOf = (event: EventFilter) => new TextEncoder().encode(toJsonString(EventFilterSchema, event)).length
 
-/** Why the server would refuse a goal's event, or an idea's, for its size: in words, or undefined where it takes it. */
-export const sizeViolation = (event: EventFilter) => {
-  const sentence = limitViolation(EventFilterSchema, event)
-  if (sentence || bytesOf(event) <= MAX_BYTES) return sentence
+/**
+ * Why the server would refuse a goal's event, an idea's, or all of a saved event's, for their size: in words, or
+ * undefined where it takes them.
+ */
+export const sizeViolation = (...events: EventFilter[]) => {
+  const sentence = events.map(event => limitViolation(EventFilterSchema, event)).find(Boolean)
+  const bytes = events.reduce((sum, event) => sum + bytesOf(event), 0)
+  if (sentence || bytes <= MAX_BYTES) return sentence
   return t`The filters are too long. Use fewer or shorter values.`
 }
 

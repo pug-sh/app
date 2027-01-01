@@ -46,9 +46,14 @@ export const crawlerOf = (auto: JsonObject | undefined) => ({
 
 export type CrawlerIdentity = ReturnType<typeof crawlerOf>
 
-// Only bot-tagged rows carry this kind and these properties, so a query on them needs bots included.
+const BOT_PROPERTY = '$bot'
+// What it is for people.
+const NO_BOT = 'false'
+
+// Only bot-tagged rows carry this kind and these properties, so a query on them needs bots included. The flag itself says
+// something of every row, but a chart by it is about bots too.
 const isBotOnlyProperty = (property?: string) =>
-  !!property && (property === '$bot' || property === CRAWLER_NAME_PROPERTY || property.startsWith('$crawler_'))
+  !!property && (property === BOT_PROPERTY || property === CRAWLER_NAME_PROPERTY || property.startsWith('$crawler_'))
 
 // A negation also matches every row without the property, which is mostly people.
 const NEGATIONS: ReadonlySet<FilterOperator | undefined> = new Set([
@@ -58,7 +63,29 @@ const NEGATIONS: ReadonlySet<FilterOperator | undefined> = new Set([
   FilterOperator.IS_NOT_SET,
 ])
 
-type Filter = { property?: string; operator?: FilterOperator }
+type Filter = { property?: string; operator?: FilterOperator; value?: string; values?: readonly string[] }
+
+// Whether rows of people can pass a filter on one of these properties. The server's preview of a saved event goes by the
+// same rule.
+const passesPeople = ({ property, operator, value = '', values = [] }: Filter) => {
+  if (property !== BOT_PROPERTY) return NEGATIONS.has(operator)
+  switch (operator) {
+    case FilterOperator.EQUALS:
+      return value === NO_BOT
+    case FilterOperator.NOT_EQUALS:
+      return value !== NO_BOT
+    case FilterOperator.CONTAINS:
+      return NO_BOT.includes(value)
+    case FilterOperator.NOT_CONTAINS:
+      return !NO_BOT.includes(value)
+    case FilterOperator.IN:
+      return values.includes(NO_BOT)
+    case FilterOperator.NOT_IN:
+      return !values.includes(NO_BOT)
+    default:
+      return operator === FilterOperator.IS_SET
+  }
+}
 
 export const readsBotOnlyData = (
   kinds: readonly (string | undefined)[],
@@ -67,7 +94,7 @@ export const readsBotOnlyData = (
 ) =>
   kinds.includes(CRAWLER_REQUEST_EVENT) ||
   dimensions.some(isBotOnlyProperty) ||
-  filters.some(filter => isBotOnlyProperty(filter.property) && !NEGATIONS.has(filter.operator))
+  filters.some(filter => isBotOnlyProperty(filter.property) && !passesPeople(filter))
 
 /** The same for a chart. Of a saved event it goes by what that counts, once `saved` has it. */
 export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQuerySpecSchema>, saved?: Saved) => {

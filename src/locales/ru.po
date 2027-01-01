@@ -158,10 +158,11 @@ msgstr "{0, plural, one {# бесплатное событие в месяц} fe
 msgid "{0, plural, one {# name used here isn't in this project.} other {# names used here aren't in this project.}}"
 msgstr "{0, plural, one {Здесь используется # название, которого нет в этом проекте.} few {Здесь используются # названия, которых нет в этом проекте.} many {Здесь используется # названий, которых нет в этом проекте.} other {Здесь используется # названия, которых нет в этом проекте.}}"
 
+#. placeholder {0}: Number(userCount)
 #. placeholder {0}: hero.people
 #. placeholder {0}: row.people
-#. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {# person} other {# people}}"
@@ -176,6 +177,11 @@ msgstr "{0, plural, one {# товар} few {# товара} many {# товаро
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, one {Нужно исправить: #} few {Нужно исправить: #} many {Нужно исправить: #} other {Нужно исправить: #}}"
+
+#. placeholder {0}: Number(eventCount)
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{0, plural, one {# time} other {# times}}"
+msgstr "{0, plural, one {# раз} few {# раза} many {# раз} other {# раза}}"
 
 #. placeholder {0}: hero.count
 #: src/components/event-cards/hero-views.tsx
@@ -361,6 +367,14 @@ msgstr "{author} через {clientHost}"
 msgid "{between, plural, one {More than # step in between} other {More than # steps in between}}"
 msgstr "{between, plural, one {Больше # шага между ними} few {Больше # шагов между ними} many {Больше # шагов между ними} other {Больше # шага между ними}}"
 
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did both. Total events counts them twice, Unique users once.} other {# of them did both. Total events counts them twice, Unique users once.}}"
+msgstr "{both, plural, one {У # из них были оба события. «Всего событий» считает такого человека дважды, а «Уникальные пользователи» считают его один раз.} few {У # из них были оба события. «Всего событий» считает такого человека дважды, а «Уникальные пользователи» считают его один раз.} many {У # из них были оба события. «Всего событий» считает такого человека дважды, а «Уникальные пользователи» считают его один раз.} other {У # из них были оба события. «Всего событий» считает такого человека дважды, а «Уникальные пользователи» считают его один раз.}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did more than one of these. Total events counts each time, Unique users counts them once.} other {# of them did more than one of these. Total events counts each time, Unique users counts them once.}}"
+msgstr "{both, plural, one {У # из них было больше одного из этих событий. «Всего событий» считает каждый раз, а «Уникальные пользователи» считают такого человека один раз.} few {У # из них было больше одного из этих событий. «Всего событий» считает каждый раз, а «Уникальные пользователи» считают такого человека один раз.} many {У # из них было больше одного из этих событий. «Всего событий» считает каждый раз, а «Уникальные пользователи» считают такого человека один раз.} other {У # из них было больше одного из этих событий. «Всего событий» считает каждый раз, а «Уникальные пользователи» считают такого человека один раз.}}"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, one {Не больше # разбивки} few {Не больше # разбивок} many {Не больше # разбивок} other {Не больше # разбивки}}"
@@ -431,6 +445,10 @@ msgstr "{count, plural, one {# событие} few {# события} many {# с
 msgid "{count, plural, one {# filter} other {# filters}}"
 msgstr "{count, plural, one {# фильтр} few {# фильтра} many {# фильтров} other {# фильтра}}"
 
+#: src/lib/saved-events.ts
+msgid "{count, plural, one {# link} other {# links}}"
+msgstr "{count, plural, one {# ссылка} few {# ссылки} many {# ссылок} other {# ссылки}}"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{count, plural, one {# of {of} new people does} other {# of {of} new people do}}"
 msgstr "{count, plural, one {# из {of} новых людей} few {# из {of} новых людей} many {# из {of} новых людей} other {# из {of} новых людей}}"
@@ -447,6 +465,7 @@ msgstr "{count, plural, one {# интервал} few {# интервала} many
 msgid "{count, plural, one {# replay} other {# replays}}"
 msgstr "{count, plural, one {# запись} few {# записи} many {# записей} other {# записи}}"
 
+#: src/lib/saved-events.ts
 #: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, one {# виджет} few {# виджета} many {# виджетов} other {# виджета}}"
@@ -2012,6 +2031,14 @@ msgstr "Из «<0>{sourceName}</0>» в «<1>{targetName}</1>»: {count}"
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "Из «<0>{sourceName}</0>» в «<1>{targetName}</1>»: {sessions, plural, one {{count} сессия} few {{count} сессии} many {{count} сессий} other {{count} сессии}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "<0>{times, plural, one {# раз} few {# раза} many {# раз} other {# раза}}</0> у <1>{people, plural, one {# человека} few {# человек} many {# человек} other {# человека}}</1> за последние 30 дней."
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> in the last 30 days."
+msgstr "За последние 30 дней <0>{times, plural, one {# раз} few {# раза} many {# раз} other {# раза}}</0>."
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -3991,6 +4018,7 @@ msgstr "Неясно"
 msgid "Can't tell yet"
 msgstr "Пока неясно"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/incoming-panel.tsx
@@ -4066,6 +4094,10 @@ msgstr "Сменить тариф на платёжном портале"
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
 msgstr "Изменить цель"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Change the saved event"
+msgstr "Изменить сохранённое событие"
 
 #: src/components/event-cards/heroes.ts
 msgid "Changed plan"
@@ -4747,6 +4779,7 @@ msgstr "Не удалось сравнить с предыдущими неде�
 msgid "Couldn't connect the app. Try again."
 msgstr "Не удалось подключить приложение. Попробуйте ещё раз."
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/count-line.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
@@ -4820,6 +4853,10 @@ msgstr "Не удалось загрузить карту"
 msgid "Couldn't load the notes."
 msgstr "Не удалось загрузить заметки."
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't load the saved events"
+msgstr "Не удалось загрузить сохранённые события"
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
 msgstr "Не удалось загрузить сводку по этому краулеру."
@@ -4880,6 +4917,10 @@ msgstr "Не удалось связаться с сервером. Провер
 msgid "Couldn't remove the goal"
 msgstr "Не удалось удалить цель"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't remove the saved event"
+msgstr "Не удалось удалить сохранённое событие"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Couldn't rename the idea"
 msgstr "Не удалось переименовать идею"
@@ -4891,6 +4932,10 @@ msgstr "Не удалось сохранить это в браузере. Хр�
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Couldn’t save the default theme"
 msgstr "Не удалось сохранить тему по умолчанию"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Couldn't save the event"
+msgstr "Не удалось сохранить событие"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
@@ -4990,6 +5035,11 @@ msgstr "Страна"
 msgid "Country code"
 msgstr "Код страны"
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "what a saved event counts"
+msgid "Counts"
+msgstr "Что учитывается"
+
 #: src/components/event-filters/pickers.tsx
 msgid "Counts {counts}"
 msgstr "Учитывает {counts}"
@@ -4997,6 +5047,10 @@ msgstr "Учитывает {counts}"
 #: src/components/event-filters/pickers.tsx
 msgid "Counts <0>{counts}</0>"
 msgstr "Учитывает <0>{counts}</0>"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Counts when any of these happens"
+msgstr "Учитывается, когда происходит любое из этих событий"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -5696,6 +5750,7 @@ msgid "Edit"
 msgstr "Изменить"
 
 #: src/pages/routegen/goals/goal-row.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Edit {displayName}"
 msgstr "Изменить «{displayName}»"
 
@@ -5954,6 +6009,7 @@ msgstr "событие"
 
 #: src/components/event-filters/event-filter-bar.tsx
 #: src/components/event-filters/pickers.tsx
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
@@ -8292,6 +8348,7 @@ msgstr "Без звука: {until}"
 msgid "Muted indefinitely"
 msgstr "Без звука бессрочно"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -8299,6 +8356,7 @@ msgstr "Без звука бессрочно"
 #: src/pages/routegen/settings/organization/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/general.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Name"
 msgstr "Название"
 
@@ -8538,6 +8596,16 @@ msgstr "Новый товар {name}"
 #: src/components/layout/sidebar.tsx
 msgid "New project"
 msgstr "Новый проект"
+
+#: src/components/event-filters/pickers.tsx
+#: src/components/event-filters/saved-event-form.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "New saved event"
+msgstr "Новое сохранённое событие"
+
+#: src/components/event-filters/pickers.tsx
+msgid "New saved event “<0>{newName}</0>”"
+msgstr "Новое сохранённое событие «<0>{newName}</0>»"
 
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "New signups"
@@ -8991,6 +9059,7 @@ msgstr "За этот период первого события ни у ког�
 msgid "Nobody did this event in this period"
 msgstr "За этот период этого события ни у кого не было"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -9038,6 +9107,7 @@ msgstr "Ни одно из его событий ещё не пришло. Гр�
 
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "none yet"
 msgstr "пока нет"
 
@@ -9406,6 +9476,10 @@ msgstr "Одно письмо, если посетителей два дня н�
 msgid "One email while they are still coming, and at most two in 24 hours."
 msgstr "Одно письмо, пока они ещё приходят, и не больше двух за 24 часа."
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "One name for something that comes in as different events, or only under some conditions. Pick it in a chart like any event."
+msgstr "Одно название для того, что приходит как разные события или учитывается только при некоторых условиях. Выбирайте его в графике, как любое событие."
+
 #: src/lib/error-reasons.ts
 msgid "One of these filters isn't valid. Change it or remove it."
 msgstr "Один из фильтров задан неверно. Измените его или уберите."
@@ -9546,6 +9620,7 @@ msgid "Optionally scope the ranking to a single event (with per-event filters). 
 msgstr "При желании ограничьте рейтинг одним событием (со своими фильтрами). Без ограничения учитываются все события."
 
 #: src/auth/saved-accounts-screen.tsx
+#: src/components/event-filters/saved-event-form.tsx
 msgid "or"
 msgstr "или"
 
@@ -10014,6 +10089,7 @@ msgstr "Выберите период не короче минуты"
 msgid "Pick an emoji"
 msgstr "Выбрать эмодзи"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick an event"
 msgstr "Выберите событие"
@@ -10085,6 +10161,10 @@ msgstr "Выбрать, что считать"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "выберите, что они делают"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Pick what to use instead. A chart without one draws nothing."
+msgstr "Выберите замену. График без неё останется пустым."
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
@@ -10707,6 +10787,7 @@ msgstr "Удалить"
 msgid "Remove {address}?"
 msgstr "Удалить {address}?"
 
+#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "Удалить «{name}»"
@@ -11100,6 +11181,7 @@ msgstr "Санкей"
 msgid "Saturdays"
 msgstr "Субботы"
 
+#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
@@ -11136,6 +11218,7 @@ msgid "Saved event"
 msgstr "Сохранённое событие"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Saved events"
 msgstr "Сохранённые события"
 
@@ -13488,6 +13571,10 @@ msgstr "У этого проекта нет API-ключей."
 msgid "This project has no public key. <0>Create one</0> to start sending events."
 msgstr "У этого проекта нет публичного ключа. <0>Создайте его</0>, чтобы отправлять события."
 
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "This project has no saved events."
+msgstr "У этого проекта нет сохранённых событий."
+
 #: src/lib/error-reasons.ts
 msgid "This project has too many queries running. Try again in a moment."
 msgstr "В этом проекте выполняется слишком много запросов. Попробуйте ещё раз чуть позже."
@@ -13813,6 +13900,10 @@ msgstr "На шаг"
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 msgid "Today"
 msgstr "Сегодня"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Together <0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "Вместе <0>{times, plural, one {# раз} few {# раза} many {# раз} other {# раза}}</0> у <1>{people, plural, one {# человека} few {# человек} many {# человек} other {# человека}}</1> за последние 30 дней."
 
 #: src/hooks/use-maplibre-map.ts
 msgid "Toggle attribution"
@@ -14493,6 +14584,19 @@ msgstr "Используйте аккаунт на {domain}."
 #: src/auth/sso-required-screen.tsx
 msgid "Use your {domain} Google Workspace account."
 msgstr "Используйте аккаунт Google Workspace на домене {domain}."
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "the tiles and links with a saved event"
+msgid "Used in"
+msgstr "Где используется"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Used in {where}. A change reaches every chart with it, the past included."
+msgstr "Где используется: {where}. Изменение затронет все графики с ним, в том числе за прошлые даты."
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Used in {where}. A chart with it will say that it was deleted, and draw nothing."
+msgstr "Где используется: {where}. Графики с ним сообщат, что оно удалено, и останутся пустыми."
 
 #: src/pages/routegen/settings/appearance/personal-strip.tsx
 msgid "Used in projects without a default"

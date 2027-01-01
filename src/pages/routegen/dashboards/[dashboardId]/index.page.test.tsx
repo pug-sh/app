@@ -26,6 +26,7 @@ import {
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ListResponseSchema as SavedEventsSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
@@ -36,6 +37,8 @@ import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { jwtFor } from '@/test/jwt'
 import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { refusedBecause } from '@/test/rpc-errors'
+import { READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { copyOfDashboard, writeCopied } from '../copied'
 import { dashboardListAtom, deleteDashboardAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
@@ -56,11 +59,13 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ get: getDashboard, ...dashboardWrites }),
     annotationsRPCAtom: atom({ list }),
+    savedEventsRPCAtom: atom(savedEventsRPC),
     insightsRPCAtom: atom({
       query,
       getFilterSchema,
@@ -1380,6 +1385,22 @@ describe('copying and pasting', () => {
     dashboardWrites.upsert.mockReset().mockResolvedValue({ dashboard: dashboards.d1 })
     await save()
     expect(sentKinds()).toEqual(['signup', 'signup'])
+  })
+
+  it('pastes with the bots that a saved event needs, where one is picked', async () => {
+    events('signup')
+    savedEventsRPC.list.mockResolvedValueOnce(create(SavedEventsSchema, { savedEvents: [READ_BY_AI] }))
+    open('/dashboards/d1', OrgRole.MEMBER)
+    await menuItem('Tile menu', 'Copy tile')
+    await paste(elsewhere(clipboard).replaceAll('"signup"', `"${SIGNED_UP_KIND}"`))
+    fireEvent.click(screen.getByRole('button', { name: /Pick an event$/ }))
+    fireEvent.click(await screen.findByRole('option', { name: /^Read by an assistant/ }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Paste' })))
+    dashboardWrites.upsert.mockReset().mockResolvedValue({ dashboard: dashboards.d1 })
+    await save()
+    expect(sentKinds()).toEqual(['signup', READ_BY_AI_KIND])
+    const { tiles } = dashboardWrites.upsert.mock.calls[0][0] as Dashboard
+    expect(tiles[1]?.content.value).toMatchObject({ spec: { includeBots: true } })
   })
 
   it('closes on Escape, but from an open picker only the picker', async () => {

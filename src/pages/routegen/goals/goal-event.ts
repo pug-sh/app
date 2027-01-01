@@ -5,8 +5,8 @@ import { CreateRequestSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
+import * as displayName from '@/lib/display-name'
 import { aboutWhat, onButton, onPage, pageForms } from '@/lib/listed-event'
-import { maxLength } from '@/lib/query-limits'
 import { sameEvent } from './same-event'
 
 // What someone picks as a goal. A page and a button are ready-made events, the same ones the server suggests.
@@ -73,19 +73,9 @@ export const isComplete = (choice: GoalChoice) => {
   }
 }
 
-const NAME_LENGTH = maxLength(CreateRequestSchema.field.displayName) ?? Infinity
-
-// As much of a name as the server takes. It counts characters, of which an emoji is one.
-export const cutName = (name: string) => [...name].slice(0, NAME_LENGTH).join('')
-
-// A name as the server cleans the ones it suggests: on one line, and cut.
-export const cleanName = (name: string) => {
-  const line = name
-    .replace(/(?!\s)\p{Cc}/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return cutName(line).trim()
-}
+const { displayName: NAME } = CreateRequestSchema.field
+export const cutName = (name: string) => displayName.cutName(name, NAME)
+export const cleanName = (name: string) => displayName.cleanName(name, NAME)
 
 // What a goal is called until someone names it: what the server would call the same thing. An event about one page or
 // screen goes by that, or they would all be called alike.
