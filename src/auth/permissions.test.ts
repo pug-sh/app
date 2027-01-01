@@ -67,6 +67,20 @@ describe('goal grants', () => {
   })
 })
 
+describe('own domain grants', () => {
+  it.each([OrgRole.VIEWER, OrgRole.MEMBER])('lets role %s see how the proxies are doing, and no more', role => {
+    expect(can(role)('read', 'endpoint')).toBe(true)
+    for (const action of ['create', 'update', 'delete'] as const) {
+      expect(can(role)(action, 'endpoint')).toBe(false)
+    }
+  })
+
+  // Pug believes what an entered proxy says about its visitors.
+  it.each(['create', 'update', 'delete'] as const)('lets an admin %s one', action => {
+    expect(can(OrgRole.ADMIN)(action, 'endpoint')).toBe(true)
+  })
+})
+
 describe('tracking health grants', () => {
   it.each([OrgRole.VIEWER, OrgRole.MEMBER, OrgRole.ADMIN])('lets role %s read it, and no more', role => {
     expect(can(role)('read', 'tracking_health')).toBe(true)
