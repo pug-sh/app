@@ -27,6 +27,7 @@ import {
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { eventsAsked, peopleAsked } from '@/test/events-asked'
+import { giveSizes } from '@/test/lay-out'
 import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
 import { RETURN_BY_CAMPAIGN, ROLLING_DAYS } from '@/test/retention-answers'
 
@@ -620,6 +621,60 @@ it('runs a Refresh until it lands, then takes stored answers again', async () =>
   await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0]))
   rerender(tile(DAY, Granularity.DAY, QUERY, 1))
   await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0, DAY_MS]))
+})
+
+// Twelve numbers fit above the chart here, and a thirteenth doesn't.
+it('leaves its numbers where they are once a newer answer has one more of them', async () => {
+  // There are no lines under the chart.
+  giveSizes(({ classList }) =>
+    classList.contains('empty:hidden') ? { width: 0, height: 0 } : { width: 438, height: 238 },
+  )
+  const time = timestampFromDate(DAY.from)
+  const ofCities = (count: number, madeAt: Date) =>
+    create(QueryResponseSchema, {
+      computedAt: timestampFromDate(madeAt),
+      result: {
+        case: 'trends',
+        value: {
+          series: Array.from({ length: count }, (_, i) => ({
+            eventKind: 'page_view',
+            breakdown: { city: `City ${i + 1}` },
+            points: [{ time, value: 90 - i }],
+          })),
+        },
+      },
+    })
+  let land = () => {}
+  query
+    .mockReset()
+    .mockResolvedValueOnce(ofCities(12, new Date(Date.now() - DAY_MS)))
+    .mockImplementationOnce(() => new Promise(resolve => (land = () => resolve(ofCities(13, new Date())))))
+  const place = () => document.querySelector<HTMLElement>('[data-numbers]')?.dataset.numbers
+  const byCity = create(QueryRequestSchema, {
+    spec: {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view' } }],
+      breakdowns: [{ property: 'city' }],
+    },
+  })
+  render(
+    <DashboardInsightContent
+      query={byCity}
+      defaultTimeRange={undefined}
+      timeRangeOverride={{ from: new Date(Date.now() - DAY_MS), to: new Date(), label: 'Last 24 hours' }}
+      granularityOverride={Granularity.HOUR}
+      viewMode={DashboardTileViewMode.LINE}
+      queryKeyPrefix="test-numbers"
+      compact
+      refreshes={0}
+    />,
+  )
+  await waitFor(() => expect(place()).toBe('usual'))
+  expect(screen.queryByRole('button', { name: '2 more not shown' })).toBeNull()
+
+  await act(async () => land())
+  expect(screen.getByRole('button', { name: '2 more not shown' })).toBeTruthy()
+  expect(place()).toBe('usual')
 })
 
 describe('a KPI tile', () => {

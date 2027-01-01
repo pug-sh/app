@@ -808,6 +808,10 @@ msgstr "{error}（显示的是上次加载的数据）"
 msgid "{eventCount, plural, one {# event} other {# events}}"
 msgstr "{eventCount, plural, other {#个事件}}"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "{extra, plural, other {# more not shown}}"
+msgstr "{extra, plural, other {还有#个未显示}}"
+
 #: src/pages/routegen/notes/setbacks.ts
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "最初24小时{first, plural, =0 {没有访客} other {有#位访客}}，随后24小时{second, plural, =0 {没有访客} other {有#位}}，平常每天约{usual, plural, other {#位}}"
@@ -1992,6 +1996,7 @@ msgstr "{written} 不是 MAJOR.MINOR.PATCH 格式的版本号，因此已忽略"
 msgid "⇧ Arrow keys"
 msgstr "⇧ 方向键"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
 #: src/pages/routegen/profiles/_properties-tooltip.tsx
 msgid "+{extra} more"
 msgstr "还有{extra}个"
@@ -3058,6 +3063,10 @@ msgstr "全部月份"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
 msgstr "所有备注"
+
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "All numbers"
+msgstr "全部数值"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "All of Pug's names"

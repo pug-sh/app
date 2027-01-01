@@ -266,6 +266,8 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   )
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
+  // And what stands there in its place.
+  for (const words of clone.querySelectorAll<HTMLElement>('[data-for-control]')) words.style.display = 'block'
   await embedImages(clone)
   const fontFaces = await fontsLoading
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')

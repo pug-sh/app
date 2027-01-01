@@ -35,6 +35,40 @@ export const layOut = (height: number, screen: number) => {
   act(() => SizeObserver.watching.forEach(observer => observer.report([])))
 }
 
+/**
+ * Gives every element the size that `sizeOf` says. Call what this gives back once that has changed: it tells whoever
+ * watches an element that has another size now, and nobody else, as a browser does.
+ */
+export const giveSizes = (sizeOf: (element: Element) => { width: number; height: number }) => {
+  const textOf = (element: Element) => JSON.stringify(sizeOf(element))
+  const observers = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly seen = new Map<Element, string>()
+      constructor(private readonly report: (entries: []) => void) {}
+      private readonly look = () => {
+        const changed = [...this.seen].filter(([element, size]) => size !== textOf(element))
+        for (const [element] of changed) this.seen.set(element, textOf(element))
+        if (changed.length > 0) this.report([])
+      }
+      observe = (element: Element) => {
+        this.seen.set(element, JSON.stringify({ width: 0, height: 0 }))
+        observers.add(this.look)
+        this.look()
+      }
+      unobserve = (element: Element) => void this.seen.delete(element)
+      disconnect = () => void observers.delete(this.look)
+    },
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const { width, height } = sizeOf(this)
+    return new DOMRect(0, 0, width, height)
+  })
+  return () => act(() => observers.forEach(look => look()))
+}
+
 /** Gives a chart that fits itself to its box this one, at once. `resize` makes it as wide as you say later on. */
 export const inBox = (width: number, height = 420) => {
   const reports = new Set<(width: number) => void>()
