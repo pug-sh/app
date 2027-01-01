@@ -640,6 +640,58 @@ describe('what is usual', () => {
       await waitFor(() => expect([bands(), isEmpty()]).toEqual(then))
     })
 
+    // Read at every commit: a chart gone for one frame is back by the time a test looks.
+    const ANOTHER = { range: { from: at(1), to: at(4) } }
+    const WEEK = { range: { from: at(0), to: at(7 * 24) } }
+    const SOME = trends([4, 9, 6, 7])
+    it.each<[string, Partial<TileProps>, unknown, unknown, [number, string | undefined]]>([
+      ['another day loads', ANOTHER, new Promise(() => {}), SOME, [0, undefined]],
+      ['only the band of another day is there', ANOTHER, usual(30, 25), SOME, [1, '30 visitors, usually about 25']],
+      ['only the band of another empty day is', ANOTHER, usual(0, 25), nothing, [1, '0 visitors, usually about 25']],
+      ['a week loads, which has no band', WEEK, undefined, SOME, [0, undefined]],
+    ])('keeps the line and its band while %s', async (_, change, band, line, then) => {
+      const seen = new Set<number>()
+      const watched = (props: Partial<TileProps>) => (
+        <Profiler id="tile" onRender={() => seen.add(bands())}>
+          {view(props)}
+        </Profiler>
+      )
+      serve(() => usual(0, 18), nothing)
+      const { rerender } = render(watched({}), storeOf(true))
+      await waitFor(() => expect([bands(), said()]).toEqual([1, '0 visitors by 03:00, usually about 18']))
+
+      let draw: (answer: unknown) => void = () => {}
+      const drawn = new Promise(resolve => {
+        draw = resolve
+      })
+      serve(() => band, drawn)
+      seen.clear()
+      rerender(watched(change))
+      await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(4))
+      await timers()
+      expect([...seen, isEmpty()]).toEqual([1, false])
+
+      await act(async () => draw(line))
+      await waitFor(() => expect([bands(), said()]).toEqual(then))
+      expect(isEmpty()).toBe(false)
+    })
+
+    it('keeps them when the first day is picked again before the line of the other is there', async () => {
+      const onItsWay = new Promise(() => {})
+      serve(() => usual(0, 18), nothing)
+      const { rerender } = render(view(), storeOf(true))
+      await waitFor(() => expect(bands()).toBe(1))
+
+      serve(() => usual(30, 25), onItsWay)
+      rerender(view(ANOTHER))
+      await waitFor(() => expect(says()?.textContent).toBe('30 visitors, usually about 25'))
+
+      serve(() => onItsWay, onItsWay)
+      rerender(view())
+      await waitFor(() => expect(asked(InsightType.USUAL_RANGE)).toHaveLength(3))
+      expect(bands()).toBe(1)
+    })
+
     it('says at once that nobody came to a project that had no usual day the last time', async () => {
       serve(() => new Promise(() => {}), nothing)
       render(view(), storeOf())

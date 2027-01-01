@@ -1,7 +1,7 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
+import { createContext, type RefObject, use, useEffect, useMemo, useRef, useState } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -163,8 +163,7 @@ export const DashboardInsightContent = ({
   usualComing?: boolean
   // True while a band is on the chart. Needs a stable identity, as onComparisonCaption does.
   onBandDrawn?: (drawn: boolean) => void
-  // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
-  // stable identity too.
+  // Gets the `usual` that goes with the answer on the chart, and undefined while none does. Needs a stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
   onEndCaption?: (caption: EndCaption | undefined) => void
   emptyQualifier?: EmptyQualifier
@@ -411,19 +410,28 @@ export const DashboardInsightContent = ({
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
   // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
   const noteFigure = answered ? ownFigure : data?.figure
+  const hasNoLine = data?.result.case === 'trends' && data.result.value.series.length === 0
+  const [lastShown, setLastShown] = useState<UsualBand>()
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
-    if (!usual || !data?.spec || !data.picked) return undefined
-    const sameLine = equals(InsightQuerySpecSchema, usual.spec, data.spec) && sameEnds(usual.range, data.picked)
-    return sameLine ? usual : undefined
-  }, [usual, data?.spec, data?.picked])
+    const goesWithAnswer = (band: UsualBand | undefined) =>
+      band &&
+      data?.spec &&
+      data.picked &&
+      equals(InsightQuerySpecSchema, band.spec, data.spec) &&
+      sameEnds(band.range, data.picked)
+    if (goesWithAnswer(usual)) return usual
+    // A line at 0 is drawn from its band alone, so it keeps that one until the next answer.
+    return hasNoLine && goesWithAnswer(lastShown) ? lastShown : undefined
+  }, [usual, lastShown, hasNoLine, data?.spec, data?.picked])
+  if (usualShown && usualShown !== lastShown) setLastShown(usualShown)
 
   useEffect(() => {
     onUsualMatch?.(usualShown)
   }, [onUsualMatch, usualShown])
 
-  const waitsForUsual = usualComing && data?.result.case === 'trends' && data.result.value.series.length === 0
+  const waitsForUsual = usualComing && hasNoLine && !usualShown
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
