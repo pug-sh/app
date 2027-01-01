@@ -14,6 +14,7 @@ import { eventKinds } from '@/lib/chart-query-label'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { asks, opened } from '@/test/insights-address'
 import { showEverything } from '@/test/on-screen'
+import type { CompareTo } from '../dashboards/compare-query'
 
 const { getFilterSchema, query } = vi.hoisted(() => ({ getFilterSchema: vi.fn(), query: vi.fn() }))
 
@@ -52,13 +53,13 @@ const TILES: [title: string, counts: string[], own: TimeRangePreset, items?: str
   ['Most frequent events', [], LAST_90_DAYS],
 ]
 
-const renderProduct = async (range?: TimeRange) => {
+const renderProduct = async (range?: TimeRange, compareTo: CompareTo = 'off') => {
   const store = createStore()
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', displayName: 'Test' }))
   await store.set(fetchOverviewSchemaAtom)
   render(
     <Provider store={store}>
-      <AnalyticsMode globalTimeRange={range} globalGranularity={undefined} compareTo="off" />
+      <AnalyticsMode globalTimeRange={range} globalGranularity={undefined} compareTo={compareTo} />
     </Provider>,
   )
 }
@@ -100,4 +101,32 @@ it.each([
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
   }
+})
+
+const insightsOf = async (title: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `Tile menu: ${title}` }))
+  const { href } = (await screen.findByRole('menuitem', { name: 'Open in Insights' })) as HTMLAnchorElement
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  return readFilterQueryParams(new URL(href).search)
+}
+
+it('opens each product tile in the form that it has here', async () => {
+  await renderProduct()
+  const views: Record<string, string> = {}
+  for (const [title] of TILES) views[title] = (await insightsOf(title)).look.view
+  const bars = { 'Platform breakdown': 'bar-stacked', 'Traffic source': 'bar-stacked' }
+  expect(views).toEqual({ ...Object.fromEntries(TILES.map(([title]) => [title, 'line'])), ...bars })
+})
+
+// Insights knows no other earlier period than the one just before.
+it.each([
+  ['prior', true],
+  ['1y', false],
+  ['off', false],
+] as const)('opens a number beside the period before only where it is compared with that: %s', async (to, beside) => {
+  await renderProduct(undefined, to)
+  expect((await insightsOf('Event volume')).comparePrior).toBe(beside)
+  // It has no comparison here either.
+  expect((await insightsOf('Active users trend')).comparePrior).toBe(false)
 })
