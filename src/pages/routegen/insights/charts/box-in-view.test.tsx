@@ -92,7 +92,11 @@ const isIn = (selector: string) => !!box()?.closest(selector)
 
 const plot = () => document.querySelector('svg > g[transform^="translate("]') as SVGGElement
 const marginOfPlot = () => {
-  const [left, top] = plot().getAttribute('transform')?.match(/[\d.]+/g)?.map(Number) ?? []
+  const [left, top] =
+    plot()
+      .getAttribute('transform')
+      ?.match(/[\d.]+/g)
+      ?.map(Number) ?? []
   return { left, top }
 }
 
