@@ -8516,6 +8516,10 @@ msgstr "此组织的名称、域名和 SSO"
 msgid "Name, timezone and API keys for this project"
 msgstr "此项目的名称、时区和 API 密钥"
 
+#: src/components/billing/usage-banner.tsx
+msgid "Names on your own domain come with a paid plan, which {org} doesn't have. Yours keep working for now."
+msgstr "自有域名下的子域名包含在付费套餐中，而 {org} 没有付费套餐。现有的子域名暂时仍可继续使用。"
+
 #: src/lib/error-reasons.ts
 msgid "Names on your own domain come with a paid plan."
 msgstr "自有域名下的子域名包含在付费套餐中。"

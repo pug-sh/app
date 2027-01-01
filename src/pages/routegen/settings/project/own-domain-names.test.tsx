@@ -15,16 +15,21 @@ import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { list, createEndpoint, check, deleteEndpoint } = vi.hoisted(() => ({
+const { list, createEndpoint, check, deleteEndpoint, getBillingStatus } = vi.hoisted(() => ({
   list: vi.fn(),
   createEndpoint: vi.fn(),
   check: vi.fn(),
   deleteEndpoint: vi.fn(),
+  getBillingStatus: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { endpointsRPCAtom: atom({ list, create: createEndpoint, check, delete: deleteEndpoint }) }
+  return {
+    endpointsRPCAtom: atom({ list, create: createEndpoint, check, delete: deleteEndpoint }),
+    billingRPCAtom: atom({ getBillingStatus }),
+    usageRPCAtom: atom({ getUsage: async () => ({}) }),
+  }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
@@ -43,6 +48,7 @@ vi.mock('../server-url', () => ({
 vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn(), trackFeature: vi.fn() }))
 
 const { trackFeature } = await import('@/analytics/pug')
+const { loadBillingAtom } = await import('@/data/billing.atoms')
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const OwnDomain = (await import('./own-domain')).default
 
@@ -117,6 +123,7 @@ const mount = async (role = OrgRole.ADMIN) => {
       </Provider>,
     )
   })
+  return store
 }
 
 const pageText = () => document.body.textContent ?? ''
@@ -443,6 +450,23 @@ describe('without a paid plan', () => {
     await press('Remove www.example.com/data')
     expect(pageText()).toContain('Otherwise all visitors seem to be where the proxy is')
     expect(pageText()).not.toContain('paid plan')
+  })
+
+  // The banner above the page says that the org has names without one, by an answer that is kept for two minutes.
+  it('asks for the billing status again once a name is gone, and only then', async () => {
+    deleteEndpoint.mockResolvedValue({})
+    getBillingStatus.mockResolvedValue({})
+    answers({ namesNeedPlan: true, endpoints: oneOfEach })
+    const store = await mount()
+    await act(() => store.set(loadBillingAtom))
+    await press('Remove www.example.com/data')
+    await press('Remove anyway')
+    expect(getBillingStatus).toHaveBeenCalledOnce()
+
+    await press('Remove data.example.com')
+    await press('Remove anyway')
+    expect(deleteEndpoint).toHaveBeenCalledTimes(2)
+    expect(getBillingStatus).toHaveBeenCalledTimes(2)
   })
 
   it('says so if the plan has ended since the page was opened', async () => {
@@ -876,6 +900,7 @@ describe('removing', () => {
       { featureId: 'own_domain.remove', featureName: 'Remove an own domain' },
       { endpointKind: 'name' },
     )
+    expect(getBillingStatus).not.toHaveBeenCalled()
   })
 
   it.each([

@@ -8516,6 +8516,10 @@ msgstr "Nombre, dominios y SSO de esta organización"
 msgid "Name, timezone and API keys for this project"
 msgstr "Nombre, zona horaria y claves de API de este proyecto"
 
+#: src/components/billing/usage-banner.tsx
+msgid "Names on your own domain come with a paid plan, which {org} doesn't have. Yours keep working for now."
+msgstr "Los subdominios de tu propio dominio están incluidos en los planes de pago, y {org} no tiene un plan de pago. Los tuyos siguen funcionando por ahora."
+
 #: src/lib/error-reasons.ts
 msgid "Names on your own domain come with a paid plan."
 msgstr "Los subdominios de tu propio dominio están incluidos en los planes de pago."

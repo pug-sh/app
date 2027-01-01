@@ -106,27 +106,30 @@ export const usageFor = (includedEvents: bigint | undefined, usedEvents: number 
 export const allowanceUsage = (status: GetBillingStatusResponse | null, usedEvents: number | null) =>
   allowanceApplies(status) ? usageFor(status?.includedEvents, usedEvents) : null
 
-export type BannerTone = Exclude<UsageTone, 'normal'> | 'past_due'
+// What a banner is about. The one on names is amber, since they go on working.
+export type BannerKind = Exclude<UsageTone, 'normal'> | 'names' | 'past_due'
 
-export const BANNER_BOX: Record<BannerTone, string> = {
+export const BANNER_BOX: Record<BannerKind, string> = {
   caution: 'border-caution/25 bg-caution/8',
+  names: 'border-caution/25 bg-caution/8',
   over: 'border-negative/25 bg-negative/8',
   past_due: 'border-negative/25 bg-negative/8',
 }
 
-export const BANNER_TEXT: Record<BannerTone, string> = {
+export const BANNER_TEXT: Record<BannerKind, string> = {
   caution: 'text-caution',
+  names: 'text-caution',
   over: 'text-negative',
   past_due: 'text-negative',
 }
 
 // A dismissal expires with the period, or with the day where there is none. A failed payment's also expires
 // with its grace window, since a new window is a new failure.
-export const usageBannerKey = (status: GetBillingStatusResponse, tone: BannerTone) => {
+export const usageBannerKey = (status: GetBillingStatusResponse, kind: BannerKind) => {
   const periodEnd = validDate(tsToDate(status.periodEnd))
-  const key = `${periodEnd ? periodEnd.getTime() : new Date().toDateString()}:${tone}`
+  const key = `${periodEnd ? periodEnd.getTime() : new Date().toDateString()}:${kind}`
   const graceEndsAt = validDate(tsToDate(status.gracePeriodEndsAt))
-  if (tone !== 'past_due' || !graceEndsAt) return key
+  if (kind !== 'past_due' || !graceEndsAt) return key
   return `${key}:${graceEndsAt.getTime()}`
 }
 

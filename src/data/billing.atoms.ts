@@ -204,7 +204,7 @@ export const pollBillingAfterCheckoutAtom = atom(null, async (get, set, { orgId,
 
 // Stamped with the customer, or two accounts sharing an org share a dismissal. getOnInit so it is
 // known on the first render, as lastProjectAtom does with this same shape.
-const dismissedStoreAtom = atomWithStorage<{ customerId: string; byOrg: Record<string, string> }>(
+const dismissedStoreAtom = atomWithStorage<{ customerId: string; byOrg: Record<string, string | string[]> }>(
   'pug:billingBannerDismissed',
   { customerId: '', byOrg: {} },
   undefined,
@@ -216,12 +216,17 @@ export const dismissedUsageBannerAtom = atom(
     const customerId = get(customerIdAtom)
     const stored = get(dismissedStoreAtom)
     if (!customerId || stored?.customerId !== customerId) return {}
-    // Storage is untrusted, and a missing byOrg throws where the banner indexes this.
-    return stored.byOrg ?? {}
+    // An earlier build kept one key for an org, as a string. Storage is untrusted, so what is neither goes.
+    const byOrg = Object.entries(stored.byOrg ?? {})
+    return Object.fromEntries(byOrg.map(([id, keys]) => [id, [keys].flat().filter(key => typeof key === 'string')]))
   },
   (get, set, { orgId, key }: { orgId: string; key: string }) => {
     const customerId = get(customerIdAtom)
     if (!customerId) return
-    set(dismissedStoreAtom, { customerId, byOrg: { ...get(dismissedUsageBannerAtom), [orgId]: key } })
+    const byOrg = get(dismissedUsageBannerAtom)
+    // The keys of an earlier period match nothing any more.
+    const period = key.slice(0, key.indexOf(':') + 1)
+    const kept = byOrg[orgId]?.filter(other => other.startsWith(period)) ?? []
+    set(dismissedStoreAtom, { customerId, byOrg: { ...byOrg, [orgId]: [...kept, key] } })
   },
 )

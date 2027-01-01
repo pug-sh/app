@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtom, useAtomValue } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
@@ -16,6 +16,7 @@ import { useCan } from '@/auth/can'
 import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
+import { loadBillingAtom } from '@/data/billing.atoms'
 import { storedPrefsAtom } from '@/data/stored-prefs'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useNow } from '@/hooks/use-relative-time'
@@ -75,6 +76,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
   const mayCheck = can('update', 'endpoint')
   const now = useNow()
   const [lastSeen, setLastSeen] = useAtom(lastSeenAtom)
+  const reloadBilling = useSetAtom(loadBillingAtom)
 
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -216,6 +218,8 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
       const endpointKind = isName(endpoint) ? 'name' : 'proxy'
       trackFeature({ featureId: 'own_domain.remove', featureName: 'Remove an own domain' }, { endpointKind })
       change(endpoints => endpoints.filter(e => e.id !== id))
+      // The banner above the page may be about this name.
+      if (needsPlan && isName(endpoint)) reloadBilling({ force: true })
     } catch (err) {
       toastRPCError(err, t`Failed to remove the address`)
     }

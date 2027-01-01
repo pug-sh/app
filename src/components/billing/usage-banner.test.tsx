@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -28,6 +28,7 @@ vi.mock('@/analytics/pug', () => ({
   analyticsEnabled: false,
 }))
 
+const { trackFeature } = await import('@/analytics/pug')
 const { billingAtom } = await import('@/data/billing.atoms')
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
@@ -169,6 +170,7 @@ describe('the free allowance banner', () => {
         billingEnabled: false,
         status: BillingStatus.FREE,
         includedEvents: 500_000n,
+        namesWithoutPlan: true,
       }),
     )
     getUsage.mockResolvedValue(used(600_000))
@@ -228,5 +230,96 @@ describe('the free allowance banner', () => {
     getUsage.mockResolvedValue(used(600_000))
     renderBanner()
     expect(await screen.findByText(/Nothing is being dropped/)).toBeTruthy()
+  })
+})
+
+describe('the banner about names without a plan', () => {
+  const NAMES = /^Names on your own domain/
+  const PAYMENT = /^Your last payment failed/
+  const NEAR = /^You've used 92%/
+  const PAST = /^You're past/
+  const MANAGE = 'Manage billing →'
+  const PLANS = 'View plans →'
+
+  const banner = () => screen.queryByRole('status')
+  const dismiss = () => fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  // As with the next page that loads.
+  const comeBack = async () => {
+    cleanup()
+    const { store } = renderBanner()
+    await act(() => settled(store))
+  }
+
+  beforeEach(() => {
+    getBillingStatus.mockResolvedValue(status({ namesWithoutPlan: true }))
+  })
+
+  // An org that never paid can have names from before they took a plan, so nothing here says that one ended.
+  it('says what they take, and that they keep working', async () => {
+    renderBanner()
+    const message = await screen.findByText(NAMES)
+    expect(message.textContent).toBe(
+      "Names on your own domain come with a paid plan, which Org A doesn't have. Yours keep working for now.",
+    )
+    expect(message.className).toContain('caution')
+    expect(screen.getByText('Org A').getAttribute('translate')).toBe('no')
+    expect(screen.getByRole('link', { name: PLANS }).getAttribute('href')).toBe('/settings/billing')
+  })
+
+  // Each says something else, so closing one must not hide what the others say.
+  it.each([
+    ['after a failed payment', SubscriptionStatus.PAST_DUE, 10_000, [PAYMENT, NAMES], [MANAGE, PLANS]],
+    ['after the free events that are gone', undefined, 600_000, [PAST, NAMES], [PLANS, PLANS]],
+    ['before the free events that are nearly gone', undefined, 460_000, [NAMES, NEAR], [PLANS, PLANS]],
+  ])('takes its turn %s', async (_, subscriptionStatus, events, messages, links) => {
+    const paid = subscriptionStatus && { status: BillingStatus.ACTIVE, subscriptionStatus }
+    getBillingStatus.mockResolvedValue(status({ namesWithoutPlan: true, ...paid }))
+    getUsage.mockResolvedValue(used(events))
+    renderBanner()
+
+    await screen.findByText(messages[0])
+    for (const [i, message] of messages.entries()) {
+      expect(banner()?.textContent).toMatch(message)
+      expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual([links[i]])
+      dismiss()
+    }
+    expect(banner()).toBeNull()
+
+    await comeBack()
+    expect(banner()).toBeNull()
+  })
+
+  it('comes back with the next period', async () => {
+    renderBanner()
+    await screen.findByText(NAMES)
+    dismiss()
+    await comeBack()
+    expect(banner()).toBeNull()
+
+    const periodEnd = timestampFromDate(new Date('2026-08-10T00:00:00Z'))
+    getBillingStatus.mockResolvedValue(status({ namesWithoutPlan: true, periodEnd }))
+    await comeBack()
+    expect(banner()?.textContent).toMatch(NAMES)
+  })
+
+  // It kept one mark for each org, as a string.
+  it('remembers what an earlier build had closed', async () => {
+    const period = Date.parse('2026-07-10T00:00:00Z')
+    const stored = { customerId: 'cust-1', byOrg: { 'org-a': `${period}:caution` } }
+    localStorage.setItem('pug:billingBannerDismissed', JSON.stringify(stored))
+    getUsage.mockResolvedValue(used(460_000))
+    renderBanner()
+    await screen.findByText(NAMES)
+    dismiss()
+    expect(banner()).toBeNull()
+  })
+
+  it('counts a click as its own, not as one about the events', async () => {
+    renderBanner()
+    fireEvent.click(await screen.findByRole('link', { name: PLANS }))
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
+      featureId: 'billing.own_domain_banner',
+      featureName: 'Own domain banner',
+    })
   })
 })
