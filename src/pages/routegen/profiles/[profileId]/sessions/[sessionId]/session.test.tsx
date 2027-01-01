@@ -9,7 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
-import { ev, feed } from './test-events'
+import { ev, feed, passive } from './test-events'
 
 const { getActivityFeed, params, trackFeature } = vi.hoisted(() => ({
   getActivityFeed: vi.fn(),
@@ -355,5 +355,43 @@ describe('in another language', () => {
     fireEvent.click(screen.getByRole('button', { name: wide('Copy for AI') }))
     await screen.findByText(wide('Copy JSON'))
     expect(unmarkedTexts()).toEqual(values)
+  })
+})
+
+// What a figure of the session says, such as its number of events.
+const figure = (label: string) => screen.getByText(label, { selector: 'p' }).nextElementSibling?.textContent
+
+describe('a passive event in a session', () => {
+  const FAILED = passive(5, 'payment_failed', { $url: 'https://pug.sh/pricing', $passive: 'true' })
+  const PAID = passive(3600, 'invoice_paid')
+
+  it('is shown with its word, and counts in none of the numbers', async () => {
+    respond(feed(passive(-60, 'app_update', { $browser: 'Firefox' }), VIEW, CLICK, FAILED, PAID))
+    await mount()
+    expect(['Duration', 'Events', 'Entry', 'Exit'].map(figure)).toEqual(['3s', '2', 'page_view', 'click'])
+    expect(screen.getByText('2 event types')).toBeTruthy()
+    expect(screen.queryByText('Firefox')).toBeNull()
+
+    expect(screen.getAllByText('passive')).toHaveLength(3)
+    expect(screen.getByText('+5s')).toBeTruthy()
+    expect(screen.getByText('+60m0s')).toBeTruthy()
+    // One from before its first event isn't before its start.
+    expect(screen.getAllByText('+0s')).toHaveLength(2)
+  })
+
+  it('is in its journey too', async () => {
+    respond(feed(VIEW, CLICK, FAILED))
+    await mount('/journey')
+    expect(screen.getByText('payment_failed')).toBeTruthy()
+    expect(screen.getByText('passive')).toBeTruthy()
+  })
+
+  // The Events page links each event to its session, and a push alone is none.
+  it('leaves it without numbers where nothing else is in it', async () => {
+    respond(feed(passive(0, 'notification_received'), passive(60, 'notification_received')))
+    await mount()
+    expect(['Duration', 'Events', 'Entry', 'Exit'].map(figure)).toEqual(['–', '0', '–', '–'])
+    expect(screen.getAllByText('passive')).toHaveLength(2)
+    expect(screen.getByText('+1m0s')).toBeTruthy()
   })
 })

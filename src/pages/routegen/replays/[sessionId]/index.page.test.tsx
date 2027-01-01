@@ -138,7 +138,8 @@ const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('butto
 const did = (...happened: [kind: string, at: number, autoProperties?: Record<string, string>][]) => {
   const events = happened.map(([kind, at, autoProperties]) => {
     const occurTime = timestampFromMs(start + at)
-    return create(ActivityEventSchema, { eventId: `${kind} ${at}`, kind, occurTime, autoProperties })
+    const passive = autoProperties?.$passive === 'true'
+    return create(ActivityEventSchema, { eventId: `${kind} ${at}`, kind, occurTime, autoProperties, passive })
   })
   rpc.getEventExplorer.mockImplementation(async ({ events: wanted, sortDirection }: GetEventExplorerRequest) => {
     const found = events.filter(({ kind }) => !wanted || wanted.some(each => each.kind === kind))
@@ -272,9 +273,13 @@ describe('a replay', () => {
     await waitFor(() => expect(container.querySelector('[data-slot=skeleton]')).toBeNull())
   })
 
-  it('says what it was made with and where, as its first event has it', async () => {
+  it('says what it was made with and where, as the first thing they did has it', async () => {
     const phone = { $browser: 'Chrome', $browserVersion: '142', $os: 'Android', $osVersion: '16', $device: 'Pixel 8' }
-    did(['page_view', 0, { ...phone, $city: 'Pune', $country: 'IN' }], ['purchase', 6000, { $browser: 'Node' }])
+    did(
+      ['plan_renewed', -500, { $passive: 'true', $browser: 'Node' }],
+      ['page_view', 0, { ...phone, $city: 'Pune', $country: 'IN' }],
+      ['purchase', 6000, { $browser: 'Node' }],
+    )
     const { container } = await open(stream('a', 0, 10))
     await played()
     for (const text of ['Chrome 142', 'Android 16', 'Pixel 8', 'Pune']) expect(screen.getByText(text)).toBeTruthy()

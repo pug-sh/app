@@ -33,6 +33,7 @@ import { formatDuration } from '@/lib/duration'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { activeOf, datedOf } from '@/lib/passive-events'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
@@ -72,14 +73,16 @@ const SessionSummary = ({
   truncated: boolean
   loading: boolean
 }) => {
+  const active = activeOf(events)
+  const dated = datedOf(events)
   // The API sends the newest event first.
-  const startTime = events.length > 0 ? tsToDate(events[events.length - 1].occurTime) : null
-  const endTime = events.length > 0 ? tsToDate(events[0].occurTime) : null
-  const duration = startTime && endTime ? endTime.getTime() - startTime.getTime() : 0
+  const startTime = tsToDate(dated.at(-1)?.occurTime)
+  const endTime = tsToDate(dated.at(0)?.occurTime)
+  const duration = active.length > 0 && startTime && endTime ? endTime.getTime() - startTime.getTime() : 0
   const lasted = duration > 0 ? formatDuration(duration) : '–'
-  const uniqueKinds = new Set(events.map(e => e.kind)).size
+  const uniqueKinds = new Set(active.map(e => e.kind)).size
 
-  const firstAuto = events.length > 0 ? events[events.length - 1].autoProperties : undefined
+  const firstAuto = dated.at(-1)?.autoProperties
   const platform = platformOf(firstAuto)
   // Suppressed at the read, so every use below (the render gate, the icon, the label) is already
   // right. On a native app $browser is the HTTP client ("Dart/3.x"), not a browser the session had.
@@ -94,8 +97,10 @@ const SessionSummary = ({
   const ip = structGet(firstAuto, '$ip')
   const bot = botOf(firstAuto)
 
-  const entryEvent = events.length > 0 ? events[events.length - 1].kind : null
-  const exitEvent = events.length > 0 ? events[0].kind : null
+  const kindOf = (event: ActivityEvent | undefined) => {
+    if (loading) return null
+    return event ? <span translate="no">{event.kind}</span> : '–'
+  }
   const browserIcon = resolveBrowserIcon(browser)
   const osIcon = resolveOsIcon(os)
   const deviceIcon = !browser && !os ? resolveDeviceIcon(device, os) : null
@@ -144,9 +149,9 @@ const SessionSummary = ({
       {/* Stats grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t">
         <SummaryStat label={t`Duration`} value={loading ? null : lasted} />
-        <SummaryStat label={t`Events`} value={loading ? null : events.length} />
-        <SummaryStat label={t`Entry`} value={entryEvent && <span translate="no">{entryEvent}</span>} />
-        <SummaryStat label={t`Exit`} value={exitEvent && <span translate="no">{exitEvent}</span>} />
+        <SummaryStat label={t`Events`} value={loading ? null : active.length} />
+        <SummaryStat label={t`Entry`} value={kindOf(active.at(-1))} />
+        <SummaryStat label={t`Exit`} value={kindOf(active.at(0))} />
       </div>
 
       {/* Time + device row */}
@@ -296,9 +301,8 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
     if (project && profileId && sessionId) fetchEvents()
   }, [project, profileId, sessionId, fetchEvents])
 
-  // Compute elapsed time from session start for each event.
-  // Events are sorted newest-first from the API, so the last element is the oldest (session start).
-  const sessionStart = events.length > 0 ? tsToDate(events[events.length - 1].occurTime) : null
+  // How long after the session's start each event was. The API sends the newest first.
+  const sessionStart = tsToDate(datedOf(events).at(-1)?.occurTime)
   const elapsedTimes = useMemo(() => {
     if (!sessionStart) return events.map(() => '')
     return events.map(e => {

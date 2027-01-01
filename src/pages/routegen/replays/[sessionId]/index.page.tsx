@@ -9,6 +9,7 @@ import Page from '@/components/layout/page'
 import NoProject from '@/components/no-project'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { datedOf } from '@/lib/passive-events'
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage } from '@/lib/rpc-error'
@@ -182,7 +183,7 @@ const Replay = ({ sessionId }: { sessionId: string }) => {
               firstUrl: streams?.[0]?.pageUrl ?? known?.firstPageUrl ?? '',
             }
           }
-          made={tracked && (tracked.data?.[0]?.autoProperties ?? null)}
+          made={tracked && (datedOf(tracked.data ?? [])[0]?.autoProperties ?? null)}
           goals={moments}
           onGoal={({ at }) => goTo('goal', at)}
           skips={known && { previous: place > 0, next: !!replays?.[place + 1], onSkip: skip }}

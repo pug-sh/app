@@ -57,11 +57,14 @@ type SessionLane = {
 
 const LANE_W = 80
 
-/** Assigns each session to a lane (column) so overlapping sessions don't share a column. Greedy first-fit. */
+/**
+ * Assigns each session to a lane (column) so overlapping sessions don't share a column. Greedy first-fit. A passive
+ * event counts in no session, so it has no lane and makes none longer.
+ */
 export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
   const ranges = new Map<string, { first: number; last: number }>()
   events.forEach((e, i) => {
-    if (!e.sessionId) return
+    if (!e.sessionId || e.passive) return
     const r = ranges.get(e.sessionId)
     if (r) r.last = i
     else ranges.set(e.sessionId, { first: i, last: i })

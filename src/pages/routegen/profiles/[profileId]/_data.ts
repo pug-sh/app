@@ -102,7 +102,8 @@ export const crawlerFamilyAtom = atomFamily((crawlerId: string) =>
   }),
 )
 
-// One id is one UTC day (~48 sessions), so one page holds them all; include_bots keeps the bot sessions.
+// One id is one UTC day (~48 sessions), so one page holds them all; include_bots keeps the bot sessions. The number of
+// events and the times are the stats', since passive events are in no session.
 export const visitorFamilyAtom = atomFamily((visitorId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
@@ -111,23 +112,24 @@ export const visitorFamilyAtom = atomFamily((visitorId: string) =>
     if (!headers) return { visitor: null, failed: false }
 
     try {
-      const [{ sessions }, { events }] = await Promise.all([
+      const [{ stats }, { sessions }, { events }] = await Promise.all([
+        rpc.getProfileStats({ distinctId: visitorId, includeBots: true }, { headers }),
         rpc.getProfileSessions(
           { distinctId: visitorId, pageSize: 1000, sort: ProfileSessionSort.STARTED_AT, includeBots: true },
           { headers },
         ),
         rpc.getActivityFeed({ distinctId: visitorId, pageSize: 1, includeBots: true }, { headers }),
       ])
-      if (sessions.length === 0 || events.length === 0) return { visitor: null, failed: false }
-
       const latest = events[0]
+      if (!latest) return { visitor: null, failed: false }
+
       const auto = latest.autoProperties
       const visitor = {
-        totalEvents: sessions.reduce((sum, s) => sum + s.eventCount, 0n),
+        totalEvents: stats?.totalEvents ?? 0n,
         sessions: sessions.length,
-        firstSeen: tsToDate(sessions[sessions.length - 1].startedAt),
-        lastSeen: tsToDate(latest.occurTime),
-        bot: sessions.every(s => s.bot),
+        firstSeen: tsToDate(stats?.firstSeen),
+        lastSeen: tsToDate(stats?.lastSeen),
+        bot: sessions.length > 0 && sessions.every(s => s.bot),
         browser: structGet(auto, '$browser'),
         browserVersion: structGet(auto, '$browserVersion'),
         os: structGet(auto, '$os'),

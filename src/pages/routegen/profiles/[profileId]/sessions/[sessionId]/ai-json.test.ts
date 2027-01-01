@@ -3,7 +3,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { speakTestLanguage } from '@/test/test-language'
 import { sessionForAI } from './ai-json'
 import { storyOf } from './story'
-import { ev, feed } from './test-events'
+import { ev, feed, passive } from './test-events'
 
 // The JSON as it is copied: a round trip, so a key left out reads as missing.
 const build = (events: ActivityEvent[], { truncated = false, identifying = true } = {}) => {
@@ -20,6 +20,7 @@ const build = (events: ActivityEvent[], { truncated = false, identifying = true 
 }
 
 const A = 'https://shop.io/a'
+const B = 'https://shop.io/b'
 const app = { $appName: 'Pug Market', $appVersion: '2.1.0', $platform: 'android' }
 
 describe('the session', () => {
@@ -362,5 +363,67 @@ describe('leaving out what could identify the visitor', () => {
       note: 'spring?x=1',
     })
     expect(build(events).story[0].steps[0].properties).toEqual(custom)
+  })
+})
+
+describe('passive events', () => {
+  it('are told apart, and count in none of the numbers', () => {
+    const out = build([
+      passive(-5, 'app_update'),
+      ev(0, 'page_view', { $url: A }),
+      passive(10, 'payment_failed', { $passive: 'true' }, { amount: 9 }),
+      ev(75, 'signup', { $url: A }),
+      passive(600, 'invoice_paid', { $passive: 'true' }),
+    ])
+    expect(out.session).toMatchObject({
+      start: '2026-12-03T10:00:00.000Z',
+      end: '2026-12-03T10:01:15.000Z',
+      duration: '1m 15s',
+      events: 2,
+      first_event: 'page_view',
+      last_event: 'signup',
+    })
+    expect(out.story[0]).toEqual({ type: 'event', at: '0:00', event: 'app_update', passive: true, properties: {} })
+    expect(out.story[1].steps).toEqual([
+      { step: 1, at: '0:10', event: 'payment_failed', passive: true, properties: { amount: 9 } },
+      { step: 2, at: '1:15', event: 'signup', properties: {} },
+      { step: 3, at: '10:00', event: 'invoice_paid', passive: true, properties: {} },
+    ])
+    expect(out.about).toContain('passive')
+  })
+
+  // One that a server sent has neither a browser nor an address, and every other event would have to say its own again.
+  it('say all of their own, and leave what the others share where it is said once', () => {
+    const there = { $url: A, $os: 'iOS' }
+    const out = build([
+      ev(0, 'page_view', { ...there, $title: 'Cart' }),
+      passive(5, 'payment_failed', { $os: 'iOS', $sdk: 'node' }),
+      ev(9, 'click', { ...there, $title: 'Cart' }),
+      ev(12, 'page_view', { ...there, $url: B }),
+      passive(20, 'invoice_paid'),
+    ])
+    expect(out.session.context).toEqual({ $os: 'iOS' })
+    expect(out.story[0].context).toEqual({ $url: A, $title: 'Cart' })
+    expect(out.story[0].steps).toEqual([
+      { step: 1, at: '0:05', event: 'payment_failed', passive: true, properties: { $os: 'iOS', $sdk: 'node' } },
+      { step: 2, at: '0:09', event: 'click', properties: {} },
+    ])
+  })
+
+  it("aren't explained where there are none", () => {
+    expect(build([ev(0, 'page_view', { $url: A })]).about).not.toContain('passive')
+  })
+
+  it('leave a session without numbers where there is nothing else', () => {
+    const out = build([passive(0, 'notification_received'), passive(60, 'notification_received')])
+    expect(out.session).toEqual({
+      id: 's-1',
+      profile: 'bo@acme.com',
+      start: '2026-12-03T10:00:00.000Z',
+      end: '2026-12-03T10:01:00.000Z',
+      events: 0,
+      truncated: false,
+      context: {},
+    })
   })
 })
