@@ -34,3 +34,23 @@ export const layOut = (height: number, screen: number) => {
   giveScreenHeight(screen)
   act(() => SizeObserver.watching.forEach(observer => observer.report([])))
 }
+
+/** Gives a chart that fits itself to its box this one, at once. `resize` makes it as wide as you say later on. */
+export const inBox = (width: number, height = 420) => {
+  const reports = new Set<(width: number) => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly tell: (entries: unknown[]) => void) {}
+      observe = (target: Element) => {
+        const report = (width: number) => this.tell([{ target, contentRect: { width, height } }])
+        reports.add(report)
+        report(width)
+      }
+      unobserve = () => {}
+      disconnect = () => {}
+    },
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+  return { resize: (width: number) => act(() => reports.forEach(report => report(width))) }
+}

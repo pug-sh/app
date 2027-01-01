@@ -101,6 +101,7 @@ const IMPLIED: Record<string, unknown> = {
   groupBy: 'GROUP_BY_SESSION',
   limit: 10,
   metric: 'AGGREGATION_TYPE_TOTAL',
+  nodeKind: 'NODE_KIND_EVENT_KIND',
   operator: 'LOGICAL_OPERATOR_AND',
   retentionJoin: 'RETENTION_JOIN_FIRST_IN_RANGE',
   retentionMeasure: 'RETENTION_MEASURE_CAME_BACK',

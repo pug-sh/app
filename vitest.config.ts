@@ -18,6 +18,8 @@ export default mergeConfig(
         VITE_AIR_GAP: '',
         VITE_THEME_REPOSITORY: '',
         VITE_CHANGELOG_ENABLED: '',
+        // UTC on every computer, as on GitHub. TZ=Asia/Kolkata bun run test takes another zone.
+        TZ: process.env.TZ ?? 'UTC',
       },
     },
   }),

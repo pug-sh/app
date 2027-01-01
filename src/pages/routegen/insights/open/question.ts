@@ -28,6 +28,7 @@ import { shortestBars } from '../bars'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
 import { rowsFor } from '../event-rows'
 import { nestBlockedReason } from '../nested-totals'
+import { pickedEvent } from '../user-flow'
 import { weekdayHourBlockedReason } from '../weekday-hour-view'
 
 // An assistant links its numbers to /insights/open, with the question they answer behind the #. Pug's server packs it
@@ -80,12 +81,14 @@ const hasBars = ({ insightType, includePoints }: InsightQuerySpec) =>
 const isMeasured = ({ insightType, retentionMeasure }: InsightQuerySpec, row: number) =>
   insightType === RETENTION ? ADDED_UP.has(retentionMeasure) && row === 1 : insightType !== FUNNEL
 
-// Filters that every event has to match are the chart's, whichever part of the question has them.
+// Filters that every event has to match are the chart's, whichever part of the question has them. In a flow with an
+// event of its own, the chart's are about that one.
 const joinFilters = (spec: InsightQuerySpec) => {
   const filters = spec.filterGroups.flatMap(group => group.filters)
   const counted = spec.topK ?? spec.map ?? spec.userFlow
-  if (counted?.scope && !counted.scope.kind) {
-    filters.push(...counted.scope.filters)
+  const { kind, filters: ofScope = [] } = counted?.scope ?? {}
+  if (counted && !kind && (ofScope.length === 0 || !pickedEvent(spec.userFlow))) {
+    filters.push(...ofScope)
     counted.scope = undefined
   }
   const operator = LogicalOperator.AND
@@ -127,10 +130,11 @@ const spelledOut = (request: QueryRequest) => {
     if (!PROPERTY_AGGREGATIONS.has(ranked.metric)) ranked.metricProperty = ''
   }
   if (userFlow) {
-    userFlow.groupBy ||= UserFlowQuery_GroupBy.SESSION
+    const isOfPeople = pickedEvent(userFlow) !== undefined
+    if (!isOfPeople) userFlow.groupBy ||= UserFlowQuery_GroupBy.SESSION
     userFlow.nodeKind ||= UserFlowQuery_NodeKind.EVENT_KIND
-    userFlow.maxHops ||= 5
-    userFlow.maxNodes ||= 20
+    userFlow.maxHops ||= isOfPeople ? 4 : 5
+    userFlow.maxNodes ||= isOfPeople ? 7 : 20
     userFlow.maxLinks ||= 250
   }
   return asked
