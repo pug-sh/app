@@ -57,7 +57,7 @@ export const inBox = (width: number, height = 420) => {
 
 /**
  * As `inBox`, for a chart that scrolls in its box: what this holds is as large as its drawing. Without a height it's as
- * tall. `scrollbar` is how much room its scrollbars take beside it, as on Windows.
+ * tall. `scrollbar` is how much room a scrollbar takes beside it, as on Windows, wherever there is something to scroll.
  */
 export const inScroller = (width: number, height?: number, scrollbar = 0) => {
   let box = width
@@ -65,12 +65,14 @@ export const inScroller = (width: number, height?: number, scrollbar = 0) => {
     Number(element.querySelector('svg[role="img"]')?.getAttribute(side) ?? 0)
   const heightOf = (element: Element) => height ?? drawn(element, 'height')
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box)
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => box + scrollbar)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return box + (drawn(this, 'height') > heightOf(this) ? scrollbar : 0)
+  })
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
     return heightOf(this)
   })
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-    return heightOf(this) + scrollbar
+    return heightOf(this) + (drawn(this, 'width') > box ? scrollbar : 0)
   })
   vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
     return drawn(this, 'width')
@@ -87,15 +89,44 @@ export const inScroller = (width: number, height?: number, scrollbar = 0) => {
   }
 }
 
-/** The sides at which an element fades out. */
-export const fadedSides = ({ style }: HTMLElement) =>
-  (style.maskImage ?? '')
-    .split('linear-gradient(to ')
-    .slice(1)
-    .flatMap(gradient => {
-      const [start, end] = gradient.startsWith('right') ? ['left', 'right'] : ['top', 'bottom']
-      return [
-        ...(gradient.includes('transparent 0') ? [start] : []),
-        ...(/transparent (100%|calc)/.test(gradient) ? [end] : []),
-      ]
-    })
+// Where a stop of a gradient is: '#000 calc(100% - 28px)' is 372px along one of 400px.
+const placeOf = (stop: string, length: number) => {
+  const percent = Number(stop.match(/([\d.]+)%/)?.[1] ?? 0)
+  const px = Number(stop.match(/(- )?[\d.]+px/)?.[0].replace(/ |px/g, '') ?? 0)
+  return (percent / 100) * length + px
+}
+
+const shownBy = (gradient: string, along: number, length: number) => {
+  const stops = gradient.split(', ').slice(1)
+  const shown = stops.map(stop => (stop.startsWith('transparent') ? 0 : 1))
+  let from = { shown: shown[0], at: 0 }
+  for (const [i, stop] of stops.entries()) {
+    const at = Math.max(placeOf(stop, length), from.at)
+    if (along < at) return from.shown + ((along - from.at) / (at - from.at)) * (shown[i] - from.shown)
+    from = { shown: shown[i], at }
+  }
+  return from.shown
+}
+
+/** How much of an element its mask leaves at a place in it, from 0 to 1. It reads `linear-gradient(to <side>, …)`. */
+export const shownAt = ({ style, offsetWidth: width, offsetHeight: height }: HTMLElement, x: number, y: number) => {
+  const layers = style.maskImage.split(/(?:^|, )linear-gradient\(to /).slice(1)
+  const shown = layers.map(layer => {
+    if (layer.startsWith('right')) return shownBy(layer, x, width)
+    if (layer.startsWith('left')) return shownBy(layer, width - x, width)
+    return layer.startsWith('bottom') ? shownBy(layer, y, height) : shownBy(layer, height - y, height)
+  })
+  const ways = style.maskComposite.split(', ')
+  // The last layer is the one at the back, and each of the others is put together with all that is behind it.
+  return shown.reduceRight((behind, own, i) => {
+    if (i === shown.length - 1) return own
+    return ways[i % ways.length] === 'intersect' ? own * behind : 1 - (1 - own) * (1 - behind)
+  }, 1)
+}
+
+/** The sides at which what an element holds fades out. */
+export const fadedSides = (element: HTMLElement) => {
+  const { clientWidth: width, clientHeight: height } = element
+  const sides = { left: [0, height / 2], right: [width, height / 2], top: [width / 2, 0], bottom: [width / 2, height] }
+  return Object.entries(sides).flatMap(([side, [x, y]]) => (shownAt(element, x, y) < 0.5 ? [side] : []))
+}
