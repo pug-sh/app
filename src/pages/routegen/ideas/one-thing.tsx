@@ -8,6 +8,7 @@ import { useCan } from '@/auth/can'
 import { Button } from '@/components/ui/button'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, sentenceGap } from '@/lib/intl'
+import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
 import { Crowd } from './crowd'
 import { Details } from './details'
@@ -23,7 +24,8 @@ import { doNow, obstacleHere, obstacleNow, sharesOf, waitingLine } from './verdi
 const FEW = 0.25
 
 // What to do about it, in a line above its name.
-const leadOf = ({ pile, reason }: Thing<Goal>, isReturn: boolean, isFirst: boolean) => {
+const leadOf = ({ pile, reason }: Thing<Goal>, goal: ReactNode, isFirst: boolean) => {
+  const isReturn = !goal
   if (pile === 'worth') {
     if (isFirst) {
       return isReturn
@@ -36,6 +38,7 @@ const leadOf = ({ pile, reason }: Thing<Goal>, isReturn: boolean, isFirst: boole
   }
   if (reason === 'needed')
     return isReturn ? t`Keep this, your goals need it` : t`Keep this, it helps with something else`
+  if (reason === 'step') return <Trans>Keep this, it's a step on the way to “{goal}”</Trans>
   return pile === 'notWorth' ? t`Not worth pushing` : t`Can't say yet`
 }
 
@@ -190,8 +193,13 @@ const Group = ({
   return (
     <div className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-y-3">
       <p className={className}>
-        {/* Smaller on a phone, where the longest ones, such as Chinese out of 1,000, would run into each other. */}
-        <span className="block text-[min(1.5rem,6cqi)] leading-8 break-keep">
+        {/* Smaller on a phone and for the longest ones, or two in Chinese would run into each other. */}
+        <span
+          className={cn(
+            'block leading-8 break-keep',
+            of > 10_000 ? 'text-[min(1.25rem,5cqi)]' : 'text-[min(1.5rem,6cqi)]',
+          )}
+        >
           <Trans context="so many people of a round number of them">
             {some} of {all}
           </Trans>
@@ -261,6 +269,9 @@ export const OneThing = ({
   const canTest = isUntested && run !== 'running' && can('update', 'idea')
   const hasAnswer = !isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE
 
+  // What a test changes is written anew, since a page translator would keep the words from before it.
+  const tested = String(test?.testTime?.seconds)
+
   let testLabel = t`Test now`
   if (run) testLabel = t`Try again`
   else if (test) testLabel = t`Test again`
@@ -271,23 +282,17 @@ export const OneThing = ({
   return (
     <>
       {test?.verdict !== Verdict.UNSPECIFIED && (
-        <p className="mb-1.5 text-sm text-muted-foreground">{leadOf(thing, !goal, isFirst)}</p>
+        <p className="mb-1.5 text-sm text-muted-foreground">
+          <span key={tested}>{leadOf(thing, goal, isFirst)}</span>
+        </p>
       )}
       <h2 ref={heading} tabIndex={-1} className={LARGE}>
         <ThingName idea={idea} goal={thing.goal} />
       </h2>
       <div role="status" className={UNDER_LARGE}>
-        <Standing
-          key={String(test?.testTime?.seconds)}
-          thing={thing}
-          goal={goal}
-          run={run}
-          obstacle={obstacle}
-          nightly={nightly}
-          now={now}
-        />
+        <Standing key={tested} thing={thing} goal={goal} run={run} obstacle={obstacle} nightly={nightly} now={now} />
       </div>
-      {!isUntested && hasNumbers(thing) && <Crowds key={String(test.testTime?.seconds)} idea={idea} goal={goal} />}
+      {!isUntested && hasNumbers(thing) && <Crowds key={tested} idea={idea} goal={goal} />}
       <div className="mt-7 flex flex-wrap items-center gap-4 print:hidden">
         {canTest && (
           <Button

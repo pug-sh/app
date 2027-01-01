@@ -5,9 +5,10 @@ import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import { CreateResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { ideaHref } from '@/lib/goal-link'
 import { buttonEvent } from '@/test/goal-events'
-import { CALL, goal, HEADERS, have, held, suggest } from '@/test/goals'
+import { CALL, globex, goal, HEADERS, have, held, suggest } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
 import { chosen, haveEvents, haveIdeas, haveVisitors, large, mount } from '@/test/ideas'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
@@ -29,6 +30,10 @@ const START = { displayName: 'Start free', event: buttonEvent('Start free'), loo
 // Goals suggests what people do most as well.
 const MENU = { displayName: 'Menu', event: buttonEvent('Menu') }
 const STARTED = goal({ id: 'g7', displayName: 'Start free', event: START.event })
+
+// One more than there is room for.
+const NAMES = ['Start free', 'Book a call', 'Signup', '/pricing', 'Apply', 'Contact us']
+const LIKELY = NAMES.map(name => ({ displayName: name, event: buttonEvent(name), looksLikeGoal: true }))
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
 const press = (name: string) => act(async () => fireEvent.click(button(name)))
@@ -55,11 +60,10 @@ beforeEach(() => {
 })
 
 it('asks by what looks like a goal, and says why', async () => {
-  const names = ['Start free', 'Book a call', 'Signup', '/pricing', 'Apply', 'Contact us']
-  suggest(...names.map(name => ({ displayName: name, event: buttonEvent(name), looksLikeGoal: true })), MENU)
+  suggest(...LIKELY, MENU)
   await mount()
   expect(large().textContent).toBe(WHAT)
-  expect(offered()).toEqual(names.slice(0, 5))
+  expect(offered()).toEqual(NAMES.slice(0, 5))
   expect(screen.getByText(/^Nearly all visitors come without cookies, so Pug can't tell who comes back/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'How consent works' })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'set a goal' }).getAttribute('href')).toBe('/p/p1/goals')
@@ -93,6 +97,16 @@ it('takes a double click for one, and waits for the answer', async () => {
   expect(goalsRPC.create).toHaveBeenCalledOnce()
   expect(large().textContent).toBe(WHAT)
   expect(button('Start free').getAttribute('aria-disabled')).toBe('true')
+})
+
+it('changes nothing in another project that was opened by then', async () => {
+  const added = held()
+  goalsRPC.create.mockReturnValue(added.call)
+  const store = await mount()
+  await press('Start free')
+  await act(async () => store.set(activeProjectAtom, globex))
+  await added.land(create(CreateResponseSchema, { goal: STARTED }))
+  expect(localStorage.getItem('pug:ideas::p2')).toBeNull()
 })
 
 it('says that it could not be set, and stays', async () => {
@@ -140,7 +154,14 @@ it('goes on with the event that the page was opened with', async () => {
   expect(button('Apply')).toBeTruthy()
 })
 
-// Nothing leads to itself.
+// Nothing leads to itself, and it would only take the place of another.
+it('leaves out what the page was opened with', async () => {
+  suggest(...LIKELY)
+  openWith(START.event)
+  await mount()
+  expect(offered()).toEqual(NAMES.slice(1))
+})
+
 it('asks for another goal where the only one is what the idea is about', async () => {
   have(CALL)
   suggest({ displayName: 'Book a call', event: CALL.event, looksLikeGoal: true }, START)

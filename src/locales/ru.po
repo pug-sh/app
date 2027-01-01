@@ -323,10 +323,6 @@ msgstr "{all, plural, =1 {# новый посетитель, вероятно б
 msgid "{amount} divided by {divisor}"
 msgstr "{amount} разделить на {divisor}"
 
-#: src/pages/routegen/ideas/no-answer.tsx
-msgid "{answered, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
-msgstr "{answered, plural, one {Pug проверил # действие из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} few {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} many {Pug проверил # действий из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} other {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.}}"
-
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "Приложение «{app}» снова открыто"
@@ -485,6 +481,10 @@ msgstr "{count, plural, one {Самое раннее: {from}} few {Самое р
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
 msgstr "Оставьте как есть: {count, plural, one {это} few {это} many {это} other {это}} помогает в другом. Просто оно не приводит к результату «{goal}»."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it's a step on the way to “{goal}”. It just doesn't make the difference.} other {Keep these, they're steps on the way to “{goal}”. They just don't make the difference.}}"
+msgstr "{count, plural, =1 {Оставьте как есть: это шаг на пути к результату «{goal}». Просто он не играет решающей роли.} one {Оставьте как есть: это шаги на пути к результату «{goal}». Просто они не играют решающей роли.} few {Оставьте как есть: это шаги на пути к результату «{goal}». Просто они не играют решающей роли.} many {Оставьте как есть: это шаги на пути к результату «{goal}». Просто они не играют решающей роли.} other {Оставьте как есть: это шаги на пути к результату «{goal}». Просто они не играют решающей роли.}}"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
@@ -1257,6 +1257,10 @@ msgstr "{named} и ещё {more}"
 msgctxt "values of a property"
 msgid "{named} and {more} more"
 msgstr "{named} и ещё {more}"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{notWorth, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
+msgstr "{notWorth, plural, one {Pug проверил # действие из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} few {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} many {Pug проверил # действий из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} other {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.}}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
@@ -7889,6 +7893,10 @@ msgstr "Не менять"
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "Оставьте как есть: это помогает в другом"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Keep this, it's a step on the way to “{goal}”"
+msgstr "Оставьте как есть: это шаг на пути к результату «{goal}»"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, your goals need it"

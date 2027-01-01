@@ -25,7 +25,7 @@ import { startType } from '../goals/choice-pickers'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
 import { sameEvent } from '../goals/same-event'
 import { readShown, showInAddress } from './address'
-import { type Aim, aimOf, aimsOf, choicesOf, startAim } from './aims'
+import { type Aim, aimOf, aimsOf, choicesOf, linkedIn, startAim } from './aims'
 import { AskForGoal } from './ask-for-goal'
 import { IdeaForm } from './idea-form'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
@@ -36,6 +36,7 @@ import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
 import { useRecognized } from './recognized'
 import { EventName } from './thing-name'
+import { useIsHere } from './use-is-here'
 import { isReturn } from './verdicts'
 
 const BLOCK = 'max-w-full bg-muted-foreground/15'
@@ -95,6 +96,7 @@ const Ideas = ({
   const [picked, setPicked] = useState<{ event?: EventFilter }>()
   const heading = useRef<HTMLHeadingElement>(null)
   const writeButton = useRef<HTMLButtonElement>(null)
+  const isHere = useIsHere()
 
   // By what there is as the page opens, or what comes in later would change it under someone's hands.
   const [start] = useState(opening?.key)
@@ -111,8 +113,10 @@ const Ideas = ({
     return (
       <AskForGoal
         goals={goals}
+        except={given}
         heading={heading}
         onAdded={event => {
+          if (!isHere()) return
           setPrefs({ aim: aimOf(event, goals).key })
           goToLarge(() => setPicked({ event }))
         }}
@@ -123,12 +127,9 @@ const Ideas = ({
   // What is none of them is a choice as long as the form asks for it: an event that is no goal and has no idea.
   const extra = picked && aimOf(picked.event, goals)
   const aims = extra && !known.some(({ key }) => key === extra.key) ? [...known, extra] : known
-  // An address can name ideas that are gone.
-  const linked = ids
-    .flatMap(id => aims.filter(each => each.ideas.some(idea => idea.id === id)).map(aim => ({ id, aim })))
-    .at(0)
+  const linked = linkedIn(aims, ids)
   const choices = choicesOf(aims, canWrite)
-  const aim = linked?.aim ?? aims.find(({ key }) => key === (extra?.key ?? start)) ?? choices[0]
+  const aim = linked?.aim ?? choices.find(({ key }) => key === (extra?.key ?? start)) ?? choices[0]
 
   const piles = pilesOf(aim, aims)
   const things = [...piles.worth, ...piles.notWorth, ...piles.open]
@@ -287,12 +288,15 @@ const ProjectIdeas = () => {
   const [retrying, setRetrying] = useState(false)
   // Once the page is up it stays, or it would be gone under someone's hands while something is asked for again.
   const [wasReady, setWasReady] = useState(false)
+  const { ids } = readShown(useSearch())
 
   const ideas = goals || settled ? found?.ideas : null
   const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn))
   const aims = ideas && aimsOf(ideas, goals ?? [], recognizes !== false)
   const isApp = startType(events ?? undefined) === 'event'
-  const opening = aims ? startAim(choicesOf(aims, canWrite), { last, isApp, except: given }) : undefined
+  // What a link leads to is there already, whatever the page was left with.
+  const opening =
+    linkedIn(aims ?? [], ids)?.aim ?? startAim(choicesOf(aims ?? [], canWrite), { last, isApp, except: given })
   // A form that opens by itself goes by what the project sends, and one about coming back by whether pug can tell. The
   // ideas need none of it.
   const opensForm = canWrite && (!!given || !opening?.ideas.length)

@@ -556,6 +556,32 @@ describe('changing it', () => {
     expect(document.activeElement).toBe(large())
   })
 
+  // Goals keeps what is open there in the same place.
+  it('leaves the address of another page alone that was opened by then', async () => {
+    const gone = held()
+    ideasRPC.delete.mockReturnValue(gone.call)
+    await opened(INVITED)
+    await press('Delete')
+    await press('Delete?')
+    cleanup()
+    window.history.replaceState(null, '', '/p/p1/goals?open=g1')
+    await gone.land(create(DeleteResponseSchema))
+    expect(window.location.search).toBe('?open=g1')
+  })
+
+  it('leaves who has gone on to another idea by then where they are', async () => {
+    const gone = held()
+    ideasRPC.delete.mockReturnValue(gone.call)
+    await opened(INVITED, EXPORTED)
+    await press('Delete')
+    await press('Delete?')
+    await press('Report exported')
+    haveIdeas(EXPORTED)
+    await gone.land(create(DeleteResponseSchema))
+    expect(large().textContent).toBe('Report exported')
+    expect(window.location.search).toBe('?open=i2')
+  })
+
   it('stays when it could not be deleted', async () => {
     ideasRPC.delete.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     await opened(INVITED)

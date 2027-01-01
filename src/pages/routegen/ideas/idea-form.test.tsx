@@ -7,11 +7,25 @@ import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/fi
 import { CreateResponseSchema, type Outcome } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { PreviewResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
-import { CALL, counts, goal, HEADERS, have, held, PRICING } from '@/test/goals'
+import { CALL, counts, globex, goal, HEADERS, have, held, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
-import { chosen, EXPORTED, haveEvents, haveIdeas, haveVisitors, INVITED, large, mount, UNTESTED } from '@/test/ideas'
+import {
+  chosen,
+  EXPORTED,
+  haveEvents,
+  haveIdeas,
+  haveVisitors,
+  INVITED,
+  idea,
+  ideasAnswer,
+  large,
+  mount,
+  reaching,
+  UNTESTED,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -56,14 +70,15 @@ const sent = () => {
   return { event: plain(event), to: kind.case === 'sameDayEvent' ? plain(kind.value.event) : kind.case }
 }
 
-const openIn = async (...events: string[]) => {
+const openIn = (...events: string[]) => {
   haveEvents(...events)
-  await mount()
+  return mount()
 }
 // Beside what the project has tried already.
 const openBeside = async (...events: string[]) => {
-  await openIn(...events)
+  const store = await openIn(...events)
   await press(TEST_IT)
+  return store
 }
 
 const COME_BACK =
@@ -330,8 +345,9 @@ it('marks all of its text', async () => {
 describe('writing it down', () => {
   const filled = async () => {
     haveIdeas(EXPORTED)
-    await openBeside(...APP)
+    const store = await openBeside(...APP)
     await pick('Pick an event', 'Friend invited')
+    return store
   }
 
   it('leads to the one that says the same already', async () => {
@@ -379,6 +395,48 @@ describe('writing it down', () => {
     expect(form()).toBeTruthy()
     await written.land(create(CreateResponseSchema, { idea: INVITED }))
     expect(form()).toBeNull()
+  })
+
+  // A server can leave it out.
+  it('can be pressed again where the answer does not say which idea it is, and shows it with the next list', async () => {
+    await openIn(...APP)
+    await pick('Pick an event', 'Friend invited')
+    ideasRPC.create.mockResolvedValue(create(CreateResponseSchema))
+    const list = held()
+    ideasRPC.list.mockReturnValue(list.call)
+    await press(TEST_IT)
+    expect(canTest()).toBe(true)
+
+    await list.land(ideasAnswer([INVITED]))
+    expect(large().textContent).toBe('Friend invited')
+  })
+
+  it('changes nothing in another project that was opened by then', async () => {
+    const store = await filled()
+    const written = held()
+    ideasRPC.create.mockReturnValue(written.call)
+    await press(TEST_IT)
+    await act(async () => store.set(activeProjectAtom, globex))
+    await written.land(create(CreateResponseSchema, { idea: INVITED }))
+    expect(window.location.search).toBe('')
+    expect(localStorage.getItem('pug:ideas::p2')).toBeNull()
+  })
+
+  it('leaves who has gone on to another choice by then where they are', async () => {
+    have(CALL)
+    haveIdeas(INVITED)
+    await openIn(...APP)
+    await press('Call us')
+    await pick('Pick an event', 'Report exported')
+    const written = held()
+    ideasRPC.create.mockReturnValue(written.call)
+    await press(TEST_IT)
+    await press('People coming back')
+    await written.land(
+      create(CreateResponseSchema, { idea: idea({ ...EXPORTED, outcome: reaching(buttonEvent('Book a call')) }) }),
+    )
+    expect(chosen()).toBe('People coming back')
+    expect(large().textContent).toBe('Friend invited')
   })
 
   it('is left with Escape or Cancel, and nothing is written', async () => {

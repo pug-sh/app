@@ -10,6 +10,7 @@ import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
 import { LARGE, UNDER_LARGE } from './look'
+import { pileOf } from './piles'
 import { AimName } from './thing-name'
 import { DAY_MS, isEarly, obstacleHere, type obstacleTo } from './verdicts'
 
@@ -134,7 +135,7 @@ const TooFew = ({
 
 /** What stands large where nothing is worth trying, or nobody can say so yet. */
 export const NoAnswer = ({
-  aim: { ideas, event, goal },
+  aim: { key, ideas, event, goal },
   nightly,
   now,
   heading,
@@ -155,13 +156,12 @@ export const NoAnswer = ({
     title = <Trans>None of these has been tested yet</Trans>
     text = nightly && t({ message: 'Pug does it tonight.', context: 'several ideas' })
   } else if (!isWaiting) {
-    // A newer server's answer has no words here, so nobody can say that it isn't worth trying.
-    const answers = new Set([Verdict.NEEDS_MORE_PEOPLE, Verdict.UNSPECIFIED])
-    const answered = tests.filter(({ verdict }) => !answers.has(verdict)).length
+    // Whatever nobody can say yet may be worth trying after all.
+    const notWorth = ideas.filter(idea => pileOf(idea) === 'notWorth').length
     title = <Trans>Nothing stands out yet</Trans>
     text =
-      answered > 0 &&
-      plural(answered, {
+      notWorth > 0 &&
+      plural(notWorth, {
         one: "Pug tested # thing that people do here. It isn't worth trying so far.",
         other: 'Pug tested # things that people do here. None of them is worth trying so far.',
       })
@@ -181,13 +181,15 @@ export const NoAnswer = ({
     )
   }
 
+  // A page translator would keep the words from before a new test, or of the choice before.
+  const said = [key, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
   return (
     <>
       <h2 ref={heading} tabIndex={-1} className={LARGE}>
-        {title}
+        <span key={said}>{title}</span>
       </h2>
       <div className={cn('space-y-2.5', UNDER_LARGE)}>
-        {text && <p>{text}</p>}
+        {text && <p key={said}>{text}</p>}
         {tests.length > 0 && missesNights(ideas, nightly, now) && (
           <p>
             <MissedNights />

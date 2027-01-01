@@ -4,7 +4,7 @@ import { resolveKind } from '@/lib/event-aliases'
 import { aboutWhat } from '@/lib/listed-event'
 import { sameEvent } from '../goals/same-event'
 import type { Aim } from './aims'
-import { doNow, reachedAfter, sharesOf } from './verdicts'
+import { reachedAfter, sharesOf, usuallyDo } from './verdicts'
 
 type Pile = 'worth' | 'notWorth' | 'open'
 
@@ -24,8 +24,8 @@ const PILES: Record<Verdict, Pile> = {
 export const pileOf = ({ test }: Idea) => (test ? PILES[test.verdict] : 'open')
 
 // Why something isn't worth pushing. Most of these change nothing. But the cart or an order among them would cost the page
-// its trust, so what a goal needs says so, and so does what nearly everybody does.
-export type Reason = 'same' | 'less' | 'usual' | 'needed'
+// its trust, so what a goal needs says so, and so does what nearly everybody does, or does on the way there.
+export type Reason = 'same' | 'less' | 'usual' | 'step' | 'needed'
 
 export interface Thing<Goal> {
   idea: Idea
@@ -62,8 +62,9 @@ const isNeeded = <Goal>(event: EventFilter, aim: Aim<Goal>, aims: Aim<Goal>[]) =
 const reasonOf = <Goal>(idea: Idea, event: EventFilter, aim: Aim<Goal>, aims: Aim<Goal>[]): Reason => {
   if (isNeeded(event, aim, aims)) return 'needed'
   if (idea.test?.verdict === Verdict.OTHER_WAY) return 'less'
-  const isUsual = idea.test?.verdict === Verdict.ALMOST_EVERYBODY || (doNow(idea) ?? 0) > 0.5
-  return isUsual ? 'usual' : 'same'
+  if (idea.test?.verdict === Verdict.ALMOST_EVERYBODY || (usuallyDo(idea) ?? 0) > 0.5) return 'usual'
+  // What at least 8 in 10 of who got there had done. By half of them, as for another goal, most of the list would be kept.
+  return idea.test?.usualStep ? 'step' : 'same'
 }
 
 const aheadBy = ({ idea }: Thing<unknown>) => {
@@ -85,7 +86,7 @@ const byNews = by<Thing<unknown>>(
   ({ goal }) => Number(!!goal),
   thing => -aheadBy(thing),
 )
-const byUse = by<Thing<unknown>>(nameRank, ({ idea }) => -(doNow(idea) ?? 0))
+const byUse = by<Thing<unknown>>(nameRank, ({ idea }) => -(usuallyDo(idea) ?? 0))
 
 /** What the ideas about one aim come to, each pile in the order in which it is read. */
 export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
@@ -105,14 +106,14 @@ export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
 }
 
 /**
- * The few names of a pile that stand on the page, and how many more it has. The one shown large keeps its place. Nothing
- * where each has a reason of its own, which its name can't do without.
+ * The few names of a pile that stand on the page, and how many more it has. The one shown large keeps its place. None of
+ * them has a reason of its own, which its name can't do without, and nothing is left where each has one.
  */
 export const shortListOf = <Goal>(things: Thing<Goal>[], { most, large }: { most: number; large?: Thing<Goal> }) => {
   const plain = things.filter(({ reason }) => !reason || reason === 'same')
   if (plain.length === 0) return undefined
   const withName = plain.filter(hasName)
   const few = (withName.length > 0 ? withName : plain).slice(0, most)
-  const names = things.filter(thing => few.includes(thing) || thing === large)
+  const names = plain.filter(thing => few.includes(thing) || thing === large)
   return { names, more: things.length - names.length }
 }

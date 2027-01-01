@@ -28,6 +28,7 @@ import {
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { loadIdeasAtom } from './ideas.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -263,6 +264,19 @@ describe('who may only look', () => {
     await mount(inAcme(OrgRole.VIEWER))
     expect(screen.getByText('No ideas yet.')).toBeTruthy()
     expect(screen.queryByText(/What do you think/)).toBeNull()
+  })
+
+  // Somebody else has deleted them meanwhile.
+  it('goes on with what there is once the ideas about their choice are gone', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    const store = await mount(inAcme(OrgRole.VIEWER))
+    expect(chosen()).toBe('People coming back')
+
+    haveIdeas(READ)
+    await act(async () => store.set(loadIdeasAtom))
+    expect(chosen()).toBe('Call us')
+    expect(large().textContent).toBe('Nothing stands out yet')
   })
 
   it('reads everything, and is offered nothing that is refused', async () => {

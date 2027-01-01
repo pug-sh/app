@@ -323,10 +323,6 @@ msgstr "{all, plural, one {# novo visitante, provavelmente automatizado} many {#
 msgid "{amount} divided by {divisor}"
 msgstr "{amount} dividido por {divisor}"
 
-#: src/pages/routegen/ideas/no-answer.tsx
-msgid "{answered, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
-msgstr "{answered, plural, one {O Pug testou # coisa que as pessoas fazem aqui. Por enquanto, não vale a pena tentar isso.} many {O Pug testou # de coisas que as pessoas fazem aqui. Por enquanto, não vale a pena tentar nenhuma delas.} other {O Pug testou # coisas que as pessoas fazem aqui. Por enquanto, não vale a pena tentar nenhuma delas.}}"
-
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "{app} voltou ao primeiro plano"
@@ -485,6 +481,10 @@ msgstr "{count, plural, one {A data dele é {from}.} many {O mais antigo é de {
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
 msgstr "{count, plural, one {Mantenha isso: ajuda em outra coisa. Só não leva a “{goal}”.} many {Mantenha essas coisas: elas ajudam em outra coisa. Só não levam a “{goal}”.} other {Mantenha essas coisas: elas ajudam em outra coisa. Só não levam a “{goal}”.}}"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it's a step on the way to “{goal}”. It just doesn't make the difference.} other {Keep these, they're steps on the way to “{goal}”. They just don't make the difference.}}"
+msgstr "{count, plural, one {Mantenha isso: é um passo no caminho até “{goal}”. Só não faz a diferença.} many {Mantenha essas coisas: são passos no caminho até “{goal}”. Só não fazem a diferença.} other {Mantenha essas coisas: são passos no caminho até “{goal}”. Só não fazem a diferença.}}"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
@@ -1257,6 +1257,10 @@ msgstr "{named} e mais {more}"
 msgctxt "values of a property"
 msgid "{named} and {more} more"
 msgstr "{named} e mais {more}"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{notWorth, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
+msgstr "{notWorth, plural, one {O Pug testou # coisa que as pessoas fazem aqui. Por enquanto, não vale a pena tentar isso.} many {O Pug testou # de coisas que as pessoas fazem aqui. Por enquanto, não vale a pena tentar nenhuma delas.} other {O Pug testou # coisas que as pessoas fazem aqui. Por enquanto, não vale a pena tentar nenhuma delas.}}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
@@ -7889,6 +7893,10 @@ msgstr "Manter o nome"
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "Mantenha isso: ajuda em outra coisa"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Keep this, it's a step on the way to “{goal}”"
+msgstr "Mantenha isso: é um passo no caminho até “{goal}”"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, your goals need it"

@@ -29,6 +29,7 @@ import { Sentences } from './sentences'
 import { ReplaceGoal, SetAsGoal } from './set-as-goal'
 import { shareFormat } from './shares'
 import { RawEvent, ResultName } from './thing-name'
+import { useIsHere } from './use-is-here'
 import { allSharesOf, DAY_MS, isEarly, monthsOf, sharesOf } from './verdicts'
 
 const QUIET = 'font-normal text-muted-foreground'
@@ -178,6 +179,7 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
   const [asked, setAsked] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const button = useTakeBack(asked, () => setAsked(false))
+  const isHere = useIsHere()
 
   const press = async () => {
     if (!asked) {
@@ -187,7 +189,7 @@ const Delete = ({ idea, onDeleted }: { idea: Idea; onDeleted: () => void }) => {
     setDeleting(true)
     try {
       await remove(idea)
-      onDeleted()
+      if (isHere()) onDeleted()
     } catch (err) {
       setDeleting(false)
       setAsked(false)

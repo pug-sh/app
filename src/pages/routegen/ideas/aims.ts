@@ -50,6 +50,10 @@ export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canC
 export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
   canWrite ? aims : aims.filter(({ ideas }) => ideas.length > 0)
 
+/** The first of these ideas that there still is, and what it is about. */
+export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
+  ids.flatMap(id => aims.filter(({ ideas }) => ideas.some(idea => idea.id === id)).map(aim => ({ id, aim }))).at(0)
+
 // The one the page opens with: what it was left with, or else what it has the most to say about. That isn't coming back
 // where pug would know hardly anybody again. What a new idea is about can't be its result as well, so that goes only where
 // there is nothing else.

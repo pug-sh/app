@@ -186,6 +186,21 @@ describe('before that is known', () => {
     expect(large().textContent).toBe(LEADS_TO_CALL)
   })
 
+  // It leads to what there is already, whatever the page was left with.
+  it('shows the idea of a link without waiting', async () => {
+    haveVisitors(500)
+    haveIdeas(idea({ ...INVITED, outcome: reaching(CALL.event as NonNullable<typeof CALL.event>) }))
+    const store = await mount()
+    await press(BACK)
+    cleanup()
+
+    holdVisitors(500)
+    shown('i1')
+    await mount(store)
+    expect(large().textContent).toBe('Friend invited')
+    expect(chosen()).toBe('Call us')
+  })
+
   // Counting takes a moment, and the page would be gone under someone's hands.
   it('leaves the page as it is when the last idea is deleted', async () => {
     have()

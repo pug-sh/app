@@ -1,10 +1,26 @@
-import { cleanup, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { CALL, have } from '@/test/goals'
-import { at, EXPORTED, INVITED, idea, ideasAnswer, large, mount, namesIn, reaching, test, UNTESTED } from '@/test/ideas'
+import {
+  at,
+  EXPORTED,
+  haveIdeas,
+  INVITED,
+  idea,
+  ideasAnswer,
+  large,
+  mount,
+  namesIn,
+  reaching,
+  SHARES,
+  test,
+  UNTESTED,
+} from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
+import { translatePage } from '@/test/page-translator'
 import { speak } from '@/test/speak'
+import { loadIdeasAtom } from './ideas.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -59,6 +75,21 @@ it('counts what it has tested where none of that is worth trying', async () => {
     'Pug tested 2 things that people do here. None of them is worth trying so far.',
   ])
   expect(namesIn('Not worth pushing')).toHaveLength(2)
+})
+
+// It may be worth trying.
+it.each(['CANNOT_TELL', 'NOT_THROUGHOUT'] as const)('says nothing against what it can not tell: %s', async name => {
+  const unclear = idea({
+    id: 'u',
+    event: { kind: 'list_shared' },
+    test: test(Verdict[name], { comparison: SHARES }),
+  })
+  expect(await read([unclear])).toEqual(['Nothing stands out yet'])
+  expect(namesIn("Can't say yet")).toEqual(['List shared'])
+  expect(await read([unclear, EXPORTED])).toEqual([
+    'Nothing stands out yet',
+    "Pug tested 1 thing that people do here. It isn't worth trying so far.",
+  ])
 })
 
 it('says so when none of them has been tested', async () => {
@@ -177,6 +208,34 @@ it('says that Pug tested nothing at night only once a night has been missed', as
   expect((await read([written('2026-09-18')], false))[2]).toBe(
     "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again.",
   )
+})
+
+describe('on a page that a browser has translated', () => {
+  const few = (reachedCount: bigint, day: string) =>
+    waiting({ arrivalCount: 84n, reachedCount, firstArrivalTime: at('2026-06-22'), testTime: at(day) })
+
+  it.each([
+    ['how many there are now', few(7n, '2026-09-21'), EARLY, /Of the 84 new people since Jun 22, 7 came back/],
+    ['that it was tested', EXPORTED, 'Nothing stands out yet', /^Pug tested 1 thing/],
+  ])('says %s after a new test', async (_, next, title, text) => {
+    haveIdeas(few(6n, '2026-09-20'))
+    const store = await mount()
+    translatePage(document.body)
+    haveIdeas(next)
+    await act(async () => store.set(loadIdeasAtom))
+    expect(large().textContent).toBe(title)
+    expect(large().nextElementSibling?.textContent).toMatch(text)
+  })
+
+  it('speaks of the other choice', async () => {
+    have(CALL)
+    haveIdeas(few(6n, '2026-09-20'), idea({ ...few(5n, '2026-09-20'), id: 'c', outcome: TO_CALL }))
+    await mount()
+    translatePage(document.body)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Call us' })))
+    expect(large().textContent).toBe('Too early to say what leads to “Call us”')
+    expect(large().nextElementSibling?.textContent).toMatch(/^Of the 84 visits since Jun 22, 5 reached “Call us”/)
+  })
 })
 
 it('gives way to what is worth trying', async () => {

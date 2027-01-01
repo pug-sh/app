@@ -52,19 +52,29 @@ const partsOf = ({ createTime, test }: Idea) => {
 // The numbers stay while newer tests aren't clear. Once they are this old, they say when they are from.
 export const OLD_MS = 7 * DAY_MS
 
-// A part of them that a test counted newly, over all who came by then. Unknown where the two are from different times.
+// How much older the last clear numbers are than those of who came, which every test counts anew.
+const lagOf = ({ test }: Idea) => {
+  const [tested, compared] = [tsToDate(test?.testTime), tsToDate(test?.comparisonTime)]
+  return tested && compared ? tested.getTime() - compared.getTime() : 0
+}
+
+// A part of them by the last clear numbers, over all who came. Unknown once those are old.
 const shareOf = (idea: Idea, all: bigint | undefined, count: (part: Comparison) => number) => {
   const parts = partsOf(idea)
-  const [tested, compared] = [tsToDate(idea.test?.testTime), tsToDate(idea.test?.comparisonTime)]
-  const isOld = !!tested && !!compared && tested.getTime() - compared.getTime() > OLD_MS
-  if (!all || parts.length === 0 || isOld) return undefined
+  if (!all || parts.length === 0 || lagOf(idea) > OLD_MS) return undefined
   return Math.min(1, parts.reduce((sum, part) => sum + count(part), 0) / Number(all))
 }
 
-/** How many of all who come do it. */
-export const doNow = (idea: Idea) => shareOf(idea, idea.test?.arrivalCount, ({ didCount }) => Number(didCount))
+/**
+ * About how many of all who come do it, for the order of things and for what most do. Those hold for a few nights that
+ * settle nothing, or a reason would come and go with them.
+ */
+export const usuallyDo = (idea: Idea) => shareOf(idea, idea.test?.arrivalCount, ({ didCount }) => Number(didCount))
 
-/** How many of those who reached what an idea is about had done it before. */
+/** How many of all who come do it, to be told as a number: only where one test has counted both. */
+export const doNow = (idea: Idea) => (lagOf(idea) === 0 ? usuallyDo(idea) : undefined)
+
+/** About how many of those who reached what an idea is about had done it before. */
 export const reachedAfter = (idea: Idea) =>
   shareOf(idea, idea.test?.reachedCount, ({ didCount, didReachedShare }) => Number(didCount) * didReachedShare)
 

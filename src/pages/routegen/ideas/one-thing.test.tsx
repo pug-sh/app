@@ -18,7 +18,9 @@ import {
   UNTESTED,
   WAITING,
 } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
 import { speak } from '@/test/speak'
+import { loadIdeasAtom } from './ideas.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -106,7 +108,7 @@ describe('what is worth trying', () => {
   })
 
   it('leaves that out where the test does not say it', async () => {
-    const old = { comparisonTime: at('2026-08-30') }
+    const old = { comparisonTime: at('2026-09-19') }
     expect(await see(wish(Verdict.HOLDS_UP, old))).toEqual([expect.any(String), NAME, ...CROWDS])
   })
 })
@@ -168,6 +170,27 @@ describe('what is not worth pushing', () => {
     have(CALL)
     const forCall = idea({ ...wish(Verdict.NO_DIFFERENCE, {}, { outcome: TO_CALL }), id: 'c' })
     expect((await see(forCall, wish(Verdict.HOLDS_UP)))[0]).toBe('Keep this, it helps with something else')
+  })
+})
+
+describe('what is a step on the way to a goal', () => {
+  const step = (verdict: Verdict) => wish(verdict, { usualStep: true }, { outcome: TO_CALL })
+
+  // Nobody gets there without it, whatever it changes.
+  it('is kept', async () => {
+    have(CALL)
+    expect((await see(step(Verdict.NO_DIFFERENCE)))[0]).toBe("Keep this, it's a step on the way to “Call us”")
+  })
+
+  it('is what to try once a test says so, on a page that a browser has translated', async () => {
+    have(CALL)
+    haveIdeas(step(Verdict.NO_DIFFERENCE))
+    shown('w')
+    const store = await mount()
+    translatePage(document.body)
+    haveIdeas(wish(Verdict.HOLDS_UP, { usualStep: true, testTime: at('2026-09-21') }, { outcome: TO_CALL }))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(lines()[0]).toBe('Try this next: get more visitors to do this')
   })
 })
 

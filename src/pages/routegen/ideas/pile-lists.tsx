@@ -17,7 +17,7 @@ const NOTE = cn('text-xs text-muted-foreground text-pretty')
 const MOST_TO_TRY = 3
 const MOST_NAMES = 5
 
-const REASONS: Reason[] = ['same', 'less', 'usual', 'needed']
+const REASONS: Reason[] = ['same', 'less', 'usual', 'step', 'needed']
 
 // Why so many things aren't worth pushing, beside their names. What a goal needs says so, or somebody would take the
 // cart away.
@@ -54,6 +54,15 @@ const Why = ({ reason, count, goal }: { reason: Reason; count: number; goal?: Re
         <Trans>
           Most new visitors do <Plural value={count} one="this" other="these" /> anyway.
         </Trans>
+      )
+    // Never for people who come back.
+    case 'step':
+      return (
+        <Plural
+          value={count}
+          one={<Trans>Keep this, it's a step on the way to “{goal}”. It just doesn't make the difference.</Trans>}
+          other={<Trans>Keep these, they're steps on the way to “{goal}”. They just don't make the difference.</Trans>}
+        />
       )
     case 'needed':
       return goal ? (
@@ -105,7 +114,7 @@ const List = ({
   why,
   onShow,
 }: {
-  title: ReactNode
+  title: string
   things: Thing<Goal>[]
   most: number
   // What stands large on the page. It keeps its place in here.
@@ -131,7 +140,10 @@ const List = ({
             ({ reason, those }) =>
               those.length > 0 && (
                 <div key={reason} className="first:mt-2">
-                  <p className={NOTE}>{why(reason, those.length)}</p>
+                  {/* Keyed, since a page translator would keep "these" once only one is left. */}
+                  <p key={those.length} className={NOTE}>
+                    {why(reason, those.length)}
+                  </p>
                   <Names things={those} large={large} onShow={onShow} />
                 </div>
               ),
@@ -150,7 +162,11 @@ const List = ({
           {isOpen ? t`Show fewer` : t`${more} more`}
         </button>
       )}
-      {short && why && <p className={cn(NOTE, 'mt-2')}>{why('same', short.names.length)}</p>}
+      {short && why && (
+        <p key={short.names.length} className={cn(NOTE, 'mt-2')}>
+          {why('same', short.names.length)}
+        </p>
+      )}
     </section>
   )
 }
@@ -180,20 +196,20 @@ export const PileLists = ({
   return (
     <div className="space-y-8 border-l border-border pl-8 @max-[43rem]:border-t @max-[43rem]:border-l-0 @max-[43rem]:pt-8 @max-[43rem]:pl-0">
       <List
-        title={isAlso ? <Trans>Also worth trying</Trans> : <Trans>Worth trying</Trans>}
+        title={isAlso ? t`Also worth trying` : t`Worth trying`}
         things={others}
         most={isAlso ? MOST_TO_TRY - 1 : MOST_TO_TRY}
         onShow={onShow}
       />
       <List
-        title={<Trans>Not worth pushing</Trans>}
+        title={t`Not worth pushing`}
         things={notWorth}
         most={MOST_NAMES}
         large={large}
         why={(reason, count) => <Why reason={reason} count={count} goal={goal} />}
         onShow={onShow}
       />
-      <List title={<Trans>Can't say yet</Trans>} things={open} most={MOST_NAMES} large={large} onShow={onShow} />
+      <List title={t`Can't say yet`} things={open} most={MOST_NAMES} large={large} onShow={onShow} />
       {onWrite && (
         <div className="text-sm print:hidden">
           <p className="text-muted-foreground">

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { sameEvent } from '../goals/same-event'
 import { MAX_SUGGESTIONS, useSuggestions } from '../goals/use-suggestions'
 import { LARGE, UNDER_LARGE } from './look'
 import { ConsentLink } from './no-answer'
@@ -27,16 +28,21 @@ const GoalsLink = ({ children }: { children?: ReactNode }) => (
  */
 export const AskForGoal = ({
   goals,
+  except,
   heading,
   onAdded,
 }: {
   goals: Goal[]
+  // What the idea is about, which can't be its own result.
+  except?: EventFilter
   heading: Ref<HTMLHeadingElement>
   onAdded: (event: EventFilter) => void
 }) => {
   const titleId = useId()
   const { suggestions, saving, add } = useSuggestions(goals)
-  const shown = suggestions?.filter(({ looksLikeGoal }) => looksLikeGoal).slice(0, MAX_SUGGESTIONS)
+  const shown = suggestions
+    ?.filter(({ looksLikeGoal, event }) => looksLikeGoal && !sameEvent(event, except))
+    .slice(0, MAX_SUGGESTIONS)
   const hasNone = shown?.length === 0
 
   return (

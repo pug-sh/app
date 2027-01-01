@@ -23,11 +23,12 @@ export const EventItem = ({ kind, isPicked, onPick }: { kind: string; isPicked: 
     className="gap-1.5 py-1.5 text-xs"
   >
     <span className="size-1 shrink-0 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
-    <span className="truncate">
+    {/* Never cut, since two long names can differ only at the end. */}
+    <span className="min-w-0 wrap-anywhere">
       <KindName kind={kind} />
     </span>
     {hasWords(kind) && (
-      <span translate="no" className="min-w-0 shrink-[99] truncate text-muted-foreground">
+      <span translate="no" className="min-w-0 flex-1 truncate text-muted-foreground">
         {kind}
       </span>
     )}

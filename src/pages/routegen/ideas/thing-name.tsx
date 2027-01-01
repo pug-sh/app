@@ -2,13 +2,13 @@ import { Trans } from '@lingui/react/macro'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { TwemojiText } from '@/components/twemoji-img'
-import { createEntry } from '@/hooks/use-event-filters'
 import { filterLabel } from '@/lib/chart-query-label'
 import { resolveKind } from '@/lib/event-aliases'
 import { nameComma } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { aboutWhat } from '@/lib/listed-event'
-import { choiceOf, goalName, pagePath } from '../goals/goal-event'
+import { choiceOf, kindInWords, pagePath } from '../goals/goal-event'
+import { eventKey } from '../goals/same-event'
 import { IN_WORDS } from './in-words'
 
 interface Named {
@@ -26,8 +26,7 @@ const Own = ({ children }: { children: string }) => (
 export const hasWords = (kind: string) => Object.hasOwn(IN_WORDS, kind)
 
 /** What people do when they send an event, whatever its filters ask for. */
-export const kindName = (kind: string) =>
-  hasWords(kind) ? i18n._(IN_WORDS[kind]) : goalName({ type: 'event', entry: createEntry(kind) })
+export const kindName = (kind: string) => (hasWords(kind) ? i18n._(IN_WORDS[kind]) : kindInWords(kind))
 
 export const KindName = ({ kind }: { kind: string }) => (hasWords(kind) ? kindName(kind) : <Own>{kindName(kind)}</Own>)
 
@@ -61,9 +60,11 @@ const WhatPeopleDo = ({ event }: { event: EventFilter }) => {
   }
 }
 
-// Keyed, since a page translator would keep the words beside a name that it gets later.
+// Keyed, since a page translator would keep the words for another event, or beside a name that it gets later.
 const nameOf = (event?: EventFilter, name?: string) => (
-  <span key={name}>{name ? <Own>{name}</Own> : event && <WhatPeopleDo event={event} />}</span>
+  <span key={name || (event && eventKey(event))}>
+    {name ? <Own>{name}</Own> : event && <WhatPeopleDo event={event} />}
+  </span>
 )
 
 /** What people do, in words, or by the name of the goal that it is. */

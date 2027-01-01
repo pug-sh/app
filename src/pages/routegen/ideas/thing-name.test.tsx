@@ -1,14 +1,15 @@
-import type { MessageInitShape } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { EventFilterSchema, FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
 import { CALL } from '@/test/goals'
 import { idea } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
 import { speak } from '@/test/speak'
-import { RawEvent, ThingName } from './thing-name'
+import { EventName, RawEvent, ThingName } from './thing-name'
 
 const named = (property: string, value: string) => ({
   property,
@@ -41,6 +42,13 @@ describe('what people do, as a name', () => {
       'Create an account, plan pro, team Blue',
       'plan pro, team Blue',
     ],
+    // Two of them can differ only at the end.
+    [
+      'one with a long name in full',
+      { kind: 'enterprise_subscription_checkout_confirmation_opened' },
+      'Enterprise subscription checkout confirmation opened',
+      'Enterprise subscription checkout confirmation opened',
+    ],
     // A part that every object has isn't a name of ours.
     ['an event called constructor', { kind: 'constructor' }, 'Constructor', 'Constructor'],
   ])('has %s', (_, event, says, own) => {
@@ -51,6 +59,14 @@ describe('what people do, as a name', () => {
     const named = idea({ event: CALL.event, displayName: 'Asked for a call' })
     expect(read(<ThingName idea={named} goal={CALL} />)).toEqual(['Asked for a call', 'Asked for a call'])
     expect(read(<ThingName idea={idea({ event: CALL.event })} goal={CALL} />)).toEqual(['Call us', 'Call us'])
+  })
+
+  // A browser's translation would keep the words of the event before.
+  it('goes with its event on a page that a browser has translated', () => {
+    const { container, rerender } = render(<EventName event={create(EventFilterSchema, { kind: 'wishlist_added' })} />)
+    translatePage(container)
+    rerender(<EventName event={create(EventFilterSchema, { kind: 'signup' })} />)
+    expect(container.textContent).toBe('Create an account')
   })
 
   it('lists what an event is about as Chinese does', () => {

@@ -28,10 +28,11 @@ describe('how many do it now', () => {
     expect(of1000(parts, at('2026-06-01'))).toBe(0.03)
   })
 
+  // Ten times as many can have come by the next night.
   it('is unknown where the comparison is from an older test than those who came', () => {
     const comparison = { didCount: 30n }
-    expect(of1000({ comparison, comparisonTime: at('2026-09-14') })).toBe(0.03)
-    expect(of1000({ comparison, comparisonTime: at('2026-09-12') })).toBeUndefined()
+    expect(of1000({ comparison, comparisonTime: at('2026-09-20') })).toBe(0.03)
+    expect(of1000({ comparison, comparisonTime: at('2026-09-19') })).toBeUndefined()
   })
 
   it('is unknown without a test, without a comparison, and where nobody came', () => {

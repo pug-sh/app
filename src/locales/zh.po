@@ -323,10 +323,6 @@ msgstr "{all, plural, other {#位新访客，可能为自动化流量}}"
 msgid "{amount} divided by {divisor}"
 msgstr "{amount}除以{divisor}"
 
-#: src/pages/routegen/ideas/no-answer.tsx
-msgid "{answered, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
-msgstr "{answered, plural, other {Pug 验证了人们在这里做的#件事，目前没有一件值得尝试。}}"
-
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "{app} 回到了前台"
@@ -485,6 +481,10 @@ msgstr "{count, plural, other {最早的日期为{from}。}}"
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
 msgstr "{count, plural, other {请保留：这对其他方面有帮助，只是不会带来“{goal}”。}}"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it's a step on the way to “{goal}”. It just doesn't make the difference.} other {Keep these, they're steps on the way to “{goal}”. They just don't make the difference.}}"
+msgstr "{count, plural, other {请保留：这属于达成“{goal}”过程中的步骤，只是不起决定作用。}}"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
 msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
@@ -1257,6 +1257,10 @@ msgstr "{named} 和另外{more}个筛选条件"
 msgctxt "values of a property"
 msgid "{named} and {more} more"
 msgstr "{named} 和另外{more}个"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{notWorth, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
+msgstr "{notWorth, plural, other {Pug 验证了人们在这里做的#件事，目前没有一件值得尝试。}}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{off} off"
@@ -7889,6 +7893,10 @@ msgstr "保留原名称"
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "请保留：它对其他方面有帮助"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Keep this, it's a step on the way to “{goal}”"
+msgstr "请保留：它是达成“{goal}”过程中的一步"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, your goals need it"

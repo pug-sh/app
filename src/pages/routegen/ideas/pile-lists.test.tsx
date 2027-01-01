@@ -7,6 +7,7 @@ import { CALL, have, inAcme } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
 import { haveIdeas, idea, inList, large, mount, namesIn, reaching, SHARES, shown, test } from '@/test/ideas'
 import { translatePage } from '@/test/page-translator'
+import { loadIdeasAtom } from './ideas.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -39,12 +40,20 @@ const flat = (kind: string, didCount: bigint, verdict = Verdict.NO_DIFFERENCE, o
     ...(outcome && { outcome }),
     test: test(verdict, { comparison: { ...SHARES, didCount } }),
   })
+// Nearly nobody gets there without it.
+const step = (kind: string, didCount: bigint) =>
+  idea({
+    ...flat(kind, didCount),
+    outcome: TO_CALL,
+    test: test(Verdict.NO_DIFFERENCE, { comparison: { ...SHARES, didCount }, usualStep: true }),
+  })
 const open = (kind: string, didCount: bigint) =>
   idea({
     id: kind,
     event: { kind },
     test: test(Verdict.NEEDS_MORE_PEOPLE, { comparison: { didCount, neededCount: 900n } }),
   })
+const two = (each: (name: string) => Idea) => [each('one'), each('other')]
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -135,6 +144,7 @@ describe('what is not worth pushing', () => {
       flat('help_read', 50n, Verdict.NO_DIFFERENCE, TO_CALL),
       flat('list_sorted', 30n, Verdict.OTHER_WAY, TO_CALL),
       flat('product_seen', 820n, Verdict.NO_DIFFERENCE, TO_CALL),
+      step('form_opened', 25n),
       flat('cart_filled', 20n, Verdict.NO_DIFFERENCE, TO_CALL),
       idea({ ...worth('cart_filled', 9), id: 'for_return' }),
     )
@@ -142,7 +152,7 @@ describe('what is not worth pushing', () => {
     await mount()
     const one = "Visitors who do this don't reach “Call us” more often than similar visitors."
     expect(parts()).toEqual(['Help read', one])
-    await press('3 more')
+    await press('4 more')
     expect(parts()).toEqual([
       one,
       'Help read',
@@ -150,9 +160,26 @@ describe('what is not worth pushing', () => {
       'List sorted',
       'Most visitors do this anyway.',
       'Product seen',
+      "Keep this, it's a step on the way to “Call us”. It just doesn't make the difference.",
+      'Form opened',
       "Keep this, it helps with something else. It just doesn't lead to “Call us”.",
       'Cart filled',
     ])
+  })
+
+  // It would read there that the cart makes no difference, and no more.
+  it('never has one of them beside the reason of the others', async () => {
+    have(CALL)
+    haveIdeas(
+      flat('help_read', 50n),
+      flat('cart_filled', 20n),
+      idea({ ...worth('cart_filled', 9), id: 'for_call', outcome: TO_CALL }),
+    )
+    shown('cart_filled')
+    await mount()
+    expect(large().textContent).toBe('Cart filled')
+    expect(parts()).toEqual(['Help read', "People who do this don't come back more often than similar people."])
+    expect(button('1 more')).toBeTruthy()
   })
 
   it.each([
@@ -165,6 +192,7 @@ describe('what is not worth pushing', () => {
         'Most new visitors do these anyway.',
         "Keep these, your goals need them. They just don't bring people back.",
       ],
+      [],
     ],
     [
       'a goal',
@@ -173,13 +201,15 @@ describe('what is not worth pushing', () => {
         "Visitors who do these don't reach “Call us” more often than similar visitors.",
         'Visitors who do these reach “Call us” less often.',
         'Most visitors do these anyway.',
+        "Keep these, they're steps on the way to “Call us”. They just don't make the difference.",
         "Keep these, they help with something else. They just don't lead to “Call us”.",
       ],
+      two(name => step(`${name}_opened`, 25n)),
     ],
-  ])('speaks of several things as such, for %s', async (_, outcome, reasons) => {
+  ])('speaks of several things as such, for %s', async (_, outcome, reasons, steps) => {
     have(CALL)
-    const two = (each: (name: string) => Idea) => [each('one'), each('other')]
     haveIdeas(
+      ...steps,
       ...two(name => flat(`${name}_read`, 50n, Verdict.NO_DIFFERENCE, outcome)),
       ...two(name => flat(`${name}_sorted`, 30n, Verdict.OTHER_WAY, outcome)),
       ...two(name => flat(`${name}_seen`, 820n, Verdict.NO_DIFFERENCE, outcome)),
@@ -189,7 +219,7 @@ describe('what is not worth pushing', () => {
     shown('one_read')
     await mount()
     expect(parts()).toEqual(['One read', 'Other read', reasons[0]])
-    await press('6 more')
+    await press(`${6 + steps.length} more`)
     expect(parts().filter(each => /[.]$/.test(each ?? ''))).toEqual(reasons)
   })
 
@@ -288,11 +318,32 @@ it('offers none to who may only look', async () => {
   ])
 })
 
-it('says how many more there are on a page that a browser has translated', async () => {
-  haveIdeas(worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6))
-  await mount()
-  const more = button('1 more')
-  translatePage(document.body)
-  fireEvent.click(more)
-  expect(more.textContent).toBe('Show fewer')
+describe('on a page that a browser has translated', () => {
+  it('says how many more there are', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6))
+    await mount()
+    const more = button('1 more')
+    translatePage(document.body)
+    fireEvent.click(more)
+    expect(more.textContent).toBe('Show fewer')
+  })
+
+  it('has nothing that is also worth trying once what is large is not', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8), flat('help_read', 50n))
+    await mount()
+    translatePage(document.body)
+    await press('Help read')
+    expect(namesIn('Worth trying')).toEqual(['A done', 'B done'])
+  })
+
+  it('speaks of one thing once there is no other', async () => {
+    haveIdeas(flat('help_read', 50n), flat('tour_seen', 40n))
+    const store = await mount()
+    translatePage(document.body)
+    haveIdeas(flat('help_read', 50n))
+    await act(async () => store.set(loadIdeasAtom))
+    expect(
+      inList('Not worth pushing').getByText("People who do this don't come back more often than similar people."),
+    ).toBeTruthy()
+  })
 })

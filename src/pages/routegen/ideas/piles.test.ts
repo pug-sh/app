@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent, screenEvent } from '@/test/goal-events'
-import { BACK, comparison, idea, reaching, SHARES, test } from '@/test/ideas'
+import { at, BACK, comparison, idea, reaching, SHARES, test } from '@/test/ideas'
 import { aimsOf } from './aims'
 import { pilesOf, shortListOf } from './piles'
 
@@ -138,6 +138,41 @@ describe('why something is not worth pushing', () => {
     expect(reasons(ideas)).toEqual({ goal: 'needed', cart: 'needed', list: 'needed', search: 'needed', help: 'same' })
   })
 
+  // It makes no difference, and yet nobody orders without the cart.
+  it('is that it is a step on the way to the same goal', () => {
+    const about = (id: string, verdict: Verdict, init: Init) => tested(id, verdict, init, reaching(ORDER.event))
+    const ideas = [
+      about('cart', Verdict.NO_DIFFERENCE, { usualStep: true }),
+      about('list', Verdict.NO_DIFFERENCE, { usualStep: true, ...did(900n) }),
+      about('help', Verdict.OTHER_WAY, { usualStep: true }),
+      // 60 of the 100 who ordered had done it, which isn't most of them by far.
+      about('tour', Verdict.NO_DIFFERENCE, {
+        reachedCount: 100n,
+        comparison: { didCount: 200n, reachedShare: 0.3, didReachedShare: 0.3 },
+      }),
+    ]
+    expect(reasons(ideas, 2)).toEqual({ cart: 'step', list: 'usual', help: 'less', tour: 'same' })
+  })
+
+  // Or somebody would read "keep this" one day and nothing of it the next.
+  it('stays the same on a night that settles nothing', () => {
+    const unsettled = { comparisonTime: at('2026-09-19') }
+    const ideas = [
+      tested('list', Verdict.NO_DIFFERENCE, { ...did(900n), ...unsettled }),
+      tested('search', Verdict.NO_DIFFERENCE),
+      idea({
+        ...tested(
+          'search',
+          Verdict.NO_DIFFERENCE,
+          { reachedCount: 100n, comparison: { didCount: 200n, reachedShare: 0.3, didReachedShare: 0.3 }, ...unsettled },
+          reaching(ORDER.event),
+        ),
+        id: 'z',
+      }),
+    ]
+    expect(reasons(ideas)).toEqual({ list: 'usual', search: 'needed' })
+  })
+
   it('is for a goal that it brings people back', () => {
     const ideas = [
       tested('a', Verdict.HOLDS_UP),
@@ -209,6 +244,7 @@ describe('the names on the page', () => {
     const ideas = [plain('a', 90n), plain('b', 80n), plain('c', 70n), plain('d', 60n), other]
     expect(short(ideas, 'b')).toEqual([['a', 'b', 'c'], 2])
     expect(short(ideas, 'd')).toEqual([['a', 'b', 'c', 'd'], 1])
-    expect(short(ideas, 'e')).toEqual([['a', 'b', 'c', 'e'], 1])
+    // The reason below the names isn't this one's, which stands large with its own.
+    expect(short(ideas, 'e')).toEqual([['a', 'b', 'c'], 2])
   })
 })

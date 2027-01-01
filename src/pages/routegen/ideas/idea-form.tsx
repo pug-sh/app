@@ -29,6 +29,7 @@ import { writeIdeaAtom } from './ideas.atoms'
 import { LARGE } from './look'
 import { AimName } from './thing-name'
 import { EventItem, ThingPicker } from './thing-picker'
+import { useIsHere } from './use-is-here'
 
 // What the idea is to get more of, which is the choice over the page as well.
 const AimPicker = ({
@@ -176,6 +177,7 @@ export const IdeaForm = ({
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
+  const isHere = useIsHere()
 
   const event = create(EventFilterSchema, eventOf(choice))
   const picked = isComplete(choice)
@@ -195,16 +197,18 @@ export const IdeaForm = ({
     setSaving(true)
     setError(undefined)
     try {
-      onWritten(
-        await write({
-          event,
-          outcome: {
-            kind: aim.event
-              ? { case: 'sameDayEvent', value: { event: aim.event } }
-              : { case: 'secondWeekReturn', value: {} },
-          },
-        }),
-      )
+      const idea = await write({
+        event,
+        outcome: {
+          kind: aim.event
+            ? { case: 'sameDayEvent', value: { event: aim.event } }
+            : { case: 'secondWeekReturn', value: {} },
+        },
+      })
+      if (!isHere()) return
+      // The form stays until the next list where the answer doesn't say which idea it is.
+      setSaving(false)
+      onWritten(idea)
     } catch (err) {
       setSaving(false)
       setError(rpcErrorMessage(err, t`Couldn't write the idea down`))
