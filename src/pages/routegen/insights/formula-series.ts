@@ -175,6 +175,13 @@ export const withoutUnseen = (draw: TrendsDraw, unseen: readonly string[]): Tren
   return { ...draw, rows: draw.rows.map((row, index) => ({ ...row, unseen: unseen.includes(draw.kinds[index]) })) }
 }
 
+/** How many lines it would leave out. */
+export const countUnseen = (series: readonly TrendSeries[], { kinds, rows }: TrendsDraw, unseen: readonly string[]) =>
+  series.filter(entry => {
+    const index = seriesEventIndex(entry, kinds)
+    return unseen.includes(kinds[index]) && !rows[index]?.hidden
+  }).length
+
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
 // empty bucket at 0; a formula has no value where a row it reads has none. A rolling average or a running total is
 // taken of the rows and the formulas run on those, so a 7-day conversion is 7 days of signups over 7 days of visits.

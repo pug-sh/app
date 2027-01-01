@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import type { CSSProperties } from 'react'
+import type { ComponentProps, CSSProperties } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
@@ -14,6 +14,9 @@ import type { RealOrChance } from '../real-or-chance'
 import { growthFigure, type Trends } from '../trend'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { type ChartFigures, Figures } from './figures'
+import type { Fit } from './fit-numbers'
+import { MoreNumbers } from './more-numbers'
+import { type NamedFigures, NumberLine } from './number-line'
 import type { ChartPoint } from './types'
 
 // People counted per bucket can't be added up, so their headline is a typical bucket's and says which.
@@ -53,23 +56,7 @@ const longestChange = (withWord: boolean) => {
   return real.length > chance.length ? real : chance
 }
 
-export const SummaryStats = ({
-  series,
-  data,
-  seriesColors,
-  aggregations,
-  compact = false,
-  alone = false,
-  showSeriesNames = false,
-  lightNumbers = false,
-  valueFormat,
-  granularity,
-  totals,
-  ofSessions = false,
-  comparedTo,
-  change,
-  trends,
-}: {
+export type SummaryProps = {
   series: string[]
   data: ChartPoint[]
   seriesColors: SeriesColor[]
@@ -91,14 +78,32 @@ export const SummaryStats = ({
   comparedTo?: string
   change?: PeriodChange
   trends?: Trends
-}) => {
+}
+
+/** What the numbers of a chart say, and how wide a column of them has to be, in rem. */
+export const summarize = ({
+  series,
+  data,
+  seriesColors,
+  aggregations,
+  compact = false,
+  alone = false,
+  showSeriesNames = false,
+  lightNumbers = false,
+  valueFormat,
+  granularity,
+  totals,
+  ofSessions = false,
+  comparedTo,
+  change,
+  trends,
+}: SummaryProps) => {
   const compared = comparedTo && {
     label: comparedTo,
     longest: longestChange(granularity === Granularity.DAY && data.length >= 14),
     value: change && changeText(change),
     hint: change?.word && t`Judged by how much the weeks in each period differ anyway`,
   }
-  const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
   // zero a percent stored as a fraction, as it would a formula's rate.
@@ -125,16 +130,130 @@ export const SummaryStats = ({
     if (collapses[si] === 'avg-count' || aggregations[si] === AggregationType.PER_USER_AVG) return perBucket
     return ofSessions && collapses[si] === 'avg' && totals?.[si] === undefined ? t`avg` : undefined
   }
+  const statsOf = (si: number): ChartFigures['stats'] => {
+    const vals = columns[si]
+    const total = vals.reduce((a, b) => a + b, 0)
+    const avg = vals.length > 0 ? total / vals.length : Number.NaN
+    const average = format(roundAverage(si) ? Math.round(avg) : avg)
+    const min = vals.length > 0 ? Math.min(...vals) : Number.NaN
+    const max = vals.length > 0 ? Math.max(...vals) : Number.NaN
+    const aggregation = aggregations[si] ?? AggregationType.TOTAL
+    const collapse = collapses[si]
+
+    // Which two figures give the headline context isn't derivable from the collapse rule: an
+    // averaged headline wants different neighbours depending on whether it averages counts of
+    // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
+    // collapse it shares with the user counts.
+    if (aggregation === AggregationType.AVG) {
+      return [
+        { label: ofSessions ? t`lowest` : t`min`, value: format(min) },
+        { label: ofSessions ? t`highest` : t`max`, value: format(max) },
+      ]
+    }
+    if (aggregation === AggregationType.MAX) {
+      return [
+        { label: t`avg`, value: average },
+        { label: t`floor`, value: format(min) },
+      ]
+    }
+    if (collapse === 'avg' || collapse === 'avg-count' || collapse === 'given') {
+      return [
+        { label: t`peak`, value: format(max) },
+        { label: t`floor`, value: format(min) },
+      ]
+    }
+    return [
+      { label: t`avg`, value: average },
+      { label: t`peak`, value: format(max) },
+    ]
+  }
   const growths = series.map((_, si) => growthFigure(trends?.[si], granularity ?? Granularity.DAY))
   const longest = (texts: (string | undefined)[]) => Math.max(0, ...texts.map(text => roomInCh(text ?? '')))
   const growthRoom = longest(growths.map(growth => growth?.value))
-  let track = compact ? 9 : 12
   // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
-  if (compact && showSeriesNames) track = (alone ? 12 : 8) + Math.max(0, longest(headlines) - 8) / 2
+  const line = (alone ? 12 : 8) + Math.max(0, longest(headlines) - 8) / 2
+  let track = compact ? 9 : 12
+  if (compact && showSeriesNames) track = line
   // As wide as a name with its growth.
-  const growthTrack = showSeriesNames ? track + 0.35 * growthRoom : track
+  const withGrowth = (track: number) => track + 0.35 * growthRoom
+
+  return {
+    numbers: series.map(
+      (name, si): NamedFigures => ({
+        name,
+        dot: seriesColors[si]?.dot,
+        headline: headlines[si] ?? '',
+        unit: unitOf(si),
+        stats: statsOf(si),
+        growth: growths[si],
+        change: compared || undefined,
+      }),
+    ),
+    track,
+    growthTrack: showSeriesNames ? withGrowth(track) : track,
+    line,
+    growthLine: withGrowth(line),
+    hasGrowth: growthRoom > 0,
+    named: showSeriesNames,
+    compact,
+    alone,
+    light: lightNumbers,
+  }
+}
+
+export type Summary = ReturnType<typeof summarize>
+
+const Row = (props: ComponentProps<typeof NumberLine>) => (
+  <div className="@container flex min-w-0 items-center gap-2">
+    <NumberLine {...props} />
+  </div>
+)
+
+const NumberLines = ({
+  summary: { numbers, growthLine, light },
+  fit: { form, shown, columns },
+  listWidth = 0,
+}: {
+  summary: Summary
+  fit: Fit
+  listWidth?: number
+}) => {
+  const tracks = { '--growth-track': `${growthLine}rem` } as CSSProperties
+  const lines = numbers.slice(0, shown)
+  if (form === 'beside') {
+    const width = `max(min(32%, 16rem), ${listWidth}px)`
+    return (
+      <div data-numbers={form} className="@container shrink-0" style={{ ...tracks, width }}>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+          {lines.map((figures, i) => (
+            <NumberLine key={i} figures={figures} light={light} />
+          ))}
+          <MoreNumbers numbers={numbers} shown={shown} className="col-span-2" />
+        </div>
+      </div>
+    )
+  }
   return (
     <div
+      data-numbers={form}
+      style={{ ...tracks, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      className="grid gap-x-4 gap-y-2"
+    >
+      {lines.map((figures, i) => (
+        <Row key={i} figures={figures} light={light} />
+      ))}
+      <MoreNumbers numbers={numbers} shown={shown} />
+    </div>
+  )
+}
+
+/** Draws them. A tile says with `fit` how many of them it has room for, and where. */
+export const Numbers = ({ summary, fit, listWidth }: { summary: Summary; fit?: Fit; listWidth?: number }) => {
+  if (fit && fit.form !== 'usual') return <NumberLines summary={summary} fit={fit} listWidth={listWidth} />
+  const { numbers, track, growthTrack, hasGrowth, named, compact, alone, light } = summary
+  return (
+    <div
+      data-numbers={fit?.form}
       style={{ '--track': `${track}rem`, '--growth-track': `${growthTrack}rem` } as CSSProperties}
       className={cn(
         // Width-driven columns: tiles and the insights panel size independently of the
@@ -144,85 +263,33 @@ export const SummaryStats = ({
         'grid',
         // Columns stay wide enough for the growths while two of them fit. In a narrower tile they go back to what they
         // were, and the growths go, since one column of names would take the chart's height.
-        growthRoom > 0
+        hasGrowth
           ? 'grid-cols-[repeat(auto-fit,minmax(clamp(min(100%,var(--track)),(100%_-_2*var(--growth-track)_-_1rem)*999,var(--growth-track)),1fr))]'
           : 'grid-cols-[repeat(auto-fill,minmax(min(100%,var(--track)),1fr))]',
         compact ? 'mb-0' : 'mb-1 gap-4',
-        compact && (showSeriesNames ? 'gap-x-4 gap-y-2' : 'gap-x-5 gap-y-4'),
+        compact && (named ? 'gap-x-4 gap-y-2' : 'gap-x-5 gap-y-4'),
       )}
     >
-      {series.map((name, si) => {
-        const vals = columns[si]
-        const total = vals.reduce((a, b) => a + b, 0)
-        const avg = vals.length > 0 ? total / vals.length : Number.NaN
-        const average = format(roundAverage(si) ? Math.round(avg) : avg)
-        const min = vals.length > 0 ? Math.min(...vals) : Number.NaN
-        const max = vals.length > 0 ? Math.max(...vals) : Number.NaN
-        const aggregation = aggregations[si] ?? AggregationType.TOTAL
-
-        const collapse = collapses[si]
-        const unit = unitOf(si)
-        const growth = growths[si]
-
-        // Which two figures give the headline context isn't derivable from the collapse rule: an
-        // averaged headline wants different neighbours depending on whether it averages counts of
-        // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
-        // collapse it shares with the user counts.
-        let stats: ChartFigures['stats'] = [
-          { label: t`avg`, value: average },
-          { label: t`peak`, value: format(max) },
-        ]
-        if (aggregation === AggregationType.AVG) {
-          stats = [
-            { label: ofSessions ? t`lowest` : t`min`, value: format(min) },
-            { label: ofSessions ? t`highest` : t`max`, value: format(max) },
-          ]
-        } else if (aggregation === AggregationType.MAX) {
-          stats = [
-            { label: t`avg`, value: average },
-            { label: t`floor`, value: format(min) },
-          ]
-        } else if (collapse === 'avg' || collapse === 'avg-count' || collapse === 'given') {
-          stats = [
-            { label: t`peak`, value: format(max) },
-            { label: t`floor`, value: format(min) },
-          ]
-        }
-
-        if (showSeriesNames) {
-          return (
-            <div key={si} className="@container flex min-w-0 items-center gap-2">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-              <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
-                {headlines[si]}
-              </span>
-              {unit ? (
-                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{unit}</span>
-              ) : null}
-              <span translate="no" className="truncate text-xs text-muted-foreground">
-                {name}
-              </span>
-              {growth ? (
-                <span className="max-w-[calc((100cqw_-_var(--growth-track)_+_1px)*999)] shrink-0 overflow-hidden whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-                  {growth.value}
-                </span>
-              ) : null}
-            </div>
-          )
-        }
-
-        return (
-          <Figures
-            key={si}
-            compact={compact}
-            dot={seriesColors[si]?.dot}
-            figures={{ headline: headlines[si] ?? '', unit, stats, growth, change: compared || undefined }}
-            name={name}
-            named={!compact || (alone && series.length > 1)}
-            className={series.length === 1 ? 'col-span-full' : undefined}
-          />
-        )
-      })}
+      {numbers
+        .slice(0, fit?.shown)
+        .map((figures, i) =>
+          named ? (
+            <Row key={i} figures={figures} light={light} />
+          ) : (
+            <Figures
+              key={i}
+              compact={compact}
+              dot={figures.dot}
+              figures={figures}
+              name={figures.name}
+              named={!compact || (alone && numbers.length > 1)}
+              className={numbers.length === 1 ? 'col-span-full' : undefined}
+            />
+          ),
+        )}
+      {fit && <MoreNumbers numbers={numbers} shown={fit.shown} />}
     </div>
   )
 }
+
+export const SummaryStats = (props: SummaryProps) => <Numbers summary={summarize(props)} />

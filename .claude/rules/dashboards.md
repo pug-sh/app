@@ -42,6 +42,10 @@ Boards and public links ask the server for stored answers with `max_age`. The Ov
 - So while a range picked up to today is still running, a KPI's comparison waits for the figure: a stored one counts only up to when it was made. A range that runs to now is compared whole and asked for at once, since the server keeps the period before it ready and knows it by its length.
 - A public link has one result per tile, so it never shows a comparison.
 
+## The numbers of a tile
+
+They leave the chart 120px of height, so where they don't all fit above it, they stand beside it or as short lines (`insights/charts/fit-numbers.ts`). Their place is found before the first paint, and only another question or size changes it. So a line that can come in late under the chart has to be counted from the start (`mayLeave`), and whatever is written next to a number belongs in its width (`widthsOf`).
+
 ## Adding and copying tiles
 
 - **`AddTiles` appends on the server**, which picks the place, numbers a name that's taken and refuses the 101st tile. It takes no version but moves the dashboard's update time, so an editor open on it gets the conflict banner. Sending it again adds the tiles again, so a failure with no reason from the server says to check the dashboard first.

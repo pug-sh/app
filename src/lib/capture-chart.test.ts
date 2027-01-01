@@ -77,6 +77,23 @@ test('leaves out the controls print leaves out', async () => {
   expect(markup).not.toContain('Add a note')
 })
 
+// The words that stand for a button on paper, which a picture can't be pressed on either. Others are for paper alone.
+test('says what a control says on paper, where it leaves the control out', async () => {
+  const node = mountNode()
+  const style = 'display: none'
+  node.innerHTML = `
+    <button class="print:hidden">+2 more</button><p data-for-control style="${style}">2 more not shown</p>
+    <p class="print:block" style="${style}">only for paper</p>`
+
+  await captureElementToImage(node)
+
+  const markup = decodeURIComponent(srcs[0])
+  const displayOf = (text: string) => markup.match(new RegExp(`<p[^>]*[ "]display: (\\w+)[^>]*>${text}`))?.[1]
+  expect(displayOf('2 more not shown')).toBe('block')
+  expect(displayOf('only for paper')).toBe('none')
+  expect(markup).not.toContain('+2 more')
+})
+
 test('drops the edge fade of a scroller it opens, and keeps any other', async () => {
   const node = mountNode()
   const fade = 'mask-image: linear-gradient(black, transparent)'

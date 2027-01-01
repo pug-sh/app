@@ -367,7 +367,7 @@ export const DashboardInsightContent = ({
     { enabled: runs && !!comparisonQuery && !waitsForFigure && (!needsLimit || !!limit), debounceMs: 0 },
   )
 
-  const { unseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })
+  const { unseen, maybeUnseen, alike } = useTileEvents({ answer: data, compared: comparisonData, loading, onMissed })
 
   useEffect(() => {
     onShown?.(data?.picked && { range: data.picked, granularity: data.granularity, filters: data.filters })
@@ -486,6 +486,7 @@ export const DashboardInsightContent = ({
           onEndCaption={onEndCaption}
           emptyQualifier={emptyQualifier}
           unseen={unseen}
+          maybeUnseen={maybeUnseen}
           alike={alike}
           movesOn={data?.goesOn && !!data.picked?.label}
           spendHas={spendHas}

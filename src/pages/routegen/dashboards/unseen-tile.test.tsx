@@ -2,8 +2,8 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ComponentProps, ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ComponentProps, Profiler, type ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -21,12 +21,16 @@ import {
   QueryResponseSchema,
   RetentionMeasure,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ListResponseSchema as SavedEventsResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { refreshTimeRange } from '@/lib/date-presets'
 import '@/lib/well-known-events'
+import { giveSizes } from '@/test/lay-out'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
+import { TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
 import { trendSeries, usualOn } from '@/test/trend-answers'
 
@@ -39,7 +43,12 @@ const { query, getFilterSchema, list, chart } = vi.hoisted(() => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list }) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return {
+    insightsRPCAtom: atom({ query, getFilterSchema }),
+    annotationsRPCAtom: atom({ list }),
+    savedEventsRPCAtom: atom(savedEventsRPC),
+  }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -95,6 +104,7 @@ const trend = (...kinds: string[]): Spec => ({
   events: kinds.map(kind => ({ event: { kind } })),
 })
 const withUsualRange: Spec = { ...trend('wishlist_added'), includeUsualRange: true }
+const placeOfNumbers = () => document.querySelector<HTMLElement>('[data-numbers]')?.dataset.numbers
 const board = async ({
   spec = trend('wishlist_added'),
   viewMode = DashboardTileViewMode.LINE,
@@ -106,6 +116,12 @@ const board = async ({
 > = {}) => {
   const store = createStore()
   let refreshes = 0
+  // Every place that the numbers were drawn in, one after the other.
+  const places: string[] = []
+  const notePlace = () => {
+    const place = placeOfNumbers()
+    if (place && place !== places.at(-1)) places.push(place)
+  }
   const content = { case: 'insight', value: { spec } } as const
   const tile = create(DashboardTileSchema, { id: 't1', viewMode, compare, content })
   const over = (label: string) => {
@@ -123,7 +139,9 @@ const board = async ({
     }
     return () => (
       <Provider store={store}>
-        <DashboardTileBody {...own} />
+        <Profiler id="tile" onRender={notePlace}>
+          <DashboardTileBody {...own} />
+        </Profiler>
       </Provider>
     )
   }
@@ -140,7 +158,7 @@ const board = async ({
     refreshes++
     return pick(period)
   }
-  return { pick, refresh, drawAgain }
+  return { pick, refresh, drawAgain, places }
 }
 
 // Keeps the answer for the period before back, until the function that this gives is called.
@@ -537,5 +555,128 @@ describe('an event that comes in after the answer of a tile was made', () => {
     await board({ spec, viewMode: DashboardTileViewMode.KPI })
     expect(screen.getByText('0')).toBeTruthy()
     expect(screen.getByText(NONE_YET)).toBeTruthy()
+  })
+})
+
+// An event that hasn't come in has words under the chart instead of its number. In half of a board those leave four
+// numbers no room above the chart, and three of them neither.
+describe('a tile whose numbers may have to move for those words', () => {
+  const others = ['purchase', 'signed_up', 'cart_viewed']
+  // Keeps an answer back, until the function that this gives is called.
+  const hold = (rpc: Mock) => {
+    const answer = rpc.getMockImplementation()
+    let land = (_: boolean) => {}
+    rpc.mockImplementation(
+      () => new Promise((resolve, reject) => (land = isThere => (isThere ? resolve(answer?.()) : reject('offline')))),
+    )
+    return async ({ isThere }: { isThere: boolean }) => {
+      land(isThere)
+      await runClock(1)
+    }
+  }
+  const holdNames = () => hold(getFilterSchema)
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const kind of others) cameIn[kind] = at('02:00:00')
+    savedEventsRPC.list.mockReset().mockResolvedValue(create(SavedEventsResponseSchema, { savedEvents: [TRACKED] }))
+    giveSizes(element => {
+      if (!element.classList.contains('empty:hidden')) return { width: 438, height: 238 }
+      const lines = element.children.length
+      return { width: lines > 0 ? 438 : 0, height: lines * 20 }
+    })
+  })
+
+  it('waits for the names, and is then drawn once', async () => {
+    const landNames = holdNames()
+    const { places } = await board({ spec: trend(...others, 'wishlist_added') })
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(placeOfNumbers()).toBeUndefined()
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeTruthy()
+
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(places).toEqual(['beside'])
+  })
+
+  // Without both there is room for the other two above the chart, and without one of them there isn't.
+  it('waits for the names of two events too, of which one may be in', async () => {
+    const landNames = holdNames()
+    await board({ spec: trend('purchase', 'signed_up', 'refunded', 'wishlist_added') })
+    expect(placeOfNumbers()).toBeUndefined()
+    cameIn.refunded = new Date('2026-12-20T12:00:00Z')
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(placeOfNumbers()).toBe('beside')
+  })
+
+  it.each([
+    ['the event is in', true],
+    ['nobody can tell', false],
+  ])('has them all above the chart where %s', async (_, isThere) => {
+    const landNames = holdNames()
+    await board({ spec: trend(...others, 'wishlist_added') })
+    if (isThere) cameIn.wishlist_added = new Date('2026-12-20T12:00:00Z')
+    await landNames({ isThere })
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(placeOfNumbers()).toBe('usual')
+    expect(figures()).toHaveLength(4)
+  })
+
+  it.each([
+    ['where they stand beside it either way', [...others, 'refunded', 'wishlist_added'], 'beside'],
+    ['where they stand above it either way', ['purchase', 'wishlist_added'], 'usual'],
+  ])('is drawn at once %s', async (_, kinds, place) => {
+    cameIn.refunded = at('02:00:00')
+    const landNames = holdNames()
+    await board({ spec: trend(...kinds) })
+    expect(placeOfNumbers()).toBe(place)
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(placeOfNumbers()).toBe(place)
+  })
+
+  // Only the project's list of those tells which events a saved one counts.
+  it.each([
+    ['is then drawn once', true, 'beside'],
+    ['has all numbers above the chart where that fails', false, 'usual'],
+  ])('waits for the saved events too, and %s', async (_, isThere, place) => {
+    const landSaved = hold(savedEventsRPC.list)
+    const { places } = await board({ spec: trend(...others, TRACKED_KIND) })
+    expect(placeOfNumbers()).toBeUndefined()
+    await landSaved({ isThere })
+    expect(places).toEqual([place])
+    expect(figures()).toHaveLength(isThere ? 0 : 4)
+  })
+
+  it('waits for none of them for an event of another kind', async () => {
+    hold(savedEventsRPC.list)
+    await board({ spec: trend(...others, 'wishlist_added') })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(placeOfNumbers()).toBe('beside')
+  })
+
+  it('waits for none of them once the names have failed, since nobody can tell then', async () => {
+    hold(savedEventsRPC.list)
+    getFilterSchema.mockRejectedValue('offline')
+    await board({ spec: trend(...others, TRACKED_KIND) })
+    expect(placeOfNumbers()).toBe('usual')
+    expect(figures()).toHaveLength(4)
+  })
+
+  // A formula still reads the event, and its own number stays.
+  it('counts the numbers that go, and not the events', async () => {
+    const landNames = holdNames()
+    const wishes = { event: { kind: 'wishlist_added' } }
+    await board({
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [...others.slice(0, 2).map(kind => ({ event: { kind } })), wishes],
+        formulas: [{ expression: 'C * 2' }, { expression: 'C * 3' }],
+      },
+    })
+    expect(placeOfNumbers()).toBe('beside')
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(placeOfNumbers()).toBe('beside')
   })
 })
