@@ -3,9 +3,9 @@ import { Trans } from '@lingui/react/macro'
 import { Check } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
-import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import type { EventSchema } from '@/hooks/use-global-filter-schema'
 import { sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { HowToSendIt } from './how-to-send-it'
@@ -15,7 +15,7 @@ type ListProps = {
   // The property that is picked, or none where a person counts once.
   value: string | undefined
   // The properties of each step's event. Null until all of them are known, or while one can't be loaded.
-  kindSchemas: GetFilterSchemaResponse[] | null
+  kindSchemas: EventSchema[] | null
   kindError: string | null
 }
 
@@ -64,6 +64,12 @@ const PropertyList = ({ value, kindSchemas, kindError, onPick }: ListProps & { o
   }
   const reason = unlisted()
 
+  // Nothing was sent yet with an event that hasn't come in, so its steps have the headings of the filters.
+  const ownHeading = () => {
+    if (!kindSchemas?.some(({ unseen }) => unseen)) return t`Sent with every step`
+    return kindSchemas.every(({ unseen }) => unseen) ? t({ message: 'Standard', context: 'properties' }) : t`Custom`
+  }
+
   const group = (heading: string, names: string[], className?: string) =>
     names.length > 0 && (
       <CommandGroup heading={heading}>
@@ -99,7 +105,7 @@ const PropertyList = ({ value, kindSchemas, kindError, onPick }: ListProps & { o
               <MissingId />
             </CommandEmpty>
           )}
-          {group(t`Sent with every step`, own)}
+          {group(ownHeading(), own)}
           {group(t`System`, system, 'font-mono text-muted-foreground')}
         </CommandList>
       </Command>

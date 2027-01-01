@@ -46,6 +46,7 @@ export const DashboardCanvas = ({
     storedDraft,
     resumeEditing,
     effectiveDashboard,
+    findingStep,
     selectedTileId,
     selectedTile,
     highlightTileId,
@@ -132,6 +133,7 @@ export const DashboardCanvas = ({
           {tileCount > 0 ? (
             <DashboardGrid
               tiles={effectiveDashboard?.tiles ?? []}
+              findingStep={findingStep}
               mode={mode}
               selectedTileId={selectedTileId}
               highlightTileId={highlightTileId}

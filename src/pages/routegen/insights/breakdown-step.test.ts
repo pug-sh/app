@@ -2,10 +2,14 @@ import { create } from '@bufbuild/protobuf'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createEntry } from '@/hooks/use-event-filters'
 import { standardProperties } from '@/lib/well-known-events'
-import { firstStepWith, lacking, openedStep, useBreakdownStep } from './breakdown-step'
+import { findStep, firstStepWith, lacking, openedStep, useBreakdownStep, withStep } from './breakdown-step'
 
 // What the events of a step were sent with. Pug's own are listed for every event, also where none of them has one.
 const sent = (...own: string[]) =>
@@ -78,29 +82,54 @@ describe('an event that has not come in yet', () => {
   ])('%s', (_, steps, properties, step) => expect(firstStepWith(steps, properties)).toBe(step))
 })
 
+// The last step is where nothing comes after it to compare.
+it.each<[string, (GetFilterSchemaResponse | undefined)[], boolean, number | undefined]>([
+  [
+    'nothing while one that is still read can have it',
+    [SHOP.viewed, undefined, SHOP.started, SHOP.paid],
+    true,
+    undefined,
+  ],
+  ['the first with it once only later ones are read', [SHOP.viewed, SHOP.added, SHOP.started, undefined], true, 3],
+  ['the last where no other has it', [SHOP.viewed, SHOP.added, SHOP.paid], false, 3],
+  ['one that could not be read before the last', [SHOP.viewed, undefined, SHOP.paid], false, 2],
+  ['one that could not be read where no other has it', [SHOP.viewed, undefined, SHOP.added], false, 2],
+  ['step 1 where none could be read', [undefined, undefined, undefined], false, 1],
+])('finds %s', (_, steps, loading, step) => expect(findStep(steps, ['payment_method'], loading)).toBe(step))
+
+const split = (breakdownStep?: number, property = 'payment_method') =>
+  create(InsightQuerySpecSchema, { insightType: InsightType.FUNNEL, breakdowns: [{ property }], breakdownStep })
+
+it('splits by another step, and by the first as a query that names none', () => {
+  expect(withStep(split(4), 3)).toEqual(split(3))
+  expect(withStep(split(4), 1)).toEqual(split())
+})
+
 describe('the step of a split', () => {
   const [viewed, added, started, paid] = Object.keys(SHOP).map(kind => createEntry(kind))
   const READ = { read: Object.keys(SHOP), loading: false }
   const UNREAD: typeof READ = { read: [], loading: true }
-  const FUNNEL = { rows: [viewed, added, started, paid], breakdowns: ['payment_method'], ...READ }
+  type Page = typeof READ & { rows: (typeof viewed)[]; breakdowns: string[]; written?: InsightQuerySpec }
+  const FUNNEL: Page = { rows: [viewed, added, started, paid], breakdowns: ['payment_method'], ...READ }
   // A page whose funnel changes, opened with a split by a step, or as another chart. `split` is what its two controls do.
-  const open = (step: number | 'another chart', first: Partial<typeof FUNNEL> = {}) => {
+  const open = (step: number | 'another chart', first: Partial<Page> = {}) => {
     let page = { ...FUNNEL, ...first }
     const insightType = step === 'another chart' ? InsightType.TRENDS : InsightType.FUNNEL
     const breakdownStep = step === 'another chart' || step === 1 ? undefined : step
     const opened = openedStep({ insightType, breakdowns: page.breakdowns, breakdownStep }, page.rows)
     const { result, rerender } = renderHook(
-      ({ rows, breakdowns, read, loading }: typeof FUNNEL) =>
+      ({ rows, breakdowns, read, loading, written }: Page) =>
         useBreakdownStep({
           rows,
           breakdowns,
           schemaOf: kind => (read.includes(kind) ? SHOP[kind] : undefined),
           loading,
           opened,
+          written,
         }),
       { initialProps: page },
     )
-    const change = (next: Partial<typeof FUNNEL>) => {
+    const change = (next: Partial<Page>) => {
       page = { ...page, ...next }
       rerender(page)
     }
@@ -221,6 +250,45 @@ describe('the step of a split', () => {
       expect(page.step()).toBe(4)
       page.change({ loading: false })
       expect(page.step()).toBeUndefined()
+    })
+  })
+
+  // The board finds that one, and the tile is drawn by it.
+  describe('in the settings of a tile', () => {
+    const tile = (breakdownStep?: number, property = 'payment_method') =>
+      create(InsightQuerySpecSchema, {
+        insightType: InsightType.FUNNEL,
+        events: Object.keys(SHOP).map(kind => ({ event: { kind } })),
+        breakdowns: [{ property }],
+        breakdownStep,
+      })
+
+    it('is its own, which the settings never find before it', () => {
+      const page = open(4, { ...UNREAD, written: tile(4) })
+      page.change(READ)
+      expect(page.step()).toBe(4)
+      page.change({ written: tile(3) })
+      expect(page.step()).toBe(3)
+      page.change({ written: tile() })
+      expect(page.step()).toBeUndefined()
+    })
+
+    it.each<[string, Partial<Page>, number | undefined]>([
+      ['another breakdown', { breakdowns: ['cart_id'] }, 2],
+      ['one breakdown more', { breakdowns: ['payment_method', '$country'] }, 3],
+      ['an event less', { rows: [added, started, paid] }, 2],
+      ['its events in another order', { rows: [started, viewed, added, paid] }, undefined],
+    ])('is found at once for %s, in the same edit', (_, next, step) => {
+      const page = open(4, { written: tile(4) })
+      expect(page.step()).toBe(4)
+      page.change(next)
+      expect(page.step()).toBe(step)
+    })
+
+    it('is the one that was picked, whatever the tile still has', () => {
+      const page = open(4, { written: tile(3) })
+      page.pick(2)
+      expect(page.step()).toBe(2)
     })
   })
 

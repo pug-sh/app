@@ -1,7 +1,8 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
+import { Toaster } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type GetFilterSchemaResponse,
@@ -313,5 +314,21 @@ describe('what any of its events has', () => {
     await waitFor(() => expect(result.current.schemaOf('started')).toBe(SENT.started))
     expect(result.current.schemaOf('added')).toBe(SENT.added)
     expect(result.current.schemaOf('paid')).toBeUndefined()
+  })
+
+  // As a dashboard does and the settings of its tile.
+  it('says once that one could not be read, where two ask', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    getFilterSchema.mockImplementation(async ({ eventKind }) => {
+      if (eventKind === 'paid') throw new Error('unavailable')
+      return SENT[eventKind]
+    })
+    render(<Toaster />)
+    open(['added', 'paid'])
+    open(['added', 'paid'])
+    const SAYS = 'Filter schemas failed for: paid. Filter properties may be incomplete.'
+    await screen.findAllByText(SAYS)
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(screen.getAllByText(SAYS)).toHaveLength(1)
   })
 })

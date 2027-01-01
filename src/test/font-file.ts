@@ -23,3 +23,34 @@ export const fontAt = (id: string, { wght = 400, px = 12, subset = 'latin' } = {
   if (!file) throw new Error(`${id} has no ${subset} file`)
   return (create(fromFontPackage(id, file)) as Font).getVariation({ wght, opsz: px })
 }
+
+/**
+ * How wide a text is drawn at 12px in a font a theme can name. What that font lacks is drawn in Inter, the next on the
+ * page, as Cyrillic often is. Chinese is left to the reader's own fonts, which draw each letter as wide as the type is high.
+ */
+export const widthsIn = (id: string) => {
+  const cyrillic = fontStylesheet(id).includes(`${id}-cyrillic-`) ? id : 'inter'
+  // The rupee and euro signs are in the second file.
+  const files = [fontAt(id), fontAt(id, { subset: 'latin-ext' }), fontAt(cyrillic, { subset: 'cyrillic' })]
+  const fileOf = (letter: string) => files.find(file => file.hasGlyphForCodePoint(letter.codePointAt(0) ?? 0))
+  const known = new Map<string, number>()
+  const draw = (text: string) => {
+    // Letters of one file are drawn as one, some of them closer together than they are wide.
+    const runs: { file: Font | undefined; letters: string[] }[] = []
+    for (const letter of text) {
+      const file = fileOf(letter)
+      const last = runs.at(-1)
+      if (last && last.file === file) last.letters.push(letter)
+      else runs.push({ file, letters: [letter] })
+    }
+    return runs.reduce((all, { file, letters }) => {
+      const width = file ? file.layout(letters.join('')).advanceWidth / file.unitsPerEm : letters.length
+      return all + width * 12
+    }, 0)
+  }
+  return (text: string) => {
+    const width = known.get(text) ?? draw(text)
+    known.set(text, width)
+    return width
+  }
+}

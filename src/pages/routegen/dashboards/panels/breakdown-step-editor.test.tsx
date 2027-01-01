@@ -1,12 +1,21 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { createStore, Provider } from 'jotai'
 import { useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { type GetFilterSchemaResponse, GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type DashboardTile, DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { type InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import {
+  EventNameMetaSchema,
+  type GetFilterSchemaResponse,
+  GetFilterSchemaResponseSchema,
+} from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type DashboardTile,
+  DashboardTileSchema,
+  InsightTileContentSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { clearSchemaCache, noteNamesAtom } from '@/hooks/use-global-filter-schema'
+import { withStep } from '../../insights/breakdown-step'
 
 const { getFilterSchema } = vi.hoisted(() => ({ getFilterSchema: vi.fn() }))
 
@@ -49,21 +58,39 @@ const byMethod = { breakdowns: [{ property: 'payment_method' }] }
 const edit = async (spec: Spec) => {
   const saved = create(DashboardTileSchema, { id: 'tile-1', content: { case: 'insight', value: { spec } } })
   const patches: Partial<DashboardTile>[] = []
+  const store = createStore()
   let draft = saved
+  let write = (_: Partial<DashboardTile>) => {}
   const Editor = () => {
     const [tile, setTile] = useState(saved)
     draft = tile
+    write = patch => setTile(current => ({ ...current, ...patch }))
     const onPatch = (patch: Partial<DashboardTile>) => {
       patches.push(patch)
-      setTile(current => ({ ...current, ...patch }))
+      write(patch)
     }
     return <DataTab tile={tile} onPatch={onPatch} />
   }
-  render(<Editor />, { wrapper: Provider })
+  render(
+    <Provider store={store}>
+      <Editor />
+    </Provider>,
+  )
   // Of the project, and of each of the three events.
   await waitFor(() => expect(getFilterSchema).toHaveBeenCalledTimes(4))
   await act(async () => {})
-  return { patches, spec: () => (draft.content.case === 'insight' ? draft.content.value.spec : undefined) }
+  const specNow = () => (draft.content.case === 'insight' ? draft.content.value.spec : undefined)
+  return {
+    patches,
+    spec: specNow,
+    // As the board does, once it has found the step.
+    find: (step: number) => {
+      const spec = withStep(specNow() ?? create(InsightQuerySpecSchema), step)
+      act(() => write({ content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) } }))
+    },
+    comeIn: (name: string) =>
+      act(async () => store.set(noteNamesAtom, [create(EventNameMetaSchema, { name, count: 5n })])),
+  }
 }
 
 const STEP = /^value from step/
@@ -74,7 +101,8 @@ const openList = () => {
 }
 const breakBy = async (property: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Breakdown' }))
-  await act(async () => void fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${property}`) })))
+  const option = await screen.findByRole('option', { name: new RegExp(`^${property}`) })
+  await act(async () => void fireEvent.click(option))
 }
 
 beforeEach(() => {
@@ -100,6 +128,56 @@ it('finds the step of a breakdown that is added, in one write', async () => {
   expect(tile.spec()).toMatchObject({ ...byMethod, breakdownStep: 2 })
   expect(tile.patches).toHaveLength(1)
   expect(chip()).toBe('value from step2. payment_started')
+})
+
+// It looks for it with these settings open or closed, so it's the one that writes it.
+it('leaves a step that is found late to the board, and goes by the one it writes', async () => {
+  let read = () => {}
+  const late = new Promise<void>(resolve => (read = resolve))
+  getFilterSchema.mockImplementation(async ({ eventKind }) => {
+    if (!eventKind) return sent('payment_method')
+    await late
+    return SENT[eventKind]
+  })
+  const tile = await edit(checkout())
+  await breakBy('payment_method')
+  await act(async () => read())
+  expect(tile.spec()).toMatchObject({ ...byMethod, breakdownStep: 3 })
+  expect(tile.patches).toHaveLength(1)
+
+  tile.find(2)
+  expect(chip()).toBe('value from step2. payment_started')
+  expect(tile.patches).toHaveLength(1)
+  fireEvent.click(screen.getByText('Bots hidden'))
+  expect(tile.spec()).toMatchObject({ includeBots: true, breakdownStep: 2 })
+  expect(tile.patches).toHaveLength(2)
+})
+
+it('writes nothing as the board finds the step of a tile that is only opened', async () => {
+  const tile = await edit(checkout({ ...byMethod, breakdownStep: 3 }))
+  tile.find(2)
+  expect(chip()).toBe('value from step2. payment_started')
+  expect(tile.patches).toEqual([])
+})
+
+// The chart goes by the tile's, so another one on the chip would be wrong.
+it('keeps the step as an event comes in that could have been it', async () => {
+  const comesIn = sent('payment_method')
+  const isIn = { now: false }
+  getFilterSchema.mockImplementation(async ({ eventKind }) => {
+    if (eventKind && SENT[eventKind] && eventKind !== 'added_to_cart') return SENT[eventKind]
+    if (isIn.now) return comesIn
+    return create(GetFilterSchemaResponseSchema, { events: named(KINDS.slice(1)) })
+  })
+  const tile = await edit(checkout())
+  await breakBy('payment_method')
+  expect(tile.spec()).toMatchObject({ ...byMethod, breakdownStep: 2 })
+
+  isIn.now = true
+  await tile.comeIn('added_to_cart')
+  fireEvent.click(screen.getByRole('button', { name: STEP }))
+  expect(chip()).toBe('value from step2. payment_started')
+  expect(tile.patches).toHaveLength(1)
 })
 
 it('finds it again for one breakdown more', async () => {

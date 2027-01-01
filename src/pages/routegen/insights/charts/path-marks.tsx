@@ -5,6 +5,7 @@ import { getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
 import { stepName } from '../helpers'
 import { type PathFigures, type PathForm, partOf, type SankeyNodeDatum } from '../user-flow'
+import { plainLabelWidth } from './helpers'
 import { type LaidOutNode, stepRange } from './sankey-layout'
 
 // What a flow draws beside its steps and bands: how far each column is from the event, what share of everybody a step
@@ -128,6 +129,8 @@ export const PathNodeBar = ({
 const END_LENGTH = 46
 // An end that is lower than its words has none.
 const NAMED_END = 14
+// Between the words of an end and the next step.
+const WORDS_GAP = 6
 
 // The names of the outer column take the room of its ends. A column on its own has them on the other side.
 const hasRoomForEnd = ({ stepDepth }: SankeyNodeDatum, { form }: PathFigures, { first, last }: Columns) =>
@@ -144,11 +147,14 @@ export const PathNodeEnd = ({
   node,
   path,
   columns,
+  gap,
   paints,
 }: {
   node: LaidOutNode
   path: PathFigures
   columns: Columns
+  /** The room between two columns. */
+  gap: number
   paints: string
 }) => {
   const { x, y, width, height, value, ended = 0 } = node
@@ -157,6 +163,8 @@ export const PathNodeEnd = ({
   if (tall < 1 || !hasRoomForEnd(node, path, columns)) return null
 
   const share = partOf(ended, path.drawn)
+  const words = isBefore ? t`nothing before ${share}` : t`nothing after ${share}`
+  const away = Math.min(isBefore ? END_LENGTH + 2 : END_LENGTH - 12, gap - WORDS_GAP - plainLabelWidth(words))
   return (
     <>
       <rect
@@ -170,7 +178,7 @@ export const PathNodeEnd = ({
       {isPickedNode(node) && tall > NAMED_END ? (
         <text
           data-end-name
-          x={isBefore ? x - END_LENGTH - 2 : x + width + END_LENGTH - 12}
+          x={isBefore ? x - away : x + width + away}
           y={y + height - 12}
           textAnchor={isBefore ? 'end' : 'start'}
           dominantBaseline="middle"
@@ -178,9 +186,9 @@ export const PathNodeEnd = ({
           strokeLinejoin="round"
           strokeWidth={3}
           strokeOpacity={0.65}
-          className="fill-muted-foreground stroke-chart-background text-xs tabular-nums"
+          className="fill-muted-foreground stroke-chart-background text-xs"
         >
-          {isBefore ? t`nothing before ${share}` : t`nothing after ${share}`}
+          {words}
         </text>
       ) : null}
     </>

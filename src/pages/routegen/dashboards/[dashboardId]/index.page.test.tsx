@@ -17,6 +17,7 @@ import {
   DashboardSchema,
   DashboardsServiceUpdateRequestSchema,
   DashboardTileViewMode,
+  InsightTileContentSchema,
   UnreadableTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -86,13 +87,13 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }))
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
 const DRAGGED = { from: new Date('2026-05-02T00:00:00Z'), to: new Date('2026-05-04T23:59:59.999Z') }
-// A tile's chart stands in as what it is handed, its notes, a way to zoom in and why it can't run: what it does with
-// them is the charts', tested there.
+// A tile's chart stands in as what it is handed, its notes, a way to zoom in, why it can't run and whether it waits:
+// what it does with them is the charts', tested there.
 vi.mock('../insight-tile-view', async () => {
   const { use } = await import('react')
   const { ChartAnnotationsContext } = await import('@/pages/routegen/insights/charts/annotations-context')
   return {
-    InsightTileView: ({ limitReason }: { limitReason?: string }) => {
+    InsightTileView: ({ limitReason, pending }: { limitReason?: string; pending: boolean }) => {
       tileDraws.count++
       const { notes = [], zoom } = use(ChartAnnotationsContext) ?? {}
       return (
@@ -106,6 +107,7 @@ vi.mock('../insight-tile-view', async () => {
             </button>
           ) : null}
           {limitReason ? <p>{limitReason}</p> : null}
+          {pending ? <p>Waits for its chart</p> : null}
         </>
       )
     },
@@ -1206,6 +1208,44 @@ describe('filter schemas', () => {
     }
     expect(getFilterSchema.mock.calls.map(([request]) => request.eventKind).sort()).toEqual(['', 'signup'])
   })
+})
+
+// As a reload leaves one, by its last step while its events were still read.
+it('waits for the step of a split in a resumed draft, and then asks by it', async () => {
+  const SENT: Record<string, string[]> = { added_to_cart: [], payment_started: ['method'], order_paid: ['method'] }
+  let read = () => {}
+  const late = new Promise<void>(resolve => (read = resolve))
+  getFilterSchema.mockImplementation(async ({ eventKind }) => {
+    await late
+    return create(GetFilterSchemaResponseSchema, {
+      events: Object.keys(SENT).map(name => ({ name, count: 5n })),
+      customPropertyKeys: SENT[eventKind]?.map(name => ({ name, count: 5n })),
+    })
+  })
+  const draft = clone(DashboardSchema, dashboards.d1)
+  draft.tiles[0].content = {
+    case: 'insight',
+    value: create(InsightTileContentSchema, {
+      spec: {
+        insightType: InsightType.FUNNEL,
+        events: Object.keys(SENT).map(kind => ({ event: { kind } })),
+        breakdowns: [{ property: 'method' }],
+        breakdownStep: 3,
+      },
+    }),
+  }
+  const store = createStore()
+  store.set(draftAtomFamily('d1'), { draft, viewSnapshot: dashboards.d1, startedAt: Date.now() })
+  open('/dashboards/d1', OrgRole.MEMBER, store)
+  fireEvent.click(await screen.findByRole('button', { name: 'Resume' }))
+  await settle()
+  expect(screen.queryByText('Nothing comes after the last step to compare.')).toBeNull()
+  expect(screen.getByText('Waits for its chart')).toBeTruthy()
+  expect(queriesFor('added_to_cart')).toEqual([])
+
+  await act(async () => read())
+  await waitFor(() => expect(queriesFor('added_to_cart')).toHaveLength(1))
+  expect(queriesFor('added_to_cart')[0].spec?.breakdownStep).toBe(2)
 })
 
 describe('an edit to the board', () => {

@@ -13,14 +13,18 @@ import {
   type DashboardTile,
   type DashboardTileInput,
   GridPositionSchema,
+  InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
+import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { reasonMessage } from '@/lib/error-reasons'
 import { i18n } from '@/lib/language'
 import { maxItems } from '@/lib/query-limits'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
+import type { Saved } from '@/lib/saved-events'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
 import { untitledDashboard, untitledTile } from '../constants'
 import { withFreeNames } from '../copied'
@@ -41,6 +45,7 @@ import {
   type DashboardMetaPatch,
   dashboardVersion,
   insertDraftTile,
+  keepBots,
   losesChange,
   patchDashboardMetadata,
   patchTile,
@@ -57,6 +62,7 @@ import { buildTemplateContext, type TileTemplate } from '../templates'
 import { isUnreadableTile } from '../tile-settings'
 import { unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
+import { useMissingSteps } from './use-missing-steps'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
 // it without limit, and coalesce a burst of edits to the same target (e.g. typing a
@@ -65,14 +71,18 @@ const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
 const MAX_TILES = maxItems(DashboardsServiceUpsertRequestSchema.field.tiles) ?? Infinity
+const NO_TILES: readonly DashboardTile[] = []
 
 type Step = { draft: Dashboard; label: string }
 
 // The draft as a step has it, but under the id a first save created, or the next Save creates another. The tiles the
 // server can't read are as the latest answer has them, which another tab may have got.
-const restored = (current: StoredDraft, step: Step): StoredDraft => ({
+const restored = (current: StoredDraft, step: Step, saved: Saved): StoredDraft => ({
   ...current,
-  draft: { ...syncUnreadable(step.draft, current.viewSnapshot), id: current.draft.id },
+  draft: {
+    ...keepBots(syncUnreadable(step.draft, current.viewSnapshot), current.draft, saved),
+    id: current.draft.id,
+  },
 })
 
 const countChanges = (stored: StoredDraft | null) =>
@@ -220,12 +230,12 @@ export const useDashboardEditor = ({
     if (!step) return
     futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft(restored(storedDraft, step))
+    setStoredDraft(restored(storedDraft, step, store.get(savedEventsAtom)?.events))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
     syncHistory()
-  }, [mode, storedDraft, setStoredDraft, syncHistory])
+  }, [mode, storedDraft, store, setStoredDraft, syncHistory])
 
   const redo = useCallback(() => {
     if (mode !== 'edit' || !storedDraft || savingRef.current || futureRef.current.length === 0) return
@@ -233,12 +243,12 @@ export const useDashboardEditor = ({
     if (!step) return
     pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft(restored(storedDraft, step))
+    setStoredDraft(restored(storedDraft, step, store.get(savedEventsAtom)?.events))
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
     setRewinds(count => count + 1)
     syncHistory()
-  }, [mode, storedDraft, setStoredDraft, syncHistory])
+  }, [mode, storedDraft, store, setStoredDraft, syncHistory])
 
   // Resolve the project's events so suggested templates can seed real,
   // project-specific events (and gate tiles like Revenue). Read once per edit:
@@ -539,17 +549,14 @@ export const useDashboardEditor = ({
     return storedDraft.draft.tiles.find(tile => tile.id === selectedTileId) ?? null
   }, [mode, selectedTileId, storedDraft])
 
-  // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
-  // It reaches every step too, or one restored after the panel has closed would bring the old tile back. What Pug found
-  // for a split takes none either, for the same reason, and reaches no other: they hold other splits, or none.
+  // What Pug adds to a tile by itself takes no step: Undo would take it back, and the panel, opened again, add it again.
+  // Each step keeps its own query, and gets what that needs as it comes back (see keepBots and useMissingSteps).
   const patchSelectedTile = useCallback(
-    (patch: Partial<DashboardTile>, opening = false, found = false) => {
+    (patch: Partial<DashboardTile>, found = false) => {
       if (!selectedTileId) return
-      if (opening || found) {
+      if (found) {
         const current = store.get(draftAtom)
         if (!current || savingRef.current) return
-        const steps = opening ? [...pastRef.current, ...futureRef.current] : []
-        for (const step of steps) step.draft = patchTile(step.draft, selectedTileId, patch)
         setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
         return
       }
@@ -571,6 +578,8 @@ export const useDashboardEditor = ({
     setShortcutsOpen(false)
   }, [mode])
 
+  // The draft as the last delete left it.
+  const deletedRef = useRef<Dashboard | null>(null)
   // Nothing is gone until Save, so a delete asks nothing and offers its undo instead.
   const removeTile = useCallback(
     (tileId: string) => {
@@ -581,6 +590,7 @@ export const useDashboardEditor = ({
       commitDraft(draft => removeDraftTile(draft, tileId), label)
       const deleted = store.get(draftAtom)?.draft
       if (!deleted || deleted.tiles.some(t => t.id === tileId)) return
+      deletedRef.current = deleted
       setSelectedTileId(current => (current === tileId ? null : current))
       toast.message(label, {
         id: DELETED_TOAST,
@@ -589,13 +599,26 @@ export const useDashboardEditor = ({
           // Only while the draft is still the one the delete left: Undo restores the whole draft, so it would also take
           // back a later edit, this tab's or another's.
           onClick: () => {
-            if (store.get(draftAtom)?.draft === deleted) undoRef.current()
+            if (store.get(draftAtom)?.draft === deletedRef.current) undoRef.current()
           },
         },
       })
     },
     [commitDraft, store, draftAtom],
   )
+
+  // Nobody's edit, so Undo goes past it, and what waits on the draft as it was goes on with this one. The tile can have
+  // changed since it was looked at, and then its step is looked for again.
+  const writeStep = (tile: DashboardTile, spec: InsightQuerySpec) => {
+    const current = store.get(draftAtom)
+    if (!current?.draft.tiles.includes(tile)) return
+    const value = create(InsightTileContentSchema, { spec })
+    const draft = patchTile(current.draft, tile.id, { content: { case: 'insight', value } })
+    setStoredDraft({ ...current, draft })
+    setInsert(last => (last?.draft === current.draft ? { ...last, draft } : last))
+    if (deletedRef.current === current.draft) deletedRef.current = draft
+  }
+  const findingStep = useMissingSteps(mode === 'edit' && storedDraft ? storedDraft.draft.tiles : NO_TILES, writeStep)
 
   const removeSelectedTile = useCallback(() => {
     if (selectedTileId) removeTile(selectedTileId)
@@ -855,6 +878,7 @@ export const useDashboardEditor = ({
     highlightTileId,
     storedDraft,
     effectiveDashboard,
+    findingStep,
     dirtyCount,
     resumeBanner,
     resumeDrops,

@@ -1,9 +1,15 @@
+import { clearField, clone, create } from '@bufbuild/protobuf'
 import { useState } from 'react'
-import { type FunnelResult, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type FunnelResult,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import type { EventSchema } from '@/hooks/use-global-filter-schema'
-import { isQueryable } from '@/lib/query-limits'
-import { sentNames } from './once-per'
+import { ownNames, sentNames } from './once-per'
 
 // A split funnel takes the values of its breakdowns from one of its steps. As in the query, steps are counted from 1.
 
@@ -17,12 +23,9 @@ export type SchemaOf = (kind: string) => Sent
  */
 export const lacking = (sent: Sent, properties: readonly string[]) => {
   if (!sent) return undefined
-  const { unseen, autoPropertyKeys, customPropertyKeys } = sent
-  // Nothing is counted of what Pug knows beforehand.
-  const own = unseen ? customPropertyKeys.map(({ name }) => name).filter(isQueryable) : sentNames(customPropertyKeys)
-  const names = new Set([...sentNames(autoPropertyKeys), ...own])
+  const names = new Set([...sentNames(sent.autoPropertyKeys), ...ownNames(sent)])
   const missing = properties.filter(property => !names.has(property))
-  return unseen && missing.length > 0 ? undefined : missing
+  return sent.unseen && missing.length > 0 ? undefined : missing
 }
 
 /**
@@ -40,6 +43,31 @@ export const firstStepWith = (steps: readonly Sent[], properties: readonly strin
   if (unseen > 0 && (least >= properties.length || best === steps.length)) return unseen
   return least === Infinity ? undefined : best
 }
+
+// Whether one of them that is still being read can come first.
+const isLooking = (steps: readonly Sent[], properties: readonly string[], loading: boolean) => {
+  const unread = loading ? steps.indexOf(undefined) : -1
+  return unread >= 0 && !steps.slice(0, unread).some(sent => lacking(sent, properties)?.length === 0)
+}
+
+// One that couldn't be read can have any property, as one that hasn't come in yet can bring it.
+const UNREAD: EventSchema = Object.assign(create(GetFilterSchemaResponseSchema), { unseen: true })
+
+/**
+ * The step for a split that has none yet, which is one by the last (see useBreakdownStep). Undefined while it is looked
+ * for, and the last where really no other has the properties.
+ */
+export const findStep = (steps: readonly Sent[], properties: readonly string[], loading: boolean) => {
+  if (isLooking(steps, properties, loading)) return undefined
+  const known = steps.map(sent => sent ?? UNREAD)
+  return firstStepWith(known, properties)
+}
+
+/** What the step of a funnel's split is found by: the events of its steps, and its properties. */
+export const splitOf = ({ events, breakdowns }: InsightQuerySpec) => ({
+  kinds: events.map(({ event }) => event?.kind ?? ''),
+  properties: breakdowns.map(({ property }) => property),
+})
 
 // The row of a step that isn't up to Pug, and whether somebody picked it.
 type Picked = { id: string | undefined; byPerson: boolean }
@@ -70,7 +98,8 @@ export const openedStep = (
  * picked one stays with its event, whichever are taken out before it, for as long as it isn't the last.
  *
  * While the events are still being read, and one of them could come first, it is the last step. No chart is drawn or saved
- * by that one, so nobody keeps a wrong step, and a chart that is opened with it looks again.
+ * by that one, so nobody keeps a wrong step, and a chart that is opened with it looks again. A tile goes on with it, and
+ * its dashboard looks for the step instead (see useMissingSteps).
  */
 export const useBreakdownStep = ({
   rows,
@@ -78,6 +107,7 @@ export const useBreakdownStep = ({
   schemaOf,
   loading,
   opened,
+  written,
 }: {
   // The funnel's steps.
   rows: readonly EventFilterEntry[]
@@ -86,15 +116,21 @@ export const useBreakdownStep = ({
   // Whether those that `schemaOf` doesn't know are still being read. Once that has failed, they stay unknown.
   loading: boolean
   opened: Picked
+  // The query of the tile that is being edited.
+  written?: InsightQuerySpec
 }) => {
   const [picked, setPicked] = useState(opened)
   const at = rows.findIndex(({ id }) => id === picked.id) + 1
   const stands = at === 1 || (at > 1 && at < rows.length)
-  const kinds = rows.map(({ kind }) => schemaOf(kind))
-  const unread = loading ? kinds.indexOf(undefined) : -1
-  const isLooking = unread >= 0 && !kinds.slice(0, unread).some(sent => lacking(sent, breakdowns)?.length === 0)
-  const found = isLooking ? rows.length : (firstStepWith(kinds, breakdowns) ?? at)
-  const step = stands ? at : found
+  const kinds = rows.map(({ kind }) => kind)
+  const sent = kinds.map(schemaOf)
+  const found = isLooking(sent, breakdowns, loading) ? rows.length : (firstStepWith(sent, breakdowns) ?? at)
+  // For as long as it is the split that the tile has, the chart goes by the tile's step, whichever that is.
+  const isWritten =
+    written?.insightType === InsightType.FUNNEL &&
+    JSON.stringify(splitOf(written)) === JSON.stringify({ kinds, properties: breakdowns })
+  let step = at
+  if (!stands) step = isWritten ? written.breakdownStep : found
 
   return {
     // Undefined for step 1, which a query needn't name.
@@ -103,10 +139,18 @@ export const useBreakdownStep = ({
     pickBreakdownStep: (next: number) => setPicked({ id: rows[next - 1]?.id, byPerson: true }),
     // For other breakdowns than before. The step that somebody picked stays if its events have them.
     onSplit: (next: readonly string[]) => {
-      const lacks = picked.byPerson && lacking(kinds[at - 1], next)
+      const lacks = picked.byPerson && lacking(sent[at - 1], next)
       if (!picked.byPerson || (lacks && lacks.length > 0)) setPicked(UP_TO_PUG)
     },
   }
+}
+
+/** The query split by another step. The first isn't named, as in one that never had another. */
+export const withStep = (spec: InsightQuerySpec, step = 1) => {
+  const next = clone(InsightQuerySpecSchema, spec)
+  if (step > 1) next.breakdownStep = step
+  else clearField(next, InsightQuerySpecSchema.field.breakdownStep)
+  return next
 }
 
 /** Whether a server from before there was the choice answered. It goes by step 1, whatever it is asked. */

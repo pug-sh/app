@@ -127,8 +127,8 @@ describe('the bots of a tile', () => {
     savedEventsRPC.list.mockReturnValue(new Promise(resolve => (land = () => resolve(LISTED))))
     return () => act(async () => land())
   }
-  // How each write was made: before any edit, and by Pug itself. Undo takes back neither.
-  const writes = () => onPatch.mock.calls.map(([, opening, found]) => ({ opening, found }))
+  // Whether Pug made each write by itself, which Undo doesn't take back.
+  const byPug = () => onPatch.mock.calls.map(([, found]) => !!found)
 
   it.each([
     ['go with the saved event that needed them', READ_BY_AI_KIND, 'Read by an assistant', false],
@@ -138,30 +138,30 @@ describe('the bots of a tile', () => {
     fireEvent.click(screen.getByText(name))
     await act(async () => fireEvent.click(screen.getByRole('option', { name: /account_created/ })))
     expect(written()).toMatchObject({ events: [{ event: { kind: 'account_created' } }], includeBots })
-    expect(writes()).toEqual([{ opening: false, found: false }])
+    expect(byPug()).toEqual([false])
   })
 
   it('are written by the switch as an edit', async () => {
     await open(trendOf(SIGNED_UP_KIND, false))
     fireEvent.click(screen.getByText('Bots hidden'))
     expect(written()?.includeBots).toBe(true)
-    expect(writes()).toEqual([{ opening: false, found: false }])
+    expect(byPug()).toEqual([false])
   })
 
   // It was saved over MCP, or before the saved event counted what only bots do.
   it('are added as a tile opens whose saved event needs them', async () => {
     await open(trendOf(READ_BY_AI_KIND, false), await listedBefore())
     expect(written()?.includeBots).toBe(true)
-    expect(writes()).toEqual([{ opening: true, found: true }])
+    expect(byPug()).toEqual([true])
   })
 
   it('are added in the same way once the project’s are known, however late', async () => {
     const land = holdList()
     await open(trendOf(READ_BY_AI_KIND, false))
-    expect(writes()).toEqual([])
+    expect(byPug()).toEqual([])
     await land()
     expect(written()?.includeBots).toBe(true)
-    expect(writes()).toEqual([{ opening: true, found: true }])
+    expect(byPug()).toEqual([true])
   })
 
   it('are added without a step after an edit too', async () => {
@@ -170,28 +170,24 @@ describe('the bots of a tile', () => {
     fireEvent.click(screen.getByText('Cookieless excluded'))
     await land()
     expect(written()).toMatchObject({ includeBots: true, includeCookieless: true })
-    expect(writes()).toEqual([
-      { opening: false, found: false },
-      { opening: false, found: true },
-    ])
+    expect(byPug()).toEqual([false, true])
   })
 
-  // Written into the steps before it, they would bring the usual range along, and Undo would do nothing. Without a
-  // measure, as somebody can write it by hand, the editor reads more in the query than it says.
+  // Without a measure, as somebody can write it by hand, the editor reads more in the query than it says.
   it('are added without a step after an edit in the other column too', async () => {
     const land = holdList()
     await open({ insightType: InsightType.TRENDS, events: [{ event: { kind: READ_BY_AI_KIND } }] })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Usual range' }))
     await land()
     expect(written()).toMatchObject({ includeBots: true, includeUsualRange: true })
-    expect(writes()).toEqual([{}, { opening: false, found: true }])
+    expect(byPug()).toEqual([false, true])
   })
 
   it('are left as they are in a tile that has them, however late the project’s are known', async () => {
     const land = holdList()
     await open(trendOf(READ_BY_AI_KIND, true))
     await land()
-    expect(writes()).toEqual([])
+    expect(byPug()).toEqual([])
     expect(screen.getByText('Bots shown').closest('button')?.getAttribute('aria-disabled')).toBe('true')
   })
 })
