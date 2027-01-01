@@ -7,6 +7,8 @@ import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { isUnseen } from '@/lib/event-names'
 import { nameComma } from '@/lib/intl'
+import { isSavedKind, kindsOf } from '@/lib/saved-events'
+import { useSavedEvents } from './use-saved-events'
 
 /** What the events of a kind have. Of one that hasn't come in yet, `unseen`, it is what Pug knows beforehand. */
 export type EventSchema = GetFilterSchemaResponse & { unseen?: boolean }
@@ -144,7 +146,11 @@ export const withoutUnseen = (schemas: EventSchema[]) => {
 
 const NO_KINDS: EventSchema[] = []
 
-const buildCommonSchema = (baseSchema: GetFilterSchemaResponse | null, scoped: EventSchema[]): EventSchema | null => {
+/** What several events have in common. What is known of people is the project's own. */
+export const buildCommonSchema = (
+  baseSchema: GetFilterSchemaResponse | null,
+  scoped: EventSchema[],
+): EventSchema | null => {
   const schemas = withoutUnseen(scoped)
   if (schemas.length === 0) return baseSchema
   const first = schemas[0]
@@ -197,10 +203,13 @@ export const useGlobalFilterSchema = ({
     error: null,
   })
 
-  const kindsKey = useMemo(() => {
-    const sorted = [...new Set(selectedEventKinds.map(k => k.trim()).filter(Boolean))].sort()
-    return JSON.stringify(sorted)
-  }, [selectedEventKinds])
+  // A saved event stands for its own, which are none until they are known.
+  const saved = useSavedEvents(selectedEventKinds.some(kind => isSavedKind(kind)))
+  const { kindsKey, isComplete } = useMemo(() => {
+    const lists = selectedEventKinds.map(kind => kindsOf(kind.trim(), saved.events))
+    const sorted = [...new Set(lists.flatMap(kinds => kinds ?? []).filter(Boolean))].sort()
+    return { kindsKey: JSON.stringify(sorted), isComplete: !lists.includes(null) }
+  }, [selectedEventKinds, saved.events])
 
   useEffect(() => {
     if (!headers) return
@@ -254,13 +263,21 @@ export const useGlobalFilterSchema = ({
     () => (scopedSchemas ? buildAnySchema(baseSchema, scopedSchemas) : baseSchema),
     [baseSchema, scopedSchemas],
   )
-  // What one kind was sent with, undefined until that is there. It stays while another kind's loads.
-  const schemaOf = (kind: string) => result.schemas?.get(kind)
+  // What one kind was sent with, undefined until that is there. It stays while another kind's loads. Of a saved event it
+  // is what any of its own was sent with.
+  const schemaOf = (kind: string) => {
+    if (!isSavedKind(kind)) return result.schemas?.get(kind)
+    const own = kindsOf(kind, saved.events)?.map(each => result.schemas?.get(each)) ?? []
+    const sent = own.filter(each => each !== undefined)
+    if (sent.length === 0 || sent.length < own.length) return undefined
+    return buildAnySchema(baseSchema, sent) ?? undefined
+  }
 
   const schemaError = scopedError ?? baseSchemaError
   // The properties of each kind by itself, for who has to know that all of them have one. A list of some would say that
   // the missing kind has them too, so it is null until all are there, and stays so where one failed.
-  let kindSchemas = scopedError ? null : scopedSchemas
-  if (!hasKinds) kindSchemas = NO_KINDS
-  return { schema, anySchema, schemaOf, schemaError, kindSchemas, kindError: scopedError }
+  let kindSchemas = scopedError || !isComplete ? null : scopedSchemas
+  if (!hasKinds && isComplete) kindSchemas = NO_KINDS
+  const kindError = scopedError ?? (!isComplete && saved.failed ? t`Failed to load filter schema` : null)
+  return { schema, anySchema, schemaOf, schemaError, kindSchemas, kindError }
 }

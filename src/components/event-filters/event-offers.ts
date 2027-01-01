@@ -1,5 +1,6 @@
 import { defaultFilter } from 'cmdk'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { asName, eventsAlike, nameRefusal } from '@/lib/event-names'
 import { STANDARD_EVENTS } from '@/lib/standard-events'
 
@@ -13,13 +14,28 @@ export const fitOf = (label: string, search: string) => {
   return text ? Math.max(defaultFilter(label, text, []), defaultFilter(label, asName(text), [])) : 1
 }
 
+const bestFirst = <T>(list: readonly T[], fit: (item: T) => number) =>
+  list
+    .map(item => ({ item, fits: fit(item) }))
+    .filter(({ fits }) => fits > 0)
+    .sort((a, b) => b.fits - a.fits)
+    .map(({ item }) => item)
+
 /** The events that fit a typed text, the best first, or all of them where nothing is typed. */
 export const findEvents = (events: readonly EventNameMeta[], search: string) =>
-  events
-    .map(event => ({ event, fit: fitOf(event.name, search) }))
-    .filter(({ fit }) => fit > 0)
-    .sort((a, b) => b.fit - a.fit)
-    .map(({ event }) => event)
+  bestFirst(events, ({ name }) => fitOf(name, search))
+
+/** How well a saved event fits a typed text. An `_` fits the space that its name has, as an event's name is typed. */
+export const savedFit = ({ displayName }: SavedEvent, search: string) =>
+  Math.max(fitOf(displayName, search), fitOf(displayName, search.replaceAll('_', ' ')))
+
+/** The saved events that fit a typed text, the best first. */
+export const findSavedEvents = (saved: readonly SavedEvent[], search: string) =>
+  bestFirst(saved, each => savedFit(each, search))
+
+/** Whether a typed text is what a saved event is called. */
+export const isSavedName = (saved: readonly SavedEvent[], search: string) =>
+  saved.some(({ displayName }) => displayName.toLowerCase() === search.trim().toLowerCase())
 
 interface Offers {
   // Events that come in, which may be meant by a slip in the typed name.

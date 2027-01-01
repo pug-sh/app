@@ -334,10 +334,11 @@ const onScreen = (rows: number, ...formulas: WrittenFormula[]) => ({
   events: Array.from({ length: rows }, () => ({ hidden: true })),
 })
 const formula = (expression: string, name = '') => ({ expression, name })
+const ownName = (kind: string) => kind
 
 describe('useTrendsDraw', () => {
   const mount = (spec: ReturnType<typeof asked>, own: ReturnType<typeof onScreen>) =>
-    renderHook(props => useTrendsDraw(props.spec, props.own), { initialProps: { spec, own } })
+    renderHook(props => useTrendsDraw(props.spec, props.own, ownName), { initialProps: { spec, own } })
 
   it('shows hidden rows until a formula parses, then keeps its last version while it is edited', () => {
     const spec = asked('visit', 'signup')
@@ -362,7 +363,7 @@ describe('useTrendsDraw', () => {
 
   it('waits for an answer to the rows on screen, even once their count is back to its own', () => {
     const spec = asked('visit', 'signup')
-    const { result, rerender } = renderHook(props => useTrendsDraw(props.spec, props.own, props.current), {
+    const { result, rerender } = renderHook(props => useTrendsDraw(props.spec, props.own, ownName, props.current), {
       initialProps: { spec, own: onScreen(2, formula('B')), current: true },
     })
     const before = result.current
@@ -373,6 +374,21 @@ describe('useTrendsDraw', () => {
 
     rerender({ spec: asked('signup', 'click'), own: onScreen(2, formula('A')), current: true })
     expect(result.current.formulas.map(drawn => drawn.expression)).toEqual(['A'])
+  })
+
+  it('names the events of an answer as they are called by now, while the screen asks for other rows', () => {
+    const spec = asked('visit', 'signup')
+    const [before, now] = [() => 'Registered', () => 'Signed up']
+    const { result, rerender } = renderHook(props => useTrendsDraw(spec, props.own, props.nameOf, false), {
+      initialProps: { own: onScreen(2, formula('B / A')), nameOf: before },
+    })
+    const drawn = result.current
+    rerender({ own: onScreen(1, formula('A')), nameOf: now })
+    const renamed = result.current
+    expect(renamed).toEqual({ ...drawn, nameOf: now })
+
+    rerender({ own: onScreen(3, formula('C')), nameOf: now })
+    expect(result.current).toBe(renamed)
   })
 
   it("keeps a half-typed formula's last version while another is written or removed", () => {
@@ -402,7 +418,7 @@ describe('drawnSpec', () => {
   const noted = (spec: ReturnType<typeof asked>, own: ReturnType<typeof onScreen>) =>
     renderHook(
       props => {
-        const draw = useTrendsDraw(props.spec, props.own)
+        const draw = useTrendsDraw(props.spec, props.own, ownName)
         return drawnSpec(props.spec, draw)
       },
       { initialProps: { spec, own } },
@@ -591,7 +607,7 @@ describe('a chart of sessions', () => {
       insightType: InsightType.TRENDS,
       session: { metric, scope: { kind: 'visit' } },
     })
-    const by = renderHook(() => useTrendsDraw(spec, spec)).result.current
+    const by = renderHook(() => useTrendsDraw(spec, spec, ownName)).result.current
     const filled = emptyReadsAsZero(spec) ? covered : undefined
     const analysis = { rolling, runningTotal: false }
     return { by, ...drawTrends(lines, by, Granularity.DAY, 'UTC', filled, analysis, covered) }

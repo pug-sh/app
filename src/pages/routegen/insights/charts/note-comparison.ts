@@ -19,6 +19,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { isSavedKind } from '@/lib/saved-events'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { DAY_MS, formatSpan, HOUR_MS, rangeMs, startsDay } from './note-ranges'
@@ -40,12 +41,12 @@ export const mayCompare = ({ origin, ongoing, startTime, endTime }: Annotation, 
   return [Origin.PERSON, Origin.TRAFFIC_SOURCE, Origin.RELEASE].includes(origin) && since >= DAY_MS
 }
 
-// Whether a chart draws one figure, by the rule in CompareRequest's proto.
+// Whether a chart draws one figure that the server compares, by the rules in CompareRequest's proto.
 export const hasOneFigure = ({ insightType, events, session, formulas }: InsightQuerySpec) => {
   if (insightType !== InsightType.TRENDS && insightType !== InsightType.SEGMENTATION) return false
   if (formulas.length > 0) return false
   if (session) return session.metric !== SessionMetric.ENTRY && session.metric !== SessionMetric.EXIT
-  return events.length === 1
+  return events.length === 1 && !isSavedKind(events[0].event?.kind)
 }
 
 const COUNTS = [AggregationType.UNSPECIFIED, AggregationType.TOTAL, AggregationType.UNIQUE_USERS]

@@ -10,6 +10,7 @@ import {
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { GRANULARITY_MAX_RANGE_MS } from '@/lib/granularity'
+import { isSavedKind } from '@/lib/saved-events'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { GivenFigure } from '../charts/chart-figure'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '../charts/note-ranges'
@@ -24,11 +25,15 @@ export interface Span {
 const COUNTS = [AggregationType.UNSPECIFIED, AggregationType.TOTAL, AggregationType.UNIQUE_USERS]
 const CHARTS = [InsightType.TRENDS, InsightType.SEGMENTATION]
 
-// The events of a chart that can be explained, one at a time. One that a formula hides isn't on the chart.
-export const explainableEvents = ({ insightType, events }: InsightQuerySpec) =>
+// The events that a chart counts. One that a formula hides isn't on the chart.
+const countedEvents = ({ insightType, events }: InsightQuerySpec) =>
   CHARTS.includes(insightType)
     ? events.filter(({ aggregation, hidden }) => !hidden && COUNTS.includes(aggregation))
     : []
+
+// Those that can be explained, one at a time. The server refuses a saved event.
+export const explainableEvents = (spec: InsightQuerySpec) =>
+  countedEvents(spec).filter(({ event }) => !isSavedKind(event?.kind))
 
 // The same with the names the chart gives them: a second event of one kind is numbered among all of the chart's.
 export const namedEvents = (spec: InsightQuerySpec) => {
@@ -47,7 +52,8 @@ export const explainBlocked = (
 ) => {
   // Only the Overview names its charts, each after what it measures.
   if (spec?.session && figure?.name) return t`Works on Visitors and Pageviews`
-  if (!spec || explainableEvents(spec).length === 0) return t`Works on event counts and unique users`
+  if (!spec || countedEvents(spec).length === 0) return t`Works on event counts and unique users`
+  if (explainableEvents(spec).length === 0) return t`Doesn't work on saved events yet`
   const ms = to.getTime() - from.getTime()
   // As a point that has only just begun.
   if (ms < MINUTE_MS) return t`Pick a span of at least a minute`

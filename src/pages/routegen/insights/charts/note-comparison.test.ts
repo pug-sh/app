@@ -19,6 +19,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { i18n } from '@/lib/language'
 import { validator } from '@/network/validator'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import { speakTestLanguage } from '@/test/test-language'
 import { comparisonWords, hasOneFigure, isCount, isOneBucket, mayCompare } from './note-comparison'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from './note-ranges'
@@ -86,6 +87,7 @@ describe('hasOneFigure', () => {
     ['sessions', { insightType: TRENDS, session: { metric: SessionMetric.SESSIONS } }, true],
     ['a bounce rate', { insightType: SEGMENTATION, session: { metric: SessionMetric.BOUNCE_RATE } }, true],
     ['two events', { insightType: TRENDS, events: kinds('sign_up', 'purchase') }, false],
+    ['a saved event', { insightType: TRENDS, events: kinds(SIGNED_UP_KIND) }, false],
     ['a formula', { insightType: TRENDS, events: kinds('purchase'), formulas: [{ expression: 'A * 2' }] }, false],
     ['a funnel of one step', { insightType: FUNNEL, events: kinds('sign_up') }, false],
     ['entry pages', { insightType: TRENDS, session: { metric: SessionMetric.ENTRY }, breakdowns: path }, false],

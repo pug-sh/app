@@ -15,6 +15,17 @@ const TAKES_ANY_EVENT = new Set([InsightType.TRENDS, InsightType.WEEKDAY_HOUR, I
 export const takesAnyEvent = (insightType: InsightType | undefined) =>
   insightType !== undefined && TAKES_ANY_EVENT.has(insightType)
 
+const TAKES_SAVED = new Set([
+  InsightType.TRENDS,
+  InsightType.WEEKDAY_HOUR,
+  InsightType.SEGMENTATION,
+  InsightType.FUNNEL,
+])
+
+/** Whether a chart's rows can be saved events. The server refuses one everywhere else. */
+export const takesSavedEvents = (insightType: InsightType | undefined) =>
+  insightType !== undefined && TAKES_SAVED.has(insightType)
+
 const addedRow = (insightType: InsightType, entries: readonly EventFilterEntry[]) =>
   insightType === InsightType.RETENTION ? entries.find(({ retentionMeasure }) => retentionMeasure) : undefined
 

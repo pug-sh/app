@@ -30,7 +30,7 @@ import {
   rateTrend,
   waysToFinal,
 } from '../funnel-points'
-import { hasBreakdown } from '../helpers'
+import { disambiguateLabels, hasBreakdown } from '../helpers'
 import {
   averageText,
   finalText,
@@ -44,7 +44,6 @@ import {
 import { growthFigure } from '../trend'
 import type { ChartHover } from './common'
 import { type ChartFigures, Figures } from './figures'
-import { uniqueStepLabels } from './funnel-chart'
 import { LineChart } from './line-chart'
 import type { EndCaption } from './still-counting'
 import { wordedChange } from './summary-stats'
@@ -283,7 +282,7 @@ export const FunnelOverTime = ({
   const { data, hover } = useMemo(() => {
     const rates = shown.map(ratesOf)
     const few = ofPeople ? t`too few people` : t`too few`
-    const labels = uniqueStepLabels(steps.map(name => ({ name })))
+    const labels = disambiguateLabels(steps)
     const ends = [labels[0], labels[labels.length - 1]]
     const ofParts: ChartHover = {
       value: (bucket, series) => {

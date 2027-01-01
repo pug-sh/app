@@ -678,6 +678,16 @@ describe('trendSeriesNames', () => {
   it("names an all-events row's series by their kinds", () => {
     expect(trendSeriesNames([eventSeries(0, 'click'), eventSeries(0, 'signup')])).toEqual(['click', 'signup'])
   })
+
+  // An event can come in under the name of a saved one, long after that got it.
+  it('names a saved event, apart from an event of the same name', () => {
+    const kinds = ['@d5l0a1b2c3d4e5f6g7h8', 'signup']
+    const lines = kinds.map((kind, index) => eventSeries(index, kind))
+    const nameOf = (kind: string) => (kind === kinds[0] ? 'signup' : kind)
+    expect(trendSeriesNames(lines, kinds, nameOf)).toEqual(['signup', 'signup (2)'])
+    expect(trendSeriesNames(lines, [], nameOf)).toEqual(['signup', 'signup (2)'])
+    expect(trendSeriesNames(lines, kinds)).toEqual(['Saved event', 'signup'])
+  })
 })
 
 describe("a funnel's steps", () => {
