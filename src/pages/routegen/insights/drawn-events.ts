@@ -40,10 +40,11 @@ const inRetention = ({ events, retentionSpend }: InsightQuerySpec, result: Reten
   ]
 }
 
-// Whoever did the event is counted, also if they did nothing after it. Without one, a flow is about its steps alone.
-const inUserFlow = (spec: InsightQuerySpec, { nodes, links, total, arrived }: UserFlowResult) => {
+// Whoever did the event is counted, also if they did nothing after it, and so is a visit with a single step. Neither
+// has a link.
+const inUserFlow = (spec: InsightQuerySpec, { nodes, total, arrived }: UserFlowResult) => {
   const event = pickedEvent(spec.userFlow)
-  if (!event) return links.length > 0 ? eventNames(spec) : []
+  if (!event) return nodes.length > 0 ? eventNames(spec) : []
   return [
     total > 0n && event.kind,
     arrived > 0n && spec.userFlow?.before?.kind,

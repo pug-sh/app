@@ -152,7 +152,7 @@ describe('a chart with nothing to draw', () => {
         ...NOT_TRENDS,
         isUserFlow: true,
         resultCase: 'userFlow',
-        userFlow: buildSankeyData(create(UserFlowResultSchema)),
+        userFlow: buildSankeyData(create(UserFlowResultSchema, { total: 0n })),
       },
     ],
     ['the paths of an event', between('wishlist_added', 'purchase', 0n)],

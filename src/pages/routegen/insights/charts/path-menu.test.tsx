@@ -14,7 +14,7 @@ import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-
 import type { PathPeople } from '@/lib/path-people'
 import { asks } from '@/test/insights-address'
 import { inBox } from '@/test/lay-out'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf, VISITS } from '@/test/path-answers'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { buildSankeyData } from '../user-flow'
 
@@ -167,10 +167,12 @@ describe('pressing a step of a path', () => {
     expect(card()).not.toBe('')
   })
 
-  it('has none for a flow of visits', () => {
-    const visits = { nodes: AFTER.result.nodes, links: AFTER.result.links } as typeof AFTER.result
-    const query = create(UserFlowQuerySchema, { nodeKind: UserFlowQuery_NodeKind.EVENT_KIND })
-    render(chart({ query, result: visits }))
+  // A visit is no person, and an older server doesn't say how many there are.
+  it.each([
+    ['of visits', VISITS],
+    ['of an older server', { ...VISITS, result: { ...VISITS.result, total: undefined } as never }],
+  ])('has none for a flow %s', (_, answer) => {
+    render(chart(answer))
     press(step('faq_opened'))
     expect(screen.queryByRole('menu')).toBeNull()
     expect(screen.queryAllByRole('button')).toEqual([])
@@ -224,6 +226,16 @@ describe('leaving a step out', () => {
     expect(menuOf(AFTER, () => band('cart_added → checkout_started'))).toEqual([])
     expect(menuOf(AFTER, () => step('(others)'))).toEqual([])
     expect(menuOf(DID_NOT, () => step('came back later'))).toEqual([])
+  })
+
+  it('is all that a flow of visits has, since none of them is a person', () => {
+    const { unmount } = render(chart(VISITS, { onLeaveOut: vi.fn() }))
+    press(step('faq_opened'))
+    expect(texts()).toEqual(['Leave it out of the chart'])
+    unmount()
+    expect(menuOf(VISITS, () => band('app_open → faq_opened'))).toEqual([])
+    // Its first step is one as any other.
+    expect(menuOf(VISITS, () => step('app_open'))).toEqual([['app_open']])
   })
 
   // By a property, with this value of it in the place of faq_opened. A spread would lose what the server left unsaid.

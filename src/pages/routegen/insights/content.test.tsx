@@ -512,6 +512,23 @@ describe('InsightsContent user flow', () => {
     expect(shows(container, 'No transitions recorded in this period')).toBe(true)
   })
 
+  // It counts visits with one step too, so none at all means that there was no event.
+  it('says that there were no events where the server counted no visit', () => {
+    const none = buildSankeyData(create(UserFlowResultSchema, { total: 0n }))
+    const { container } = render(<InsightsContent {...userFlow} userFlow={none} />)
+
+    expect(shows(container, 'No events recorded in this period')).toBe(true)
+  })
+
+  it('draws visits that all had one step alone', () => {
+    const home = { id: 'a0', depth: 0, label: 'home', value: 7n, ended: 7n }
+    const flow = buildSankeyData(create(UserFlowResultSchema, { nodes: [home], total: 7n }))
+    const { container } = render(<InsightsContent {...userFlow} userFlow={flow} />)
+
+    expect(shows(container, 'The first steps of 7 visits.')).toBe(true)
+    expect(shows(container, 'No transitions recorded')).toBe(false)
+  })
+
   // Matching events with no transitions between them are still events: "no events match" would be false.
   it('keeps its own wording under dashboard filters', () => {
     const { container } = render(<InsightsContent {...userFlow} userFlow={flow([], [])} emptyQualifier="dashboard" />)

@@ -90,7 +90,7 @@ Rolling average, running total, percent stack, trend line (`trend.ts`) and targe
 - **Between two events its two numbers are those of a funnel** with the same events, dates and time limit. The server works them out twice, so what changes in one changes in the other.
 - **A node goes by `is_others` and `role`, never by its id or label.** An event can have any name.
 - **Three nodes are grey, and each looks different**: other steps together are plain, a pause is hollow, more steps are striped. None is an event, so none has an event's colour.
-- **Only an answer with a `total` is about people.** An older server drops `after` and `before` and answers from the start of each visit. The chart says so instead of drawing it.
+- **An answer without a `total` is an older server's.** It has dropped `after` and `before` and counted from the start of each visit, so the chart says so instead of drawing it. A flow that was asked for from the start of a visit is drawn as it comes, without shares, and its steps have no menu.
 - **The usual number of steps is sent as 0.** Written out it would be another query, which no stored answer is for.
 - "(others)" leads to no people: no list can ask for it.
 
