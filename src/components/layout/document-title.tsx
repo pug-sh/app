@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai'
 import { useEffect } from 'react'
 import { useLocation } from 'wouter'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
+import { chosenName } from '@/lib/chosen-name'
 import { i18n } from '@/lib/language'
 import { projectIdOf } from '@/lib/project-path'
 import { SECTION_LABELS, sectionOf } from './sections'
@@ -14,15 +15,6 @@ const APP_TITLE = 'Pug'
 const sectionLabel = (path: string) => {
   const page = sectionOf(path)
   return page ? i18n._(SECTION_LABELS[page.section]) : undefined
-}
-
-// `default` is what signup names both a new org and its first project, and every title already ends in Pug.
-const SKIPPED_NAMES = ['default', APP_TITLE.toLowerCase()]
-
-// A name worth showing, or nothing: a blank one would leave an empty slot.
-const chosenName = (name: string | undefined) => {
-  const trimmed = name?.trim()
-  return trimmed && !SKIPPED_NAMES.includes(trimmed.toLowerCase()) ? trimmed : undefined
 }
 
 const titleOf = (project: string, org: string | undefined, section: string | undefined) => {

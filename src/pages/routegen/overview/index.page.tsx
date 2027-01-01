@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Clock, HistoryIcon, LayoutDashboard } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
@@ -57,6 +58,17 @@ const Overview = () => {
   const schema = useAtomValue(overviewSchemaAtom)
   const error = useAtomValue(overviewSchemaErrorAtom)
   const fetchSchema = useSetAtom(fetchOverviewSchemaAtom)
+
+  const hasEvents = (schema?.events.length ?? 0) > 0
+  // The setup screen stays up for a moment over the first event, to show it, before the dashboard takes its place.
+  const [settingUp, setSettingUp] = useState(false)
+  if (schema && !hasEvents && !settingUp) setSettingUp(true)
+  const finishSetup = useCallback(() => {
+    const finish = () => setSettingUp(false)
+    // One fades into the other, where the browser can. A hidden tab skips the fade, and rejects `ready` to say so.
+    if (document.startViewTransition) document.startViewTransition(() => flushSync(finish)).ready.catch(() => {})
+    else finish()
+  }, [])
 
   const initialOverrides = useMemo(() => readTimeGranularityQueryParams(), [])
   const [mode, setMode] = useAtom(overviewModeAtom)
@@ -126,8 +138,8 @@ const Overview = () => {
   const trafficRange = useMemo(() => globalTimeRange ?? resolveOverviewDefaultRange(), [globalTimeRange])
 
   if (!project) return <NoProject title={i18n._(SECTION_LABELS.overview)} icon={LayoutDashboard} />
+  if (settingUp && schema) return <SetupMode project={project} schema={schema} onShown={finishSetup} />
 
-  const hasEvents = (schema?.events.length ?? 0) > 0
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
   // Without a range each product tile draws one of its own, and no one of those is the page's to change.
   const zoomPage = mode === 'traffic' || globalTimeRange ? handleGlobalTimeRangeChange : undefined
@@ -151,11 +163,10 @@ const Overview = () => {
       />
     )
 
-  const showsActions = !error && (!schema || hasEvents)
   const modes = MODE_OPTIONS.map(({ label, value }) => ({ label: i18n._(label), value }))
   const granularityOptions = [{ label: t`Auto`, value: Granularity.UNSPECIFIED }, ...granularities()]
   const comparisons = COMPARE_TO.map(value => ({ label: compareLabel(value), value }))
-  const pageActions = showsActions ? (
+  const pageActions = error ? null : (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <OptionChip label={t`view`} options={modes} value={mode} onChange={handleModeChange} />
       <DateRangePicker
@@ -184,7 +195,7 @@ const Overview = () => {
         <Trans>Build your own →</Trans>
       </ProjectLink>
     </div>
-  ) : null
+  )
 
   // A null schema means there is none to draw yet, the last visit's or the server's. Don't reintroduce an in-flight
   // flag, which reads false on the first commit and flashes the setup screen over a project that has events.
@@ -200,12 +211,10 @@ const Overview = () => {
         </div>
       ) : !schema ? (
         <OverviewSkeleton mode={mode} stat={trafficStat} granularity={tileGranularityOverride} />
-      ) : hasEvents ? (
+      ) : (
         // Each chart reads its notes over the window it draws (DashboardInsightContent), so product
         // tiles with no range read their own windows too.
         <PageZoomContext value={zoomPage}>{renderAnalyticsBody(schema)}</PageZoomContext>
-      ) : (
-        <SetupMode project={project} />
       )}
       <NotesPrint />
     </Page>

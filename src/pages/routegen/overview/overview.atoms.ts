@@ -140,7 +140,7 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
   }
 })
 
-// The setup screen's poll. Returns whether the fetch succeeded: the poll ignores a miss, "Check now" reports it.
+// The setup screen's poll. Returns whether the fetch succeeded, since the screen says so once it keeps failing.
 export const pollOverviewSchemaAtom = atom(null, async (get, set) => {
   const insightsRPC = get(insightsRPCAtom)
   const headers = get(projectHeaderAtom)
