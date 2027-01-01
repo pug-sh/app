@@ -34,8 +34,8 @@ export const useIncomingTiles = (editor: ReturnType<typeof useDashboardEditor>) 
     return !reason
   }
 
-  const add = ({ from, dashboard, matches }: Incoming) => {
-    const tiles = withMatches(dashboard.tiles, matches)
+  const add = ({ from, dashboard, matches, saved }: Incoming) => {
+    const tiles = withMatches(dashboard.tiles, matches, saved)
     const details = { tiles: tiles.length, matched: matches.size }
     if (from === 'file') {
       importDashboard(dashboard, tiles)

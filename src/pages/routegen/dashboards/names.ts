@@ -12,9 +12,11 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SavedEvent } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
+import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { findSaved, isSavedKind, liveOnes, savedKind } from '@/lib/saved-events'
 import { filterNumericSchema } from '../insights/numeric-schema'
+import { choseBots } from './query'
 
 // A name that a chart reads: an event, a property of events, or one of people, which only a filter reads. `numeric` is
 // a property that some chart calculates with. A saved event is named by its id, and `label` is what people call it,
@@ -185,12 +187,20 @@ export const suggestMatches = (
   return matches
 }
 
-export const withMatches = (tiles: readonly DashboardTileInput[], matches: ReadonlyMap<string, Match>) =>
+/** `saved` are the events that this project has saved, which a match can be one of. */
+export const withMatches = (
+  tiles: readonly DashboardTileInput[],
+  matches: ReadonlyMap<string, Match>,
+  saved: readonly SavedEvent[],
+) =>
   tiles.map(tile => {
     const renamed = clone(DashboardTileInputSchema, tile)
     const spec = specOf(renamed)
     if (!spec) return renamed
+    const areBotsChosen = choseBots(spec)
     mapNames(spec, used => matches.get(nameKey(used)))
+    const includeBots = areBotsChosen || specReadsBotOnlyData(spec, saved)
+    if (spec.includeBots !== includeBots) spec.includeBots = includeBots
     // Two names can have the same match, and the server refuses to split a chart twice by one property.
     const properties = spec.breakdowns.map(({ property }) => property)
     const isFirst = (_: unknown, i: number) => properties.indexOf(properties[i]) === i

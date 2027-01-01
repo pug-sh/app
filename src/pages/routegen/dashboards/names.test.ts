@@ -16,7 +16,16 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SavedEventSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
-import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import {
+  OLD_TRIAL,
+  OLD_TRIAL_KIND,
+  READ_BY_AI,
+  READ_BY_AI_KIND,
+  SIGNED_UP,
+  SIGNED_UP_KIND,
+  TRACKED,
+  TRACKED_KIND,
+} from '@/test/saved-events'
 import { choicesFor, eventNames, missingNames, nameKey, suggestMatches, type UsedName, withMatches } from './names'
 
 const chart = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
@@ -183,7 +192,7 @@ describe('withMatches', () => {
     const matches = new Map(
       missing.map(used => [nameKey(used), { name: `new_${used.name}`, source: PropertySource.CUSTOM }]),
     )
-    const after = withMatches(before, matches)
+    const after = withMatches(before, matches, [])
     expect(named(missingNames(after, project)).sort()).toEqual(
       // A person's property became an event's here, since its match says so.
       named(missing)
@@ -200,7 +209,7 @@ describe('withMatches', () => {
 
   it('leaves a name without a match as it is', () => {
     const before = everyName()
-    expect(withMatches(before, new Map())).toEqual(before)
+    expect(withMatches(before, new Map(), [])).toEqual(before)
   })
 
   it('splits once by two names with the same match, and by the spend that goes with it', () => {
@@ -209,16 +218,30 @@ describe('withMatches', () => {
       retentionSpend: { event: { kind: 'signup' }, breakdownProperties: ['x', 'y', 'z'] },
     })
     const total = { name: 'total', source: PropertySource.CUSTOM }
-    const [split] = withMatches([tile], new Map([['property:b', total]]))
+    const [split] = withMatches([tile], new Map([['property:b', total]]), [])
     expect(specOf(split).breakdowns.map(({ property }) => property)).toEqual(['a', 'total'])
     expect(specOf(split).retentionSpend?.breakdownProperties).toEqual(['x', 'y'])
+  })
+
+  // Without them, a chart of what only they do draws nothing.
+  it.each([
+    ['come with a saved event that needs them', 'signup', false, READ_BY_AI_KIND, true],
+    ['go with the event that needed them', 'crawler_request', true, 'signup', false],
+    ['stay where somebody chose them', 'signup', true, 'order_paid', true],
+    // Here nobody knows what it counted there.
+    ["stay in place of another project's saved event", '@gone', true, 'signup', true],
+  ])('has the bots of a chart %s', (_, kind, includeBots, name, after) => {
+    const tile = chart({ events: [{ event: { kind } }], includeBots })
+    const matches = new Map([[`event:${kind}`, { name, source: PropertySource.UNSPECIFIED }]])
+    const [copy] = withMatches([tile], matches, [READ_BY_AI])
+    expect(specOf(copy)).toMatchObject({ events: [{ event: { kind: name } }], includeBots: after })
   })
 })
 
 it('leaves a step out once by two names with the same match', () => {
   const userFlow = { after: { kind: 'signup' }, leaveOut: ['open', 'app_open', 'scroll'] }
   const opened = { name: 'app_open', source: PropertySource.UNSPECIFIED }
-  const [flow] = withMatches([chart({ userFlow })], new Map([['event:open', opened]]))
+  const [flow] = withMatches([chart({ userFlow })], new Map([['event:open', opened]]), [])
   expect(specOf(flow).userFlow?.leaveOut).toEqual(['app_open', 'scroll'])
 })
 
@@ -288,7 +311,7 @@ describe('a saved event of another project', () => {
 
   it('makes way for the one that is picked', () => {
     const picked = { name: TRACKED_KIND, source: PropertySource.UNSPECIFIED }
-    const [tile] = withMatches([steps('page_view', SIGNED_UP_KIND)], new Map([[nameKey(lacks), picked]]))
+    const [tile] = withMatches([steps('page_view', SIGNED_UP_KIND)], new Map([[nameKey(lacks), picked]]), [TRACKED])
     expect(eventNames(specOf(tile))).toEqual(['page_view', TRACKED_KIND])
   })
 })

@@ -16,7 +16,7 @@ import { routes } from '@/pages/routes'
 import { rows } from '@/test/event-picker'
 import { holdsReloadBack } from '@/test/lost-on-reload'
 import { refusedBecause } from '@/test/rpc-errors'
-import { OLD_TRIAL, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
+import { OLD_TRIAL, READ_BY_AI, READ_BY_AI_KIND, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { copyOfDashboard, writeCopied } from './copied'
 
@@ -358,6 +358,17 @@ describe('a dashboard from elsewhere', () => {
       fireEvent.click(screen.getByRole('option', { name: /^Tracked an order/ }))
       await createIt()
       expect(kinds()).toEqual([TRACKED_KIND])
+    })
+
+    it('is created with the bots that the one in its place needs', async () => {
+      savedEventsRPC.list.mockResolvedValue(create(ListResponseSchema, { savedEvents: [READ_BY_AI] }))
+      await open()
+      await paste(counting(SIGNED_UP_KIND))
+      fireEvent.click(panel().getByRole('button', { name: /^Signed up event Pick an event$/ }))
+      fireEvent.click(screen.getByRole('option', { name: /^Read by an assistant/ }))
+      await createIt()
+      expect(kinds()).toEqual([READ_BY_AI_KIND])
+      expect(rpc.upsert.mock.calls[0]?.[0].tiles[0].content.value.spec.includeBots).toBe(true)
     })
 
     it('offers none for an event, which other charts can have too', async () => {
