@@ -114,7 +114,8 @@ export const BarChart = memo(function BarChart({
           {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
           <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
-          <ChartTooltip rows={tooltipRows} showCrosshair={false} />
+          {/* Upstream puts a dot at its series' own number, which in a stack isn't where its piece of the bar ends. */}
+          <ChartTooltip rows={tooltipRows} showCrosshair={false} showDots={!stacked} />
         </ComposedChart>
       </ChartNotesProvider>
     </DateLabelProvider>
