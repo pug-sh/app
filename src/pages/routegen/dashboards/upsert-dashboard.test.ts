@@ -19,9 +19,11 @@ import {
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
 import { RETURN_ON_SPEND } from '@/test/retention-answers'
 import { SIGNED_UP_KIND } from '@/test/saved-events'
+import { sessionQuery } from '../insights/sessions'
 import {
   buildUpsertRequest,
   tileMissingAggregationProperty,
@@ -261,7 +263,8 @@ describe('the formula check', () => {
 })
 
 describe('the check of a saved event', () => {
-  const draftOf = (insightType: InsightType) =>
+  const both = { events: [{ event: { kind: 'purchase' } }, { event: { kind: SIGNED_UP_KIND } }] }
+  const draftOf = (spec: MessageInitShape<typeof InsightQuerySpecSchema>) =>
     create(DashboardSchema, {
       id: 'd1',
       displayName: 'Growth',
@@ -269,18 +272,16 @@ describe('the check of a saved event', () => {
         {
           id: 't1',
           displayName: 'Sign-ups',
-          content: {
-            case: 'insight',
-            value: {
-              spec: { insightType, events: [{ event: { kind: 'purchase' } }, { event: { kind: SIGNED_UP_KIND } }] },
-            },
-          },
+          content: { case: 'insight', value: { spec } },
         },
       ],
     })
 
-  it('names the tile whose kind of chart takes none, which the server refuses to save', () => {
-    const draft = draftOf(InsightType.RETENTION)
+  it.each([
+    ['a retention', { insightType: InsightType.RETENTION, ...both }],
+    ['sessions, which are saved as a trend', sessionQuery(createEntry(SIGNED_UP_KIND))],
+  ])('names the tile whose kind of chart takes none, which the server refuses to save: %s', (_, spec) => {
+    const draft = draftOf(spec)
     expect(refusedByTheRule(draft, 'insight_query_spec.saved_event_only_in_charts')).toBe(true)
     expect(unsavableTile(draft)).toMatchObject({
       tile: { id: 't1' },
@@ -289,7 +290,7 @@ describe('the check of a saved event', () => {
   })
 
   it('passes the others', () => {
-    const draft = draftOf(InsightType.FUNNEL)
+    const draft = draftOf({ insightType: InsightType.FUNNEL, ...both })
     expect(unsavableTile(draft)).toBeUndefined()
     expect(validator.validate(DashboardsServiceUpsertRequestSchema, buildUpsertRequest(draft)).kind).toBe('valid')
   })
