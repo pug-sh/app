@@ -28,6 +28,8 @@ paths:
 - `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
 - **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
 - **A query that reads bot-only data is sent with `include_bots`** (`readsBotOnlyData`, `specReadsBotOnlyData`), since only bot-tagged rows carry `crawler_request`, `$bot`, `$bot_reason` and `$crawler_*`. Negations don't force it: they also match every row without the property, which is mostly people. Only the user's own choice is saved, never the forced one.
+- **A filter by visits is about a whole chart** (`visit-filters.ts`): it picks visits by their first or last page, and holds for everything that happened in them. The server refuses one on an event's own row, a goal, an idea or a saved event, so `visitsOf` is only given to the "+ Filter" of a whole chart, and links to those leave such a chart out.
+- Only `page_view` and `screen_view` begin or end a visit, so a project that calls its page views something else is offered none.
 
 ## Events that haven't come in
 
