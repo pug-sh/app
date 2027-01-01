@@ -143,8 +143,8 @@ export const PathNodeEnd = ({
 }) => {
   const { x, y, width, height, value, ended = 0, stepDepth } = node
   const isBefore = path.form === 'before'
-  // Beside the outer column are the names of its steps.
-  const isOuter = stepDepth === (isBefore ? columns.first : columns.last)
+  // Beside the outer column are the names of its steps. A column on its own has them on its left, as every first one.
+  const isOuter = columns.first < columns.last && stepDepth === (isBefore ? columns.first : columns.last)
   const tall = value > 0 ? (height * ended) / value : 0
   if (tall < 1 || (isOuter && !isPickedNode(node))) return null
 

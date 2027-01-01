@@ -272,6 +272,19 @@ describe('the chart of how visits start', () => {
     expect(words('[data-end-name]')).toEqual([])
   })
 
+  it('fades out after the only step that visits have, on the other side of its name', () => {
+    const nodes = VISITS.result.nodes.slice(0, 2).map(step => ({ ...step, ended: step.value }))
+    const { node } = chartOf({ ...VISITS, result: { ...VISITS.result, nodes, links: [] } })
+
+    for (const name of ['page_view', 'app_open']) {
+      const [end, bar, text] = ['[data-end]', '[data-bar]', 'text'].map(part => node(name).querySelector(part))
+      expect(at(end, 'x')).toBe(at(bar, 'x') + at(bar, 'width'))
+      expect(at(end, 'height')).toBe(at(bar, 'height'))
+      expect(at(text, 'x')).toBeLessThan(at(bar, 'x'))
+      expect(text?.getAttribute('text-anchor')).toBe('end')
+    }
+  })
+
   it('counts visits on a step and on a band', () => {
     const { node, all, pointAt } = chartOf(VISITS)
 
