@@ -140,7 +140,7 @@ export const NoAnswer = ({
   const { ideas, event, goal } = aim
   const name = event && <AimName event={event} goal={goal} />
   const tests = ideas.flatMap(({ test }) => test ?? [])
-  const obstacle = obstacleHere(ideas)
+  const obstacle = obstacleHere(aim)
   const day = expectedDay(tests, now)
 
   let title: ReactNode
@@ -200,7 +200,7 @@ export const WhenMore = ({ aim, nightly, now }: { aim: Aim<Goal>; nightly: boole
   const { ideas, event, goal } = aim
   const titleId = useId()
   const tests = ideas.flatMap(({ test }) => test ?? [])
-  const obstacle = obstacleHere(ideas)
+  const obstacle = obstacleHere(aim)
 
   let when: ReactNode
   let why: ReactNode

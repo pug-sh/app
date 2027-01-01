@@ -18,7 +18,7 @@ import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
 import { outOf, pairOf } from './shares'
 import { AimName, ThingName } from './thing-name'
-import { doNow, obstacleHere, obstacleNow, sharesOf, waitingLine } from './verdicts'
+import { doNow, obstacleHere, obstacleNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
 // A quarter of all who come is a lot to get more of.
 const FEW = 0.25
@@ -153,7 +153,7 @@ const Standing = ({
   }
 
   // More people wouldn't help, so it says why nobody counts.
-  const here = obstacle && obstacleHere([idea])
+  const here = obstacle && obstacleTo(idea)
   if (here) {
     return (
       <p>
@@ -267,7 +267,7 @@ export const OneThing = ({
   const run = runOf(idea, useAtomValue(testRunsAtom))
   const testIdea = useSetAtom(testIdeaAtom)
   const goal = aim.event && <AimName event={aim.event} goal={aim.goal} />
-  const obstacle = obstacleNow(idea, obstacleHere(aim.ideas), now)
+  const obstacle = obstacleNow(idea, obstacleHere(aim), now)
   const isUntested = !test || obstacle === 'early'
   const canTest = isUntested && run !== 'running' && can('update', 'idea')
   const hasAnswer = !isUntested && test.verdict !== Verdict.NEEDS_MORE_PEOPLE

@@ -1,15 +1,18 @@
 import { isFieldSet } from '@bufbuild/protobuf'
+import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import {
   type Comparison,
   ComparisonSchema,
   type Idea,
   type IdeaTest,
+  type Search,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { fmtDate, startOfDay } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
+import type { Aim } from './aims'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -65,14 +68,19 @@ const shareOf = (idea: Idea, all: bigint | undefined, count: (part: Comparison) 
   return Math.min(1, parts.reduce((sum, part) => sum + count(part), 0) / Number(all))
 }
 
+// Of everybody that a test looked at. Nothing in one from before pug stored that.
+const countedIn = ({ test }: Idea) =>
+  test && test.didCount > 0n && test.arrivalCount > 0n ? Number(test.didCount) / Number(test.arrivalCount) : undefined
+
 /**
  * About how many of all who come do it, for the order of things and for what most do. Those hold for a few nights that
  * settle nothing, or a reason would come and go with them.
  */
-export const usuallyDo = (idea: Idea) => shareOf(idea, idea.test?.arrivalCount, ({ didCount }) => Number(didCount))
+export const usuallyDo = (idea: Idea) =>
+  countedIn(idea) ?? shareOf(idea, idea.test?.arrivalCount, ({ didCount }) => Number(didCount))
 
 /** How many of all who come do it, to be told as a number: only where one test has counted both. */
-export const doNow = (idea: Idea) => (lagOf(idea) === 0 ? usuallyDo(idea) : undefined)
+export const doNow = (idea: Idea) => countedIn(idea) ?? (lagOf(idea) === 0 ? usuallyDo(idea) : undefined)
 
 /** About how many of those who reached what an idea is about had done it before. */
 export const reachedAfter = (idea: Idea) =>
@@ -100,7 +108,7 @@ export const allSharesOf = (idea: Idea) => {
 export const isTooEarly = (ideas: Idea[]) =>
   ideas.every(({ test }) => !test || test.verdict === Verdict.NEEDS_MORE_PEOPLE)
 
-export const isReturn = ({ outcome }: Idea) => outcome?.kind.case === 'secondWeekReturn'
+export const isReturn = ({ outcome }: Pick<Idea | Search, 'outcome'>) => outcome?.kind.case === 'secondWeekReturn'
 
 // What the comparison can't tell, where there is a difference to explain.
 export const limitOf = (idea: Idea) => {
@@ -120,37 +128,49 @@ export const limitOf = (idea: Idea) => {
   }
 }
 
-// Why nobody at all counts for an idea about coming back, where more people wouldn't help. Pug is so new in the project
-// that everybody still looks new, or all visitors come without cookies.
-export const obstacleTo = (idea: Idea) => {
-  const { test } = idea
-  if (!test || !isReturn(idea) || test.verdict !== Verdict.NEEDS_MORE_PEOPLE) return undefined
-  const start = tsToDate(test.countingStartTime)
-  if (!start) return test.cookielessCount > 0n ? { is: 'cookieless' as const } : undefined
-  // 14 days later the first who count have their second week behind them. A test looks at whole days, so it finds them
-  // from the day after on.
+// Who came, as a test counted them, or a search of pug's own.
+type Counts = Pick<IdeaTest | Search, 'arrivalCount' | 'cookielessCount' | 'countingStartTime'>
+
+// Why nobody at all counts for coming back, where more people wouldn't help. Pug is so new in the project that everybody
+// still looks new, or all visitors come without cookies.
+const whyNobody = ({ arrivalCount, cookielessCount, countingStartTime }: Counts, time?: Timestamp) => {
+  const start = tsToDate(countingStartTime)
+  if (!start) return cookielessCount > 0n ? { is: 'cookieless' as const } : undefined
+  // 14 days later the first who count have their second week behind them. Pug looks at whole days, so it finds them from
+  // the day after on.
   const answers = new Date(start.getTime() + 15 * DAY_MS)
-  // What the page says is as old as the test, so its time decides. One early on that day can have found somebody.
-  const tested = tsToDate(test.testTime)
-  const isTooNew = test.arrivalCount === 0n && (!tested || answers > tested)
+  // What the page says is as old as that count, so its time decides. One early on that day can have found somebody.
+  const counted = tsToDate(time)
+  const isTooNew = arrivalCount === 0n && (!counted || answers > counted)
   return isTooNew ? { is: 'new' as const, start, answers } : undefined
 }
 
-// The idea about coming back that was tested last. An older test can be from before the first people counted, or from
-// before anybody accepted cookies.
-const latestAboutReturn = (ideas: Idea[]) => {
-  const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
-  return ideas
-    .filter(idea => isReturn(idea) && idea.test)
-    .sort((a, b) => testMs(b) - testMs(a))
-    .at(0)
+export const obstacleTo = (idea: Idea) => {
+  const { test } = idea
+  if (!test || !isReturn(idea) || test.verdict !== Verdict.NEEDS_MORE_PEOPLE) return undefined
+  return whyNobody(test, test.testTime)
 }
 
-// The same for the whole project, by the latest test of any idea about coming back.
-export const obstacleHere = (ideas: Idea[]) => {
-  const latest = latestAboutReturn(ideas)
-  return latest && obstacleTo(latest)
+type Tried = Pick<Aim<unknown>, 'ideas' | 'search'>
+
+// What pug counted last about who comes back, in a test of an idea or in a search of its own. An older one can be from
+// before the first people counted, or from before anybody accepted cookies.
+const latestAboutReturn = ({ ideas, search }: Tried) => {
+  const all = ideas
+    .filter(isReturn)
+    .flatMap(idea =>
+      idea.test ? [{ counts: idea.test as Counts, time: idea.test.testTime, obstacle: obstacleTo(idea) }] : [],
+    )
+  if (search && isReturn(search)) {
+    const time = search.searchTime
+    all.push({ counts: search, time, obstacle: whyNobody(search, time) })
+  }
+  const ms = ({ time }: { time?: Timestamp }) => tsToDate(time)?.getTime() ?? 0
+  return all.sort((a, b) => ms(b) - ms(a)).at(0)
 }
+
+// The same for the whole project.
+export const obstacleHere = (tried: Tried) => latestAboutReturn(tried)?.obstacle
 
 /** So many that pug would know again are enough to ask about, however few they are of all. */
 export const ENOUGH_KNOWN = 300
@@ -158,13 +178,13 @@ export const ENOUGH_KNOWN = 300
 /** Whether nearly all visitors come without cookies, so that pug would know hardly any of them again. */
 export const isMostlyCookieless = (known: number, all: number) => known < ENOUGH_KNOWN && known * 10 < all
 
-/** The same by what a project's ideas about coming back were tested with. */
-export const areMostlyCookieless = (ideas: Idea[]) => {
-  const latest = latestAboutReturn(ideas)
+/** The same by what pug counted for coming back. */
+export const areMostlyCookieless = (tried: Tried) => {
+  const latest = latestAboutReturn(tried)
   // While pug is new in a project it counts nobody yet, with cookies or without.
-  if (!latest?.test || obstacleTo(latest)?.is === 'new') return false
-  const known = Number(latest.test.arrivalCount)
-  return isMostlyCookieless(known, known + Number(latest.test.cookielessCount))
+  if (!latest || latest.obstacle?.is === 'new') return false
+  const known = Number(latest.counts.arrivalCount)
+  return isMostlyCookieless(known, known + Number(latest.counts.cookielessCount))
 }
 
 // Which of them it is. Once a new test could find somebody, the last one only came too early.

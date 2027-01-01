@@ -1,9 +1,9 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { at, comparison, INVITED, idea, reaching, SHARES, test, UNTESTED, WAITING } from '@/test/ideas'
+import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { at, comparison, INVITED, idea, reaching, SHARES, search, test, UNTESTED, WAITING } from '@/test/ideas'
 import { speak } from '@/test/speak'
-import { allSharesOf, doNow, obstacleTo, sharesOf, waitingLine } from './verdicts'
+import { allSharesOf, areMostlyCookieless, doNow, obstacleHere, obstacleTo, sharesOf, waitingLine } from './verdicts'
 
 const NOW = new Date('2026-09-21T12:00:00Z')
 const SIGN_UP = reaching({ kind: 'signed_up' })
@@ -33,6 +33,12 @@ describe('how many do it now', () => {
     const comparison = { didCount: 30n }
     expect(of1000({ comparison, comparisonTime: at('2026-09-20') })).toBe(0.03)
     expect(of1000({ comparison, comparisonTime: at('2026-09-19') })).toBeUndefined()
+  })
+
+  // Newer servers count that in every test.
+  it('goes by everybody who did it, also where the numbers are older', () => {
+    const init = { comparison: { didCount: 30n }, comparisonTime: at('2026-09-01') }
+    expect(of1000({ ...init, didCount: 70n })).toBe(0.07)
   })
 
   it('is unknown without a test, without a comparison, and where nobody came', () => {
@@ -216,5 +222,43 @@ describe('an idea that more people would not help', () => {
     expect(obstacleTo(INVITED)).toBeUndefined()
     expect(obstacleTo(UNTESTED)).toBeUndefined()
     expect(obstacleTo(WAITING)).toBeUndefined()
+  })
+})
+
+// The same numbers as in a test, of everybody whom it could have looked at.
+describe('a search of its own', () => {
+  const LONG_AGO = { countingStartTime: at('2025-02-01') }
+  const here = (init: Parameters<typeof search>[0], ...ideas: Idea[]) =>
+    obstacleHere({ ideas, search: search({ arrivalCount: 0n, ...init }) })
+  const tested = (testTime: ReturnType<typeof at>, init: Parameters<typeof test>[1]) =>
+    idea({ test: test(Verdict.NEEDS_MORE_PEOPLE, { testTime, arrivalCount: 0n, ...init }) })
+
+  it('says why nobody counts for coming back', () => {
+    expect(here({ countingStartTime: at('2026-09-12') })).toMatchObject({
+      is: 'new',
+      answers: new Date('2026-09-27T12:00:00Z'),
+    })
+    expect(here({ cookielessCount: 900n })).toEqual({ is: 'cookieless' })
+    expect(here({ cookielessCount: 900n, arrivalCount: 40n, ...LONG_AGO })).toBeUndefined()
+    expect(here({ cookielessCount: 900n, outcome: SIGN_UP })).toBeUndefined()
+  })
+
+  it('counts with the tests of the ideas, of which the latest says it', () => {
+    const since = tested(at('2026-09-20'), { arrivalCount: 40n, ...LONG_AGO })
+    expect(here({ cookielessCount: 900n }, since)).toBeUndefined()
+    const before = tested(at('2026-09-10'), { cookielessCount: 900n })
+    expect(here({ cookielessCount: 900n, arrivalCount: 40n, ...LONG_AGO }, before)).toBeUndefined()
+    expect(here({ arrivalCount: 40n, ...LONG_AGO }, tested(at('2026-09-20'), { cookielessCount: 900n }))).toEqual({
+      is: 'cookieless',
+    })
+  })
+
+  it('knows whether pug would know hardly anybody again', () => {
+    const few = (init: Parameters<typeof search>[0]) =>
+      areMostlyCookieless({ ideas: [], search: search({ cookielessCount: 9000n, ...LONG_AGO, ...init }) })
+    expect(few({ arrivalCount: 40n })).toBe(true)
+    expect(few({ arrivalCount: 300n })).toBe(false)
+    expect(few({ arrivalCount: 0n, countingStartTime: at('2026-09-12') })).toBe(false)
+    expect(few({ arrivalCount: 40n, outcome: SIGN_UP })).toBe(false)
   })
 })

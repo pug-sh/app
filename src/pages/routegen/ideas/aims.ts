@@ -1,6 +1,6 @@
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
-import type { Idea, OutcomeSchema } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import type { Idea, OutcomeSchema, Search } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { eventKey, sameEvent } from '../goals/same-event'
 import { pileOf } from './piles'
 import { areMostlyCookieless } from './verdicts'
@@ -16,8 +16,14 @@ export interface Aim<Goal> {
   event?: EventFilter
   // The goal with that event.
   goal?: Goal
+  // Everything that was tried for it: what the project wrote down, and behind that what pug tried by itself.
   ideas: Idea[]
+  // What pug's own search for it says. None before the first one, and where pug doesn't look by itself.
+  search?: Search
 }
+
+/** Whether pug tried something by itself, and nobody has written it down. */
+export const isFound = ({ search }: Aim<unknown>, idea: Idea) => !!search?.finds.includes(idea)
 
 const RETURN = 'return'
 
@@ -32,8 +38,8 @@ export const aimOf = <Goal extends GoalLike>(event: EventFilter | undefined, goa
  * Another one for every choice, and after every test. An element that says what the ideas come to has it as its key, or
  * a page translator would leave the words from before.
  */
-export const saidKey = ({ key, ideas }: Aim<unknown>) =>
-  [key, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
+export const saidKey = ({ key, ideas, search }: Aim<unknown>) =>
+  [key, search?.searchTime?.seconds, ...ideas.map(({ id, test }) => `${id} ${test?.testTime?.seconds}`)].join()
 
 /** The same as the server has it, for what an idea says and for who got there. */
 export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof OutcomeSchema> => ({
@@ -41,8 +47,13 @@ export const outcomeOf = ({ event }: Aim<unknown>): MessageInitShape<typeof Outc
 })
 
 // Coming back, then each goal in the order of the goals, then any other event that an idea is about, each with the ideas
-// about it. Without coming back where pug can't recognize anybody, unless an idea is about that.
-export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canComeBack = true) => {
+// about it and with what pug tried. Without coming back where pug can't recognize anybody, unless an idea is about that.
+export const aimsOf = <Goal extends GoalLike>(
+  ideas: Idea[],
+  goals: Goal[],
+  canComeBack = true,
+  searches: Search[] = [],
+) => {
   const aims = new Map<string, Aim<Goal>>()
   const have = (event?: EventFilter) => {
     const aim = aimOf(event, goals)
@@ -56,20 +67,33 @@ export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canC
   if (canComeBack || known.some(({ to }) => to.case === 'secondWeekReturn')) have()
   for (const { event } of goals) if (event) have(event)
   for (const { idea, to } of known) have(to.case === 'sameDayEvent' ? to.value.event : undefined).ideas.push(idea)
+
+  for (const search of searches) {
+    const to = search.outcome?.kind
+    if (!to?.case || (to.case === 'secondWeekReturn' && !aims.has(RETURN))) continue
+    const aim = have(to.case === 'sameDayEvent' ? to.value.event : undefined)
+    aim.search = search
+    // One that somebody has written down since has kept its id.
+    aim.ideas.push(...search.finds.filter(({ id }) => !aim.ideas.some(idea => idea.id === id)))
+  }
   return [...aims.values()]
 }
 
-/** What of it stands as a choice. For who may only look, those with ideas: the others can lead to writing the first. */
+/**
+ * What of it stands as a choice. For who may only look, what there is something to say about: the others can lead to
+ * writing the first idea.
+ */
 export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
-  canWrite ? aims : aims.filter(({ ideas }) => ideas.length > 0)
+  canWrite ? aims : aims.filter(({ ideas, search }) => ideas.length > 0 || search)
 
 /** The first of these ideas that there still is, and what it is about. */
 export const linkedIn = <Goal>(aims: Aim<Goal>[], ids: string[]) =>
   ids.flatMap(id => aims.filter(({ ideas }) => ideas.some(idea => idea.id === id)).map(aim => ({ id, aim }))).at(0)
 
 // The one the page opens with: what it was left with, or else what it has the most to say about. That isn't coming back
-// where pug would know hardly anybody again. What a new idea is about can't be its result as well, so that goes only where
-// there is nothing else.
+// where pug would know hardly anybody again, and nothing that pug alone has looked into without finding anything to try:
+// it does so for every goal. What a new idea is about can't be its result as well, so that goes only where there is
+// nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
   { last, isApp, except }: { last?: string; isApp: boolean; except?: EventFilter },
@@ -80,7 +104,7 @@ export const startAim = <Goal>(
   return (
     from.find(({ key }) => key === last) ??
     from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
-    from.find(({ ideas }) => ideas.length > 0 && !areMostlyCookieless(ideas)) ??
+    from.find(aim => aim.ideas.some(idea => !isFound(aim, idea)) && !areMostlyCookieless(aim)) ??
     byUse ??
     from.at(0)
   )

@@ -1,10 +1,10 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { OutcomeSchema, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { buttonEvent, pageEvent } from '@/test/goal-events'
-import { BACK, idea, reaching, SHARES, test, UNTESTED } from '@/test/ideas'
-import { type Aim, aimsOf, startAim } from './aims'
+import { BACK, idea, reaching, SHARES, search, test, UNTESTED } from '@/test/ideas'
+import { type Aim, aimsOf, choicesOf, isFound, startAim } from './aims'
 
 const PRICING = pageEvent('/pricing', '/pricing/')
 const CALL = buttonEvent('Book a call')
@@ -67,6 +67,10 @@ it('leaves out an idea about something it cannot name', () => {
 
 const worth = (id: string, outcome = BACK) =>
   idea({ ...about(id, outcome), test: test(Verdict.HOLDS_UP, { comparison: SHARES }) })
+const waiting = (id: string, outcome = BACK) =>
+  idea({ ...about(id, outcome), test: test(Verdict.NEEDS_MORE_PEOPLE, { comparison: { didCount: 120n } }) })
+const searched = (outcome: typeof BACK, ...ids: string[]) =>
+  search({ outcome, finds: ids.map(id => waiting(id, outcome)) })
 const startsWith = (aims: Aim<{ id: string }>[], last?: string, isApp = false) => {
   const aim = startAim(aims, { last, isApp })
   return aim && listed([aim])[0][0]
@@ -120,4 +124,65 @@ it('opens with something else where hardly anybody could be known again, unless 
   expect(startsWith(aimsOf([waits], []))).toBe('back')
   // There is something to try after all.
   expect(startsWith(aimsOf([few(Verdict.HOLDS_UP)], goals))).toBe('back')
+})
+
+describe('what pug tried by itself', () => {
+  it('stands behind the ideas about the same', () => {
+    const forBack = searched(BACK, 'x', 'y')
+    const forCall = searched(reaching(CALL), 'z')
+    const aims = aimsOf([about('a'), about('b', reaching(CALL))], goals, true, [forBack, forCall])
+    expect(listed(aims)).toEqual([
+      ['back', ['a', 'x', 'y']],
+      ['g1', []],
+      ['g2', ['b', 'z']],
+    ])
+    expect(aims.map(({ search }) => search)).toEqual([forBack, undefined, forCall])
+    const [{ ideas }] = aims
+    expect(ideas.map(idea => isFound(aims[0], idea))).toEqual([false, true, true])
+  })
+
+  // Somebody has written it down since.
+  it('stands there once where the project has it as an idea of its own', () => {
+    const [aim] = aimsOf([about('x')], [], true, [searched(BACK, 'x', 'y')])
+    expect(aim.ideas.map(({ id }) => id)).toEqual(['x', 'y'])
+    expect(aim.ideas.map(idea => isFound(aim, idea))).toEqual([false, true])
+  })
+
+  it('makes no choice of coming back where nobody can be recognized', () => {
+    const searches = [searched(BACK), searched(reaching(CALL), 'z')]
+    expect(listed(aimsOf([], goals, false, searches))).toEqual([
+      ['g1', []],
+      ['g2', ['z']],
+    ])
+  })
+
+  it('keeps its choice where the goals could not be read', () => {
+    expect(listed(aimsOf([], [], true, [searched(reaching(CALL), 'z')]))).toEqual([
+      ['back', []],
+      ['click', ['z']],
+    ])
+  })
+
+  // Who may only look could write nothing down where nobody has looked either.
+  it('is enough of a choice for who may only look', () => {
+    const aims = aimsOf([about('b', reaching({ kind: 'paid' }))], goals, true, [searched(reaching(CALL))])
+    expect(listed(choicesOf(aims, false))).toEqual([
+      ['g2', []],
+      ['paid', ['b']],
+    ])
+    expect(choicesOf(aims, true)).toBe(aims)
+  })
+
+  it('opens the page with what it found something to try for', () => {
+    const found = search({ outcome: reaching(CALL), finds: [worth('z', reaching(CALL))] })
+    expect(startsWith(aimsOf([about('a')], goals, true, [searched(BACK, 'x'), found]))).toBe('g2')
+  })
+
+  // Nearly every result has some of that.
+  it('opens the page with nothing that it can not say yet', () => {
+    const searches = [searched(BACK, 'x'), searched(reaching(PRICING), 'y'), searched(reaching(CALL), 'z')]
+    expect(startsWith(aimsOf([], goals, true, searches))).toBe('g1')
+    expect(startsWith(aimsOf([], goals, true, searches), undefined, true)).toBe('back')
+    expect(startsWith(aimsOf([about('b', reaching(CALL))], goals, true, searches))).toBe('g2')
+  })
 })

@@ -3,7 +3,7 @@ import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { resolveKind } from '@/lib/event-aliases'
 import { aboutWhat } from '@/lib/listed-event'
 import { sameEvent } from '../goals/same-event'
-import type { Aim } from './aims'
+import { type Aim, isFound } from './aims'
 import { reachedAfter, sharesOf, usuallyDo } from './verdicts'
 
 type Pile = 'worth' | 'notWorth' | 'open'
@@ -31,6 +31,8 @@ export interface Thing<Goal> {
   idea: Idea
   // The goal that it is itself.
   goal?: Goal
+  // Whether pug tried it by itself, so that it isn't the project's to rename, delete or test.
+  isFound: boolean
   pile: Pile
   reason?: Reason
 }
@@ -47,20 +49,24 @@ const hasName = (thing: Thing<unknown>) => nameRank(thing) !== ADDRESS
 const isOnTheWay = (idea: Idea) => !!idea.test?.usualStep || (reachedAfter(idea) ?? 0) > 0.5
 
 // Whether something is a goal, leads to another one, or is worth trying for something else than this.
-const isNeeded = <Goal>(event: EventFilter, aim: Aim<Goal>, aims: Aim<Goal>[]) =>
-  aims.some(other => {
-    // What isn't a goal is nothing that somebody needs.
-    if (other.key === aim.key || (other.event && !other.goal)) return false
-    return (
-      sameEvent(other.event, event) ||
-      other.ideas.some(
-        idea => sameEvent(idea.event, event) && (pileOf(idea) === 'worth' || (!!other.goal && isOnTheWay(idea))),
-      )
-    )
-  })
+const isNeeded = <Goal>(idea: Idea, event: EventFilter, aim: Aim<Goal>, aims: Aim<Goal>[]) => {
+  // What isn't a goal is nothing that somebody needs.
+  const others = aims.filter(other => other.key !== aim.key && (!other.event || other.goal))
+  if (others.some(other => sameEvent(other.event, event))) return true
+  // A server that looks by itself knows it of everything that people did, and not only of what was tried for a goal.
+  if (aims.some(({ search }) => search)) {
+    const goalIds = [...idea.stepToGoalIds, ...idea.holdsUpForGoalIds]
+    return idea.holdsUpForSecondWeekReturn || goalIds.some(id => id !== idea.outcomeGoalId)
+  }
+  return others.some(other =>
+    other.ideas.some(
+      each => sameEvent(each.event, event) && (pileOf(each) === 'worth' || (!!other.goal && isOnTheWay(each))),
+    ),
+  )
+}
 
 const reasonOf = <Goal>(idea: Idea, event: EventFilter, aim: Aim<Goal>, aims: Aim<Goal>[]): Reason => {
-  if (isNeeded(event, aim, aims)) return 'needed'
+  if (isNeeded(idea, event, aim, aims)) return 'needed'
   if (idea.test?.verdict === Verdict.OTHER_WAY) return 'less'
   if (idea.test?.verdict === Verdict.ALMOST_EVERYBODY || (usuallyDo(idea) ?? 0) > 0.5) return 'usual'
   // What at least 8 in 10 of who got there had done. By half of them, as for another goal, most of the list would be kept.
@@ -95,7 +101,8 @@ export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
     if (!event) return []
     const pile = pileOf(idea)
     const goal = aims.find(each => each.goal && sameEvent(each.event, event))?.goal
-    return [{ idea, goal, pile, reason: pile === 'notWorth' ? reasonOf(idea, event, aim, aims) : undefined }]
+    const reason = pile === 'notWorth' ? reasonOf(idea, event, aim, aims) : undefined
+    return [{ idea, goal, isFound: isFound(aim, idea), pile, reason }]
   })
   const named = (name: Pile) => things.filter(({ pile }) => pile === name)
   return {
@@ -107,11 +114,12 @@ export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
 
 /**
  * The few names of a pile that stand on the page, and how many more it has. The one shown large keeps its place. None of
- * them has a reason of its own, which its name can't do without, and nothing is left where each has one.
+ * them has a reason of its own, which its name can't do without. Where each has one, a few stand there with it, and of
+ * many only their number.
  */
 export const shortListOf = <Goal>(things: Thing<Goal>[], { most, large }: { most: number; large?: Thing<Goal> }) => {
   const plain = things.filter(({ reason }) => !reason || reason === 'same')
-  if (plain.length === 0) return undefined
+  if (plain.length === 0) return things.length > most ? { names: [], more: things.length } : undefined
   const withName = plain.filter(hasName)
   const few = (withName.length > 0 ? withName : plain).slice(0, most)
   const names = plain.filter(thing => few.includes(thing) || thing === large)

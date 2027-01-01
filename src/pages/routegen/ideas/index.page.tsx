@@ -168,7 +168,7 @@ const Ideas = ({
   const isShownOpen = isOpen && !!linked
   const people = peopleOf(aim)
   // Pug shows nobody who came without cookies.
-  const hasNobody = obstacleHere(aim.ideas)?.is === 'cookieless' || people?.journeys?.length === 0
+  const hasNobody = obstacleHere(aim)?.is === 'cookieless' || people?.journeys?.length === 0
   const isUnknown = !people?.journeys && !people?.failed
   const isWriting = canWrite && (!!started || (things.length === 0 && (hasNobody || (isUnknown && hadForm))))
   const showsPeople = !isWriting && !large && !hasNobody
