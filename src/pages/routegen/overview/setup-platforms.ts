@@ -50,7 +50,7 @@ export const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 // Renovate bumps it on every sh.pug:android release, matching this line verbatim (renovate.json).
 const PUG_ANDROID_VERSION = '0.5.1'
 
-// The `script` platform's two snippets, which a site with a proxy of its own gets too (settings/project/proxy-snippets.ts).
+// The `script` platform's two snippets, also for a site with its own domain (settings/project/endpoint-snippets.ts).
 // `load` fetches the bundle, in the scope of the function around it.
 export const loaderSnippet = (load: string, init: string) => `<script>
   !(function (w, d) {

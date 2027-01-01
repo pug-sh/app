@@ -5,7 +5,12 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EndpointProblem, EndpointSchema, EndpointState } from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
+import {
+  EndpointKind,
+  EndpointProblem,
+  EndpointSchema,
+  EndpointState,
+} from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { COMPOSING } from '@/test/composing'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -175,7 +180,7 @@ describe('entering an address', () => {
       createEndpoint.mockResolvedValue({ endpoint: waiting })
       await mount()
       await setUp(` ${address} `)
-      expect(createEndpoint).toHaveBeenCalledExactlyOnceWith({ address }, HEADERS)
+      expect(createEndpoint).toHaveBeenCalledExactlyOnceWith({ address, kind: EndpointKind.PROXY }, HEADERS)
     },
   )
 
@@ -189,10 +194,10 @@ describe('entering an address', () => {
     expect(screen.getByText('www.example.com/data/*')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(check).not.toHaveBeenCalled()
-    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
-      featureId: 'own_domain.add',
-      featureName: 'Add an own domain',
-    })
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith(
+      { featureId: 'own_domain.add', featureName: 'Add an own domain' },
+      { endpointKind: 'proxy' },
+    )
   })
 
   it("keeps the text and says the server's reason when it is refused", async () => {
