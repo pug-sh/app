@@ -229,7 +229,8 @@ export const AddressForm = ({
       <Field data-invalid={!!errors.address}>
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            {...register('address')}
+            // What is typed was meant for this way. A plan that comes meanwhile would turn the form to the other one.
+            {...register('address', { onChange: () => setPicked(kind) })}
             placeholder={EXAMPLES[kind]}
             translate="no"
             aria-label={kind === NAME ? t`New name below your domain` : t`Address of your proxy`}

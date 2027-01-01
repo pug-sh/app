@@ -504,6 +504,22 @@ describe('without a paid plan', () => {
     await comeBack()
     expect(list).toHaveBeenCalledTimes(2)
   })
+
+  it('leaves a path a path that somebody had typed before they came back with a plan', async () => {
+    createEndpoint.mockResolvedValue({ endpoint: proxy })
+    await mount()
+    fireEvent.change(field(), { target: { value: 'www.example.com/data' } })
+    answers()
+    await comeBack()
+    expect(way('A new name').disabled).toBe(false)
+    expect(way('A path on your site').checked).toBe(true)
+
+    await press('Set up')
+    expect(createEndpoint).toHaveBeenCalledExactlyOnceWith(
+      { address: 'www.example.com/data', kind: EndpointKind.PROXY },
+      HEADERS,
+    )
+  })
 })
 
 describe('a name', () => {
