@@ -43,7 +43,10 @@ const loadSavedEventsAtom = atom(null, async (get, set) => {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the saved events failed', err)
     if (get(requestAtom) !== request) return
-    set(resultAtom, { projectId, events: get(savedEventsAtom)?.events ?? null, available, failed: available })
+    // Another project can be open by now, so the ones from before are looked up by the project that was asked about.
+    const before = get(resultAtom)
+    const events = before?.projectId === projectId ? before.events : null
+    set(resultAtom, { projectId, events, available, failed: available })
   }
 })
 
