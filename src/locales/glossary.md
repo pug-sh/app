@@ -553,6 +553,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | Retry | Повторить | |
 | Try again | Попробовать ещё раз | «Попробуйте ещё раз» in a sentence |
 | Dismiss | Скрыть | |
+| dismiss a notification | закрыть | on a phone or a computer |
 | Duplicate | Создать копию | |
 | Copy | Копировать | in a menu beside Duplicate it is «Копировать в буфер обмена», or the two read the same |
 | Paste, Import, Export | Вставить, Импортировать, Экспортировать | |
@@ -730,6 +731,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | Undo, Redo | 撤销, 重做 | |
 | Retry, Try again | 重试 | 请重试 in a sentence |
 | Dismiss | 忽略 | |
+| dismiss a notification | 清除 | on a phone or a computer. 忽略 is to take no notice of it, which sends no event |
 | Copy | 复制 | |
 | Duplicate | 创建副本 | |
 | Paste, Import, Export | 粘贴, 导入, 导出 | |

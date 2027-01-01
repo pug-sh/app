@@ -2462,7 +2462,7 @@ msgstr "通知到达了设备或收件箱。"
 
 #: src/lib/standard-events.ts
 msgid "A notification was dismissed without being opened."
-msgstr "通知未打开就被忽略。"
+msgstr "通知未打开就被清除。"
 
 #: src/lib/standard-events.ts
 msgid "A notification was opened."
@@ -4574,7 +4574,7 @@ msgstr "确认移除"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Connect another service"
-msgstr "连接其他服务"
+msgstr "连接第三方服务"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
@@ -5658,7 +5658,7 @@ msgstr "断开与 {host} 的连接"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Disconnect another service"
-msgstr "断开其他服务"
+msgstr "断开第三方服务"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Disconnect?"
@@ -5676,7 +5676,7 @@ msgstr "忽略"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Dismiss a notification"
-msgstr "忽略通知"
+msgstr "清除通知"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Dismiss?"
@@ -5684,7 +5684,7 @@ msgstr "忽略？"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Dismissed"
-msgstr "已忽略"
+msgstr "已清除"
 
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Display"
@@ -7251,16 +7251,16 @@ msgid "Have a support ticket resolved"
 msgstr "客服工单得到解决"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant look at the tools"
-msgstr "让助手查看工具列表"
+msgid "Have an AI assistant look at the tools"
+msgstr "让 AI 助手查看工具列表"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant read something"
-msgstr "让助手读取内容"
+msgid "Have an AI assistant read something"
+msgstr "让 AI 助手读取内容"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant use a tool"
-msgstr "让助手使用工具"
+msgid "Have an AI assistant use a tool"
+msgstr "让 AI 助手使用工具"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
@@ -9985,7 +9985,7 @@ msgstr "打开页面"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Open a support ticket"
-msgstr "创建客服工单"
+msgstr "提交客服工单"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open chart"
@@ -10689,7 +10689,7 @@ msgstr "已固定为浅色模式，但文件中没有浅色版本，因此跟随
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Place an order"
-msgstr "下单"
+msgstr "下单并付款"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Plain"
@@ -11086,7 +11086,7 @@ msgstr "请在 {before} 和 {after} 之间添加运算符。"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Put something in the cart"
-msgstr "将商品加入购物车"
+msgstr "加入购物车"
 
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
@@ -11770,7 +11770,7 @@ msgstr "另存为 PDF"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Save something to the wishlist"
-msgstr "将商品加入心愿单"
+msgstr "加入心愿单"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save to get the redirect URL to add in your identity provider."
@@ -11891,7 +11891,7 @@ msgstr "搜索"
 #: src/pages/routegen/ideas/in-words.ts
 msgctxt "what people do"
 msgid "Search"
-msgstr "搜索"
+msgstr "使用搜索"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search countries..."
@@ -13452,11 +13452,11 @@ msgstr "取消表情回应"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Take something off the wishlist"
-msgstr "将商品移出心愿单"
+msgstr "移出心愿单"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Take something out of the cart"
-msgstr "将商品移出购物车"
+msgstr "移出购物车"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Taken off the wishlist"

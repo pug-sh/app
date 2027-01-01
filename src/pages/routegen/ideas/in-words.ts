@@ -126,9 +126,9 @@ export const IN_WORDS: Record<string, MessageDescriptor> = {
   invite_accepted: msg`Accept an invitation`,
 
   // MCP servers
-  mcp_tool_called: msg`Have an assistant use a tool`,
-  mcp_tools_listed: msg`Have an assistant look at the tools`,
-  mcp_resource_read: msg`Have an assistant read something`,
+  mcp_tool_called: msg`Have an AI assistant use a tool`,
+  mcp_tools_listed: msg`Have an AI assistant look at the tools`,
+  mcp_resource_read: msg`Have an AI assistant read something`,
   mcp_prompt_used: msg`Pick a ready-made prompt`,
   mcp_user_input_requested: msg`Get a question from a tool`,
 

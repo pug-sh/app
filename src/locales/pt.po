@@ -4141,7 +4141,7 @@ msgstr "Variação"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Change a workspace's settings"
-msgstr "Configurar um espaço de trabalho"
+msgstr "Mudar configurações de um espaço de trabalho"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -4161,11 +4161,11 @@ msgstr "Mudar de plano no portal de cobrança"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Change someone's role in a conversation"
-msgstr "Mudar uma função em uma conversa"
+msgstr "Mudar a função de alguém em uma conversa"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Change someone's role in a workspace"
-msgstr "Mudar uma função no espaço de trabalho"
+msgstr "Mudar a função de alguém no espaço de trabalho"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
@@ -6778,7 +6778,7 @@ msgstr "Concluir uma exportação de dados"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Finish a survey"
-msgstr "Concluir uma pesquisa"
+msgstr "Terminar de responder a uma pesquisa"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Finished"
@@ -7251,16 +7251,16 @@ msgid "Have a support ticket resolved"
 msgstr "Ter um chamado de suporte resolvido"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant look at the tools"
-msgstr "Ver as ferramentas com um assistente"
+msgid "Have an AI assistant look at the tools"
+msgstr "Ver as ferramentas via assistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant read something"
-msgstr "Ler algo com um assistente"
+msgid "Have an AI assistant read something"
+msgstr "Ler algo via assistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant use a tool"
-msgstr "Usar uma ferramenta com um assistente"
+msgid "Have an AI assistant use a tool"
+msgstr "Usar uma ferramenta via assistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
@@ -11878,7 +11878,7 @@ msgstr "Script"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Scroll further down"
-msgstr "Rolar mais para baixo"
+msgstr "Rolar a página mais para baixo"
 
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
@@ -11891,7 +11891,7 @@ msgstr "Busca"
 #: src/pages/routegen/ideas/in-words.ts
 msgctxt "what people do"
 msgid "Search"
-msgstr "Buscar"
+msgstr "Fazer uma busca"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search countries..."
@@ -13412,11 +13412,11 @@ msgstr "Deixar o app em segundo plano"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch back to the app"
-msgstr "Voltar ao app"
+msgstr "Trazer o app para o primeiro plano"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch to another plan"
-msgstr "Mudar de plano"
+msgstr "Mudar para outro plano"
 
 #: src/components/layout/theme-mode-switch.tsx
 msgid "Switch to dark mode"

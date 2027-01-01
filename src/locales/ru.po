@@ -4141,7 +4141,7 @@ msgstr "Изменение"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Change a workspace's settings"
-msgstr "Настроить рабочее пространство"
+msgstr "Изменить настройки рабочего пространства"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -4371,7 +4371,7 @@ msgstr "Кликнуть впустую"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Click the same spot again and again"
-msgstr "Много раз кликнуть в одном месте"
+msgstr "Кликнуть много раз в одном месте"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Click to zoom in"
@@ -4574,7 +4574,7 @@ msgstr "Подтвердить удаление"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Connect another service"
-msgstr "Подключить другой сервис"
+msgstr "Подключить сторонний сервис"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
@@ -5658,7 +5658,7 @@ msgstr "Отключить {host}"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Disconnect another service"
-msgstr "Отключить другой сервис"
+msgstr "Отключить сторонний сервис"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Disconnect?"
@@ -5676,7 +5676,7 @@ msgstr "Скрыть"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Dismiss a notification"
-msgstr "Скрыть уведомление"
+msgstr "Закрыть уведомление"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Dismiss?"
@@ -7082,7 +7082,7 @@ msgstr "Получить вопрос от инструмента"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Get an order refunded"
-msgstr "Вернуть деньги за заказ"
+msgstr "Получить возврат денег за заказ"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Get past invoices and update your card in the billing portal."
@@ -7240,7 +7240,7 @@ msgstr "Не суметь отправить сообщение"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have a payment declined"
-msgstr "Получить отказ в оплате"
+msgstr "Получить отказ при оплате"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have a refund fail"
@@ -7251,20 +7251,20 @@ msgid "Have a support ticket resolved"
 msgstr "Получить решение от поддержки"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant look at the tools"
-msgstr "Узнать об инструментах через ассистента"
+msgid "Have an AI assistant look at the tools"
+msgstr "Узнать об инструментах через ИИ-ассистента"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant read something"
-msgstr "Прочитать что-нибудь через ассистента"
+msgid "Have an AI assistant read something"
+msgstr "Прочитать что-нибудь через ИИ-ассистента"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant use a tool"
-msgstr "Использовать инструмент через ассистента"
+msgid "Have an AI assistant use a tool"
+msgstr "Использовать инструмент через ИИ-ассистента"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
-msgstr "Получить отказ при оплате счёта"
+msgstr "Не суметь оплатить счёт"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have the app crash"
@@ -9985,7 +9985,7 @@ msgstr "Открыть страницу"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Open a support ticket"
-msgstr "Обратиться в поддержку"
+msgstr "Создать обращение в поддержку"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open chart"
@@ -10689,7 +10689,7 @@ msgstr "Закреплён светлый режим, но светлого ва
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Place an order"
-msgstr "Оформить заказ"
+msgstr "Сделать заказ"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Plain"
@@ -11808,7 +11808,7 @@ msgstr "Добавлено в избранное"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Say whether they'd recommend you"
-msgstr "Оценить, стоит ли советовать продукт"
+msgstr "Оценить готовность рекомендовать продукт"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Say who your users are, and track what they do."
@@ -11878,7 +11878,7 @@ msgstr "Скрипт"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Scroll further down"
-msgstr "Прокрутить дальше"
+msgstr "Прокрутить страницу дальше"
 
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
@@ -13412,7 +13412,7 @@ msgstr "Свернуть приложение"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch back to the app"
-msgstr "Вернуться в приложение"
+msgstr "Открыть свёрнутое приложение"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch to another plan"

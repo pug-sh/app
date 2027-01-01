@@ -4141,7 +4141,7 @@ msgstr "Variación"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Change a workspace's settings"
-msgstr "Configurar un espacio de trabajo"
+msgstr "Cambiar ajustes de un espacio de trabajo"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
@@ -6778,7 +6778,7 @@ msgstr "Completar una exportación de datos"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Finish a survey"
-msgstr "Terminar una encuesta"
+msgstr "Terminar de responder una encuesta"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Finished"
@@ -7232,7 +7232,7 @@ msgstr "No tiene <0>{names}</0>"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have a free trial that ends soon"
-msgstr "Tener un período de prueba por terminar"
+msgstr "Estar al final del período de prueba"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have a message fail to send"
@@ -7251,16 +7251,16 @@ msgid "Have a support ticket resolved"
 msgstr "Tener un ticket de soporte resuelto"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant look at the tools"
-msgstr "Ver las herramientas con un asistente"
+msgid "Have an AI assistant look at the tools"
+msgstr "Ver las herramientas vía asistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant read something"
-msgstr "Leer algo con un asistente"
+msgid "Have an AI assistant read something"
+msgstr "Leer algo vía asistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
-msgid "Have an assistant use a tool"
-msgstr "Usar una herramienta con un asistente"
+msgid "Have an AI assistant use a tool"
+msgstr "Usar una herramienta vía asistente de IA"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
@@ -11878,7 +11878,7 @@ msgstr "Script"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Scroll further down"
-msgstr "Desplazarse más abajo"
+msgstr "Desplazarse más abajo en la página"
 
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
@@ -11891,7 +11891,7 @@ msgstr "Búsqueda"
 #: src/pages/routegen/ideas/in-words.ts
 msgctxt "what people do"
 msgid "Search"
-msgstr "Buscar"
+msgstr "Hacer una búsqueda"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search countries..."
@@ -13412,11 +13412,11 @@ msgstr "Dejar la app en segundo plano"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch back to the app"
-msgstr "Volver a la app"
+msgstr "Traer la app al primer plano"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Switch to another plan"
-msgstr "Cambiar de plan"
+msgstr "Cambiar a otro plan"
 
 #: src/components/layout/theme-mode-switch.tsx
 msgid "Switch to dark mode"
