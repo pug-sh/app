@@ -196,6 +196,17 @@ describe('withMatches', () => {
     expect(before).toEqual(everyName())
   })
 
+  it('keeps what a filter by visits goes by', () => {
+    const { CUSTOM, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    const filters = [SESSION_ENTRY, SESSION_EXIT].map(source => ({ property: 'screenName', source }))
+    const matches = new Map([['property:screenName', { name: 'screen', source: CUSTOM }]])
+    const [copy] = withMatches([chart({ filterGroups: [{ filters }] })], matches)
+    expect(specOf(copy).filterGroups[0].filters.map(({ property, source }) => [property, source])).toEqual([
+      ['screen', SESSION_ENTRY],
+      ['screen', SESSION_EXIT],
+    ])
+  })
+
   it('leaves a name without a match as it is', () => {
     const before = everyName()
     expect(withMatches(before, new Map())).toEqual(before)

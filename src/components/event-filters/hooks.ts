@@ -5,8 +5,12 @@ import type { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { arrivalsAtom, type EventSchema, fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { propertySource } from './filter-model'
+import { picksVisits } from './visit-filters'
 
-export const useSuggestions = (propertyKey: string, source: PropertySource, eventKind?: string) => {
+export const useSuggestions = (propertyKey: string, filterSource: PropertySource, eventKind?: string) => {
+  // A visit began on one of the pages that events have.
+  const source = picksVisits({ source: filterSource }) ? propertySource(propertyKey) : filterSource
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const requestKey = propertyKey ? `${source}|${eventKind ?? ''}|${propertyKey}` : ''

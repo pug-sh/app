@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -58,6 +58,18 @@ describe('the traffic filter bar', () => {
     expect(value.classList).toContain('truncate')
     expect(label.classList).toContain('shrink-0')
     expect(cross.classList).toContain('shrink-0')
+  })
+
+  it('says for each page in which way it filters, and takes away that one alone', () => {
+    const ways = [PropertySource.AUTO, PropertySource.SESSION_ENTRY, PropertySource.SESSION_EXIT]
+    const filters = ways.map(way => createFilter('$pathname', way, FilterOperator.EQUALS, '/search'))
+    const onRemove = vi.fn()
+    render(<TrafficFilterBar filters={filters} onRemove={onRemove} onClear={() => {}} />)
+    const chips = screen.getAllByTitle('Remove filter')
+    expect(chips.map(chip => chip.textContent)).toEqual(['Page/search', 'Entry page/search', 'Exit page/search'])
+
+    fireEvent.click(chips[2])
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith('$pathname', '/search', PropertySource.SESSION_EXIT)
   })
 
   // The line under it is drawn on data-stuck. It's there for the panels scrolling beneath the bar, so a bar

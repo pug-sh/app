@@ -211,12 +211,13 @@ export const buildEventKindTopKQuery = (filters: readonly ActiveFilter[] = [], l
     ...filterGroupFields(filters),
   })
 
-// Session ENTRY/EXIT breakdown (first-touch/last-touch page or screen). Must be TRENDS with exactly
-// one breakdown (backend CEL session_page_metrics_require_trends_breakdown); it returns a series per
-// value that the caller collapses to a per-value session count.
+// Sessions by a property of their first page or screen, or with EXIT of their last. ENTRY counts what SESSIONS does, and
+// Insights draws only SESSIONS. Must be TRENDS with exactly one breakdown (backend CEL
+// session_page_metrics_require_trends_breakdown); it returns a series per value that the caller
+// collapses to a per-value session count.
 export const buildSessionBreakdownQuery = (
   navEvent: string,
-  metric: SessionMetric.ENTRY | SessionMetric.EXIT,
+  metric: SessionMetric.SESSIONS | SessionMetric.ENTRY | SessionMetric.EXIT,
   property: string,
   filters: readonly ActiveFilter[] = [],
   limit = DEFAULT_BREAKDOWN_LIMIT,

@@ -2,8 +2,8 @@ import type { TopKRow, TrendSeries } from '@/api/genproto/shared/insights/v1/ins
 import { breakdownLabel, collapseValues, isOthersBreakdown, othersLabel } from '../insights/helpers'
 
 // One row of a traffic breakdown list, already resolved to a display label and a single value.
-// Produced from either a top-K result (event-grain) or a collapsed session breakdown (Referrer,
-// Entry/Exit), so the list renderer never has to know which query fed it.
+// Produced from either a top-K result (event-grain) or a collapsed session breakdown (a website's
+// Sources, Entry/Exit), so the list renderer never has to know which query fed it.
 export type RankedRow = {
   key: string
   label: string
@@ -23,8 +23,8 @@ export const topKToRankedRows = (rows: readonly TopKRow[], emptyLabel: string) =
     return { key: `${index}-${row.dimensionValue}`, label: row.dimensionValue, value: row.value, muted: false }
   })
 
-// Collapse a session ENTRY/EXIT breakdown result into ranked rows. The query is TRENDS with one
-// breakdown, so it returns one series per entry/exit value; each series' per-bucket session counts
+// Collapse a session breakdown result into ranked rows. The query is TRENDS with one
+// breakdown, so it returns one series per value; each series' per-bucket session counts
 // SUM to that value's total (sessions are keyed by start and land in exactly one bucket, so summing
 // never double-counts). Sorted descending and never cut: the server folds the values past its limit
 // into one $others series, so the rows add up to every session and a share of them is exact. That

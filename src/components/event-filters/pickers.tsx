@@ -49,7 +49,7 @@ export const PropertyPickerList = ({
   placeholder,
   mode,
   onSelect,
-  extraGroup,
+  leadingGroups = [],
   trailingGroup,
   withProfile = false,
 }: {
@@ -58,7 +58,7 @@ export const PropertyPickerList = ({
   placeholder: string
   mode: PropertyPickerMode
   onSelect: (name: string, source: PropertySource) => void
-  extraGroup?: PickerGroup
+  leadingGroups?: readonly PickerGroup[]
   // Listed after every property group, and always listed, so the picker states a missing schema itself.
   trailingGroup?: PickerGroup
   // Also offers what the project knows about people. Only a filter can use that: it says whose property it means, while
@@ -70,7 +70,7 @@ export const PropertyPickerList = ({
   const customKeys = queryable(schema?.customPropertyKeys)
   const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
-  const hasOthers = !!extraGroup || !!trailingGroup || autoKeys.length + profileKeys.length > 0
+  const hasOthers = leadingGroups.length > 0 || !!trailingGroup || autoKeys.length + profileKeys.length > 0
   // Nothing has been counted of an event that hasn't come in.
   const countOf = ({ count }: PropertyKeyMeta) => (schema?.unseen ? null : compactNumber(count))
 
@@ -84,7 +84,9 @@ export const PropertyPickerList = ({
         ) : (
           <CommandEmpty className="py-4 text-xs">{schemaMessage}</CommandEmpty>
         )}
-        {extraGroup && <PickerGroupItems group={extraGroup} />}
+        {leadingGroups.map(group => (
+          <PickerGroupItems key={group.heading} group={group} />
+        ))}
         {autoKeys.length > 0 && (
           <CommandGroup heading={t`System`}>
             {autoKeys.map(pk => (

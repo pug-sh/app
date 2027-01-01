@@ -4,12 +4,13 @@ import { Trans } from '@lingui/react/macro'
 import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
-import { AggregationType, type Granularity, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { AggregationType, type Granularity, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
 import { CountryFlag } from '@/components/country-flag'
 import type { TimeRange } from '@/components/date-range-picker'
 import { DomainFavicon } from '@/components/domain-favicon'
-import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, propertySource } from '@/components/event-filters/filter-model'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
@@ -54,11 +55,10 @@ export type BreakdownTab = { id: string; label: MessageDescriptor } & (
   | { source: 'eventKind' }
   | {
       source: 'session'
-      metric: SessionMetric.ENTRY | SessionMetric.EXIT
+      metric: SessionMetric.SESSIONS | SessionMetric.ENTRY | SessionMetric.EXIT
       property: string
-      // Domains only: a session row carries its display label, so a coded value such as $country would
-      // filter by its name, which matches nothing.
-      valueKind?: 'domain'
+      // No coded value such as $country: a session row carries its display label, and no country is stored by its name.
+      valueKind?: 'domain' | 'source'
     }
 )
 
@@ -68,8 +68,16 @@ export type BreakdownPanelConfig = {
   tabs: readonly BreakdownTab[]
 }
 
-// The auto-property a tab's rows filter on, or undefined for event-kind rows (not cross-filterable).
-const tabFilterProperty = (tab: BreakdownTab) => (tab.source === 'eventKind' ? undefined : tab.property)
+// What a tab's rows filter on, or undefined for event-kind rows (not cross-filterable). Where a tab counts visits, a click
+// picks those, so that the view is then about as many as the row says.
+const tabFilter = (tab: BreakdownTab, { kind, name }: NavEvent) => {
+  if (tab.source === 'eventKind') return undefined
+  const { property } = tab
+  // The server knows visits by these two names alone, whatever a project calls its page views.
+  if (tab.source === 'property' || name !== kind) return { property, source: propertySource(property) }
+  const isExit = tab.metric === SessionMetric.EXIT
+  return { property, source: isExit ? PropertySource.SESSION_EXIT : PropertySource.SESSION_ENTRY }
+}
 
 const buildTabQuery = (
   navEvent: string,
@@ -213,13 +221,13 @@ export const TrafficBreakdownPanel = ({
   granularity: Granularity
   queryKeyPrefix: string
   filters: readonly ActiveFilter[]
-  onAddFilter: (property: string, value: string) => void
+  onAddFilter: (property: string, value: string, source: PropertySource) => void
   // The chart an event's row opens, since events aren't cross-filterable.
   eventHref?: (kind: string) => string | undefined
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
-  const selfProperty = tabFilterProperty(tab)
+  const self = useMemo(() => tabFilter(tab, nav), [tab, nav])
 
   // Property tabs remember their own visitor/pageview choice (keyed by tab id); session and event-kind
   // tabs have a fixed metric, so the override never applies to them.
@@ -228,7 +236,7 @@ export const TrafficBreakdownPanel = ({
 
   // Apply page filters except this panel's own dimension, so every value of it stays visible and
   // togglable while the rest of the filter set still narrows the list.
-  const queryFilters = useMemo(() => filtersExcept(filters, selfProperty), [filters, selfProperty])
+  const queryFilters = useMemo(() => filtersExcept(filters, self?.property, self?.source), [filters, self])
   const baseQuery = useMemo(
     () => buildTabQuery(nav.name, tab, queryFilters, propertyMetric),
     [nav, tab, queryFilters, propertyMetric],
@@ -252,13 +260,13 @@ export const TrafficBreakdownPanel = ({
     if (tab.source === 'session') {
       return result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []
     }
-    return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
-  }, [tab.source, selfProperty, result])
+    return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(self?.property ?? '')) : []
+  }, [tab.source, self, result])
 
   // Property rows cross-filter the view; event-kind rows open a chart (no filter, so no active state).
-  const onRowClick = selfProperty ? (row: RankedRow) => onAddFilter(selfProperty, row.label) : undefined
+  const onRowClick = self ? (row: RankedRow) => onAddFilter(self.property, row.label, self.source) : undefined
   const rowHref = tab.source === 'eventKind' && eventHref ? (row: RankedRow) => eventHref(row.label) : undefined
-  const isActive = selfProperty ? (row: RankedRow) => hasFilter(filters, selfProperty, row.label) : undefined
+  const isActive = self ? (row: RankedRow) => hasFilter(filters, self.property, row.label, self.source) : undefined
 
   // A `valueKind`-tagged tab leads each row with a glyph and, for countries, a friendlier label; the
   // raw value stays the filter/query key. Muted buckets and unresolved values fall back to a spacer.

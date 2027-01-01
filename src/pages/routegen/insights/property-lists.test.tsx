@@ -247,6 +247,26 @@ describe.each([
     await waitFor(() => expect(offered()).toEqual(['referral', 'plan', 'seats']))
   })
 
+  // Whatever the chart counts. A purchase has no page.
+  it('offers where visits began for the filters of the whole chart, and for none of an event', async () => {
+    const website = create(GetFilterSchemaResponseSchema, {
+      events: [{ name: 'purchase' }, { name: 'page_view' }],
+      autoPropertyKeys: [{ name: '$pathname', valueType: PropertyValueType.STRING, count: 9n }],
+    })
+    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) => (eventKind ? SCHEMA : website))
+    open(create(InsightQuerySpecSchema, { insightType: TRENDS, events: [{ event: { kind: 'purchase' } }] }))
+
+    const [ofEvent, ofChart] = screen.getAllByRole('button', { name: 'Filter' })
+    fireEvent.click(ofChart)
+    expect(await screen.findByRole('option', { name: 'Entry page' })).toBeTruthy()
+    fireEvent.click(ofChart)
+    await waitFor(() => expect(offered()).toEqual([]))
+
+    fireEvent.click(ofEvent)
+    await waitFor(() => expect(offered()).toContain('$browser'))
+    expect(screen.queryByRole('option', { name: 'Entry page' })).toBeNull()
+  })
+
   // Nobody does an ad's spend, so the server refuses one of a person's on it.
   it("offers none of a person's for the filters of an ad's spend", async () => {
     open(create(InsightQuerySpecSchema, returnOn({})))

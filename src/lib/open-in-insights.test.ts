@@ -407,6 +407,17 @@ describe('peopleChartHref', () => {
     expect(chart?.timeRange).toEqual(MAY)
   })
 
+  // The server takes no filter by visits on an event.
+  it("asks for the visits of a list's event in the whole chart", () => {
+    const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
+    const chart = chartOfPeople({
+      entry: createEntry('purchase', { filters: [fromGoogle, over100] }),
+      propFilters: [inIndia],
+    })
+    expect(chart?.spec.events[0].event?.filters).toMatchObject(toProtoFilters([over100]))
+    expect(chart?.spec.filterGroups).toMatchObject([{ filters: toProtoFilters([inIndia, fromGoogle]) }])
+  })
+
   // The first bar is a whole one, whatever the address says.
   it.each([
     ['hour', '2026-05-19T15:30:00Z', '2026-05-19T15:15:00Z', Granularity.HOUR],

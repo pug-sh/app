@@ -28,7 +28,7 @@ import {
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 import { loadValidator } from './load-validator'
 
-const READ = /^(Get|List|BatchGet|Query|Describe|Discover|Explain|Compare|Suggest|Preview)/
+const READ = /^(Get|List|BatchGet|Query|Describe|Discover|Explain|Compare|Suggest|Preview|Check)/
 
 // Reads, which are what a page opens with, the session's own calls, the test of an idea and a shared page's password.
 // The rules engine is slow to start, so the server alone checks these.

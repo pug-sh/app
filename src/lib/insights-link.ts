@@ -22,6 +22,7 @@ import {
 import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { type ActiveFilter, createFilter, propertySource } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
@@ -97,6 +98,9 @@ export const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuery
   const groups = filterGroups.filter(({ filters }) => filters.length > 0)
   return isEither(filterGroupsOperator, groups) || groups.some(({ operator, filters }) => isEither(operator, filters))
 }
+
+// Whether a chart's own filters pick whole visits. No event can be asked for the visit it was in.
+const isOfVisits = ({ filterGroups }: InsightQuerySpec) => filterGroups.some(({ filters }) => filters.some(picksVisits))
 
 const isOver = (items: readonly unknown[], most: number | undefined) => most !== undefined && items.length > most
 
@@ -210,8 +214,8 @@ const isSaved = ({ kind }: EventFilter) => kind.startsWith('@')
 /**
  * The insights page with what people did who got to the step before one of a funnel, and not to that one. Steps count
  * from 1. A funnel asks the chart's filters of every step, and paths only of the first event, so both events get them.
- * None where a path can't ask for the same: a funnel that counts each try, a saved event, or filters of which one is
- * enough.
+ * None where a path can't ask for the same: a funnel that counts each try, a saved event, filters by visits, or filters
+ * of which one is enough.
  */
 export const insteadLink = (
   funnel: InsightQuerySpec,
@@ -221,7 +225,7 @@ export const insteadLink = (
   const [from, to] = funnel.events.slice(step - 2, step).map(({ event }) => event)
   const within = timeLimit(funnel, range)
   if (step < 2 || !from || !to || !within || isSaved(from) || isSaved(to)) return undefined
-  if (funnel.sameProperties.length > 0 || takesEither(funnel)) return undefined
+  if (funnel.sameProperties.length > 0 || takesEither(funnel) || isOfVisits(funnel)) return undefined
   const filtered = ({ kind, filters }: EventFilter) => ({
     kind,
     filters: [...filters, ...funnel.filterGroups.flatMap(({ filters }) => filters)],
@@ -304,12 +308,14 @@ const subjectsOf = (spec: InsightQuerySpec) => {
   return [...new Map(subjects.map(subject => [JSON.stringify(subject), subject])).values()]
 }
 
-// A flow between two events, with the chart's filters on the first one, which they are about.
+// A flow that starts at an event, with the chart's filters on that one, which they are about. Filters by visits stay the
+// chart's.
 const filteredAtStart = (spec: InsightQuerySpec) => {
   if (!spec.userFlow?.after) return spec
   const own = clone(InsightQuerySpecSchema, spec)
-  own.userFlow?.after?.filters.push(...own.filterGroups.flatMap(({ filters }) => filters))
-  own.filterGroups = []
+  const filters = own.filterGroups.flatMap(({ filters }) => filters)
+  own.userFlow?.after?.filters.push(...filters.filter(filter => !picksVisits(filter)))
+  own.filterGroups = [create(FilterGroupSchema, { filters: filters.filter(picksVisits) })]
   return own
 }
 
@@ -317,6 +323,8 @@ const filteredAtStart = (spec: InsightQuerySpec) => {
 const eventsLink = (chart: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
   // Its second event counts up to now, so a list that ends with the chart's range could leave some out.
   if (hasValues(chart) || takesEither(chart)) return undefined
+  // A flow asks only its first event for the visit, and a list would ask both.
+  if (chart.userFlow?.after && chart.userFlow.before && isOfVisits(chart)) return undefined
   const spec = filteredAtStart(chart)
   const subjects = subjectsOf(spec)
   const any = subjects.find(({ kind }) => !kind)
@@ -489,10 +497,14 @@ export const partLinks = (spec: InsightQuerySpec, range: { from: Date; to: Date 
   return { events: eventsLink(own, range), people: peopleLink(own, range) }
 }
 
-/** The one event that a chart is about, with every filter on it. None where it counts several, any, or sessions. */
+/**
+ * The one event that a chart is about, with every filter on it. None where it counts several, any, or sessions, or only
+ * what happened in some visits.
+ */
 export const chartEvent = (spec: InsightQuerySpec): EventFilter | undefined => {
   const [subject, ...others] = subjectsOf(spec)
   if (!subject?.kind || others.length > 0 || spec.session || followsPeople(spec) || takesEither(spec)) return undefined
+  if (isOfVisits(spec)) return undefined
   const filters = toProtoFilters([...subject.filters, ...parseSpecPropFilters(spec)])
   return create(EventFilterSchema, { kind: subject.kind, filters })
 }

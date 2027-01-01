@@ -98,6 +98,15 @@ describe('the property that stands for a breakdown in the event a sum is divided
     expect(taken(own)).toEqual(['campaign'])
   })
 
+  // What was spent has the campaign of a visit, and no page.
+  it('takes the campaign that visits began with, and none of their pages', () => {
+    const { CUSTOM, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    const by = (property: string, source: PropertySource) => createFilter(property, source, FilterOperator.EQUALS, 'x')
+    const filters = [by('$utmCampaign', SESSION_ENTRY), by('$pathname', SESSION_ENTRY), by('$pathname', SESSION_EXIT)]
+    const taken = spendFilters(dividedBy('ad_spend'), filters)
+    expect(taken.map(({ property, source }) => [property, source])).toEqual([['campaign', CUSTOM]])
+  })
+
   // A project can send what it spends as any event.
   it.each<[string, string[], Record<string, string>]>([
     [

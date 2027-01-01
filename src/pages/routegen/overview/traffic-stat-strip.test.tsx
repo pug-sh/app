@@ -163,7 +163,7 @@ describe('the name of Pageviews', () => {
   const PAGE = '$pathname'
   const SOURCE = '$referrerDomain'
 
-  it.each<[string, NavKind, [property: string, value: string][], string]>([
+  it.each<[string, NavKind, [property: string, value: string, source?: PropertySource][], string]>([
     ['without a filter', 'page_view', [], 'Pageviews'],
     ['of a page', 'page_view', [[PAGE, '/search']], 'Views of /search'],
     ['of a page without a name', 'page_view', [[PAGE, '']], 'Views of (not set)'],
@@ -186,6 +186,8 @@ describe('the name of Pageviews', () => {
       'Views of 2 pages',
     ],
     ['of a source', 'page_view', [[SOURCE, 'google.com']], 'Pageviews'],
+    ['of an entry page', 'page_view', [[PAGE, '/search', PropertySource.SESSION_ENTRY]], 'Pageviews'],
+    ['of an exit page', 'page_view', [[PAGE, '/search', PropertySource.SESSION_EXIT]], 'Pageviews'],
     ['of a screen', 'screen_view', [[SCREEN_NAME_PROPERTY, 'Search']], 'Views of Search'],
     ['of a screen without a name', 'screen_view', [[SCREEN_NAME_PROPERTY, '']], 'Views of (not set)'],
     [
@@ -201,10 +203,7 @@ describe('the name of Pageviews', () => {
     serve({ stats: () => sessionStats() })
     mount({
       nav,
-      filters: picked.reduce<ActiveFilter[]>(
-        (filters, [property, value]) => toggleFilter(filters, property, value),
-        [],
-      ),
+      filters: picked.reduce<ActiveFilter[]>((filters, one) => toggleFilter(filters, ...one), []),
     })
     await waitFor(() => expect(statsRequests()).toHaveLength(1))
 

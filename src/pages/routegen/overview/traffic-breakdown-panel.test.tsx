@@ -38,6 +38,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 
 // Type-only, so it's erased and can't defeat the mocks above by evaluating the module early.
 import type { BreakdownPanelConfig } from './traffic-breakdown-panel'
+import type { NavEvent } from './traffic-queries'
 
 const { TrafficBreakdownPanel } = await import('./traffic-breakdown-panel')
 const { trafficPanels } = await import('./traffic-panels')
@@ -81,6 +82,7 @@ const deferredQuery = () => {
 
 const renderPanel = ({
   config = CONFIG,
+  nav = { kind: 'page_view', name: 'page_view' } as NavEvent,
   onAddFilter = vi.fn(),
   filters = [] as ActiveFilter[],
   eventHref = undefined as ((kind: string) => string | undefined) | undefined,
@@ -88,7 +90,7 @@ const renderPanel = ({
   render(
     <TrafficBreakdownPanel
       config={config}
-      nav={{ kind: 'page_view', name: 'page_view' }}
+      nav={nav}
       range={RANGE}
       granularity={Granularity.DAY}
       queryKeyPrefix="test-panel"
@@ -156,26 +158,32 @@ describe('TrafficBreakdownPanel', () => {
   })
 })
 
+// Answers any question about visits by a property with the visits of each of its values, and any other with its rows.
+const answerVisits = (visitsByValue: Record<string, number>) =>
+  query.mockImplementation(async ({ spec }: QueryRequest) => {
+    if (spec?.topK) {
+      const rows = Object.entries(visitsByValue).map(([dimensionValue, value]) => ({ dimensionValue, value }))
+      return create(QueryResponseSchema, { result: { case: 'topK', value: { rows } } })
+    }
+    const property = spec?.breakdowns[0]?.property ?? ''
+    return create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: {
+          series: Object.entries(visitsByValue).map(([value, visits]) => ({
+            eventKind: 'page_view',
+            breakdown: { [property]: value },
+            points: [{ time: timestampFromDate(RANGE.from), value: visits }],
+          })),
+        },
+      },
+    })
+  })
+
 // On a multi-page site only a visit's first page names the site that sent it. Counted per page view, a visitor from
 // Google who opens a second page is under "(no referrer)" too.
 describe('the web Referrer tab', () => {
   const { sources } = trafficPanels('page_view')
-
-  const answerVisits = (visitsByReferrer: Record<string, number>) =>
-    query.mockResolvedValue(
-      create(QueryResponseSchema, {
-        result: {
-          case: 'trends',
-          value: {
-            series: Object.entries(visitsByReferrer).map(([domain, value]) => ({
-              eventKind: 'page_view',
-              breakdown: { $referrerDomain: domain },
-              points: [{ time: timestampFromDate(RANGE.from), value }],
-            })),
-          },
-        },
-      }),
-    )
 
   it('asks for visits by the referrer of their first page view', async () => {
     answerVisits({ 'google.com': 3 })
@@ -184,7 +192,7 @@ describe('the web Referrer tab', () => {
 
     const { spec } = query.mock.calls[0][0] as QueryRequest
     expect(spec?.insightType).toBe(InsightType.TRENDS)
-    expect(spec?.session?.metric).toBe(SessionMetric.ENTRY)
+    expect(spec?.session?.metric).toBe(SessionMetric.SESSIONS)
     expect(spec?.session?.scope?.kind).toBe('page_view')
     expect(spec?.breakdowns.map(({ property }) => property)).toEqual(['$referrerDomain'])
   })
@@ -204,7 +212,7 @@ describe('the web Referrer tab', () => {
     renderPanel({ config: sources, onAddFilter })
 
     fireEvent.click(await screen.findByRole('button', { name: /google\.com/ }))
-    expect(onAddFilter).toHaveBeenCalledWith('$referrerDomain', 'google.com')
+    expect(onAddFilter).toHaveBeenCalledWith('$referrerDomain', 'google.com', PropertySource.SESSION_ENTRY)
     expect(screen.getByText('(no referrer)').closest('button')).toBeNull()
   })
 
@@ -215,6 +223,106 @@ describe('the web Referrer tab', () => {
     const row = await screen.findByRole('button', { name: /google\.com/ })
     expect(row.querySelector('img')?.src).toContain('google.com')
   })
+})
+
+// The row's number is then the number of visits after the click.
+describe('the web tabs beside Referrer', () => {
+  it.each([
+    ['Source', '$utmSource'],
+    ['Medium', '$utmMedium'],
+    ['Campaign', '$utmCampaign'],
+  ])('%s counts visits by the one they began with, and picks those', async (tab, property) => {
+    answerVisits({ google: 3, '': 1 })
+    const onAddFilter = vi.fn()
+    renderPanel({ config: trafficPanels('page_view').sources, onAddFilter })
+    fireEvent.click(screen.getByRole('button', { name: tab }))
+    fireEvent.click(await screen.findByRole('button', { name: /^google/ }))
+
+    const { spec } = query.mock.lastCall?.[0] as QueryRequest
+    expect(spec?.session?.metric).toBe(SessionMetric.SESSIONS)
+    expect(spec?.breakdowns.map(breakdown => breakdown.property)).toEqual([property])
+    expect(screen.getByText('Sessions')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Visitors' })).toBeNull()
+    expect(onAddFilter).toHaveBeenCalledExactlyOnceWith(property, 'google', PropertySource.SESSION_ENTRY)
+  })
+
+  it("leads a campaign's source with its site's icon", async () => {
+    answerVisits({ google: 3 })
+    renderPanel({ config: trafficPanels('page_view').sources })
+    fireEvent.click(screen.getByRole('button', { name: 'Source' }))
+
+    const row = await screen.findByRole('button', { name: /^google/ })
+    await waitFor(() => expect(row.querySelector('img')?.src).toContain('google.com'))
+  })
+})
+
+describe('a click on a page', () => {
+  const { destinations } = trafficPanels('page_view')
+  const { AUTO, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+  const isSearch = (source: PropertySource) => createFilter('$pathname', source, FilterOperator.EQUALS, '/search')
+  const openTab = async (tab: string) => {
+    query.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: tab }))
+    return screen.findByRole('button', { name: /^\/search/ })
+  }
+
+  it.each([
+    ['Pages', AUTO],
+    ['Entry', SESSION_ENTRY],
+    ['Exit', SESSION_EXIT],
+  ])('in %s picks what that tab counts', async (tab, source) => {
+    answerVisits({ '/search': 3 })
+    const onAddFilter = vi.fn()
+    renderPanel({ config: destinations, onAddFilter })
+    fireEvent.click(await openTab(tab))
+    expect(onAddFilter).toHaveBeenCalledExactlyOnceWith('$pathname', '/search', source)
+  })
+
+  // So the tab that was clicked still has all of its rows, and the others show what those visits did.
+  it.each([
+    ['Pages', AUTO],
+    ['Entry', SESSION_ENTRY],
+    ['Exit', SESSION_EXIT],
+  ])('in %s is marked there, and narrows only the other tabs', async (clicked, source) => {
+    answerVisits({ '/search': 3 })
+    renderPanel({ config: destinations, filters: [isSearch(source)] })
+    for (const tab of ['Exit', 'Entry', 'Pages']) {
+      const row = await openTab(tab)
+      const { spec } = query.mock.lastCall?.[0] as QueryRequest
+      const asked = spec?.filterGroups.flatMap(group => group.filters.map(filter => filter.source))
+      expect([tab, row.ariaPressed, asked]).toEqual([tab, `${tab === clicked}`, tab === clicked ? [] : [source]])
+    }
+  })
+
+  // The server finds visits by their page_view and screen_view events alone, so a filter by such a visit would find none.
+  it.each(['Entry', 'Exit'])('in %s picks its views where page views have a name of their own', async tab => {
+    answerVisits({ '/search': 3 })
+    const onAddFilter = vi.fn()
+    renderPanel({ config: destinations, nav: { kind: 'page_view', name: 'pageview' }, onAddFilter })
+    fireEvent.click(await openTab(tab))
+    expect(onAddFilter).toHaveBeenCalledExactlyOnceWith('$pathname', '/search', AUTO)
+  })
+})
+
+it("picks an app's screens by how its visits used them, and its sources by the people they brought", async () => {
+  answerVisits({ Home: 3 })
+  const onAddFilter = vi.fn()
+  const app = trafficPanels('screen_view')
+  const nav = { kind: 'screen_view', name: 'screen_view' } as const
+  const { unmount } = renderPanel({ config: app.destinations, nav, onAddFilter })
+  for (const tab of ['Screens', 'Entry', 'Exit']) {
+    fireEvent.click(screen.getByRole('button', { name: tab }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Home/ }))
+  }
+  unmount()
+  renderPanel({ config: app.sources, nav, onAddFilter })
+  fireEvent.click(await screen.findByRole('button', { name: /^Home/ }))
+  expect(onAddFilter.mock.calls).toEqual([
+    ['screenName', 'Home', PropertySource.CUSTOM],
+    ['screenName', 'Home', PropertySource.SESSION_ENTRY],
+    ['screenName', 'Home', PropertySource.SESSION_EXIT],
+    ['$utmSource', 'Home', PropertySource.AUTO],
+  ])
 })
 
 describe("a list's links", () => {
@@ -251,6 +359,16 @@ describe("a list's links", () => {
     expect((await linkOf('Open in Insights')).propFilters).toEqual([])
     expect((await linkOf('See events')).propFilters).toHaveLength(1)
     expect((await linkOf('See people')).eventFilters[0].filters).toHaveLength(1)
+  })
+
+  it('keep which visits the page is about', async () => {
+    query.mockReturnValue(new Promise(() => {}))
+    const began = createFilter('$pathname', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, '/search')
+    renderPanel({ config: trafficPanels('page_view').sources, filters: [began] })
+
+    expect((await linkOf('Open in Insights')).propFilters).toEqual([began])
+    expect((await linkOf('See events')).propFilters).toEqual([began])
+    expect((await linkOf('See people')).eventFilters[0].filters).toEqual([began])
   })
 })
 

@@ -1,6 +1,6 @@
 import { Trans } from '@lingui/react/macro'
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { resolvePropertyValue } from '@/lib/property-values'
@@ -10,6 +10,26 @@ import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
 import { mergeUniqueValues } from './utils'
 import { ApplyFooter, BetweenValueEditor, MultiValueEditor, SingleValueEditor } from './value-editors'
+import { filterSubject, picksVisits, visitFilterName, visitGroupName } from './visit-filters'
+
+// Whose property it is, where that isn't the event's own.
+const Owner = ({ children }: { children: ReactNode }) => (
+  <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs border-r border-border/40">
+    {children}
+  </span>
+)
+
+const VisitProperty = ({ filter }: { filter: ActiveFilter }) => {
+  const name = visitFilterName(filter)
+  if (name) return name
+  const property = (
+    <span translate="no" className="font-mono">
+      {filter.property}
+    </span>
+  )
+  if (filter.source === PropertySource.SESSION_ENTRY) return <Trans>{property} at the start</Trans>
+  return <Trans>{property} at the end</Trans>
+}
 
 export const FilterChip = ({
   filter,
@@ -71,20 +91,25 @@ export const FilterChip = ({
   }
 
   const valueLabel = filterValueLabel(filter)
+  const isVisit = picksVisits(filter)
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
       {filter.source === PropertySource.PROFILE && (
-        <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs border-r border-border/40">
+        <Owner>
           <Trans>Profile</Trans>
-        </span>
+        </Owner>
       )}
+      {isVisit && <Owner>{visitGroupName()}</Owner>}
       <span
-        translate="no"
-        className="px-2 min-w-0 text-muted-foreground bg-muted/50 h-full flex items-center font-mono text-xs"
+        translate={isVisit ? undefined : 'no'}
+        className={cn(
+          'px-2 min-w-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs',
+          !isVisit && 'font-mono',
+        )}
       >
-        <span className="truncate" title={filter.property}>
-          {filter.property}
+        <span className="truncate" title={filterSubject(filter)}>
+          {isVisit ? <VisitProperty filter={filter} /> : filter.property}
         </span>
       </span>
       <span className="px-1.5 shrink-0 text-faint h-full flex items-center text-xs">{op?.symbol}</span>

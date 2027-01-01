@@ -3,7 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { PropertySource, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { i18n } from '@/lib/language'
@@ -24,15 +24,24 @@ import {
 } from './sort-options'
 import { mergeUniqueValues } from './utils'
 import { ApplyFooter, BetweenValueEditor, MultiValueEditor, SingleValueEditor } from './value-editors'
+import { filterSubject, picksVisits, visitFiltersOf, visitGroupName } from './visit-filters'
 
 type BuilderStep = 'property' | 'operator' | 'value'
 
 type ValueMode = 'property' | 'userId'
 
 // What the breadcrumb names once something is picked: the group it came from, then the pick.
-const breadcrumbParts = (activity: SortActivityOption | null, valueMode: ValueMode, prop: string) => {
+const breadcrumbParts = (
+  activity: SortActivityOption | null,
+  valueMode: ValueMode,
+  prop: string,
+  source: PropertySource,
+) => {
   if (activity) return { group: t`Activity`, pick: activity.label, mono: false }
   if (valueMode === 'userId') return { group: t`Identity`, pick: t`User ID`, mono: false }
+  if (picksVisits({ source })) {
+    return { group: visitGroupName(), pick: filterSubject({ property: prop, source }), mono: false }
+  }
   return { group: t`Property`, pick: prop, mono: true }
 }
 
@@ -59,6 +68,7 @@ export const FilterBuilder = ({
   sort,
   disabled,
   withProfile = true,
+  visitsOf,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -72,6 +82,9 @@ export const FilterBuilder = ({
   disabled?: { reason: string }
   // Whether it also offers what the project knows about people.
   withProfile?: boolean
+  // What the whole project sends. With it, it also offers the visits by what they began or ended with, which only filters
+  // on a whole chart can be about.
+  visitsOf?: GetFilterSchemaResponse | null
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -88,7 +101,9 @@ export const FilterBuilder = ({
   const rangeInvalid = rangeError ? rangeInvalidBounds(op, vals[0] ?? '', vals[1] ?? '') : undefined
   const valueError = valueMode === 'property' && opMeta?.arity === undefined ? numberHint(op, val) : undefined
   const propertyMeta = useMemo(() => getPropertyMeta(schema, prop, propSource), [schema, prop, propSource])
-  const allowedOperators = useMemo(() => getAllowedOperators(propertyMeta?.valueType), [propertyMeta?.valueType])
+  // What a visit began or ended with is text. The schema is that of the chosen events, which may have no such property.
+  const valueType = picksVisits({ source: propSource }) ? PropertyValueType.STRING : propertyMeta?.valueType
+  const allowedOperators = useMemo(() => getAllowedOperators(valueType), [valueType])
   const operatorOptions = useMemo(
     () => (allowedOperators ? FILTER_OPERATORS.filter(o => allowedOperators.has(o.value)) : FILTER_OPERATORS),
     [allowedOperators],
@@ -100,7 +115,7 @@ export const FilterBuilder = ({
       : null
   const sortReasonId = useId()
   const sortKind = activity ? activity.valueKind : sortValueKind(propertyMeta?.valueType)
-  const crumb = breadcrumbParts(activity, valueMode, prop)
+  const crumb = breadcrumbParts(activity, valueMode, prop, propSource)
   const { suggestions, loaded, error } = useSuggestions(
     step === 'value' && valueMode === 'property' ? prop : '',
     propSource,
@@ -199,6 +214,19 @@ export const FilterBuilder = ({
     items: activityOptions.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
   }
 
+  const visits = visitFiltersOf(visitsOf)
+  const leadingGroups = []
+  if (visits.length > 0) {
+    const items = visits.map(({ property, source }) => ({
+      label: filterSubject({ property, source }),
+      onSelect: () => pickProperty(property, source),
+    }))
+    leadingGroups.push({ heading: visitGroupName(), items })
+  }
+  if (onUserIdSet) {
+    leadingGroups.push({ heading: t`Identity`, items: [{ label: t`User ID`, onSelect: pickUserId }] })
+  }
+
   const breadcrumb = (
     <div className="flex items-center gap-1 px-3 pt-2 pb-1 text-xs text-muted-foreground">
       {step !== 'property' && (
@@ -262,9 +290,7 @@ export const FilterBuilder = ({
             placeholder={t`Filter by property...`}
             mode={{ kind: 'pick' }}
             onSelect={(name, source) => pickProperty(name, source)}
-            extraGroup={
-              onUserIdSet ? { heading: t`Identity`, items: [{ label: t`User ID`, onSelect: pickUserId }] } : undefined
-            }
+            leadingGroups={leadingGroups}
             trailingGroup={activityGroup}
             withProfile={withProfile}
           />

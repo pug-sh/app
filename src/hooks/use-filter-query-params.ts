@@ -118,7 +118,13 @@ const isListOperator = (operator: FilterOperator) =>
 const isRangeOperator = (operator: FilterOperator) =>
   operator === FilterOperator.BETWEEN || operator === FilterOperator.NOT_BETWEEN
 
-const VALID_SOURCES = new Set([PropertySource.AUTO, PropertySource.CUSTOM, PropertySource.PROFILE])
+const VALID_SOURCES = new Set([
+  PropertySource.AUTO,
+  PropertySource.CUSTOM,
+  PropertySource.PROFILE,
+  PropertySource.SESSION_ENTRY,
+  PropertySource.SESSION_EXIT,
+])
 
 type ParsedBaseFilter = {
   property: string

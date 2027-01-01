@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useStore } from 'jotai'
 import { ContactRound, Loader2, RefreshCw } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { trackFeature } from '@/analytics/pug'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { ListResponse, Profile, ProfileFunnelSummary } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
+import { insightsRPCAtom, profilesRPCAtom, protocolRPCAtom } from '@/api/rpc'
 import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
@@ -55,7 +55,7 @@ import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
 import { ProfilesEmptyState } from './_cookieless'
-import { addressRange, eventConditionRequest, eventNumbers } from './_event'
+import { addressRange, canListByVisits, eventConditionRequest, eventNumbers } from './_event'
 import { EventLabel } from './_event-label'
 import { FunnelEntry, listableOf, PeopleNotes, Tries, triedBy } from './_funnel'
 import { resolveIdentity } from './_identity'
@@ -249,6 +249,7 @@ const Profiles = () => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const profilesRPC = useAtomValue(profilesRPCAtom)
+  const store = useStore()
   const initialFilterState = useMemo(() => readFilterQueryParams(undefined, { anyEvent: true }), [])
   const [keptRange, keep] = useKeptPage<TimeRange>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
@@ -414,6 +415,17 @@ const Profiles = () => {
       }
 
       try {
+        // A server from before drops the visits from the question without a word, and no answer gives it away.
+        if (eventCondition?.propertyFilters.length && !pageToken) {
+          const server = await store.get(protocolRPCAtom).checkCompatibility({})
+          if (requestId !== latestProfilesRequestRef.current) return
+          if (!canListByVisits(server)) {
+            setError({ message: t`This server can't list people by their visits yet`, pageToken: '' })
+            setAnswer(null)
+            return
+          }
+        }
+
         // A stream that ends without a message holds no profiles.
         let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts' | 'pathCounts'> = {
           profiles: [],
@@ -505,7 +517,7 @@ const Profiles = () => {
         }
       }
     },
-    [headers, profilesRPC, request, entry, chart, funnel, path, range, aboutKey, query, setAnswer],
+    [headers, profilesRPC, store, request, entry, chart, funnel, path, range, aboutKey, query, setAnswer],
   )
 
   useEffect(() => {

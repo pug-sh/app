@@ -7,6 +7,7 @@ import {
   type InsightQuerySpec,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { filterNumericSchema } from '../insights/numeric-schema'
 
@@ -53,7 +54,7 @@ const mapNames = (spec: InsightQuerySpec, match: (used: UsedName) => Match | und
       const found = match({ kind, name: filter.property, numeric: false })
       if (!found) continue
       filter.property = found.name
-      filter.source = found.source
+      if (!picksVisits(filter)) filter.source = found.source
     }
   }
 

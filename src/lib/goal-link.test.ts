@@ -11,7 +11,7 @@ import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-eve
 import { canBeGoal, goalHref, ideaHref, readGivenEvent, sizeViolation } from './goal-link'
 import { QUERY_LIMITS } from './query-limits'
 
-const { AUTO, CUSTOM, PROFILE } = PropertySource
+const { AUTO, CUSTOM, PROFILE, SESSION_ENTRY, SESSION_EXIT } = PropertySource
 const { BETWEEN, EQUALS, IN, IS_SET, NOT_IN } = FilterOperator
 type Filter = MessageInitShape<typeof PropertyFilterSchema>
 
@@ -62,6 +62,8 @@ describe('an event', () => {
   it.each<[string, EventFilter]>([
     ['has no name', event('')],
     ['goes by what a person is', event('purchase', plan('pro', PROFILE))],
+    ['goes by where a visit began', event('purchase', plan('pro', SESSION_ENTRY))],
+    ['goes by where a visit ended', event('purchase', plan('pro', SESSION_EXIT))],
     // No goal counts bots.
     ['is something only bots do', event('crawler_request')],
     [

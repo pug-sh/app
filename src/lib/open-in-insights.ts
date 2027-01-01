@@ -11,6 +11,7 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { picksVisits } from '@/components/event-filters/visit-filters'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { botOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
@@ -223,9 +224,15 @@ export const peopleChartHref = ({
   if (rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS) return undefined
   const { aggregation = UNIQUE_USERS, aggregationProperty } = entry
   const isIncomplete = isIncompleteNumericAggregation(aggregation, aggregationProperty)
-  const event = { ...entry, aggregation: isIncomplete ? UNIQUE_USERS : aggregation }
+  const event = {
+    ...entry,
+    filters: entry.filters.filter(filter => !picksVisits(filter)),
+    aggregation: isIncomplete ? UNIQUE_USERS : aggregation,
+  }
+  // An event can't be asked for the visit it was in, and the whole chart can.
+  const filters = [...propFilters, ...entry.filters.filter(picksVisits)]
   const charted = inWholeBars(window, timeZone)
-  return peopleHref(event, propFilters, charted.range, includeBots, charted.granularity)
+  return peopleHref(event, filters, charted.range, includeBots, charted.granularity)
 }
 
 /**

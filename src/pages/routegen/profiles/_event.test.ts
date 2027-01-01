@@ -13,7 +13,8 @@ import {
   ProfileListSort,
   ProfileSchema,
 } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { defaultRange, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { addressRange, eventConditionRequest, eventNumbers, measureOf } from './_event'
@@ -52,6 +53,8 @@ describe('eventConditionRequest', () => {
   })
   const check = (request: MessageInitShape<typeof ListRequestSchema>) =>
     validator.validate(ListRequestSchema, create(ListRequestSchema, request)).kind
+  const fromGoogle = createFilter('$referrerDomain', PropertySource.SESSION_ENTRY, FilterOperator.EQUALS, 'google.com')
+  const endedOnCart = createFilter('$pathname', PropertySource.SESSION_EXIT, FilterOperator.EQUALS, '/cart')
   const trait: ActiveFilter = {
     kind: 'single',
     property: 'plan',
@@ -68,6 +71,7 @@ describe('eventConditionRequest', () => {
     ['a minimum', createEntry('purchase', { ...sumOfAmount, aggregation: AggregationType.MIN })],
     ['a maximum', createEntry('purchase', { ...sumOfAmount, aggregation: AggregationType.MAX })],
     ['a filter on a trait', createEntry('purchase', { filters: [trait] })],
+    ['the visits it was in', createEntry('purchase', { filters: [trait, fromGoogle, endedOnCart] })],
   ])("asks for %s in a way the server's rules accept", (_, entry) => {
     expect(check({ sort: ProfileListSort.EVENT, eventCondition: eventConditionRequest(entry, range) })).toBe('valid')
   })
@@ -91,6 +95,13 @@ describe('eventConditionRequest', () => {
         measure: { aggregation: ProfileListEventAggregation.SUM, property: 'amount' },
       }),
     )
+  })
+
+  it('asks for the visits beside the event, which has only its own filters', () => {
+    const entry = createEntry('purchase', { filters: [fromGoogle, trait, endedOnCart] })
+    const { event, propertyFilters } = eventConditionRequest(entry, range)
+    expect(event.filters).toEqual(toProtoFilters([trait]))
+    expect(propertyFilters).toEqual(toProtoFilters([fromGoogle, endedOnCart]))
   })
 })
 

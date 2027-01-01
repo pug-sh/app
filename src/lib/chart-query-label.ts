@@ -4,6 +4,7 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
+import { filterSubject } from '@/components/event-filters/visit-filters'
 import { nameComma } from '@/lib/intl'
 import { i18n } from './language'
 
@@ -33,12 +34,15 @@ export const sharesEventKind = ({ chartQuery }: Annotation, chart: InsightQueryS
 // How many filters a label names before it counts the rest.
 const FILTERS_SHOWN = 2
 
+/** What a filter goes by, in a label: "country", "Entry page". */
+export const subjectLabel = (filter: PropertyFilter) => filterSubject(filter).replace(/^\$/, '')
+
 // An operator says itself but for equals: "country India", "country in India, Nepal".
 export const filterLabel = (filter: PropertyFilter) => {
   const operator = FILTER_OPERATORS.find(({ value }) => value === filter.operator)
   const says = operator && filter.operator !== FilterOperator.EQUALS ? i18n._(operator.label) : undefined
   const value = filterValueLabel(fromProtoFilter(filter))
-  return [filter.property.replace(/^\$/, ''), says, value].filter(Boolean).join(' ')
+  return [subjectLabel(filter), says, value].filter(Boolean).join(' ')
 }
 
 // What narrows a chart, each filter in the words that say has for it: "country India, plan pro". '' for nothing.

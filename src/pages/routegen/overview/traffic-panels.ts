@@ -31,48 +31,40 @@ const SCREENS_PANEL: BreakdownPanelConfig = {
   tabs: destinationTabs(msg`Screens`, SCREEN_NAME_PROPERTY),
 }
 
-const UTM_TABS = [
-  {
-    id: 'source',
-    label: msg`Source`,
-    source: 'property',
-    property: '$utmSource',
-    metric: AggregationType.UNIQUE_USERS,
-    valueKind: 'source',
-  },
-  {
-    id: 'medium',
-    label: msg`Medium`,
-    source: 'property',
-    property: '$utmMedium',
-    metric: AggregationType.UNIQUE_USERS,
-  },
-  {
-    id: 'campaign',
-    label: msg`Campaign`,
-    source: 'property',
-    property: '$utmCampaign',
-    metric: AggregationType.UNIQUE_USERS,
-  },
-] as const satisfies BreakdownPanelConfig['tabs']
-
+// Sessions by their first page, which alone knows where a visit came from. On a multi-page site every later page's
+// referrer is the site itself, which is blanked, and its address has no campaign. Counted per page view, anyone who opens
+// a second page there would be under "(no referrer)" too.
+//
 // $referrerDomain is the referrer host, www-stripped and blanked on self-referral, not the raw,
 // high-cardinality $referrer, which the backend promotes but deliberately never rolls up.
 const SOURCES_PANEL: BreakdownPanelConfig = {
   title: msg`Sources`,
-  footer: msg`sessions by referrer · unique visitors by UTM`,
+  footer: msg`sessions by the source they began with`,
   tabs: [
-    // Sessions by their first page: on a multi-page site every later page's referrer is the site itself, which
-    // is blanked. Counted per page view, anyone who opens a second page there would be under "(no referrer)" too.
     {
       id: 'referrer',
       label: msg`Referrer`,
       source: 'session',
-      metric: SessionMetric.ENTRY,
+      metric: SessionMetric.SESSIONS,
       property: '$referrerDomain',
       valueKind: 'domain',
     },
-    ...UTM_TABS,
+    {
+      id: 'source',
+      label: msg`Source`,
+      source: 'session',
+      metric: SessionMetric.SESSIONS,
+      property: '$utmSource',
+      valueKind: 'source',
+    },
+    { id: 'medium', label: msg`Medium`, source: 'session', metric: SessionMetric.SESSIONS, property: '$utmMedium' },
+    {
+      id: 'campaign',
+      label: msg`Campaign`,
+      source: 'session',
+      metric: SessionMetric.SESSIONS,
+      property: '$utmCampaign',
+    },
   ],
 }
 
@@ -82,7 +74,30 @@ const SOURCES_PANEL: BreakdownPanelConfig = {
 const APP_SOURCES_PANEL: BreakdownPanelConfig = {
   title: msg`Sources`,
   footer: msg`unique users by install campaign · first deep link, not this window`,
-  tabs: UTM_TABS,
+  tabs: [
+    {
+      id: 'source',
+      label: msg`Source`,
+      source: 'property',
+      property: '$utmSource',
+      metric: AggregationType.UNIQUE_USERS,
+      valueKind: 'source',
+    },
+    {
+      id: 'medium',
+      label: msg`Medium`,
+      source: 'property',
+      property: '$utmMedium',
+      metric: AggregationType.UNIQUE_USERS,
+    },
+    {
+      id: 'campaign',
+      label: msg`Campaign`,
+      source: 'property',
+      property: '$utmCampaign',
+      metric: AggregationType.UNIQUE_USERS,
+    },
+  ],
 }
 
 const LOCATION_TABS = [

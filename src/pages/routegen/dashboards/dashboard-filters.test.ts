@@ -12,6 +12,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   RetentionMeasure,
+  SessionMetric,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
   UserFlowQuerySchema,
@@ -345,6 +346,29 @@ describe('dashboard filter overlap', () => {
       ['$browser'],
     )
     expect(splits(spec({ map: {} }))).toEqual(['$country'])
+  })
+
+  it('tells where a visit began and ended from what its events say', () => {
+    const { AUTO, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    const on = (source: PropertySource) => createFilter('$pathname', source, FilterOperator.EQUALS, '/search')
+    const own = spec({ filterGroups: [{ filters: toProtoFilters([AUTO, SESSION_ENTRY, SESSION_EXIT].map(on)) }] })
+    for (const source of [AUTO, SESSION_ENTRY, SESSION_EXIT]) {
+      expect(dashboardFilterOverlap(own, [on(source)]).filters.map(filter => filter.source)).toEqual([source])
+    }
+    const pages = spec({ breakdowns: [{ property: '$pathname' }] })
+    expect(dashboardFilterOverlap(pages, [on(SESSION_ENTRY), on(SESSION_EXIT)]).splits).toEqual([])
+  })
+
+  // By their first event, as the filter picks them.
+  it('finds a split of sessions by where they began', () => {
+    const { AUTO, SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    const splits = (metric: SessionMetric, source: PropertySource) =>
+      dashboardFilterOverlap(spec({ session: { metric }, breakdowns: [{ property: '$referrerDomain' }] }), [
+        createFilter('$referrerDomain', source, FilterOperator.EQUALS, 'google.com'),
+      ]).splits
+    const both = [AUTO, SESSION_ENTRY, SESSION_EXIT]
+    expect(both.map(source => splits(SessionMetric.SESSIONS, source).length)).toEqual([1, 1, 0])
+    expect(both.map(source => splits(SessionMetric.EXIT, source).length)).toEqual([1, 0, 1])
   })
 
   it("finds the filters of the event a sum is divided by, where one of the board's joins them", () => {

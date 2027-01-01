@@ -42,10 +42,16 @@ describe('two events', () => {
     ['values', event({ values: ['pro', 'team'] })],
     ['value', event({ value: 'pro' })],
     ["holder, a person's property", event({ source: PropertySource.PROFILE })],
+    ['holder, the first page of the visit', event({ source: PropertySource.SESSION_ENTRY })],
     ['number of filters', create(EventFilterSchema, { kind: 'signup' })],
     ['presence', undefined],
   ])('differ by their %s', (_, other) => {
     expect(sameEvent(event(), other)).toBe(false)
+  })
+
+  it('differ by the end of the visit that a filter is about', () => {
+    const { SESSION_ENTRY, SESSION_EXIT } = PropertySource
+    expect(sameEvent(event({ source: SESSION_ENTRY }), event({ source: SESSION_EXIT }))).toBe(false)
   })
 
   it('differ by the two ends of a range', () => {

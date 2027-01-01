@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -76,6 +77,21 @@ describe('chartQueryLabel', () => {
     ['an exclusion', { ...INDIA, operator: FilterOperator.NOT_EQUALS }, 'country not equals India'],
     ['a number', { property: 'amount', operator: FilterOperator.GT, value: '100' }, 'amount greater than 100'],
     ['a presence', { property: '$utmSource', operator: FilterOperator.IS_SET }, 'utmSource is set'],
+    [
+      'the page that visits began on',
+      {
+        property: '$pathname',
+        source: PropertySource.SESSION_ENTRY,
+        operator: FilterOperator.EQUALS,
+        value: '/search',
+      },
+      'Entry page /search',
+    ],
+    [
+      'any other property where visits end',
+      { ...INDIA, source: PropertySource.SESSION_EXIT },
+      'country at the end India',
+    ],
   ])('says how %s narrows them', (_name, filter, words) => {
     expect(narrowedBy(filter)).toBe(`checkout_completed, ${words}`)
   })

@@ -4,7 +4,7 @@ import { Route } from 'lucide-react'
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
@@ -63,7 +63,7 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
 
   // Above the empty state, not inside the view: the write-back rewrites `pf` from what was restored,
   // so a link this view can't honour is warned about and cleaned up on either branch.
-  const restored = useMemo(() => readTrafficFilters(), [])
+  const [restored] = useState(() => readTrafficFilters(nav))
   useEffect(() => {
     if (restored.parseWarning) toast.warning(restored.parseWarning, { id: 'traffic-filter-parse-warning' })
   }, [restored])
@@ -133,18 +133,20 @@ const TrafficAnalyticsView = ({
   const granularity = globalGranularity ?? autoGranularity(range)
 
   const addFilter = useCallback(
-    (property: string, value: string) => {
+    (property: string, value: string, source?: PropertySource) => {
       // Id predates the rename from web to traffic; renaming it would end the shipped series and restart it
       // at zero with no backfill.
       trackFeature({ featureId: 'overview.web.filter', featureName: 'Filter traffic analytics' })
-      setFilters(prev =>
-        property === COUNTRY_PROPERTY ? toggleSingleFilter(prev, property, value) : toggleFilter(prev, property, value),
-      )
+      setFilters(prev => {
+        if (property === COUNTRY_PROPERTY) return toggleSingleFilter(prev, property, value)
+        return toggleFilter(prev, property, value, source)
+      })
     },
     [setFilters],
   )
   const removeFilter = useCallback(
-    (property: string, value: string) => setFilters(prev => removeFilterValue(prev, property, value)),
+    (property: string, value: string, source: PropertySource) =>
+      setFilters(prev => removeFilterValue(prev, property, value, source)),
     [setFilters],
   )
   const clearFilters = useCallback(() => setFilters([]), [setFilters])

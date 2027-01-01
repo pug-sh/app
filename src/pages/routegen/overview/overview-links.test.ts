@@ -46,6 +46,7 @@ it.each<[string, QueryRequest, string]>([
   ['the chart on visit duration', chartOn('avgDuration'), 'iep'],
   ['Pages', buildTopKBreakdownQuery(VISIT, '$pathname', AggregationType.UNIQUE_USERS), 'iep'],
   ["an app's Screens", buildTopKBreakdownQuery('screen_view', 'screenName', AggregationType.TOTAL), 'iep'],
+  ['Sources', buildSessionBreakdownQuery(VISIT, SessionMetric.SESSIONS, '$utmSource'), 'iep'],
   ['Entry pages', buildSessionBreakdownQuery(VISIT, SessionMetric.ENTRY, '$pathname'), 'ep'],
   ['Exit pages', buildSessionBreakdownQuery(VISIT, SessionMetric.EXIT, '$pathname'), 'ep'],
   ['the map', buildTrafficMapQuery(VISIT), 'iep'],

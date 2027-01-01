@@ -21,15 +21,24 @@ vi.mock('@/data/workspace.atoms', async () => {
 vi.mock('@/components/event-filters/filter-builder', () => ({
   FilterBuilder: ({
     schema,
+    visitsOf,
     onOpen,
     disabled,
   }: {
     schema: { customPropertyKeys: { name: string }[] } | null
+    visitsOf?: { autoPropertyKeys: { name: string }[] } | null
     onOpen: () => void
     disabled?: { reason: string }
   }) => {
     if (disabled) return <span title={disabled.reason}>Filter</span>
-    if (schema) return <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
+    if (schema) {
+      return (
+        <>
+          <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
+          <div data-testid="of visits">{visitsOf?.autoPropertyKeys.map(key => key.name).join(',')}</div>
+        </>
+      )
+    }
     return (
       <button type="button" onClick={onOpen}>
         Add filter
@@ -70,6 +79,20 @@ describe('dashboard shared filter loading', () => {
     expect(getSchema).not.toHaveBeenCalled()
     openPicker()
     await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('shared'))
+  })
+
+  // The events of its charts needn't have a page.
+  it('offers visits by what the whole project sends', async () => {
+    const website = create(GetFilterSchemaResponseSchema, { autoPropertyKeys: [{ name: '$pathname' }] })
+    getSchema.mockImplementation(({ eventKind }: { eventKind: string }) => Promise.resolve(eventKind ? scoped : website))
+    render(
+      <Provider>
+        <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />
+      </Provider>,
+    )
+    openPicker()
+    await waitFor(() => expect(screen.getByTestId('of visits').textContent).toBe('$pathname'))
+    expect(screen.getByTestId('available').textContent).toBe('shared')
   })
 
   it('offers what an event that has not come in may lack, until it is in', async () => {

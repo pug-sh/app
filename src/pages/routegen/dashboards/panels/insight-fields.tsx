@@ -186,6 +186,7 @@ export const InsightFields = ({
         <FilterBuilder
           schema={globalSchema}
           schemaError={globalSchemaError}
+          visitsOf={schema}
           onAdd={addFilter}
           disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
         />
