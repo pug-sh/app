@@ -339,6 +339,7 @@ describe('a split by the last step', () => {
       <LastStepSplit
         spec={spec}
         schemaOf={kind => known[kind]}
+        nameOf={kind => kind}
         range={undefined}
         granularity={Granularity.DAY}
         exactStart={false}

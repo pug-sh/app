@@ -19,6 +19,10 @@ msgstr "\"__proto__\" 不能用作事件名称，因此已忽略"
 msgid "“{displayName}”"
 msgstr "“{displayName}”"
 
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "“{displayName}” was deleted"
+msgstr "“{displayName}”已被删除"
+
 #: src/theme/format.ts
 msgid "\"{key}\" is limited to {limit} characters, so it was ignored"
 msgstr "\"{key}\" 超过了{limit}个字符的上限，因此已忽略"
@@ -54,6 +58,10 @@ msgstr "“{text}”"
 #: src/pages/routegen/insights/formula.ts
 msgid "\"{text}\" isn't a number."
 msgstr "“{text}”不是数字。"
+
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "“<0>{list}</0>” hasn't happened yet"
+msgstr "“<0>{list}</0>”尚未发生"
 
 #: src/theme/format.ts
 msgid "\"bright\" has {has} colours for the {needs} in \"categorical\", so it was ignored"
@@ -919,6 +927,10 @@ msgstr "{items, plural, other {结账时有#件商品}}"
 #: src/components/event-cards/hero-views.tsx
 msgid "{items, plural, one {# item in the cart} other {# items in the cart}}"
 msgstr "{items, plural, other {购物车中有#件商品}}"
+
+#: src/lib/chart-query-label.ts
+msgid "{kind} ({conditions})"
+msgstr "{kind}（{conditions}）"
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "{label} · N/A"
@@ -2476,6 +2488,10 @@ msgid "A project can have at most 50 ideas. Delete one to add another."
 msgstr "一个项目最多可有50个想法。要添加新的，请先删除一个。"
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 50 saved events. Delete one to add another."
+msgstr "一个项目最多可有50个已保存的事件。要添加新的，请先删除一个。"
+
+#: src/lib/error-reasons.ts
 msgid "A project with this name already exists."
 msgstr "已有同名的项目。"
 
@@ -2514,6 +2530,10 @@ msgstr "退款失败。"
 #: src/pages/routegen/insights/trend.ts
 msgid "A running total always rises"
 msgstr "累计值总是上升"
+
+#: src/lib/error-reasons.ts
+msgid "A saved event in this chart was deleted. Pick another event in its place."
+msgstr "此图表使用的一个已保存的事件已被删除。请选择其他事件来替代。"
 
 #: src/lib/standard-events.ts
 msgid "A saved payment method was removed."
@@ -3161,6 +3181,10 @@ msgstr "一个事件最多可有{max}个筛选条件"
 #: src/lib/query-limits.ts
 msgid "An event name can be at most {max} characters"
 msgstr "事件名称最多{max}个字符"
+
+#: src/lib/error-reasons.ts
+msgid "An event or another saved event already has this name."
+msgstr "已有同名的事件或其他已保存的事件。"
 
 #: src/lib/event-names.ts
 msgid "An event's name can have the letters A to Z, digits, _ . and -"
@@ -4939,6 +4963,14 @@ msgstr "国家/地区"
 msgid "Country code"
 msgstr "国家/地区代码"
 
+#: src/components/event-filters/pickers.tsx
+msgid "Counts {counts}"
+msgstr "统计 {counts}"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Counts <0>{counts}</0>"
+msgstr "统计 <0>{counts}</0>"
+
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
 msgstr "崩溃"
@@ -5287,6 +5319,10 @@ msgstr "删除卡片"
 msgid "Delete?"
 msgstr "删除？"
 
+#: src/components/event-filters/pickers.tsx
+msgid "deleted"
+msgstr "已删除"
+
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Deleted {name}"
 msgstr "删除了“{name}”"
@@ -5445,6 +5481,10 @@ msgstr "不能与天数区间一起使用"
 #: src/pages/routegen/insights/weekday-hour-view.ts
 msgid "Doesn't go with Weekday and hour"
 msgstr "不能与“星期和小时”一起使用"
+
+#: src/pages/routegen/insights/explain/explain-request.ts
+msgid "Doesn't work on saved events yet"
+msgstr "暂不支持已保存的事件"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Doing now"
@@ -5926,6 +5966,7 @@ msgstr "事件量"
 msgid "events"
 msgstr "事件数"
 
+#: src/components/event-filters/pickers.tsx
 #: src/components/layout/sections.ts
 #: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/events/index.page.tsx
@@ -6151,6 +6192,7 @@ msgid "Failed to load events"
 msgstr "无法加载事件"
 
 #: src/components/event-filters/hooks.ts
+#: src/hooks/use-global-filter-schema.ts
 #: src/pages/routegen/events/filter-schema.atoms.ts
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "Failed to load filter schema"
@@ -8878,6 +8920,10 @@ msgstr "{total}位中没有人"
 msgid "none of {total} so far"
 msgstr "目前{total}位中没有人"
 
+#: src/pages/routegen/insights/none-yet.tsx
+msgid "None of its events has come in. This chart fills by itself once one does."
+msgstr "尚未收到它统计的任何事件。收到任意一个后，此图表会自动填充。"
+
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "none yet"
@@ -9858,6 +9904,10 @@ msgstr "请为“{name}”选择一个事件"
 #: src/pages/routegen/insights/user-flow.ts
 msgid "Pick an event to start"
 msgstr "请先选择一个事件"
+
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "Pick another event for this chart"
+msgstr "请为此图表选择其他事件"
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Pick at least one domain"
@@ -10923,6 +10973,18 @@ msgstr "保存后即可获得重定向 URL，供你添加到身份提供商。"
 #: src/pages/routegen/settings/saved.tsx
 msgid "Saved"
 msgstr "已保存"
+
+#: src/lib/saved-events.ts
+msgid "Saved event"
+msgstr "已保存的事件"
+
+#: src/components/event-filters/pickers.tsx
+msgid "Saved events"
+msgstr "已保存的事件"
+
+#: src/pages/routegen/insights/saved-event-reason.ts
+msgid "Saved events work in Trends and Funnel"
+msgstr "已保存的事件可用于“趋势”和“漏斗”"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Saved from Pug on {date}, {clock}"
@@ -13036,7 +13098,11 @@ msgstr "此操作无法撤销。"
 msgid "This chart can't be shown right now. It's still saved."
 msgstr "此图表目前无法显示，但仍已保存。"
 
-#: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/dashboards/shared-tile-body.tsx
+msgid "This chart counts an event that was deleted."
+msgstr "此图表统计的事件已被删除。"
+
+#: src/pages/routegen/insights/none-yet.tsx
 msgid "This chart fills by itself once they come in"
 msgstr "收到事件后，此图表会自动填充"
 
@@ -13321,6 +13387,10 @@ msgstr "此查询耗时过长。请选择更短的时间范围或减少细分。
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
 msgid "This replay can't be played."
 msgstr "此回放无法播放。"
+
+#: src/lib/error-reasons.ts
+msgid "This saved event changed since you opened it."
+msgstr "这个已保存的事件在你打开后已被更改。"
 
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list a funnel's people yet"
@@ -14615,6 +14685,10 @@ msgstr "找不到此组织。"
 #: src/lib/error-reasons.ts
 msgid "We couldn't find this replay. It may be too short, not saved yet, or too old."
 msgstr "找不到此回放。它可能太短、尚未保存，或太旧。"
+
+#: src/lib/error-reasons.ts
+msgid "We couldn't find this saved event. It may have been deleted."
+msgstr "找不到这个已保存的事件。它可能已被删除。"
 
 #: src/lib/error-reasons.ts
 msgid "We couldn't reach DNS to check the record. Try again in a minute."

@@ -5,6 +5,7 @@ import { type FunnelResult, Granularity } from '@/api/genproto/shared/insights/v
 import type { TimeRange } from '@/components/date-range-picker'
 import { defaultRange, last3MonthsRange, runsToNow } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { NameOf } from '@/lib/saved-events'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { ChartBand } from './charts/common'
 import { funnelParts, laterStep } from './funnel-series'
@@ -58,12 +59,14 @@ export const overTimeOf = (
   result: FunnelResult,
   {
     kinds,
+    nameOf,
     granularity,
     timeZone,
     range,
     counted,
   }: {
     kinds: string[]
+    nameOf: NameOf
     granularity: Granularity
     timeZone: string
     // What the answer covers.
@@ -73,7 +76,7 @@ export const overTimeOf = (
 ): OverTime | undefined => {
   const { conversionWindow: limit } = result
   if (!limit) return undefined
-  const parts = funnelParts(result, kinds).map(({ points, ...part }) => ({
+  const parts = funnelParts(result, kinds, nameOf).map(({ points, ...part }) => ({
     ...part,
     points: new Map(points.flatMap(point => (point.time ? [[timestampMs(point.time), point] as const] : []))),
   }))
@@ -104,8 +107,8 @@ export const overTimeOf = (
     final: open < 0 ? dates.length : open,
     open: open < 0 ? undefined : { dates, from: open, to: at, endOf },
     limit,
-    steps: kinds.map((kind, i) => kind || stepName(i + 1)),
-    from: laterStep(result, kinds),
+    steps: kinds.map((kind, i) => nameOf(kind) || stepName(i + 1)),
+    from: laterStep(result, kinds, nameOf),
     lines: parts.map(({ label, breakdown, color, points, steps }) => ({
       label,
       breakdown,

@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { FunnelResultSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
 import { toFunnelSeriesData } from './funnel-series'
 
 // How many people started in each plan, and how many of them signed up.
@@ -10,7 +11,7 @@ const partsOf = (plans: Record<string, [visits: number, signups: number]>) => {
     breakdown: { plan },
     steps: totals.map((total, i) => ({ eventKind: ['visit', 'signup'][i], total })),
   }))
-  return toFunnelSeriesData(create(FunnelResultSchema, { series }), ['visit', 'signup'])
+  return toFunnelSeriesData(create(FunnelResultSchema, { series }), ['visit', 'signup'], kind => kind)
 }
 const namesOf = (plans: Parameters<typeof partsOf>[0]) => partsOf(plans).map(({ label }) => label)
 
@@ -45,6 +46,36 @@ it('colours each part by its place, and the rest in none of those colours', () =
   expect(colors).toEqual([getIndexedColor(0).dot, getIndexedColor(1).dot, OTHERS_SERIES_COLOR.dot])
 })
 
+describe('with a saved event', () => {
+  const nameOf = (kind: string) => (kind === SIGNED_UP_KIND ? 'Signed up' : kind)
+
+  it('names its step by it, and finds the count by its id', () => {
+    const kinds = ['visit', SIGNED_UP_KIND]
+    const steps = kinds.map((eventKind, i) => ({ eventKind, total: 100 - 60 * i }))
+    const [{ steps: drawn }] = toFunnelSeriesData(create(FunnelResultSchema, { series: [{ steps }] }), kinds, nameOf)
+    expect(drawn).toEqual([
+      { name: 'visit', count: 100 },
+      { name: 'Signed up', kind: SIGNED_UP_KIND, count: 40 },
+    ])
+  })
+
+  it('names whoever never got to it, where it splits the funnel', () => {
+    const kinds = ['visit', SIGNED_UP_KIND, 'order']
+    const stepsOf = (totals: number[]) => kinds.map((eventKind, i) => ({ eventKind, total: totals[i] }))
+    const series = [
+      { beforeBreakdownStep: true, steps: stepsOf([60, 0, 0]) },
+      { breakdown: { plan: 'pro' }, steps: stepsOf([40, 40, 10]) },
+    ]
+    const result = create(FunnelResultSchema, { breakdownStep: 2, series })
+    const [part, never] = toFunnelSeriesData(result, kinds, nameOf)
+    expect(part.steps.map(({ name, label }) => [name, label])).toEqual([
+      ['Signed up', 'Signed up'],
+      ['order', 'order'],
+    ])
+    expect(never.label).toBe('Never got to Signed up')
+  })
+})
+
 describe('split by its third step', () => {
   // Everybody with a value got to that step, so the server has as many of them at the two before it.
   const byPayment = (
@@ -58,7 +89,8 @@ describe('split by its third step', () => {
       steps: stepsOf([started, started, started, paid]),
     }))
     const before = never.length > 0 ? [{ beforeBreakdownStep: true, steps: stepsOf([...never, 0, 0]) }] : []
-    return toFunnelSeriesData(create(FunnelResultSchema, { breakdownStep: 3, series: [...before, ...series] }), kinds)
+    const result = create(FunnelResultSchema, { breakdownStep: 3, series: [...before, ...series] })
+    return toFunnelSeriesData(result, kinds, kind => kind)
   }
   const drawn = (series: ReturnType<typeof byPayment>) =>
     series.map(({ label, firstStep, steps }) => [label, firstStep ?? 1, steps.map(({ count }) => count)])

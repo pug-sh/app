@@ -1,11 +1,26 @@
 import { Trans } from '@lingui/react/macro'
 import { nameComma } from '@/lib/intl'
+import { isSavedKind, type NameOf } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 
+interface Unseen {
+  unseen: readonly string[]
+  nameOf: NameOf
+}
+
+const isOneSaved = (unseen: readonly string[]) => unseen.length === 1 && isSavedKind(unseen[0])
+
 /** Says which of a chart's events haven't come in. */
-export const NoneYet = ({ names }: { names: readonly string[] }) => {
-  const list = names.join(nameComma())
-  return names.length === 1 ? (
+export const NoneYet = ({ unseen, nameOf }: Unseen) => {
+  const list = unseen.map(nameOf).join(nameComma())
+  if (isOneSaved(unseen)) {
+    return (
+      <Trans>
+        “<span translate="no">{list}</span>” hasn't happened yet
+      </Trans>
+    )
+  }
+  return unseen.length === 1 ? (
     <Trans>
       No <span translate="no">{list}</span> events yet
     </Trans>
@@ -15,6 +30,14 @@ export const NoneYet = ({ names }: { names: readonly string[] }) => {
     </Trans>
   )
 }
+
+/** Says what becomes of a chart that waits for them. */
+export const FillsByItself = ({ unseen }: Pick<Unseen, 'unseen'>) =>
+  isOneSaved(unseen) ? (
+    <Trans>None of its events has come in. This chart fills by itself once one does.</Trans>
+  ) : (
+    <Trans>This chart fills by itself once they come in</Trans>
+  )
 
 /** Asks whether another event was meant, which is one to press where somebody can change the chart. */
 export const DidYouMean = ({ name, onTake }: { name: string; onTake?: () => void }) =>
@@ -37,12 +60,12 @@ export const DidYouMean = ({ name, onTake }: { name: string; onTake?: () => void
  * chart gives way to them. One that keeps its height leaves a single line, and the question shows only if it fits.
  */
 export const NoneYetLine = ({
-  names,
+  unseen,
+  nameOf,
   alike,
   onTake,
   lines,
-}: {
-  names: readonly string[]
+}: Unseen & {
   alike?: string
   onTake?: () => void
   lines?: 1 | 2
@@ -57,7 +80,7 @@ export const NoneYetLine = ({
       )}
     >
       <span className={cut}>
-        <NoneYet names={names} />
+        <NoneYet unseen={unseen} nameOf={nameOf} />
       </span>
       {alike && (
         <span className={cut}>

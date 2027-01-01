@@ -16,8 +16,11 @@ import {
   QueryResponseSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { validator } from '@/network/validator'
 import { COUNTRIES as NESTED } from '@/test/nested-answers'
+import { READ_BY_AI, READ_BY_AI_KIND } from '@/test/saved-events'
+import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { timed } from '@/test/step-timing'
 import { byTry } from '@/test/tries'
 
@@ -38,7 +41,13 @@ vi.mock('@/lib/capture-chart', async importOriginal => ({
 }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom(rpc), dashboardsRPCAtom: atom(rpc), insightSharesRPCAtom: atom(rpc) }
+  const { savedEventsRPC } = await import('@/test/saved-events-rpc')
+  return {
+    insightsRPCAtom: atom(rpc),
+    dashboardsRPCAtom: atom(rpc),
+    insightSharesRPCAtom: atom(rpc),
+    savedEventsRPCAtom: atom(savedEventsRPC),
+  }
 })
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const { atom } = await import('jotai')
@@ -54,7 +63,8 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 const Insights = (await import('./index.page')).default
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
-const SIGNUP = param('ef', [{ kind: 'signup', filters: [], aggregation: AggregationType.TOTAL }])
+const rowOf = (kind: string) => param('ef', [{ kind, filters: [], aggregation: AggregationType.TOTAL }])
+const SIGNUP = rowOf('signup')
 const points = [2, 3].map(back => ({ time: timestampFromDate(new Date(Date.now() - back * 86_400_000)), value: 70 }))
 const TREND: MessageInitShape<typeof QueryResponseSchema> = {
   result: { case: 'trends', value: { series: [{ eventKind: 'signup', points }] } },
@@ -69,6 +79,7 @@ const PARTS: MessageInitShape<typeof QueryResponseSchema> = {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  savedEventsRPC.list.mockResolvedValue(create(ListResponseSchema, { savedEvents: [READ_BY_AI] }))
   rpc.getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
   rpc.list.mockResolvedValue({ dashboards: [create(DashboardSchema, { id: 'd1', displayName: 'Growth' })] })
   rpc.addTiles.mockResolvedValue({ tiles: [] })
@@ -102,6 +113,7 @@ const linked = async () => {
 it.each([
   ['a trend', `${SIGNUP}&${param('bd', ['$os'])}`, TREND, { events: [{}] }],
   ['a map', `${SIGNUP}&it=${InsightType.MAP}`, COUNTRIES, { map: {} }],
+  ['a saved event of what only bots do', rowOf(READ_BY_AI_KIND), TREND, { includeBots: true }],
   ['a sunburst of events', `${SIGNUP}&${SUNBURST}`, PARTS, { events: [{}], nestBreakdowns: true }],
   [
     'a sunburst of visits',

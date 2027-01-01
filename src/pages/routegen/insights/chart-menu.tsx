@@ -6,7 +6,9 @@ import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insight
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { chartEvent, partLinks } from '@/lib/insights-link'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { SeeEventsItem, SeePeopleItem } from '../dashboards/tile-links'
 import { countGoalLink, useGoalLink } from '../goals/use-goal-link'
 import { TestItem } from '../ideas/test-item'
@@ -39,7 +41,8 @@ export const ChartMenu = ({
   spec: InsightQuerySpec | undefined
   range: { from: Date; to: Date } | undefined
 }) => {
-  const { events, people } = spec && range ? partLinks(spec, range) : {}
+  const { events: saved } = useSavedEvents(hasSavedEvent(spec))
+  const { events, people } = spec && range ? partLinks(spec, range, {}, saved) : {}
   return (
     <div className="size-7 print:hidden">
       {spec && (events || people) ? (

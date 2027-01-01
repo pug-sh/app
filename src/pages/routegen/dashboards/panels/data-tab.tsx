@@ -25,11 +25,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
+import { useEventNamer, useSavedEvents } from '@/hooks/use-saved-events'
 import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
+import { isSavedKind } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
-import { onlyStepDiffers, openedStep, useBreakdownStep } from '../../insights/breakdown-step'
+import { openedStep, useBreakdownStep } from '../../insights/breakdown-step'
 import { BreakdownStepChip } from '../../insights/breakdown-step-chip'
 import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
@@ -50,7 +52,9 @@ import { compareBlockedReason } from '../compare-query'
 import {
   askedFormulas,
   buildInsightSpec,
+  choseBots,
   getInsightEditorDefaults,
+  sameApartFrom,
   specHasIncompleteNumericAggregation,
 } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE, isPinnedViewMode, PINNED_VIEW_MODE, specForView } from '../tile-settings'
@@ -60,8 +64,8 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), and `found` the step that
-  // Pug found for a split. Neither is an edit.
+  // `found` marks what is no edit, as Pug adds it by itself: the step of a split, or the bots that a tile needs and was
+  // saved without. With `opening`, nobody has edited the tile's query before.
   onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
   // The board's, which the tile is drawn at.
   granularity?: Granularity
@@ -108,7 +112,14 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
   const [topK, setTopK] = useState(defaults.topK)
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
-  const [includeBots, setIncludeBots] = useState(defaults.includeBots)
+  // None until somebody uses the switch. Until then the tile keeps what was chosen before, which one with a saved event
+  // tells only once the project's are known.
+  const [pickedBots, setPickedBots] = useState<boolean>()
+  const { events: savedEvents } = useSavedEvents(eventFilters.entries.some(({ kind }) => isSavedKind(kind)))
+  const nameOf = useEventNamer()
+  const savedSpec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  const [openedWith] = useState(savedSpec)
+  const includeBots = pickedBots ?? choseBots(openedWith, savedEvents)
   const [funnelOptions, setFunnelOptions] = useState({
     conversionWindow: defaults.conversionWindow,
     includeStepTiming: defaults.includeStepTiming,
@@ -130,7 +141,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   // The hours of a week are a view of a trend, which the Display column picks, and a type of their own in the query.
   // A row that still waited for its event can bring a second one beside them, which makes the tile a line again.
-  const savedType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
+  const savedType = savedSpec?.insightType
   const isWeekdayHour =
     isTrends &&
     savedType === InsightType.WEEKDAY_HOUR &&
@@ -194,6 +205,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         retention: retention.options,
         includeCookieless,
         includeBots,
+        saved: savedEvents,
         // The Display column's, so it is read off the tile when that is written.
         includeUsualRange: false,
         ...funnelOptions,
@@ -213,31 +225,31 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       retention.options,
       includeCookieless,
       includeBots,
+      savedEvents,
       funnelOptions,
     ],
   )
-  const botsForced = specReadsBotOnlyData(spec)
+  const botsForced = specReadsBotOnlyData(spec, savedEvents)
 
   // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
-  // bots a tile reads only with them, which a tile saved without them would never show.
+  // bots a tile reads only with them, which a tile saved without them would never show. For a saved event that is once
+  // the project's are known, which can be later.
   const [openedSpec] = useState(spec)
-  const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
-  const opening = useRef(true)
+  const edited = useRef(false)
   const typeBefore = useRef(savedType)
   useEffect(() => {
-    const opened = opening.current
-    opening.current = false
     const typeChanged = typeBefore.current !== savedType
     typeBefore.current = savedType
     if (tile.content.case !== 'insight') return
-    if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
-    edited.current = true
+    const upToPug = { breakdownStep: isUpToPug, includeBots: pickedBots === undefined }
+    const asOpened = !edited.current && sameApartFrom({ includeBots: upToPug.includeBots }, spec, openedSpec)
+    if (asOpened && (!botsForced || savedSpec?.includeBots)) return
+    edited.current = !asOpened
     // The Display column went to the hours of a week or away from them, and wrote the query with the view.
-    const { spec: written } = tile.content.value
-    if (typeChanged && written && equals(InsightQuerySpecSchema, spec, written)) return
+    if (typeChanged && savedSpec && equals(InsightQuerySpecSchema, spec, savedSpec)) return
     const asked = clone(InsightQuerySpecSchema, spec)
     // It goes for good with a second event, as the query can't hold it beside one.
-    asked.includeUsualRange = !!written?.includeUsualRange && !usualRangeNeeds(spec)
+    asked.includeUsualRange = !!savedSpec?.includeUsualRange && !usualRangeNeeds(spec)
     const patch: Partial<DashboardTile> = {
       content: {
         case: 'insight',
@@ -252,7 +264,9 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch, opened, isUpToPug && !!written && onlyStepDiffers(asked, written))
+    const found = asOpened || (!!savedSpec && sameApartFrom(upToPug, asked, savedSpec))
+    // The Display column can have written it meanwhile, which is an edit that Undo has to take back.
+    onPatch(patch, asOpened && savedSpec === openedWith, found)
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
@@ -399,6 +413,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
                 rows={eventFilters.validEntries}
                 breakdowns={breakdowns}
                 schemaOf={schemaOf}
+                nameOf={nameOf}
                 value={breakdownStep}
                 onChange={pickBreakdownStep}
               />
@@ -439,7 +454,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
             onChange={setIncludeCookieless}
           />
         ) : null}
-        <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
+        <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setPickedBots} />
         {tileOptionApplicability(tile).showCompareOption ? (
           <>
             <span className="mx-0.5 h-4 w-px bg-border" />

@@ -42,10 +42,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { useSavedEvents } from '@/hooks/use-saved-events'
 import { fmtChipRange, presetRangeAt } from '@/lib/date-presets'
 import { chartHref } from '@/lib/insights-link'
 import { alwaysRange, rollingLabel } from '@/lib/rolling-range'
 import { toastRPCError } from '@/lib/rpc-error'
+import { hasSavedEvent } from '@/lib/saved-events'
 import { tsToDate } from '@/lib/timestamp'
 import { PasswordForm } from './[dashboardId]/share-password'
 import { TimeStat } from './list-row'
@@ -96,6 +98,8 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
   const { id, displayName, shareId, hasPassword, allowDateChanges, creatorDisplayName, granularity } = chart
   const canChange = useCan()('update', 'insight_share')
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const spec = chart.insight?.spec
+  const { events: saved } = useSavedEvents(hasSavedEvent(spec))
   const updateLink = useSetAtom(updateSharedChartAtom)
   const deleteLink = useSetAtom(deleteSharedChartAtom)
   const { copy } = useCopyToClipboard()
@@ -158,10 +162,9 @@ const SharedChartRow = ({ chart }: { chart: InsightShare }) => {
     )
   }
 
-  const spec = chart.insight?.spec
   const range = linkRange(chart, timeZone)
   const dates = datesInWords(chart, range, timeZone)
-  const insightsHref = spec && range && chartHref(spec, range, granularity)
+  const insightsHref = spec && range && chartHref(spec, range, granularity, { saved })
   // A view that this version doesn't know would take the whole list with it.
   const ViewIcon = VIEW_ICONS[drawnViewMode(spec, chart.viewMode) ?? DashboardTileViewMode.LINE] ?? ChartLine
   const { Icon: MarkIcon, label: mark } = shareMark({ hasSharePassword: hasPassword })
