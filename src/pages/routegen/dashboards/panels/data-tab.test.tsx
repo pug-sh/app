@@ -334,6 +334,13 @@ describe('dashboard tile editor on sessions', () => {
     expect(spec()?.session).toMatchObject({ metric: BOUNCE_RATE, scope: { kind: '' } })
   })
 
+  it('says what a filter does in each of its two places', async () => {
+    renderTile(bounces())
+    expect(screen.getByText('The filters below pick whole visits.')).toBeTruthy()
+    fireEvent.focus(document.querySelector('.cursor-help') as HTMLElement)
+    expect(await screen.findByText("To count only some of a visit's pages, filter the event's own row.")).toBeTruthy()
+  })
+
   it('makes a chart of sessions of a trend, and a trend of it again', () => {
     const spec = renderTab(AggregationType.UNIQUE_USERS)
     fireEvent.click(screen.getByRole('button', { name: 'insight Trends' }))
