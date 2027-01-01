@@ -376,6 +376,21 @@ describe('useTrendsDraw', () => {
     expect(result.current.formulas.map(drawn => drawn.expression)).toEqual(['A'])
   })
 
+  it('names the events of an answer as they are called by now, while the screen asks for other rows', () => {
+    const spec = asked('visit', 'signup')
+    const [before, now] = [() => 'Registered', () => 'Signed up']
+    const { result, rerender } = renderHook(props => useTrendsDraw(spec, props.own, props.nameOf, false), {
+      initialProps: { own: onScreen(2, formula('B / A')), nameOf: before },
+    })
+    const drawn = result.current
+    rerender({ own: onScreen(1, formula('A')), nameOf: now })
+    const renamed = result.current
+    expect(renamed).toEqual({ ...drawn, nameOf: now })
+
+    rerender({ own: onScreen(3, formula('C')), nameOf: now })
+    expect(result.current).toBe(renamed)
+  })
+
   it("keeps a half-typed formula's last version while another is written or removed", () => {
     const spec = asked('visit', 'signup')
     const drawn = () => result.current.formulas.map(({ index, expression }) => [index, expression])
