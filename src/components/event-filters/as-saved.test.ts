@@ -32,14 +32,28 @@ describe('a row whose event was saved', () => {
     expect(asSaved(row, SIGNED_UP).filters).toEqual([GOOGLE, PRO])
   })
 
-  it('knows a filter by what it matches, in whatever order its values are', () => {
-    const country = (...values: string[]) => createFilter('$country', AUTO, IN, values)
+  // Otherwise the old one would leave out most of what the form has just counted.
+  it.each([
+    ['with more values', IN, { values: ['/welcome', '/welcome/'] }],
+    ['with another value', EQUALS, { value: '/welcome/back' }],
+  ])('loses a filter that the form saved %s', (_, operator, said) => {
+    const row = createEntry('page_view', { filters: [WELCOME, GOOGLE] })
     const saved = create(SavedEventSchema, {
       id: SIGNED_UP.id,
-      events: [{ kind: 'purchase', filters: [{ property: '$country', operator: IN, values: ['NP', 'IN'] }] }],
+      events: [
+        { kind: 'account_created' },
+        { kind: 'page_view', filters: [{ property: '$pathname', operator, ...said }] },
+      ],
     })
-    const row = createEntry('purchase', { filters: [country('IN', 'NP'), country('IN')] })
-    expect(asSaved(row, saved).filters).toEqual([country('IN')])
+    expect(asSaved(row, saved).filters).toEqual([GOOGLE])
+  })
+
+  it('keeps what it says of a person, also where the saved one says something of an event by that name', () => {
+    const saved = create(SavedEventSchema, {
+      id: SIGNED_UP.id,
+      events: [{ kind: 'account_created', filters: [{ property: 'plan', operator: EQUALS, value: 'free' }] }],
+    })
+    expect(asSaved(createEntry('account_created', { filters: [PRO] }), saved).filters).toEqual([PRO])
   })
 
   it.each([
