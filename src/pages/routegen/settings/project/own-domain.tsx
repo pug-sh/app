@@ -1,35 +1,45 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue } from 'jotai'
+import { useAtom, useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
-import { type Endpoint, EndpointState, type ListResponse } from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
+import {
+  type Endpoint,
+  EndpointKind,
+  EndpointState,
+  type ListResponse,
+} from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
 import { endpointsRPCAtom } from '@/api/rpc'
 import { useCan } from '@/auth/can'
 import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { storedPrefsAtom } from '@/data/stored-prefs'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useNow } from '@/hooks/use-relative-time'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { USUAL_DOMAIN } from '../server-url'
-import { AddressForm } from './address-form'
+import { AddressForm, AddressFormSkeleton } from './address-form'
+import { isName } from './endpoint-kind'
 import { EndpointRow } from './endpoint-row'
 
-type Answer = Pick<ListResponse, 'endpoints' | 'unlistedProxy' | 'regularChecks'>
+type Answer = Pick<ListResponse, 'endpoints' | 'unlistedProxy' | 'regularChecks' | 'namesEnabled'>
+
+// Pug asks Cloudflare about a name, and may ask it only so often for all customers together.
+const LOOK_AGAIN_MS = 15_000
+
+// A name that goes on by itself once its DNS record is right.
+const isPending = (endpoint: Endpoint) =>
+  isName(endpoint) && [EndpointState.WAITING, EndpointState.SECURING].includes(endpoint.state)
 
 const hasCode = (err: unknown, code: Code) => err instanceof ConnectError && err.code === code
 
-// Its room is that of the form, which most projects see.
-const FormSkeleton = () => (
-  <>
-    <Skeleton className="h-8 w-full max-w-xs" />
-    <Skeleton className="mt-2.5 h-3 w-64" />
-  </>
-)
+// Whether the server ran names when this browser last asked. Until it answers, this says how much room the form takes.
+const lastSeenAtom = storedPrefsAtom('pug:ownDomain', stored => ({
+  hasNames: (stored as { hasNames?: unknown } | null)?.hasNames === true,
+}))
 
 // Events that come through a proxy which isn't here. It doesn't say where that runs: anybody could make an address up,
 // and the owner might then put a stranger's on their site.
@@ -53,7 +63,8 @@ const UnlistedProxy = ({ mayAdd }: { mayAdd: boolean }) => (
   </div>
 )
 
-// The proxies on the customer's own site that this project's events come through. `publicKey` goes into the site's code.
+// Where this project's events come in on the customer's own domain: proxies on their site, and names whose DNS record
+// leads to Pug. `publicKey` goes into the site's code.
 const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
   const endpointsRPC = useAtomValue(endpointsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
@@ -61,6 +72,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
   const mayAdd = can('create', 'endpoint')
   const mayCheck = can('update', 'endpoint')
   const now = useNow()
+  const [lastSeen, setLastSeen] = useAtom(lastSeenAtom)
 
   const [answer, setAnswer] = useState<Answer | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -84,13 +96,14 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
       const listed = await endpointsRPC.list({}, { headers })
       if (request !== newest.current) return
       setAnswer({ ...listed, endpoints: listed.endpoints.map(e => checked.current.get(e.id) ?? e) })
+      setLastSeen({ hasNames: listed.namesEnabled })
     } catch (err) {
       if (request !== newest.current) return
       // A server from before proxies.
       if (hasCode(err, Code.Unimplemented)) setUnsupported(true)
       else setError(rpcErrorMessage(err, t`Failed to load the addresses`))
     }
-  }, [endpointsRPC, headers])
+  }, [endpointsRPC, headers, setLastSeen])
 
   useEffect(() => {
     load()
@@ -133,48 +146,64 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
     }
   }
 
-  // Whoever comes back from Cloudflare may have it running by now. A problem doesn't show by itself, though: somebody who
-  // is only back to copy the route hasn't failed at anything yet.
-  const lookAgain = useEffectEvent(() => {
-    if (!mayCheck) return
-    for (const { id, state } of answer?.endpoints ?? []) {
-      if (state === EndpointState.WORKING) continue
-      askForCheck(id)?.then(
-        ({ endpoint }) => {
-          if (endpoint && endpoint.state !== state) replace(endpoint)
-        },
-        // The button says why.
-        () => {},
-      )
-    }
+  // A check that nobody asked for. Nothing is said when it fails: the next one or the button will tell.
+  const look = ({ id, state }: Endpoint) => {
+    askForCheck(id)?.then(
+      ({ endpoint }) => {
+        // What is wrong with a proxy doesn't show by itself, since somebody who is only back to copy the route hasn't
+        // failed at anything yet. A DNS record is there or it isn't.
+        if (endpoint && (isName(endpoint) || endpoint.state !== state)) replace(endpoint)
+      },
+      err => {
+        // Somebody else has removed it.
+        if (hasCode(err, Code.NotFound)) load()
+      },
+    )
+  }
+  const lookAgain = useEffectEvent((isDue: (endpoint: Endpoint) => boolean) => {
+    if (mayCheck && !document.hidden) answer?.endpoints.filter(isDue).forEach(look)
   })
 
+  // Whoever comes back from Cloudflare or a DNS provider may have it running by now.
   useEffect(() => {
-    const onVisible = () => {
-      if (!document.hidden) lookAgain()
-    }
+    const onVisible = () => lookAgain(({ state }) => state !== EndpointState.WORKING)
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  const add = async (address: string) => {
+  const hasPending = !!answer?.endpoints.some(isPending)
+  useEffect(() => {
+    if (!hasPending) return
+    const timer = setInterval(() => lookAgain(isPending), LOOK_AGAIN_MS)
+    return () => clearInterval(timer)
+  }, [hasPending])
+
+  const add = async (address: string, kind: EndpointKind) => {
     if (!headers) return
-    const { endpoint } = await endpointsRPC.create({ address }, { headers })
-    trackFeature({ featureId: 'own_domain.add', featureName: 'Add an own domain' })
+    const { endpoint } = await endpointsRPC.create({ address, kind }, { headers })
+    const endpointKind = kind === EndpointKind.NAME ? 'name' : 'proxy'
+    trackFeature({ featureId: 'own_domain.add', featureName: 'Add an own domain' }, { endpointKind })
     setAdding(false)
     if (!endpoint) return load()
     // A list that was asked for meanwhile may have it already.
-    change(endpoints => (endpoints.some(e => e.id === endpoint.id) ? endpoints : [...endpoints, endpoint]), false)
+    change(
+      endpoints => (endpoints.some(e => e.id === endpoint.id) ? endpoints : [...endpoints, endpoint]),
+      isName(endpoint) ? undefined : false,
+    )
+    // Another project may have brought the name to work, or something else may have it.
+    if (isName(endpoint)) look(endpoint)
     // It runs already, so there is nothing to wait for but Pug's own look at it.
-    if (answer?.unlistedProxy) check(endpoint.id)
+    else if (answer?.unlistedProxy) check(endpoint.id)
   }
 
-  const remove = async (id: string) => {
+  const remove = async (endpoint: Endpoint) => {
     if (!headers) return
+    const { id } = endpoint
     setRemoving(ids => [...ids, id])
     try {
       await endpointsRPC.delete({ id }, { headers })
-      trackFeature({ featureId: 'own_domain.remove', featureName: 'Remove an own domain' })
+      const endpointKind = isName(endpoint) ? 'name' : 'proxy'
+      trackFeature({ featureId: 'own_domain.remove', featureName: 'Remove an own domain' }, { endpointKind })
       change(endpoints => endpoints.filter(e => e.id !== id))
     } catch (err) {
       toastRPCError(err, t`Failed to remove the address`)
@@ -190,7 +219,9 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
   if (unsupported || (!mayAdd && !endpoints.length && !answer?.unlistedProxy)) return null
 
   const usualHost = <span translate="no">{USUAL_DOMAIN}</span>
-  const hasForm = adding || !endpoints.length
+  const proxies = endpoints.filter(endpoint => !isName(endpoint))
+  // The note on a proxy that isn't entered asks for its address, also beside a name.
+  const hasForm = adding || !endpoints.length || !!answer?.unlistedProxy
   return (
     <section>
       <SectionHeader
@@ -202,14 +233,15 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
           </Trans>
         }
       />
-      {!answer && !error && <FormSkeleton />}
+      {/* Most projects have no address yet, and see the form. */}
+      {!answer && !error && <AddressFormSkeleton hasNames={lastSeen.hasNames} />}
       {error && <LoadError message={error} retry={load} className={answer ? 'mb-4' : undefined} />}
       {answer?.unlistedProxy && <UnlistedProxy mayAdd={mayAdd} />}
       {endpoints.map(endpoint => (
         <EndpointRow
           key={endpoint.id}
           endpoint={endpoint}
-          isLast={endpoints.length === 1}
+          isLastProxy={proxies.length === 1 && proxies[0].id === endpoint.id}
           regularChecks={!!answer?.regularChecks}
           publicKey={publicKey}
           now={now}
@@ -218,7 +250,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
           removing={removing.includes(endpoint.id)}
           onCheck={() => check(endpoint.id)}
           onAskRemove={() => setAsking(endpoint.id)}
-          onRemove={() => remove(endpoint.id)}
+          onRemove={() => remove(endpoint)}
           onKeep={() => setAsking(null)}
         />
       ))}
@@ -226,6 +258,7 @@ const OwnDomain = ({ publicKey }: { publicKey?: string }) => {
         <div className={endpoints.length ? 'mt-4' : undefined}>
           {hasForm ? (
             <AddressForm
+              hasNames={answer.namesEnabled}
               isRunning={answer.unlistedProxy}
               onAdd={add}
               onCancel={adding ? () => setAdding(false) : undefined}

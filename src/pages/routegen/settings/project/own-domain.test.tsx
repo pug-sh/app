@@ -5,7 +5,12 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EndpointProblem, EndpointSchema, EndpointState } from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
+import {
+  EndpointKind,
+  EndpointProblem,
+  EndpointSchema,
+  EndpointState,
+} from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { COMPOSING } from '@/test/composing'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -175,7 +180,7 @@ describe('entering an address', () => {
       createEndpoint.mockResolvedValue({ endpoint: waiting })
       await mount()
       await setUp(` ${address} `)
-      expect(createEndpoint).toHaveBeenCalledExactlyOnceWith({ address }, HEADERS)
+      expect(createEndpoint).toHaveBeenCalledExactlyOnceWith({ address, kind: EndpointKind.PROXY }, HEADERS)
     },
   )
 
@@ -189,10 +194,10 @@ describe('entering an address', () => {
     expect(screen.getByText('www.example.com/data/*')).toBeTruthy()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(check).not.toHaveBeenCalled()
-    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
-      featureId: 'own_domain.add',
-      featureName: 'Add an own domain',
-    })
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith(
+      { featureId: 'own_domain.add', featureName: 'Add an own domain' },
+      { endpointKind: 'proxy' },
+    )
   })
 
   it("keeps the text and says the server's reason when it is refused", async () => {
@@ -357,6 +362,25 @@ describe('an address', () => {
     answers([endpoint({ ...one, problem })])
     await mount()
     expect(pageText()).toContain(words)
+  })
+
+  // The single tag for a strict CSP has no second address to get the script from.
+  it('tells a site that loads Pug only through it what it costs while it is down', async () => {
+    const { UNREACHABLE, REFUSED, OTHER_ANSWER, OTHER_PUG, NO_VISITOR } = EndpointProblem
+    const says = async (one: typeof waiting) => {
+      cleanup()
+      answers([one])
+      await mount()
+      return pageText().includes(
+        "If your site loads Pug only through this proxy, new visitors aren't counted until it works again.",
+      )
+    }
+    for (const problem of [UNREACHABLE, REFUSED, OTHER_ANSWER]) {
+      expect(await says(endpoint({ ...broken, problem }))).toBe(true)
+    }
+    // These two still answer.
+    for (const problem of [OTHER_PUG, NO_VISITOR]) expect(await says(endpoint({ ...broken, problem }))).toBe(false)
+    for (const one of [endpoint({ problem: UNREACHABLE }), ready, working, quiet]) expect(await says(one)).toBe(false)
   })
 
   it.each([

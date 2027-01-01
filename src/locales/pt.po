@@ -1165,6 +1165,14 @@ msgstr "{name} tem contraste de {has}; precisa de {needs}"
 msgid "{name} is verified"
 msgstr "Domínio {name} verificado"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "{name} leads somewhere else now. If nothing else uses it, give it the record above instead. Otherwise pick another name."
+msgstr "Agora {name} aponta para outro lugar. Se nada mais o utiliza, dê a ele o registro acima. Caso contrário, escolha outro subdomínio."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "{name} leads to {found} now. If nothing else uses it, give it the record above instead. Otherwise pick another name."
+msgstr "Agora {name} aponta para {found}. Se nada mais o utiliza, dê a ele o registro acima. Caso contrário, escolha outro subdomínio."
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "{name} signs it in."
 msgstr "{name} já cuida do acesso deste domínio."
@@ -2436,6 +2444,10 @@ msgstr "Uma mensagem foi desafixada."
 msgid "A new issuer unlinks the people who signed in through this connection. They link again by email at their next sign-in."
 msgstr "Um novo emissor desvincula as pessoas que entraram por esta conexão. Elas são vinculadas de novo pelo e-mail no próximo login."
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "A new name"
+msgstr "Um subdomínio novo"
+
 #: src/lib/standard-events.ts
 msgid "A new password was set through a reset."
 msgstr "Uma nova senha foi criada por meio de uma redefinição."
@@ -2467,6 +2479,10 @@ msgstr "Uma página foi exibida."
 #: src/lib/standard-events.ts
 msgid "A password reset was asked for."
 msgstr "Uma redefinição de senha foi solicitada."
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "A path on your site"
+msgstr "Um caminho no seu site"
 
 #: src/lib/standard-events.ts
 msgid "A paused subscription was resumed."
@@ -2591,6 +2607,14 @@ msgstr "Uma busca foi feita."
 #: src/lib/standard-events.ts
 msgid "A setting of a workspace was changed."
 msgstr "Uma configuração de um espaço de trabalho foi alterada."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "A site uses it with the two marked lines:"
+msgstr "Um site o usa com as duas linhas destacadas:"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "A site uses it with this script:"
+msgstr "Um site o usa com este script:"
 
 #: src/components/layout/sections.ts
 msgid "A starter view auto-built from your events"
@@ -2866,6 +2890,10 @@ msgstr "Adicionar linha de meta"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Add the server URL to Claude or another MCP client that can sign in, then click Allow when Pug asks."
 msgstr "Adicione a URL do servidor ao Claude ou a outro cliente MCP que permita entrar com uma conta e clique em Permitir quando o Pug pedir."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Add this record at your DNS provider and keep it there. On Cloudflare, set it to DNS only. If your provider adds your domain to the name itself, enter only the part before it, such as {part} for {whole}."
+msgstr "Adicione este registro no seu provedor de DNS e mantenha-o lá. Na Cloudflare, defina-o como “DNS only”. Se o seu provedor acrescenta o domínio ao nome por conta própria, digite só a parte antes dele, como {part} para {whole}."
 
 #: src/pages/routegen/settings/organization/connection-form.tsx
 #: src/pages/routegen/settings/organization/connection-row.tsx
@@ -3282,6 +3310,10 @@ msgstr "Uma organização pode adicionar no máximo 10 domínios."
 #: src/lib/error-reasons.ts
 msgid "An organization can add at most 10 SSO connections."
 msgstr "Uma organização pode adicionar no máximo 10 conexões SSO."
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "An organization can have at most 10 names, in all its projects together. Remove one to add another."
+msgstr "Uma organização pode ter no máximo 10 subdomínios, somando todos os seus projetos. Remova um para adicionar outro."
 
 #: src/lib/error-reasons.ts
 msgid "An organization needs at least one admin. Make someone else an admin first."
@@ -4324,6 +4356,10 @@ msgstr "Fechou {app}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Closed the app"
 msgstr "Fechou o app"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Cloudflare doesn't let it lead to Pug. If your domain is in a Cloudflare account of your own, somebody may have put a hold on it there."
+msgstr "A Cloudflare não permite que ele aponte para o Pug. Se o seu domínio está em uma conta própria da Cloudflare, alguém pode ter ativado uma retenção lá."
 
 #: src/pages/routegen/insights/helpers.ts
 msgid "Cohort {number}"
@@ -5913,6 +5949,10 @@ msgstr "Digite um nome de domínio, como acme.com"
 msgid "Enter a full link, such as https://example.com"
 msgstr "Digite um link completo, como https://example.com"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Enter a name below your domain, without a path, such as data.example.com. It can't be one where your site is, such as www.example.com."
+msgstr "Digite um subdomínio do seu domínio, sem caminho, como data.example.com. Não pode ser um em que o seu site esteja, como www.example.com."
+
 #: src/pages/routegen/settings/project/general.tsx
 msgid "Enter a timezone such as America/New_York"
 msgstr "Digite um fuso horário, como America/Sao_Paulo"
@@ -6720,6 +6760,10 @@ msgstr "Seguir o modo de cada membro"
 msgid "Follow my mode"
 msgstr "Seguir meu modo"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "For a site that runs through Cloudflare. You run a small proxy there. The hardest to block."
+msgstr "Para um site que passa pela Cloudflare. Você mantém um pequeno proxy lá. É o mais difícil de bloquear."
+
 #: src/pages/sign-in.tsx
 msgid "For accounts with a password. New to Pug? Sign up with an email link."
 msgstr "Para contas com senha. É a sua primeira vez no Pug? Crie sua conta com um link por e-mail."
@@ -6904,6 +6948,10 @@ msgstr "Baixe faturas anteriores e atualize seu cartão no portal de cobrança."
 msgid "Get this by email on Mondays"
 msgstr "Receber isto por e-mail toda segunda-feira"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Getting a certificate"
+msgstr "Obtendo um certificado"
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "Give everyone {limit}"
 msgstr "Dar {limit} a cada pessoa"
@@ -7034,6 +7082,10 @@ msgstr "Não tem <0>{names}</0>"
 msgid "Hide AI setup"
 msgstr "Ocultar “Configurar com IA”"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Hide code"
+msgstr "Ocultar código"
+
 #: src/pages/routegen/insights/formula-editor.tsx
 msgid "Hide from the chart"
 msgstr "Ocultar do gráfico"
@@ -7047,6 +7099,7 @@ msgid "Hide password"
 msgstr "Ocultar senha"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Hide record"
 msgstr "Ocultar registro"
 
@@ -7146,6 +7199,10 @@ msgstr "Como deixá-los de fora"
 msgid "How to send it"
 msgstr "Como enviar"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "How to use your own domain"
+msgstr "Como usar seu próprio domínio"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "How users move toward your key outcome."
 msgstr "Como os usuários avançam até o resultado que mais importa."
@@ -7191,16 +7248,30 @@ msgid "If a server sends them, its clock must be right and its times in UTC or w
 msgstr "Se um servidor os envia, o relógio dele precisa estar certo, e os horários precisam estar em UTC ou com a diferença do fuso."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If it's still in your site's code or in your DNS, remove it there too, unless another project or something else still uses it."
+msgstr "Se ele ainda estiver no código do seu site ou no seu DNS, remova-o de lá também, a menos que outro projeto ou outra coisa ainda o utilize."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "If people still visit your site, check that it still has the two marked lines:"
 msgstr "Se as pessoas ainda visitam o seu site, verifique se ele ainda tem as duas linhas destacadas:"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "If people still visit your site, check that it still has this script:"
 msgstr "Se as pessoas ainda visitam o seu site, verifique se ele ainda tem este script:"
 
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
 msgstr "Se outra pessoa enviou este link, você vai entrar na conta dela, não na sua."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If the name ever stops working, browsers send to {usualHost} instead."
+msgstr "Se o subdomínio parar de funcionar, os navegadores enviam os eventos para {usualHost}."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If the name ever stops working, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "Se o subdomínio parar de funcionar, os navegadores enviam os eventos para {usualHost}. Isso exige a versão {FALLBACK_SINCE} ou posterior do SDK para navegador."
 
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "If you know why, write it in the first line. It becomes the title."
@@ -7217,6 +7288,22 @@ msgstr "Se o seu proxy parar de responder, os navegadores enviam os eventos para
 #: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
 msgstr "Se o seu proxy parar de responder, os navegadores enviam os eventos para {usualHost}. Isso exige a versão {FALLBACK_SINCE} ou posterior do SDK para navegador."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your site has a Content-Security-Policy, it has to allow connections to {name} and {usualHost}."
+msgstr "Se o seu site tem uma Content-Security-Policy, ela precisa permitir conexões com {name} e {usualHost}."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your site has a Content-Security-Policy, it has to allow scripts from {name} and {cdnHost}, and connections to {name} and {usualHost}."
+msgstr "Se o seu site tem uma Content-Security-Policy, ela precisa permitir scripts de {name} e {cdnHost}, e conexões com {name} e {usualHost}."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "If your site loads Pug only through this name, new visitors aren't counted until it works again."
+msgstr "Se o seu site carrega o Pug só por este subdomínio, os novos visitantes não são contados até que ele volte a funcionar."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If your site loads Pug only through this proxy, new visitors aren't counted until it works again."
+msgstr "Se o seu site carrega o Pug só por este proxy, os novos visitantes não são contados até que ele volte a funcionar."
 
 #: src/components/event-cards/heroes.ts
 msgid "Image"
@@ -7470,6 +7557,30 @@ msgstr "Ele precisa do WebGL2, que está desativado ou não funciona neste naveg
 msgid "It stops working at once and never comes back."
 msgstr "Ele deixa de funcionar na hora e não pode ser recuperado."
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is gone. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Put the record back:"
+msgstr "O registro DNS dele não existe mais. Enquanto isso, os navegadores enviam os eventos para {usualHost}, onde bloqueadores de anúncios podem barrar mais deles. Coloque o registro de volta:"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, and it has a certificate. Now add the two marked lines to your site:"
+msgstr "O registro DNS dele está certo e ele já tem um certificado. Agora adicione ao seu site as duas linhas destacadas:"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, and it has a certificate. Now put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "O registro DNS dele está certo e ele já tem um certificado. Agora coloque isto no lugar do script do Pug no seu site e mantenha as suas próprias opções:"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record is right, but Pug can't be reached there. That's on Pug's side, so there is nothing for you to do."
+msgstr "O registro DNS dele está certo, mas não é possível chegar ao Pug por ele. O problema é do Pug, então você não precisa fazer nada."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record leads somewhere else now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
+msgstr "Agora o registro DNS dele aponta para outro lugar. Enquanto isso, os navegadores enviam os eventos para {usualHost}, onde bloqueadores de anúncios podem barrar mais deles. Volte para este:"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Its DNS record leads to {found} now. Browsers send to {usualHost} meanwhile, where ad blockers may stop more events. Change it back to this one:"
+msgstr "Agora o registro DNS dele aponta para {found}. Enquanto isso, os navegadores enviam os eventos para {usualHost}, onde bloqueadores de anúncios podem barrar mais deles. Volte para este:"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Its launch becomes the first event. It can take 15 seconds to show up here."
 msgstr "A abertura do app será o primeiro evento. Pode levar 15 segundos para aparecer aqui."
@@ -7526,6 +7637,10 @@ msgstr "Manter"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Keep it"
 msgstr "Manter"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Keep its DNS record."
+msgstr "Mantenha o registro DNS dele."
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Keep its TXT record at your DNS provider."
@@ -8380,6 +8495,11 @@ msgstr "Membro silenciado por tempo indeterminado"
 msgid "Name"
 msgstr "Nome"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgctxt "a DNS record"
+msgid "Name"
+msgstr "Nome"
+
 #: src/pages/routegen/settings/name-field.tsx
 msgid "Name must be at most 150 characters"
 msgstr "O nome deve ter no máximo 150 caracteres"
@@ -8583,6 +8703,10 @@ msgstr "Novo item {name}"
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "New key"
 msgstr "Nova chave"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "New name below your domain"
+msgstr "Novo subdomínio do seu domínio"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "New organization"
@@ -9234,6 +9358,10 @@ msgstr "Incompatível com uma média móvel ou um total acumulado"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Not working since {time}"
 msgstr "Não funciona desde: {time}"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Not working yet"
+msgstr "Ainda não funciona"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
@@ -10113,9 +10241,17 @@ msgstr "Escolha um botão"
 msgid "Pick a longer time to see the usual range"
 msgstr "Escolha um período maior para ver a faixa normal"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Pick a name you don't use yet."
+msgstr "Escolha um subdomínio que você ainda não usa."
+
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a page"
 msgstr "Escolha uma página"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Pick a path your site doesn't use yet."
+msgstr "Escolha um caminho que o seu site ainda não usa."
 
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick a span of at least a minute"
@@ -10519,6 +10655,10 @@ msgstr "Sem conexão com o Pug agora"
 msgid "Pug can't draw that emoji yet. Pick another one."
 msgstr "O Pug ainda não consegue desenhar esse emoji. Escolha outro."
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Pug can't reach it. Its DNS record goes through your own Cloudflare account. Look there for what stops Pug's check, or set the record to DNS only."
+msgstr "O Pug não consegue acessá-lo. O registro DNS dele passa pela sua própria conta da Cloudflare. Veja lá o que impede a verificação do Pug ou defina o registro como “DNS only”."
+
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug can't say yet what brings people back here."
 msgstr "O Pug ainda não consegue dizer o que traz as pessoas de volta para cá."
@@ -10831,6 +10971,7 @@ msgstr "Recarregar"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/shared-charts.tsx
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Remove"
 msgstr "Remover"
 
@@ -11892,6 +12033,10 @@ msgstr "Mostrar todos ({count})"
 msgid "Show all time"
 msgstr "Mostrar desde o início"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Show code"
+msgstr "Mostrar código"
+
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Show dark"
 msgstr "Mostrar a versão escura"
@@ -11980,6 +12125,7 @@ msgid "Show pug.sh branding"
 msgstr "Mostrar a marca pug.sh"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Show record"
 msgstr "Mostrar registro"
 
@@ -12817,6 +12963,11 @@ msgstr "Removeu da lista de desejos"
 msgid "Target"
 msgstr "Meta"
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgctxt "a DNS record"
+msgid "Target"
+msgstr "Destino"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Target in {unit}"
 msgstr "Meta em {unit}"
@@ -13124,6 +13275,14 @@ msgstr "A pessoa disse que não"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "The profile id, IP address, location finer than the city, ad-click ids and URL query strings"
 msgstr "O ID do perfil, o endereço IP, o local mais preciso que a cidade, os IDs de cliques em anúncios e os parâmetros das URLs"
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. If it's the one above, set it to DNS only. If something else uses this name, pick another one."
+msgstr "O registro passa pelo proxy da Cloudflare, então não vemos para onde ele aponta. Se for o registro acima, defina-o como “DNS only”. Se outra coisa usa este subdomínio, escolha outro."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "The record goes through Cloudflare's proxy, so we can't see where it leads. Set it to DNS only."
+msgstr "O registro passa pelo proxy da Cloudflare, então não vemos para onde ele aponta. Defina-o como “DNS only”."
 
 #: src/lib/standard-events.ts
 msgid "The recording of a call began."
@@ -13591,6 +13750,10 @@ msgid "This note was deleted."
 msgstr "Esta nota foi excluída."
 
 #: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "This one loads only through the name. While it's down, new visitors aren't counted."
+msgstr "Este só é carregado pelo subdomínio. Enquanto ele estiver fora do ar, os novos visitantes não são contados."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "This one loads only through your proxy. While that is down, new visitors aren't counted."
 msgstr "Este só é carregado pelo seu proxy. Enquanto ele estiver fora do ar, os novos visitantes não são contados."
 
@@ -13806,6 +13969,10 @@ msgstr "Este tema precisa de uma versão mais nova do Pug"
 #: src/pages/routegen/dashboards/dashboard-filters.ts
 msgid "This tile is over a query limit. {ownSentence}."
 msgstr "Este bloco passou de um limite de consulta. {ownSentence}."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "This usually takes a few minutes."
+msgstr "Isso costuma levar alguns minutos."
 
 #: src/pages/routegen/settings/tracking-health/index.page.tsx
 msgid "This usually takes a few seconds."
@@ -14331,6 +14498,7 @@ msgstr "Valor do TXT"
 
 #: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Type"
 msgstr "Tipo"
 
@@ -14780,6 +14948,7 @@ msgstr "Termo UTM"
 #: src/pages/routegen/insights/charts/treemap-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 #: src/pages/routegen/insights/explain/explain-answer.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "Value"
 msgstr "Valor"
 
@@ -15011,6 +15180,10 @@ msgid "vs prior year"
 msgstr "vs. ano anterior"
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Waiting for DNS"
+msgstr "Aguardando o DNS"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Waiting for your proxy"
 msgstr "Aguardando seu proxy"
 
@@ -15037,6 +15210,10 @@ msgstr "Ainda não conseguimos acessar {address}."
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "We can't reach {address}."
 msgstr "Não conseguimos acessar {address}."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "We can't see the record yet. A new one can take a few minutes, sometimes hours."
+msgstr "Ainda não vemos o registro. Um novo pode levar alguns minutos, às vezes horas."
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method by {deadline} to avoid an interruption."
@@ -15071,8 +15248,13 @@ msgid "We couldn't read the issuer's OpenID configuration. Check the issuer URL,
 msgstr "Não foi possível ler a configuração OpenID do emissor. Confira a URL do emissor e se ela não está em uma rede privada."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
+#: src/pages/routegen/settings/project/name-todo.tsx
 msgid "We keep checking and email you when it works, so you can close this page. Nothing changes on your site until you change its code."
 msgstr "Continuamos verificando e enviaremos um e-mail quando funcionar, então você pode fechar esta página. Nada muda no seu site até você alterar o código dele."
+
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "We keep checking while this page is open. Nothing changes on your site until you change its code."
+msgstr "Continuamos verificando enquanto esta página estiver aberta. Nada muda no seu site até você alterar o código dele."
 
 #: src/pages/sign-in.tsx
 msgid "We sent a sign-in link to {sentTo}. Click it to continue. It expires in 15 minutes."
@@ -15476,6 +15658,10 @@ msgstr "Ontem"
 msgid "You"
 msgstr "Você"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "You add one DNS record. Pug runs the rest."
+msgstr "Você adiciona um registro DNS. O Pug cuida do resto."
+
 #: src/pages/oauth-authorize.tsx
 msgid "You allow it to do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, add, change and delete things such as dashboards and chart notes, and choose which emails you get about a project. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account."
 msgstr "Você permite que ele faça o que você pode fazer nestes projetos e nos que forem adicionados às suas organizações depois: ler seus dados e os perfis dos seus usuários, adicionar, alterar e excluir itens como painéis e notas de gráficos, e escolher quais e-mails você recebe sobre um projeto. Isso inclui o que o Pug adicionar no futuro. Ele não pode excluir um projeto, apagar os dados de uma pessoa nem gerenciar membros, cobrança, chaves de API ou sua conta."
@@ -15600,6 +15786,10 @@ msgstr "Atualizações do seu tema escuro"
 msgid "Your data, the docs, support and alert emails stay as they are."
 msgstr "Seus dados, a documentação, o suporte e os e-mails de alerta continuam como estão."
 
+#: src/pages/routegen/settings/project/name-todo.tsx
+msgid "Your domain's CAA records don't allow our certificate. Add this one to them:"
+msgstr "Os registros CAA do seu domínio não permitem o nosso certificado. Adicione este a eles:"
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Your first event is in"
 msgstr "Seu primeiro evento chegou"
@@ -15715,6 +15905,10 @@ msgstr "Seu site precisa passar pela Cloudflare. Escolha um caminho que ele aind
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site refuses Pug's check. If that is its bot protection, let {paths} through."
 msgstr "Seu site recusa a verificação do Pug. Se for por causa da proteção contra bots, libere {paths}."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site still sends events through it, so change its code back first. Otherwise ad blockers may stop more of its events, and none arrive if it loads Pug only through this name. Once it's removed here, delete its DNS record too, unless another project still uses it."
+msgstr "Seu site ainda envia eventos por este subdomínio, então primeiro volte o código dele ao que era. Caso contrário, bloqueadores de anúncios podem barrar mais eventos, e nenhum chega se o site carrega o Pug só por este subdomínio. Depois de removê-lo aqui, exclua também o registro DNS dele, a menos que outro projeto ainda o utilize."
 
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."
