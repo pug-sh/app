@@ -323,6 +323,10 @@ msgstr "{all, plural, =1 {# новый посетитель, вероятно б
 msgid "{amount} divided by {divisor}"
 msgstr "{amount} разделить на {divisor}"
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "{answered, plural, one {Pug tested # thing that people do here. It isn't worth trying so far.} other {Pug tested # things that people do here. None of them is worth trying so far.}}"
+msgstr "{answered, plural, one {Pug проверил # действие из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} few {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} many {Pug проверил # действий из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.} other {Pug проверил # действия из тех, что люди здесь совершают. Пока ничего из этого пробовать не стоит.}}"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "{app} came back"
 msgstr "Приложение «{app}» снова открыто"
@@ -335,15 +339,7 @@ msgstr "{app} просит разрешения работать в Pug от в�
 msgid "{app} went to the background"
 msgstr "Приложение «{app}» свёрнуто"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "{arrivals, plural, one {{reached} of # new person so far} other {{reached} of # new people so far}}"
-msgstr "{arrivals, plural, one {пока {reached} из # нового человека} few {пока {reached} из # новых людей} many {пока {reached} из # новых людей} other {пока {reached} из # нового человека}}"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "{arrivals, plural, one {{reached} of # visit so far} other {{reached} of # visits so far}}"
-msgstr "{arrivals, plural, one {пока {reached} из # визита} few {пока {reached} из # визитов} many {пока {reached} из # визитов} other {пока {reached} из # визита}}"
-
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "{arrivals, plural, one {Of the # new person since {day}, {reached} came back in their second week.} other {Of the # new people since {day}, {reached} came back in their second week.}}"
 msgstr "{arrivals, plural, one {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} few {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} many {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.} other {Новые люди, пришедшие с {day}, вернулись на второй неделе: {reached} из #.}}"
 
@@ -449,13 +445,9 @@ msgstr "{count, plural, one {# фильтр} few {# фильтра} many {# фи
 msgid "{count, plural, one {# link} other {# links}}"
 msgstr "{count, plural, one {# ссылка} few {# ссылки} many {# ссылок} other {# ссылки}}"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "{count, plural, one {# of {of} new people does} other {# of {of} new people do}}"
-msgstr "{count, plural, one {# из {of} новых людей} few {# из {of} новых людей} many {# из {of} новых людей} other {# из {of} новых людей}}"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "{count, plural, one {# of {of} visits does} other {# of {of} visits do}}"
-msgstr "{count, plural, one {# из {of} визитов} few {# из {of} визитов} many {# из {of} визитов} other {# из {of} визитов}}"
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "{count, plural, one {# of {of} does it now.} other {# of {of} do it now.}}"
+msgstr "{count, plural, one {Сейчас это делает # из {of}.} few {Сейчас это делают # из {of}.} many {Сейчас это делают # из {of}.} other {Сейчас это делают # из {of}.}}"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "{count, plural, one {# range} other {# ranges}}"
@@ -489,6 +481,10 @@ msgstr "{count, plural, one {#+ записей} few {#+ записей} many {#+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
 msgstr "{count, plural, one {Самое раннее: {from}} few {Самое раннее: {from}} many {Самое раннее: {from}} other {Самое раннее: {from}}}"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "{count, plural, one {Only # of {of} does it now.} other {Only # of {of} do it now.}}"
+msgstr "{count, plural, one {Сейчас это делает только # из {of}.} few {Сейчас это делают только # из {of}.} many {Сейчас это делают только # из {of}.} other {Сейчас это делают только # из {of}.}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {Pug can't spot bots in it, so bots count as people.} other {Pug can't spot bots in them, so bots count as people.}}"
@@ -711,14 +707,6 @@ msgstr "{did, plural, one {Это пока сделали в # визите.} fe
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "{did, plural, one {This was done in # visit since the idea was written down on {day}.} other {This was done in # visits since the idea was written down on {day}.}}"
 msgstr "{did, plural, one {С {day}, когда идею записали, это сделали в # визите.} few {С {day}, когда идею записали, это сделали в # визитах.} many {С {day}, когда идею записали, это сделали в # визитах.} other {С {day}, когда идею записали, это сделали в # визита.}}"
-
-#: src/pages/routegen/ideas/opened-idea.tsx
-msgid "{did}, against {others}"
-msgstr "{did} против {others}"
-
-#: src/pages/routegen/ideas/idea-row.tsx
-msgid "{did}, against {others} of others like them"
-msgstr "{did} против {others} у похожих на них"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "{dirtyCount, plural, one {# change} other {# changes}}"
@@ -1072,6 +1060,10 @@ msgstr "{more, plural, one {ещё #} few {ещё #} many {ещё #} other {ещ
 msgid "{more, plural, other {and # more}}"
 msgstr "{more, plural, other {и ещё #}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{more} more"
+msgstr "Ещё {more}"
+
 #: src/components/event-cards/heroes.ts
 #: src/pages/routegen/insights/value-format.ts
 msgid "{ms}ms"
@@ -1236,10 +1228,6 @@ msgstr "{name}, дальше ничего"
 #: src/pages/routegen/profiles/_path.tsx
 msgid "{name}, nothing before it"
 msgstr "{name}, до этого ничего"
-
-#: src/pages/routegen/ideas/idea-section.tsx
-msgid "{name}, on the same day"
-msgstr "{name}, в тот же день"
 
 #: src/pages/routegen/insights/charts/path-menu.tsx
 msgid "{name}: {count}"
@@ -1583,6 +1571,11 @@ msgstr "{skipped, plural, one {Не учтено # событие: нет чис
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{skippedSpend, plural, one {# event to divide by isn't counted: it has no number to add up.} other {# events to divide by aren't counted: they have no number to add up.}}"
 msgstr "{skippedSpend, plural, one {Не учтено # событие-делитель: нет числа для суммирования.} few {Не учтены # события-делителя: нет числа для суммирования.} many {Не учтено # событий-делителей: нет числа для суммирования.} other {Не учтено # события-делителя: нет числа для суммирования.}}"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgctxt "so many people of a round number of them"
+msgid "{some} of {all}"
+msgstr "{some} из {all}"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
@@ -3095,9 +3088,9 @@ msgstr "Все недели"
 msgid "Allow"
 msgstr "Разрешить"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Almost everybody does it"
-msgstr "Это делают почти все"
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Almost everybody does this, so too few others are left to compare them with."
+msgstr "Это делают почти все, и остальных слишком мало, чтобы с ними сравнивать."
 
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Already installed."
@@ -3122,6 +3115,18 @@ msgstr "SSO требует и другая организация, подтве�
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Also turned off by another organization that verified {restrictedDomains}."
 msgstr "Это отключила и другая организация, подтвердившая {restrictedDomains}."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Also worth trying"
+msgstr "Тоже стоит попробовать"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Also worth trying: get more new visitors to do this"
+msgstr "Тоже стоит попробовать: пусть это делает больше новых посетителей"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Also worth trying: get more visitors to do this"
+msgstr "Тоже стоит попробовать: пусть это делает больше посетителей"
 
 #: src/pages/routegen/settings/theme-mode-control.tsx
 msgid "Always dark"
@@ -4050,14 +4055,6 @@ msgstr "Вернулись в эту неделю или позже"
 msgid "Campaign"
 msgstr "Кампания"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Can't be tested here"
-msgstr "Здесь нельзя проверить"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Can't be tested yet"
-msgstr "Пока нельзя проверить"
-
 #: src/pages/routegen/settings/gallery-themes.ts
 msgid "Can’t be used"
 msgstr "Не работает"
@@ -4070,9 +4067,10 @@ msgstr "Это приложение нельзя подключить"
 msgid "Can't return to the app"
 msgstr "Не удалось вернуться в приложение"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Can't tell"
-msgstr "Неясно"
+#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Can't say yet"
+msgstr "Пока неясно"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Can't tell yet"
@@ -4084,8 +4082,8 @@ msgstr "Пока неясно"
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/dashboards/row-question.tsx
 #: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/routegen/settings/add-theme.tsx
@@ -4468,10 +4466,6 @@ msgstr "Соединяйте буквы строк знаками + - * / и с�
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "come back in the second week"
 msgstr "возвращаются на второй неделе"
-
-#: src/pages/routegen/ideas/idea-section.tsx
-msgid "Coming back in the second week"
-msgstr "Возвращение на второй неделе"
 
 #: src/pages/routegen/notes/months.ts
 msgid "Coming up"
@@ -4858,11 +4852,11 @@ msgstr "Не удалось запустить демо. Попробуйте е
 msgid "Couldn't add the goal"
 msgstr "Не удалось добавить цель"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Couldn't be tested"
 msgstr "Не удалось проверить"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Couldn't be tested again."
 msgstr "Не удалось проверить ещё раз."
 
@@ -4901,7 +4895,7 @@ msgstr "Не удалось подключить приложение. Попр�
 msgid "Couldn't count it just now"
 msgstr "Не удалось посчитать прямо сейчас"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Couldn't delete the idea"
 msgstr "Не удалось удалить идею"
 
@@ -5037,7 +5031,7 @@ msgstr "Не удалось удалить цель"
 msgid "Couldn't remove the saved event"
 msgstr "Не удалось удалить сохранённое событие"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Couldn't rename the idea"
 msgstr "Не удалось переименовать идею"
 
@@ -5494,7 +5488,7 @@ msgstr "По умолчанию: {name}"
 #: src/pages/routegen/dashboards/shared-charts.tsx
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 #: src/pages/routegen/dashboards/tiles.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Delete"
 msgstr "Удалить"
@@ -5545,7 +5539,7 @@ msgstr "Удалить ссылку на график «{name}»?"
 msgid "Delete the tile"
 msgstr "Удалить виджет"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Delete?"
 msgstr "Удалить?"
@@ -5622,7 +5616,7 @@ msgstr "Тип устройства"
 msgid "Devices"
 msgstr "Устройства"
 
-#: src/pages/routegen/ideas/idea-section.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgctxt "those who did it, over a column"
 msgid "Did it"
 msgstr "Кто сделал"
@@ -5703,10 +5697,6 @@ msgstr "Уникальные события, записанные во всех 
 #: src/pages/routegen/insights/spend-row.tsx
 msgid "Divided by"
 msgstr "Делитель"
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "do {name}"
-msgstr "доходят до события {name}"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Do an event"
@@ -5901,10 +5891,6 @@ msgstr "Каждая неделя"
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Each works in every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
 msgstr "Каждое работает во всех проектах организаций, в которых вы состояли при подключении. Если отключить приложение, его следующий запрос не пройдёт."
-
-#: src/pages/routegen/ideas/idea-section.tsx
-msgid "Earlier that day"
-msgstr "Раньше в тот же день"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
@@ -6480,6 +6466,7 @@ msgstr "Не удалось загрузить домены"
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 #: src/pages/routegen/replays/[sessionId]/index.page.tsx
 msgid "Failed to load events"
 msgstr "Не удалось загрузить события"
@@ -6702,14 +6689,6 @@ msgstr "Просмотров страниц меньше обычного: {coun
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "Fewer screen views than usual: {count}"
 msgstr "Просмотров экранов меньше обычного: {count}"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "fewer than 1 of {of} new people do"
-msgstr "меньше 1 из {of} новых людей"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "fewer than 1 of {of} visits do"
-msgstr "меньше 1 из {of} визитов"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "Fewer users than usual: {count}"
@@ -7100,7 +7079,7 @@ msgstr "Получаем сертификат"
 msgid "Give everyone {limit}"
 msgstr "Дать всем {limit}"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Give it a name"
 msgstr "Дайте ей название"
 
@@ -7131,10 +7110,6 @@ msgstr "Цели"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Goals are counted within a day of first opening it."
 msgstr "Цели считаются в течение суток после того, как посетитель впервые его открыл."
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Goes the other way"
-msgstr "Всё наоборот"
 
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Good"
@@ -7262,6 +7237,10 @@ msgstr "Прочитать что-нибудь через ИИ-ассистен�
 msgid "Have an AI assistant use a tool"
 msgstr "Использовать инструмент через ИИ-ассистента"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Have an idea of your own?"
+msgstr "Есть своя идея?"
+
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Have an invoice payment fail"
 msgstr "Не суметь оплатить счёт"
@@ -7281,6 +7260,10 @@ msgstr "Скрыть код"
 #: src/pages/routegen/insights/formula-editor.tsx
 msgid "Hide from the chart"
 msgstr "Скрыть с графика"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Hide how Pug knows"
+msgstr "Скрыть, откуда Pug это знает"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Hide notes"
@@ -7330,10 +7313,6 @@ msgstr "Самая высокая конверсия"
 msgid "Highest first, sort Lowest first instead"
 msgstr "Сначала наибольшие, изменить на «сначала наименьшие»"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Holds up"
-msgstr "Подтверждается"
-
 #: src/pages/routegen/insights/explain/explain-rows.ts
 msgid "Host"
 msgstr "Хост"
@@ -7365,7 +7344,7 @@ msgstr "Часы"
 msgid "Hours counted"
 msgstr "Учтено часов"
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 #: src/pages/routegen/profiles/_cookieless.tsx
 msgid "How consent works"
 msgstr "Как работает согласие"
@@ -7373,6 +7352,10 @@ msgstr "Как работает согласие"
 #: src/pages/routegen/settings/project/general.tsx
 msgid "How days, weeks and months are grouped in insights and dashboards."
 msgstr "По нему считаются дни, недели и месяцы в отчётах и на дашбордах."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "How does Pug know?"
+msgstr "Откуда Pug это знает?"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "How far values usually are from the average"
@@ -7709,7 +7692,7 @@ msgstr "Счёт не оплачен"
 msgid "Invoice paid"
 msgstr "Счёт оплачен"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Is a goal"
 msgstr "Уже цель"
 
@@ -7744,6 +7727,14 @@ msgstr "Подтверждается на {holding}."
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "It knows what its own names mean, and can only guess at others."
 msgstr "Pug знает, что значат его собственные названия, а об остальных может только догадываться."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "It looks good at first, but similar people who don't do it come back about as often."
+msgstr "На первый взгляд всё хорошо, но похожие люди, которые этого не делают, возвращаются примерно так же часто."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "It looks good at first, but similar visitors who don't do it reach “{goal}” about as often."
+msgstr "На первый взгляд всё хорошо, но похожие посетители, которые этого не делают, доходят до результата «{goal}» примерно так же часто."
 
 #: src/pages/routegen/dashboards/use-incoming.ts
 msgid "It may come from another version of Pug."
@@ -7869,6 +7860,22 @@ msgstr "Не удаляйте его TXT-запись у своего DNS-про
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Keep the name"
 msgstr "Не менять"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Keep these, they help with something else. They just don't lead to “{goal}”."
+msgstr "Оставьте как есть: это помогает в другом. Просто оно не приводит к результату «{goal}»."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Keep these, your goals need them. They just don't bring people back."
+msgstr "Оставьте как есть: это нужно для ваших целей. Просто оно не возвращает людей."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Keep this, it helps with something else"
+msgstr "Оставьте как есть: это помогает в другом"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Keep this, your goals need it"
+msgstr "Оставьте как есть: это нужно для ваших целей"
 
 #: src/pages/routegen/settings/project/api-keys.tsx
 msgid "Key"
@@ -8113,6 +8120,10 @@ msgstr "Выход, {duration} в звонке"
 msgid "legend"
 msgstr "легенда"
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Less about this"
+msgstr "Скрыть подробности"
+
 #: src/components/event-filters/filter-model.ts
 msgid "less or equal"
 msgstr "меньше или равно"
@@ -8137,6 +8148,11 @@ msgstr "Разрешить людям с почтой на ваших домен
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Let people view this dashboard without an account."
 msgstr "Позвольте другим смотреть этот дашборд без аккаунта."
+
+#: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Let Pug test it"
+msgstr "Проверить в Pug"
 
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Lets you sign in without a link by email."
@@ -8257,6 +8273,7 @@ msgstr "Загружайте Pug и отправляйте события чер
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
 #: src/components/skeleton-rows.tsx
+#: src/pages/routegen/ideas/index.page.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/overview/traffic-ranked-list.tsx
 #: src/pages/routegen/replays/index.page.tsx
@@ -8290,6 +8307,7 @@ msgstr "Загружаем эмодзи…"
 
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 msgid "Loading event names..."
 msgstr "Загружаем названия событий…"
 
@@ -8430,10 +8448,6 @@ msgstr "Сделать моей светлой темой"
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my theme"
 msgstr "Сделать моей темой"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Makes no difference"
-msgstr "Разницы нет"
 
 #: src/components/billing/usage-banner.tsx
 msgid "Manage billing →"
@@ -8637,18 +8651,23 @@ msgstr "Понедельники"
 msgid "Month"
 msgstr "Месяц"
 
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/insights/retention-totals.ts
 msgctxt "over dates"
 msgid "Month"
 msgstr "Месяц"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Month by month"
 msgstr "По месяцам"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More {name} events than usual: {count}"
 msgstr "Событий {name} больше обычного: {count}"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "More about this"
+msgstr "Подробнее об этом"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/chart-menu.tsx
@@ -8711,9 +8730,17 @@ msgstr "Больше всего конверсий"
 msgid "Most frequent events"
 msgstr "Самые частые события"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Most new visitors do these anyway."
+msgstr "Большинство новых посетителей делает это и так."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
 msgstr "Большинство повторов на {otherSites} приходит не от браузерного SDK, поэтому найдите в своём коде, что отправляет <0>{PAGE_VIEW}</0>."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Most visitors do these anyway."
+msgstr "Большинство посетителей делает это и так."
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
@@ -8746,7 +8773,7 @@ msgstr "Без звука бессрочно"
 #: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/goals/index.page.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/insights/formula-editor.tsx
 #: src/pages/routegen/settings/organization/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
@@ -8814,10 +8841,6 @@ msgstr "Нужен период не длиннее 4 лет"
 #: src/lib/granularity.ts
 msgid "Needs a time range of at most 6 hours"
 msgstr "Нужен период не длиннее 6 часов"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Needs more people"
-msgstr "Нужно больше людей"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
@@ -8946,11 +8969,6 @@ msgstr "Новый дашборд «{typed}»"
 #: src/pages/routegen/goals/index.page.tsx
 msgid "New goal"
 msgstr "Новая цель"
-
-#: src/pages/routegen/ideas/idea-form.tsx
-#: src/pages/routegen/ideas/index.page.tsx
-msgid "New idea"
-msgstr "Новая идея"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "New item"
@@ -9203,6 +9221,7 @@ msgid "No emoji found"
 msgstr "Эмодзи не найдены"
 
 #: src/components/event-filters/pickers.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 msgid "No event names"
 msgstr "Нет названий событий"
 
@@ -9217,6 +9236,7 @@ msgstr "У этого посетителя нет событий"
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/events.tsx
@@ -9295,7 +9315,7 @@ msgstr "С фильтрами дашборда данных о местопол�
 msgid "No metered events in this window"
 msgstr "За этот период учтённых событий нет"
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "No new person has their second week behind them yet."
 msgstr "Ни у кого из новых людей ещё не прошла вторая неделя."
 
@@ -9513,6 +9533,10 @@ msgstr "пока никто из {total}"
 msgid "None of its events has come in. This chart fills by itself once one does."
 msgstr "Ни одно из его событий ещё не пришло. График заполнится сам, когда придёт хотя бы одно."
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "None of these has been tested yet"
+msgstr "Ни одна из этих идей ещё не проверена"
+
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 #: src/pages/routegen/settings/project/saved-events.tsx
@@ -9599,13 +9623,9 @@ msgstr "Не видно: Pug не увидел этого ни у них, ни �
 msgid "Not set"
 msgstr "Не задано"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Not tested yet"
 msgstr "Ещё не проверена"
-
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Not the whole time"
-msgstr "Подтверждается не всегда"
 
 #: src/theme/format.ts
 msgid "Not valid JSON"
@@ -9622,6 +9642,11 @@ msgstr "Не работает с {time}"
 #: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Not working yet"
 msgstr "Пока не работает"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Not worth pushing"
+msgstr "Не стоит продвигать"
 
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
@@ -9699,6 +9724,10 @@ msgstr "Ничего не произошло"
 msgid "Nothing reported to the payment provider yet this billing period."
 msgstr "За этот расчётный период платёжному провайдеру пока ничего не передано."
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Nothing stands out yet"
+msgstr "Пока ничего не выделяется"
+
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "Nothing to compare with yet: this chart has no data from the weeks before."
 msgstr "Сравнить пока не с чем: на этом графике нет данных за предыдущие недели."
@@ -9767,6 +9796,18 @@ msgstr "из {total}"
 #: src/pages/routegen/insights/constants.ts
 msgid "Of a property"
 msgstr "По свойству"
+
+#: src/pages/routegen/ideas/details.tsx
+msgid "Of all new people, {share} come back in their second week."
+msgstr "Из всех новых людей на второй неделе возвращается {share}."
+
+#: src/pages/routegen/ideas/details.tsx
+msgid "Of all visits, {share} reach {result}."
+msgstr "Из всех визитов до результата «{result}» доходит {share}."
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Of the {arrivals, plural, one {# visit} other {# visits}} since {day}, {reached} reached “{name}”."
+msgstr "Из {arrivals, plural, one {# визита} few {# визитов} many {# визитов} other {# визита}} с {day} до результата «{name}» дошло {reached}."
 
 #: src/pages/routegen/insights/new-and-lost.ts
 msgid "of the day before"
@@ -9839,10 +9880,6 @@ msgstr "На всех остальных это сделало слишком м
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "On average"
 msgstr "В среднем"
-
-#: src/pages/routegen/ideas/idea-section.tsx
-msgid "On the first day"
-msgstr "В первый день"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "On the way from one event to another, or instead of it"
@@ -9956,10 +9993,6 @@ msgstr "только один раз"
 msgid "Only one release"
 msgstr "Только одна версия"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Only shows who is keen"
-msgstr "Просто это делают самые активные"
-
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "op"
 msgstr "условие"
@@ -9970,6 +10003,10 @@ msgstr "условие"
 #: src/pages/shared-password.tsx
 msgid "Open"
 msgstr "Открыть"
+
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Open {name}"
+msgstr "Открыть страницу {name}"
 
 #: src/pages/routegen/ideas/in-words.ts
 msgid "Open a file from a conversation"
@@ -10009,6 +10046,10 @@ msgstr "Откройте его там и добавьте этот маршру
 msgid "Open the app"
 msgstr "Открыть приложение"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Open the screen “{name}”"
+msgstr "Открыть экран «{name}»"
+
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "Откройте эту страницу в отдельной вкладке"
@@ -10024,10 +10065,6 @@ msgstr "Открыто"
 #: src/components/event-cards/hero-views.tsx
 msgid "Opened {app}"
 msgstr "Приложение «{app}» открыто"
-
-#: src/pages/routegen/ideas/event-name.tsx
-msgid "Opened {name}"
-msgstr "Открыта страница {name}"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Opened in a new tab"
@@ -10159,7 +10196,7 @@ msgstr "Другой, от {least} до {most}"
 msgid "Others can change the dates"
 msgstr "Другие могут менять даты"
 
-#: src/pages/routegen/ideas/idea-section.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Others like them"
 msgstr "Похожие на них"
 
@@ -10407,6 +10444,10 @@ msgstr "Люди"
 msgid "People are filtered by <0>{names}</0>, but the event you divide by isn't, so these numbers can read too low."
 msgstr "К людям применён фильтр (<0>{names}</0>), а к событию-делителю нет, поэтому эти числа могут быть занижены."
 
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "People coming back"
+msgstr "Люди, которые возвращаются"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People count once they have done the second event, so a number falls when somebody joins with less."
 msgstr "Человек учитывается с того момента, как у него произошло второе событие, поэтому число снижается, когда добавляется кто-то с меньшим значением."
@@ -10431,33 +10472,33 @@ msgstr "Отсчёт начинается, когда первое событи�
 msgid "People start when they do the first event in the time range, even if it isn't their first time."
 msgstr "Отсчёт начинается, когда у человека происходит первое событие в этом периоде, даже если раньше оно уже было."
 
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who do {what} more often {then} later that day."
-msgstr "Люди, у которых есть событие {what}, позже в тот же день чаще {then}."
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "People who did this used to come back more often than similar people. Those who came since don't."
+msgstr "Раньше люди, которые это делали, возвращались чаще похожих на них. Среди пришедших позже это уже не так."
 
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who do {what} on their first day {then} more often."
-msgstr "Люди, у которых в первый день есть событие {what}, чаще {then}."
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "People who do these come back less often."
+msgstr "Люди, которые это делают, возвращаются реже."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "People who do these don't come back more often than similar people."
+msgstr "Люди, которые это делают, возвращаются не чаще похожих на них."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "People who do this came back more often than similar people, but only part of the time."
+msgstr "Люди, которые это делают, возвращались чаще похожих на них, но не всё время."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "People who do this come back about as often as similar people who don't."
+msgstr "Люди, которые это делают, возвращаются примерно так же часто, как похожие на них, которые этого не делают."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "People who do this come back less often than similar people who don't."
+msgstr "Люди, которые это делают, возвращаются реже похожих на них, которые этого не делают."
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People who never did the second event count too."
 msgstr "Те, у кого второго события не было, тоже учитываются."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who open {what} more often {then} later that day."
-msgstr "Люди, которые открывают страницу {what}, позже в тот же день чаще {then}."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who open {what} on their first day {then} more often."
-msgstr "Люди, которые в первый день открывают страницу {what}, чаще {then}."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who press {what} more often {then} later that day."
-msgstr "Люди, которые нажимают кнопку {what}, позже в тот же день чаще {then}."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "People who press {what} on their first day {then} more often."
-msgstr "Люди, которые в первый день нажимают кнопку {what}, чаще {then}."
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "People who sign in through SSO with an email on a verified domain join this organization."
@@ -10562,7 +10603,7 @@ msgid "Pick an emoji"
 msgstr "Выбрать эмодзи"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
-#: src/pages/routegen/goals/choice-pickers.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 msgid "Pick an event"
 msgstr "Выберите событие"
 
@@ -10629,10 +10670,6 @@ msgstr "Выберите свойство для суммирования"
 #: src/pages/routegen/goals/pick-goals.tsx
 msgid "Pick what counts"
 msgstr "Выбрать, что считать"
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "pick what they do"
-msgstr "выберите, что они делают"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. A chart without one draws nothing."
@@ -10757,6 +10794,10 @@ msgstr "Сделано в"
 msgid "Prefix"
 msgstr "Префикс"
 
+#: src/pages/routegen/ideas/thing-name.tsx
+msgid "Press “{name}”"
+msgstr "Нажать кнопку «{name}»"
+
 #: src/pages/routegen/dashboards/copy.atoms.ts
 msgid "Press {keys} on any dashboard to paste it."
 msgstr "Чтобы вставить, нажмите {keys} на любом дашборде."
@@ -10764,10 +10805,6 @@ msgstr "Чтобы вставить, нажмите {keys} на любом да�
 #: src/pages/routegen/dashboards/copy.atoms.ts
 msgid "Press {keys} on the Dashboards page of any project to paste it."
 msgstr "Чтобы вставить, нажмите {keys} на странице «Дашборды» любого проекта."
-
-#: src/pages/routegen/ideas/event-name.tsx
-msgid "Pressed {name}"
-msgstr "Нажата кнопка «{name}»"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Previous best"
@@ -10955,6 +10992,10 @@ msgstr "Pug добавляет заметку, когда с какого-то �
 msgid "Pug asks for the openid, profile and email scopes, and your provider must send the email claim."
 msgstr "Pug запрашивает области доступа (scope) openid, profile и email, а ваш поставщик должен передавать поле (claim) email."
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Pug can probably say more around {day}."
+msgstr "Примерно к {day} Pug, вероятно, сможет сказать больше."
+
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Pug can't be reached right now"
 msgstr "Pug сейчас недоступен"
@@ -10967,19 +11008,19 @@ msgstr "Pug пока не умеет рисовать это эмодзи. Вы�
 msgid "Pug can't reach it. Its DNS record goes through your own Cloudflare account. Look there for what stops Pug's check, or set the record to DNS only."
 msgstr "Pug не может к нему обратиться. Его DNS-запись проходит через ваш собственный аккаунт Cloudflare. Посмотрите там, что мешает проверке Pug, или переключите запись на «DNS only»."
 
-#: src/pages/routegen/ideas/top-notes.tsx
-msgid "Pug can't say yet what brings people back here."
-msgstr "Pug пока не может сказать, что возвращает сюда людей."
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Pug can't say what brings people back here"
+msgstr "Pug не может сказать, что возвращает сюда людей"
 
 #: src/pages/routegen/ideas/goal-idea.tsx
 msgid "Pug can't tell any more whether <0>your idea</0> about this holds up."
 msgstr "Pug больше не может сказать, подтверждается ли <0>ваша идея</0> о тех, кто это делает."
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug can't tell whether visitors who haven't accepted cookies come back, so only the others count here."
 msgstr "Pug не может узнать, возвращаются ли посетители, которые не приняли cookie, поэтому здесь учитываются только остальные."
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug can't tell who comes back here, because visitors haven't accepted cookies."
 msgstr "Pug не может узнать, кто сюда возвращается, потому что посетители не приняли cookie."
 
@@ -10994,6 +11035,10 @@ msgstr "Пока неясно. Pug нужны 50 просмотров стран
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Пока неясно. Pug нужны четыре недели данных о событии, которое отправляет достаточно людей."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Pug compared them with similar people in two ways, and the two don't agree. More people won't settle it."
+msgstr "Pug сравнил их с похожими людьми двумя способами, и результаты не совпали. Если людей станет больше, это ничего не прояснит."
 
 #: src/pages/oauth-authorize.tsx
 msgid "Pug couldn't confirm who this app is: its details are missing or invalid."
@@ -11011,9 +11056,14 @@ msgstr "Pug не смог загрузить данные, чтобы устан
 msgid "Pug counts arrivals, pages and where visitors come from by <0>{PAGE_VIEW}</0> and <1>{SCREEN_VIEW}</1> alone."
 msgstr "Кто пришёл, откуда и какие страницы открыл, Pug узнаёт только по <0>{PAGE_VIEW}</0> и <1>{SCREEN_VIEW}</1>."
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug does it tonight."
 msgstr "Pug проверит её ночью."
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgctxt "several ideas"
+msgid "Pug does it tonight."
+msgstr "Pug проверит их ночью."
 
 #: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
@@ -11027,7 +11077,7 @@ msgstr "События в Pug есть с {day}, поэтому в первые 
 msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
 msgstr "Это событие есть в Pug с {day}, поэтому в первые недели новыми выглядят и те, у кого оно было раньше."
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
 msgstr "В последнее время Pug не проверял идеи по ночам, поэтому их числа не меняются, пока кто-нибудь не откроет идею и не проверит её ещё раз."
 
@@ -11043,16 +11093,24 @@ msgstr "Pug в каталоге Claude"
 msgid "Pug is listening"
 msgstr "Pug слушает"
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
 msgstr "Pug здесь недавно, поэтому поначалу все кажутся новыми. Проверить, возвращаются ли люди, можно начиная с {answers} на тех, кто приходит после {start}, а то, что люди делают в тот же день, можно проверять уже сейчас."
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug looks whether people who do it on their first day {then} more often than similar people."
+msgstr "Pug проверит, правда ли, что люди, которые делают это в первый день, чаще {then}, чем похожие на них."
+
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug looks whether visitors who do it {then} later that day more often than similar visitors."
+msgstr "Pug проверит, правда ли, что посетители, которые это делают, позже в тот же день чаще {then}, чем похожие на них."
+
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."
 msgstr "Pug каждую ночь заново проверяет ваши идеи и ответит, когда людей наберётся достаточно."
 
-#: src/pages/routegen/ideas/idea-row.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug tries again tonight."
 msgstr "Ночью Pug попробует ещё раз."
 
@@ -11149,8 +11207,8 @@ msgid "Ranking"
 msgstr "Рейтинг"
 
 #: src/pages/routegen/ideas/idea-form.tsx
-msgid "reach {name}"
-msgstr "достигают цели «{name}»"
+msgid "reach “{name}”"
+msgstr "доходят до результата «{name}»"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Reach a goal"
@@ -11400,11 +11458,11 @@ msgstr "Удаление из чата"
 msgid "Removed the reaction"
 msgstr "Реакция убрана"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Rename"
 msgstr "Переименовать"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Rename the idea"
 msgstr "Переименовать идею"
 
@@ -11745,7 +11803,7 @@ msgstr "Субботы"
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/settings/name-field.tsx
 #: src/pages/routegen/settings/organization/connection-form.tsx
@@ -11941,6 +11999,7 @@ msgid "Search values..."
 msgstr "Поиск значений…"
 
 #: src/pages/routegen/ideas/idea-form.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 msgid "Search..."
 msgstr "Поиск…"
 
@@ -12466,6 +12525,10 @@ msgstr "Показать тёмную, для дальтоников"
 msgid "Show dark, high contrast"
 msgstr "Показать тёмную, высокий контраст"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Show fewer"
+msgstr "Свернуть"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Show labels"
 msgstr "Показывать подписи"
@@ -12722,6 +12785,14 @@ msgstr "Регистрации"
 #: src/pages/routegen/settings/theme-large-preview.tsx
 msgid "Signups by week"
 msgstr "Регистрации"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "similar people who don't"
+msgstr "похожих людей, которые этого не делают"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "similar visitors who don't"
+msgstr "похожих посетителей, которые этого не делают"
 
 #: src/pages/routegen/notes/period.ts
 msgid "Since {day}"
@@ -13261,10 +13332,6 @@ msgstr "Ещё идёт?"
 msgid "Stop typing a message"
 msgstr "Перестать набирать сообщение"
 
-#: src/pages/routegen/ideas/verdicts.ts
-msgid "Stopped holding up"
-msgstr "Больше не подтверждается"
-
 #: src/components/event-cards/hero-views.tsx
 msgid "Stopped typing"
 msgstr "Набор текста прекращён"
@@ -13309,6 +13376,7 @@ msgstr "Предложения и число посетителей за пос�
 #: src/components/event-filters/value-editors.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
+#: src/pages/routegen/ideas/thing-picker.tsx
 #: src/pages/routegen/insights/count-once-per-chip.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
 #: src/pages/routegen/settings/project/timezone-picker.tsx
@@ -13491,15 +13559,12 @@ msgstr "Целевые линии выше 100 % не рисуются."
 msgid "Terms agreed with us"
 msgstr "Условия по договорённости"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Test again"
 msgstr "Проверить ещё раз"
 
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Test it"
-msgstr "Проверить"
-
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Test now"
 msgstr "Проверить"
 
@@ -13508,15 +13573,15 @@ msgstr "Проверить"
 msgid "Test this"
 msgstr "Проверить идею"
 
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
 msgid "Tested just now."
 msgstr "Только что проверена."
 
-#: src/pages/routegen/ideas/verdicts.ts
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Tested too early"
 msgstr "Проверена слишком рано"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "Testing"
 msgstr "Проверяем…"
 
@@ -13908,6 +13973,10 @@ msgstr "Здесь нет писем, которые можно включить
 msgid "There may be more."
 msgstr "Могут быть и другие."
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "There were no visits so far."
+msgstr "Визитов пока не было."
+
 #: src/pages/routegen/insights/formula.ts
 msgid "There's a \")\" with no \"(\" before it."
 msgstr "Перед «)» нет «(»."
@@ -14048,7 +14117,7 @@ msgstr "Это приложение работает на вашем компь�
 msgid "This board's filters take this tile over a query limit. {sentSentence}."
 msgstr "С фильтрами дашборда этот виджет превышает лимит запроса. {sentSentence}."
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 msgid "This can take up to a minute."
 msgstr "Это может занять до минуты."
 
@@ -14661,6 +14730,14 @@ msgstr "Показать или скрыть боковую панель"
 msgid "tone"
 msgstr "оценка"
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Too early to say what brings people back"
+msgstr "Пока рано говорить, что возвращает людей"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Too early to say what leads to “{name}”"
+msgstr "Пока рано говорить, что приводит к результату «{name}»"
+
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few"
@@ -14678,10 +14755,6 @@ msgstr "слишком мало для линии"
 msgid "Too few got there to say how many it takes."
 msgstr "До результата дошло слишком мало людей, чтобы сказать, сколько нужно."
 
-#: src/pages/routegen/ideas/sentences.tsx
-msgid "Too few others are left to compare them with."
-msgstr "Остальных слишком мало, чтобы с ними сравнивать."
-
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "too few people"
 msgstr "слишком мало людей"
@@ -14690,9 +14763,17 @@ msgstr "слишком мало людей"
 msgid "too few people for a line"
 msgstr "слишком мало людей для линии"
 
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Too few people have done any of these so far."
+msgstr "Пока слишком мало людей сделали хоть что-то из этого."
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few so far"
 msgstr "пока слишком мало"
+
+#: src/pages/routegen/ideas/no-answer.tsx
+msgid "Too few visitors have done any of these so far."
+msgstr "Пока слишком мало посетителей сделали хоть что-то из этого."
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Too few: under 100 visitors, and under 10 who did it. The share could be chance."
@@ -14931,7 +15012,8 @@ msgstr "Измените фильтры или выберите другой п�
 #: src/pages/demo.tsx
 #: src/pages/magic-link.tsx
 #: src/pages/oauth-authorize.tsx
-#: src/pages/routegen/ideas/opened-idea.tsx
+#: src/pages/routegen/ideas/details.tsx
+#: src/pages/routegen/ideas/one-thing.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 #: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/insights/explain/explain-answer.tsx
@@ -14941,11 +15023,6 @@ msgstr "Измените фильтры или выберите другой п�
 msgid "Try again"
 msgstr "Попробовать ещё раз"
 
-#: src/pages/routegen/ideas/idea-row.tsx
-msgctxt "where there is little room"
-msgid "Try again"
-msgstr "Повторить"
-
 #: src/pages/shared-dashboard.tsx
 msgid "Try reloading it."
 msgstr "Попробуйте обновить её."
@@ -14953,6 +15030,14 @@ msgstr "Попробуйте обновить её."
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Try reloading this dashboard."
 msgstr "Попробуйте загрузить этот дашборд ещё раз."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Try this next: get more new visitors to do this"
+msgstr "Попробуйте теперь: пусть это делает больше новых посетителей"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Try this next: get more visitors to do this"
+msgstr "Попробуйте теперь: пусть это делает больше посетителей"
 
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Trying again every few seconds."
@@ -15653,6 +15738,30 @@ msgstr "Посетители, отказавшиеся от cookie, не вхо�
 msgid "Visitors who declined cookies get a new id every day, so each would look new. They are always left out here."
 msgstr "Посетители, отказавшиеся от cookie, каждый день получают новый ID, поэтому каждый из них выглядел бы новым. Здесь они никогда не учитываются."
 
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Visitors who did this used to reach “{goal}” more often than similar visitors. Those who came since don't."
+msgstr "Раньше посетители, которые это делали, доходили до результата «{goal}» чаще похожих на них. Среди пришедших позже это уже не так."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Visitors who do these don't reach “{goal}” more often than similar visitors."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» не чаще похожих на них."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Visitors who do these reach “{goal}” less often."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» реже."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Visitors who do this reach “{goal}” about as often as similar visitors who don't."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» примерно так же часто, как похожие на них, которые этого не делают."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Visitors who do this reach “{goal}” less often than similar visitors who don't."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» реже похожих на них, которые этого не делают."
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "Visitors who do this reached “{goal}” more often than similar visitors, but only part of the time."
+msgstr "Посетители, которые это делают, доходили до результата «{goal}» чаще похожих на них, но не всё время."
+
 #: src/components/cookieless-note.tsx
 msgid "Visitors who haven't accepted tracking don't get a profile."
 msgstr "У посетителей, не согласившихся на отслеживание, нет профиля."
@@ -15856,6 +15965,18 @@ msgstr "Сколько рекламная кампания стоила за о�
 msgid "What counts"
 msgstr "Что считать"
 
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "What do you think brings people back?"
+msgstr "Что, по-вашему, возвращает людей?"
+
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "What do you think leads to “{name}”?"
+msgstr "Что, по-вашему, приводит к результату «{name}»?"
+
+#: src/pages/routegen/ideas/index.page.tsx
+msgid "What do you want more of?"
+msgstr "Чего вы хотите больше?"
+
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "What everyone in this project sees, unless they pick their own"
 msgstr "Её видят все участники проекта, которые не выбрали свою"
@@ -15940,9 +16061,13 @@ msgstr "Что они делали дальше"
 msgid "What they do more often"
 msgstr "Что они делают чаще"
 
-#: src/pages/routegen/ideas/top-notes.tsx
+#: src/pages/routegen/ideas/no-answer.tsx
 msgid "What they do on the same day can still be tested."
 msgstr "То, что они делают в тот же день, проверить всё же можно."
+
+#: src/components/layout/sections.ts
+msgid "What to try next, from what people do here"
+msgstr "Что попробовать дальше, судя по тому, что здесь делают люди"
 
 #: src/pages/routegen/goals/index.page.tsx
 msgid "What visitors do"
@@ -16023,6 +16148,14 @@ msgstr "Все, кто это сделал"
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "who didn't get there"
 msgstr "которые не дошли"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "who do it come back"
+msgstr "человек, которые это делают, возвращаются"
+
+#: src/pages/routegen/ideas/one-thing.tsx
+msgid "who do it reach “{goal}” that day"
+msgstr "посетителей, которые это делают, доходят до «{goal}» в тот же день"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "who got there"
@@ -16146,6 +16279,10 @@ msgstr "Работает для показателей «Посетители» 
 msgid "Workspace"
 msgstr "Рабочее пространство"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "Worth trying"
+msgstr "Стоит попробовать"
+
 #: src/pages/routegen/insights/analysis.ts
 msgid "Would count returning users again"
 msgstr "Вернувшиеся пользователи учитывались бы повторно"
@@ -16157,10 +16294,6 @@ msgstr "Напишите формулу, например B / A."
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Write a short note here."
 msgstr "Напишите здесь короткую заметку."
-
-#: src/pages/routegen/ideas/index.page.tsx
-msgid "Write down what you think brings people back, and Pug tests it on people who were here already."
-msgstr "Запишите, что, по-вашему, возвращает людей, и Pug проверит это на тех, кто здесь уже был."
 
 #: src/pages/routegen/dashboards/upsert-dashboard.ts
 msgid "Write something in {name}"
@@ -16336,10 +16469,6 @@ msgstr "Первое событие пришло"
 #: src/pages/routegen/overview/first-event-tile.tsx
 msgid "Your first event turns this page into your dashboard."
 msgstr "Когда придёт первое событие, здесь появится обзор."
-
-#: src/components/layout/sections.ts
-msgid "Your ideas about why people come back or reach a goal, and whether they hold up"
-msgstr "Почему люди возвращаются или достигают цели: ваши идеи и то, подтверждаются ли они"
 
 #: src/components/billing/usage-banner.tsx
 msgid "Your last payment failed. Update your payment method by {deadline} to keep your plan."

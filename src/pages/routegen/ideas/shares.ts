@@ -21,8 +21,7 @@ const isEnough = (share: number, of: number) => {
 // It never says all of them short of that.
 const countOf = (share: number, of: number) => Math.min(Math.round(share * of), share < 1 ? of - 1 : of)
 
-// A share as so many of the smallest round number of people that is enough. A count of 0 can be a few of more people,
-// which `baseLine` says as fewer than one.
+// A share as so many of the smallest round number of people that is enough. A count of 0 can be a few of more people.
 export const outOf = (share: number) => {
   const of = SIZES.find(size => isEnough(share, size)) ?? 10_000
   return { count: countOf(share, of), of }

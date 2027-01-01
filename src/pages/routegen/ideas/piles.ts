@@ -104,9 +104,13 @@ export const pilesOf = <Goal>(aim: Aim<Goal>, aims: Aim<Goal>[]) => {
   }
 }
 
-/** The few names of a pile that stand on the page, and how many more it has. The one shown large keeps its place. */
+/**
+ * The few names of a pile that stand on the page, and how many more it has. The one shown large keeps its place. Nothing
+ * where each has a reason of its own, which its name can't do without.
+ */
 export const shortListOf = <Goal>(things: Thing<Goal>[], { most, large }: { most: number; large?: Thing<Goal> }) => {
   const plain = things.filter(({ reason }) => !reason || reason === 'same')
+  if (plain.length === 0) return undefined
   const withName = plain.filter(hasName)
   const few = (withName.length > 0 ? withName : plain).slice(0, most)
   const names = things.filter(thing => few.includes(thing) || thing === large)

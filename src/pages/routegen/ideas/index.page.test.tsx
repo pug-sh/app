@@ -1,28 +1,32 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { pageEvent } from '@/test/goal-events'
 import { answer, CALL, globex, HEADERS, have, held, inAcme, PRICING } from '@/test/goals'
-import { goalsRPC } from '@/test/goals-rpc'
+import { goalsRPC, trackFeature } from '@/test/goals-rpc'
 import {
-  at,
+  choices,
+  chosen,
   comparison,
   EXPORTED,
+  haveEvents,
   haveIdeas,
   INVITED,
   idea,
   ideasAnswer,
+  large,
   mount,
+  namesIn,
   reaching,
+  shown,
   test,
   UNTESTED,
   WAITING,
 } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
-import { named } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 vi.mock('@/api/rpc', async () => {
@@ -36,150 +40,154 @@ vi.mock('@/analytics/pug', async importOriginal => ({
   trackFeature: (await import('@/test/goals-rpc')).trackFeature,
 }))
 
-const NOW = new Date('2026-09-21T12:00:00Z')
+const TO_CALL = reaching(CALL.event as NonNullable<typeof CALL.event>)
 const READ = idea({
   id: 'i6',
   displayName: 'Read the prices',
   event: pageEvent('/pricing', '/pricing/'),
-  outcome: reaching(CALL.event as NonNullable<typeof CALL.event>),
+  outcome: TO_CALL,
   test: test(Verdict.NO_DIFFERENCE, {
-    comparison: comparison({ reachedShare: 0.066, othersReachedShare: 0.06, restReachedShare: 0.05 }),
-    arrivalCount: 84n,
-    reachedCount: 6n,
+    comparison: comparison({ didCount: 30n, reachedShare: 0.066, othersReachedShare: 0.06, restReachedShare: 0.05 }),
   }),
 })
-
-const section = (name: string) => within(screen.getByRole('region', { name: named(name) }))
-const heads = (name: string) =>
-  section(name)
-    .queryAllByRole('columnheader')
-    .map(({ textContent }) => textContent)
-// What a row says without what it does, a line for each cell.
-const rows = (name: string) =>
-  section(name)
-    .getAllByRole('row')
-    .slice(1)
-    .map(row =>
-      within(row)
-        .getAllByRole('cell')
-        .slice(0, 4)
-        .map(({ textContent }) => textContent),
-    )
+const press = (name: string) => act(async () => fireEvent.click(screen.getByRole('button', { name })))
 
 beforeEach(() => {
   vi.resetAllMocks()
-  vi.setSystemTime(NOW)
+  vi.setSystemTime(new Date('2026-09-21T12:00:00Z'))
+  localStorage.clear()
   window.history.replaceState(null, '', '/p/p1/ideas')
   have()
+  haveEvents()
 })
 afterEach(() => void vi.useRealTimers())
 
-describe('the list', () => {
-  it('says for each idea what was found, what holds up first', async () => {
-    haveIdeas(WAITING, EXPORTED, INVITED)
-    await mount()
+it('has one thing to try, and beside it what else there is', async () => {
+  haveIdeas(WAITING, EXPORTED, INVITED)
+  await mount()
+  expect(screen.getByRole('heading', { level: 1, name: 'Ideas' })).toBeTruthy()
+  expect(screen.getByText('What to try next, from what people do here')).toBeTruthy()
+  expect(large().textContent).toBe('Friend invited')
+  expect(namesIn('Not worth pushing')).toEqual(['Report exported'])
+  expect(namesIn("Can't say yet")).toEqual(['Theme changed'])
+})
 
-    expect(screen.getByRole('heading', { name: 'Ideas' })).toBeTruthy()
-    const name = 'Coming back in the second week'
-    expect(heads(name)).toEqual(['On the first day', 'Did it', 'Others like them'])
-    expect(section(name).getAllByText('22 of 100 new people do')[0]).toBeTruthy()
-    expect(rows(name)).toEqual([
-      ['friend_invited', '34%', '27%', 'Holds up34%, against 27% of others like them'],
-      ['report_exported', '40%', '38%', 'Only shows who is keen40%, against 38% of others like them'],
-      [
-        'theme_changed',
-        '',
-        '',
-        "Needs more people120 people did it so far, it takes about 400. That's more than a year at this pace.",
-      ],
-    ])
-  })
-
-  it('puts the ideas about a goal under its name, with visits in place of people', async () => {
+describe('what somebody wants more of', () => {
+  it('is coming back, a goal, or what else an idea is about', async () => {
     have(PRICING, CALL)
-    haveIdeas(READ, INVITED)
+    haveIdeas(READ, idea({ ...EXPORTED, outcome: reaching({ kind: 'paid' }) }))
     await mount()
-
-    expect(
-      screen
-        .getAllByRole('region')
-        .map(each => each.getAttribute('aria-labelledby') && within(each).getAllByRole('columnheader')[0].textContent),
-    ).toEqual(['On the first day', 'Earlier that day'])
-    const name = 'Call us, on the same day'
-    expect(section(name).getAllByText('6 of 84 visits so far')[0]).toBeTruthy()
-    expect(rows(name)).toEqual([
-      ['Read the pricesOpened /pricing', '6.6%', '6.0%', 'Makes no difference6.6%, against 6.0% of others like them'],
-    ])
+    expect(choices()).toEqual(['People coming back', 'Pricing', 'Call us', 'Paid'])
   })
 
-  // Beside the note that Pug can't recognize anybody here, it would read as if nobody had come.
-  it('says that nobody came where no note does', async () => {
-    const nobody = { arrivalCount: 0n, reachedCount: 0n, firstArrivalTime: undefined }
-    haveIdeas(
-      idea({ ...WAITING, test: test(Verdict.NEEDS_MORE_PEOPLE, { ...nobody, cookielessCount: 40n }) }),
-      idea({ ...READ, outcome: reaching({ kind: 'paid' }), test: test(Verdict.NEEDS_MORE_PEOPLE, nobody) }),
-    )
-    await mount()
-    expect(screen.getByText(/visitors haven't accepted cookies/)).toBeTruthy()
-    expect(section('Coming back in the second week').queryByText(/new people/)).toBeNull()
-    expect(section('paid, on the same day').getAllByText('0 of 0 visits so far')[0]).toBeTruthy()
+  it('decides what the page shows, and is chosen again the next time', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    shown('i1')
+    const store = await mount()
+    expect(chosen()).toBe('People coming back')
+    await press('Call us')
+    expect(chosen()).toBe('Call us')
+    expect(large().textContent).toBe('Nothing stands out yet')
+    expect(namesIn('Not worth pushing')).toEqual(['Read the prices'])
+    // It would show that one again after a reload.
+    expect(window.location.search).toBe('')
+    expect(trackFeature).toHaveBeenCalledWith({ featureId: 'ideas.choose', featureName: 'Choose what to get more of' })
+
+    cleanup()
+    await mount(store)
+    expect(chosen()).toBe('Call us')
+    // After a reload too.
+    expect(localStorage.getItem('pug:ideas::p1')).toContain('Book a call')
   })
 
-  it('has no columns for numbers that no row has', async () => {
-    haveIdeas(WAITING, UNTESTED)
+  it('has a form of its own where no idea is about it', async () => {
+    have(PRICING)
+    haveIdeas(INVITED)
     await mount()
-    expect(heads('Coming back in the second week')).toEqual(['On the first day'])
+    await press('Pricing')
+    expect(large().textContent).toBe('What do you think leads to “Pricing”?')
+    expect(screen.queryByRole('region')).toBeNull()
+  })
+
+  // A link leads to one idea, which says nothing about what somebody wants more of.
+  it('follows a link to an idea, but not for the next time', async () => {
+    have(CALL)
+    haveIdeas(INVITED, READ)
+    shown('i6', 'open')
+    const store = await mount()
+    expect(chosen()).toBe('Call us')
+    expect(large().textContent).toBe('Read the prices')
+
+    cleanup()
+    window.history.replaceState(null, '', '/p/p1/ideas')
+    await mount(store)
+    expect(chosen()).toBe('People coming back')
+  })
+
+  // Whatever outcome a newer server adds has no words here, and its ideas would stand under a wrong choice.
+  it('leaves out an idea about something it has no words for', async () => {
+    haveIdeas(idea({ id: 'x', event: { kind: 'walked' }, outcome: {} }))
+    await mount()
+    expect(choices()).toEqual(['People coming back'])
+    expect(screen.queryByText('Walked')).toBeNull()
   })
 
   // A page translator would make them words that nobody here has seen.
   it("keeps the project's own words as they are", async () => {
     have(CALL)
     haveIdeas(READ, idea({ ...EXPORTED, outcome: reaching({ kind: 'paid' }) }))
+    shown('i6')
     await mount()
-    for (const words of ['Read the prices', '/pricing', 'Call us', 'report_exported', 'paid']) {
-      expect(screen.getAllByText(words)[0].closest('[translate="no"]')).toBeTruthy()
+    for (const words of ['Read the prices', 'Call us', 'Paid']) {
+      for (const each of screen.getAllByText(words)) expect(each.closest('[translate="no"]')).toBeTruthy()
     }
   })
+})
 
-  // Whatever outcome a newer server adds has no place here, and its ideas would stand under a wrong heading.
-  it('has an idea of each kind it knows, and no empty section', async () => {
-    haveIdeas(idea({ id: 'x', event: { kind: 'walked' }, outcome: {} }))
+describe('an address', () => {
+  // The rows of an older page could be open side by side.
+  it('shows the first idea in it that there still is', async () => {
+    haveIdeas(INVITED, EXPORTED, WAITING)
+    window.history.replaceState(null, '', '/p/p1/ideas?open=gone,i2,i3')
     await mount()
-    expect(screen.queryAllByRole('region')).toEqual([])
+    expect(large().textContent).toBe('Report exported')
+  })
+
+  it('shows what it always does where that idea is gone', async () => {
+    haveIdeas(INVITED, EXPORTED)
+    shown('gone')
+    await mount()
+    expect(large().textContent).toBe('Friend invited')
   })
 })
 
 describe('before there is a list', () => {
+  const ASKS = 'What do you think brings people back?'
+
   it('never says there are no ideas before the answer', async () => {
     const list = held()
     ideasRPC.list.mockReturnValue(list.call)
     await mount()
     expect(screen.getByText('Loading')).toBeTruthy()
-    expect(screen.queryByText(/No ideas yet/)).toBeNull()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New idea' }).disabled).toBe(true)
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
 
     await list.land(ideasAnswer([]))
 
     expect(screen.queryByText('Loading')).toBeNull()
-    expect(screen.getByText('No ideas yet.')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'Write down what you think brings people back, and Pug tests it on people who were here already.',
-      ),
-    ).toBeTruthy()
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New idea' }).disabled).toBe(false)
+    expect(large().textContent).toBe(ASKS)
   })
 
-  // Or its heading would change from the event to the goal's name.
+  // Or a choice would change from the event to the goal's name.
   it('waits for the names of the goals', async () => {
     const goals = held()
     goalsRPC.list.mockReturnValue(goals.call)
     haveIdeas(READ)
     await mount()
-    expect(screen.queryByRole('region')).toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
 
     await goals.land(answer([CALL]))
-    expect(section('Call us, on the same day')).toBeTruthy()
+    expect(chosen()).toBe('Call us')
   })
 
   it('goes without the goals when they cannot be read', async () => {
@@ -187,7 +195,7 @@ describe('before there is a list', () => {
     goalsRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     haveIdeas(READ)
     await mount()
-    expect(section('Book a call, on the same day')).toBeTruthy()
+    expect(chosen()).toBe('Press “Book a call”')
   })
 
   it('says that it could not load, and tries again', async () => {
@@ -195,11 +203,11 @@ describe('before there is a list', () => {
     ideasRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     await mount()
     expect(screen.getByText("Couldn't load the ideas")).toBeTruthy()
-    expect(screen.queryByText(/No ideas yet/)).toBeNull()
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
 
     haveIdeas(INVITED)
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
-    expect(screen.getByText('friend_invited')).toBeTruthy()
+    await press('Retry')
+    expect(large().textContent).toBe('Friend invited')
     expect(screen.queryByText("Couldn't load the ideas")).toBeNull()
   })
 
@@ -213,15 +221,15 @@ describe('before there is a list', () => {
 
     haveIdeas(READ)
     have(CALL)
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
-    expect(section('Call us, on the same day')).toBeTruthy()
+    await press('Retry')
+    expect(chosen()).toBe('Call us')
   })
 
   it('says that this server has no ideas', async () => {
     ideasRPC.list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))
     await mount()
     expect(screen.getByText("This Pug server doesn't have ideas yet.")).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'New idea' })).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText('Loading')).toBeNull()
   })
 
@@ -231,102 +239,88 @@ describe('before there is a list', () => {
     const list = held()
     ideasRPC.list.mockReturnValue(list.call)
     await act(async () => store.set(activeProjectAtom, globex))
-    expect(screen.queryByText('friend_invited')).toBeNull()
+    expect(screen.queryByText('Friend invited')).toBeNull()
 
     await list.land(ideasAnswer([EXPORTED]))
     expect(ideasRPC.list).toHaveBeenLastCalledWith({}, { headers: { 'x-project-id': 'p2' } })
-    expect(screen.getByText('report_exported')).toBeTruthy()
+    expect(namesIn('Not worth pushing')).toEqual(['Report exported'])
+  })
+
+  // What somebody wants more of in one project says nothing about the next.
+  it('chooses again in another project', async () => {
+    have(PRICING)
+    haveIdeas(INVITED)
+    const store = await mount()
+    await press('Pricing')
+    await act(async () => store.set(activeProjectAtom, globex))
+    expect(chosen()).toBe('People coming back')
   })
 })
 
 describe('who may only look', () => {
-  it('reads everything, and is offered nothing that is refused', async () => {
-    haveIdeas(INVITED, UNTESTED)
-    await mount(inAcme(OrgRole.VIEWER))
-    expect(screen.getByText('Holds up')).toBeTruthy()
-    expect(screen.getByText('Not tested yet')).toBeTruthy()
-    fireEvent.click(screen.getByText('friend_invited'))
-    // Its rows still open.
-    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
-      'friend_invited',
-      'tour_finished',
-    ])
-  })
-
   it('is not told to write one', async () => {
     haveIdeas()
     await mount(inAcme(OrgRole.VIEWER))
     expect(screen.getByText('No ideas yet.')).toBeTruthy()
-    expect(screen.queryByText(/Write down/)).toBeNull()
+    expect(screen.queryByText(/What do you think/)).toBeNull()
   })
-})
 
-it('says once at the top what keeps ideas from an answer', async () => {
-  const init = { arrivalCount: 0n, reachedCount: 0n, countingStartTime: at('2026-09-12') }
-  const waiting = (id: string) => idea({ id, event: { kind: id }, test: test(Verdict.NEEDS_MORE_PEOPLE, init) })
-  haveIdeas(waiting('a'), waiting('b'))
-  await mount()
-  expect(screen.getAllByText(/^Pug is new here/)).toHaveLength(1)
-  expect(screen.getAllByText("Can't be tested yet")).toHaveLength(2)
-  expect(screen.queryByText('Needs more people')).toBeNull()
-})
-
-it('says the same of an older test, now that the first visitors have accepted cookies', async () => {
-  const waiting = (id: string, init: Parameters<typeof test>[1]) =>
-    idea({ id, event: { kind: id }, test: test(Verdict.NEEDS_MORE_PEOPLE, { arrivalCount: 0n, ...init }) })
-  haveIdeas(
-    waiting('a', { cookielessCount: 900n, testTime: at('2026-09-19') }),
-    waiting('b', { countingStartTime: at('2026-09-20') }),
-  )
-  await mount()
-  expect(screen.getByText(/^Pug is new here/)).toBeTruthy()
-  expect(screen.getAllByText("Can't be tested yet")).toHaveLength(2)
-})
-
-// Its numbers are from a day on which nobody could count, and stay that until the next test.
-it('says of a test that it came too early once the first ones count', async () => {
-  vi.setSystemTime(new Date('2026-09-28T12:00:00Z'))
-  const init = { arrivalCount: 0n, countingStartTime: at('2026-09-12'), testTime: at('2026-09-26') }
-  haveIdeas(idea({ id: 'a', event: { kind: 'a' }, test: test(Verdict.NEEDS_MORE_PEOPLE, init) }))
-  await mount()
-  expect(screen.getByText('Tested too early')).toBeTruthy()
-  expect(screen.getByText(/can be tested from Sep 27 on/)).toBeTruthy()
-  expect(screen.queryByText(/Nobody with their second week behind them/)).toBeNull()
+  it('reads everything, and is offered nothing that is refused', async () => {
+    haveIdeas(UNTESTED, INVITED)
+    shown('i1', 'open')
+    await mount(inAcme(OrgRole.VIEWER))
+    expect(screen.getByText(/^Of those who did this, 34% came back/)).toBeTruthy()
+    await press('Tour finished')
+    expect(screen.getByText('Not tested yet')).toBeTruthy()
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+      'People coming back',
+      'Less about this',
+      'Friend invited',
+      'Tour finished',
+    ])
+  })
 })
 
 it('marks all of its text, and none of the customer', async () => {
   speakTestLanguage()
   have(CALL, PRICING)
-  haveIdeas(
-    idea({
-      ...INVITED,
-      test: test(Verdict.HOLDS_UP, {
-        comparison: comparison({
-          reachedShare: 0.34,
-          othersReachedShare: 0.27,
-          restReachedShare: 0.19,
-          months: [
-            { month: '2026-07', reachedShare: 0.35, othersReachedShare: 0.28 },
-            { month: '2026-08', reachedShare: 0.33, othersReachedShare: 0.26 },
-          ],
-          systems: [
-            { system: 'Android', verdict: Verdict.HOLDS_UP },
-            { system: 'Windows', verdict: Verdict.NEEDS_MORE_PEOPLE },
-          ],
-        }),
-        laterComparison: { didCount: 64n, neededCount: 400n },
+  const known = idea({
+    ...INVITED,
+    test: test(Verdict.HOLDS_UP, {
+      comparison: comparison({
+        didCount: 30n,
+        reachedShare: 0.34,
+        othersReachedShare: 0.27,
+        restReachedShare: 0.19,
+        months: [
+          { month: '2026-07', reachedShare: 0.35, othersReachedShare: 0.28 },
+          { month: '2026-08', reachedShare: 0.33, othersReachedShare: 0.26 },
+        ],
+        systems: [
+          { system: 'Android', verdict: Verdict.HOLDS_UP },
+          { system: 'Windows', verdict: Verdict.NEEDS_MORE_PEOPLE },
+        ],
       }),
+      laterComparison: { didCount: 64n, neededCount: 400n },
     }),
-    READ,
-    WAITING,
-    UNTESTED,
-  )
-  window.history.replaceState(null, '', '/p/p1/ideas?open=i1,i6,i3,i4')
-  await mount()
+  })
+  haveIdeas(known, READ, WAITING, UNTESTED, EXPORTED)
+  for (const { id } of [known, READ, WAITING, UNTESTED]) {
+    shown(id, 'open')
+    await mount()
+    expect(screen.getByText(wide('Rename'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+    cleanup()
+  }
 
-  expect(screen.getByText(wide('Holds up'))).toBeTruthy()
-  expect(screen.getAllByText(wide('Rename'))).toHaveLength(4)
-  expect(unmarkedTexts()).toEqual([])
+  // And where nothing is worth trying.
+  for (const ideas of [[WAITING], [EXPORTED], [UNTESTED]]) {
+    window.history.replaceState(null, '', '/p/p1/ideas')
+    haveIdeas(...ideas)
+    await mount()
+    expect(unmarkedTexts()).toEqual([])
+    cleanup()
+  }
 })
 
 it('asks for both lists once, in its project', async () => {

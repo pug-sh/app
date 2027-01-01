@@ -1,5 +1,5 @@
 import { isFieldSet } from '@bufbuild/protobuf'
-import { msg, plural, t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import {
   type Comparison,
   ComparisonSchema,
@@ -10,23 +10,8 @@ import {
 import { fmtDate, startOfDay } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { outOf } from './shares'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
-
-// What a row says about its idea.
-export const VERDICT_LABELS = {
-  [Verdict.UNSPECIFIED]: undefined,
-  [Verdict.HOLDS_UP]: msg`Holds up`,
-  [Verdict.ONLY_KEEN]: msg`Only shows who is keen`,
-  [Verdict.NO_DIFFERENCE]: msg`Makes no difference`,
-  [Verdict.OTHER_WAY]: msg`Goes the other way`,
-  [Verdict.NOT_THROUGHOUT]: msg`Not the whole time`,
-  [Verdict.ALMOST_EVERYBODY]: msg`Almost everybody does it`,
-  [Verdict.NEEDS_MORE_PEOPLE]: msg`Needs more people`,
-  [Verdict.STOPPED_HOLDING_UP]: msg`Stopped holding up`,
-  [Verdict.CANNOT_TELL]: msg`Can't tell`,
-}
 
 export interface Shares {
   // Of those who did it and have others like them, and of these others.
@@ -47,7 +32,7 @@ const sharesIn = (comparison?: Comparison): Shares | undefined =>
       }
     : undefined
 
-// The shares that a row shows, and those from before the idea was written down. None where they would only look like an
+// The shares that are shown, and those from before the idea was written down. None where they would only look like an
 // answer: with too few people, whatever lies between them could be chance, and where Pug can't tell, a second comparison
 // contradicts them.
 export const sharesOf = ({ test }: Idea) => {
@@ -131,7 +116,7 @@ export const obstacleTo = (idea: Idea) => {
   // 14 days later the first who count have their second week behind them. A test looks at whole days, so it finds them
   // from the day after on.
   const answers = new Date(start.getTime() + 15 * DAY_MS)
-  // What the row says is as old as the test, so its time decides. One early on that day can have found somebody.
+  // What the page says is as old as the test, so its time decides. One early on that day can have found somebody.
   const tested = tsToDate(test.testTime)
   const isTooNew = test.arrivalCount === 0n && (!tested || answers > tested)
   return isTooNew ? { is: 'new' as const, start, answers } : undefined
@@ -143,13 +128,6 @@ export const obstacleHere = (ideas: Idea[]) => {
   const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
   const [latest] = ideas.filter(idea => isReturn(idea) && idea.test).sort((a, b) => testMs(b) - testMs(a))
   return latest && obstacleTo(latest)
-}
-
-// What a row says about such an idea.
-export const OBSTACLE_LABELS = {
-  new: msg`Can't be tested yet`,
-  cookieless: msg`Can't be tested here`,
-  early: msg`Tested too early`,
 }
 
 // Which of them it is. Once a new test could find somebody, the last one only came too early.
@@ -214,24 +192,4 @@ export const waitingLine = (idea: Idea, now = new Date()) => {
   if (expected) return soFar
   const pace = t`That's more than a year at this pace.`
   return `${soFar}${sentenceGap()}${pace}`
-}
-
-// How many get there whatever they do before, for the heading over all the ideas about it.
-export const baseLine = (test: IdeaTest, isAboutReturn: boolean) => {
-  const arrivals = Number(test.arrivalCount)
-  if (isEarly(test)) {
-    const reached = formatCount(Number(test.reachedCount))
-    return isAboutReturn
-      ? plural(arrivals, { one: `${reached} of # new person so far`, other: `${reached} of # new people so far` })
-      : plural(arrivals, { one: `${reached} of # visit so far`, other: `${reached} of # visits so far` })
-  }
-
-  const { count, of: total } = outOf(Number(test.reachedCount) / arrivals)
-  const of = formatCount(total)
-  if (count === 0) {
-    return isAboutReturn ? t`fewer than 1 of ${of} new people do` : t`fewer than 1 of ${of} visits do`
-  }
-  return isAboutReturn
-    ? plural(count, { one: `# of ${of} new people does`, other: `# of ${of} new people do` })
-    : plural(count, { one: `# of ${of} visits does`, other: `# of ${of} visits do` })
 }

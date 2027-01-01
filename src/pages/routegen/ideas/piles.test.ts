@@ -177,8 +177,8 @@ describe('the names on the page', () => {
   const short = (ideas: Idea[], largeId?: string) => {
     const { notWorth } = pilesIn(ideas)
     const large = notWorth.find(({ idea: { id } }) => id === largeId)
-    const { names, more } = shortListOf(notWorth, { most: 3, large })
-    return [idsOf(names), more]
+    const list = shortListOf(notWorth, { most: 3, large })
+    return list && [idsOf(list.names), list.more]
   }
 
   it('are a few, without addresses and without what has another reason', () => {
@@ -198,8 +198,9 @@ describe('the names on the page', () => {
     expect(short([page('/a', 9n), page('/b', 8n), page('/c', 7n), page('/d', 6n)])).toEqual([['/a', '/b', '/c'], 1])
   })
 
-  it('are none where each has another reason', () => {
-    expect(short([tested('c', Verdict.OTHER_WAY)])).toEqual([[], 1])
+  // A name can't do without that one.
+  it('are no list where each has another reason', () => {
+    expect(short([tested('c', Verdict.OTHER_WAY)])).toBeUndefined()
   })
 
   // Or it would be gone from its list by the press that showed it.

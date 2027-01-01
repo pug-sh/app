@@ -8,9 +8,9 @@ import ProjectLink from '@/components/project-link'
 import { sentenceGap } from '@/lib/intl'
 import { goalsAtom } from '../goals/goals.atoms'
 import { sameEvent } from '../goals/same-event'
-import { ResultName } from './event-name'
 import { ideasAtom } from './ideas.atoms'
 import { shareFormat } from './shares'
+import { ResultName } from './thing-name'
 import { isReturn, limitOf, sharesOf } from './verdicts'
 
 // What pug can say of an idea that held up before.

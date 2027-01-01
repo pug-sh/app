@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { type ReactNode, useState } from 'react'
+import { type Ref, useId, useState } from 'react'
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import type { Goal, GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
@@ -15,8 +15,8 @@ import { FieldError } from '@/components/ui/field'
 import { Popover, PopoverContent } from '@/components/ui/popover'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { createEntry } from '@/hooks/use-event-filters'
 import { isComposing } from '@/lib/composing'
-import { getSeriesColor } from '@/lib/event-colors'
 import { sizeViolation } from '@/lib/goal-link'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { filterSchemaAtom, filterSchemaErrorAtom } from '@/pages/routegen/events/filter-schema.atoms'
@@ -24,59 +24,48 @@ import { ChoiceFilters, ChoicePicker, ChoiceTypes, nothingOf, PickerButton, star
 import { CountLine } from '../goals/count-line'
 import { choiceOf, eventOf, type GoalChoice, isComplete } from '../goals/goal-event'
 import { sameEvent } from '../goals/same-event'
-import { ResultName } from './event-name'
+import type { Aim } from './aims'
 import { writeIdeaAtom } from './ideas.atoms'
+import { LARGE } from './no-answer'
+import { AimName } from './thing-name'
+import { EventItem, ThingPicker } from './thing-picker'
 
-// What an idea says that people do more often: come back, reach a goal, or do any event.
-type Result = { is: 'return' } | { is: 'goal'; goal: Goal } | { is: 'event'; event: EventFilter }
-
-const resultEvent = (result: Result) => {
-  if (result.is === 'return') return undefined
-  return result.is === 'goal' ? result.goal.event : result.event
-}
-
-const ResultPhrase = ({ result }: { result?: Result }) => {
-  if (!result) return <Trans>pick what they do</Trans>
-  if (result.is === 'return') return <Trans>come back in the second week</Trans>
-  const event = resultEvent(result)
-  if (!event) return null
-  const name = <ResultName goal={result.is === 'goal' ? result.goal : undefined} event={event} />
-  return result.is === 'goal' ? <Trans>reach {name}</Trans> : <Trans>do {name}</Trans>
-}
-
-const ResultPicker = ({
-  result,
+// What the idea is to get more of, which is the choice over the page as well.
+const AimPicker = ({
+  aim: { event: picked, goal: pickedGoal },
   goals,
   except,
   onPick,
 }: {
-  result?: Result
+  aim: Aim<Goal>
   goals: Goal[]
   // What the idea is about, which can't be its own result. None before it is picked.
   except?: EventFilter
-  onPick: (result: Result) => void
+  // With nothing where people come back.
+  onPick: (event?: EventFilter) => void
 }) => {
   const [open, setOpen] = useState(false)
   const events = useAtomValue(filterSchemaAtom)?.events
   const eventsError = useAtomValue(filterSchemaErrorAtom)
-  const pick = (picked: Result) => {
+  const pick = (event?: EventFilter) => {
     setOpen(false)
-    onPick(picked)
+    onPick(event)
   }
-  const otherGoals = goals.filter(({ event }) => !sameEvent(event, except))
+  const otherGoals = goals.filter(({ event }) => event && !sameEvent(event, except))
   // Without the goals', which have a name of their own above.
   const otherEvents = events
     ?.map(({ name }) => create(EventFilterSchema, { kind: name }))
     .filter(event => ![except, ...goals.map(goal => goal.event)].some(each => sameEvent(each, event)))
+  const name = picked && <AimName event={picked} goal={pickedGoal} />
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PickerButton>
         <span className="truncate">
-          <ResultPhrase result={result} />
+          {name ? <Trans>reach “{name}”</Trans> : <Trans>come back in the second week</Trans>}
         </span>
       </PickerButton>
-      <PopoverContent align="start" className="w-64 p-0">
+      <PopoverContent align="start" className="w-80 p-0">
         <Command>
           <CommandInput placeholder={t`Search...`} className="text-xs" />
           <CommandList label={t`What they do more often`}>
@@ -85,8 +74,8 @@ const ResultPicker = ({
               <CommandItem
                 value="result:return"
                 keywords={[t`come back in the second week`]}
-                onSelect={() => pick({ is: 'return' })}
-                data-checked={result?.is === 'return'}
+                onSelect={() => pick()}
+                data-checked={!picked}
                 className="py-1.5 text-xs"
               >
                 <Trans>come back in the second week</Trans>
@@ -94,17 +83,17 @@ const ResultPicker = ({
             </CommandGroup>
             {otherGoals.length > 0 && (
               <CommandGroup heading={t`Reach a goal`}>
-                {otherGoals.map(goal => (
+                {otherGoals.map(({ id, displayName, event }) => (
                   <CommandItem
-                    key={goal.id}
-                    value={`goal:${goal.id}`}
-                    keywords={[goal.displayName]}
-                    onSelect={() => pick({ is: 'goal', goal })}
-                    data-checked={result?.is === 'goal' && result.goal.id === goal.id}
+                    key={id}
+                    value={`goal:${id}`}
+                    keywords={[displayName]}
+                    onSelect={() => pick(event)}
+                    data-checked={id === pickedGoal?.id}
                     className="py-1.5 text-xs"
                   >
                     <span translate="no" className="truncate">
-                      <TwemojiText>{goal.displayName}</TwemojiText>
+                      <TwemojiText>{displayName}</TwemojiText>
                     </span>
                   </CommandItem>
                 ))}
@@ -118,21 +107,12 @@ const ResultPicker = ({
             {!!otherEvents?.length && (
               <CommandGroup heading={t`Do an event`}>
                 {otherEvents.map(event => (
-                  <CommandItem
+                  <EventItem
                     key={event.kind}
-                    value={event.kind}
-                    onSelect={() => pick({ is: 'event', event })}
-                    data-checked={result?.is === 'event' && result.event.kind === event.kind}
-                    className="gap-1.5 py-1.5 text-xs"
-                  >
-                    <span
-                      className="size-1 shrink-0 rounded-full"
-                      style={{ backgroundColor: getSeriesColor(event.kind).dot }}
-                    />
-                    <span translate="no" className="truncate">
-                      {event.kind}
-                    </span>
-                  </CommandItem>
+                    kind={event.kind}
+                    isPicked={sameEvent(event, picked)}
+                    onPick={() => pick(event)}
+                  />
                 ))}
               </CommandGroup>
             )}
@@ -141,63 +121,6 @@ const ResultPicker = ({
       </PopoverContent>
     </Popover>
   )
-}
-
-// The idea in one sentence with two blanks. Whole for each way it can read: a page is opened, a button pressed and an
-// event done, and only people who are new can come back in their second week.
-const Sentence = ({
-  type,
-  isAboutReturn,
-  what,
-  then,
-}: {
-  type: GoalChoice['type']
-  isAboutReturn: boolean
-  what: ReactNode
-  then: ReactNode
-}) => {
-  if (isAboutReturn) {
-    switch (type) {
-      case 'page':
-        return (
-          <Trans>
-            People who open {what} on their first day {then} more often.
-          </Trans>
-        )
-      case 'button':
-        return (
-          <Trans>
-            People who press {what} on their first day {then} more often.
-          </Trans>
-        )
-      case 'event':
-        return (
-          <Trans>
-            People who do {what} on their first day {then} more often.
-          </Trans>
-        )
-    }
-  }
-  switch (type) {
-    case 'page':
-      return (
-        <Trans>
-          People who open {what} more often {then} later that day.
-        </Trans>
-      )
-    case 'button':
-      return (
-        <Trans>
-          People who press {what} more often {then} later that day.
-        </Trans>
-      )
-    case 'event':
-      return (
-        <Trans>
-          People who do {what} more often {then} later that day.
-        </Trans>
-      )
-  }
 }
 
 // How many did it, and never how many got to the result: whoever saw that first would try until one fits.
@@ -212,44 +135,51 @@ const countText = ({ visitorCount, afterArrivingVisitorCount }: GoalCounts, kind
   })
 }
 
+/** Asks what somebody thinks leads to an aim, and lets pug test it. */
 export const IdeaForm = ({
   start,
+  autoFocus,
+  aim,
   goals,
+  heading,
+  onChoose,
   onClose,
   onWritten,
 }: {
   // The event that it is filled in with.
   start?: EventFilter
+  // Whether somebody asked for it, and it doesn't stand there by itself.
+  autoFocus: boolean
+  aim: Aim<Goal>
   goals: Goal[]
-  onClose: () => void
-  onWritten: (idea: Idea) => void
+  heading: Ref<HTMLHeadingElement>
+  onChoose: (event?: EventFilter) => void
+  // Left out where there is nothing behind it to go back to.
+  onClose?: () => void
+  onWritten: (idea?: Idea) => void
 }) => {
+  const titleId = useId()
   const store = useStore()
   const goalsRPC = useAtomValue(goalsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const write = useSetAtom(writeIdeaAtom)
-  // By the events and goals there are as the form opens. Ones that come in later would change it under someone's hands.
-  const [startsWith] = useState(() => startType(store.get(filterSchemaAtom)?.events))
-  const [choice, setChoice] = useState<GoalChoice>(() => (start ? choiceOf(start) : nothingOf(startsWith)))
-  // An app lives by who comes back, and a website by its goals.
-  const [result, setResult] = useState<Result | undefined>(() => {
-    if (startsWith === 'event') return { is: 'return' }
-    const goal = goals.find(each => !sameEvent(each.event, start))
-    return goal && { is: 'goal', goal }
-  })
+  // By the events there are as the form opens. Ones that come in later would change it under someone's hands.
+  const [choice, setChoice] = useState<GoalChoice>(() =>
+    start ? choiceOf(start) : nothingOf(startType(store.get(filterSchemaAtom)?.events)),
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
 
   const event = create(EventFilterSchema, eventOf(choice))
   const picked = isComplete(choice)
-  const isSame = picked && !!result && sameEvent(event, resultEvent(result))
+  const isSame = picked && sameEvent(event, aim.event)
   // Why it can't be tested as it is filled in.
   const problem = isSame ? t`An idea needs two different things.` : picked && sizeViolation(event)
-  const canTest = picked && !!result && !problem
+  const canTest = picked && !problem
 
   const key = stringifyQueryKey(eventOf(choice))
   const preview = useDebouncedQuery(key, signal => goalsRPC.preview({ event }, { headers, signal }), {
-    enabled: picked && !problem,
+    enabled: canTest,
     debounceMs: 400,
   })
 
@@ -258,73 +188,105 @@ export const IdeaForm = ({
     setSaving(true)
     setError(undefined)
     try {
-      const about = resultEvent(result)
-      const idea = await write({
-        event,
-        outcome: {
-          kind: about ? { case: 'sameDayEvent', value: { event: about } } : { case: 'secondWeekReturn', value: {} },
-        },
-      })
-      if (idea) onWritten(idea)
-      else onClose()
+      onWritten(
+        await write({
+          event,
+          outcome: {
+            kind: aim.event
+              ? { case: 'sameDayEvent', value: { event: aim.event } }
+              : { case: 'secondWeekReturn', value: {} },
+          },
+        }),
+      )
     } catch (err) {
       setSaving(false)
       setError(rpcErrorMessage(err, t`Couldn't write the idea down`))
     }
   }
 
-  const what = <ChoicePicker choice={choice} inSentence onPick={setChoice} />
-  const then = <ResultPicker result={result} goals={goals} except={picked ? event : undefined} onPick={setResult} />
+  const name = aim.event && <AimName event={aim.event} goal={aim.goal} />
+  const then = <AimPicker aim={aim} goals={goals} except={picked ? event : undefined} onPick={onChoose} />
 
   return (
-    <form
-      noValidate
-      aria-label={t`New idea`}
-      onSubmit={e => {
-        e.preventDefault()
-        void save()
-      }}
-      onKeyDown={e => {
-        // An input method has an Escape of its own, which only drops what it was composing.
-        if (e.key === 'Escape' && !saving && !isComposing(e)) onClose()
-      }}
-      className="mb-10 space-y-3 print:hidden"
-    >
-      <fieldset disabled={saving} className="min-w-0 space-y-3">
-        <ChoiceTypes type={choice.type} autoFocus onPick={type => setChoice(nothingOf(type))} />
-        <p className="text-sm leading-9">
-          <Sentence type={choice.type} isAboutReturn={result?.is === 'return'} what={what} then={then} />
-        </p>
-        <div className="flex flex-wrap items-center gap-2 empty:hidden">
-          <ChoiceFilters choice={choice} onPick={setChoice} />
+    <>
+      <h2 ref={heading} id={titleId} tabIndex={-1} className={LARGE}>
+        {/* Keyed, since a page translator would keep the question of the choice before. */}
+        <span key={aim.key}>
+          {name ? (
+            <Trans>What do you think leads to “{name}”?</Trans>
+          ) : (
+            <Trans>What do you think brings people back?</Trans>
+          )}
+        </span>
+      </h2>
+      <form
+        noValidate
+        aria-labelledby={titleId}
+        onSubmit={e => {
+          e.preventDefault()
+          void save()
+        }}
+        onKeyDown={e => {
+          // An input method has an Escape of its own, which only drops what it was composing.
+          if (e.key === 'Escape' && !saving && !isComposing(e)) onClose?.()
+        }}
+        className="mt-6 space-y-3 print:hidden"
+      >
+        <fieldset disabled={saving} className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ChoiceTypes type={choice.type} autoFocus={autoFocus} onPick={type => setChoice(nothingOf(type))} />
+            {choice.type === 'event' ? (
+              <ThingPicker
+                kind={choice.entry.kind}
+                // Another event may not have the properties that the filters name.
+                onPick={kind => kind !== choice.entry.kind && setChoice({ type: 'event', entry: createEntry(kind) })}
+              />
+            ) : (
+              <ChoicePicker choice={choice} onPick={setChoice} />
+            )}
+            <ChoiceFilters choice={choice} onPick={setChoice} />
+          </div>
+          <p className="max-w-lg text-sm leading-9 text-muted-foreground">
+            {aim.event ? (
+              <Trans>
+                Pug looks whether visitors who do it {then} later that day more often than similar visitors.
+              </Trans>
+            ) : (
+              <Trans>
+                Pug looks whether people who do it on their first day {then} more often than similar people.
+              </Trans>
+            )}
+          </p>
+        </fieldset>
+        <div role="status" className="flex min-h-4 items-center text-xs text-muted-foreground">
+          {problem && <span>{problem}</span>}
+          {canTest && (
+            <CountLine
+              pending={preview.dataKey !== key && !preview.error}
+              counted={preview.data?.counts && countText(preview.data.counts, event.kind)}
+            />
+          )}
         </div>
-      </fieldset>
-      <div role="status" className="flex min-h-4 items-center text-xs text-muted-foreground">
-        {problem && <span>{problem}</span>}
-        {picked && !problem && (
-          <CountLine
-            pending={preview.dataKey !== key && !preview.error}
-            counted={preview.data?.counts && countText(preview.data.counts, event.kind)}
-          />
-        )}
-      </div>
-      <div className="flex gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!canTest || saving}
-          focusableWhenDisabled
-          className="aria-disabled:opacity-50"
-        >
-          <BusyLabel busy={saving}>
-            <Trans>Test it</Trans>
-          </BusyLabel>
-        </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-          <Trans>Cancel</Trans>
-        </Button>
-      </div>
-      <FieldError>{error}</FieldError>
-    </form>
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            size="sm"
+            disabled={!canTest || saving}
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50"
+          >
+            <BusyLabel busy={saving}>
+              <Trans>Let Pug test it</Trans>
+            </BusyLabel>
+          </Button>
+          {onClose && (
+            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+          )}
+        </div>
+        <FieldError>{error}</FieldError>
+      </form>
+    </>
   )
 }

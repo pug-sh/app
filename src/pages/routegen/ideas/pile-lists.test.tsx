@@ -1,0 +1,258 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type Idea, Verdict } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { pageEvent } from '@/test/goal-events'
+import { CALL, have, inAcme } from '@/test/goals'
+import { trackFeature } from '@/test/goals-rpc'
+import { haveIdeas, idea, inList, large, mount, namesIn, reaching, SHARES, shown, test } from '@/test/ideas'
+import { translatePage } from '@/test/page-translator'
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  const { goalsRPC, insightsRPC } = await import('@/test/goals-rpc')
+  const { ideasRPC } = await import('@/test/ideas-rpc')
+  return { goalsRPCAtom: atom(goalsRPC), insightsRPCAtom: atom(insightsRPC), ideasRPCAtom: atom(ideasRPC) }
+})
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature: (await import('@/test/goals-rpc')).trackFeature,
+}))
+
+const TO_CALL = reaching(CALL.event as NonNullable<typeof CALL.event>)
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+const press = (name: string) => act(async () => fireEvent.click(button(name)))
+
+// One that holds up, ahead by so many of 100, and one that changes nothing, done by so many of 1,000.
+const worth = (kind: string, ahead: number) =>
+  idea({
+    id: kind,
+    event: { kind },
+    test: test(Verdict.HOLDS_UP, {
+      comparison: { ...SHARES, reachedShare: 0.2 + ahead / 100, othersReachedShare: 0.2 },
+    }),
+  })
+const flat = (kind: string, didCount: bigint, verdict = Verdict.NO_DIFFERENCE, outcome?: Idea['outcome']) =>
+  idea({
+    id: kind,
+    event: { kind },
+    ...(outcome && { outcome }),
+    test: test(verdict, { comparison: { ...SHARES, didCount } }),
+  })
+const open = (kind: string, didCount: bigint) =>
+  idea({
+    id: kind,
+    event: { kind },
+    test: test(Verdict.NEEDS_MORE_PEOPLE, { comparison: { didCount, neededCount: 900n } }),
+  })
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  localStorage.clear()
+  window.history.replaceState(null, '', '/p/p1/ideas')
+  have()
+})
+
+describe('what else is worth trying', () => {
+  it('has two names beside the large one, and the others behind a number', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6))
+    await mount()
+    expect(large().textContent).toBe('A done')
+    expect(namesIn('Also worth trying')).toEqual(['B done', 'C done'])
+
+    await press('1 more')
+    expect(namesIn('Also worth trying')).toEqual(['B done', 'C done', 'D done'])
+    expect(button('Show fewer').getAttribute('aria-expanded')).toBe('true')
+    await press('Show fewer')
+    expect(namesIn('Also worth trying')).toEqual(['B done', 'C done'])
+  })
+
+  it('has three where something else is large', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6), flat('e_done', 9n))
+    shown('e_done')
+    await mount()
+    expect(namesIn('Worth trying')).toEqual(['A done', 'B done', 'C done'])
+    expect(button('1 more')).toBeTruthy()
+  })
+
+  it('is no list where there is nothing else', async () => {
+    haveIdeas(worth('a_done', 9))
+    await mount()
+    expect(screen.queryByRole('region', { name: 'Also worth trying' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Not worth pushing' })).toBeNull()
+    expect(screen.queryByRole('region', { name: "Can't say yet" })).toBeNull()
+  })
+})
+
+describe('what is not worth pushing', () => {
+  const SAME = "People who do these don't come back more often than similar people."
+  // Its names and reasons, from top to bottom.
+  const parts = () =>
+    [...screen.getByRole('region', { name: 'Not worth pushing' }).querySelectorAll('p, li')].map(
+      ({ textContent }) => textContent,
+    )
+
+  it('has five names, and why', async () => {
+    haveIdeas(...[60n, 50n, 40n, 30n, 20n, 10n].map(count => flat(`did_${count}`, count)))
+    await mount()
+    expect(namesIn('Not worth pushing')).toEqual(['Did 60', 'Did 50', 'Did 40', 'Did 30', 'Did 20'])
+    expect(inList('Not worth pushing').getByText(SAME)).toBeTruthy()
+    expect(button('1 more')).toBeTruthy()
+  })
+
+  // None of these is useless, so they aren't among the names.
+  it('has the others by their reason once it is opened', async () => {
+    have(CALL)
+    haveIdeas(
+      flat('help_read', 50n),
+      idea({ ...flat('page', 40n), event: pageEvent('/faq', '/faq/') }),
+      flat('list_sorted', 30n, Verdict.OTHER_WAY),
+      flat('product_seen', 820n),
+      flat('cart_filled', 20n),
+      idea({ ...worth('cart_filled', 9), id: 'for_call', outcome: TO_CALL }),
+    )
+    shown('help_read')
+    await mount()
+    expect(namesIn('Not worth pushing')).toEqual(['Help read'])
+
+    await press('4 more')
+    expect(parts()).toEqual([
+      SAME,
+      'Help read',
+      'Open /faq',
+      'People who do these come back less often.',
+      'List sorted',
+      'Most new visitors do these anyway.',
+      'Product seen',
+      "Keep these, your goals need them. They just don't bring people back.",
+      'Cart filled',
+    ])
+  })
+
+  it('says the same of a goal in words of its own', async () => {
+    have(CALL)
+    haveIdeas(
+      flat('help_read', 50n, Verdict.NO_DIFFERENCE, TO_CALL),
+      flat('list_sorted', 30n, Verdict.OTHER_WAY, TO_CALL),
+      flat('product_seen', 820n, Verdict.NO_DIFFERENCE, TO_CALL),
+      flat('cart_filled', 20n, Verdict.NO_DIFFERENCE, TO_CALL),
+      idea({ ...worth('cart_filled', 9), id: 'for_return' }),
+    )
+    shown('help_read')
+    await mount()
+    expect(inList('Not worth pushing').getByText(/^Visitors who do these/).textContent).toBe(
+      "Visitors who do these don't reach “Call us” more often than similar visitors.",
+    )
+    await press('3 more')
+    expect([...document.querySelectorAll('section p')].map(({ textContent }) => textContent)).toEqual(
+      expect.arrayContaining([
+        'Visitors who do these reach “Call us” less often.',
+        'Most visitors do these anyway.',
+        "Keep these, they help with something else. They just don't lead to “Call us”.",
+      ]),
+    )
+  })
+
+  // A number alone below the title would say nothing.
+  it('has all by their reason at once where each has another one', async () => {
+    haveIdeas(worth('a_done', 9), flat('list_sorted', 30n, Verdict.OTHER_WAY), flat('product_seen', 820n))
+    await mount()
+    const all = [
+      'People who do these come back less often.',
+      'List sorted',
+      'Most new visitors do these anyway.',
+      'Product seen',
+    ]
+    expect(parts()).toEqual(all)
+    expect(screen.queryByRole('button', { name: /more$|^Show fewer$/ })).toBeNull()
+
+    await press('Product seen')
+    expect(parts()).toEqual(all)
+  })
+})
+
+it('has what nobody can say yet in a list of its own', async () => {
+  haveIdeas(open('a_done', 10n), open('b_done', 40n))
+  await mount()
+  expect(namesIn("Can't say yet")).toEqual(['B done', 'A done'])
+})
+
+describe('a press on a name', () => {
+  it('shows that one large, and keeps it in its list', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8), flat('help_read', 50n))
+    await mount()
+    await press('B done')
+    expect(large().textContent).toBe('B done')
+    // It can stand below on a phone, and a screen reader goes on from there.
+    expect(document.activeElement).toBe(large())
+    expect(window.location.search).toBe('?idea=b_done')
+    expect(namesIn('Also worth trying')).toEqual(['A done'])
+    expect(trackFeature).toHaveBeenCalledWith({ featureId: 'ideas.show', featureName: 'Show an idea' })
+
+    await press('Help read')
+    expect(large().textContent).toBe('Help read')
+    expect(button('Help read').getAttribute('aria-current')).toBe('true')
+    expect(namesIn('Worth trying')).toEqual(['A done', 'B done'])
+  })
+
+  // Whoever compares a few of them would open it each time.
+  it('leaves open how Pug knows', async () => {
+    haveIdeas(worth('a_done', 9), worth('b_done', 8))
+    shown('a_done', 'open')
+    await mount()
+    await press('B done')
+    expect(window.location.search).toBe('?open=b_done')
+    expect(button('Hide how Pug knows').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('leaves a list open that it was in', async () => {
+    haveIdeas(...[60n, 50n, 40n, 30n, 20n, 10n].map(count => flat(`did_${count}`, count)))
+    await mount()
+    await press('1 more')
+    await press('Did 10')
+    expect(large().textContent).toBe('Did 10')
+    expect(button('Show fewer')).toBeTruthy()
+  })
+})
+
+// Each list is about one thing, so the next one begins as it always does.
+it('is closed again for another choice', async () => {
+  have(CALL)
+  haveIdeas(
+    ...[60n, 50n, 40n, 30n, 20n, 10n].map(count => flat(`did_${count}`, count)),
+    flat('help_read', 50n, Verdict.NO_DIFFERENCE, TO_CALL),
+  )
+  await mount()
+  await press('1 more')
+  await press('Call us')
+  await press('People coming back')
+  await waitFor(() => expect(button('1 more')).toBeTruthy())
+})
+
+it('has an idea of your own below them, for who may write one', async () => {
+  haveIdeas(worth('a_done', 9))
+  await mount()
+  expect(screen.getByText('Have an idea of your own?')).toBeTruthy()
+  await press('Let Pug test it')
+  expect(large().textContent).toBe('What do you think brings people back?')
+  expect(screen.queryByText('Have an idea of your own?')).toBeNull()
+})
+
+it('offers none to who may only look', async () => {
+  haveIdeas(worth('a_done', 9), worth('b_done', 8))
+  await mount(inAcme(OrgRole.VIEWER))
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
+    'People coming back',
+    'How does Pug know?',
+    'B done',
+  ])
+})
+
+it('says how many more there are on a page that a browser has translated', async () => {
+  haveIdeas(worth('a_done', 9), worth('b_done', 8), worth('c_done', 7), worth('d_done', 6))
+  await mount()
+  const more = button('1 more')
+  translatePage(document.body)
+  fireEvent.click(more)
+  expect(more.textContent).toBe('Show fewer')
+})

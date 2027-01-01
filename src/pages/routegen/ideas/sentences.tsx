@@ -138,7 +138,7 @@ const Systems = ({ systems }: { systems: SystemComparison[] }) => {
 }
 
 // How it goes with those who came after the idea was written down, whom nobody can have looked at before. Once they are
-// enough for an answer, the row's numbers are theirs.
+// enough for an answer, the numbers are theirs.
 const Since = ({ idea, format }: { idea: Idea; format: Told['format'] }) => {
   const { laterComparison: later } = idea.test ?? {}
   const { before } = sharesOf(idea)
@@ -205,7 +205,7 @@ export const Sentences = ({
     </p>
   )
   if (verdict === Verdict.NEEDS_MORE_PEOPLE) {
-    // Then the row has said it, or the note over all the ideas.
+    // Then that is what stands large.
     if (!comparison?.didCount) return null
     return (
       <>
@@ -246,11 +246,6 @@ export const Sentences = ({
   const limit = limitOf(idea)
   return (
     <>
-      {verdict === Verdict.ALMOST_EVERYBODY && (
-        <p>
-          <Trans>Too few others are left to compare them with.</Trans>
-        </p>
-      )}
       {told && (
         <>
           <p>{verdict === Verdict.ONLY_KEEN ? <AtFirstSight {...told} /> : <Compared {...told} />}</p>
