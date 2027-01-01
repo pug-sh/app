@@ -29,10 +29,12 @@ import { useUnseen } from '@/hooks/use-unseen'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
+import { onlyStepDiffers, openedStep, useBreakdownStep } from '../../insights/breakdown-step'
+import { BreakdownStepChip } from '../../insights/breakdown-step-chip'
 import { ColumnsMenu } from '../../insights/columns-menu'
 import { eventCapNotice, eventShapeCap, insightTypes } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
-import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
+import { cookielessAffectsQuery, cookielessBlockedReason, isPersonBasedInsight } from '../../insights/cookieless'
 import { askedRows, rowsFor, rowsMeasure } from '../../insights/event-rows'
 import { parseFormula } from '../../insights/formula'
 import { RowVisibilityToggle } from '../../insights/formula-editor'
@@ -58,8 +60,9 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
-  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
+  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), and `found` the step that
+  // Pug found for a split. Neither is an edit.
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean, found?: boolean) => void
   // The board's, which the tile is drawn at.
   granularity?: Granularity
 }
@@ -110,14 +113,17 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     conversionWindow: defaults.conversionWindow,
     includeStepTiming: defaults.includeStepTiming,
     sameProperties: defaults.sameProperties,
+    includePoints: defaults.includePoints,
   })
   const [kept] = useState({
     breakdownLimit: defaults.breakdownLimit,
     savedGroups: defaults.savedGroups,
   })
 
+  const isFunnel = insightType === InsightType.FUNNEL
   const isUserFlow = insightType === InsightType.USER_FLOW
   const isRetention = insightType === InsightType.RETENTION
+  const hasFunnelViews = isFunnel && eventFilters.validEntries.length > 1
   const isHowOften = insightType === InsightType.HOW_OFTEN
   const retentionMeasure = rowsMeasure(insightType, eventFilters.entries)
   const addsUp = !!retentionMeasure
@@ -150,6 +156,8 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
 
   const {
     schema: globalSchema,
+    anySchema,
+    schemaOf,
     schemaError: globalSchemaError,
     kindSchemas,
     kindError,
@@ -157,6 +165,13 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     baseSchema: schema,
     baseSchemaError: schemaError,
     selectedEventKinds: filteredKinds(),
+  })
+  const { breakdownStep, isUpToPug, pickBreakdownStep, onSplit } = useBreakdownStep({
+    rows: eventFilters.validEntries,
+    breakdowns,
+    schemaOf,
+    loading: !kindSchemas && !kindError,
+    opened: openedStep(defaults, defaults.eventEntries),
   })
   const unseen = useUnseen(
     retentionMeasure === RetentionMeasure.RETURN_ON_SPEND
@@ -172,6 +187,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
         formulas: formulas.formulas,
         propFilters: filterState.propFilters,
         breakdowns,
+        breakdownStep,
         userFlowConfig,
         topK,
         map,
@@ -190,6 +206,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       formulas.formulas,
       filterState.propFilters,
       breakdowns,
+      breakdownStep,
       userFlowConfig,
       topK,
       map,
@@ -235,7 +252,7 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     } else if (isPinnedViewMode(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch, opened)
+    onPatch(patch, opened, isUpToPug && !!written && onlyStepDiffers(asked, written))
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
@@ -265,11 +282,9 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     if (notice) toast.warning(notice, { id: 'event-cap' })
   }
 
-  const addBreakdown = (property: string) => {
-    setBreakdowns(current => (current.includes(property) || current.length >= 5 ? current : [...current, property]))
-  }
-  const removeBreakdown = (property: string) => {
-    setBreakdowns(current => current.filter(p => p !== property))
+  const splitBy = (next: string[]) => {
+    onSplit(next)
+    setBreakdowns(next)
   }
 
   const hasFormulas =
@@ -321,12 +336,24 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
     topK,
     map,
   })
+  const cookielessBlocked = cookielessBlockedReason(insightType)
 
   return (
     <div className="space-y-4">
       <Section label={t`Insight type`}>
         <div className="flex flex-wrap items-center gap-2">
           <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
+          {hasFunnelViews ? (
+            <OptionChip
+              label={t`view`}
+              options={[
+                { label: t`Conversion`, value: 'conversion' },
+                { label: t`Over time`, value: 'over-time' },
+              ]}
+              value={funnelOptions.includePoints ? 'over-time' : 'conversion'}
+              onChange={view => setFunnelOptions(last => ({ ...last, includePoints: view === 'over-time' }))}
+            />
+          ) : null}
           {isRetention ? (
             <ColumnsMenu
               value={formDays(eventFilters.entries, retention.options)}
@@ -364,18 +391,32 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
           eventFilters={eventFilters}
           filterState={filterState}
           breakdowns={breakdowns}
-          addBreakdown={addBreakdown}
-          removeBreakdown={removeBreakdown}
+          // One step of a funnel is enough to have it.
+          breakdownSchema={isFunnel ? anySchema : globalSchema}
+          breakdownStep={
+            isFunnel && breakdowns.length > 0 && eventFilters.validEntries.length > 1 ? (
+              <BreakdownStepChip
+                rows={eventFilters.validEntries}
+                breakdowns={breakdowns}
+                schemaOf={schemaOf}
+                value={breakdownStep}
+                onChange={pickBreakdownStep}
+              />
+            ) : null
+          }
+          addBreakdown={property => splitBy([...breakdowns, property])}
+          removeBreakdown={property => splitBy(breakdowns.filter(other => other !== property))}
           renderRowExtra={renderRowExtra}
           topKEditor={{ value: topK, onChange: setTopK }}
           formulas={formulas}
           retention={retention}
           unseen={unseen}
         />
-        {insightType === InsightType.FUNNEL && (
+        {isFunnel && (
           <FunnelControls
             options={funnelOptions}
             onChange={setFunnelOptions}
+            overTime={hasFunnelViews && funnelOptions.includePoints ? { granularity } : undefined}
             kindSchemas={kindSchemas}
             kindError={kindError}
           />
@@ -388,12 +429,13 @@ const InsightDataTab = ({ tile, onPatch, granularity = Granularity.DAY }: DataTa
       </Section>
 
       <div className="flex flex-wrap items-center gap-2">
-        {cookielessMatters ? (
+        {cookielessMatters || cookielessBlocked ? (
           <IncludeCookielessToggle
             includeCookieless={includeCookieless}
             personBased={isPersonBasedInsight(insightType, topK)}
             addsUp={addsUp}
             byTry={spec.sameProperties.length > 0}
+            blocked={cookielessBlocked}
             onChange={setIncludeCookieless}
           />
         ) : null}

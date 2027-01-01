@@ -177,12 +177,19 @@ describe("a link to a funnel's people", () => {
     )
   })
 
-  it('lists who completed a step too', async () => {
+  it.each([
+    [people({}, { side: 'completed' }), 'Completed3. payment_started', { minStep: 3 }],
+    [
+      people({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 }, { side: 'never' }),
+      'Never got to3. payment_started',
+      { maxStep: 2 },
+    ],
+  ])('lists the other sides of a step: %#', async (side, chip, bounds) => {
     answer()
-    await visit(people({}, { side: 'completed' }))
-    expect(button(/Completed/).textContent).toBe('Completed3. payment_started')
+    await visit(side)
+    expect(button(new RegExp(side.side === 'never' ? 'Never got to' : 'Completed')).textContent).toBe(chip)
     const { spec: _, timeRange: __, breakdown: ___, ...asksFor } = asked().funnelCondition
-    expect(asksFor).toEqual({ minStep: 3 })
+    expect(asksFor).toEqual(bounds)
   })
 
   it('goes to another step, from the first page and in the address', async () => {
@@ -413,6 +420,11 @@ it('marks its own text', async () => {
     next: 'T1',
     counts: { count: 300, persons: 214, cookieless: 12, crawlers: 3, deleted: 2 },
   })
-  await visit(people({ sameProperties: ['order_id'], filterGroups: [{ operator: OR, filters: [onPro, inIndia] }] }))
+  const split = {
+    sameProperties: ['order_id'],
+    breakdowns: [{ property: 'payment_method' }],
+    filterGroups: [{ operator: OR, filters: [onPro, inIndia] }],
+  }
+  await visit(people(split, { part: { payment_method: 'upi' } }))
   expect(unmarkedTexts()).toEqual([])
 })

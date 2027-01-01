@@ -11,6 +11,7 @@ import {
   HowOftenResultSchema,
   InsightQuerySpecSchema,
   InsightType,
+  NewAndLostResultSchema,
   QueryResponseSchema,
   RetentionMeasure,
   RetentionResultSchema,
@@ -21,6 +22,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SUMS } from '@/test/how-often-answers'
 import { COUNTRIES } from '@/test/nested-answers'
+import { WEEKS } from '@/test/new-and-lost-answers'
 import {
   DAY_RANGES,
   ON_OR_AFTER,
@@ -31,7 +33,7 @@ import {
 } from '@/test/retention-answers'
 import { sentence } from '@/test/sentence'
 import { byTry } from '@/test/tries'
-import { howOftenCsv, nestedTotalsCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
+import { howOftenCsv, nestedTotalsCsv, newAndLostCsv, retentionCsv, trendsCsv, weekdayHourCsv } from './csv-export'
 import { DEFAULT_MAP, type MapState } from './map'
 import { type NestedPart, nestedParts } from './nested-totals'
 import { DEFAULT_TOP_K, type TopKState } from './top-k'
@@ -328,6 +330,17 @@ it.each([
   expect(heads).toBe(`\uFEFFWeekday,Hour,${count},Hours counted`)
 })
 
+it('exports who was new, came back, stayed and was lost, and leaves out who a running week will lose', async () => {
+  const lines = (await newAndLostCsv(create(NewAndLostResultSchema, WEEKS), 'UTC').text()).trimEnd().split('\r\n')
+  expect(lines).toEqual([
+    '\uFEFFWeek,New,Back after a break,Stayed,Lost',
+    '2026-11-29,330,55,930,310',
+    '2026-12-06,440,60,1000,315',
+    '2026-12-13,500,60,1200,300',
+    '2026-12-20,270,35,815,',
+  ])
+})
+
 // Every number is there once, so a pivot table adds up to the whole.
 it('has a row for each last part of nested totals, with a column for each breakdown', async () => {
   const breakdowns = ['country', 'city']
@@ -391,6 +404,27 @@ it('exports each step of a funnel, and of every split of it, the largest first a
     '$others,1,visit,40,100,',
     '$others,2,signup,0,0,0',
     '$others,3,visit,0,0,0',
+  ])
+})
+
+it('exports the parts of a funnel from the step that splits it on, and in words whoever never got there', async () => {
+  const kinds = ['visit', 'cart', 'payment', 'order']
+  const stepsOf = (...totals: number[]) => totals.map((total, i) => ({ eventKind: kinds[i], total }))
+  const series = [
+    { breakdown: { plan: '' }, steps: stepsOf(50, 50, 50, 10) },
+    { breakdown: { plan: 'pro' }, steps: stepsOf(350, 350, 350, 140) },
+    { beforeBreakdownStep: true, steps: stepsOf(600, 150, 0, 0) },
+  ]
+  answer({ case: 'funnel', value: { breakdownStep: 3, series } })
+  open(InsightType.FUNNEL, day(8), rowsOf(...kinds), { bs: 3 })
+  expect(await readLines('pug-insights-funnel.csv')).toEqual([
+    'plan,Step,Event,People,From start (%),From previous (%)',
+    'pro,3,payment,350,100,',
+    'pro,4,order,140,40,40',
+    ',3,payment,50,100,',
+    ',4,order,10,20,20',
+    'Never got to payment,1,visit,600,100,',
+    'Never got to payment,2,cart,150,25,25',
   ])
 })
 

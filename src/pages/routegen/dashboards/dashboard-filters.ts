@@ -19,7 +19,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { type EventSchema, withoutUnseen } from '@/hooks/use-global-filter-schema'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
-import { limitViolation } from '@/lib/query-limits'
+import { limitViolation, splitsByLastStep } from '@/lib/query-limits'
 import { boardSpendFilters } from '../insights/retention-options'
 import { hasValues } from '../insights/retention-totals'
 import { pickedEvent } from '../insights/user-flow'
@@ -139,6 +139,7 @@ export const applyDashboardFilters = (
 export const tileLimitReason = (saved: InsightQuerySpec | undefined, sent: InsightQuerySpec | undefined) => {
   const own = saved ?? sent
   const ownSentence = own && limitViolation(InsightQuerySpecSchema, own)
+  if (ownSentence && splitsByLastStep(own)) return `${ownSentence}.`
   if (ownSentence) return t`This tile is over a query limit. ${ownSentence}.`
   const sentSentence = sent && sent !== own && limitViolation(InsightQuerySpecSchema, sent)
   if (sentSentence) return t`This board's filters take this tile over a query limit. ${sentSentence}.`

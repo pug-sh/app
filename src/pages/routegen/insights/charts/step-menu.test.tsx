@@ -154,10 +154,13 @@ describe('pressing a step of a funnel', () => {
     expect(vi.mocked(trackFeature).mock.calls).toEqual([[seePeople, { openedFrom: 'step' }]])
   })
 
-  it('keeps what it opened for while a new answer comes in', () => {
+  it.each([
+    ['fewer people', [1000, 700, 390, 270]],
+    ['nobody any more', [1000, 700, 0, 0]],
+  ])('keeps what it opened for while a new answer comes in: %s', (_, counts) => {
     const { rerender } = render(chart())
     pressWithFinger(step('payment_started: 400'))
-    rerender(chart([counted([1000, 700, 0, 0])]))
+    rerender(chart([counted(counts)]))
     expect(texts()).toEqual(['See who completed it400', 'See who dropped off before it300', INSTEAD])
     expect(screen.getByRole('menu').textContent).toContain('From start40.0%')
   })
@@ -190,6 +193,51 @@ describe('a split funnel', () => {
     render(chart([by('', '(not set)', [9, 5])], split))
     fireEvent.click(step('(not set) · added_to_cart: 5'), BY_MOUSE)
     expect(leadsTo(items()[0]).people).toEqual({ side: 'completed', step: 2, part: { payment_method: '' } })
+  })
+})
+
+describe('a funnel split by its third step', () => {
+  const split = checkout({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 })
+  const part = { payment_method: 'upi' }
+  const draw = (spec: ReturnType<typeof checkout> | undefined = split) => {
+    const steps = [180, 150].map((count, i) => ({ name: KINDS[i + 2], count }))
+    const never = counted([600, 200], { breakdown: undefined, neverGotTo: 'payment_started' })
+    return render(
+      <PartLinksProvider spec={spec} range={WEEK}>
+        <FunnelBreakdownView series={[counted([], { label: 'UPI', breakdown: part, firstStep: 3, steps }), never]} />
+      </PartLinksProvider>,
+    )
+  }
+  const never = () => screen.getByRole('button', { name: /^Never got to/ })
+
+  // Whoever has a value got to that step.
+  it('leads to a part by the steps of the whole funnel, with nobody who dropped off before its first', () => {
+    const { unmount } = draw()
+    fireEvent.click(step('UPI · payment_started: 180'), BY_MOUSE)
+    expect(items().map(item => leadsTo(item).people)).toEqual([{ side: 'completed', step: 3, part }])
+    unmount()
+    draw()
+    fireEvent.click(step('UPI · order_paid: 150'), BY_MOUSE)
+    expect(items().map(item => leadsTo(item).people)).toEqual([
+      { side: 'completed', step: 4, part },
+      { side: 'before', step: 4, part },
+    ])
+  })
+
+  it('leads to whoever never got to the step', () => {
+    draw()
+    fireEvent.click(never(), BY_MOUSE)
+    expect(texts()).toEqual(['See people'])
+    expect(leadsTo(items()[0]).people).toEqual({ side: 'never', step: 3 })
+  })
+
+  it('has no button for them where the chart leads nowhere', () => {
+    render(
+      <PartLinksProvider spec={undefined} range={WEEK}>
+        <FunnelBreakdownView series={[counted([600, 200], { neverGotTo: 'payment_started' })]} />
+      </PartLinksProvider>,
+    )
+    expect(names()).toEqual([])
   })
 })
 
@@ -305,11 +353,15 @@ describe('the menu', () => {
     return button
   }
 
-  it('is under the pointer of a mouse, and under the step for a finger', async () => {
-    // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  // Where the window has no room below, the menu goes above, and happy-dom's has no size.
+  const withRoom = () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
     onTestFinished(() => void vi.restoreAllMocks())
+  }
+
+  it('is under the pointer of a mouse, and under the step for a finger', async () => {
+    withRoom()
     const { unmount } = render(chart())
     fireEvent.click(laidOut(step('payment_started: 400')), BY_MOUSE)
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(300px, 212px)']))
@@ -317,6 +369,31 @@ describe('the menu', () => {
     render(chart())
     pressWithFinger(laidOut(step('payment_started: 400')))
     await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 264px)']))
+  })
+
+  it('is under the numbers for a key, where they reach below the step', async () => {
+    withRoom()
+    render(chart())
+    const button = laidOut(step('payment_started: 400'))
+    act(() => button.focus())
+    const numbers = boxOf('payment_started')?.parentElement as HTMLElement
+    numbers.getBoundingClientRect = () => new DOMRect(90, 100, 200, 180)
+    fireEvent.click(button)
+    await waitFor(() => expect(at()).toEqual(['top: 0px', 'left: 0px', 'translate(120px, 284px)']))
+  })
+
+  it('keeps its step in front while the pointer is on it', () => {
+    // The vendored funnel draws nothing until it has a size, and happy-dom gives it none.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+    onTestFinished(() => void vi.restoreAllMocks())
+    const { container } = render(chart())
+    const drawn = () => [...container.querySelectorAll<HTMLElement>('.pointer-events-none.shrink-0')]
+    const inFront = () => drawn().map(({ style }) => Number(style.zIndex) > 1)
+    fireEvent.mouseEnter(step('payment_started: 400'))
+    fireEvent.click(step('payment_started: 400'), BY_MOUSE)
+    fireEvent.mouseLeave(step('payment_started: 400'))
+    expect(inFront()).toEqual([false, false, true, false])
   })
 
   it('marks its own text, and leaves the names of the events alone', () => {

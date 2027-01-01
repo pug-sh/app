@@ -8,7 +8,7 @@ import { measuredAs, rowMeasure, rowsFor, rowsMeasure, totalsEntries } from './e
 
 const { TOTAL, UNIQUE_USERS, PER_USER_AVG, SUM, AVG, MIN, MAX, PERCENTILE, TRIMMED_AVG, MODE, DISTINCT, STDDEV } =
   AggregationType
-const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, HOW_OFTEN, USER_FLOW, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, TOP_K, MAP, HOW_OFTEN, USER_FLOW, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
 const { CAME_BACK_ON_OR_AFTER, PER_PERSON, PER_CONVERTED_PERSON, TOTAL: IN_TOTAL, RETURN_ON_SPEND } = RetentionMeasure
 
 const inGoa: ActiveFilter = {
@@ -138,7 +138,7 @@ describe('what a row asks of its events', () => {
     expect(rowMeasure(TRENDS, row(''))).toEqual({ ...NOTHING, combineKinds: true })
     expect(rowMeasure(TRENDS, createEntry('', { perKind: true }))).toEqual(NOTHING)
     expect(rowMeasure(TRENDS, row('signup'))).toEqual(NOTHING)
-    for (const other of [WEEKDAY_HOUR, HOW_OFTEN, RETENTION, FUNNEL]) {
+    for (const other of [WEEKDAY_HOUR, HOW_OFTEN, NEW_AND_LOST, RETENTION, FUNNEL]) {
       expect(rowMeasure(other, row(''))).toEqual(NOTHING)
     }
   })
@@ -214,7 +214,17 @@ describe('the rows of another chart', () => {
   // Most charts can't ask about one, and it is still there on the way back.
   it('keep one that is only a filter', () => {
     const rows = [createEntry('', { filters: [inGoa] })]
-    for (const insightType of [TRENDS, WEEKDAY_HOUR, RETENTION, FUNNEL, HOW_OFTEN, USER_FLOW, TOP_K, MAP]) {
+    for (const insightType of [
+      TRENDS,
+      WEEKDAY_HOUR,
+      NEW_AND_LOST,
+      RETENTION,
+      FUNNEL,
+      HOW_OFTEN,
+      USER_FLOW,
+      TOP_K,
+      MAP,
+    ]) {
       expect(rowsFor(insightType, rows), InsightType[insightType]).toBe(rows)
     }
   })
@@ -230,8 +240,10 @@ describe('the rows of another chart', () => {
     expect(rowsFor(FUNNEL, [filtered, another, ...steps])).toEqual([filtered, ...steps])
   })
 
-  it('are Any event in Trends when there is no other', () => {
-    for (const insightType of [TRENDS, WEEKDAY_HOUR]) expect(read(rowsFor(insightType, []))).toEqual(['?'])
+  it('are Any event in Trends, and in New and lost, when there is no other', () => {
+    for (const insightType of [TRENDS, WEEKDAY_HOUR, NEW_AND_LOST]) {
+      expect(read(rowsFor(insightType, []))).toEqual(['?'])
+    }
     expect(read(rowsFor(TRENDS, [row(''), added('')], RETENTION))).toEqual(['?'])
     expect(rowsFor(FUNNEL, [])).toEqual([])
   })

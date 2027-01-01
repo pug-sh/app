@@ -517,6 +517,7 @@ describe('compareBlockedReason', () => {
   it.each([
     ['how often people did it', InsightType.HOW_OFTEN, DashboardTileViewMode.HOW_OFTEN],
     ['the hours of a week', InsightType.WEEKDAY_HOUR, DashboardTileViewMode.WEEKDAY_HOUR],
+    ['who is new and who is lost', InsightType.NEW_AND_LOST, DashboardTileViewMode.NEW_AND_LOST],
   ])('compares nothing with %s, but a trend left on its view is a line', (_, insightType, viewMode) => {
     const events = [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }]
     const asked = (type: InsightType) => create(InsightQuerySpecSchema, { insightType: type, events })
@@ -533,5 +534,19 @@ describe('compareBlockedReason', () => {
       events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
     })
     expect(compareBlockedReason(DashboardTileViewMode.KPI, funnel)).toBe('Needs a line or area chart')
+  })
+
+  it('compares the one line of a funnel over time, whatever view its tile has', () => {
+    const overTime = (breakdowns: { property: string }[] = []) =>
+      create(InsightQuerySpecSchema, {
+        insightType: InsightType.FUNNEL,
+        includePoints: true,
+        events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+        breakdowns,
+      })
+    for (const viewMode of [DashboardTileViewMode.BAR_GROUPED, DashboardTileViewMode.KPI]) {
+      expect(compareBlockedReason(viewMode, overTime())).toBeNull()
+      expect(compareBlockedReason(viewMode, overTime([{ property: '$os' }]))).toBe('Needs no breakdown')
+    }
   })
 })

@@ -403,6 +403,19 @@ describe('a tile over a query limit', () => {
     )
   })
 
+  // No number is over a limit there.
+  it("says it plainly of a funnel split by its last step, whatever the board's filters", () => {
+    const saved = trends({
+      insightType: InsightType.FUNNEL,
+      events: events(3),
+      breakdowns: [{ property: 'plan' }],
+      breakdownStep: 3,
+    })
+    const sentence = 'Nothing comes after the last step to compare.'
+    expect(tileLimitReason(saved, saved)).toBe(sentence)
+    expect(tileLimitReason(saved, applyDashboardFilters(saved, [plan]))).toBe(sentence)
+  })
+
   it('runs a tile of 50 filters under 50 board filters, a group of each', () => {
     const saved = trends(grouped(filters(50)))
     expect(tileLimitReason(saved, applyDashboardFilters(saved, filters(50, 'board')))).toBeUndefined()

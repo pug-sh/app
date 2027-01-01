@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import type { Goal } from '../analysis'
+import { type Goal, RATE_FORMAT } from '../analysis'
 import { BarChart } from './bar-chart'
 import { CHART_MARGIN } from './common'
 import { LineChart } from './line-chart'
@@ -199,6 +199,14 @@ it('keeps labels apart at a larger browser font size, whose text is taller', () 
 it('prints a goal in full', () => {
   const { labels } = draw(LineChart, daily([10], [10], [10]), [{ value: 27_412, label: '' }])
   expect(labels[0].text).toBe('27,412')
+})
+
+it.each([
+  [0.28, '28%'],
+  [0.285, '28.5%'],
+])('prints a goal for a rate as it was typed: %d', (value, text) => {
+  const { labels } = draw(LineChart, daily([0.2], [0.3], [0.2]), [{ value, label: '' }], { valueFormat: RATE_FORMAT })
+  expect(labels[0].text).toBe(text)
 })
 
 it('moves the axis with a goal that is edited', () => {

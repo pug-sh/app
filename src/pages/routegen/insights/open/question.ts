@@ -24,6 +24,7 @@ import { limitViolation } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { SERVER_BREAKDOWN_LIMIT } from '../../dashboards/constants'
 import { buildInsightSpec } from '../../dashboards/query'
+import { shortestBars } from '../bars'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
 import { rowsFor } from '../event-rows'
 import { nestBlockedReason } from '../nested-totals'
@@ -71,8 +72,10 @@ const isKnown = (message: ReflectMessage): boolean =>
     )
   })
 
-// The server reads no size of a bar for these.
-const WITHOUT_BARS: ReadonlySet<InsightType> = new Set([FUNNEL, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR])
+// The server reads no size of a bar for these, nor for a funnel that isn't drawn over time.
+const WITHOUT_BARS: ReadonlySet<InsightType> = new Set([USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR])
+const hasBars = ({ insightType, includePoints }: InsightQuerySpec) =>
+  insightType === FUNNEL ? includePoints : !WITHOUT_BARS.has(insightType)
 
 // A funnel counts people at each step, and so does a retention, but for the second event of one that adds up.
 const isMeasured = ({ insightType, retentionMeasure }: InsightQuerySpec, row: number) =>
@@ -101,7 +104,9 @@ const spelledOut = (request: QueryRequest) => {
   for (const time of [asked.timeRange?.from, asked.timeRange?.to]) if (time) time.nanos -= time.nanos % 1_000_000
   const { spec } = asked
   if (!spec) return asked
-  if (WITHOUT_BARS.has(spec.insightType)) asked.granularity = Granularity.UNSPECIFIED
+  if (!hasBars(spec)) asked.granularity = Granularity.UNSPECIFIED
+  // Over time, no times between the steps are drawn, so Insights doesn't ask for them.
+  if (spec.includePoints) spec.includeStepTiming = false
 
   joinFilters(spec)
   for (const [row, event] of spec.events.entries()) {
@@ -166,7 +171,7 @@ const askedAt = (search: string) => {
   return create(QueryRequestSchema, {
     spec,
     timeRange: toProtoTimeRange(timeRange),
-    granularity: clampGranularity(granularity, timeRange),
+    granularity: clampGranularity(shortestBars(insightType, granularity), timeRange),
   })
 }
 
