@@ -8,6 +8,7 @@ import {
   type QueryRequest,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { NameOf } from '@/lib/saved-events'
 import { tsToDate } from '@/lib/timestamp'
 import { civilToInstant } from '@/lib/timezone'
 import { overTimeOf } from '@/pages/routegen/insights/funnel-points'
@@ -100,17 +101,24 @@ export const answerByDay = ({ spec, timeRange }: QueryRequest) => {
   return create(QueryResponseSchema, { result: { case: 'funnel', value } })
 }
 
-type Asked = Said & { granularity?: Granularity; timeZone?: string; counted?: Counted }
+type Asked = Said & { granularity?: Granularity; timeZone?: string; counted?: Counted; nameOf?: NameOf }
 
 /** The same as the chart takes it. Buckets without parts are those of everybody. */
 export const overTimeFrom = (
   parts: Record<string, string> | string,
   starts: readonly Date[],
-  { granularity = Granularity.DAY, timeZone = 'UTC', counted, kinds = KINDS, ...said }: Asked = {},
+  {
+    granularity = Granularity.DAY,
+    timeZone = 'UTC',
+    counted,
+    kinds = KINDS,
+    nameOf = kind => kind,
+    ...said
+  }: Asked = {},
 ) => {
   const result = pointsAnswer(typeof parts === 'string' ? { '': parts } : parts, starts, { ...said, kinds })
   const range = counted && answeredRange(counted.range, counted.at)
-  const overTime = overTimeOf(result, { kinds, granularity, timeZone, range, counted })
+  const overTime = overTimeOf(result, { kinds, nameOf, granularity, timeZone, range, counted })
   if (!overTime) throw new Error('no answer over time')
   return overTime
 }

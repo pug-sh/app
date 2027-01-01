@@ -22,7 +22,10 @@ import {
   TrendsResultSchema,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { SIGNED_UP_KIND } from '@/test/saved-events'
+import { timed } from '@/test/step-timing'
 import { inZone } from '@/test/timezone'
+import { EIGHT_WEEKS } from '@/test/weekday-hour-answers'
 
 // The tile reads activeProjectTimezoneAtom, which pulls workspace.atoms, then api/rpc, then transport, and that throws
 // at module scope with no VITE_API_BASE_URL. Nothing here reads an RPC atom.
@@ -694,4 +697,62 @@ it('captions no previous period where its formula has no value', () => {
     </Provider>,
   )
   expect(onComparisonCaption).not.toHaveBeenCalledWith('line')
+})
+
+describe('a saved event', () => {
+  const { TRENDS, FUNNEL, WEEKDAY_HOUR } = InsightType
+  const points = [create(DataPointSchema, { time: timestampFromDate(at(0)), value: 4 })]
+  const answers: Record<string, MessageInitShape<typeof QueryResponseSchema>['result']> = {
+    'a trend': { case: 'trends', value: { series: [{ eventKind: SIGNED_UP_KIND, points }] } },
+    // Below a funnel's steps their names are drawn only where it has a width, but not in the table of their times.
+    'a funnel with its times': {
+      case: 'funnel',
+      value: {
+        series: [
+          {
+            steps: [
+              { eventKind: 'page_view', total: 12 },
+              { eventKind: SIGNED_UP_KIND, total: 3, timing: timed([8, 9, 10]) },
+            ],
+          },
+        ],
+      },
+    },
+    'the hours of a week': { case: 'weekdayHour', value: EIGHT_WEEKS },
+    'a number that waits': { case: 'trends', value: {} },
+  }
+  const show = (chart: string, insightType: InsightType, viewMode: DashboardTileViewMode, unseen?: string[]) => {
+    const { result, eventNames } = create(QueryResponseSchema, {
+      result: answers[chart],
+      eventNames: { [SIGNED_UP_KIND]: 'Signed up' },
+    })
+    return render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={create(DashboardTileSchema, { viewMode })}
+          spec={create(InsightQuerySpecSchema, {
+            insightType,
+            events: (insightType === FUNNEL ? ['page_view', SIGNED_UP_KIND] : [SIGNED_UP_KIND]).map(kind => ({
+              event: { kind },
+            })),
+          })}
+          result={result}
+          eventNames={eventNames}
+          granularity={Granularity.HOUR}
+          unseen={unseen}
+        />
+      </Provider>,
+    ).container
+  }
+
+  it.each([
+    ['a trend', TRENDS, DashboardTileViewMode.TABLE, undefined],
+    ['a funnel with its times', FUNNEL, DashboardTileViewMode.BAR_GROUPED, undefined],
+    ['the hours of a week', WEEKDAY_HOUR, DashboardTileViewMode.WEEKDAY_HOUR, undefined],
+    ['a number that waits', TRENDS, DashboardTileViewMode.KPI, [SIGNED_UP_KIND]],
+  ])('has its name in %s, and not its id', (chart, insightType, viewMode, unseen) => {
+    const { textContent } = show(chart, insightType, viewMode, unseen)
+    expect(textContent).toContain('Signed up')
+    expect(textContent).not.toContain('@')
+  })
 })

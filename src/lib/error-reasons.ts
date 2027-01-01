@@ -94,6 +94,12 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   GOAL_LIMIT_REACHED: msg`A project can have at most 3 goals.`,
   GOAL_NAME_TAKEN: msg`A goal with this name already exists.`,
 
+  SAVED_EVENT_NOT_FOUND: msg`We couldn't find this saved event. It may have been deleted.`,
+  SAVED_EVENT_DELETED: msg`A saved event in this chart was deleted. Pick another event in its place.`,
+  SAVED_EVENT_CHANGED: msg`This saved event changed since you opened it.`,
+  SAVED_EVENT_LIMIT_REACHED: msg`A project can have at most 50 saved events. Delete one to add another.`,
+  SAVED_EVENT_NAME_TAKEN: msg`An event or another saved event already has this name.`,
+
   IDEA_NOT_FOUND: msg`This idea was deleted.`,
   IDEA_LIMIT_REACHED: msg`A project can have at most 50 ideas. Delete one to add another.`,
 
@@ -103,13 +109,14 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   DEADLINE_EXCEEDED: msg`The server took too long to answer. Try again in a moment.`,
   UNAVAILABLE: msg`The server isn't available right now. Try again in a few minutes.`,
 
-  // Their text names something the app doesn't have: which domain, or what is wrong with the query, the goal's event or
-  // the idea's.
+  // Their text names something the app doesn't have: which domain, or what is wrong with the query, the goal's event, the
+  // idea's or the saved event's.
   DOMAIN_VERIFICATION_FAILED: null,
   SSO_CONNECTION_IN_USE: null,
   INVALID_INSIGHT_QUERY: null,
   GOAL_EVENT_INVALID: null,
   IDEA_EVENT_INVALID: null,
+  SAVED_EVENT_INVALID: null,
 
   // No more than the status code says.
   UNSPECIFIED: null,
@@ -181,12 +188,6 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   RECORDING_UNAVAILABLE: null,
   RECORDING_REFUSED: null,
   RECORDING_BUDGET_EXHAUSTED: null,
-  SAVED_EVENT_NOT_FOUND: null,
-  SAVED_EVENT_DELETED: null,
-  SAVED_EVENT_CHANGED: null,
-  SAVED_EVENT_LIMIT_REACHED: null,
-  SAVED_EVENT_NAME_TAKEN: null,
-  SAVED_EVENT_INVALID: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

@@ -9,6 +9,7 @@ import {
 import { TOOLTIP_PANEL_CLASS_NAME } from '@/components/charts/tooltip/tooltip-box'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
+import { type NameOf, nameUnlisted } from '@/lib/saved-events'
 import { cn } from '@/lib/utils'
 import { aggregations } from '../constants'
 import type { ValueFormat } from '../value-format'
@@ -101,11 +102,13 @@ Square.displayName = 'Square'
 export const WeekdayHourGrid = ({
   result,
   spec,
+  nameOf = nameUnlisted,
   valueFormat,
   compact = false,
 }: {
   result: WeekdayHourResult
   spec: InsightQuerySpec
+  nameOf?: NameOf
   valueFormat?: ValueFormat
   compact?: boolean
 }) => {
@@ -118,8 +121,8 @@ export const WeekdayHourGrid = ({
   const { rows, figures } = useMemo(() => weekdayHour(result, valueFormat), [result, valueFormat])
 
   const [counted] = spec.events
-  const name = counted?.event?.kind ?? ''
-  const { line, dot } = getSeriesColor(name)
+  const kind = counted?.event?.kind ?? ''
+  const { line, dot } = getSeriesColor(kind)
   const aggregation = counted?.aggregation || AggregationType.TOTAL
   const measure = aggregations().find(({ value }) => value === aggregation)?.label ?? ''
 
@@ -131,7 +134,7 @@ export const WeekdayHourGrid = ({
 
   return (
     <div className={cn('flex flex-col', compact ? 'h-full min-h-0 gap-3' : 'gap-4')}>
-      <Figures figures={figures} name={name || t`Any event`} dot={dot} compact={compact} wraps />
+      <Figures figures={figures} name={nameOf(kind) || t`Any event`} dot={dot} compact={compact} wraps />
       <div
         ref={grid}
         role="grid"

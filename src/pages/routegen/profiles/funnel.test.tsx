@@ -12,20 +12,30 @@ import {
   ProfileListSort,
   ProfileSchema,
 } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { type FunnelPeople, readFunnelPeople, writeFunnelPeople } from '@/lib/funnel-people'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { asks, opened } from '@/test/insights-address'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
+import { READ, READ_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 
-const { list, getFilterSchema } = vi.hoisted(() => ({ list: vi.fn(), getFilterSchema: vi.fn() }))
+const { list, getFilterSchema, listSaved } = vi.hoisted(() => ({
+  list: vi.fn(),
+  getFilterSchema: vi.fn(),
+  listSaved: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { profilesRPCAtom: atom({ list }), insightsRPCAtom: atom({ getFilterSchema }) }
+  return {
+    profilesRPCAtom: atom({ list }),
+    insightsRPCAtom: atom({ getFilterSchema }),
+    savedEventsRPCAtom: atom({ list: listSaved }),
+  }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -247,8 +257,45 @@ describe("a link to a funnel's people", () => {
   })
 })
 
+describe('a funnel with a saved event', () => {
+  const kinds = ['page_view', SIGNED_UP_KIND, 'purchase']
+  const lost = people({ events: kinds.map(kind => ({ event: { kind } })), sameProperties: ['order_id'] }, { step: 2 })
+  const way = () => screen.queryAllByRole('listitem').map(({ textContent }) => textContent)
+
+  it('has its name everywhere, and asks by its id', async () => {
+    listSaved.mockResolvedValue(create(ListResponseSchema, { savedEvents: [SIGNED_UP] }))
+    answer({ counts: { count: 300, persons: 214 } })
+    await visit(lost)
+    expect(button(/Dropped off before/).textContent).toBe('Dropped off before2. Signed up')
+    expect(way()).toEqual(['page_view', 'Signed up', 'purchase'])
+    expect(says('300 order_id dropped off before Signed up, from 214 people.')).toBeTruthy()
+    expect(asked().funnelCondition.spec.events[1].event.kind).toBe(SIGNED_UP_KIND)
+  })
+
+  it('waits for the name, and says what it is where there is none to be had', async () => {
+    let fail = () => {}
+    listSaved.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new Error('down')))))
+    answer()
+    await visit(lost)
+    expect(way()).toEqual([])
+    expect(screen.queryByText(/@/)).toBeNull()
+
+    await act(async () => fail())
+    expect(way()).toEqual(['page_view', 'Saved event', 'purchase'])
+  })
+})
+
 describe('Open in Insights', () => {
   const href = () => screen.getByRole('link', { name: 'Open in Insights' }).getAttribute('href') ?? ''
+
+  // Insights includes them for that event by itself.
+  it('brings no bots as a choice where the funnel has them for its saved event', async () => {
+    listSaved.mockResolvedValue(create(ListResponseSchema, { savedEvents: [READ] }))
+    const events = ['page_view', READ_KIND].map(kind => ({ event: { kind } }))
+    answer()
+    await visit(people({ events, includeBots: true }, { step: 2 }))
+    expect(opened(href().split('?')[1]).spec).toMatchObject({ events, includeBots: false })
+  })
 
   it('leads back to the funnel over the same time, with the filters on top', async () => {
     const lost = people({ filterGroups: [{ operator: AND, filters: [onPro] }], includeBots: true })

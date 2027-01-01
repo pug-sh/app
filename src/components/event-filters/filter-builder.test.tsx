@@ -4,15 +4,15 @@ import { Provider } from 'jotai'
 import { expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema, PropertyValueType } from '@/api/genproto/common/v1/filter_schema_pb'
 
-const { testHeaders } = await vi.hoisted(async () => {
+const { testHeaders, testProject } = await vi.hoisted(async () => {
   const { atom } = await import('jotai')
-  return { testHeaders: atom({ 'x-project-id': 'p1' }) }
+  return { testHeaders: atom({ 'x-project-id': 'p1' }), testProject: atom({ id: 'p1' }) }
 })
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { insightsRPCAtom: atom({}) }
 })
-vi.mock('@/data/workspace.atoms', () => ({ projectHeaderAtom: testHeaders }))
+vi.mock('@/data/workspace.atoms', () => ({ activeProjectAtom: testProject, projectHeaderAtom: testHeaders }))
 
 const { FilterBuilder } = await import('./filter-builder')
 
