@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import type { LucideIcon } from 'lucide-react'
+import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -12,7 +12,7 @@ type Option<T> = {
   // The heading it stands under, with those beside it that have the same.
   group?: string
   // In its own words, since a tooltip never shows on a touch screen.
-  hint?: string
+  hint?: ReactNode
 }
 
 const byHeading = <T,>(options: readonly Option<T>[]) => {
@@ -33,10 +33,12 @@ export const OptionChip = <T extends string | number>({
   onChange,
   stableWidth = false,
   isOptionDisabled,
+  reasonsInList = false,
   footer,
   translate,
 }: {
-  label: string
+  // Without one it is a word in a sentence.
+  label?: string
   icon?: LucideIcon
   options: readonly Option<T>[]
   value: T
@@ -44,9 +46,11 @@ export const OptionChip = <T extends string | number>({
   stableWidth?: boolean
   // Returns a disabled-reason (shown as a tooltip) for an option, or null when enabled.
   isOptionDisabled?: (value: T) => string | null
+  // Shows such a reason in the option instead, in the place of its hint.
+  reasonsInList?: boolean
   // Below the options.
   footer?: (close: () => void) => ReactNode
-  // For options that are names of the customer's, such as events.
+  // For options that are names of the customer's, such as events. Their hints are ours.
   translate?: 'no'
 }) => {
   const [open, setOpen] = useState(false)
@@ -73,11 +77,11 @@ export const OptionChip = <T extends string | number>({
     if (disabled) {
       optionClassName = 'text-faint'
     }
+    const hint = disabled && reasonsInList ? disabledReason : opt.hint
     const button = (
       <button
         key={String(opt.value)}
         type="button"
-        translate={translate}
         aria-disabled={disabled}
         onClick={({ currentTarget }) => {
           if (disabled) return
@@ -93,14 +97,14 @@ export const OptionChip = <T extends string | number>({
           optionClassName,
         )}
       >
-        {opt.label}
+        {translate ? <span translate={translate}>{opt.label}</span> : opt.label}
         {/* Set in, or it reads as the next option: both are the same grey. */}
-        {opt.hint ? (
-          <span className={cn('block pl-2 font-normal', !disabled && 'text-muted-foreground')}>{opt.hint}</span>
+        {hint ? (
+          <span className={cn('block pl-2 font-normal', !disabled && 'text-muted-foreground')}>{hint}</span>
         ) : null}
       </button>
     )
-    if (!disabled) return button
+    if (!disabled || reasonsInList) return button
     return (
       <Tooltip key={String(opt.value)}>
         <TooltipTrigger render={button} />
@@ -115,13 +119,16 @@ export const OptionChip = <T extends string | number>({
     <Popover open={open} onOpenChange={setOpen}>
       {/* On a phone a long value takes two lines, and the chip grows with it. */}
       <PopoverTrigger className="inline-flex min-h-7 text-left text-xs border border-border rounded-md overflow-hidden hover:bg-muted/40 transition-colors">
-        <span className="px-2 text-muted-foreground bg-muted/50 flex items-center text-xs gap-1">
-          {Icon && <Icon className="w-3 h-3" />}
-          {label}
-        </span>
+        {label ? (
+          <span className="px-2 text-muted-foreground bg-muted/50 flex items-center text-xs gap-1">
+            {Icon && <Icon className="w-3 h-3" />}
+            {label}
+          </span>
+        ) : null}
         <span translate={translate} className="px-2 py-1 flex items-center" style={{ minWidth: valueMinWidth }}>
           {displayLabel}
         </span>
+        {label ? null : <ChevronDown className="mr-2 size-3 shrink-0 self-center text-muted-foreground" />}
       </PopoverTrigger>
       <PopoverContent
         align="start"

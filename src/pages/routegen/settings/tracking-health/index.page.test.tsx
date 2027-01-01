@@ -27,16 +27,23 @@ import {
   emails,
   failed,
   fewAhead,
+  fewPageViews,
   manyAhead,
   NOW,
   namesCheck,
   noEvents,
   noneToJudge,
+  noPageViews,
   oldSdk,
+  oldSite,
   oneEmail,
   otherNames,
+  otherSite,
+  repeats,
+  repeatsCheck,
   stopped,
   stoppedCheck,
+  updatedSite,
 } from '@/test/tracking-health'
 
 const { getTrackingHealth, trackFeature, reportError } = vi.hoisted(() => ({
@@ -62,12 +69,13 @@ const { INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const SDK = 'Browser SDK version'
+const REPEATS = 'Repeated page views'
 const EMAILS = 'Email addresses in events'
 const TIMES = 'Event times'
 const NAMES = 'Event and property names'
 const STOPPED = 'Events that stopped'
 const BEFORE = 'Events from before this project'
-const TITLES = [SDK, EMAILS, TIMES, NAMES, STOPPED, BEFORE]
+const TITLES = [SDK, REPEATS, EMAILS, TIMES, NAMES, STOPPED, BEFORE]
 
 const FAILED = "Couldn't check this project's events."
 const FAILED_AGAIN = "Couldn't check again, so these are the last results."
@@ -147,7 +155,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Tracking health: asking', () => {
-  // The server runs its six checks in turn, 9 seconds each at most, and the transport gives up after a minute.
+  // The server runs its seven checks in turn, 8 seconds each at most, and the transport gives up after a minute.
   it('asks once when it opens, for the project on screen, and waits longer than the server may take', () => {
     mount()
 
@@ -380,6 +388,9 @@ describe('Tracking health: what it found', () => {
 
   it.each<[title: string, word: string, check?: Check]>([
     [SDK, 'To fix', oldSdk],
+    [REPEATS, 'To fix', repeats],
+    [REPEATS, 'To look at', repeatsCheck(INFO, updatedSite)],
+    [REPEATS, "Can't tell yet", fewPageViews],
     [EMAILS, 'To look at', oneEmail],
     [TIMES, 'Note', fewAhead],
     [NAMES, 'Note', otherNames],
@@ -434,6 +445,120 @@ describe('Tracking health: what it found', () => {
 
     expect(row(TIMES).textContent).toContain('On Dec 11, 18% of events')
     expect(row(TIMES).textContent).toContain('The latest is dated Dec 22, 21:40.')
+  })
+})
+
+describe('Tracking health: repeated page views', () => {
+  const ARE = 'repeats: the same page again within 10 seconds, in the same visit.'
+  const SO =
+    'So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too.'
+  const CAUSES =
+    'Your own code may send page_view too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well.'
+  const text = () => row(REPEATS).textContent
+  const advice = () => [...row(REPEATS).querySelectorAll('p')].slice(1).map(p => p.textContent)
+  const expectNotes = () => expectDocs(REPEATS, 'upgrade notes', 'https://docs.pug.sh/sdks/web/#upgrading')
+
+  it('says how many there were on the only site, and to update', async () => {
+    await open(repeats)
+
+    expect(text()).toContain(
+      `In the last 7 days, about 7 in 10 page views on help.example.com were ${ARE} ${SO} Last seen 4m ago.`,
+    )
+    expect(within(row(REPEATS)).queryByRole('table')).toBeNull()
+    expect(advice()).toEqual([
+      'The browser SDK on this site, 0.1.11, can count one page several times. Update it to 0.1.16 or later. Read the upgrade notes first.',
+    ])
+    expectNotes()
+  })
+
+  it.each<[name: string, site: typeof updatedSite | typeof otherSite, advice: string]>([
+    [
+      'a browser SDK that counts each page once',
+      updatedSite,
+      `The browser SDK on this site counts each page once by itself, so look for another cause. ${CAUSES}`,
+    ],
+    [
+      'something else',
+      otherSite,
+      'Most of the repeats on blog.example.com come from something other than the browser SDK, so look in your own code for what sends page_view.',
+    ],
+  ])('says where to look when they come from %s', async (_, site, said) => {
+    await open(repeatsCheck(INFO, site))
+
+    expect(advice()).toEqual([said])
+    expect(within(row(REPEATS)).queryByRole('link')).toBeNull()
+  })
+
+  it('lists several sites, and says once what to do about all of them', async () => {
+    await open(repeatsCheck(WARN, oldSite, { ...oldSite, hostname: 'shop.example.com', repeatCount: 180n }))
+
+    expect(text()).toContain(`Many page views on 2 sites are ${ARE} ${SO} Last seen 4m ago.`)
+    expect(heads(REPEATS)).toEqual(['Site', 'Repeats', 'Browser SDK'])
+    expect(lines(REPEATS)).toEqual([
+      ['help.example.com', '7 in 10', '0.1.11'],
+      ['shop.example.com', '2 in 10', '0.1.11'],
+    ])
+    expect(advice()).toEqual([
+      'The browser SDK before 0.1.16 can count one page several times. Update it to 0.1.16 or later on these sites. Read the upgrade notes first.',
+    ])
+    expectNotes()
+  })
+
+  it('names the sites when their causes differ', async () => {
+    const more = { ...updatedSite, hostname: 'news.example.com' }
+    await open(repeatsCheck(WARN, oldSite, updatedSite, more, otherSite))
+
+    expect(lines(REPEATS).map(([, , version]) => version)).toEqual(['0.1.11', '0.1.17', '0.1.17', '–'])
+    expect(advice()).toEqual([
+      'The browser SDK before 0.1.16 can count one page several times. On help.example.com, update it to 0.1.16 or later. Read the upgrade notes first.',
+      `The browser SDK on shop.example.com and news.example.com counts each page once by itself, so look for another cause. ${CAUSES}`,
+      'Most of the repeats on blog.example.com come from something other than the browser SDK, so look in your own code for what sends page_view.',
+    ])
+  })
+
+  it('says when there may be more sites', async () => {
+    const sites = Array.from({ length: 20 }, (_, i) => ({ ...oldSite, hostname: `s${i}.example.com` }))
+    await open(repeatsCheck(WARN, ...sites))
+
+    expect(lines(REPEATS)).toHaveLength(20)
+    expect(text()).toContain('There may be more.')
+  })
+
+  it("wraps a site's name between its parts where there is little room", async () => {
+    await open(repeatsCheck(WARN, oldSite, updatedSite))
+
+    expect(row(REPEATS).querySelector('td')?.innerHTML).toBe('help.<wbr>example.<wbr>com')
+  })
+
+  it("keeps the sites' names out of a page translator's reach", async () => {
+    const kept = () => [...row(REPEATS).querySelectorAll('[translate="no"]')].map(name => name.textContent)
+    const { unmount } = await open(repeats)
+    expect(kept()).toEqual(['help.example.com'])
+    unmount()
+
+    requests = []
+    await open(repeatsCheck(WARN, oldSite, updatedSite))
+    const names = ['help.example.com', 'shop.example.com']
+    expect(kept()).toEqual([...names, ...names, 'page_view'])
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', async () => {
+    speak('zh')
+    await open(repeats)
+
+    expect(row('重复的页面浏览').textContent).not.toMatch(/。\s/)
+  })
+
+  it('follows a new answer on a page the browser has translated', async () => {
+    const { container } = await open(repeats)
+    translatePage(container)
+
+    fireEvent.click(again())
+    const changed = { ...oldSite, repeatCount: 300n, browserSdkVersion: '0.1.14' }
+    await requests[1].land(answer(repeatsCheck(WARN, changed)))
+
+    expect(text()).toContain(`about 3 in 10 page views on help.example.com were ${ARE} ${SO}`)
+    expect(advice()[0]).toContain('The browser SDK on this site, 0.1.14,')
   })
 })
 
@@ -722,6 +847,9 @@ describe('Tracking health: its text', () => {
     [{ eventKind: 'add_to_cart', name: 'ProductID', wellKnownName: 'productId' }],
   )
 
+  const others = Array.from({ length: 18 }, (_, i) => ({ ...otherSite, hostname: `s${i}.example.com` }))
+  const oldSites = [oldSite, { ...oldSite, hostname: 'shop.example.com' }]
+
   it('is marked while the first checks run', () => {
     speakTestLanguage()
     mount()
@@ -733,8 +861,13 @@ describe('Tracking health: its text', () => {
 
   it.each<[name: string, checks: Check[], title: string]>([
     ['nothing found', [], 'Nothing to fix'],
-    ['problems', [oldSdk, emailCheck(WARN, ...everyPlace, site), badDay, manyStopped], '3 things to fix'],
+    ['problems', [oldSdk, repeats, emailCheck(WARN, ...everyPlace, site), badDay, manyStopped], '4 things to fix'],
     ['notes', [oneEmail, manyAhead, manyNames, noneToJudge, beforeCheck(2n)], '2 things to look at'],
+    ['repeats on several sites', [oldSdk, repeatsCheck(WARN, oldSite, updatedSite, ...others)], '2 things to fix'],
+    ['repeats that an update ends on every site', [oldSdk, repeatsCheck(WARN, ...oldSites)], '2 things to fix'],
+    ["repeats that an update doesn't end", [manyAhead, repeatsCheck(INFO, updatedSite)], '2 things to look at'],
+    ['too few page views', [fewPageViews], 'Nothing to fix'],
+    ['no page views', [noPageViews], 'Nothing to fix'],
     ['a check that failed', [failed(TrackingCheckKind.CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check'],
     ['no events', [noEvents, beforeCheck(2n)], 'No events in the last 30 days'],
   ])('is marked with %s', async (_, checks, title) => {

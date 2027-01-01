@@ -39,6 +39,7 @@ const specOf = (entries: EventFilterEntry[], insightType = InsightType.TRENDS) =
     formulas: [],
     propFilters: [],
     breakdowns: [],
+    breakdownStep: undefined,
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
     topK: DEFAULT_TOP_K,
     map: DEFAULT_MAP,
@@ -49,6 +50,7 @@ const specOf = (entries: EventFilterEntry[], insightType = InsightType.TRENDS) =
     breakdownLimit: 0,
     conversionWindow: undefined,
     sameProperties: [],
+    includePoints: false,
     savedGroups: undefined,
   })
 

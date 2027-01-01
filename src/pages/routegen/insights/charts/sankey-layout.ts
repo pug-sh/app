@@ -1,3 +1,4 @@
+import { UserFlowNode_Role } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SankeyChartData, SankeyLinkDatum, SankeyNodeDatum } from '../user-flow'
 
 // Sankey geometry, kept free of React so it can be unit-tested directly.
@@ -22,10 +23,11 @@ export type SankeyLayoutOptions = {
 }
 
 export type LaidOutNode = SankeyNodeDatum & {
-  // Sessions represented by this node — the larger of its inbound and outbound flow.
+  // Sessions represented by this node: the larger of its inbound and outbound flow, or all that go through it where the
+  // server says how many.
   value: number
   // Kept separately so a reader can show what arrived vs what carried on. Where a node has both
-  // sides, inflow - outflow is the sessions that ended here — the number a drop-off question is
+  // sides, inflow - outflow is the sessions that ended here, the number a drop-off question is
   // asking for. It is not a drop-off at the two ends of the flow: an entry node has inflow 0 and
   // a terminal node outflow 0, so the subtraction is meaningless there and the caller says
   // "Entry point" / "Flow ends here" instead.
@@ -52,7 +54,7 @@ export type SankeyLayout = {
   links: LaidOutLink[]
   // The height this layout actually occupies, padding included. Usually `options.height`, but the
   // band floors below are applied *after* `scale` has been derived from that height, so they can
-  // only push a column past it. The caller must draw into this, not into what it measured — an
+  // only push a column past it. The caller must draw into this, not into what it measured: an
   // SVG sized to the measurement clips the overflow, and since the scroll container's
   // scrollHeight matches the SVG, there is no way to scroll to what was cut off.
   contentHeight: number
@@ -75,14 +77,32 @@ export const sankeyExtent = (data: SankeyChartData) => {
   }
 }
 
+/** The first column that has a node, the last one, and how many there are from one to the other. */
+export const stepRange = (nodes: readonly SankeyNodeDatum[]) => {
+  const depths = nodes.map(node => node.stepDepth)
+  if (depths.length === 0) return { first: 0, last: 0, count: 0 }
+  const first = Math.min(...depths)
+  const last = Math.max(...depths)
+  return { first, last, count: last - first + 1 }
+}
+
 // A one-session node still has to be clickable and visible, so bands and ribbons never
 // round down to nothing.
 const MIN_NODE_HEIGHT = 2
 const MIN_LINK_THICKNESS = 1
 
+// Steps first, then the synthetic overflow bucket and what else stands for people without a step, and at the
+// bottom those who have arrived: from column to column they make one lane.
+const placeInColumn = ({ isOthers, role }: SankeyNodeDatum) => {
+  if (role === UserFlowNode_Role.ARRIVED) return 3
+  if (role === UserFlowNode_Role.CAME_BACK_LATER || role === UserFlowNode_Role.MORE_STEPS) return 2
+  return isOthers ? 1 : 0
+}
+
 export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions): SankeyLayout => {
   const { nodes, links } = data
-  if (nodes.length === 0 || links.length === 0) return EMPTY
+  // An event that nobody did anything after is worth drawing too: that is what people did.
+  if (nodes.length === 0 || (links.length === 0 && !data.path)) return EMPTY
 
   const plotWidth = options.width - options.paddingLeft - options.paddingRight
   const plotHeight = options.height - options.paddingTop - options.paddingBottom
@@ -97,7 +117,7 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
     outflow[link.source] += link.value
     inflow[link.target] += link.value
   }
-  const weights = nodes.map((_, index) => Math.max(inflow[index], outflow[index]))
+  const weights = nodes.map(({ people = 0 }, index) => Math.max(inflow[index], outflow[index], people))
 
   // Columns come straight from the server's step index.
   const columns = new Map<number, number[]>()
@@ -111,19 +131,20 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
   const firstDepth = depths[0]
   // Span, not maximum: a flow whose depths start at 2 still has its first column at the left
   // edge. sankeyExtent measures the same way, and the two disagreeing would compress the columns
-  // rightward and leave a third of the canvas blank. (Ribbons stay left-to-right regardless —
+  // rightward and leave a third of the canvas blank. (Ribbons stay left-to-right regardless:
   // every mapping of depth to x is monotonic, and spansOneStep guarantees target = source + 1.)
   const depthSpan = depths[depths.length - 1] - firstDepth
 
-  // Biggest flow first, with the synthetic overflow bucket pinned to the bottom of its column.
-  // Ordering is a pure function of the payload — two clients render the same column identically,
-  // and the tie-break on name keeps equal-weight nodes from swapping — but it does re-rank when
+  // Biggest flow first, with what is no step pinned to the bottom of its column.
+  // Ordering is a pure function of the payload (two clients render the same column identically,
+  // and the tie-break on name keeps equal-weight nodes from swapping), but it does re-rank when
   // the counts themselves change between refetches.
   for (const depth of depths) {
     const column = columns.get(depth)
     if (!column) continue
     column.sort((a, b) => {
-      if (nodes[a].isOthers !== nodes[b].isOthers) return nodes[a].isOthers ? 1 : -1
+      const place = placeInColumn(nodes[a]) - placeInColumn(nodes[b])
+      if (place !== 0) return place
       if (weights[b] !== weights[a]) return weights[b] - weights[a]
       return nodes[a].name.localeCompare(nodes[b].name)
     })
@@ -145,6 +166,8 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
   const scale = heaviestColumn > 0 ? Math.max(plotHeight - gutters, 1) / heaviestColumn : 0
 
   const columnX = (depth: number) => {
+    // An event that nothing led to stands where its paths would end.
+    if (depthSpan <= 0 && data.path?.form === 'before') return options.width - options.paddingRight - options.nodeWidth
     if (depthSpan <= 0) return options.paddingLeft
     return options.paddingLeft + (plotWidth - options.nodeWidth) * ((depth - firstDepth) / depthSpan)
   }
@@ -171,7 +194,7 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
   // becomes MIN_NODE_HEIGHT while each of its links becomes MIN_LINK_THICKNESS. Twenty
   // near-zero links off a 2px node stack 20px of ribbon into a 2px band and spill over the
   // nodes above and below. So a band is at least as tall as the thicker of the two stacks it
-  // has to anchor — the node is what has to give, not the ribbons.
+  // has to anchor: the node is what has to give, not the ribbons.
   const stackHeight = (linkIndexes: number[] | undefined) => {
     if (!linkIndexes) return 0
     let total = 0
@@ -183,7 +206,7 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
   )
 
   // Every column is measured before any is placed. The floors above can push a column past
-  // plotHeight, and the box the columns are centred in has to be the same one for all of them —
+  // plotHeight, and the box the columns are centred in has to be the same one for all of them:
   // centring the heavy column in its own overflowing height and the light ones in the original
   // plotHeight would tear the flow apart vertically.
   const columnHeights = new Map<number, number>()
@@ -261,7 +284,7 @@ export const layoutSankey = (data: SankeyChartData, options: SankeyLayoutOptions
   })
 
   // Not filtered: link.source/target are indices into this array, and the chart compares them
-  // against positions in it. Dropping an element would silently renumber every link — wrong
+  // against positions in it. Dropping an element would silently renumber every link: wrong
   // ribbons, wrong hover, no error. Every node lands in exactly one column, so it is dense.
   return {
     nodes: laidOutNodes,

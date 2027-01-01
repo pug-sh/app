@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { useMemo } from 'react'
 import {
@@ -8,7 +9,6 @@ import {
   type QueryResponse,
   type TrendSeries,
   TrendSeriesSchema,
-  type TrendsResult,
   type TrendsUsualRange,
   type UsualRangePoint,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -145,13 +145,16 @@ export const showsUsualRange = ({
 }
 
 /**
- * The lines of an answer that has a usual range and no line. The server sends none for a count of 0, as of an event that
- * has stopped, which is just when somebody wants to see what is usual. It gives a range only where there is a number, so
- * each event is at 0 there.
+ * The lines of an answer that has none, at 0 wherever something is usual. The server sends no line for a count of 0, as
+ * of an event that has stopped, which is just when somebody wants to see what is usual. It gives a range only where
+ * there is a number, so each event is at 0 there.
  */
-export const linesAtZero = ({ usualRange }: TrendsResult, spec: InsightQuerySpec | undefined): TrendSeries[] => {
-  if (!spec || !usualRange?.points.length) return []
-  const atZero = { points: usualRange.points.map(({ time }) => ({ time, value: 0 })), total: 0 }
+export const linesAtZero = (
+  usual: ReadonlyMap<number, BandRange> | undefined,
+  spec: InsightQuerySpec | undefined,
+): TrendSeries[] => {
+  if (!spec || !usual?.size) return []
+  const atZero = { points: Array.from(usual.keys(), start => ({ time: timestampFromMs(start), value: 0 })), total: 0 }
   if (spec.session) {
     return [create(TrendSeriesSchema, { ...atZero, eventKind: spec.session.scope?.kind || ANY_SESSION_KIND })]
   }

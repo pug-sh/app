@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { Cookie } from 'lucide-react'
+import { Cookie, Lock } from 'lucide-react'
 import { chipActiveClass, chipIdleClass, chipTriggerClass } from '@/lib/chip-styles'
 import { cn } from '@/lib/utils'
 
@@ -11,6 +11,7 @@ const IncludeCookielessToggle = ({
   personBased,
   addsUp,
   byTry,
+  blocked,
   onChange,
   className,
 }: {
@@ -18,6 +19,8 @@ const IncludeCookielessToggle = ({
   personBased: boolean
   addsUp: boolean
   byTry: boolean
+  // Why they can't be counted here. The chip stays focusable (aria-disabled, not disabled), so its title says so.
+  blocked?: string
   onChange: (includeCookieless: boolean) => void
   className?: string
 }) => {
@@ -33,16 +36,27 @@ const IncludeCookielessToggle = ({
     }
     return t`Counting visitors who declined cookies. Their id rotates daily, so one person counts once per day.`
   }
+  const counted = includeCookieless && !blocked
+  const title = counted ? countedTitle() : t`Visitors who declined cookies are excluded from user counts`
+  const Icon = blocked ? Lock : Cookie
   return (
     <button
       type="button"
-      onClick={() => onChange(!includeCookieless)}
-      aria-pressed={includeCookieless}
-      title={includeCookieless ? countedTitle() : t`Visitors who declined cookies are excluded from user counts`}
-      className={cn(chipTriggerClass, includeCookieless ? chipActiveClass : chipIdleClass, className)}
+      onClick={() => {
+        if (!blocked) onChange(!includeCookieless)
+      }}
+      aria-disabled={blocked ? true : undefined}
+      aria-pressed={counted}
+      title={blocked ?? title}
+      className={cn(
+        chipTriggerClass,
+        counted ? chipActiveClass : chipIdleClass,
+        blocked && 'cursor-default',
+        className,
+      )}
     >
-      <Cookie className="size-3" />
-      <span>{includeCookieless ? t`Cookieless counted` : t`Cookieless excluded`}</span>
+      <Icon className="size-3" />
+      <span>{counted ? t`Cookieless counted` : t`Cookieless excluded`}</span>
     </button>
   )
 }

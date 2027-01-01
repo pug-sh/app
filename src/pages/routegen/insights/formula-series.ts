@@ -49,7 +49,7 @@ export type DrawnFormula = { index: number; label: string; node: FormulaNode } &
 // How to draw a trends answer: the asking spec's rows, in order, with the on-screen spec's hidden flags and formulas.
 export type TrendsDraw = {
   kinds: readonly string[]
-  rows: readonly { aggregation: AggregationType; hidden: boolean; combineKinds?: boolean }[]
+  rows: readonly { aggregation: AggregationType; hidden: boolean; combineKinds?: boolean; unseen?: boolean }[]
   formulas: readonly DrawnFormula[]
   aggregationFor: SeriesAggregationResolver
   // Names a saved event.
@@ -166,6 +166,15 @@ const seriesNames = (series: readonly TrendSeries[], { kinds, nameOf, session }:
   return trendSeriesNames(series, kinds, nameOf)
 }
 
+/**
+ * Leaves out the lines of the events that haven't come in, which would be zeros: the words below the chart say so.
+ * A formula still reads them. Apart from `hidden`, which a note keeps, and the event would stay hidden there.
+ */
+export const withoutUnseen = (draw: TrendsDraw, unseen: readonly string[]): TrendsDraw => {
+  if (!draw.kinds.some(kind => unseen.includes(kind))) return draw
+  return { ...draw, rows: draw.rows.map((row, index) => ({ ...row, unseen: unseen.includes(draw.kinds[index]) })) }
+}
+
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
 // empty bucket at 0; a formula has no value where a row it reads has none. A rolling average or a running total is
 // taken of the rows and the formulas run on those, so a 7-day conversion is 7 days of signups over 7 days of visits.
@@ -183,9 +192,10 @@ export const drawTrends = (
   const drawn = hasGaps ? covered : range
   const grid = valueGrid(series, draw, granularity, timeZone, drawn)
   const rowNames = seriesNames(series, draw)
-  const shown = series.flatMap((entry, index) =>
-    draw.rows[seriesEventIndex(entry, draw.kinds)]?.hidden ? [] : [index],
-  )
+  const shown = series.flatMap((entry, index) => {
+    const row = draw.rows[seriesEventIndex(entry, draw.kinds)]
+    return row?.hidden || row?.unseen ? [] : [index]
+  })
   const groupsOver = (buckets: ChartPoint[]) =>
     draw.formulas.length > 0 ? groupRows(series, buckets, draw, false) : []
   const groups = groupsOver(grid)

@@ -1,5 +1,5 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -23,6 +23,7 @@ import { runClock } from '@/test/run-clock'
 import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND, TRACKED, TRACKED_KIND } from '@/test/saved-events'
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
+import { usualOn } from '@/test/trend-answers'
 
 const { query, getFilterSchema, listNotes } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -63,9 +64,13 @@ const { DashboardTileBody } = await import('./tiles')
 
 const NOW = new Date('2026-12-31T12:00:30Z')
 const YESTERDAY = new Date('2026-12-30T00:00:00Z')
+// Before the end of the tiles' period, so an answer can have whatever came in by then.
+const AN_HOUR_AGO = new Date('2026-12-31T11:00:00Z')
 
 // What has come in by now.
 let comeIn: string[]
+// Those that were in before the tile's period, and have nothing in it that the tile counts.
+let earlier: string[]
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 const trendOf = (...kinds: string[]): Spec => ({
@@ -112,20 +117,27 @@ beforeEach(() => {
     .mockResolvedValue(create(ListResponseSchema, { savedEvents: [SIGNED_UP, TRACKED, OLD_TRIAL] }))
   listNotes.mockReset().mockResolvedValue(create(NotesListResponseSchema))
   comeIn = ['page_view', 'account_created', 'purchase']
-  getFilterSchema
-    .mockReset()
-    .mockImplementation(async () =>
-      create(GetFilterSchemaResponseSchema, { events: comeIn.map(name => ({ name, count: 5n })) }),
-    )
-  query.mockReset().mockImplementation(async ({ spec }: QueryRequest) => {
+  earlier = []
+  getFilterSchema.mockReset().mockImplementation(async () =>
+    create(GetFilterSchemaResponseSchema, {
+      events: comeIn.map(name => ({ name, count: 5n, lastSeenAt: timestampFromDate(AN_HOUR_AGO) })),
+    }),
+  )
+  query.mockReset().mockImplementation(async ({ spec, timeRange }: QueryRequest) => {
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
-    const hasNone = (kind: string) => kind === TRACKED_KIND && !TRACKED.events.some(({ kind }) => comeIn.includes(kind))
+    const hasNone = (kind: string) =>
+      earlier.includes(kind) || (kind === TRACKED_KIND && !TRACKED.events.some(({ kind }) => comeIn.includes(kind)))
     const series = kinds.flatMap((eventKind, eventIndex) => {
       if (hasNone(eventKind)) return []
       return [{ eventIndex, eventKind, points: [{ time: timestampFromDate(YESTERDAY), value: 3 }], total: 3 }]
     })
     const eventNames = { [SIGNED_UP_KIND]: 'Registered' }
-    return create(QueryResponseSchema, { eventNames, result: { case: 'trends', value: { series } } })
+    const wasIn = spec?.includeUsualRange && kinds.some(kind => earlier.includes(kind))
+    const points = wasIn ? usualOn(timestampDate(timeRange!.from!), timestampDate(timeRange!.to!)) : []
+    return create(QueryResponseSchema, {
+      eventNames,
+      result: { case: 'trends', value: { series, usualRange: { points } } },
+    })
   })
 })
 afterEach(() => {
@@ -208,5 +220,29 @@ describe('a tile of one of which nothing has come in', () => {
     await board([trendOf(TRACKED_KIND)], DashboardTileViewMode.KPI)
     expect(screen.getByText('0')).toBeTruthy()
     expect(screen.getByText(NOT_YET)).toBeTruthy()
+  })
+})
+
+describe('a tile of one that was in before', () => {
+  const usual = (kind: string): Spec => ({ ...trendOf(kind), includeUsualRange: true })
+
+  // What the tile is filtered by leaves nothing of it, and would again.
+  it('is not asked for again while one of its events has been on the list all along', async () => {
+    earlier = [TRACKED_KIND]
+    comeIn.push('order_tracked')
+    await board([usual(TRACKED_KIND)])
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(1)
+  })
+
+  it('is asked for again once one of them is on the list, which had none', async () => {
+    earlier = [TRACKED_KIND]
+    await board([usual(TRACKED_KIND)])
+    await runClock(300)
+    expect(query).toHaveBeenCalledTimes(1)
+
+    comeIn.push('order_tracked')
+    await runClock(400)
+    expect(query).toHaveBeenCalledTimes(2)
   })
 })

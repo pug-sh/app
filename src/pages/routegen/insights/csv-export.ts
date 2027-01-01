@@ -2,11 +2,11 @@ import { t } from '@lingui/core/macro'
 import { trackEvent } from '@/analytics/pug'
 import {
   AggregationType,
-  type FunnelSeries,
   Granularity,
   type HowOftenResult,
   type InsightQuerySpec,
   type MapQuery,
+  type NewAndLostResult,
   RetentionMeasure,
   type RetentionSeries,
   type TopKQuery,
@@ -26,9 +26,11 @@ import { cohortShares, countColumns, retentionBuckets } from './charts/retention
 import type { ChartPoint } from './charts/types'
 import { aggregations } from './constants'
 import { durationSeconds } from './funnel-options'
+import type { OverTime } from './funnel-points'
 import { othersLabel, stepRates } from './helpers'
 import { howOften } from './how-often'
 import type { NestedPart } from './nested-totals'
+import { barsOf, groupNames, PEOPLE_GROUPS } from './new-and-lost'
 import { rangeName } from './retention-days'
 import { hasValues, rowHead, totalsMeasure } from './retention-totals'
 import { topKShareInfo, topKValueLabel } from './top-k'
@@ -139,8 +141,41 @@ export const retentionCsv = (
   )
 }
 
+/** A row for each part and bucket. Those that aren't final can still get more people through the funnel. */
+export const overTimeCsv = (
+  { dates, final, from, lines }: Pick<OverTime, 'dates' | 'final' | 'from' | 'lines'>,
+  breakdowns: readonly string[],
+  granularity: Granularity,
+  timeZone: string,
+) =>
+  csv(
+    (function* () {
+      yield [
+        t`Date`,
+        ...breakdowns,
+        from ? t`Got to ${from}` : t({ context: 'how many began a funnel', message: 'Started' }),
+        t({ context: 'how many got through a funnel', message: 'Completed' }),
+        t`Conversion (%)`,
+        t`Final`,
+      ]
+      for (const { breakdown, started, converted } of lines) {
+        const split = breakdowns.map(property => breakdown[property])
+        for (const [i, date] of dates.entries()) {
+          yield [
+            bucketDate(date, granularity, timeZone),
+            ...split,
+            started[i],
+            converted[i],
+            (converted[i] / started[i]) * 100,
+            i < final ? t`Yes` : t`No`,
+          ]
+        }
+      }
+    })(),
+  )
+
 export const funnelCsv = (
-  series: readonly (Pick<FunnelSeries, 'breakdown'> & Pick<FunnelSeriesData, 'steps'>)[],
+  series: readonly Omit<FunnelSeriesData, 'color'>[],
   breakdowns: readonly string[],
   // What it counted once per, where that isn't a person.
   property?: string,
@@ -157,14 +192,15 @@ export const funnelCsv = (
         t`From previous (%)`,
         ...(hasTiming ? [t`Average time (s)`, t`Median time (s)`, t`95th-percentile time (s)`] : []),
       ]
-      for (const { breakdown, steps } of series) {
-        const split = breakdowns.map(property => breakdown[property])
+      for (const { label, breakdown, neverGotTo, firstStep = 1, steps } of series) {
+        // An empty cell would say that they came without a value.
+        const split = breakdowns.map(property => (neverGotTo ? label : breakdown?.[property]))
         for (const [i, { name, count, timing }] of steps.entries()) {
           const { fromStart, fromPrevious } = stepRates(steps, i)
           const durations = i > 0 && count > 0 ? timing : undefined
           yield [
             ...split,
-            i + 1,
+            firstStep + i,
             name,
             count,
             fromStart,
@@ -176,7 +212,8 @@ export const funnelCsv = (
     })(),
   )
 
-export const userFlowCsv = ({ nodes, links }: SankeyChartData) => {
+export const userFlowCsv = ({ nodes, links, path }: SankeyChartData) => {
+  const isOfPeople = path !== undefined && path.form !== 'start'
   const step = (node: number) => nodes[node].stepDepth + 1
   return csv(
     (function* () {
@@ -185,7 +222,7 @@ export const userFlowCsv = ({ nodes, links }: SankeyChartData) => {
         t({ context: 'where people came from in a user flow', message: 'From' }),
         t`To step`,
         t({ context: 'where people went in a user flow', message: 'To' }),
-        t`Sessions`,
+        isOfPeople ? t({ context: 'how many', message: 'People' }) : t`Sessions`,
       ]
       // The largest of each step stays first, as the server sends them.
       for (const { source, target, sourceName, targetName, value } of links.toSorted(
@@ -214,6 +251,18 @@ export const howOftenCsv = (result: HowOftenResult, { events: [counted] }: Insig
       for (const { from, to, people, share } of bars) yield [from, to, people, share]
     })(),
   )
+}
+
+// Who a running week will lose isn't known, so its last cell stays empty. A 0 would say that nobody was lost.
+export const newAndLostCsv = (result: NewAndLostResult, timeZone: string) => {
+  const names = groupNames()
+  return csv([
+    [rowHead(result.granularity), ...PEOPLE_GROUPS.map(group => names[group])],
+    ...barsOf(result).map(bar => [
+      bucketDate(bar.start, result.granularity, timeZone),
+      ...PEOPLE_GROUPS.map(group => bar[group]),
+    ]),
+  ])
 }
 
 export const weekdayHourCsv = (result: WeekdayHourResult, { events: [counted] }: InsightQuerySpec) => {

@@ -58,7 +58,7 @@ vi.mock('@/analytics/pug', () => ({
 }))
 
 const Profiles = (await import('./index.page')).default
-const { FunnelNotes } = await import('./_funnel')
+const { PeopleNotes } = await import('./_funnel')
 
 const { AND, OR } = LogicalOperator
 const WEEK = { from: new Date(2026, 2, 1, 10, 30), to: new Date(2026, 2, 8) }
@@ -187,12 +187,19 @@ describe("a link to a funnel's people", () => {
     )
   })
 
-  it('lists who completed a step too', async () => {
+  it.each([
+    [people({}, { side: 'completed' }), 'Completed3. payment_started', { minStep: 3 }],
+    [
+      people({ breakdowns: [{ property: 'payment_method' }], breakdownStep: 3 }, { side: 'never' }),
+      'Never got to3. payment_started',
+      { maxStep: 2 },
+    ],
+  ])('lists the other sides of a step: %#', async (side, chip, bounds) => {
     answer()
-    await visit(people({}, { side: 'completed' }))
-    expect(button(/Completed/).textContent).toBe('Completed3. payment_started')
+    await visit(side)
+    expect(button(new RegExp(side.side === 'never' ? 'Never got to' : 'Completed')).textContent).toBe(chip)
     const { spec: _, timeRange: __, breakdown: ___, ...asksFor } = asked().funnelCondition
-    expect(asksFor).toEqual({ minStep: 3 })
+    expect(asksFor).toEqual(bounds)
   })
 
   it('goes to another step, from the first page and in the address', async () => {
@@ -374,9 +381,10 @@ describe('the counts of a list', () => {
     ],
     ['who has no profile', { cookieless: 12 }, { count: 280, cookieless: 9 }, `9 of the 280 ${CONSENT}`],
   ])('say %s of the next answer, on a page that a browser has translated', (_, before, after, line) => {
-    const notes = (counts: Counts) => (
-      <FunnelNotes funnel={{ people: people({ sameProperties: ['order_id'] }), counts: counted(counts) }} />
-    )
+    const notes = (counts: Counts) => {
+      const funnel = { ...people({ sameProperties: ['order_id'] }), count: counts.count ?? 300 }
+      return <PeopleNotes counted={{ funnel, counts: counted(counts) }} />
+    }
     const { container, rerender } = render(notes(before))
     translatePage(container)
     rerender(notes(after))
@@ -450,6 +458,11 @@ it('marks its own text', async () => {
     next: 'T1',
     counts: { count: 300, persons: 214, cookieless: 12, crawlers: 3, deleted: 2 },
   })
-  await visit(people({ sameProperties: ['order_id'], filterGroups: [{ operator: OR, filters: [onPro, inIndia] }] }))
+  const split = {
+    sameProperties: ['order_id'],
+    breakdowns: [{ property: 'payment_method' }],
+    filterGroups: [{ operator: OR, filters: [onPro, inIndia] }],
+  }
+  await visit(people(split, { part: { payment_method: 'upi' } }))
   expect(unmarkedTexts()).toEqual([])
 })

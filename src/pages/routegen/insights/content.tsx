@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Divide, TrendingUp } from 'lucide-react'
-import { Fragment, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
+import { type ComponentProps, Fragment, memo, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   AggregationType,
   type FunnelResult,
@@ -10,6 +10,7 @@ import {
   type HowOftenResult,
   type InsightQuerySpec,
   type NestedTotal,
+  type NewAndLostResult,
   type RetentionResult,
   type RetentionSeries,
   TopKQuery_Dimension,
@@ -29,6 +30,7 @@ import { type NameOf, nameUnlisted } from '@/lib/saved-events'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
+import { ignoresStep } from './breakdown-step'
 import {
   AreaChart,
   BarChart,
@@ -38,10 +40,12 @@ import {
   DataTable,
   FunnelBreakdownView,
   FunnelChart,
+  FunnelOverTime,
   type FunnelSeriesData,
   FunnelTimingChart,
   HowOftenChart,
   LineChart,
+  NewAndLostChart,
   PieChart,
   RetentionCohort,
   RetentionSplits,
@@ -52,6 +56,7 @@ import {
   TopKList,
   WeekdayHourGrid,
 } from './charts'
+import { LaterStepLine } from './charts/later-step-line'
 import { TreemapChart } from './charts/lazy-treemap'
 import { NoIdAtStart, OncePerLine } from './charts/once-per-line'
 import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-values'
@@ -60,29 +65,38 @@ import type { EndCaption } from './charts/still-counting'
 import { StillCountingLine } from './charts/still-counting-line'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
+import { isChosen } from './event-rows'
+import type { OverTime } from './funnel-points'
 import { lacksSamples, type TimingPlot } from './funnel-timing'
 import { hasFunnelData, stepName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
+import { barsOf, hasPeople } from './new-and-lost'
 import { DidYouMean, FillsByItself, NoneYet, NoneYetLine } from './none-yet'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
+import { PathContent, type PathEdits } from './path-content'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
 import type { Counted } from './still-counting'
 import { MAX_TREND_LINES, type Trends } from './trend'
-import { type SankeyGraph, sankeyIncompleteReason } from './user-flow'
+import { pickedEvent, type SankeyGraph, sankeyIncompleteReason } from './user-flow'
 import type { ChartUsual } from './usual-range'
 import { formatValue, type ValueFormat } from './value-format'
 
 const TREEMAP_HEIGHT = 'h-70 sm:h-88'
 const SUNBURST_HEIGHT = 'h-88.75 @3xl:h-106'
 
-export type CompareCaption = 'line' | 'empty'
+// 'few' is a funnel's over time alone: whoever there was in the earlier period made no line.
+export type CompareCaption = 'line' | 'empty' | 'few'
 
-const compareText = (caption: CompareCaption) =>
-  caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
+const compareText = (caption: CompareCaption) => {
+  if (caption === 'few') return t`Too little data in the previous period for a line`
+  return caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
+}
 
 const endText = (caption: EndCaption) =>
   caption === 'counting' ? t`Dotted end is still counting` : t`Dotted end is incomplete`
+
+const likelyText = () => t`Shaded band is where the rate likely is, with so few people`
 
 const UsualText = ({ caption, hint }: ChartUsual) => {
   if (!hint) return <span>{caption}</span>
@@ -107,10 +121,11 @@ const Captions = ({
   end,
 }: {
   // What each point holds, when that isn't its bucket's own value.
-  analysis: string | undefined
+  analysis?: string
   comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
-  usual: ChartUsual | undefined
+  // What a band behind the line is.
+  usual?: ChartUsual
   end: EndCaption | undefined
 }) => {
   useEffect(() => {
@@ -169,6 +184,7 @@ const PAGE_MAP_FRAME = 'aspect-[1.2] max-h-[720px] w-full'
 const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
 
 export const InsightsContent = memo(function InsightsContent({
+  instead,
   limitReason,
   limitHint,
   error,
@@ -181,6 +197,8 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow,
   isHowOften = false,
   howOften,
+  isNewAndLost = false,
+  newAndLost,
   isWeekdayHour = false,
   weekdayHour,
   hasIncompleteNumericAggregation,
@@ -209,6 +227,9 @@ export const InsightsContent = memo(function InsightsContent({
   funnelResult,
   timingPlot,
   onTimingPlot,
+  overTime,
+  overTimeBefore,
+  overTimeHelp,
   retentionLacks,
   retentionResult,
   resultSpec,
@@ -218,6 +239,8 @@ export const InsightsContent = memo(function InsightsContent({
   onCurrency,
   onFilterSpend,
   userFlow,
+  pathEdits,
+  hasSkippers,
   hideLegend,
   legendPosition,
   showPieLabels = true,
@@ -255,6 +278,8 @@ export const InsightsContent = memo(function InsightsContent({
   stale = false,
   timeZone: timeZoneProp,
 }: {
+  // In place of any chart, for a query that wasn't sent and has more to say than a reason.
+  instead?: ReactNode
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn before anything else, as a result
   // still held from an earlier query no longer answers this one.
   limitReason?: string | null
@@ -271,6 +296,8 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow: boolean
   isHowOften?: boolean
   howOften?: HowOftenResult
+  isNewAndLost?: boolean
+  newAndLost?: NewAndLostResult
   isWeekdayHour?: boolean
   weekdayHour?: WeekdayHourResult
   hasIncompleteNumericAggregation: boolean
@@ -309,6 +336,12 @@ export const InsightsContent = memo(function InsightsContent({
   // Draws how long its steps took instead, which the answer has to hold.
   timingPlot?: TimingPlot
   onTimingPlot?: (plot: TimingPlot) => void
+  // The rate of each bucket, which the answer has where its question asked for them and the server knows them.
+  overTime?: OverTime
+  // The same of the earlier period.
+  overTimeBefore?: OverTime
+  // Set where a person can change the time to convert and the dates.
+  overTimeHelp?: ComponentProps<typeof FunnelOverTime>['help']
   // What keeps a retention from being added up (see totalsMissing).
   retentionLacks?: ReturnType<typeof totalsMissing>
   // The whole answer, for a retention with values by position.
@@ -328,6 +361,10 @@ export const InsightsContent = memo(function InsightsContent({
   onFilterSpend?: () => void
   // Built where the answer is, so that all who ask what of it is drawn get the same.
   userFlow?: SankeyGraph
+  // What of a user flow can be changed in its chart. A tile has none.
+  pathEdits?: PathEdits
+  // Whether the funnel that led to a flow of people doesn't count all of them.
+  hasSkippers?: boolean
   // Hides the shared series-summary legend. The traffic-analytics
   // main chart opts in via InsightTileView's hideSummary (summing per-bucket session averages is
   // meaningless there, and the stat cards already carry the accurate scalar).
@@ -358,7 +395,7 @@ export const InsightsContent = memo(function InsightsContent({
   onBandDrawn?: (drawn: boolean) => void
   // The line's own usual range, drawn behind it, and what the captions say of it.
   usual?: ChartUsual
-  // Which of the last buckets weren't over yet. Only the two line-shaped views show it.
+  // Which of the last buckets weren't over yet. Only the two line-shaped views and new and lost show it.
   counted?: Counted
   // Hands up what to say of them, where the chart has no room for it. As with the caption, its identity has to be
   // stable, and silence means nothing to say.
@@ -404,8 +441,9 @@ export const InsightsContent = memo(function InsightsContent({
   const [endCaption, setEndCaption] = useState<EndCaption>()
   // A board has a dozen charts, and a line under each would only repeat what the hover says.
   const saysEnd = !compact || alone
+  const isOverTime = resultCase === 'funnel' && !!resultSpec?.includePoints
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
-  const drawsLines = viewMode === 'line' || viewMode === 'area'
+  const drawsLines = isOverTime || viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
   const drawableBand = drawsLines ? (usual?.band ?? band) : undefined
   // A zero window still draws when the prior one isn't, or usually isn't: a collapse to zero is what both are for.
@@ -446,7 +484,8 @@ export const InsightsContent = memo(function InsightsContent({
   const resolvedLegendPosition = legendPosition ?? (showsRangeValues ? 'bottom' : 'top')
 
   const oncePer = oncePerOf(funnelResult)
-  const ignoresOncePer = !!funnelResult && ignoresProperty(resultSpec, funnelResult)
+  const isOlderFunnel =
+    !!funnelResult && (ignoresProperty(resultSpec, funnelResult) || ignoresStep(resultSpec, funnelResult))
   const showUserFlow = isUserFlow || resultCase === 'userFlow'
   const byPosition = hasValues(resultSpec)
   // Kept with its answer: worked out again later, it could gain columns for the hours that have passed since.
@@ -530,24 +569,31 @@ export const InsightsContent = memo(function InsightsContent({
   // say so.
   const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
 
+  // The paths of an event are empty where nobody did it, and visits where there was no event.
+  const path = userFlow?.path
+  const isOfEvent = path !== undefined && path.form !== 'start'
+  const countsTransitions = showUserFlow && !path
+
   const emptyMessage = () => {
     if (listsPeople) return t`No people recorded in this period`
-    if (byPosition && !emptyQualifier) return t`Nobody did the first event in this period`
+    if ((byPosition || path?.form === 'between') && !emptyQualifier) return t`Nobody did the first event in this period`
+    if (isOfEvent && !emptyQualifier) return t`Nobody did this event in this period`
     if (emptyQualifier === 'both') {
-      return showUserFlow
+      return countsTransitions
         ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
         : t`No events recorded in this period under both this tile's filters and the dashboard's`
     }
     if (emptyQualifier === 'dashboard') {
-      return showUserFlow
+      return countsTransitions
         ? t`No transitions recorded in this period under the dashboard filters`
         : t`No events recorded in this period under the dashboard filters`
     }
-    return showUserFlow ? t`No transitions recorded in this period` : t`No events recorded in this period`
+    return countsTransitions ? t`No transitions recorded in this period` : t`No events recorded in this period`
   }
 
-  // A funnel and a retention begin with their first event, so without another one they still have something to draw.
-  const beginsWith = isRetention || resultCase === 'funnel' ? resultSpec?.events[0]?.event?.kind : undefined
+  // A funnel, a retention and paths go from one event, so without another one they still have something to draw.
+  const firstEvent = isRetention || resultCase === 'funnel' ? resultSpec?.events[0]?.event : undefined
+  const beginsWith = (showUserFlow ? pickedEvent(resultSpec?.userFlow) : firstEvent)?.kind
   const waits = unseen.length > 0 && (beginsWith === undefined || unseen.includes(beginsWith))
 
   const renderWaiting = () => (
@@ -724,7 +770,7 @@ export const InsightsContent = memo(function InsightsContent({
   }
 
   const renderFunnelContent = () => {
-    if (ignoresOncePer) return renderReason(t`This server doesn't support this kind of chart yet`)
+    if (isOlderFunnel) return renderReason(t`This server doesn't support this kind of chart yet`)
     const nameOfStep = (step: number) => nameOf(resultSpec?.events[step]?.event?.kind ?? '') || stepName(step + 1)
     const missing = oncePer && missingId(oncePer, funnelSeriesData)
     if (oncePer && missing?.case === 'start') {
@@ -735,34 +781,80 @@ export const InsightsContent = memo(function InsightsContent({
     if (!oncePer && funnelSeriesData.length === 0) return renderLoadingEmptyState()
     if (!hasFunnelData(funnelSeriesData)) return renderNoEvents()
 
+    const oncePerLine = oncePer && (
+      <OncePerLine
+        property={oncePer.property}
+        missing={missing}
+        nameOf={nameOfStep}
+        short={compact && !alone}
+        saysHow={!compact}
+      />
+    )
+
+    if (isOverTime) {
+      if (!overTime) return renderReason(t`This server doesn't support this kind of chart yet`)
+      const overTimeBody = (
+        <>
+          {oncePerLine}
+          {overTime.lines.length > 0 ? (
+            <FunnelOverTime
+              overTime={overTime}
+              granularity={granularity}
+              timeZone={timeZone}
+              oncePer={oncePer?.property}
+              comparedTo={comparisonLabel}
+              before={overTimeBefore}
+              showsTrend={analysis?.trendLine}
+              goals={analysis?.goals}
+              compact={compact}
+              help={overTimeHelp}
+              onEndCaption={onEndCaption ?? (saysEnd ? setEndCaption : undefined)}
+              captions={({ hasBand, comparison }) => (
+                <>
+                  <Captions
+                    comparison={comparison}
+                    report={onComparisonCaption}
+                    usual={hasBand && saysEnd ? { caption: likelyText() } : undefined}
+                    end={endCaption}
+                  />
+                  {compareFailedRow}
+                </>
+              )}
+            />
+          ) : (
+            <LaterStepLine series={funnelSeriesData} />
+          )}
+          {renderTruncationNotice(overTime.lines.length)}
+        </>
+      )
+      return withNoneYet(compact ? <div className="flex h-full min-h-0 flex-col">{overTimeBody}</div> : overTimeBody)
+    }
+
     const until = validDate(tsToDate(funnelResult?.finalTime))
     const whatItCounts = (
       <>
-        {oncePer && (
-          <OncePerLine
-            property={oncePer.property}
-            missing={missing}
-            nameOf={nameOfStep}
-            short={compact && !alone}
-            saysHow={!compact}
-          />
-        )}
+        {oncePerLine}
         {until && <StillCountingLine until={until} timeZone={timeZone} />}
       </>
     )
 
+    const parts = funnelSeriesData.filter(({ neverGotTo }) => !neverGotTo)
     if (timingPlot) {
-      if (lacksSamples(funnelSeriesData)) return renderReason(t`This server doesn't support this kind of chart yet`)
+      if (lacksSamples(parts)) return renderReason(t`This server doesn't support this kind of chart yet`)
       return withNoneYet(
         <>
           {whatItCounts}
-          <FunnelTimingChart
-            series={funnelSeriesData}
-            hasBreakdown={breakdowns.length > 0}
-            plot={timingPlot}
-            onPlotChange={plot => onTimingPlot?.(plot)}
-          />
-          {renderTruncationNotice(funnelSeriesData.length)}
+          {parts.length > 0 ? (
+            <FunnelTimingChart
+              series={parts}
+              hasBreakdown={breakdowns.length > 0}
+              plot={timingPlot}
+              onPlotChange={plot => onTimingPlot?.(plot)}
+            />
+          ) : (
+            <LaterStepLine series={funnelSeriesData} />
+          )}
+          {renderTruncationNotice(parts.length)}
         </>,
       )
     }
@@ -772,7 +864,7 @@ export const InsightsContent = memo(function InsightsContent({
         <>
           {whatItCounts}
           <FunnelBreakdownView series={funnelSeriesData} oncePer={oncePer} />
-          {renderTruncationNotice(funnelSeriesData.length)}
+          {renderTruncationNotice(parts.length)}
         </>
       )
       if (!compact) return withNoneYet(breakdownBody)
@@ -801,6 +893,21 @@ export const InsightsContent = memo(function InsightsContent({
       )
     }
     if (!userFlow) return renderLoadingEmptyState()
+    if (userFlow.isOlderAnswer) return renderReason(t`This server doesn't support this kind of chart yet`)
+    if (path?.total === 0) return renderNoEvents()
+    if (path) {
+      return withNoneYet(
+        <PathContent
+          flow={userFlow}
+          path={path}
+          compact={compact}
+          timeZone={timeZone}
+          edits={pathEdits}
+          hasSkippers={hasSkippers}
+          pending={stale ? renderPending() : undefined}
+        />,
+      )
+    }
 
     // Ask the built graph, not the response: buildSankeyData drops links whose endpoints don't
     // resolve, whose count isn't positive, or that don't advance exactly one step, so a non-empty
@@ -939,6 +1046,22 @@ export const InsightsContent = memo(function InsightsContent({
     return <HowOftenChart result={howOften} spec={resultSpec} valueFormat={valueFormat} compact={compact} />
   }
 
+  const renderNewAndLost = () => {
+    if (!newAndLost || !resultSpec) return renderLoadingEmptyState()
+    if (!hasPeople(barsOf(newAndLost))) return renderNoEvents()
+    const event = resultSpec.events[0]?.event
+    return (
+      <NewAndLostChart
+        result={newAndLost}
+        name={event?.kind ?? ''}
+        ofAnyEvent={!isChosen(event)}
+        timeZone={timeZone}
+        countedAt={counted?.at}
+        compact={compact}
+      />
+    )
+  }
+
   const renderWeekdayHour = () => {
     if (!weekdayHour || !resultSpec) return renderLoadingEmptyState()
     const over = weekdayHour.hours.filter(({ hourCount }) => hourCount > 0)
@@ -965,6 +1088,8 @@ export const InsightsContent = memo(function InsightsContent({
       ? renderReason(t`This server doesn't support this kind of chart yet`)
       : renderNoEvents()
   }
+
+  if (instead) return instead
 
   // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
   // narrow tile.
@@ -1003,7 +1128,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (unknownResultCase) return renderReason(t`Unsupported result type`)
 
   // A funnel by a property says itself why it has none, or that the server is too old for it.
-  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer && !ignoresOncePer)
+  const needsSeries = resultCase === 'retention' || (resultCase === 'funnel' && !oncePer && !isOlderFunnel)
   if (needsSeries && resultSeriesCount === 0) return renderNoEvents()
 
   if (showUserFlow) return renderUserFlowContent()
@@ -1011,6 +1136,7 @@ export const InsightsContent = memo(function InsightsContent({
   if (isTopK) return renderTopKContent()
   if (isRetention) return renderRetentionContent()
   if (isHowOften) return renderHowOften()
+  if (isNewAndLost) return renderNewAndLost()
   if (isWeekdayHour) return renderWeekdayHour()
   if (!isTrends) return renderFunnelContent()
   if (hasIncompleteNumericAggregation) return renderReason(t`Select a property to run this aggregation`)

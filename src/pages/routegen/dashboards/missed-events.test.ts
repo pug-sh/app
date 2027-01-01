@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { EventNameMetaSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { OLD_TRIAL, OLD_TRIAL_KIND, SIGNED_UP, SIGNED_UP_KIND } from '@/test/saved-events'
 import { isMissed, whatIsKnown } from './missed-events'
 
@@ -15,6 +15,7 @@ const filters = [{ property: 'city', value: 'Berlin' }]
 const other = { event: { kind: 'purchase' } }
 
 const TREND = { insightType: InsightType.TRENDS, events: [{ event }] }
+const SUM = { event, aggregation: AggregationType.SUM, aggregationProperty: 'price' }
 const FUNNEL = { insightType: InsightType.FUNNEL }
 const RETENTION = { insightType: InsightType.RETENTION }
 const SPEND = { ...RETENTION, events: [other, other], retentionSpend: { event } }
@@ -28,6 +29,8 @@ interface Case {
   isNew?: boolean
   // Whether the tile has said that the event wasn't in.
   awaited?: boolean
+  // Whether the tile knew that it was in before, though the list of names lacked it.
+  wasIn?: boolean
   // Whether the tile was run again because of it.
   ran?: boolean
 }
@@ -39,6 +42,9 @@ describe('an answer that has nothing of an event', () => {
     ['has all there was of one that last came in before', TREND, { lastSeen: at('11:00') }, false],
     ['can’t tell without a time', TREND, { lastSeen: undefined }, false],
     ['can’t tell of a period that is over', TREND, { goesOn: false }, false],
+    ['misses one beside another event', { ...TREND, events: [other, { event }] }, {}, true],
+    ['misses the amounts of one that is alone', { ...TREND, events: [SUM] }, {}, true],
+    ['can’t tell of amounts beside another event', { ...TREND, events: [other, SUM] }, {}, false],
     ['can’t tell where the event has a filter', { ...TREND, events: [{ event: { ...event, filters } }] }, {}, false],
     ['can’t tell where the chart has a filter', { ...TREND, ...FILTERED }, {}, false],
     ['misses the first step of a funnel', { ...FUNNEL, events: [{ event }, other] }, {}, true],
@@ -62,6 +68,13 @@ describe('an answer that has nothing of an event', () => {
     ['misses it whatever the filters', { ...TREND, ...FILTERED }, { awaited: true }, true],
     ['misses it as a later step', { ...FUNNEL, events: [other, { event }] }, { awaited: true }, true],
 
+    // It can have stopped before the period, so there its last time tells.
+    ['misses one from before that a phone sent late', TREND, { wasIn: true, lastSeen: at('00:00') }, true],
+    ['misses it whatever the filters too', { ...TREND, ...FILTERED }, { wasIn: true, lastSeen: at('11:00') }, true],
+    ['misses it in a period that is over too', TREND, { wasIn: true, lastSeen: at('11:00'), goesOn: false }, true],
+    ['misses none that was only in before', TREND, { wasIn: true, lastSeen: new Date('2026-12-30T23:59:59Z') }, false],
+    ['can’t tell of one from before without a time', TREND, { wasIn: true, lastSeen: undefined }, false],
+
     // Or it would be asked for again and again, as for an event that a wrong clock dates years ahead.
     ['misses one that came in just as it was made anew', TREND, { isNew: true }, true],
     ['misses none that it was made anew for', TREND, { isNew: true, ran: true }, false],
@@ -71,8 +84,9 @@ describe('an answer that has nothing of an event', () => {
       { isNew: true, ran: true, awaited: true },
       false,
     ],
+    ['misses none from before that it was made anew for', TREND, { isNew: true, ran: true, wasIn: true }, false],
     ['misses it for another period, whose answer the board kept too', TREND, { ran: true, awaited: true }, true],
-  ])('%s', (_, spec, { goesOn = true, isNew, awaited, ran, ...when }, missed) => {
+  ])('%s', (_, spec, { goesOn = true, isNew, awaited, wasIn, ran, ...when }, missed) => {
     const lastSeen = 'lastSeen' in when ? when.lastSeen : at('11:40')
     const named = create(EventNameMetaSchema, { name: NAME, lastSeenAt: lastSeen && timestampFromDate(lastSeen) })
     const answer = {
@@ -82,7 +96,8 @@ describe('an answer that has nothing of an event', () => {
       isNew,
     }
     const names = (isIn = false) => new Set(isIn ? [NAME] : [])
-    expect(isMissed(named, answer, { awaited: names(awaited), ranFor: names(ran) })).toBe(missed)
+    const told = { awaited: names(awaited), wasIn: names(wasIn), ranFor: names(ran) }
+    expect(isMissed(named, answer, told)).toBe(missed)
   })
 })
 

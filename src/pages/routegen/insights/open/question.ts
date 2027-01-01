@@ -24,9 +24,11 @@ import { limitViolation } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { SERVER_BREAKDOWN_LIMIT } from '../../dashboards/constants'
 import { buildInsightSpec } from '../../dashboards/query'
+import { shortestBars } from '../bars'
 import { ADDED_UP, PROPERTY_AGGREGATIONS } from '../constants'
 import { rowsFor } from '../event-rows'
 import { nestBlockedReason } from '../nested-totals'
+import { pickedEvent } from '../user-flow'
 import { weekdayHourBlockedReason } from '../weekday-hour-view'
 
 // An assistant links its numbers to /insights/open, with the question they answer behind the #. Pug's server packs it
@@ -70,19 +72,23 @@ const isKnown = (message: ReflectMessage): boolean =>
     )
   })
 
-// The server reads no size of a bar for these.
-const WITHOUT_BARS: ReadonlySet<InsightType> = new Set([FUNNEL, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR])
+// The server reads no size of a bar for these, nor for a funnel that isn't drawn over time.
+const WITHOUT_BARS: ReadonlySet<InsightType> = new Set([USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR])
+const hasBars = ({ insightType, includePoints }: InsightQuerySpec) =>
+  insightType === FUNNEL ? includePoints : !WITHOUT_BARS.has(insightType)
 
 // A funnel counts people at each step, and so does a retention, but for the second event of one that adds up.
 const isMeasured = ({ insightType, retentionMeasure }: InsightQuerySpec, row: number) =>
   insightType === RETENTION ? ADDED_UP.has(retentionMeasure) && row === 1 : insightType !== FUNNEL
 
-// Filters that every event has to match are the chart's, whichever part of the question has them.
+// Filters that every event has to match are the chart's, whichever part of the question has them. In a flow with an
+// event of its own, the chart's are about that one.
 const joinFilters = (spec: InsightQuerySpec) => {
   const filters = spec.filterGroups.flatMap(group => group.filters)
   const counted = spec.topK ?? spec.map ?? spec.userFlow
-  if (counted?.scope && !counted.scope.kind) {
-    filters.push(...counted.scope.filters)
+  const { kind, filters: ofScope = [] } = counted?.scope ?? {}
+  if (counted && !kind && (ofScope.length === 0 || !pickedEvent(spec.userFlow))) {
+    filters.push(...ofScope)
     counted.scope = undefined
   }
   const operator = LogicalOperator.AND
@@ -98,7 +104,9 @@ const spelledOut = (request: QueryRequest) => {
   for (const time of [asked.timeRange?.from, asked.timeRange?.to]) if (time) time.nanos -= time.nanos % 1_000_000
   const { spec } = asked
   if (!spec) return asked
-  if (WITHOUT_BARS.has(spec.insightType)) asked.granularity = Granularity.UNSPECIFIED
+  if (!hasBars(spec)) asked.granularity = Granularity.UNSPECIFIED
+  // Over time, no times between the steps are drawn, so Insights doesn't ask for them.
+  if (spec.includePoints) spec.includeStepTiming = false
 
   joinFilters(spec)
   for (const [row, event] of spec.events.entries()) {
@@ -122,10 +130,11 @@ const spelledOut = (request: QueryRequest) => {
     if (!PROPERTY_AGGREGATIONS.has(ranked.metric)) ranked.metricProperty = ''
   }
   if (userFlow) {
-    userFlow.groupBy ||= UserFlowQuery_GroupBy.SESSION
+    const isOfPeople = pickedEvent(userFlow) !== undefined
+    if (!isOfPeople) userFlow.groupBy ||= UserFlowQuery_GroupBy.SESSION
     userFlow.nodeKind ||= UserFlowQuery_NodeKind.EVENT_KIND
-    userFlow.maxHops ||= 5
-    userFlow.maxNodes ||= 20
+    userFlow.maxHops ||= isOfPeople ? 4 : 5
+    userFlow.maxNodes ||= 7
     userFlow.maxLinks ||= 250
   }
   return asked
@@ -162,7 +171,7 @@ const askedAt = (search: string) => {
   return create(QueryRequestSchema, {
     spec,
     timeRange: toProtoTimeRange(timeRange),
-    granularity: clampGranularity(granularity, timeRange),
+    granularity: clampGranularity(shortestBars(insightType, granularity), timeRange),
   })
 }
 

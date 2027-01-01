@@ -75,7 +75,8 @@ export const NoneYetLine = ({
     <p
       className={cn(
         'mt-1 flex shrink-0 flex-wrap gap-x-2 text-xs text-muted-foreground wrap-anywhere',
-        lines === 1 && 'max-h-4 overflow-hidden',
+        // On the tile's own ground, since a short tile's chart reaches under it.
+        lines === 1 && 'relative max-h-4 overflow-hidden bg-background',
       )}
     >
       <span className={cut}>

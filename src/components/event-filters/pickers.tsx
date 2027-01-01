@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { Bookmark, Check, Plus, X } from 'lucide-react'
+import { Bookmark, Check, ChevronDown, Plus, X } from 'lucide-react'
 import { type ReactNode, startTransition, useId, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -374,6 +374,7 @@ export const EventPopoverList = ({
 }
 
 export const EventChip = ({
+  label = t`event`,
   value,
   anyLabel,
   allowAnyEvent = false,
@@ -388,6 +389,8 @@ export const EventChip = ({
   offersSaved = false,
   onNewSaved,
 }: {
+  // What stands before its name. Without one it is a word in a sentence.
+  label?: string | null
   value: string
   // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
   anyLabel?: string
@@ -481,14 +484,17 @@ export const EventChip = ({
       ) : (
         anyLabel
       )}
+      {label ? null : <ChevronDown className="size-3 shrink-0 text-muted-foreground" />}
     </PopoverTrigger>
   )
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-      <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
-        <Trans>event</Trans>
-      </span>
+      {label ? (
+        <span className="px-2 shrink-0 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+          {label}
+        </span>
+      ) : null}
       <Popover open={open} onOpenChange={setOpen}>
         {isSaved ? (
           <Tooltip disabled={!counts}>

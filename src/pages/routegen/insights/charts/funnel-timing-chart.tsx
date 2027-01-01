@@ -28,7 +28,7 @@ export function FunnelTimingChart({
   const [step, setStep] = useState(1)
   const { steps } = series[0]
   const transitions = useMemo(() => {
-    const names = disambiguateLabels(steps.map(({ name }) => name))
+    const names = disambiguateLabels(steps.map(({ name, label = name }) => label))
     return names.slice(1).map((name, i) => ({ label: `${names[i]} → ${name}`, value: i + 1 }))
   }, [steps])
   // A funnel of one step has none.

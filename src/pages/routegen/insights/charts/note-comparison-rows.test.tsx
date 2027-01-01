@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type Annotation,
   ComparedWindowSchema,
@@ -16,7 +16,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
-import { burstNote, personNote } from '@/test/note-charts'
+import { burstNote, personNote, rangeNote } from '@/test/note-charts'
 import { NoteComparisonRows } from './note-comparison-rows'
 import { DAY_MS, HOUR_MS } from './note-ranges'
 
@@ -27,8 +27,7 @@ vi.mock('@/api/rpc', async importOriginal => {
   return { ...actual, annotationsRPCAtom: atom(rpc) }
 })
 
-const YEAR = new Date().getUTCFullYear()
-const at = (month: number, day: number, hour = 0) => new Date(Date.UTC(YEAR, month - 1, day, hour))
+const at = (month: number, day: number, hour = 0) => new Date(Date.UTC(2026, month - 1, day, hour))
 const NOW = at(6, 20, 12)
 const trendsOf = (...kinds: string[]) =>
   create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) })
@@ -59,6 +58,7 @@ const answerOf = (fields: MessageInitShape<typeof ComparisonSchema> = {}, length
     },
   })
 const NOTHING = create(CompareResponseSchema)
+const FAIR = rangeNote('Local fair', at(6, 10).toISOString(), at(6, 11).toISOString())
 
 type Props = ComponentProps<typeof NoteComparisonRows>
 const EVERY_NOTE = { on: true, categories: [], origins: [] }
@@ -97,8 +97,11 @@ const table = () => {
 const answered = () => screen.findByText(/^Nothing unusual/)
 
 beforeEach(() => {
+  // A date of another year than now's would say which.
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
   rpc.compare.mockReset().mockResolvedValue(answerOf())
 })
+afterEach(() => void vi.useRealTimers())
 
 describe('NoteComparisonRows', () => {
   it('sets what the chart had after a note beside the week before', async () => {
@@ -166,13 +169,25 @@ describe('NoteComparisonRows', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it.each([
-    ['a count, which ends with a sentence', SIGN_UPS, 4],
-    ['a rate, which is two rows', BOUNCES, 2],
-  ])('holds as many lines as the answer for %s', (_name, chart, lines) => {
+  it.each<[string, Partial<Props>, number]>([
+    ['a count, which ends with a sentence', {}, 4],
+    ['a count over one day, whose sentence is shorter', { note: FAIR }, 3],
+    ['a rate, which is two rows', { chart: BOUNCES }, 2],
+    ['a rate over one day', { chart: BOUNCES, note: FAIR }, 2],
+  ])('holds as many lines as the answer for %s', (_name, props, lines) => {
     held()
-    const { container } = show({ chart })
+    const { container } = show(props)
     expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(lines)
+  })
+
+  it.each([
+    ['an ordinary day', { usual: true, usualLow: 40, usualHigh: 60 }, 'Nothing unusual. Usually 40 to 60.', 0],
+    ['an unusual one', { usual: false, usualLow: 20, usualHigh: 45 }, 'More than usual. Usually 20 to 45.', 1],
+  ])('says from where to where %s would be usual', async (_name, fields, says, buttons) => {
+    rpc.compare.mockResolvedValue(answerOf(fields, DAY_MS, at(6, 10)))
+    show({ note: FAIR })
+    expect(await screen.findByText(says)).not.toBeNull()
+    expect(screen.queryAllByRole('button', { name: 'Why did this move?' })).toHaveLength(buttons)
   })
 
   it('says when it failed, and tries again', async () => {

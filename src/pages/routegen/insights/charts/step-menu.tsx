@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { type LucideIcon, UserRoundCheck, UserRoundX } from 'lucide-react'
+import { type LucideIcon, Split, UserRoundCheck, UserRoundX } from 'lucide-react'
 import {
   type MouseEvent,
   type PointerEvent,
@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react'
 import { ListLink } from '@/components/list-link'
+import ProjectLink from '@/components/project-link'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,17 +22,20 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { compactNumber } from '@/lib/format'
 import type { FunnelSide } from '@/lib/funnel-people'
-import type { ListTarget } from '@/lib/insights-link'
+import type { InsteadLink, ListTarget } from '@/lib/insights-link'
+import { pathsEntry } from '@/lib/page-entry'
 import { cn } from '@/lib/utils'
 import { hasBreakdown } from '../helpers'
 import type { FunnelSeriesData } from './funnel-chart'
-import { countSeePeople, PartLinksContext } from './part-links'
+import { countSeeInstead, countSeePeople, PartLinksContext } from './part-links'
 import { focusFirst, ROW_BUTTON } from './part-menu'
 
 // How many the funnel counts on one side of a step, and the page that lists them.
 interface Side {
   count: number
   to: ListTarget
+  // Insights, with what they did instead of the step.
+  instead?: InsteadLink
 }
 
 // All of it as it was then: an answer that comes in later changes nothing under the pointer.
@@ -56,9 +60,9 @@ const SideItem = ({ icon: Icon, side, children }: { icon: LucideIcon; side: Side
 )
 
 /**
- * A button over each step of a funnel, and the menu it opens: who completed the step, and who dropped off before it. A
- * side that nobody is on is left out, and so is one that no list has. `buttons` is null where no step leads anywhere,
- * and `opened` is there for as long as the menu is.
+ * A button over each step of a funnel, and the menu it opens: who completed the step, who dropped off before it, and
+ * what those did instead. A side that nobody is on is left out, and so is one that no list has. `buttons` is null where
+ * no step leads anywhere, and `opened` is there for as long as the menu is.
  *
  * A finger gets the numbers of the step in the menu. Their box beside it would leave little of the chart on a phone. A
  * key gets that box, which the chart draws while the menu is open, so that a new answer changes neither.
@@ -92,11 +96,11 @@ export const useStepMenu = ({
   const numbersId = useId()
 
   const sides = useMemo(() => {
-    const { breakdown, steps } = series
+    const { breakdown, steps, firstStep = 1 } = series
     const listed = (side: FunnelSide, index: number, count: number): Side | undefined => {
-      const step = index + 1
-      const to = count > 0 ? linksTo?.({ values: breakdown, funnel: { side, step } })?.people : undefined
-      return to && { count, to }
+      const step = firstStep + index
+      const { people: to, instead } = (count > 0 && linksTo?.({ values: breakdown, funnel: { side, step } })) || {}
+      return to && { count, to, instead }
     }
     return steps.map(({ count }, i) => ({
       completed: listed('completed', i, count),
@@ -182,6 +186,20 @@ export const useStepMenu = ({
               <SideItem icon={UserRoundX} side={opened.before}>
                 <Trans>See who dropped off before it</Trans>
               </SideItem>
+            )}
+            {opened?.before?.instead && (
+              <DropdownMenuItem
+                render={
+                  <ProjectLink
+                    href={opened.before.instead.href}
+                    state={pathsEntry(opened.before.instead.hasSkippers)}
+                  />
+                }
+                onClick={countSeeInstead}
+              >
+                <Split className="size-4" />
+                <Trans>See what they did instead</Trans>
+              </DropdownMenuItem>
             )}
           </DropdownMenuGroup>
         </DropdownMenuContent>

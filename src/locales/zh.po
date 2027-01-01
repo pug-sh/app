@@ -158,11 +158,10 @@ msgstr "{0, plural, other {每月#个免费事件}}"
 msgid "{0, plural, one {# name used here isn't in this project.} other {# names used here aren't in this project.}}"
 msgstr "{0, plural, other {此项目缺少这里用到的#个名称。}}"
 
-#. placeholder {0}: Number(userCount)
 #. placeholder {0}: hero.people
 #. placeholder {0}: row.people
+#. placeholder {0}: row.size
 #: src/components/event-cards/hero-views.tsx
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{0, plural, one {# person} other {# people}}"
@@ -177,11 +176,6 @@ msgstr "{0, plural, other {#件商品}}"
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, other {#项需要修复}}"
-
-#. placeholder {0}: Number(eventCount)
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{0, plural, one {# time} other {# times}}"
-msgstr "{0, plural, other {#次}}"
 
 #. placeholder {0}: hero.count
 #: src/components/event-cards/hero-views.tsx
@@ -242,6 +236,46 @@ msgstr "{0, plural, other {已启用#项}}"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "{0, plural, other {Back to # notes}}"
 msgstr "{0, plural, other {返回#条备注}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final days}}"
+msgstr "{0, plural, other {需要#天的最终数据}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final months}}"
+msgstr "{0, plural, other {需要#个月的最终数据}}"
+
+#. placeholder {0}: by.least
+#: src/pages/routegen/insights/funnel-points.ts
+msgid "{0, plural, other {Needs # final weeks}}"
+msgstr "{0, plural, other {需要#周的最终数据}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Each hour counts by itself, and everyone gets {limit} to convert.} week {Each week counts by itself, and everyone gets {limit} to convert.} month {Each month counts by itself, and everyone gets {limit} to convert.} other {Each day counts by itself, and everyone gets {limit} to convert.}}"
+msgstr "{0, select, hour {每小时单独统计，每人都有{limit}的时间完成转化。} week {每周单独统计，每人都有{limit}的时间完成转化。} month {每月单独统计，每人都有{limit}的时间完成转化。} other {每天单独统计，每人都有{limit}的时间完成转化。}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {Every hour needs the same time to convert} week {Every week needs the same time to convert} month {Every month needs the same time to convert} other {Every day needs the same time to convert}}"
+msgstr "{0, select, hour {每小时的转化窗口必须相同} week {每周的转化窗口必须相同} month {每月的转化窗口必须相同} other {每天的转化窗口必须相同}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {in an average hour} week {in an average week} month {in an average month} other {on an average day}}"
+msgstr "{0, select, hour {每小时平均值} week {每周平均值} month {每月平均值} other {每天平均值}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {No hour has had its {limit} yet} week {No week has had its {limit} yet} month {No month has had its {limit} yet} other {No day has had its {limit} yet}}"
+msgstr "{0, select, hour {还没有任何一小时走完{limit}的转化窗口} week {还没有任何一周走完{limit}的转化窗口} month {还没有任何一个月走完{limit}的转化窗口} other {还没有任何一天走完{limit}的转化窗口}}"
+
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{0, select, hour {This hour's funnel} week {This week's funnel} month {This month's funnel} other {This day's funnel}}"
+msgstr "{0, select, hour {该小时的漏斗} week {该周的漏斗} month {该月的漏斗} other {该日的漏斗}}"
 
 #: src/theme/validate.ts
 msgid "{a} must sit at or below {b}"
@@ -323,13 +357,9 @@ msgstr "{atSite}个属于网站自己的域名"
 msgid "{author} via {clientHost}"
 msgstr "{author}，通过 {clientHost}"
 
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{both, plural, one {# of them did both. Total events counts them twice, Unique users once.} other {# of them did both. Total events counts them twice, Unique users once.}}"
-msgstr "{both, plural, other {其中#人两个事件都触发过。“事件总数”会计两次，“独立用户”只计一次。}}"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "{both, plural, one {# of them did more than one of these. Total events counts each time, Unique users counts them once.} other {# of them did more than one of these. Total events counts each time, Unique users counts them once.}}"
-msgstr "{both, plural, other {其中#人触发过不止一个事件。“事件总数”每次都计，“独立用户”每人只计一次。}}"
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{between, plural, one {More than # step in between} other {More than # steps in between}}"
+msgstr "{between, plural, other {中间超过#个步骤}}"
 
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
@@ -401,10 +431,6 @@ msgstr "{count, plural, other {#个事件}}"
 msgid "{count, plural, one {# filter} other {# filters}}"
 msgstr "{count, plural, other {#个筛选条件}}"
 
-#: src/lib/saved-events.ts
-msgid "{count, plural, one {# link} other {# links}}"
-msgstr "{count, plural, other {#个链接}}"
-
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{count, plural, one {# of {of} new people does} other {# of {of} new people do}}"
 msgstr "{count, plural, other {每{of}个新来的人中有#人}}"
@@ -421,10 +447,13 @@ msgstr "{count, plural, other {#个区间}}"
 msgid "{count, plural, one {# replay} other {# replays}}"
 msgstr "{count, plural, other {#个回放}}"
 
-#: src/lib/saved-events.ts
 #: src/pages/routegen/dashboards/constants.ts
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, other {#张卡片}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{count, plural, one {# visit} other {# visits}}"
+msgstr "{count, plural, other {#次访问}}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {# visitor from {domain}} other {# visitors from {domain}}}"
@@ -454,6 +483,14 @@ msgstr "{count, plural, other {你发送的事件和属性中，有#个在 Pug �
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, other {看起来是网站自己的邮箱地址，例如联系链接中的地址。很可能无需修复。}}"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # page} other {Views of # pages}}"
+msgstr "{count, plural, other {#个页面的浏览量}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # screen} other {Views of # screens}}"
+msgstr "{count, plural, other {#个屏幕的浏览量}}"
+
 #: src/components/live-map/marker-views.tsx
 msgid "{count, plural, one {Zoom to # visitor near {place}} other {Zoom to # visitors near {place}}}"
 msgstr "{count, plural, other {放大查看{place}附近的#位访客}}"
@@ -465,6 +502,10 @@ msgstr "{count, plural, other {#条备注}}"
 #: src/pages/routegen/insights/explain/explain-panel.tsx
 msgid "{count, plural, other {Back to # events}}"
 msgstr "{count, plural, other {返回#个事件}}"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{count, plural, other {Many page views on # sites are repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{count, plural, other {#个网站上有许多重复的页面浏览：同一次访问中，10秒内再次浏览同一页面。}}"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count} a day"
@@ -535,6 +576,11 @@ msgstr "{crawlers, plural, other {{total}人中有#个是 AI 爬虫，从不列�
 msgid "{dates} · Filtered"
 msgstr "{dates} · 已筛选"
 
+#. placeholder {0}: unitOf(granularity)
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{dates}, {0, select, hour {{count, plural, one {the hour that is final} other {the hours that are final}}} week {{count, plural, one {the week that is final} other {the weeks that are final}}} month {{count, plural, one {the month that is final} other {the months that are final}}} other {{count, plural, one {the day that is final} other {the days that are final}}}}"
+msgstr "{dates}，{0, select, hour {{count, plural, other {数据已最终确定的小时}}} week {{count, plural, other {数据已最终确定的周}}} month {{count, plural, other {数据已最终确定的月份}}} other {{count, plural, other {数据已最终确定的日期}}}}"
+
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{day} to {endDay}"
 msgstr "{day} – {endDay}"
@@ -576,6 +622,10 @@ msgstr "{days, plural, other {最近#天没有事件}}"
 msgid "{days, plural, one {Pug checked the last day of events.} other {Pug checked the last # days of events.}}"
 msgstr "{days, plural, other {Pug 检查了最近#天的事件。}}"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{days, plural, other {In the last # days, about {tenths} in 10 page views on <0>{host}</0> were repeats: the same page again within 10 seconds, in the same visit.}}"
+msgstr "{days, plural, other {最近#天，<0>{host}</0> 上每10次页面浏览约有{tenths}次是重复的：同一次访问中，10秒内再次浏览同一页面。}}"
+
 #: src/pages/routegen/insights/value-format.ts
 msgid "{days}d"
 msgstr "{days}天"
@@ -605,6 +655,11 @@ msgstr "{deadClickCount, plural, other {#次无响应点击}}"
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
 msgstr "{deleted, plural, other {{total}人中有#人此后已被删除。}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps after an event"
+msgid "{depth} after"
+msgstr "之后第{depth}步"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -742,6 +797,10 @@ msgstr "最初24小时{first, plural, =0 {没有访客} other {有#位访客}}�
 msgid "{first} - {last}"
 msgstr "{first} – {last}"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{first} → {last} within {within}"
+msgstr "{first} → {last}（{within}内）"
+
 #: src/pages/routegen/insights/charts/note-text.ts
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 #: src/pages/routegen/notes/what-worked.tsx
@@ -791,6 +850,10 @@ msgstr "{future, plural, other {另有#个事件的时间晚于当前时间。}}
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "{gone, plural, other {{left} ended}}"
 msgstr "{gone, plural, other {{left}次会话在此结束}}"
+
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "{got} of {started} got to <0>{name}</0>. Each funnel starts there."
+msgstr "到达 <0>{name}</0>：{got}（共 {started}）。每个漏斗都从这一步开始。"
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{heldBack, plural, one {# earlier event not shown} other {# earlier events not shown}}"
@@ -1091,6 +1154,14 @@ msgstr "{name} 已验证"
 msgid "{name} signs it in."
 msgstr "已由“{name}”负责登录。"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share}, {end})"
+msgstr "{name}，{column}：{count}（{share}，{end}）"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share})"
+msgstr "{name}，{column}：{count}（{share}）"
+
 #: src/pages/routegen/settings/theme-status.tsx
 msgid "{name}, always dark"
 msgstr "{name}，始终深色"
@@ -1135,9 +1206,25 @@ msgstr "{name}，最新版本（当前为 {release}）"
 msgid "{name}, light"
 msgstr "{name}，浅色"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing after it"
+msgstr "{name}，之后无操作"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing before it"
+msgstr "{name}，之前无操作"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "{name}, on the same day"
 msgstr "{name}（当天）"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count}"
+msgstr "{name}：{count}"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count} ({end})"
+msgstr "{name}：{count}（{end}）"
 
 #: src/lib/chart-query-label.ts
 msgid "{named} and {more} more"
@@ -1176,6 +1263,10 @@ msgstr "{outside}，另有{atSite}个属于网站自己的域名"
 msgid "{pageCount, plural, one {# page} other {# pages}}"
 msgstr "{pageCount, plural, other {#个页面}}"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{pending, plural, one {# of them still has time.} other {# of them still have time.}}"
+msgstr "{pending, plural, other {其中#人仍有时间。}}"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "{people, plural, one {# person did this in the last 30 days.} other {# people did this in the last 30 days.}}"
 msgstr "{people, plural, other {最近30天有#人这样做过。}}"
@@ -1192,6 +1283,10 @@ msgstr "{people, plural, other {有#人打开过此页面，但访问就是从�
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, other {有#人打开过此屏幕，但访问就是从此屏幕开始的。只统计从其他屏幕来到这里的人。}}"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, one {# person} other {# people}}"
+msgstr "{people, plural, other {#人}}"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently, or there was nothing to divide by.} other {From {count} of # people. The others started too recently, or there was nothing to divide by.}}"
 msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人距第一个事件的时间还不够长，或没有除数。}}"
@@ -1203,6 +1298,42 @@ msgstr "{people, plural, other {根据#人中的{count}人计算。其余的人�
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From # person} other {From # people}}"
 msgstr "{people, plural, other {根据#人计算}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full month} other {people in the last full month}}"
+msgstr "{people, plural, other {人（最近一个完整月）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person in the last full week} other {people in the last full week}}"
+msgstr "{people, plural, other {人（最近一个完整周）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person on the last full day} other {people on the last full day}}"
+msgstr "{people, plural, other {人（最近一个完整日）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this month} other {people so far this month}}"
+msgstr "{people, plural, other {人（本月至今）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far this week} other {people so far this week}}"
+msgstr "{people, plural, other {人（本周至今）}}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{people, plural, one {person so far today} other {people so far today}}"
+msgstr "{people, plural, other {人（今天至今）}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing after it}}"
+msgstr "{people, plural, other {#人之后没有任何操作}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing before it}}"
+msgstr "{people, plural, other {#人之前没有任何操作}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# ended here}}"
+msgstr "{people, plural, other {#次在此结束}}"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
@@ -1284,6 +1415,10 @@ msgstr "{range}（%）"
 msgid "{ranked} of total"
 msgstr "占总量{ranked}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "{ratio} came for each one lost"
+msgstr "每流失1人，新来或回流{ratio}人"
+
 #: src/components/live-map/map-popover.tsx
 msgid "{rest, plural, other {+# more}}"
 msgstr "{rest, plural, other {还有#种}}"
@@ -1319,6 +1454,18 @@ msgstr "{sender} 邀请了你。"
 #: src/pages/routegen/insights/constants.ts
 msgid "{sentence}. Kept the first {kept}."
 msgstr "{sentence}。已保留前{kept}个。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} didn't get there: {people} of {all}"
+msgstr "{share}未到达：{all}人中的{people}人"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} got there: {people} of {all}"
+msgstr "{share}已到达：{all}人中的{people}人"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "{share} of {people}"
+msgstr "{share}（共{people}）"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{share} of {total} so far"
@@ -1420,6 +1567,15 @@ msgstr "{start} – {end}"
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "{stepDomain} 的账号通过 SSO 登录。"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps before an event"
+msgid "{steps} before"
+msgstr "之前第{steps}步"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "{tenths} in 10"
+msgstr "每10次有{tenths}次"
+
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
 msgstr "{title}（{day}）"
@@ -1496,6 +1652,10 @@ msgstr "{total, plural, other {最近30天有#次访问，全部来自未同意�
 msgid "{total, plural, one {Search # theme} other {Search # themes}}"
 msgstr "{total, plural, other {搜索#个主题}}"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{total, plural, one {The first steps of # visit.} other {The first steps of # visits.}}"
+msgstr "{total, plural, other {#次访问的前几个步骤。}}"
+
 #: src/pages/routegen/overview/traffic-queries.ts
 msgctxt "where there is little room"
 msgid "{total}s"
@@ -1513,6 +1673,10 @@ msgstr "{tries}个 {property} 完成了 {step}，来自{persons, plural, other {
 msgid "{tries} {property} dropped off before {step}, from {persons, plural, one {# person} other {# people}}."
 msgstr "{tries}个 {property} 在 {step} 之前流失，来自{persons, plural, other {#人}}。"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "{tries} {property} never got to {step}, from {persons, plural, one {# person} other {# people}}."
+msgstr "{tries}个 {property} 从未到达 {step}，来自{persons, plural, other {#人}}。"
+
 #: src/lib/well-known-events.ts
 msgid "{type} via {method}"
 msgstr "{type}（通过 {method}）"
@@ -1520,6 +1684,22 @@ msgstr "{type}（通过 {method}）"
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "{uniqueKinds, plural, one {# event type} other {# event types}}"
 msgstr "{uniqueKinds, plural, other {#种事件}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, one {about # person an hour, so its line jumps} other {about # people an hour, so its line jumps}}} week {{count, plural, one {about # person a week, so its line jumps} other {about # people a week, so its line jumps}}} month {{count, plural, one {about # person a month, so its line jumps} other {about # people a month, so its line jumps}}} other {{count, plural, one {about # person a day, so its line jumps} other {about # people a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, other {每小时约#人，因此折线波动较大}}} week {{count, plural, other {每周约#人，因此折线波动较大}}} month {{count, plural, other {每月约#人，因此折线波动较大}}} other {{count, plural, other {每天约#人，因此折线波动较大}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {{count, plural, other {about # an hour, so its line jumps}}} week {{count, plural, other {about # a week, so its line jumps}}} month {{count, plural, other {about # a month, so its line jumps}}} other {{count, plural, other {about # a day, so its line jumps}}}}"
+msgstr "{unit, select, hour {{count, plural, other {每小时约#次，因此折线波动较大}}} week {{count, plural, other {每周约#次，因此折线波动较大}}} month {{count, plural, other {每月约#次，因此折线波动较大}}} other {{count, plural, other {每天约#次，因此折线波动较大}}}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few an hour for a line: a point needs {fewest}} week {Too few a week for a line: a point needs {fewest}} month {Too few a month for a line: a point needs {fewest}} other {Too few a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {每小时次数太少，无法画出折线：每个点需要{fewest}次} week {每周次数太少，无法画出折线：每个点需要{fewest}次} month {每月次数太少，无法画出折线：每个点需要{fewest}次} other {每天次数太少，无法画出折线：每个点需要{fewest}次}}"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "{unit, select, hour {Too few people an hour for a line: a point needs {fewest}} week {Too few people a week for a line: a point needs {fewest}} month {Too few people a month for a line: a point needs {fewest}} other {Too few people a day for a line: a point needs {fewest}}}"
+msgstr "{unit, select, hour {每小时人数太少，无法画出折线：每个点需要{fewest}人} week {每周人数太少，无法画出折线：每个点需要{fewest}人} month {每月人数太少，无法画出折线：每个点需要{fewest}人} other {每天人数太少，无法画出折线：每个点需要{fewest}人}}"
 
 #: src/pages/routegen/settings/billing/usage.tsx
 msgid "{unmeteredDays, plural, =1 {Today is unmetered, not zero.} other {The # days through today are unmetered, not zero.}}"
@@ -1580,6 +1760,10 @@ msgstr "{verdict, select, usual {没有异常} more {比平常多} other {比平
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {没有异常} more {比平常多} other {比平常少}}：{ago}{last, plural, other {周}}前的同期为{low} – {high}。"
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {没有异常} more {比平常多} other {比平常少}}。"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
@@ -1795,6 +1979,10 @@ msgstr "不到1毫秒"
 msgid "< 1s"
 msgstr "不到1秒"
 
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "<0>{event}</0> is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "<0>{event}</0> 是最后一步。之后没有其他步骤，因此没有可比较的转化率。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
 msgstr "<0>{name}</0><1>（<2>{on}</2> 的属性）</1>"
@@ -1807,17 +1995,13 @@ msgstr "<1>属性</1> <0>{name}</0>"
 msgid "<0>{name}</0> so far"
 msgstr "<0>{name}</0>（截至目前）"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {count}"
+msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{count}"
+
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{sessions, plural, other {{count}次会话}}"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "<0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
-msgstr "最近30天<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "<0>{times, plural, one {# time} other {# times}}</0> in the last 30 days."
-msgstr "最近30天<0>{times, plural, other {#次}}</0>。"
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -2517,6 +2701,15 @@ msgstr "基于所有事件 · 点击可在“分析”中打开"
 msgid "Active"
 msgstr "生效中"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Active"
+msgstr "活跃"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "Active so far"
+msgstr "目前活跃"
+
 #: src/auth/auth-wall.tsx
 msgid "Active users"
 msgstr "活跃用户"
@@ -2687,6 +2880,11 @@ msgstr "管理员"
 msgid "Africa"
 msgstr "非洲"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did after an event"
+msgid "after"
+msgstr "之后"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "After a fix, a warning stays until the old events age out."
 msgstr "修复后，警告会一直保留到旧事件超出检查范围。"
@@ -2815,6 +3013,10 @@ msgstr "几乎人人都这样做"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Already installed."
 msgstr "此主题已经安装过。"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "Already there"
+msgstr "已经到达"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Also in these days: <0><1>{list}</1></0>."
@@ -3100,6 +3302,8 @@ msgstr "南极洲"
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/user-flow-event.tsx
+#: src/pages/routegen/insights/user-flow.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
@@ -3291,9 +3495,14 @@ msgstr "身份验证器应用"
 
 #: src/pages/routegen/dashboards/[dashboardId]/controls-helpers.ts
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
+#: src/pages/routegen/insights/funnel-controls.tsx
 #: src/pages/routegen/overview/index.page.tsx
 msgid "Auto"
 msgstr "自动"
+
+#: src/pages/routegen/insights/funnel-controls.tsx
+msgid "Auto ({autoText})"
+msgstr "自动（{autoText}）"
 
 #: src/pages/routegen/overview/funnel-tile.tsx
 msgid "Auto funnel"
@@ -3407,6 +3616,11 @@ msgstr "人均每周事件数"
 msgid "Away from the app for {duration}"
 msgstr "离开应用{duration}"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Back after a break"
+msgstr "回流"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Back on"
 msgstr "回到"
@@ -3454,6 +3668,15 @@ msgstr "分组柱状图"
 msgid "Bar (stacked)"
 msgstr "堆叠柱状图"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "before"
+msgstr "之前"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did before an event"
+msgid "before"
+msgstr "之前"
+
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "before tax"
 msgstr "税前"
@@ -3486,6 +3709,11 @@ msgstr "迄今最好的几天"
 #: src/components/event-filters/filter-model.ts
 msgid "between"
 msgstr "介于"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did between two events"
+msgid "between"
+msgstr "之间"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Big number"
@@ -3574,6 +3802,10 @@ msgid "Breakdown"
 msgstr "细分"
 
 #: src/hooks/use-filter-query-params.ts
+msgid "breakdown step"
+msgstr "细分步骤"
+
+#: src/hooks/use-filter-query-params.ts
 msgid "breakdowns"
 msgstr "细分"
 
@@ -3594,6 +3826,10 @@ msgstr "浏览所有用户的原始事件"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Browser"
 msgstr "浏览器"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Browser SDK"
+msgstr "浏览器 SDK"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Browser SDK version"
@@ -3673,6 +3909,10 @@ msgstr "通话"
 msgid "Came back"
 msgstr "回访"
 
+#: src/pages/routegen/insights/user-flow.ts
+msgid "came back later"
+msgstr "稍后回访"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back on or after"
 msgstr "当期或之后回访"
@@ -3728,7 +3968,6 @@ msgstr "无法判断"
 msgid "Can't tell yet"
 msgstr "暂时无法判断"
 
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/incoming-panel.tsx
@@ -3779,6 +4018,11 @@ msgstr "单元格的大小表示该值相对于其他值的大小。"
 msgid "Change"
 msgstr "更改"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "by how much a number changed"
+msgid "Change"
+msgstr "变化"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "在账单门户中更改或取消套餐、更新银行卡以及获取账单。"
@@ -3798,10 +4042,6 @@ msgstr "在账单门户中更改套餐"
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
 msgstr "更改转化目标"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Change the saved event"
-msgstr "更改已保存的事件"
 
 #: src/components/event-cards/heroes.ts
 msgid "Changed plan"
@@ -4120,6 +4360,8 @@ msgid "Completed"
 msgstr "已完成"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many got through a funnel"
 msgid "Completed"
 msgstr "完成"
@@ -4226,15 +4468,21 @@ msgstr "对比度"
 msgid "Control and direction-override characters were removed"
 msgstr "已移除控制字符和方向覆盖字符"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Conversion"
 msgstr "转化"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgctxt "a funnel's rate"
 msgid "Conversion"
 msgstr "转化率"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Conversion (%)"
+msgstr "转化率（%）"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Conversion through ordered steps."
@@ -4472,7 +4720,6 @@ msgstr "无法与之前几周比较。"
 msgid "Couldn't connect the app. Try again."
 msgstr "无法连接应用。请重试。"
 
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/count-line.tsx
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
@@ -4546,10 +4793,6 @@ msgstr "无法加载地图"
 msgid "Couldn't load the notes."
 msgstr "无法加载备注。"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Couldn't load the saved events"
-msgstr "无法加载已保存的事件"
-
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "Couldn't load this crawler's summary."
 msgstr "无法加载此爬虫的摘要。"
@@ -4610,10 +4853,6 @@ msgstr "无法连接服务器。请检查网络连接后重试。"
 msgid "Couldn't remove the goal"
 msgstr "无法移除转化目标"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Couldn't remove the saved event"
-msgstr "无法移除已保存的事件"
-
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Couldn't rename the idea"
 msgstr "无法重命名想法"
@@ -4625,10 +4864,6 @@ msgstr "无法在此浏览器中保存。存储空间已满或被阻止。"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Couldn’t save the default theme"
 msgstr "无法保存默认主题"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Couldn't save the event"
-msgstr "无法保存事件"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
@@ -4728,11 +4963,6 @@ msgstr "国家/地区"
 msgid "Country code"
 msgstr "国家/地区代码"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgctxt "what a saved event counts"
-msgid "Counts"
-msgstr "统计内容"
-
 #: src/components/event-filters/pickers.tsx
 msgid "Counts {counts}"
 msgstr "统计 {counts}"
@@ -4740,10 +4970,6 @@ msgstr "统计 {counts}"
 #: src/components/event-filters/pickers.tsx
 msgid "Counts <0>{counts}</0>"
 msgstr "统计 <0>{counts}</0>"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Counts when any of these happens"
-msgstr "发生以下任一事件时计入"
 
 #: src/components/event-cards/heroes.ts
 msgid "Crash"
@@ -5174,6 +5400,10 @@ msgstr "是不是要找"
 msgid "Did you mean <0>{name}</0>?"
 msgstr "是不是要找 <0>{name}</0>？"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Didn't"
+msgstr "未到达"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Different values"
 msgstr "不同值数量"
@@ -5294,6 +5524,10 @@ msgstr "末端点线表示仍在统计"
 msgid "Dotted end is still counting"
 msgstr "末端点线表示仍在统计"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "down from"
+msgstr "低于此前的"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "滚动深度"
@@ -5366,6 +5600,10 @@ msgstr "时长"
 msgid "During:"
 msgstr "期间："
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each <0>{oncePer}</0> once"
+msgstr "每个 <0>{oncePer}</0> 计一次"
+
 #: src/pages/routegen/insights/retention-days.ts
 msgid "Each column counts only its own days. A day is 24 hours from the moment somebody starts, and day 0 is the first."
 msgstr "每一列只统计自己区间内的数据。一天指每个人触发第一个事件后的24小时，最初的24小时是第0天。"
@@ -5382,6 +5620,10 @@ msgstr "每天"
 msgid "Each hour"
 msgstr "每小时"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Each line counts only those who got to <0>{from}</0>, by when they started."
+msgstr "每条线只统计到达了 <0>{from}</0> 的，按开始时间计算。"
+
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each month"
 msgstr "每月"
@@ -5393,6 +5635,18 @@ msgstr "每个人各自选择。"
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Each person counts once per <0>{property}</0>."
 msgstr "每人的每个 <0>{property}</0> 只计一次。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates that led to {to}."
+msgstr "每人只计一次，以所选日期内首个通向 {to} 的 {from} 为准。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates."
+msgstr "每人只计一次，以所选日期内的首个 {from} 为准。"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "each person once"
+msgstr "每人计一次"
 
 #: src/pages/routegen/insights/columns-menu.tsx
 msgid "Each week"
@@ -5412,7 +5666,6 @@ msgid "Edit"
 msgstr "编辑"
 
 #: src/pages/routegen/goals/goal-row.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Edit {displayName}"
 msgstr "编辑“{displayName}”"
 
@@ -5658,11 +5911,11 @@ msgstr "事件"
 
 #: src/components/event-filters/event-filter-bar.tsx
 #: src/components/event-filters/pickers.tsx
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/profiles/_path.tsx
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -5773,9 +6026,17 @@ msgstr "每次会话事件数"
 msgid "Events that stopped"
 msgstr "已停止的事件"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "every event"
+msgstr "所有事件"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's"
 msgstr "所有 IP 验证均未通过：如果网站使用 CDN，你的服务器看到的可能是 CDN 的地址，而不是爬虫的地址"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Everybody got there"
+msgstr "所有人都已到达"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown."
@@ -6194,6 +6455,10 @@ msgstr "按 {property} 筛选"
 msgid "Filters"
 msgstr "筛选条件"
 
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Final"
+msgstr "已最终确定"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "正常"
@@ -6359,6 +6624,10 @@ msgid "Formulas only do arithmetic between rows, like (A + B) / 2. To total or a
 msgstr "公式只能在行之间做算术运算，例如 (A + B) / 2。要对某一行求和或求平均，请更改它的指标。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Found no site where many page views are repeats."
+msgstr "没有找到有大量重复页面浏览的网站。"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Found none in page URLs, and no property or clicked text that is an address."
 msgstr "页面 URL 中没有找到邮箱地址，属性值和被点击的文字也都不是邮箱地址。"
 
@@ -6438,6 +6707,10 @@ msgstr "占第一步（%）"
 msgid "From step"
 msgstr "来源步骤"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "from the start of a visit"
+msgstr "从访问开始起"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
 msgstr "全宽"
@@ -6482,6 +6755,10 @@ msgstr "在账单门户中获取历史账单并更新银行卡。"
 msgid "Get this by email on Mondays"
 msgstr "每周一通过邮件接收"
 
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Give everyone {limit}"
+msgstr "给每人{limit}"
+
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "起个名字"
@@ -6518,6 +6795,19 @@ msgstr "良好"
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Google 无需添加连接。验证域名后，用户即可使用 Google 登录。"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Got there"
+msgstr "已到达"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how many got to the step that a funnel is split by"
+msgid "Got there"
+msgstr "到达"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Got to {from}"
+msgstr "到达 {from}"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -6533,6 +6823,26 @@ msgstr "大于等于"
 #: src/components/event-filters/filter-model.ts
 msgid "greater than"
 msgstr "大于"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it in that visit."
+msgstr "灰色：同一次访问中，在此之后没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it within {span}."
+msgstr "灰色：在此之后{span}内没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it in that visit."
+msgstr "灰色：同一次访问中，在此之前没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it within {span}."
+msgstr "灰色：在此之前{span}内没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: the visit ended there."
+msgstr "灰色：访问到此结束。"
 
 #: src/pages/routegen/insights/charts/funnel-timing-table.tsx
 msgid "Group"
@@ -6565,6 +6875,10 @@ msgstr "几乎没有人打开了其他屏幕却没有打开此屏幕，因此 Pu
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Has its own <0>{condition}</0> filter. Both apply."
 msgstr "自带 <0>{condition}</0> 筛选条件。两者同时生效。"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Has no <0>{names}</0>"
+msgstr "没有 <0>{names}</0>"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -6608,6 +6922,7 @@ msgstr "高"
 msgid "High contrast"
 msgstr "高对比度"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "highest"
 msgstr "最高"
@@ -6784,6 +7099,10 @@ msgstr "{ago}{last, plural, other {周}}前的同时段{average, plural, =0 {都
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "In the same hours of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{weeks, plural, other {#周}}中有{count}周计入，}}同时段{average, plural, =0 {都没有} other {平均为#}}。"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "in the same visit"
+msgstr "同一次访问内"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "In the workspace"
@@ -7017,6 +7336,7 @@ msgstr "加入了工作区"
 msgid "Journey"
 msgstr "旅程"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "根据各周期内每周本来就有的波动判断"
@@ -7052,6 +7372,10 @@ msgstr "密钥名称（可选）"
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Keyboard shortcuts"
 msgstr "键盘快捷键"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "known when it ends"
+msgstr "结束后才知道"
 
 #: src/pages/routegen/dashboards/tile-settings.ts
 msgid "KPI"
@@ -7232,6 +7556,10 @@ msgstr "退出"
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "留空可保留当前密钥，除非颁发者或客户端 ID 有变化。"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "Leave it out of the chart"
+msgstr "从图表中移除"
+
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Leave now?"
 msgstr "确认退出？"
@@ -7317,6 +7645,10 @@ msgstr "浅色"
 #: src/pages/routegen/settings/gallery-themes.ts
 msgid "Light only"
 msgstr "仅浅色"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "Likely"
+msgstr "可能范围"
 
 #: src/pages/routegen/insights/likely-range.ts
 msgid "likely {percentages}"
@@ -7515,11 +7847,21 @@ msgstr "地理位置"
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Lost"
+msgstr "流失"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Lost isn't forever: whoever returns later counts as back after a break."
+msgstr "流失不代表永远离开：之后再回来的人会被计为回流。"
+
 #: src/pages/routegen/insights/charts/shade-key.tsx
 msgctxt "amount"
 msgid "Low"
 msgstr "低"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "lowest"
 msgstr "最低"
@@ -7782,6 +8124,14 @@ msgstr "此访客的更多回放"
 msgid "More screen views than usual: {count}"
 msgstr "屏幕浏览量高于平常：{count}次"
 
+#: src/pages/routegen/insights/user-flow.ts
+msgid "more steps"
+msgstr "更多步骤"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "More than 30 minutes went by"
+msgstr "间隔超过30分钟"
+
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More users than usual: {count}"
 msgstr "用户多于平常：{count}位"
@@ -7810,6 +8160,10 @@ msgstr "转化最多"
 msgid "Most frequent events"
 msgstr "最常发生的事件"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
+msgstr "{otherSites} 上的大部分重复并非来自浏览器 SDK，因此请在你自己的代码中查找是什么在发送 <0>{PAGE_VIEW}</0>。"
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
 msgstr "移动卡片"
@@ -7834,7 +8188,6 @@ msgstr "被禁言{until}"
 msgid "Muted indefinitely"
 msgstr "被永久禁言"
 
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/ideas/opened-idea.tsx
@@ -7842,7 +8195,6 @@ msgstr "被永久禁言"
 #: src/pages/routegen/settings/organization/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/general.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Name"
 msgstr "名称"
 
@@ -7905,7 +8257,9 @@ msgstr "仅适用于不超过6小时的时间范围"
 msgid "Needs more people"
 msgstr "人数不足"
 
+#: src/pages/routegen/dashboards/compare-query.ts
 #: src/pages/routegen/dashboards/kpi-tile.tsx
+#: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Needs no breakdown"
 msgstr "仅适用于没有细分的图表"
 
@@ -7953,6 +8307,18 @@ msgstr "网络类型"
 msgid "Neutral"
 msgstr "中性"
 
+#: src/pages/routegen/profiles/_funnel.tsx
+msgid "Never got to"
+msgstr "从未到达"
+
+#: src/pages/routegen/insights/funnel-series.ts
+msgid "Never got to {splitName}"
+msgstr "从未到达 {splitName}"
+
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
+msgid "Never got to <0>{neverGotTo}</0>"
+msgstr "从未到达 <0>{neverGotTo}</0>"
+
 #: src/pages/routegen/profiles/_status-dot.tsx
 msgid "Never seen"
 msgstr "从未访问"
@@ -7960,6 +8326,20 @@ msgstr "从未访问"
 #: src/components/event-cards/hero-views.tsx
 msgid "new"
 msgstr "新版本"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "New"
+msgstr "新增"
+
+#: src/pages/routegen/dashboards/tile-settings.ts
+#: src/pages/routegen/insights/constants.ts
+msgid "New and lost"
+msgstr "新增与流失"
+
+#: src/pages/routegen/insights/index.page.tsx
+msgid "New and lost has no earlier period beside it yet"
+msgstr "“新增与流失”暂不支持与上一周期对比"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "New audio"
@@ -8055,16 +8435,6 @@ msgstr "新商品：{name}"
 msgid "New project"
 msgstr "新建项目"
 
-#: src/components/event-filters/pickers.tsx
-#: src/components/event-filters/saved-event-form.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "New saved event"
-msgstr "新建已保存的事件"
-
-#: src/components/event-filters/pickers.tsx
-msgid "New saved event “<0>{newName}</0>”"
-msgstr "新建已保存的事件“<0>{newName}</0>”"
-
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "New signups"
 msgstr "新注册数"
@@ -8081,6 +8451,18 @@ msgstr "新视频：{name}"
 msgid "New:"
 msgstr "未读："
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the month before too. Lost: in the month before, but not in this one."
+msgstr "新增：历史首次。留存：前一个月也来过。流失：前一个月来过，但这个月没有。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: in the week before too. Lost: in the week before, but not in this one."
+msgstr "新增：历史首次。留存：前一周也来过。流失：前一周来过，但这一周没有。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "New: for the first time ever. Stayed: on the day before too. Lost: on the day before, but not on this one."
+msgstr "新增：历史首次。留存：前一天也来过。流失：前一天来过，但这一天没有。"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Newest first, sort Oldest first instead"
 msgstr "当前从新到旧排序，点击改为从旧到新"
@@ -8096,6 +8478,10 @@ msgstr "下一个回放"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "Next step"
 msgstr "下一步"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "No"
+msgstr "否"
 
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "No <0>{event}</0> event has <1>{property}</1> in this period"
@@ -8137,6 +8523,10 @@ msgstr "最近60天没有活动。"
 msgid "No apps are connected."
 msgstr "暂无已连接的应用。"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "No breakdown here yet. A filter on the event shows one part, such as one app."
+msgstr "这里暂不支持细分。给事件加上筛选条件，可以只看其中一部分，例如某一个应用。"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "No category"
 msgstr "无类别"
@@ -8145,7 +8535,7 @@ msgstr "无类别"
 msgid "No changes"
 msgstr "没有修改"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "no clear trend"
 msgstr "无明显趋势"
 
@@ -8351,6 +8741,10 @@ msgstr "暂无其他看板"
 msgid "No page or screen recorded"
 msgstr "没有记录到页面或屏幕"
 
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "No page views to check."
+msgstr "没有可检查的页面浏览。"
+
 #: src/pages/routegen/insights/content.tsx
 msgid "No people recorded in this period"
 msgstr "此时间范围内没有记录到用户"
@@ -8481,7 +8875,10 @@ msgstr "目前还没有人这样做过。"
 msgid "Nobody did the first event in this period"
 msgstr "此时间范围内没有人触发第一个事件"
 
-#: src/components/event-filters/saved-event-form.tsx
+#: src/pages/routegen/insights/content.tsx
+msgid "Nobody did this event in this period"
+msgstr "此时间范围内没有人触发此事件"
+
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -8491,13 +8888,17 @@ msgstr "最近30天没有人这样做过。"
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "没有人以相同的 <0>{property}</0> 到达第{number}步。"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Nobody got there"
+msgstr "没有人到达"
+
+#: src/pages/routegen/insights/charts/later-step-line.tsx
+msgid "Nobody got to <0>{name}</0>, so there are no parts to compare."
+msgstr "没有人到达 <0>{name}</0>，因此没有可比较的部分。"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "度过第二周的人中，还没有人这样做过。"
-
-#: src/pages/routegen/insights/user-flow-controls.tsx
-msgid "Node property..."
-msgstr "节点属性…"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "nodes"
@@ -8525,7 +8926,6 @@ msgstr "尚未收到它统计的任何事件。收到任意一个后，此图表
 
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/goals/goal-row.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "none yet"
 msgstr "暂无"
 
@@ -8677,6 +9077,22 @@ msgstr "要列出的备注"
 msgid "Notes unavailable"
 msgstr "备注不可用"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing after {share}"
+msgstr "之后无操作：{share}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing before {share}"
+msgstr "之前无操作：{share}"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgid "Nothing comes after it to compare. Trends can break it down."
+msgstr "之后没有可比较的内容。可以在“趋势”中细分。"
+
+#: src/lib/query-limits.ts
+msgid "Nothing comes after the last step to compare"
+msgstr "最后一步之后没有可比较的内容"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Nothing happened"
 msgstr "没有任何反应"
@@ -8754,9 +9170,21 @@ msgstr "/ {total}"
 msgid "Of a property"
 msgstr "基于属性"
 
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the day before"
+msgstr "占前一天"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the month before"
+msgstr "占前一个月"
+
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of the visits in which people did this, {did} reached {result} afterwards. Of others like them, {others} did."
 msgstr "有人这样做的访问中，{did}随后达成了“{result}”，类似的访问中有{others}。"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgid "of the week before"
+msgstr "占前一周"
 
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "Of those who did this, {did} came back. Of others like them, {others} did."
@@ -8818,6 +9246,10 @@ msgstr "平均"
 msgid "On the first day"
 msgstr "第一天"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "On the way from one event to another, or instead of it"
+msgstr "从一个事件到另一个事件的途中，或没有到达时"
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "On: {chart}, remove"
 msgstr "所在图表：{chart}，移除"
@@ -8854,10 +9286,6 @@ msgstr "访客数连续两天远低于平常时，发送一封邮件。"
 msgid "One email while they are still coming, and at most two in 24 hours."
 msgstr "在访客仍不断到来时发送一封邮件，24小时内最多两封。"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "One name for something that comes in as different events, or only under some conditions. Pick it in a chart like any event."
-msgstr "用一个名称代表会以不同事件形式出现，或仅在某些条件下才计入的行为。可像其他事件一样在图表中选择。"
-
 #: src/lib/error-reasons.ts
 msgid "One of these filters isn't valid. Change it or remove it."
 msgstr "其中一个筛选条件无效。请更改或移除它。"
@@ -8877,6 +9305,14 @@ msgstr "仅看 {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "固定为 {pinned}"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "only <0>{event}</0>"
+msgstr "仅 <0>{event}</0>"
+
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "Only <0>{event}</0> has <1>{onlyThere}</1>, and it is the last step. Nothing comes after it, so there is no rate to compare."
+msgstr "只有 <0>{event}</0> 有 <1>{onlyThere}</1>，而它是最后一步。之后没有其他步骤，因此没有可比较的转化率。"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Only admins can manage SSO and domains."
@@ -8986,7 +9422,6 @@ msgid "Optionally scope the ranking to a single event (with per-event filters). 
 msgstr "可将排行限定为单个事件（可带该事件自己的筛选条件）。不限定时，统计所有事件。"
 
 #: src/auth/saved-accounts-screen.tsx
-#: src/components/event-filters/saved-event-form.tsx
 msgid "or"
 msgstr "或"
 
@@ -9083,6 +9518,11 @@ msgstr "类似的人"
 #: src/pages/routegen/ideas/like-them.tsx
 msgid "Others like them came in the same month, on the same system and, on a website, from the same source."
 msgstr "类似的人在同一个月到来，使用相同的操作系统；如果是网站，来源也相同。"
+
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
+#: src/pages/routegen/insights/index.page.tsx
+msgid "Over time"
+msgstr "随时间变化"
 
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Overlaps the dashboard filters"
@@ -9285,11 +9725,18 @@ msgstr "待验证"
 msgid "people"
 msgstr "人数"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "whose paths a flow shows"
+msgid "people"
+msgstr "用户"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
 msgstr "成员"
 
+#: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -9439,7 +9886,6 @@ msgstr "请选择至少1分钟的时段"
 msgid "Pick an emoji"
 msgstr "选择表情符号"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick an event"
 msgstr "选择事件"
@@ -9455,6 +9901,7 @@ msgstr "请为“{name}”选择一个事件"
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/insights/count-once-per-chip.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick an event to start"
 msgstr "请先选择一个事件"
 
@@ -9487,6 +9934,7 @@ msgid "Pick both events in {name}"
 msgstr "请为“{name}”选择两个事件"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick both events to start"
 msgstr "请先选择两个事件"
 
@@ -9509,10 +9957,6 @@ msgstr "设定转化目标"
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "pick what they do"
 msgstr "选择行为"
-
-#: src/pages/routegen/dashboards/incoming-panel.tsx
-msgid "Pick what to use instead. A chart without one draws nothing."
-msgstr "请选择替代的事件。未选择替代事件的图表不会显示任何内容。"
 
 #: src/pages/routegen/dashboards/incoming-panel.tsx
 msgid "Pick what to use instead. If you keep a name, its charts may stay empty until the project sends it."
@@ -9841,6 +10285,10 @@ msgid "Pug can't tell who sent this invite."
 msgstr "Pug 无法确定这份邀请是谁发送的。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Pug can't tell yet. It needs 50 page views from 10 visitors on one site."
+msgstr "Pug 暂时无法判断。它需要同一个网站上来自10位访客的50次页面浏览。"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Pug 暂时无法判断。它需要某个事件连续四周都有足够多的人发送。"
 
@@ -9867,6 +10315,14 @@ msgstr "Pug 今晚会验证。"
 #: src/auth/framed.ts
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug 不会在其他网站内显示此页面，以免有网站诱骗你授权。"
+
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has events since {day}. Whoever came before that looks new in the first weeks."
+msgstr "Pug 从{day}开始有事件数据。在此之前来过的人，在最初几周会显示为新增。"
+
+#: src/pages/routegen/insights/charts/new-and-lost-chart.tsx
+msgid "Pug has this event since {day}. Whoever did it before that looks new in the first weeks."
+msgstr "Pug 从{day}开始有此事件的数据。在此之前触发过的人，在最初几周会显示为新增。"
 
 #: src/pages/routegen/ideas/top-notes.tsx
 msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
@@ -9993,6 +10449,10 @@ msgstr "已读取"
 msgid "Read in {took}"
 msgstr "已读取，用时{took}"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Read the <0>upgrade notes</0> first."
+msgstr "请先阅读<0>升级说明</0>。"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
 msgstr "已收到"
@@ -10098,7 +10558,6 @@ msgstr "重新加载"
 msgid "Remove"
 msgstr "移除"
 
-#: src/pages/routegen/dashboards/incoming-panel.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"
@@ -10152,6 +10611,10 @@ msgstr "移除此天数区间"
 msgid "Remove threshold rule"
 msgstr "移除阈值规则"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "Remove user flow"
+msgstr "移除用户路径"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
@@ -10194,6 +10657,14 @@ msgstr "已续订"
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Renews {date}"
 msgstr "将于{date}续订"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeated page views"
+msgstr "重复的页面浏览"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Repeats"
+msgstr "重复"
 
 #: src/pages/routegen/ideas/set-as-goal.tsx
 msgid "Replace {name}?"
@@ -10435,6 +10906,14 @@ msgstr "已撤销"
 msgid "Right"
 msgstr "右侧"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right after"
+msgstr "后一步"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right before"
+msgstr "前一步"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Role for new people"
 msgstr "新成员的角色"
@@ -10464,7 +10943,6 @@ msgstr "桑基图"
 msgid "Saturdays"
 msgstr "周六"
 
-#: src/components/event-filters/saved-event-form.tsx
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/edit-bar.tsx
 #: src/pages/routegen/goals/goal-form.tsx
@@ -10501,7 +10979,6 @@ msgid "Saved event"
 msgstr "已保存的事件"
 
 #: src/components/event-filters/pickers.tsx
-#: src/pages/routegen/settings/project/saved-events.tsx
 msgid "Saved events"
 msgstr "已保存的事件"
 
@@ -10524,10 +11001,6 @@ msgstr "已加入心愿单"
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "scale"
 msgstr "数值范围"
-
-#: src/pages/routegen/insights/user-flow-scope.tsx
-msgid "Scope limits which events can become nodes. Leave empty to include all events."
-msgstr "范围用于限定哪些事件可以成为节点。留空则包含所有事件。"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Scored {score} out of 10"
@@ -10654,6 +11127,10 @@ msgstr "秒"
 msgid "Security key"
 msgstr "安全密钥"
 
+#: src/pages/routegen/insights/last-step-split.tsx
+msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
+msgstr "在“趋势”中按 <1>{splitBy}</1> 查看 <0>{event}</0>"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "查看全部"
@@ -10702,6 +11179,22 @@ msgid "See their traffic in Overview"
 msgstr "在“概览”中查看其流量"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "See what led people to an event"
+msgstr "查看用户如何一步步到达某个事件"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did after an event"
+msgstr "查看用户在某个事件之后做了什么"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did between two events"
+msgstr "查看用户在两个事件之间做了什么"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See what they did instead"
+msgstr "查看这些用户转而做了什么"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "查看你的流量来自世界哪些地方"
 
@@ -10709,13 +11202,37 @@ msgstr "查看你的流量来自世界哪些地方"
 msgid "See which hours of the week are busy"
 msgstr "查看一周中哪些小时更活跃"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who came back later"
+msgstr "查看稍后回访的用户"
+
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who completed it"
 msgstr "查看完成此步骤的用户"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did it here"
+msgstr "查看在这一步这样做的用户"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing after it"
+msgstr "查看之后没有任何操作的用户"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing before it"
+msgstr "查看之前没有任何操作的用户"
+
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who dropped off before it"
 msgstr "查看在此之前流失的用户"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See who is new, who stays and who leaves"
+msgstr "查看谁是新来的、谁留了下来、谁离开了"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who went on like this"
+msgstr "查看走了这条路径的用户"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -10958,6 +11475,10 @@ msgstr "阴影带为平常范围，前14天除外"
 msgid "Shaded band is the usual range, after the first 6 weeks"
 msgstr "阴影带为平常范围，前6周除外"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Shaded band is where the rate likely is, with so few people"
+msgstr "阴影带为人数很少时转化率可能所在的范围"
+
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Shapes for larger groups are estimated from samples."
 msgstr "较大分组的形状根据样本估算。"
@@ -11031,9 +11552,17 @@ msgstr "已分享的图表"
 msgid "Shift+Arrow keys"
 msgstr "Shift+方向键"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "show"
+msgstr "显示"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Show {hidden} more"
 msgstr "再显示{hidden}步"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Show {name} again"
+msgstr "重新显示“{name}”"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Show all"
@@ -11146,6 +11675,14 @@ msgstr "显示浏览量"
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "Show the default"
 msgstr "显示默认主题"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 3 months"
+msgstr "显示最近3个月"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "Show the last 30 days"
+msgstr "显示最近30天"
 
 #: src/pages/routegen/insights/charts/sunburst-chart.tsx
 msgid "Show the parts of {name}"
@@ -11311,6 +11848,7 @@ msgid "Single metric with delta vs prior and a sparkline."
 msgstr "单个指标，附较上一周期的变化和迷你图。"
 
 #: src/pages/routegen/insights/charts/pug-note.ts
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Site"
 msgstr "网站"
 
@@ -11357,6 +11895,10 @@ msgstr "正在跳过无操作时段…"
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "so far, before tax"
 msgstr "截至目前，税前"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "So your pageviews and pages per session are too high, and your bounce rate is too low. The repeats count toward your usage too."
+msgstr "因此，浏览量和每次会话页数偏高，跳出率偏低。重复的浏览也会计入你的用量。"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "Some are probably people's, which you may not want to store. Pug counts them and never shows them here."
@@ -11650,6 +12192,12 @@ msgstr "请以行或数字开头，而不是{first}。"
 msgid "Started"
 msgstr "已开始"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+#: src/pages/routegen/insights/csv-export.ts
+msgctxt "how many began a funnel"
+msgid "Started"
+msgstr "开始"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 #: src/pages/routegen/replays/[sessionId]/header.tsx
 #: src/pages/routegen/replays/[sessionId]/page-loads.tsx
@@ -11712,6 +12260,11 @@ msgstr "状态码"
 #: src/auth/link-question-screen.tsx
 msgid "Stay signed in as {account}"
 msgstr "继续使用 {account}"
+
+#: src/pages/routegen/insights/new-and-lost.ts
+msgctxt "people"
+msgid "Stayed"
+msgstr "留存"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
@@ -12071,6 +12624,26 @@ msgid "The app went to the background."
 msgstr "应用进入了后台。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. On {oldSites}, update it to {fixedIn} or later."
+msgstr "{fixedIn} 之前版本的浏览器 SDK 可能会将同一页面计数多次。请在 {oldSites} 上更新到 {fixedIn} 或更高版本。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK before {fixedIn} can count one page several times. Update it to {fixedIn} or later on these sites."
+msgstr "{fixedIn} 之前版本的浏览器 SDK 可能会将同一页面计数多次。请在这些网站上更新到 {fixedIn} 或更高版本。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on {newerSites} counts each page once by itself, so look for another cause."
+msgstr "{newerSites} 上的浏览器 SDK 本身对每个页面只计数一次，因此请查找其他原因。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site counts each page once by itself, so look for another cause."
+msgstr "此网站的浏览器 SDK 本身对每个页面只计数一次，因此请查找其他原因。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "The browser SDK on this site, {version}, can count one page several times. Update it to {fixedIn} or later."
+msgstr "此网站的浏览器 SDK（{version}）可能会将同一页面计数多次。请更新到 {fixedIn} 或更高版本。"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "The browser SDK redacts a URL parameter named <0>{EMAIL_PARAMETER}</0> since 0.1.0. Anything else in a URL needs a setting."
 msgstr "从 0.1.0 版开始，浏览器 SDK 会隐去名为 <0>{EMAIL_PARAMETER}</0> 的 URL 参数。URL 中的其他内容需要另行设置。"
 
@@ -12126,6 +12699,30 @@ msgstr "下方的筛选条件和细分只针对第一个事件。要缩小第二
 #: src/lib/goal-link.ts
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "筛选条件过长。请减少值的数量，或改用更短的值。"
+
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "The filters below pick whole visits."
+msgstr "下方的筛选条件筛选的是整次访问。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final at {clock}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{clock}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day} at {clock}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{day} {clock}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The first one is final on {day}. Until then the whole line can still rise."
+msgstr "首个最终数据要到{day}才有。在此之前，整条线仍可能上升。"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "The first steps of every visit"
+msgstr "每次访问的前几个步骤"
+
+#: src/pages/routegen/insights/over-time-words.ts
+msgid "The funnel counts a person once over all the dates."
+msgstr "漏斗在整个日期范围内每人只计一次。"
 
 #: src/pages/routegen/settings/theme-url-field.tsx
 msgid "The host answered {status}."
@@ -12227,6 +12824,10 @@ msgstr "{ago}{last, plural, other {周}}前同样的{days, plural, other {#天}}
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "The same days of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before had {average, plural, =0 {none} other {# on average}}."
 msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{weeks, plural, other {#周}}中有{count}周计入，}}同期{average, plural, =0 {都没有} other {平均为#}}。"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "the same visit"
+msgstr "同一次访问"
 
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "The saved default can’t be used. Members see their own theme."
@@ -12444,6 +13045,10 @@ msgstr "此邮箱已有邀请。"
 #: src/pages/routegen/members/index.page.tsx
 msgid "This address already has an invitation. Resend it from the list below."
 msgstr "此邮箱已有邀请。请从下方列表重新发送。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "This also counts people who skipped the funnel's earlier steps."
+msgstr "跳过漏斗前面步骤的人也计算在内。"
 
 #: src/lib/error-reasons.ts
 msgid "This API key was already revoked."
@@ -12710,10 +13315,6 @@ msgstr "此项目没有 API 密钥。"
 msgid "This project has no public key. <0>Create one</0> to start sending events."
 msgstr "此项目没有公开密钥。<0>创建一个</0>即可开始发送事件。"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "This project has no saved events."
-msgstr "此项目没有已保存的事件。"
-
 #: src/lib/error-reasons.ts
 msgid "This project has too many queries running. Try again in a moment."
 msgstr "此项目正在运行的查询过多。请稍后重试。"
@@ -12798,6 +13399,10 @@ msgstr "此服务器尚不支持列出漏斗中的用户"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list the people of a user flow yet"
+msgstr "此服务器尚不支持列出用户路径中的用户"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "This server can't make links to charts yet."
@@ -13006,6 +13611,10 @@ msgstr "去向"
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "如需累计用户的消费或行为，请更改 B 的指标。"
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "To count only some of a visit's pages, filter the event's own row."
+msgstr "要只统计一次访问中的部分页面，请在事件所在的那一行添加筛选条件。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "需要修复"
@@ -13028,10 +13637,6 @@ msgstr "去向步骤"
 msgid "Today"
 msgstr "今天"
 
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Together <0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
-msgstr "最近30天合计<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
-
 #: src/hooks/use-maplibre-map.ts
 msgid "Toggle attribution"
 msgstr "显示或隐藏地图来源"
@@ -13045,6 +13650,7 @@ msgstr "显示或隐藏侧边栏"
 msgid "tone"
 msgstr "评价"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few"
 msgstr "太少"
@@ -13052,6 +13658,10 @@ msgstr "太少"
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few came back to say how many it takes."
 msgstr "回来的人太少，还无法判断需要多少人。"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few for a line"
+msgstr "次数太少，无法画出折线"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Too few got there to say how many it takes."
@@ -13061,6 +13671,14 @@ msgstr "达成的次数太少，还无法判断需要多少次。"
 msgid "Too few others are left to compare them with."
 msgstr "剩下的人太少，无法用来比较。"
 
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people"
+msgstr "人数太少"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "too few people for a line"
+msgstr "人数太少，无法画出折线"
+
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "too few so far"
 msgstr "目前太少"
@@ -13068,6 +13686,10 @@ msgstr "目前太少"
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Too few: under 100 visitors, and under 10 who did it. The share could be chance."
 msgstr "太少：访客不到100位，且这样做的不到10位。占比可能只是偶然。"
+
+#: src/pages/routegen/insights/content.tsx
+msgid "Too little data in the previous period for a line"
+msgstr "上一周期数据太少，无法画出折线"
 
 #: src/pages/routegen/insights/explain/use-explain.ts
 msgid "Too many events to compare here."
@@ -13088,6 +13710,10 @@ msgstr "事件过多，无法在此比较。请移除筛选条件以比较所有
 #: src/lib/error-reasons.ts
 msgid "Too many wrong passwords. Try again later."
 msgstr "密码错误次数过多。请稍后重试。"
+
+#: src/pages/routegen/insights/bars.ts
+msgid "Too short to say who is lost"
+msgstr "时间太短，无法判断谁流失了"
 
 #: src/pages/routegen/notes/worked-table.tsx
 msgid "Took a next step"
@@ -13249,7 +13875,7 @@ msgstr "矩形树图"
 msgid "Treemaps require non-negative values"
 msgstr "矩形树图要求值为非负数"
 
-#: src/pages/routegen/insights/charts/summary-stats.tsx
+#: src/pages/routegen/insights/trend.ts
 msgid "trend"
 msgstr "趋势"
 
@@ -13516,6 +14142,10 @@ msgstr "{end}前"
 msgid "Until {end} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "之前{without, plural, =0 {{weeks}个{weekdays}} other {{weeks}个{weekdays}中的{count}个}}截至{end}{average, plural, =0 {都没有} other {平均为#}}。"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Until 30 minutes pass without an event"
+msgstr "直到30分钟内没有任何事件"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "until now"
 msgstr "到现在"
@@ -13531,6 +14161,10 @@ msgstr "未命名看板"
 #: src/pages/routegen/dashboards/constants.ts
 msgid "Untitled tile"
 msgstr "未命名卡片"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgid "up from"
+msgstr "高于此前的"
 
 #: src/lib/query-limits.ts
 msgid "Up to {most} events"
@@ -13683,19 +14317,6 @@ msgstr "请使用 {domain} 的账号。"
 msgid "Use your {domain} Google Workspace account."
 msgstr "请使用 {domain} 的 Google Workspace 账号。"
 
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgctxt "the tiles and links with a saved event"
-msgid "Used in"
-msgstr "使用位置"
-
-#: src/components/event-filters/saved-event-form.tsx
-msgid "Used in {where}. A change reaches every chart with it, the past included."
-msgstr "用于{where}。更改会影响所有使用它的图表，包括过去的数据。"
-
-#: src/pages/routegen/settings/project/saved-events.tsx
-msgid "Used in {where}. A chart with it will say that it was deleted, and draw nothing."
-msgstr "用于{where}。使用它的图表会提示它已被删除，且不会显示任何内容。"
-
 #: src/pages/routegen/settings/appearance/personal-strip.tsx
 msgid "Used in projects without a default"
 msgstr "用于没有默认主题的项目"
@@ -13766,6 +14387,7 @@ msgstr "“平常”依据的是最近4周中同类日子的相同时段：工�
 msgid "Usual range"
 msgstr "平常范围"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "平常为{low} – {high}。"
@@ -13801,6 +14423,11 @@ msgstr "UTM 关键词"
 #: src/pages/routegen/insights/explain/explain-answer.tsx
 msgid "Value"
 msgstr "值"
+
+#: src/pages/routegen/insights/breakdown-step-chip.tsx
+msgctxt "the number and name of a funnel's step follow"
+msgid "value from step"
+msgstr "取值自步骤"
 
 #: src/pages/routegen/overview/traffic-filters.ts
 msgid "Verification"
@@ -13892,6 +14519,7 @@ msgstr "视频"
 msgid "Video call"
 msgstr "视频通话"
 
+#: src/pages/routegen/dashboards/panels/data-tab.tsx
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 #: src/pages/routegen/insights/index.page.tsx
 #: src/pages/routegen/overview/index.page.tsx
@@ -13923,6 +14551,10 @@ msgstr "查看者"
 msgid "Views"
 msgstr "浏览量"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "Views of {page}"
+msgstr "浏览量：{page}"
+
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
 msgstr "小提琴图"
@@ -13953,10 +14585,15 @@ msgstr "访客总数"
 msgid "Visitors who declined cookies are excluded from user counts"
 msgstr "用户数不包含拒绝 Cookie 的访客"
 
+#: src/pages/routegen/insights/cookieless.ts
+msgid "Visitors who declined cookies get a new id every day, so each would look new. They are always left out here."
+msgstr "拒绝 Cookie 的访客每天都会获得新的 ID，因此每次都会显示为新增。这里始终不计入他们。"
+
 #: src/components/cookieless-note.tsx
 msgid "Visitors who haven't accepted tracking don't get a profile."
 msgstr "未同意跟踪的访客没有用户档案。"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Visits"
 msgstr "访问次数"
@@ -14134,6 +14771,42 @@ msgstr "此项目发生了什么，带来了什么结果"
 msgid "What happened? Link the tweet, launch or campaign. Supports Markdown."
 msgstr "发生了什么？可附上推文、产品发布或营销活动的链接。支持 Markdown。"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What led to an event"
+msgstr "某个事件之前发生了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form}"
+msgstr "用户{form}做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} and {to} within {reach}"
+msgstr "用户在 {from} 和 {to} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} within {reach}"
+msgstr "用户在 {from} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {to} within {reach}"
+msgstr "用户在 {to} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from}"
+msgstr "用户在 {from} 之后做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from} instead of {to}"
+msgstr "用户在 {from} 之后没有触发 {to}，而是做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did before {to}"
+msgstr "用户在 {to} 之前做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did between {from} and {to}"
+msgstr "用户在 {from} 和 {to} 之间做了什么"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "What people do today counts too, so these numbers can still rise."
 msgstr "今天的行为也计算在内，因此这些数字仍可能上升。"
@@ -14161,6 +14834,10 @@ msgstr "根据每天之前4周的数据可预期的范围，工作日与周末�
 #: src/pages/routegen/insights/usual-range.ts
 msgid "What the same hour on the days before leads you to expect, weekdays and weekends apart. About 9 in 10 hours fall inside."
 msgstr "根据之前各天同一小时的数据可预期的范围，工作日与周末分开计算。每10个小时约有9个落在其中。"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What they did next"
+msgstr "接下来做了什么"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "What they do more often"
@@ -14242,6 +14919,14 @@ msgstr "持续期间"
 msgid "Who did this"
 msgstr "所有这样做过的人"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who didn't get there"
+msgstr "未到达"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who got there"
+msgstr "已到达"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
@@ -14262,6 +14947,10 @@ msgstr "谁在使用，参与度如何。"
 #: src/pages/shared-password.tsx
 msgid "Whoever sent you the link knows it."
 msgstr "给你发送链接的人知道密码。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Whose paths"
+msgstr "显示谁的路径"
 
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -14313,8 +15002,23 @@ msgid "With them"
 msgstr "含他们"
 
 #: src/pages/routegen/profiles/_funnel.tsx
+#: src/pages/routegen/profiles/_path.tsx
 msgid "within {limit}"
 msgstr "{limit}内"
+
+#: src/pages/routegen/insights/charts/funnel-over-time.tsx
+msgctxt "how long people had to get through a funnel"
+msgid "within {within}"
+msgstr "{within}内"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "a flow without this event"
+msgid "without"
+msgstr "不含"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "without <0>{names}</0>"
+msgstr "不含 <0>{names}</0>"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"
@@ -14374,6 +15078,10 @@ msgstr "账号不对？"
 #: src/pages/shared-password.tsx
 msgid "Wrong password. Try again."
 msgstr "密码错误。请重试。"
+
+#: src/pages/routegen/insights/csv-export.ts
+msgid "Yes"
+msgstr "是"
 
 #: src/lib/date-presets.ts
 #: src/lib/timestamp.ts
@@ -14528,6 +15236,10 @@ msgstr "你的浅色主题的更新"
 msgid "Your organizations"
 msgstr "你的组织"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
+msgstr "你自己的代码可能也在发送 <0>{PAGE_VIEW}</0>，许多 Next.js 应用就是这样：请去掉这部分代码。或者页面上有两份数据采集代码：这时每次点击也会收到两次。"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."
 msgstr "付款未成功。你的套餐没有变化。"
@@ -14600,3 +15312,92 @@ msgstr "当前按 Z 到 A 排序，点击改为 A 到 Z"
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "Zoom in"
 msgstr "放大"
+
+#. placeholder {0}: Number(eventCount)
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{0, plural, one {# time} other {# times}}"
+msgstr "{0, plural, other {#次}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did both. Total events counts them twice, Unique users once.} other {# of them did both. Total events counts them twice, Unique users once.}}"
+msgstr "{both, plural, other {其中#人两个事件都触发过。“事件总数”会计两次，“独立用户”只计一次。}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "{both, plural, one {# of them did more than one of these. Total events counts each time, Unique users counts them once.} other {# of them did more than one of these. Total events counts each time, Unique users counts them once.}}"
+msgstr "{both, plural, other {其中#人触发过不止一个事件。“事件总数”每次都计，“独立用户”每人只计一次。}}"
+
+#: src/lib/saved-events.ts
+msgid "{count, plural, one {# link} other {# links}}"
+msgstr "{count, plural, other {#个链接}}"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "最近30天<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "<0>{times, plural, one {# time} other {# times}}</0> in the last 30 days."
+msgstr "最近30天<0>{times, plural, other {#次}}</0>。"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Change the saved event"
+msgstr "更改已保存的事件"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't load the saved events"
+msgstr "无法加载已保存的事件"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Couldn't remove the saved event"
+msgstr "无法移除已保存的事件"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Couldn't save the event"
+msgstr "无法保存事件"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "what a saved event counts"
+msgid "Counts"
+msgstr "统计内容"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Counts when any of these happens"
+msgstr "发生以下任一事件时计入"
+
+#: src/components/event-filters/pickers.tsx
+#: src/components/event-filters/saved-event-form.tsx
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "New saved event"
+msgstr "新建已保存的事件"
+
+#: src/components/event-filters/pickers.tsx
+msgid "New saved event “<0>{newName}</0>”"
+msgstr "新建已保存的事件“<0>{newName}</0>”"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "One name for something that comes in as different events, or only under some conditions. Pick it in a chart like any event."
+msgstr "用一个名称代表会以不同事件形式出现，或仅在某些条件下才计入的行为。可像其他事件一样在图表中选择。"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "This project has no saved events."
+msgstr "此项目没有已保存的事件。"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Together <0>{times, plural, one {# time} other {# times}}</0> by <1>{people, plural, one {# person} other {# people}}</1> in the last 30 days."
+msgstr "最近30天合计<1>{people, plural, other {#人}}</1>触发<0>{times, plural, other {#次}}</0>。"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgctxt "the tiles and links with a saved event"
+msgid "Used in"
+msgstr "使用位置"
+
+#: src/components/event-filters/saved-event-form.tsx
+msgid "Used in {where}. A change reaches every chart with it, the past included."
+msgstr "用于{where}。更改会影响所有使用它的图表，包括过去的数据。"
+
+#: src/pages/routegen/settings/project/saved-events.tsx
+msgid "Used in {where}. A chart with it will say that it was deleted, and draw nothing."
+msgstr "用于{where}。使用它的图表会提示它已被删除，且不会显示任何内容。"
+
+#: src/pages/routegen/dashboards/incoming-panel.tsx
+msgid "Pick what to use instead. A chart without one draws nothing."
+msgstr "请选择替代的事件。未选择替代事件的图表不会显示任何内容。"

@@ -9,6 +9,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -18,11 +19,24 @@ import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/toolt
 import { themeFontsAtom, themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber, countRead } from '@/lib/format'
-import { formatPercent } from '@/lib/intl'
+import { formatCount, formatPercent } from '@/lib/intl'
+import { cn } from '@/lib/utils'
 import type { TextFont } from '@/theme/fonts'
 import { stepName } from '../helpers'
-import type { SankeyChartData } from '../user-flow'
+import type { PathFigures, SankeyChartData, SankeyNodeDatum } from '../user-flow'
 import { axisLabelWidth, yAxisLabelWidth } from './helpers'
+import {
+  ColumnNames,
+  countName,
+  isPickedNode,
+  PathNodeBar,
+  PathNodeEnd,
+  PathNodeSummary,
+  PathPaints,
+  pathNodeColor,
+  pathNodeText,
+} from './path-marks'
+import { PathList, type Shape, usePathMenu } from './path-menu'
 import {
   type LaidOutLink,
   type LaidOutNode,
@@ -30,6 +44,7 @@ import {
   type SankeyLayout,
   sankeyExtent,
   sankeyLinkPath,
+  stepRange,
 } from './sankey-layout'
 import './sankey-chart.css'
 
@@ -60,14 +75,32 @@ const nameWidth = (name: string, font: TextFont) =>
 const MIN_GUTTER = 72
 // Past this the labels start costing the flow more room than they are worth.
 const MAX_GUTTER_RATIO = 0.24
+// But the paths of a flow always have room for how many did its event.
+const MIN_PATH_GUTTER_CAP = 100
+
+// With `path` a flow has the names of its columns in a row of their own. In a box too narrow for all of it, the name of
+// its event is there too, and how many did it below that, since beside the event they take the room of a column.
+const NAMES_ROW = 18
+const PICKED_ROWS = 34
+const NARROW_GUTTER = 4
+// How long the name of an event above a narrow chart gets.
+const PICKED_NAME_WIDTH = 150
+// Between the name of a step and its share, and between two lines.
+const SHARE_GAP = 5
+const LINE_HEIGHT = 16
 
 // Pixels the busiest column's bands get to share, over and above the padding between its
 // nodes. A column pays that padding first, so on a short viewport a 20-node step spends
 // everything on gaps and draws every band as a hairline. Below this the chart grows its own
 // canvas and the container scrolls instead of compressing.
 const MIN_FLOW_HEIGHT = 260
+// How tall a flow is at least where it has a page to itself.
+const PAGE_HEIGHT = 420
 // Enough room for a label to sit between two columns without reaching the next one.
 const MIN_COLUMN_WIDTH = 170
+const neededWidth = ({ left, right }: { left: number; right: number }, stepCount: number) =>
+  left + right + NODE_WIDTH + Math.max(stepCount - 1, 0) * MIN_COLUMN_WIDTH
+
 // How far the cut-off edge fades. Long enough to read as "this continues", short enough not
 // to dim a row that is fully in view.
 const FADE_PX = 28
@@ -90,11 +123,21 @@ const truncateLabel = (text: string, maxPx: number, font: TextFont) => {
   return `${kept}…`
 }
 
+type NodeText = { name: string; share?: string; below?: string }
+
+const nodeText = (node: SankeyNodeDatum, path: PathFigures | undefined): NodeText => ({
+  name: node.name,
+  ...(path && pathNodeText(node, path)),
+})
+
+const shareWidth = (share: string | undefined, font: TextFont) => (share ? SHARE_GAP + nameWidth(share, font) : 0)
+
+const textWidth = ({ name, share, below }: NodeText, font: TextFont) =>
+  Math.max(nameWidth(name, font) + shareWidth(share, font), below ? nameWidth(below, font) : 0)
+
 const RIBBON_OPACITY = 0.35
 const LIT_RIBBON_OPACITY = 0.6
 const FADED_OPACITY = 0.3
-
-type Shape = { kind: 'link' | 'node'; index: number }
 
 const shapeAt = (target: EventTarget): Shape | null => {
   const shape = (target as Element).closest('[data-link], [data-node]')
@@ -121,12 +164,13 @@ const litAround = (shape: Shape, links: readonly LaidOutLink[]) => {
   return lit
 }
 
-const stepRange = (nodes: readonly LaidOutNode[]) => {
-  const depths = nodes.map(node => node.stepDepth)
-  if (depths.length === 0) return { first: 0, last: 0, count: 0 }
-  const first = Math.min(...depths)
-  const last = Math.max(...depths)
-  return { first, last, count: last - first + 1 }
+const middleOf = ({ kind, index }: Shape, { nodes, links }: SankeyLayout) => {
+  if (kind === 'node') {
+    const { x, y, width, height } = nodes[index]
+    return { x: x + width / 2, y: y + height / 2 }
+  }
+  const { sourceX, sourceY, targetX, targetY } = links[index]
+  return { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 }
 }
 
 // The server sends the biggest first, and an element moved to a new rank restarts its draw-in.
@@ -135,10 +179,14 @@ const inKeyOrder = (keys: string[]) =>
 
 export const SankeyChart = ({
   data: sankeyData,
-  className = 'h-[420px] w-full',
+  className,
+  onLeaveOut,
 }: {
   data: SankeyChartData
+  // The box of a tile. A page has none.
   className?: string
+  // Leaves the steps with a name out, where the chart can be changed.
+  onLeaveOut?: (name: string) => void
 }) => {
   // The outer box positions the hover card; the inner one scrolls and carries the fade
   // mask. Keeping them apart is what stops the mask from dimming the card near an edge.
@@ -153,6 +201,9 @@ export const SankeyChart = ({
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
   const font = useAtomValue(themeFontsAtom).text
+  const { path } = sankeyData
+  // A page has the room for all of the paths, so there it's as tall as it needs, and only scrolls sideways.
+  const isWhole = path !== undefined && className === undefined
 
   useEffect(() => {
     const el = scrollRef.current
@@ -179,39 +230,47 @@ export const SankeyChart = ({
   // Only the end columns read into a gutter, so they are the only ones that size it. Both
   // are measured independently: a long name on the left shouldn't cost the right column
   // room it doesn't need.
-  const gutters = useMemo(() => {
+  const { gutters, isNarrow } = useMemo(() => {
     const { nodes } = sankeyData
-    if (nodes.length === 0 || size.width <= 0) return { left: MIN_GUTTER, right: MIN_GUTTER }
+    if (nodes.length === 0 || size.width <= 0) {
+      return { gutters: { left: MIN_GUTTER, right: MIN_GUTTER }, isNarrow: false }
+    }
 
     const depths = nodes.map(node => node.stepDepth)
-    const cap = Math.max(size.width * MAX_GUTTER_RATIO, MIN_GUTTER)
-    const widestAt = (depth: number) => {
-      let widest = 0
-      for (const node of nodes) {
-        if (node.stepDepth === depth) widest = Math.max(widest, nameWidth(node.name, font))
-      }
-      return widest + LABEL_OFFSET * 2
+    const columnAt = (depth: number) => nodes.filter(node => node.stepDepth === depth)
+    const first = columnAt(Math.min(...depths))
+    const last = columnAt(Math.max(...depths))
+    const cap = Math.max(size.width * MAX_GUTTER_RATIO, path ? MIN_PATH_GUTTER_CAP : MIN_GUTTER)
+    const gutterOf = (column: SankeyNodeDatum[]) => {
+      const widest = Math.max(...column.map(node => textWidth(nodeText(node, path), font)))
+      return Math.min(Math.max(widest + LABEL_OFFSET * 2, MIN_GUTTER), cap)
     }
+    const beside = { left: gutterOf(first), right: gutterOf(last) }
+    const { stepCount } = sankeyExtent(sankeyData)
+    if (!path || neededWidth(beside, stepCount) <= size.width) return { gutters: beside, isNarrow: false }
 
-    return {
-      left: Math.min(Math.max(widestAt(Math.min(...depths)), MIN_GUTTER), cap),
-      right: Math.min(Math.max(widestAt(Math.max(...depths)), MIN_GUTTER), cap),
+    const above = {
+      left: first.some(isPickedNode) ? NARROW_GUTTER : beside.left,
+      right: last.some(isPickedNode) ? NARROW_GUTTER : beside.right,
     }
-  }, [sankeyData, size.width, font])
+    return { gutters: above, isNarrow: true }
+  }, [sankeyData, path, size.width, font])
+
+  const paddingTop = PADDING_Y + (path ? NAMES_ROW : 0) + (isNarrow ? PICKED_ROWS - NAMES_ROW : 0)
 
   // The canvas is the viewport until the graph outgrows it, then it is whatever the graph
   // needs and the container scrolls. Drawing into the viewport regardless is what turns a
   // busy flow into hairlines.
   const canvas = useMemo(() => {
     const { widestColumn, stepCount } = sankeyExtent(sankeyData)
-    const neededHeight = PADDING_Y * 2 + Math.max(widestColumn - 1, 0) * NODE_PADDING + MIN_FLOW_HEIGHT
-    const neededWidth = gutters.left + gutters.right + NODE_WIDTH + Math.max(stepCount - 1, 0) * MIN_COLUMN_WIDTH
+    const neededHeight = paddingTop + PADDING_Y + Math.max(widestColumn - 1, 0) * NODE_PADDING + MIN_FLOW_HEIGHT
 
     return {
-      width: Math.max(size.width, neededWidth),
-      height: Math.max(size.height, neededHeight),
+      width: Math.max(size.width, neededWidth(gutters, stepCount)),
+      // Never its own height where the drawing is what gives it one: then it could only grow.
+      height: Math.max(isWhole ? PAGE_HEIGHT : size.height, neededHeight),
     }
-  }, [sankeyData, size.width, size.height, gutters])
+  }, [sankeyData, isWhole, size.width, size.height, gutters, paddingTop])
 
   // Fading the content rather than laying a coloured panel over it means the chart carries
   // no assumption about the surface behind it: it reads the same on a card, a tile, or the
@@ -234,10 +293,10 @@ export const SankeyChart = ({
         nodePadding: NODE_PADDING,
         paddingLeft: gutters.left,
         paddingRight: gutters.right,
-        paddingTop: PADDING_Y,
+        paddingTop,
         paddingBottom: PADDING_Y,
       }),
-    [sankeyData, canvas, gutters],
+    [sankeyData, canvas, gutters, paddingTop],
   )
 
   // What the layout actually used, which is the estimate unless a lopsided column's band floors
@@ -252,15 +311,32 @@ export const SankeyChart = ({
     syncEdges()
   }, [syncEdges, drawnHeight, size.height])
 
-  const nodeColors = useMemo(
+  // What led to an event is read towards it, so a chart that is wider than its box opens at that end. A new answer about
+  // the same event leaves it as far from there as somebody has scrolled it, since more steps come in on the other side.
+  const eventAtEnd = path?.form === 'before' ? path.to : undefined
+  const scrolled = useRef<{ event?: string; fromEnd: number }>({ fromEnd: 0 })
+  // In time: the browser moves a chart that has become narrower by itself, and that isn't somebody's scrolling.
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el || size.width === 0) return
+    if (scrolled.current.event !== eventAtEnd) scrolled.current = { event: eventAtEnd, fromEnd: 0 }
+    if (eventAtEnd !== undefined) el.scrollLeft = el.scrollWidth - el.clientWidth - scrolled.current.fromEnd
+  }, [eventAtEnd, canvas.width, size.width])
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (el) scrolled.current.fromEnd = el.scrollWidth - el.clientWidth - el.scrollLeft
+    syncEdges()
+  }
+
+  const nodeColors = useMemo(() => {
+    if (path) return layout.nodes.map(pathNodeColor)
     // By its English name, the overflow keeps its colour in every language.
-    () => layout.nodes.map(node => getSeriesColor(node.isOthers ? '(others)' : node.name).line),
-    [layout.nodes, themeRevision],
-  )
+    return layout.nodes.map(node => getSeriesColor(node.isOthers ? '(others)' : node.name).line)
+  }, [layout.nodes, path, themeRevision])
   const steps = useMemo(() => stepRange(layout.nodes), [layout.nodes])
   // Every user flow on a board draws gradients of its own, so their ids can't repeat.
   const gradientId = useId()
-  const drawing = { layout, steps, gutters, width: canvas.width, font, nodeColors, gradientId }
+  const drawing = { layout, path, isNarrow, steps, gutters, width: canvas.width, font, nodeColors, gradientId }
 
   const hovered = hover?.graph === sankeyData ? hover.shape : null
   const lit = useMemo(() => (hovered ? litAround(hovered, layout.links) : null), [hovered, layout.links])
@@ -281,16 +357,47 @@ export const SankeyChart = ({
     if (shape) setPointer({ x: event.clientX - rect.left, y: event.clientY - rect.top })
   }
 
+  const { leads, open, isOpen, menu } = usePathMenu({ layout, path, onLeaveOut })
+  // Not every browser says of a click what made it.
+  const isFinger = useRef(false)
+  const press = (event: MouseEvent) => {
+    const shape = shapeAt(event.target)
+    if (!shape || !leads(shape)) return
+    setHover(null)
+    const { clientX: x, clientY: y } = event
+    // A finger covers what is around it.
+    const at = isFinger.current ? { x, y: y - 16, height: 40 } : { x, y, height: 8 }
+    open(shape, DOMRect.fromRect(at), false)
+  }
+
+  // What the list below the chart has the focus on is pointed at, and scrolled to if it's out of sight.
+  const pointTo = (shape: Shape | null) => {
+    const el = scrollRef.current
+    if (!shape || !el) return setHover(null)
+    const { x, y } = middleOf(shape, layout)
+    if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth) el.scrollLeft = x - el.clientWidth / 2
+    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight) el.scrollTop = y - el.clientHeight / 2
+    setHover({ graph: sankeyData, shape })
+    setPointer({ x: x - el.scrollLeft, y: y - el.scrollTop })
+  }
+  const openFromList = (shape: Shape) => {
+    const el = scrollRef.current
+    const { left = 0, top = 0 } = el?.getBoundingClientRect() ?? {}
+    const { x, y } = middleOf(shape, layout)
+    const at = { x: left + x - (el?.scrollLeft ?? 0), y: top + y - (el?.scrollTop ?? 0), height: 8 }
+    open(shape, DOMRect.fromRect(at), true)
+  }
+
   // No early return before the tree below: the ResizeObserver attaches to `scrollRef` from a
   // mount-only effect, so a render that skipped the container left the observer holding a
   // detached node and `size` frozen at 0 for the rest of the instance's life. The caller decides
   // whether there is anything worth drawing; this component always mounts its box.
   return (
-    <div ref={viewportRef} className={`relative min-h-0 ${className}`}>
+    <div ref={viewportRef} className={cn('relative min-h-0', className ?? (isWhole ? 'w-full' : 'h-[420px] w-full'))}>
       <div
         ref={scrollRef}
-        className="h-full w-full overflow-auto print:mask-none!"
-        onScroll={syncEdges}
+        className={cn('w-full overflow-auto print:mask-none!', !isWhole && 'h-full')}
+        onScroll={onScroll}
         style={maskImage ? { maskImage, WebkitMaskImage: maskImage } : undefined}
       >
         {canvas.width > 0 && drawnHeight > 0 ? (
@@ -299,11 +406,15 @@ export const SankeyChart = ({
             width={canvas.width}
             height={drawnHeight}
             style={{ '--fit': Math.min(size.width / canvas.width, size.height / drawnHeight) } as CSSProperties}
-            className="print:[zoom:var(--fit)]"
+            className={cn('print:[zoom:var(--fit)]', hovered && leads(hovered) ? 'cursor-pointer' : 'cursor-default')}
             role="img"
             aria-label={t`User flow: ${plural(layout.links.length, { one: '# transition', other: '# transitions' })} across ${plural(steps.count, { one: '# step', other: '# steps' })}`}
             onMouseMove={track}
             onMouseLeave={() => setHover(null)}
+            onPointerDown={({ pointerType }) => {
+              isFinger.current = pointerType === 'touch'
+            }}
+            onClick={press}
           >
             {/* Faded as one, with only the lit shapes drawn again over it: fading each shape restyles all
                 350 of a busy flow on every frame. */}
@@ -332,16 +443,21 @@ export const SankeyChart = ({
           every ribbon and node is pointer-driven: there is nothing to tab to. This carries the
           hover card's *link* figures as text, which is the only route to them without a mouse.
           Ordered by volume so the largest paths are read first. The card's per-node summary (step
-          number, and the continued/ended split) has no equivalent here yet. */}
-      <ul className="sr-only">
-        {[...layout.links]
-          .sort((a, b) => b.value - a.value)
-          .map((link, index) => (
-            <li key={`flow-${link.source}-${link.target}-${index}`}>
-              <LinkSummary {...link} />
-            </li>
-          ))}
-      </ul>
+          number, and the continued/ended split) has no equivalent here, but PathList has both. */}
+      {path ? (
+        <PathList layout={layout} path={path} columns={steps} leads={leads} onPoint={pointTo} onOpen={openFromList} />
+      ) : (
+        <ul className="sr-only">
+          {[...layout.links]
+            .sort((a, b) => b.value - a.value)
+            .map((link, index) => (
+              <li key={`flow-${link.source}-${link.target}-${index}`}>
+                <LinkSummary {...link} />
+              </li>
+            ))}
+        </ul>
+      )}
+      {menu}
 
       {/* Gated on the resolved datum, not just on `hovered`: a box too small to lay out has no shapes,
           and an index into them otherwise rendered an empty card floating over the chart. */}
@@ -350,7 +466,7 @@ export const SankeyChart = ({
         containerRef={viewportRef}
         containerWidth={size.width}
         containerHeight={size.height}
-        visible={hoveredLink !== undefined || hoveredNode !== undefined}
+        visible={!isOpen && (hoveredLink !== undefined || hoveredNode !== undefined)}
         x={pointer.x}
         y={pointer.y}
       >
@@ -358,11 +474,18 @@ export const SankeyChart = ({
           <TooltipContent
             title={`${hoveredLink.sourceName} → ${hoveredLink.targetName}`}
             rows={[
-              { color: nodeColors[hoveredLink.source], label: t`Sessions`, value: compactNumber(hoveredLink.value) },
+              {
+                color: nodeColors[hoveredLink.source],
+                label: path ? countName(path) : t`Sessions`,
+                value: path ? formatCount(hoveredLink.value) : compactNumber(hoveredLink.value),
+              },
             ]}
           />
         ) : null}
-        {hoveredNode && hovered ? (
+        {hoveredNode && hovered && path ? (
+          <PathNodeSummary node={hoveredNode} color={nodeColors[hovered.index]} path={path} columns={steps} />
+        ) : null}
+        {hoveredNode && hovered && !path ? (
           <NodeSummary
             node={hoveredNode}
             color={nodeColors[hovered.index]}
@@ -375,10 +498,21 @@ export const SankeyChart = ({
   )
 }
 
+// Outlined, so that a name can be read over a ribbon.
+const LABEL = {
+  dominantBaseline: 'middle',
+  paintOrder: 'stroke',
+  strokeLinejoin: 'round',
+  strokeWidth: 3,
+  strokeOpacity: 0.65,
+} as const
+
 // The ribbons, the nodes and their names, or just the ones a hover lights up.
 const Flow = memo(
   ({
     layout: { nodes, links },
+    path,
+    isNarrow,
     steps,
     gutters,
     width,
@@ -388,6 +522,8 @@ const Flow = memo(
     lit,
   }: {
     layout: SankeyLayout
+    path: PathFigures | undefined
+    isNarrow: boolean
     steps: ReturnType<typeof stepRange>
     gutters: { left: number; right: number }
     width: number
@@ -426,8 +562,10 @@ const Flow = memo(
                 <stop offset="1" stopColor={nodeColors[link.target]} />
               </linearGradient>
             ))}
+            {path ? <PathPaints id={gradientId} path={path} /> : null}
           </defs>
         )}
+        {path && !lit ? <ColumnNames nodes={nodes} path={path} columns={steps} y={PADDING_Y} /> : null}
 
         <g fill="none" strokeOpacity={lit ? LIT_RIBBON_OPACITY : RIBBON_OPACITY}>
           {linkOrder.map(({ key, index }) => {
@@ -454,8 +592,20 @@ const Flow = memo(
             if (lit && !lit.nodes.has(index)) return null
             const node = nodes[index]
             // The first column reads into the left gutter; every other column reads
-            // rightward, which keeps the last column's text inside the right gutter.
-            const onLeft = node.stepDepth === steps.first
+            // rightward, which keeps the last column's text inside the right gutter. So does an
+            // event that nothing led to: on its left is what says so.
+            const onLeft = node.stepDepth === steps.first && !(path?.form === 'before' && isPickedNode(node))
+            const { name, share, below } = nodeText(node, path)
+            const isAbove = isNarrow && isPickedNode(node)
+            // Beside its node, or in a narrow box above it.
+            const x = onLeft ? node.x : node.x + node.width
+            const isAnchoredRight = onLeft !== isAbove
+            const place = {
+              x: isAbove ? x : x + (onLeft ? -LABEL_OFFSET : LABEL_OFFSET),
+              textAnchor: isAnchoredRight ? ('end' as const) : ('start' as const),
+            }
+            const y = isAbove ? PADDING_Y - 4 : node.y + node.height / 2
+            const room = isAbove ? PICKED_NAME_WIDTH : labelWidth(node.stepDepth)
             return (
               <g
                 key={key}
@@ -464,20 +614,37 @@ const Flow = memo(
                   { '--step': node.stepDepth - steps.first, '--name-from': onLeft ? '8px' : '-8px' } as CSSProperties
                 }
               >
-                <rect x={node.x} y={node.y} width={node.width} height={node.height} fill={nodeColors[index]} rx={3} />
-                <text
-                  x={onLeft ? node.x - LABEL_OFFSET : node.x + node.width + LABEL_OFFSET}
-                  y={node.y + node.height / 2}
-                  textAnchor={onLeft ? 'end' : 'start'}
-                  dominantBaseline="middle"
-                  paintOrder="stroke"
-                  strokeLinejoin="round"
-                  strokeWidth={3}
-                  strokeOpacity={0.65}
-                  className="cursor-default fill-foreground stroke-chart-background text-xs"
-                >
-                  {truncateLabel(node.name, labelWidth(node.stepDepth), font)}
+                {path ? (
+                  <>
+                    <PathNodeEnd node={node} path={path} columns={steps} paints={gradientId} />
+                    <PathNodeBar
+                      node={node}
+                      color={nodeColors[index]}
+                      paints={gradientId}
+                      laneOpacity={lit ? LIT_RIBBON_OPACITY : RIBBON_OPACITY}
+                    />
+                  </>
+                ) : (
+                  <rect x={node.x} y={node.y} width={node.width} height={node.height} fill={nodeColors[index]} rx={3} />
+                )}
+                <text {...LABEL} {...place} y={y} className="fill-foreground stroke-chart-background text-xs">
+                  {truncateLabel(name, room - shareWidth(share, font), font)}
+                  {share ? (
+                    <tspan dx={SHARE_GAP} className="fill-muted-foreground">
+                      {share}
+                    </tspan>
+                  ) : null}
                 </text>
+                {below ? (
+                  <text
+                    {...LABEL}
+                    {...place}
+                    y={y + LINE_HEIGHT}
+                    className="fill-muted-foreground stroke-chart-background text-xs"
+                  >
+                    {below}
+                  </text>
+                ) : null}
               </g>
             )
           })}

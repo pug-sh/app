@@ -19,9 +19,10 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { type EventSchema, withoutUnseen } from '@/hooks/use-global-filter-schema'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
-import { limitViolation } from '@/lib/query-limits'
+import { limitViolation, splitsByLastStep } from '@/lib/query-limits'
 import { boardSpendFilters } from '../insights/retention-options'
 import { hasValues } from '../insights/retention-totals'
+import { pickedEvent } from '../insights/user-flow'
 
 const scopedQuery = (spec: InsightQuerySpec) => spec.session ?? spec.userFlow ?? spec.topK ?? spec.map
 
@@ -34,7 +35,7 @@ export const dashboardEventKinds = (tiles: DashboardTile[]) => {
     if (tile.content.case !== 'insight' || !tile.content.value.spec) return []
     const spec = tile.content.value.spec
     const scoped = scopedQuery(spec)
-    if (scoped) return [scoped.scope?.kind ?? '']
+    if (scoped) return [(pickedEvent(spec.userFlow) ?? scoped.scope)?.kind ?? '']
     return filteredEvents(spec).map(entry => entry.event?.kind ?? '')
   })
   return [...new Set(kinds.filter(Boolean))].sort()
@@ -60,7 +61,7 @@ export const commonDashboardSchema = (base: GetFilterSchemaResponse, scoped: Eve
 const ownFilters = (spec: InsightQuerySpec) => [
   ...spec.filterGroups.flatMap(group => group.filters),
   ...filteredEvents(spec).flatMap(entry => entry.event?.filters ?? []),
-  ...(scopedQuery(spec)?.scope?.filters ?? []),
+  ...[scopedQuery(spec)?.scope, spec.userFlow?.after, spec.userFlow?.before].flatMap(event => event?.filters ?? []),
 ]
 
 const splitProperties = (spec: InsightQuerySpec) => {
@@ -138,6 +139,7 @@ export const applyDashboardFilters = (
 export const tileLimitReason = (saved: InsightQuerySpec | undefined, sent: InsightQuerySpec | undefined) => {
   const own = saved ?? sent
   const ownSentence = own && limitViolation(InsightQuerySpecSchema, own)
+  if (ownSentence && splitsByLastStep(own)) return `${ownSentence}.`
   if (ownSentence) return t`This tile is over a query limit. ${ownSentence}.`
   const sentSentence = sent && sent !== own && limitViolation(InsightQuerySpecSchema, sent)
   if (sentSentence) return t`This board's filters take this tile over a query limit. ${sentSentence}.`

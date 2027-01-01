@@ -21,7 +21,7 @@ import { explainableEvents } from '../explain/explain-request'
 import { spanOf } from '../explain/explain-words'
 import { chartFigure, type GivenFigure } from './chart-figure'
 import { fmtDay } from './helpers'
-import { comparisonWords, hasOneFigure, isCount, mayCompare } from './note-comparison'
+import { comparisonWords, hasOneFigure, isCount, isOneBucket, mayCompare } from './note-comparison'
 import { noteTitle } from './note-text'
 import type { Compared } from './notes-drawer-state'
 
@@ -39,6 +39,7 @@ interface Asked {
   // Which of the other notes in the same days it may name.
   prefs: NotesPrefs
   timeZone: string
+  now: Date
   // Asks why the figure moved, on "Why did this move?". Only a count that isn't the usual one has that.
   onExplain: (compared: Compared) => void
 }
@@ -50,12 +51,12 @@ export function NoteComparisonRows({
   chart = note.chartQuery,
   now,
   ...rest
-}: Omit<Asked, 'chart'> & { chart?: InsightQuerySpec; now: Date }) {
+}: Omit<Asked, 'chart'> & { chart?: InsightQuerySpec }) {
   if (!chart || !hasOneFigure(chart) || !mayCompare(note, now)) return null
-  return <Rows note={note} chart={chart} {...rest} />
+  return <Rows note={note} chart={chart} now={now} {...rest} />
 }
 
-function Rows({ note, chart, figure, prefs, timeZone, onExplain }: Asked) {
+function Rows({ note, chart, figure, prefs, timeZone, now, onExplain }: Asked) {
   const rpc = useAtomValue(annotationsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const { id, etag } = note
@@ -95,7 +96,7 @@ function Rows({ note, chart, figure, prefs, timeZone, onExplain }: Asked) {
           <span translate={translate}>{name}</span>
         )}
       </h3>
-      {waits ? <Waiting hasVerdict={isCount(chart)} /> : null}
+      {waits ? <Waiting hasVerdict={isCount(chart)} isShort={isOneBucket(note, timeZone, now)} /> : null}
       {error ? (
         <>
           <p className="text-muted-foreground">
@@ -135,8 +136,8 @@ function Rows({ note, chart, figure, prefs, timeZone, onExplain }: Asked) {
   )
 }
 
-// The lines most answers take: two rows, and for a count a sentence that wraps once.
-function Waiting({ hasVerdict }: { hasVerdict: boolean }) {
+// The lines most answers take: two rows, and for a count a sentence that wraps once, or a short one.
+function Waiting({ hasVerdict, isShort }: { hasVerdict: boolean; isShort: boolean }) {
   return (
     <div aria-hidden className="flex flex-col gap-1">
       <WaitingLine className="w-36" />
@@ -144,7 +145,7 @@ function Waiting({ hasVerdict }: { hasVerdict: boolean }) {
       {hasVerdict ? (
         <div>
           <WaitingLine className="w-72" />
-          <WaitingLine className="w-24" />
+          {isShort ? null : <WaitingLine className="w-24" />}
         </div>
       ) : null}
     </div>

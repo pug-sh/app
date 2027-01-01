@@ -4,16 +4,18 @@
 // option features.default_symbol_visibility = STRICT;
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file workers/email/v1/email.proto.
  */
 export const file_workers_email_v1_email: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIo4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABIfCgtkaXNwYXRjaF9pZBgGIAEoCUIKukgHyAEBcgIQAUIQCgdwYXlsb2FkEgW6SAIIAUoECAEQAkoECAIQA0oECAQQBVIVc2lnbnVwX3ZlcmlmeV93ZWxjb21lUg5wYXNzd29yZF9yZXNldFITdmVyaWZpY2F0aW9uX3Jlc2VuZFgCIn0KFk9yZ01lbWJlckludml0ZVBheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHQoNaW52aXRhdGlvbl9pZBgCIAEoCUIGukgDyAEBEhUKBXRva2VuGAMgASgJQga6SAPIAQESEAoIbGFuZ3VhZ2UYBCABKAlYAiJYChBNYWdpY0xpbmtQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEhUKBXRva2VuGAIgASgJQga6SAPIAQESEAoIbGFuZ3VhZ2UYAyABKAlYAkJXWkdnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvZW1haWwvdjE7ZW1haWx3b3JrZXJ2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
+  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIs4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABI+Cg1lbmRwb2ludF9uZXdzGAcgASgLMiUud29ya2Vycy5lbWFpbC52MS5FbmRwb2ludE5ld3NQYXlsb2FkSAASHwoLZGlzcGF0Y2hfaWQYBiABKAlCCrpIB8gBAXICEAFCEAoHcGF5bG9hZBIFukgCCAFKBAgBEAJKBAgCEANKBAgEEAVSFXNpZ251cF92ZXJpZnlfd2VsY29tZVIOcGFzc3dvcmRfcmVzZXRSE3ZlcmlmaWNhdGlvbl9yZXNlbmRYAiJ9ChZPcmdNZW1iZXJJbnZpdGVQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEh0KDWludml0YXRpb25faWQYAiABKAlCBrpIA8gBARIVCgV0b2tlbhgDIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAQgASgJWAIiWAoQTWFnaWNMaW5rUGF5bG9hZBIZCgVlbWFpbBgBIAEoCUIKukgHyAEBcgJgARIVCgV0b2tlbhgCIAEoCUIGukgDyAEBEhAKCGxhbmd1YWdlGAMgASgJWAIiiwQKE0VuZHBvaW50TmV3c1BheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHgoKcHJvamVjdF9pZBgCIAEoCUIKukgHyAEBcgIQARIUCgxwcm9qZWN0X25hbWUYAyABKAkSEQoJdGltZV96b25lGAQgASgJEhsKB2FkZHJlc3MYBSABKAlCCrpIB8gBAXICEAESOQoEbmV3cxgGIAEoDjIeLndvcmtlcnMuZW1haWwudjEuRW5kcG9pbnROZXdzQgu6SAjIAQGCAQIQARI1CgluZXdzX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESEgoKaGFzX2V2ZW50cxgIIAEoCBIPCgdwcm9ibGVtGAkgASgJEi0KCXN0b3BfdGltZRgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXA6qgG6SKYBGqMBCh9lbmRwb2ludF9uZXdzX3BheWxvYWQuc3RvcF90aW1lEipzdG9wX3RpbWUgaXMgcmVxdWlyZWQgdW5sZXNzIG5ld3MgaXMgUkVBRFkaVHRoaXMubmV3cyA9PSB3b3JrZXJzLmVtYWlsLnYxLkVuZHBvaW50TmV3cy5FTkRQT0lOVF9ORVdTX1JFQURZfHwgaGFzKHRoaXMuc3RvcF90aW1lKVgCKoIBCgxFbmRwb2ludE5ld3MSHQoZRU5EUE9JTlRfTkVXU19VTlNQRUNJRklFRBAAEhcKE0VORFBPSU5UX05FV1NfUkVBRFkQARIZChVFTkRQT0lOVF9ORVdTX1NUT1BQRUQQAhIdChlFTkRQT0lOVF9ORVdTX1dPUktTX0FHQUlOEAMwAkJXWkdnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvZW1haWwvdjE7ZW1haWx3b3JrZXJ2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workers.email.v1.EmailJob
@@ -34,11 +36,18 @@ export type EmailJob = Message<"workers.email.v1.EmailJob"> & {
      */
     value: MagicLinkPayload;
     case: "magicLink";
+  } | {
+    /**
+     * @generated from field: workers.email.v1.EndpointNewsPayload endpoint_news = 7;
+     */
+    value: EndpointNewsPayload;
+    case: "endpointNews";
   } | { case: undefined; value?: undefined };
 
   /**
-   * Identifies one send attempt (the email_action_tokens row id) and is the
-   * provider idempotency key: fresh per issuance, stable across NATS retries.
+   * Identifies one send attempt (the email_action_tokens row id, or an endpoint's
+   * piece of news and who gets it) and is the provider idempotency key: fresh per
+   * issuance, stable across NATS retries.
    *
    * @generated from field: string dispatch_id = 6;
    */
@@ -115,4 +124,119 @@ export type MagicLinkPayload = Message<"workers.email.v1.MagicLinkPayload"> & {
  */
 export const MagicLinkPayloadSchema: GenMessage<MagicLinkPayload> = /*@__PURE__*/
   messageDesc(file_workers_email_v1_email, 2);
+
+/**
+ * Tells one person how a proxy on their own site is doing
+ * (docs/architecture/own-domain.md).
+ *
+ * @generated from message workers.email.v1.EndpointNewsPayload
+ */
+export type EndpointNewsPayload = Message<"workers.email.v1.EndpointNewsPayload"> & {
+  /**
+   * @generated from field: string email = 1;
+   */
+  email: string;
+
+  /**
+   * @generated from field: string project_id = 2;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string project_name = 3;
+   */
+  projectName: string;
+
+  /**
+   * The project's, as Europe/Berlin. Empty means UTC.
+   *
+   * @generated from field: string time_zone = 4;
+   */
+  timeZone: string;
+
+  /**
+   * Host and path, as www.example.com/data.
+   *
+   * @generated from field: string address = 5;
+   */
+  address: string;
+
+  /**
+   * @generated from field: workers.email.v1.EndpointNews news = 6;
+   */
+  news: EndpointNews;
+
+  /**
+   * When it was news. A job that waited for a day isn't sent any more.
+   *
+   * @generated from field: google.protobuf.Timestamp news_time = 7;
+   */
+  newsTime?: Timestamp | undefined;
+
+  /**
+   * With READY: whether events come through it already.
+   *
+   * @generated from field: bool has_events = 8;
+   */
+  hasEvents: boolean;
+
+  /**
+   * With STOPPED: what is wrong, by the names in the endpoints table.
+   *
+   * @generated from field: string problem = 9;
+   */
+  problem: string;
+
+  /**
+   * With STOPPED: since when it fails. With WORKS_AGAIN: when people heard that
+   * it had stopped.
+   *
+   * @generated from field: google.protobuf.Timestamp stop_time = 10;
+   */
+  stopTime?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workers.email.v1.EndpointNewsPayload.
+ * Use `create(EndpointNewsPayloadSchema)` to create a new message.
+ */
+export const EndpointNewsPayloadSchema: GenMessage<EndpointNewsPayload> = /*@__PURE__*/
+  messageDesc(file_workers_email_v1_email, 3);
+
+/**
+ * @generated from enum workers.email.v1.EndpointNews
+ */
+export enum EndpointNews {
+  /**
+   * @generated from enum value: ENDPOINT_NEWS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It works for the first time.
+   *
+   * @generated from enum value: ENDPOINT_NEWS_READY = 1;
+   */
+  READY = 1,
+
+  /**
+   * It worked, and doesn't any more.
+   *
+   * @generated from enum value: ENDPOINT_NEWS_STOPPED = 2;
+   */
+  STOPPED = 2,
+
+  /**
+   * It works since people heard that it had stopped.
+   *
+   * @generated from enum value: ENDPOINT_NEWS_WORKS_AGAIN = 3;
+   */
+  WORKS_AGAIN = 3,
+}
+
+/**
+ * Describes the enum workers.email.v1.EndpointNews.
+ */
+export const EndpointNewsSchema: GenEnum<EndpointNews> = /*@__PURE__*/
+  enumDesc(file_workers_email_v1_email, 0);
 

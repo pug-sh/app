@@ -409,7 +409,7 @@ describe('a range of a zone, in the days of the browser', () => {
 })
 
 describe('fmtChipRange', () => {
-  const march = (day: number, ...time: number[]) => new Date(new Date().getFullYear(), 2, day, ...(time as [number]))
+  const march = (day: number, ...time: number[]) => new Date(2026, 2, day, ...(time as [number]))
 
   it.each([
     ['part of a day', march(4, 9), march(4, 21, 30), 'Mar 4, 09:00 – 21:30'],
@@ -418,7 +418,10 @@ describe('fmtChipRange', () => {
     ['a picked day', march(4), march(4, 23, 59, 59, 999), 'Mar 4 – Mar 4'],
     ['whole days, midnight to midnight', march(4), march(5), 'Mar 4 – Mar 5'],
     ['two days', march(4, 9), march(6, 9), 'Mar 4 – Mar 6'],
-  ])('names %s', (_, from, to, label) => expect(fmtChipRange({ from, to })).toBe(label))
+  ])('names %s', (_, from, to, label) => {
+    at(2026, 2, 10)
+    expect(fmtChipRange({ from, to })).toBe(label)
+  })
 
   it.each([
     ['whole days', '2026-11-30T18:30:00Z', '2026-12-28T18:29:59.999Z', 'Dec 1 – Dec 28'],

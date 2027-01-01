@@ -88,6 +88,7 @@ const NEEDS_EVENT = new Set([
   InsightType.RETENTION,
   InsightType.HOW_OFTEN,
   InsightType.WEEKDAY_HOUR,
+  InsightType.NEW_AND_LOST,
 ])
 
 const tileWithoutEvent = (draft: Pick<Dashboard, 'tiles'>) =>
