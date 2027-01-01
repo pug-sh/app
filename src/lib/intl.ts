@@ -91,6 +91,18 @@ export const formatShare = (share: number) =>
 export const formatSpan = (count: number, unit: string) =>
   numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
 
+const SPANS = [
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+] as const
+
+/** Writes seconds in the largest unit that they fill: `2 hours`, or `90 minutes`. */
+export const formatWholeSpan = (seconds: number) => {
+  const [unit, size] = SPANS.find(([, size]) => seconds % size === 0) ?? (['second', 1] as const)
+  return formatSpan(seconds / size, unit)
+}
+
 const agoFormat = kept(
   (locale, options: Intl.RelativeTimeFormatOptions) => new Intl.RelativeTimeFormat(locale, options),
 )

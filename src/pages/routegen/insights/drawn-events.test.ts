@@ -8,6 +8,9 @@ import {
   type RetentionCohortSchema,
   RetentionMeasure,
   type RetentionResultSchema,
+  UserFlowNode_Role,
+  type UserFlowQuerySchema,
+  type UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { answerWith, periodFrom } from '@/test/new-and-lost-answers'
 import { drawnEvents, usualEvents } from './drawn-events'
@@ -123,6 +126,32 @@ describe('the events that a retention has something of', () => {
     ['spend without a number', { skippedSpendEventCount: 2n }, ['ad_spend']],
   ])('are told by what it left out too: %s', (_, value, names) => {
     expect(drawn(spec, { case: 'retention', value })).toEqual(names)
+  })
+})
+
+describe('the events that the paths of an event have something of', () => {
+  const [after, before, scope] = ['signup', 'wishlist_added', 'page_view'].map(kind => ({ kind }))
+  const picked = { id: '0', role: UserFlowNode_Role.PICKED }
+  const step = { id: '1', depth: 1 }
+
+  type Asked = MessageInitShape<typeof UserFlowQuerySchema>
+  type Answered = MessageInitShape<typeof UserFlowResultSchema>
+  it.each<[string, Asked, Answered, string[]]>([
+    ['nobody', { after, scope }, { total: 0n }, []],
+    // Nobody went on from it, so there is no link.
+    ['people who did nothing after it', { after, scope }, { total: 5n, nodes: [picked] }, ['signup']],
+    ['people who went on', { after, scope }, { total: 5n, nodes: [picked, step] }, ['signup', 'page_view']],
+    ['what led to it', { before }, { total: 5n, nodes: [step, picked] }, ['wishlist_added']],
+    ['nobody who got there', { after, before }, { total: 5n, arrived: 0n }, ['signup']],
+    // Also where the chart shows the others.
+    [
+      'some who got there',
+      { after, before, didNotArrive: true },
+      { total: 5n, arrived: 2n },
+      ['signup', 'wishlist_added'],
+    ],
+  ])('are told by its people: %s', (_, userFlow, value, names) => {
+    expect(drawn({ insightType: InsightType.USER_FLOW, userFlow }, { case: 'userFlow', value })).toEqual(names)
   })
 })
 

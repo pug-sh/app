@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { SankeyChartData } from '../user-flow'
+import { UserFlowNode_Role } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { PathFigures, SankeyChartData, SankeyNodeDatum } from '../user-flow'
 import { layoutSankey, sankeyExtent } from './sankey-layout'
 
 const OPTIONS = {
@@ -323,5 +324,75 @@ describe('layoutSankey node order', () => {
     // bounce (50) above signup (20), and Others last despite carrying the most.
     expect(byName(layout, 'bounce').y).toBeLessThan(byName(layout, 'signup').y)
     expect(byName(layout, 'Others').y).toBeGreaterThan(byName(layout, 'signup').y)
+  })
+})
+
+describe('layoutSankey for the paths of people', () => {
+  const { PICKED, CAME_BACK_LATER, MORE_STEPS, ARRIVED } = UserFlowNode_Role
+  const step = (name: string, stepDepth: number, people: number, more: Partial<SankeyNodeDatum> = {}) => ({
+    id: `${stepDepth}${name}`,
+    name,
+    stepDepth,
+    isOthers: false,
+    people,
+    ended: 0,
+    ...more,
+  })
+  const path: PathFigures = {
+    form: 'after',
+    didNotArrive: false,
+    from: 'signup',
+    to: undefined,
+    within: undefined,
+    total: 100,
+    arrived: undefined,
+    drawn: 100,
+    pending: 0,
+    finalTime: null,
+  }
+  const link = (source: number, target: number, value: number) => ({
+    source,
+    target,
+    value,
+    sourceName: '',
+    targetName: '',
+  })
+
+  // The answer has its people even where max_links took a band away, or where nothing follows for some.
+  it('makes a step as high as its people, not as its bands', () => {
+    const { nodes } = layoutSankey(
+      { path, nodes: [step('signup', 0, 100, { role: PICKED }), step('view', 1, 50)], links: [link(0, 1, 30)] },
+      OPTIONS,
+    )
+    expect(nodes.map(({ value }) => value)).toEqual([100, 50])
+    expect(nodes[0].height).toBeCloseTo(nodes[1].height * 2)
+  })
+
+  it('has the steps first, then what stands for others, and those who have arrived in a lane below', () => {
+    const column = [
+      step('purchase', 1, 40, { role: ARRIVED }),
+      step('more steps', 1, 30, { role: MORE_STEPS }),
+      step('(others)', 1, 20, { isOthers: true }),
+      step('came back later', 1, 9, { role: CAME_BACK_LATER }),
+      step('view', 1, 1),
+    ]
+    const nodes = [step('signup', 0, 100, { role: PICKED }), ...column]
+    const links = column.map(({ people }, index) => link(0, index + 1, people))
+    const laidOut = layoutSankey({ path, nodes, links }, OPTIONS).nodes.slice(1)
+
+    expect(laidOut.sort((a, b) => a.y - b.y).map(({ name }) => name)).toEqual([
+      'view',
+      '(others)',
+      'more steps',
+      'came back later',
+      'purchase',
+    ])
+  })
+
+  it('draws an event that nobody did anything after', () => {
+    const nodes = [step('signup', 0, 100, { role: PICKED, ended: 100 })]
+
+    expect(layoutSankey({ path, nodes, links: [] }, OPTIONS).nodes).toHaveLength(1)
+    expect(layoutSankey({ nodes, links: [] }, OPTIONS).nodes).toHaveLength(0)
   })
 })

@@ -1,12 +1,15 @@
-import type {
-  FunnelResult,
-  InsightQuerySpec,
-  QueryResponse,
-  RetentionResult,
-  TrendSeries,
+import {
+  type FunnelResult,
+  type InsightQuerySpec,
+  type QueryResponse,
+  type RetentionResult,
+  type TrendSeries,
+  UserFlowNode_Role,
+  type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { eventNames } from '../dashboards/names'
 import { barsOf, hasPeople } from './new-and-lost'
+import { pickedEvent } from './user-flow'
 
 // Each of several events has a line, of zeros where only the others have something. How much amounts vary can be 0 in
 // every bucket and still have a total.
@@ -37,14 +40,23 @@ const inRetention = ({ events, retentionSpend }: InsightQuerySpec, result: Reten
   ]
 }
 
+// Whoever did the event is counted, also if they did nothing after it. Without one, a flow is about its steps alone.
+const inUserFlow = (spec: InsightQuerySpec, { nodes, links, total, arrived }: UserFlowResult) => {
+  const event = pickedEvent(spec.userFlow)
+  if (!event) return links.length > 0 ? eventNames(spec) : []
+  return [
+    total > 0n && event.kind,
+    arrived > 0n && spec.userFlow?.before?.kind,
+    nodes.some(({ role }) => role === UserFlowNode_Role.UNSPECIFIED) && spec.userFlow?.scope?.kind,
+  ]
+}
+
 const hasAnything = (result: QueryResponse['result']) => {
   switch (result.case) {
     case 'trends':
       return result.value.series.length > 0 || result.value.nestedTotals.length > 0
     case 'topK':
       return result.value.rows.length > 0
-    case 'userFlow':
-      return result.value.links.length > 0
     case 'howOften':
       return result.value.ranges.length > 0
     case 'newAndLost':
@@ -60,6 +72,7 @@ const hasAnything = (result: QueryResponse['result']) => {
 const inAnswer = (spec: InsightQuerySpec, result: QueryResponse['result']) => {
   if (result.case === 'funnel') return inFunnel(spec, result.value)
   if (result.case === 'retention') return inRetention(spec, result.value)
+  if (result.case === 'userFlow') return inUserFlow(spec, result.value)
   if (result.case === 'trends' && spec.events.length > 1) {
     return result.value.series.filter(hasValue).map(({ eventKind }) => eventKind)
   }

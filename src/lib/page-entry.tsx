@@ -6,6 +6,14 @@ import { useLocationProperty } from 'wouter/use-browser-location'
 export const chartEntry = () => ({ openedChart: Date.now() })
 export const openedChart = (): number | undefined => window.history.state?.openedChart
 
+// Paths that a funnel leads to can have people whom it doesn't count. Only the page it opens says so, and an address
+// can be copied, so the entry has it. The entry outlives a reload and that shouldn't, so the page takes it out.
+export const pathsEntry = (hasSkippers: boolean) => ({ ...chartEntry(), hasSkippers })
+export const openedWithSkippers = (): boolean => window.history.state?.hasSkippers === true
+export const forgetSkippers = () => {
+  if (openedWithSkippers()) window.history.replaceState({ ...window.history.state, hasSkippers: undefined }, '')
+}
+
 export const PerEntry = ({ children }: { children: ReactNode }) => (
   <Fragment key={useLocationProperty(openedChart)}>{children}</Fragment>
 )

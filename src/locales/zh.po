@@ -349,6 +349,10 @@ msgstr "{atSite}个属于网站自己的域名"
 msgid "{author} via {clientHost}"
 msgstr "{author}，通过 {clientHost}"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{between, plural, one {More than # step in between} other {More than # steps in between}}"
+msgstr "{between, plural, other {中间超过#个步骤}}"
+
 #: src/pages/routegen/insights/index.page.tsx
 msgid "{BREAKDOWN_MAX, plural, other {Up to # breakdowns}}"
 msgstr "{BREAKDOWN_MAX, plural, other {最多#个细分}}"
@@ -631,6 +635,11 @@ msgstr "{deadClickCount, plural, other {#次无响应点击}}"
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "{deleted, plural, one {# of the {total} has been deleted since.} other {# of the {total} have been deleted since.}}"
 msgstr "{deleted, plural, other {{total}人中有#人此后已被删除。}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps after an event"
+msgid "{depth} after"
+msgstr "之后第{depth}步"
 
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "{did, plural, one {# person did it so far, it takes about {needed}, around {day}.} other {# people did it so far, it takes about {needed}, around {day}.}}"
@@ -1121,6 +1130,14 @@ msgstr "{name} 已验证"
 msgid "{name} signs it in."
 msgstr "已由“{name}”负责登录。"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share}, {end})"
+msgstr "{name}，{column}：{count}（{share}，{end}）"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}, {column}: {count} ({share})"
+msgstr "{name}，{column}：{count}（{share}）"
+
 #: src/pages/routegen/settings/theme-status.tsx
 msgid "{name}, always dark"
 msgstr "{name}，始终深色"
@@ -1165,9 +1182,25 @@ msgstr "{name}，最新版本（当前为 {release}）"
 msgid "{name}, light"
 msgstr "{name}，浅色"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing after it"
+msgstr "{name}，之后无操作"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "{name}, nothing before it"
+msgstr "{name}，之前无操作"
+
 #: src/pages/routegen/ideas/idea-section.tsx
 msgid "{name}, on the same day"
 msgstr "{name}（当天）"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count}"
+msgstr "{name}：{count}"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{name}: {count} ({end})"
+msgstr "{name}：{count}（{end}）"
 
 #: src/lib/chart-query-label.ts
 msgid "{named} and {more} more"
@@ -1206,6 +1239,10 @@ msgstr "{outside}，另有{atSite}个属于网站自己的域名"
 msgid "{pageCount, plural, one {# page} other {# pages}}"
 msgstr "{pageCount, plural, other {#个页面}}"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{pending, plural, one {# of them still has time.} other {# of them still have time.}}"
+msgstr "{pending, plural, other {其中#人仍有时间。}}"
+
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "{people, plural, one {# person did this in the last 30 days.} other {# people did this in the last 30 days.}}"
 msgstr "{people, plural, other {最近30天有#人这样做过。}}"
@@ -1221,6 +1258,11 @@ msgstr "{people, plural, other {有#人打开过此页面，但访问就是从�
 #: src/pages/routegen/goals/goal-count.ts
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, other {有#人打开过此屏幕，但访问就是从此屏幕开始的。只统计从其他屏幕来到这里的人。}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "{people, plural, one {# person} other {# people}}"
+msgstr "{people, plural, other {#人}}"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "{people, plural, one {From {count} of # person. The others started too recently, or there was nothing to divide by.} other {From {count} of # people. The others started too recently, or there was nothing to divide by.}}"
@@ -1257,6 +1299,14 @@ msgstr "{people, plural, other {人（本周至今）}}"
 #: src/pages/routegen/insights/new-and-lost.ts
 msgid "{people, plural, one {person so far today} other {people so far today}}"
 msgstr "{people, plural, other {人（今天至今）}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing after it}}"
+msgstr "{people, plural, other {#人之后没有任何操作}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# did nothing before it}}"
+msgstr "{people, plural, other {#人之前没有任何操作}}"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
@@ -1378,6 +1428,14 @@ msgstr "{sender} 邀请了你。"
 msgid "{sentence}. Kept the first {kept}."
 msgstr "{sentence}。已保留前{kept}个。"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} didn't get there: {people} of {all}"
+msgstr "{share}未到达：{all}人中的{people}人"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{share} got there: {people} of {all}"
+msgstr "{share}已到达：{all}人中的{people}人"
+
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "{share} of {people}"
 msgstr "{share}（共{people}）"
@@ -1481,6 +1539,11 @@ msgstr "{start} – {end}"
 #: src/pages/sign-in.tsx
 msgid "{stepDomain} accounts sign in through SSO."
 msgstr "{stepDomain} 的账号通过 SSO 登录。"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgctxt "a column that is so many steps before an event"
+msgid "{steps} before"
+msgstr "之前第{steps}步"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "{tenths} in 10"
@@ -1900,6 +1963,10 @@ msgstr "<0>{name}</0>（截至目前）"
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{sessions, plural, other {{count}次会话}}"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {value, plural, one {# person} other {# people}}"
+msgstr "<0>{sourceName}</0> 到 <1>{targetName}</1>：{value, plural, other {#人}}"
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -2770,6 +2837,11 @@ msgstr "管理员"
 msgid "Africa"
 msgstr "非洲"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did after an event"
+msgid "after"
+msgstr "之后"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "After a fix, a warning stays until the old events age out."
 msgstr "修复后，警告会一直保留到旧事件超出检查范围。"
@@ -2898,6 +2970,10 @@ msgstr "几乎人人都这样做"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Already installed."
 msgstr "此主题已经安装过。"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "Already there"
+msgstr "已经到达"
 
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "Also in these days: <0><1>{list}</1></0>."
@@ -3179,6 +3255,8 @@ msgstr "南极洲"
 #: src/pages/routegen/insights/charts/weekday-hour-grid.tsx
 #: src/pages/routegen/insights/explain/explain-request.ts
 #: src/pages/routegen/insights/helpers.ts
+#: src/pages/routegen/insights/user-flow-event.tsx
+#: src/pages/routegen/insights/user-flow.ts
 #: src/pages/routegen/profiles/_event-label.tsx
 #: src/pages/routegen/profiles/_funnel.tsx
 msgid "Any event"
@@ -3547,6 +3625,11 @@ msgstr "堆叠柱状图"
 msgid "before"
 msgstr "之前"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did before an event"
+msgid "before"
+msgstr "之前"
+
 #: src/pages/routegen/settings/billing/billed-usage.tsx
 msgid "before tax"
 msgstr "税前"
@@ -3579,6 +3662,11 @@ msgstr "迄今最好的几天"
 #: src/components/event-filters/filter-model.ts
 msgid "between"
 msgstr "介于"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "What people did between two events"
+msgid "between"
+msgstr "之间"
 
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Big number"
@@ -3773,6 +3861,10 @@ msgstr "通话"
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back"
 msgstr "回访"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "came back later"
+msgstr "稍后回访"
 
 #: src/pages/routegen/insights/constants.ts
 msgid "Came back on or after"
@@ -5249,6 +5341,10 @@ msgstr "是不是要找"
 msgid "Did you mean <0>{name}</0>?"
 msgstr "是不是要找 <0>{name}</0>？"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Didn't"
+msgstr "未到达"
+
 #: src/pages/routegen/insights/constants.ts
 msgid "Different values"
 msgstr "不同值数量"
@@ -5476,6 +5572,14 @@ msgstr "每个人各自选择。"
 #: src/pages/routegen/insights/charts/once-per-line.tsx
 msgid "Each person counts once per <0>{property}</0>."
 msgstr "每人的每个 <0>{property}</0> 只计一次。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates that led to {to}."
+msgstr "每人只计一次，以所选日期内首个通向 {to} 的 {from} 为准。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Each person counts once, with the first {from} in these dates."
+msgstr "每人只计一次，以所选日期内的首个 {from} 为准。"
 
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgid "each person once"
@@ -5748,6 +5852,7 @@ msgstr "事件"
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/csv-export.ts
+#: src/pages/routegen/profiles/_path.tsx
 #: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
@@ -5857,9 +5962,17 @@ msgstr "每次会话事件数"
 msgid "Events that stopped"
 msgstr "已停止的事件"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "every event"
+msgstr "所有事件"
+
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's"
 msgstr "所有 IP 验证均未通过：如果网站使用 CDN，你的服务器看到的可能是 CDN 的地址，而不是爬虫的地址"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Everybody got there"
+msgstr "所有人都已到达"
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Everybody who did the first event counts. If the event you divide by is about only some of them, filter the first event or add a breakdown."
@@ -6529,6 +6642,10 @@ msgstr "占第一步（%）"
 msgid "From step"
 msgstr "来源步骤"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "from the start of a visit"
+msgstr "从访问开始起"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Full"
 msgstr "全宽"
@@ -6613,6 +6730,10 @@ msgstr "良好"
 msgid "Google needs no connection. Verify the domain, and people sign in with Google."
 msgstr "Google 无需添加连接。验证域名后，用户即可使用 Google 登录。"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Got there"
+msgstr "已到达"
+
 #: src/pages/routegen/insights/charts/funnel-over-time.tsx
 msgctxt "how many got to the step that a funnel is split by"
 msgid "Got there"
@@ -6637,6 +6758,22 @@ msgstr "大于等于"
 #: src/components/event-filters/filter-model.ts
 msgid "greater than"
 msgstr "大于"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it in that visit."
+msgstr "灰色：同一次访问中，在此之后没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing after it within {span}."
+msgstr "灰色：在此之后{span}内没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it in that visit."
+msgstr "灰色：同一次访问中，在此之前没有任何操作。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: nothing before it within {span}."
+msgstr "灰色：在此之前{span}内没有任何操作。"
 
 #: src/pages/routegen/insights/charts/funnel-timing-table.tsx
 msgid "Group"
@@ -6893,6 +7030,10 @@ msgstr "{ago}{last, plural, other {周}}前的同时段{average, plural, =0 {都
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "In the same hours of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{weeks, plural, other {#周}}中有{count}周计入，}}同时段{average, plural, =0 {都没有} other {平均为#}}。"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "in the same visit"
+msgstr "同一次访问内"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "In the workspace"
@@ -7345,6 +7486,10 @@ msgstr "退出"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "留空可保留当前密钥，除非颁发者或客户端 ID 有变化。"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "Leave it out of the chart"
+msgstr "从图表中移除"
 
 #: src/pages/routegen/settings/organization/membership.tsx
 msgid "Leave now?"
@@ -7909,6 +8054,14 @@ msgstr "此访客的更多回放"
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More screen views than usual: {count}"
 msgstr "屏幕浏览量高于平常：{count}次"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "more steps"
+msgstr "更多步骤"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "More than 30 minutes went by"
+msgstr "间隔超过30分钟"
 
 #: src/pages/routegen/insights/explain/explain-note.ts
 msgid "More users than usual: {count}"
@@ -8653,6 +8806,10 @@ msgstr "目前还没有人这样做过。"
 msgid "Nobody did the first event in this period"
 msgstr "此时间范围内没有人触发第一个事件"
 
+#: src/pages/routegen/insights/content.tsx
+msgid "Nobody did this event in this period"
+msgstr "此时间范围内没有人触发此事件"
+
 #: src/pages/routegen/goals/goal-count.ts
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "Nobody did this in the last 30 days."
@@ -8662,6 +8819,10 @@ msgstr "最近30天没有人这样做过。"
 msgid "Nobody gets to step {number} with the same <0>{property}</0>."
 msgstr "没有人以相同的 <0>{property}</0> 到达第{number}步。"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Nobody got there"
+msgstr "没有人到达"
+
 #: src/pages/routegen/insights/charts/later-step-line.tsx
 msgid "Nobody got to <0>{name}</0>, so there are no parts to compare."
 msgstr "没有人到达 <0>{name}</0>，因此没有可比较的部分。"
@@ -8669,10 +8830,6 @@ msgstr "没有人到达 <0>{name}</0>，因此没有可比较的部分。"
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Nobody with their second week behind them has done it yet."
 msgstr "度过第二周的人中，还没有人这样做过。"
-
-#: src/pages/routegen/insights/user-flow-controls.tsx
-msgid "Node property..."
-msgstr "节点属性…"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "nodes"
@@ -8847,6 +9004,14 @@ msgstr "要列出的备注"
 msgid "Notes unavailable"
 msgstr "备注不可用"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing after {share}"
+msgstr "之后无操作：{share}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "nothing before {share}"
+msgstr "之前无操作：{share}"
+
 #: src/pages/routegen/insights/breakdown-step-chip.tsx
 msgid "Nothing comes after it to compare. Trends can break it down."
 msgstr "之后没有可比较的内容。可以在“趋势”中细分。"
@@ -9008,6 +9173,10 @@ msgstr "平均"
 msgid "On the first day"
 msgstr "第一天"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "On the way from one event to another, or instead of it"
+msgstr "从一个事件到另一个事件的途中，或没有到达时"
+
 #: src/pages/routegen/insights/charts/note-form.tsx
 msgid "On: {chart}, remove"
 msgstr "所在图表：{chart}，移除"
@@ -9063,6 +9232,10 @@ msgstr "仅看 {code}"
 #: src/pages/routegen/settings/theme-updates.tsx
 msgid "Only {pinned}"
 msgstr "固定为 {pinned}"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "only <0>{event}</0>"
+msgstr "仅 <0>{event}</0>"
 
 #: src/pages/routegen/insights/last-step-split.tsx
 msgid "Only <0>{event}</0> has <1>{onlyThere}</1>, and it is the last step. Nothing comes after it, so there is no rate to compare."
@@ -9479,14 +9652,21 @@ msgstr "待验证"
 msgid "people"
 msgstr "人数"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "whose paths a flow shows"
+msgid "people"
+msgstr "用户"
+
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "People"
 msgstr "成员"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 #: src/pages/routegen/insights/charts/how-often-chart.tsx
+#: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
+#: src/pages/routegen/insights/charts/sankey-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many"
 msgid "People"
@@ -9649,6 +9829,7 @@ msgstr "请为“{name}”选择一个事件"
 #: src/pages/routegen/dashboards/kpi-tile.tsx
 #: src/pages/routegen/insights/content.tsx
 #: src/pages/routegen/insights/count-once-per-chip.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick an event to start"
 msgstr "请先选择一个事件"
 
@@ -9677,6 +9858,7 @@ msgid "Pick both events in {name}"
 msgstr "请为“{name}”选择两个事件"
 
 #: src/pages/routegen/insights/content.tsx
+#: src/pages/routegen/insights/user-flow.ts
 msgid "Pick both events to start"
 msgstr "请先选择两个事件"
 
@@ -10353,6 +10535,10 @@ msgstr "移除此天数区间"
 msgid "Remove threshold rule"
 msgstr "移除阈值规则"
 
+#: src/pages/routegen/profiles/_path.tsx
+msgid "Remove user flow"
+msgstr "移除用户路径"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/members/index.page.tsx
 #: src/pages/routegen/settings/organization/domain-row.tsx
@@ -10644,6 +10830,14 @@ msgstr "已撤销"
 msgid "Right"
 msgstr "右侧"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right after"
+msgstr "后一步"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "right before"
+msgstr "前一步"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Role for new people"
 msgstr "新成员的角色"
@@ -10719,10 +10913,6 @@ msgstr "已加入心愿单"
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "scale"
 msgstr "数值范围"
-
-#: src/pages/routegen/insights/user-flow-scope.tsx
-msgid "Scope limits which events can become nodes. Leave empty to include all events."
-msgstr "范围用于限定哪些事件可以成为节点。留空则包含所有事件。"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Scored {score} out of 10"
@@ -10901,6 +11091,22 @@ msgid "See their traffic in Overview"
 msgstr "在“概览”中查看其流量"
 
 #: src/pages/routegen/insights/constants.ts
+msgid "See what led people to an event"
+msgstr "查看用户如何一步步到达某个事件"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did after an event"
+msgstr "查看用户在某个事件之后做了什么"
+
+#: src/pages/routegen/insights/constants.ts
+msgid "See what people did between two events"
+msgstr "查看用户在两个事件之间做了什么"
+
+#: src/pages/routegen/insights/charts/step-menu.tsx
+msgid "See what they did instead"
+msgstr "查看这些用户转而做了什么"
+
+#: src/pages/routegen/insights/constants.ts
 msgid "See where in the world your traffic comes from"
 msgstr "查看你的流量来自世界哪些地方"
 
@@ -10908,9 +11114,25 @@ msgstr "查看你的流量来自世界哪些地方"
 msgid "See which hours of the week are busy"
 msgstr "查看一周中哪些小时更活跃"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who came back later"
+msgstr "查看稍后回访的用户"
+
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who completed it"
 msgstr "查看完成此步骤的用户"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did it here"
+msgstr "查看在这一步这样做的用户"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing after it"
+msgstr "查看之后没有任何操作的用户"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who did nothing before it"
+msgstr "查看之前没有任何操作的用户"
 
 #: src/pages/routegen/insights/charts/step-menu.tsx
 msgid "See who dropped off before it"
@@ -10919,6 +11141,10 @@ msgstr "查看在此之前流失的用户"
 #: src/pages/routegen/insights/constants.ts
 msgid "See who is new, who stays and who leaves"
 msgstr "查看谁是新来的、谁留了下来、谁离开了"
+
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "See who went on like this"
+msgstr "查看走了这条路径的用户"
 
 #: src/theme/format.ts
 msgid "Seeds are reserved for a later version and were ignored"
@@ -11238,9 +11464,17 @@ msgstr "已分享的图表"
 msgid "Shift+Arrow keys"
 msgstr "Shift+方向键"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "show"
+msgstr "显示"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/journey.tsx
 msgid "Show {hidden} more"
 msgstr "再显示{hidden}步"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Show {name} again"
+msgstr "重新显示“{name}”"
 
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "Show all"
@@ -12390,6 +12624,10 @@ msgstr "首个最终数据要到{day} {clock}才有。在此之前，整条线�
 msgid "The first one is final on {day}. Until then the whole line can still rise."
 msgstr "首个最终数据要到{day}才有。在此之前，整条线仍可能上升。"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "The first steps of every visit"
+msgstr "每次访问的前几个步骤"
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "The funnel counts a person once over all the dates."
 msgstr "漏斗在整个日期范围内每人只计一次。"
@@ -12494,6 +12732,10 @@ msgstr "{ago}{last, plural, other {周}}前同样的{days, plural, other {#天}}
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "The same days of {without, plural, =0 {{weeks, plural, other {the # weeks}}} other {{weeks, plural, other {{count} of the # weeks}}}} before had {average, plural, =0 {none} other {# on average}}."
 msgstr "之前{without, plural, =0 {{weeks, plural, other {#周}}的} other {{weeks, plural, other {#周}}中有{count}周计入，}}同期{average, plural, =0 {都没有} other {平均为#}}。"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "the same visit"
+msgstr "同一次访问"
 
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "The saved default can’t be used. Members see their own theme."
@@ -12711,6 +12953,10 @@ msgstr "此邮箱已有邀请。"
 #: src/pages/routegen/members/index.page.tsx
 msgid "This address already has an invitation. Resend it from the list below."
 msgstr "此邮箱已有邀请。请从下方列表重新发送。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "This also counts people who skipped the funnel's earlier steps."
+msgstr "跳过漏斗前面步骤的人也计算在内。"
 
 #: src/lib/error-reasons.ts
 msgid "This API key was already revoked."
@@ -13053,6 +13299,10 @@ msgstr "此服务器尚不支持列出漏斗中的用户"
 #: src/pages/routegen/profiles/index.page.tsx
 msgid "This server can't list people by an event yet"
 msgstr "此服务器尚不支持按事件列出用户"
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list the people of a user flow yet"
+msgstr "此服务器尚不支持列出用户路径中的用户"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "This server can't make links to charts yet."
@@ -13788,6 +14038,10 @@ msgstr "{end}前"
 msgid "Until {end} on {without, plural, =0 {the {weeks}} other {{count} of the {weeks}}} {weekdays} before there {average, plural, =0 {were none} one {was # on average} other {were # on average}}."
 msgstr "之前{without, plural, =0 {{weeks}个{weekdays}} other {{weeks}个{weekdays}中的{count}个}}截至{end}{average, plural, =0 {都没有} other {平均为#}}。"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "Until 30 minutes pass without an event"
+msgstr "直到30分钟内没有任何事件"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "until now"
 msgstr "到现在"
@@ -14403,6 +14657,42 @@ msgstr "此项目发生了什么，带来了什么结果"
 msgid "What happened? Link the tweet, launch or campaign. Supports Markdown."
 msgstr "发生了什么？可附上推文、产品发布或营销活动的链接。支持 Markdown。"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What led to an event"
+msgstr "某个事件之前发生了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form}"
+msgstr "用户{form}做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} and {to} within {reach}"
+msgstr "用户在 {from} 和 {to} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {from} within {reach}"
+msgstr "用户在 {from} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What people did {form} {to} within {reach}"
+msgstr "用户在 {to} {form}{reach}内做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from}"
+msgstr "用户在 {from} 之后做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did after {from} instead of {to}"
+msgstr "用户在 {from} 之后没有触发 {to}，而是做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did before {to}"
+msgstr "用户在 {to} 之前做了什么"
+
+#: src/pages/routegen/insights/user-flow.ts
+msgid "What people did between {from} and {to}"
+msgstr "用户在 {from} 和 {to} 之间做了什么"
+
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "What people do today counts too, so these numbers can still rise."
 msgstr "今天的行为也计算在内，因此这些数字仍可能上升。"
@@ -14430,6 +14720,10 @@ msgstr "根据每天之前4周的数据可预期的范围，工作日与周末�
 #: src/pages/routegen/insights/usual-range.ts
 msgid "What the same hour on the days before leads you to expect, weekdays and weekends apart. About 9 in 10 hours fall inside."
 msgstr "根据之前各天同一小时的数据可预期的范围，工作日与周末分开计算。每10个小时约有9个落在其中。"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "What they did next"
+msgstr "接下来做了什么"
 
 #: src/pages/routegen/ideas/idea-form.tsx
 msgid "What they do more often"
@@ -14511,6 +14805,14 @@ msgstr "持续期间"
 msgid "Who did this"
 msgstr "所有这样做过的人"
 
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who didn't get there"
+msgstr "未到达"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgid "who got there"
+msgstr "已到达"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
@@ -14531,6 +14833,10 @@ msgstr "谁在使用，参与度如何。"
 #: src/pages/shared-password.tsx
 msgid "Whoever sent you the link knows it."
 msgstr "给你发送链接的人知道密码。"
+
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Whose paths"
+msgstr "显示谁的路径"
 
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
@@ -14582,6 +14888,7 @@ msgid "With them"
 msgstr "含他们"
 
 #: src/pages/routegen/profiles/_funnel.tsx
+#: src/pages/routegen/profiles/_path.tsx
 msgid "within {limit}"
 msgstr "{limit}内"
 
@@ -14589,6 +14896,15 @@ msgstr "{limit}内"
 msgctxt "how long people had to get through a funnel"
 msgid "within {within}"
 msgstr "{within}内"
+
+#: src/pages/routegen/insights/user-flow-controls.tsx
+msgctxt "a flow without this event"
+msgid "without"
+msgstr "不含"
+
+#: src/pages/routegen/profiles/_path.tsx
+msgid "without <0>{names}</0>"
+msgstr "不含 <0>{names}</0>"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Without <0>{property}</0>"

@@ -9,11 +9,11 @@ import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/use-relative-time'
 import { fmtChipRange } from '@/lib/date-presets'
 import { fadedSeriesColor } from '@/lib/event-colors'
-import { formatCount, formatRate } from '@/lib/intl'
+import { formatCount, formatRate, formatWholeSpan } from '@/lib/intl'
 import { nextZoneBucket } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { type Goal, RATE_FORMAT } from '../analysis'
-import { durationSeconds, windowLabel } from '../funnel-options'
+import { durationSeconds } from '../funnel-options'
 import {
   compareRates,
   FEWEST_PEOPLE,
@@ -69,7 +69,7 @@ const NoneFinal = ({
     <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-2', !compact && 'mb-2 min-h-15.5')}>
       <div className="space-y-0.5">
         <p className="text-sm font-medium">
-          {noneFinalText(windowLabel(durationSeconds(overTime.limit) ?? 0), granularity)}
+          {noneFinalText(formatWholeSpan(durationSeconds(overTime.limit) ?? 0), granularity)}
         </p>
         {first && first.getTime() > now ? (
           <p className="text-xs text-muted-foreground">{firstFinalText(first, timeZone)}</p>
@@ -84,7 +84,7 @@ const NoneFinal = ({
           ) : null}
           {seconds ? (
             <Button size="sm" variant="outline" onClick={() => help?.onLimit(seconds)}>
-              {giveText(windowLabel(seconds))}
+              {giveText(formatWholeSpan(seconds))}
             </Button>
           ) : null}
         </div>
@@ -329,7 +329,7 @@ export const FunnelOverTime = ({
   const trends = useMemo(() => trend && [trend], [trend])
 
   const [first, last] = [steps[0], steps[steps.length - 1]]
-  const within = windowLabel(durationSeconds(limit) ?? 0)
+  const within = formatWholeSpan(durationSeconds(limit) ?? 0)
   // On a tile, where neither a setting nor the chart's name says it.
   const limitNote = compact
     ? t({ message: `within ${within}`, context: 'how long people had to get through a funnel' })
