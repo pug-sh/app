@@ -24,9 +24,9 @@ import { tileAnalysis, VIEW_ANALYSIS } from '../insights/analysis'
 import type { BandRange, ChartBand } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import type { EndCaption } from '../insights/charts/still-counting'
-import { isIncompleteNumericAggregation } from '../insights/constants'
+import { EMPTY_ARRAY, isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
-import { drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
+import { countUnseen, drawTrends, formulaFigure, useTrendsDraw, withoutUnseen } from '../insights/formula-series'
 import { toFunnelSeriesData } from '../insights/funnel-series'
 import {
   bandOver,
@@ -91,6 +91,7 @@ export const InsightTileView = ({
   onEndCaption,
   emptyQualifier,
   unseen,
+  maybeUnseen = EMPTY_ARRAY,
   alike,
   movesOn,
   spendHas,
@@ -148,6 +149,8 @@ export const InsightTileView = ({
   emptyQualifier?: EmptyQualifier
   // As InsightsContent has them.
   unseen?: readonly string[]
+  // Those that may turn out to be unseen too, while nobody can tell yet.
+  maybeUnseen?: readonly string[]
   alike?: string
   movesOn?: boolean
   spendHas?: readonly string[]
@@ -426,6 +429,7 @@ export const InsightTileView = ({
         // hideLegend is the SummaryStats gate; the traffic chart opts in via hideSummary (it passes no tile).
         hideLegend={tile?.visualization?.hideLegend || hideSummary}
         legendPosition={legendPosition}
+        legendChosen={!!tile?.visualization?.legendPosition}
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
         valueFormat={valueFormat}
         comparison={chartComparison}
@@ -440,6 +444,7 @@ export const InsightTileView = ({
         onEndCaption={onEndCaption}
         emptyQualifier={emptyQualifier}
         unseen={unseen}
+        mayLeave={countUnseen(trendSeries, draw, maybeUnseen)}
         alike={alike}
         movesOn={movesOn}
         spendHas={spendHas}

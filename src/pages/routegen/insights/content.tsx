@@ -63,6 +63,7 @@ import { buildRangeSeriesValues, valuesAddUp } from './charts/range-series-value
 import { retentionBuckets } from './charts/retention-buckets'
 import type { EndCaption } from './charts/still-counting'
 import { StillCountingLine } from './charts/still-counting-line'
+import type { SummaryProps } from './charts/summary-stats'
 import { EMPTY_ARRAY, type ViewMode, viewShowsRangeValues } from './constants'
 import { CountryMap } from './country-map'
 import { isChosen } from './event-rows'
@@ -73,6 +74,7 @@ import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { barsOf, hasPeople } from './new-and-lost'
 import { DidYouMean, FillsByItself, NoneYet, NoneYetLine } from './none-yet'
+import { NumbersAndChart } from './numbers-and-chart'
 import { ignoresProperty, missingId, oncePerOf } from './once-per'
 import { PathContent, type PathEdits } from './path-content'
 import { hasValues, isOlderAnswer, startIsReturn, type totalsMissing } from './retention-totals'
@@ -243,6 +245,7 @@ export const InsightsContent = memo(function InsightsContent({
   hasSkippers,
   hideLegend,
   legendPosition,
+  legendChosen = false,
   showPieLabels = true,
   valueFormat,
   comparison,
@@ -270,6 +273,7 @@ export const InsightsContent = memo(function InsightsContent({
   lightNumbers = false,
   emptyQualifier,
   unseen = EMPTY_ARRAY,
+  mayLeave,
   alike,
   onTakeAlike,
   movesOn = false,
@@ -372,6 +376,8 @@ export const InsightsContent = memo(function InsightsContent({
   // Dashboard tiles explicitly choose top/bottom/right. Standalone insights retain their
   // established placement: above Cartesian/table views and below pies.
   legendPosition?: 'top' | 'bottom' | 'right'
+  // Whether somebody picked that place, so a tile never moves the numbers beside its chart.
+  legendChosen?: boolean
   // Pie-only display option. Labels remain available to assistive technology when hidden visually.
   showPieLabels?: boolean
   valueFormat?: ValueFormat
@@ -420,6 +426,8 @@ export const InsightsContent = memo(function InsightsContent({
   emptyQualifier?: EmptyQualifier
   // Which of its events haven't come in (see useUnseen).
   unseen?: readonly string[]
+  // How many of its numbers may still turn out to be of such an event.
+  mayLeave?: number
   // The event that somebody may have meant by such a one, and what puts it there instead.
   alike?: string
   onTakeAlike?: () => void
@@ -1146,58 +1154,30 @@ export const InsightsContent = memo(function InsightsContent({
 
   if (chartData.length > 0 || (viewMode === 'treemap' && collapsedValues.length > 0)) {
     const legendHidden = hideLegend || hasNegativeRangeValue
-    const renderLegend = () => (
-      <SummaryStats
-        series={showsRangeValues ? positiveRangeValues.map(series => series.name) : seriesNames}
-        data={showsRangeValues ? rangeLegendData : points}
-        seriesColors={showsRangeValues ? rangeLegendColors : seriesColors}
-        aggregations={showsRangeValues ? rangeLegendAggregations : seriesAggregations}
-        totals={showsRangeValues ? undefined : seriesTotals}
-        ofSessions={ofSessions}
-        compact={compact}
-        alone={alone}
-        showSeriesNames={showsRangeValues || breakdowns.length > 0}
-        lightNumbers={lightNumbers}
-        valueFormat={valueFormat}
-        granularity={granularity}
-        comparedTo={drawsLines ? comparisonLabel : undefined}
-        change={drawableComparison?.change}
-        trends={trends}
-      />
-    )
-    // Alone on a page, the chart keeps its room: a legend that is too long for the rest scrolls. A legend's last line
-    // reaches 2px out of its box, and without the padding every one would scroll by those.
-    const legend = () =>
-      alone ? <div className="-mb-0.5 min-h-0 overflow-y-auto pb-0.5">{renderLegend()}</div> : renderLegend()
+    const summary: SummaryProps = {
+      series: showsRangeValues ? positiveRangeValues.map(series => series.name) : seriesNames,
+      data: showsRangeValues ? rangeLegendData : points,
+      seriesColors: showsRangeValues ? rangeLegendColors : seriesColors,
+      aggregations: showsRangeValues ? rangeLegendAggregations : seriesAggregations,
+      totals: showsRangeValues ? undefined : seriesTotals,
+      ofSessions,
+      compact,
+      alone,
+      showSeriesNames: showsRangeValues || breakdowns.length > 0,
+      lightNumbers,
+      valueFormat,
+      granularity,
+      comparedTo: drawsLines ? comparisonLabel : undefined,
+      change: drawableComparison?.change,
+      trends,
+    }
     const chart = (
       <div className={compact ? cn('h-full min-w-0 flex-1', alone ? 'min-h-45' : 'min-h-0') : 'min-w-0'}>
         {renderChart()}
       </div>
     )
-
-    return (
-      <div className={compact ? 'flex h-full min-h-0 flex-col gap-3' : undefined}>
-        {legendHidden || resolvedLegendPosition !== 'right' ? (
-          <>
-            {legendHidden || resolvedLegendPosition !== 'top' ? null : legend()}
-            {chart}
-            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : legend()}
-          </>
-        ) : (
-          <div
-            className={cn(
-              // Position is an explicit display choice, so it must not change as the tile is
-              // resized. Both tracks may shrink: the chart fits its available rectangle and the
-              // legend truncates/scrolls instead of forcing itself below the chart.
-              'grid min-h-0 min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4',
-              compact && 'h-full flex-1',
-            )}
-            data-legend-position="right"
-          >
-            {chart}
-            <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>{renderLegend()}</div>
-          </div>
-        )}
+    const underChart = (
+      <>
         {/* Its chart keeps a readable height in the smallest tile. */}
         {drawsNothing ? null : noneYetLine(1)}
         {allZero ? null : (
@@ -1211,6 +1191,64 @@ export const InsightsContent = memo(function InsightsContent({
         )}
         {drawableBand && !allZero && onBandDrawn ? <BandReport report={onBandDrawn} /> : null}
         {allZero ? null : compareFailedRow}
+      </>
+    )
+
+    const isRight = !legendHidden && resolvedLegendPosition === 'right'
+    if (compact && !alone && !isRight) {
+      // A table needs the width for its columns, and so do bars next to each other, or those of one day run into the next.
+      const needsWidth = viewMode === 'table' || viewMode === 'bar-grouped'
+      return (
+        <NumbersAndChart
+          summary={legendHidden ? undefined : summary}
+          chart={chart}
+          below={resolvedLegendPosition === 'bottom'}
+          canStandBeside={!legendChosen && !needsWidth}
+          question={[resultSpec, viewMode, analysis, valueFormat]}
+          mayLeave={mayLeave}
+          placeholder={renderPending()}
+        >
+          {underChart}
+        </NumbersAndChart>
+      )
+    }
+
+    // Alone on a page, the chart keeps its room: a legend that is too long for the rest scrolls. A legend's last line
+    // reaches 2px out of its box, and without the padding every one would scroll by those.
+    const legend = () =>
+      alone ? (
+        <div className="-mb-0.5 min-h-0 overflow-y-auto pb-0.5">
+          <SummaryStats {...summary} />
+        </div>
+      ) : (
+        <SummaryStats {...summary} />
+      )
+    return (
+      <div className={compact ? 'flex h-full min-h-0 flex-col gap-3' : undefined}>
+        {isRight ? (
+          <div
+            className={cn(
+              // Position is an explicit display choice, so it must not change as the tile is
+              // resized. Both tracks may shrink: the chart fits its available rectangle and the
+              // legend truncates/scrolls instead of forcing itself below the chart.
+              'grid min-h-0 min-w-0 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4',
+              compact && 'h-full flex-1',
+            )}
+            data-legend-position="right"
+          >
+            {chart}
+            <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>
+              <SummaryStats {...summary} />
+            </div>
+          </div>
+        ) : (
+          <>
+            {legendHidden || resolvedLegendPosition !== 'top' ? null : legend()}
+            {chart}
+            {legendHidden || resolvedLegendPosition !== 'bottom' ? null : legend()}
+          </>
+        )}
+        {underChart}
       </div>
     )
   }

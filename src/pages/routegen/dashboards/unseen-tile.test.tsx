@@ -25,6 +25,7 @@ import { createFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { refreshTimeRange } from '@/lib/date-presets'
 import '@/lib/well-known-events'
+import { giveSizes } from '@/test/lay-out'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
@@ -537,5 +538,89 @@ describe('an event that comes in after the answer of a tile was made', () => {
     await board({ spec, viewMode: DashboardTileViewMode.KPI })
     expect(screen.getByText('0')).toBeTruthy()
     expect(screen.getByText(NONE_YET)).toBeTruthy()
+  })
+})
+
+// An event that hasn't come in has words under the chart instead of its number. In half of a board those leave four
+// numbers no room above the chart, and three of them neither.
+describe('a tile whose numbers may have to move for those words', () => {
+  const others = ['purchase', 'signed_up', 'cart_viewed']
+  const drawn = () => document.querySelector<HTMLElement>('[data-numbers]')?.dataset.numbers
+  // Keeps the list of names back, until the function that this gives is called.
+  const holdNames = () => {
+    const listNames = getFilterSchema.getMockImplementation()
+    let land = (_: boolean) => {}
+    getFilterSchema.mockImplementation(
+      () =>
+        new Promise((resolve, reject) => (land = isThere => (isThere ? resolve(listNames?.()) : reject('offline')))),
+    )
+    return async ({ isThere }: { isThere: boolean }) => {
+      land(isThere)
+      await runClock(1)
+    }
+  }
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const kind of others) cameIn[kind] = at('02:00:00')
+    giveSizes(element =>
+      element.classList.contains('empty:hidden')
+        ? { width: 438, height: element.children.length * 20 }
+        : { width: 438, height: 238 },
+    )
+  })
+
+  it('waits for the names, and is then drawn once', async () => {
+    const landNames = holdNames()
+    await board({ spec: trend(...others, 'wishlist_added') })
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(drawn()).toBeUndefined()
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeTruthy()
+
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(drawn()).toBe('beside')
+  })
+
+  it.each([
+    ['the event is in', true],
+    ['nobody can tell', false],
+  ])('has them all above the chart where %s', async (_, isThere) => {
+    const landNames = holdNames()
+    await board({ spec: trend(...others, 'wishlist_added') })
+    if (isThere) cameIn.wishlist_added = new Date('2026-12-20T12:00:00Z')
+    await landNames({ isThere })
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(drawn()).toBe('usual')
+    expect(figures()).toHaveLength(4)
+  })
+
+  it.each([
+    ['where they stand beside it either way', [...others, 'refunded', 'wishlist_added'], 'beside'],
+    ['where they stand above it either way', ['purchase', 'wishlist_added'], 'usual'],
+  ])('is drawn at once %s', async (_, kinds, place) => {
+    cameIn.refunded = at('02:00:00')
+    const landNames = holdNames()
+    await board({ spec: trend(...kinds) })
+    expect(drawn()).toBe(place)
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(drawn()).toBe(place)
+  })
+
+  // A formula still reads the event, and its own number stays.
+  it('counts the numbers that go, and not the events', async () => {
+    const landNames = holdNames()
+    const wishes = { event: { kind: 'wishlist_added' } }
+    await board({
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [...others.slice(0, 2).map(kind => ({ event: { kind } })), wishes],
+        formulas: [{ expression: 'C * 2' }, { expression: 'C * 3' }],
+      },
+    })
+    expect(drawn()).toBe('beside')
+    await landNames({ isThere: true })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(drawn()).toBe('beside')
   })
 })

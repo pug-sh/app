@@ -1,0 +1,126 @@
+import { type ReactNode, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type Fit, fitNumbers } from './charts/fit-numbers'
+import { labelWidth, plainLabelWidth, rootScale } from './charts/helpers'
+import { Numbers, type Summary, type SummaryProps, summarize } from './charts/summary-stats'
+
+// The gap over each line under the chart, and what a line about events that haven't come in takes with it, in rem.
+const LINE_GAP = 0.75
+const NONE_YET_LINE = 2
+
+// Beside a chart a name has this much at least, in rem, as long as the chart keeps its own width.
+const LEAST_NAME = 6
+
+// How wide a line gets before its name and with it, by the text in it: a number in text-sm, and the rest in text-xs.
+const lineWidths = ({ numbers }: Summary, rem: number) => {
+  const widths = numbers.map(({ headline, unit, name }) => {
+    const number = (labelWidth(headline) * 14) / 12
+    const before = 1.5 * rem + number + (unit ? 0.25 * rem + plainLabelWidth(unit) : 0)
+    return { before, whole: before + plainLabelWidth(name) }
+  })
+  return {
+    before: Math.max(0, ...widths.map(({ before }) => before)),
+    whole: Math.max(0, ...widths.map(({ whole }) => whole)),
+  }
+}
+
+/**
+ * A tile's chart with its numbers above it, or beside it once they no longer fit there (see `fitNumbers`).
+ *
+ * The room is measured before anything is painted, and again as the tile changes its size. It never depends on where
+ * the numbers stand, so measuring can't go round in circles.
+ */
+export const NumbersAndChart = ({
+  summary: props,
+  chart,
+  below = false,
+  canStandBeside,
+  question,
+  mayLeave = 0,
+  placeholder,
+  children,
+}: {
+  // Left out where the chart stands alone.
+  summary?: SummaryProps
+  chart: ReactNode
+  // Whether the numbers go under the chart, where they aren't beside it.
+  below?: boolean
+  canStandBeside: boolean
+  // What the chart was asked for and how it's drawn. A later answer to the same never moves the numbers.
+  question: readonly unknown[]
+  // How many of the numbers can still turn out to be of events that have never come in. Those get a line under the
+  // chart instead.
+  mayLeave?: number
+  // Drawn while it's open where the numbers go.
+  placeholder: ReactNode
+  // The lines under the chart.
+  children: ReactNode
+}) => {
+  const box = useRef<HTMLDivElement>(null)
+  const under = useRef<HTMLDivElement>(null)
+  const last = useRef<{ measured: readonly unknown[]; form: Fit['form'] }>(undefined)
+  const [fit, setFit] = useState<Fit | undefined>(props ? undefined : { form: 'usual', shown: 0 })
+
+  const summary = useMemo(() => props && summarize(props), [props])
+  const { rem, before, whole } = useMemo(() => {
+    const rem = 16 * rootScale()
+    return { rem, ...(summary ? lineWidths(summary, rem) : { before: 0, whole: 0 }) }
+  }, [summary])
+
+  const measure = useEffectEvent(() => {
+    if (!summary || !box.current || !under.current) return
+    const count = summary.numbers.length
+    const { width, height } = box.current.getBoundingClientRect()
+    const taken = under.current.getBoundingClientRect().height
+    const room = { width, height: taken > 0 ? height - taken - LINE_GAP * rem : height, rem }
+    const measured = [...question, canStandBeside, room.width, room.height]
+    const kept = last.current?.measured.every((part, i) => part === measured[i]) ? last.current.form : undefined
+    const fitFor = (count: number, height = room.height) =>
+      fitNumbers(
+        { ...room, height },
+        {
+          count,
+          named: summary.named,
+          column: summary.track * rem,
+          withTrend: summary.growthTrack * rem,
+          line: summary.line * rem,
+          wholeLine: whole,
+        },
+        { canStandBeside, kept },
+      )
+
+    // Nothing is laid out, as on a page that isn't shown.
+    const next: Fit = width > 0 ? fitFor(count) : { form: 'usual', shown: count }
+    const withLine = [1, mayLeave].map(gone => fitFor(count - gone, room.height - NONE_YET_LINE * rem).form)
+    if (!fit && mayLeave > 0 && withLine.some(form => form !== next.form)) return
+    last.current = { measured, form: next.form }
+    if (fit?.form !== next.form || fit.shown !== next.shown || fit.columns !== next.columns) setFit(next)
+  })
+
+  useLayoutEffect(() => measure())
+  useLayoutEffect(() => {
+    const sizes = new ResizeObserver(() => measure())
+    if (box.current) sizes.observe(box.current)
+    if (under.current) sizes.observe(under.current)
+    return () => sizes.disconnect()
+  }, [])
+
+  const isBeside = !!summary && fit?.form === 'beside'
+  const numbers = summary && fit && <Numbers summary={summary} fit={fit} listWidth={before + LEAST_NAME * rem} />
+  return (
+    <div ref={box} className="flex h-full min-h-0 flex-col gap-3">
+      {fit ? (
+        // The chart stays the one it is wherever the numbers go, so it isn't drawn in from the start again.
+        <div className={isBeside ? 'flex min-h-0 flex-1 gap-4' : 'contents'}>
+          {isBeside || below ? null : numbers}
+          {chart}
+          {isBeside || below ? numbers : null}
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1">{placeholder}</div>
+      )}
+      <div ref={under} className="flex shrink-0 flex-col gap-3 empty:hidden">
+        {children}
+      </div>
+    </div>
+  )
+}

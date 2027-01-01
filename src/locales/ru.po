@@ -808,6 +808,10 @@ msgstr "{error}. Показаны последние загруженные да
 msgid "{eventCount, plural, one {# event} other {# events}}"
 msgstr "{eventCount, plural, one {# событие} few {# события} many {# событий} other {# события}}"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "{extra, plural, other {# more not shown}}"
+msgstr "{extra, plural, one {Ещё # не показано} few {Ещё # не показаны} many {Ещё # не показано} other {Ещё # не показано}}"
+
 #: src/pages/routegen/notes/setbacks.ts
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "{first, plural, =0 {Ни одного посетителя} one {# посетитель} few {# посетителя} many {# посетителей} other {# посетителя}} за первые 24 часа и {second, plural, =0 {ни одного} other {#}} за следующие, обычно около {usual, plural, other {#}} в день"
@@ -1992,6 +1996,7 @@ msgstr "Значение {written} пропущено: это не версия 
 msgid "⇧ Arrow keys"
 msgstr "⇧ Стрелки"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
 #: src/pages/routegen/profiles/_properties-tooltip.tsx
 msgid "+{extra} more"
 msgstr "ещё {extra}"
@@ -3058,6 +3063,10 @@ msgstr "Все месяцы"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
 msgstr "Все заметки"
+
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "All numbers"
+msgstr "Все числа"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "All of Pug's names"

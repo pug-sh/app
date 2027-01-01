@@ -35,6 +35,20 @@ export const layOut = (height: number, screen: number) => {
   act(() => SizeObserver.watching.forEach(observer => observer.report([])))
 }
 
+/**
+ * Gives every element the size that `sizeOf` says. What this gives back tells whatever watches an element's size that
+ * they have changed.
+ */
+export const giveSizes = (sizeOf: (element: Element) => { width: number; height: number }) => {
+  vi.stubGlobal('ResizeObserver', SizeObserver)
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const { width, height } = sizeOf(this)
+    return new DOMRect(0, 0, width, height)
+  })
+  return () => act(() => SizeObserver.watching.forEach(observer => observer.report([])))
+}
+
 /** Gives a chart that fits itself to its box this one, at once. `resize` makes it as wide as you say later on. */
 export const inBox = (width: number, height = 420) => {
   const reports = new Set<(width: number) => void>()

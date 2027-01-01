@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { savedEventsAtom } from '@/data/saved-events.atoms'
 import { useStable, useUnseen } from '@/hooks/use-unseen'
 import { eventMeantBy, isKindUnseen } from '@/lib/event-names'
-import { ensureFilterSchemaAtom, knownEventsAtom } from '../events/filter-schema.atoms'
+import { ensureFilterSchemaAtom, knownEventsAtom, projectEventsAtom } from '../events/filter-schema.atoms'
 import { drawnEvents, usualEvents } from '../insights/drawn-events'
 import type { resultFor } from '../insights/helpers'
 import { isMissed, whatIsKnown } from './missed-events'
@@ -55,6 +55,7 @@ export const useTileEvents = ({
   }, [lacksSome, ensureNames])
 
   const known = useAtomValue(knownEventsAtom)
+  const waitsForNames = useAtomValue(projectEventsAtom) === null
   const saved = useAtomValue(savedEventsAtom)?.events
   const unseen = useUnseen(lacking, { before })
   const awaited = useRef(new Set<string>())
@@ -97,6 +98,8 @@ export const useTileEvents = ({
   const comesIn = missed.map(({ name }) => name).filter(name => awaited.current.has(name))
   return {
     unseen: useStable(lacking.filter(name => unseen.includes(name) || comesIn.includes(name))),
+    // Those that may be too, until the list of names is there or has failed.
+    maybeUnseen: useStable(waitsForNames ? [...lacking] : []),
     alike: eventMeantBy(unseen, known),
   }
 }

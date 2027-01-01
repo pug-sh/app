@@ -808,6 +808,10 @@ msgstr "{error}. Se muestran los últimos datos cargados."
 msgid "{eventCount, plural, one {# event} other {# events}}"
 msgstr "{eventCount, plural, one {# evento} many {# de eventos} other {# eventos}}"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "{extra, plural, other {# more not shown}}"
+msgstr "{extra, plural, one {# más no se muestra} many {# más no se muestran} other {# más no se muestran}}"
+
 #: src/pages/routegen/notes/setbacks.ts
 msgid "{first, plural, =0 {No visitors} one {# visitor} other {# visitors}} in the first 24 hours and {second, plural, =0 {none} other {#}} in the next, usually about {usual, plural, other {#}} a day"
 msgstr "{first, plural, =0 {Ningún visitante} one {# visitante} many {# de visitantes} other {# visitantes}} en las primeras 24 horas y {second, plural, =0 {ninguno} other {#}} en las siguientes, normalmente cerca de {usual, plural, other {#}} al día"
@@ -1992,6 +1996,7 @@ msgstr "{written} no es una versión con el formato MAJOR.MINOR.PATCH, así que 
 msgid "⇧ Arrow keys"
 msgstr "⇧ Flechas"
 
+#: src/pages/routegen/insights/charts/more-numbers.tsx
 #: src/pages/routegen/profiles/_properties-tooltip.tsx
 msgid "+{extra} more"
 msgstr "+{extra} más"
@@ -3058,6 +3063,10 @@ msgstr "Todo el período"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
 msgstr "Todas las notas"
+
+#: src/pages/routegen/insights/charts/more-numbers.tsx
+msgid "All numbers"
+msgstr "Todos los números"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "All of Pug's names"

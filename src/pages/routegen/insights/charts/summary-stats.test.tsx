@@ -211,7 +211,7 @@ describe('of sessions', () => {
         [10, 30],
       ],
     )
-    expect([beside('13.0%'), beside('25.0%')]).toEqual(['iOS', 'avg'])
+    expect([beside('13.0%'), beside('25.0%')]).toEqual([undefined, 'avg'])
   })
 
   it('leaves a count of them with the figures of any count', () => {
