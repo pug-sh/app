@@ -44,6 +44,7 @@ import { withWholeLimit } from '../insights/funnel-options'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
 import { TileAnswerAge } from './answer-age'
+import { compareToFromPeriod, drawsPrior } from './compare-query'
 import { copyTileAtom } from './copy.atoms'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
 import { buildDuplicateTileInput } from './duplicate-tile'
@@ -54,7 +55,7 @@ import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { TileLinkItems } from './tile-links'
-import { isKpiTile, isUnreadableTile, tileDrawsNotes } from './tile-settings'
+import { isKpiTile, isUnreadableTile, tileDrawsNotes, tileLook } from './tile-settings'
 import { unsavableTile } from './upsert-dashboard'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
@@ -321,7 +322,14 @@ const DashboardTileLinks = ({
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
   const granularity = globalGranularity ?? getInitialGranularity(query)
   // The address has the dates without their name, by which a month that grows gets its limit.
-  const links = tileLinks(withWholeLimit(spec, range), { range, granularity, timeZone, saved })
+  const links = tileLinks(withWholeLimit(spec, range), {
+    range,
+    granularity,
+    timeZone,
+    saved,
+    look: tileLook(spec, tile),
+    comparePrior: drawsPrior(compareToFromPeriod(tile.compare), tile.viewMode, spec),
+  })
   if (editing) return <TileLinkItems links={{ insights: links.insights }} place="dashboard" />
   return (
     <>

@@ -35,7 +35,15 @@ const KpiTile = ({ title, via, query, range, granularity, queryKeyPrefix, compar
     <div className="@container flex items-center justify-between">
       <h3 className="truncate font-sans text-sm font-normal text-muted-foreground">{title}</h3>
       {/* A little taller than the line, which keeps its height. */}
-      <OverviewTileMenu title={title} query={query} range={range} granularity={granularity} className="-my-0.5" />
+      <OverviewTileMenu
+        title={title}
+        query={query}
+        range={range}
+        granularity={granularity}
+        viewMode={DashboardTileViewMode.KPI}
+        compareTo={compareTo}
+        className="-my-0.5"
+      />
     </div>
     <div className="mt-1 min-h-0">
       <DashboardInsightContent

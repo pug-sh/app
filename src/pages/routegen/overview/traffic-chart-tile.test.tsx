@@ -419,6 +419,18 @@ describe("the chart's links", () => {
     expect(granularity).toBe(Granularity.HOUR)
   })
 
+  it.each([
+    ['prior', true],
+    ['1m', false],
+    ['off', false],
+  ] as const)('open it in Insights as an area, beside the period before only for that: %s', async (to, beside) => {
+    query.mockReturnValue(new Promise(() => {}))
+    render(tile(to))
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu: Visitors' }))
+    const { href } = (await screen.findByRole('menuitem', { name: 'Open in Insights' })) as HTMLAnchorElement
+    expect(readFilterQueryParams(new URL(href).search)).toMatchObject({ look: { view: 'area' }, comparePrior: beside })
+  })
+
   it('are missing, and their button with them, where no page can ask for what it draws', () => {
     query.mockReturnValue(new Promise(() => {}))
     const { props } = tile()

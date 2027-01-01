@@ -123,8 +123,9 @@ describe('what each verdict says', () => {
 
   it('is what almost everybody does', () => {
     const alone = { comparison: comparison({ didCount: 990n }) }
-    expect(people(Verdict.ALMOST_EVERYBODY, alone)).toEqual(['Too few others are left to compare them with.'])
-    expect(visits(Verdict.ALMOST_EVERYBODY, alone)).toEqual(['Too few others are left to compare them with.'])
+    // What stands large has said it.
+    expect(people(Verdict.ALMOST_EVERYBODY, alone)).toEqual([])
+    expect(visits(Verdict.ALMOST_EVERYBODY, alone)).toEqual([])
   })
 
   // More people wouldn't help, and there is no number whose age matters.
@@ -139,7 +140,7 @@ describe('what each verdict says', () => {
     ])
   })
 
-  // The numbers themselves are kept back, and the row above says how many it takes.
+  // The numbers themselves are kept back, and what stands large says how many it takes.
   it('needs more people', () => {
     expect(people(Verdict.NEEDS_MORE_PEOPLE)).toEqual(['With so few, any difference could be chance.'])
     expect(visits(Verdict.NEEDS_MORE_PEOPLE)).toEqual(['With so few, any difference could be chance.'])

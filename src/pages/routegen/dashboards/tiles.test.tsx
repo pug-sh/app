@@ -6,10 +6,12 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  ComparePeriod,
   type DashboardTile,
   DashboardTileSchema,
   DashboardTileViewMode,
   TileHeaderSchema,
+  VisualizationOptions_YAxisFormat,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -381,6 +383,52 @@ describe("a viewed tile's links to its events and people", () => {
       expect(asked(name)).toMatchObject({ timeRange: range, propFilters: filters })
     }
     expect(asked('See people')).toMatchObject({ timeRange: range, eventFilters: [{ kind: 'signup', filters }] })
+  })
+
+  describe('open its chart in Insights as the tile draws it', () => {
+    const IN_DOLLARS = { yAxisFormat: VisualizationOptions_YAxisFormat.CURRENCY_USD, decimals: 0 }
+    const GOALS = { goalLines: [{ value: 500, label: 'Target' }] }
+    const styled = (viewMode: DashboardTileViewMode, more: MessageInitShape<typeof DashboardTileSchema>) => {
+      const { id, content } = signups(viewMode)
+      return create(DashboardTileSchema, { id, content, viewMode, ...more })
+    }
+    const there = () => {
+      const { look, comparePrior, parseWarning } = asked('Open in Insights')
+      expect(parseWarning).toBeNull()
+      return { ...look, comparePrior }
+    }
+
+    it('in its view, with its options, beside the period before', async () => {
+      const visualization = { ...IN_DOLLARS, ...GOALS, hideLegend: true }
+      await openView(styled(DashboardTileViewMode.AREA, { visualization, compare: ComparePeriod.PRIOR }))
+      const { options, ...look } = there()
+      expect(look).toMatchObject({ view: 'area', comparePrior: true })
+      expect(options).toMatchObject({ ...IN_DOLLARS, ...GOALS })
+      // Only the small tile has no room for it.
+      expect(options?.hideLegend).toBe(false)
+    })
+
+    // A tile can have been a line with a goal before it became a number.
+    it('a number as a line, in its format, without what the number leaves out', async () => {
+      const visualization = { ...IN_DOLLARS, ...GOALS, rollingWindow: 7 }
+      await openView(styled(DashboardTileViewMode.KPI, { visualization, compare: ComparePeriod.PRIOR }))
+      const { options, ...look } = there()
+      expect(look).toMatchObject({ view: 'line', comparePrior: true })
+      expect(options).toMatchObject(IN_DOLLARS)
+      expect(options).toMatchObject({ goalLines: [], rollingWindow: 0 })
+    })
+
+    // A tile's setting outlives its line. Bars have no earlier period beside them.
+    it('without the period before, where the tile has none to show', async () => {
+      await openView(styled(DashboardTileViewMode.BAR_STACKED, { compare: ComparePeriod.PRIOR }))
+      expect(there()).toMatchObject({ view: 'bar-stacked', comparePrior: false })
+    })
+
+    it('as a plain line where the tile is one', async () => {
+      await openView(signups(DashboardTileViewMode.LINE))
+      const keys = [...new URL(link('Open in Insights').href).searchParams.keys()]
+      expect(keys).toEqual(['ef', 'it', 'gr', 'tf', 'tt'])
+    })
   })
 
   it("carry the board's filters, and start where the project's day does", async () => {
