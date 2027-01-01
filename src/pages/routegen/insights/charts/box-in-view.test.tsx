@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -142,6 +142,28 @@ describe('the box on a page', () => {
     vi.stubGlobal('innerHeight', 620)
     const { bottom } = await boxOver(6)
     expect(bottom).toBe(616)
+  })
+
+  // Another day can have a line more.
+  it('is where it fits at once when it grows there, and never glides past the edge', async () => {
+    const resized: (() => void)[] = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    vi.stubGlobal('innerHeight', 620)
+    const { top } = await boxOver(6)
+    vi.spyOn(window.HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(BOX.height + 28)
+    act(() => resized.forEach(callback => callback()))
+    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
+    expect(placeOfBox().top).toBe(top - 28)
   })
 
   it('keeps its head in a window lower than itself', async () => {

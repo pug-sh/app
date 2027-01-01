@@ -79,7 +79,7 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ],
   ],
   // Upstream draws the box under the pointer in its chart, where a dashboard's tile cuts it. Here it lies over the page,
-  // and has a top of its own where the window ends.
+  // and moves up where the window ends: at once, since a box that glides there is cut until it arrives.
   'tooltip/tooltip-box.tsx': [
     [
       'import { chartCssVars, useChartPortalContainer } from "../chart-context";',
@@ -93,7 +93,10 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
       'const updateFlip = () =>',
       'Object.assign(target, placeBox({ ...target, top: (animate ? topOverride : undefined) ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, chart, container)); const updateFlip = () =>',
     ],
-    ['if (topOverride === undefined) {', '{'],
+    [
+      'if (topOverride === undefined) {\n        moveTo(animatedTop, ty, snap);',
+      '{\n        moveTo(animatedTop, ty, snap || topOverride !== undefined);',
+    ],
     ['(topOverride ?? animatedTop)', 'animatedTop'],
   ],
   // Only a chart of named bars takes its scale from here.
