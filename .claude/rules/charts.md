@@ -43,7 +43,7 @@ Prefer an upstream component over one of ours, and look again at every add: seve
 - `src/components/charts/`: read the diff. It is a real upstream change.
 - `tsconfig.app.json` excludes `ChartMarkers` and its folder's `index.ts`, which fail `tsc`. Drop the exclusion once they compile, but keep importing `markers/marker-group` directly: `ChartMarkers` groups notes by the browser's day, not the project's.
 
-Then run the tests that see what a type check can't: `vendored-date-labels`, `vendored-tooltip-date`, `vendored-clip-id`, `reveal-first-frame`, `chart-edges`, `axis-tick-fit`, `bar-edge-overhang` and `y-domain-top`.
+Then run the tests that see what a type check can't: `vendored-date-labels`, `vendored-tooltip-date`, `vendored-clip-id`, `reveal-first-frame`, `chart-edges`, `axis-tick-fit`, `bar-edge-overhang`, `y-domain-top`, `box-in-view`, `stack-dots` and `unfinished-bars`.
 
 ## Traps
 
