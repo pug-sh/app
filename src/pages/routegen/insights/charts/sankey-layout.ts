@@ -23,8 +23,8 @@ export type SankeyLayoutOptions = {
 }
 
 export type LaidOutNode = SankeyNodeDatum & {
-  // Sessions represented by this node: the larger of its inbound and outbound flow. In a flow of people, all
-  // who go through it.
+  // Sessions represented by this node: the larger of its inbound and outbound flow, or all that go through it where the
+  // server says how many.
   value: number
   // Kept separately so a reader can show what arrived vs what carried on. Where a node has both
   // sides, inflow - outflow is the sessions that ended here, the number a drop-off question is
@@ -75,6 +75,15 @@ export const sankeyExtent = (data: SankeyChartData) => {
     widestColumn: Math.max(...perColumn.values()),
     stepCount: Math.max(...depths) - Math.min(...depths) + 1,
   }
+}
+
+/** The first column that has a node, the last one, and how many there are from one to the other. */
+export const stepRange = (nodes: readonly SankeyNodeDatum[]) => {
+  const depths = nodes.map(node => node.stepDepth)
+  if (depths.length === 0) return { first: 0, last: 0, count: 0 }
+  const first = Math.min(...depths)
+  const last = Math.max(...depths)
+  return { first, last, count: last - first + 1 }
 }
 
 // A one-session node still has to be clickable and visible, so bands and ribbons never

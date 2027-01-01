@@ -2,12 +2,13 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import {
   UserFlowNode_Role,
   type UserFlowNodeSchema,
+  UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
   UserFlowQuerySchema,
   UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 
-// What people of a made-up shop did after its price list, before a purchase, and between the two.
+// What people of a made-up shop did after its price list, before a purchase, and between the two, and how visits start.
 
 const { PICKED, CAME_BACK_LATER, MORE_STEPS, ARRIVED } = UserFlowNode_Role
 
@@ -171,5 +172,31 @@ export const DID_NOT = {
     arrived: 360n,
     pending: 107n,
     finalTime: { seconds: 1_798_848_000n },
+  }),
+}
+
+/** How a thousand visits start. A quarter of them had one step alone. */
+export const VISITS = {
+  query: query({ groupBy: UserFlowQuery_GroupBy.SESSION, maxHops: 2 }),
+  result: create(UserFlowResultSchema, {
+    nodes: [
+      step(0, 'page_view', 800, 200),
+      step(0, 'app_open', 200, 50),
+      step(1, 'price_list_opened', 500, 100),
+      step(1, 'faq_opened', 150, 62),
+      others(1, 100),
+      step(2, 'cart_added', 400, 250),
+      step(2, 'page_view', 88, 12),
+      others(2, 100, 4),
+    ],
+    links: [
+      ...bands(0, {
+        'page_view > price_list_opened': 500,
+        'page_view > $others': 100,
+        'app_open > faq_opened': 150,
+      }),
+      ...bands(1, { 'price_list_opened > cart_added': 400, 'faq_opened > page_view': 88, '$others > $others': 100 }),
+    ],
+    total: 1000n,
   }),
 }

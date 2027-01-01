@@ -18,7 +18,7 @@ import {
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { pathsEntry } from '@/lib/page-entry'
 import { validator } from '@/network/validator'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, VISITS } from '@/test/path-answers'
 
 const { rpc, downloadBlob } = vi.hoisted(() => ({
   rpc: { query: vi.fn(), getFilterSchema: vi.fn(), list: vi.fn(), addTiles: vi.fn() },
@@ -56,7 +56,8 @@ type Answer = Pick<typeof AFTER, 'query' | 'result'>
 // As the server answers: the side that was asked for, of the event that was.
 const answerOf = ({ after, before, didNotArrive }: UserFlowQuery): Answer => {
   if (after && before) return didNotArrive ? DID_NOT : GOT_THERE
-  return before ? BEFORE : AFTER
+  if (before) return BEFORE
+  return after ? AFTER : VISITS
 }
 const NOTHING = { kind: '', filters: [] }
 const event = (kind: string) => ({ kind, filters: [] })
@@ -232,12 +233,16 @@ describe('the paths of an event', () => {
     expect(asked()?.leaveOut).toEqual([])
   })
 
-  it('go into a file that counts people', async () => {
-    await open({ form: 'after', ...EVENTS })
+  // Files of how visits start are read by their head, which has always been this one.
+  it.each([
+    ['after', 'From step,From,To step,To,People', '1,price_list_opened,2,cart_added,500'],
+    ['start', 'From step,From,To step,To,Sessions', '1,page_view,2,price_list_opened,500'],
+  ])('go into a file that says what it counts: %s', async (form, head, largest) => {
+    await open({ form, ...EVENTS })
     fireEvent.click(await screen.findByRole('button', { name: 'Download CSV' }))
     const [blob] = downloadBlob.mock.calls[0] as [Blob]
     const lines = (await blob.text()).replace(/^\uFEFF/, '').split('\r\n')
-    expect(lines.slice(0, 2)).toEqual(['From step,From,To step,To,People', '1,price_list_opened,2,cart_added,500'])
+    expect(lines.slice(0, 2)).toEqual([head, largest])
   })
 
   it.each([
@@ -299,4 +304,16 @@ it('switches a flow from the start of a visit to the paths before an event', asy
   expect(await screen.findByText('right before')).toBeTruthy()
   expect(requests()).toHaveLength(2)
   expect(asked()).toMatchObject({ before: { kind: 'purchase' }, maxHops: 0 })
+})
+
+it('leaves a step out of how visits start, also in its address', async () => {
+  await open({})
+  // happy-dom has a space after a span.
+  fireEvent.click(await screen.findByRole('button', { name: /^app_open ?, Step 1/ }))
+  await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'Leave it out of the chart' })))
+
+  await waitFor(() => expect(asked()?.leaveOut).toEqual(['app_open']))
+  expect(button('Show app_open again')).toBeTruthy()
+  const uf = new URLSearchParams(window.location.search).get('uf')
+  expect(JSON.parse(uf ?? '')).toMatchObject({ leaveOut: ['app_open'] })
 })

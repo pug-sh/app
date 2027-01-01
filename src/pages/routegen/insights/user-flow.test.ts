@@ -233,6 +233,8 @@ describe('buildSankeyData for the paths of people', () => {
   it('knows the answer of a server that has never heard of them', () => {
     expect(buildSankeyData(WHOLE, asked({ after: signup }))).toMatchObject({ isOlderAnswer: true, path: undefined })
     expect(buildSankeyData(WHOLE, asked({}))).toMatchObject({ isOlderAnswer: false, path: undefined })
+    // It has the steps that were to be left out.
+    expect(buildSankeyData(WHOLE, asked({ leaveOut: ['home'] })).isOlderAnswer).toBe(true)
     const nobody = create(UserFlowResultSchema, { total: 0n })
     expect(buildSankeyData(nobody, asked({ after: signup }))).toMatchObject({
       isOlderAnswer: false,
@@ -240,8 +242,26 @@ describe('buildSankeyData for the paths of people', () => {
     })
   })
 
-  it('leaves a flow from the start of a visit as it is', () => {
-    expect(buildSankeyData(WHOLE).nodes[0]).toEqual({ id: 'home0', name: 'home', stepDepth: 0, isOthers: false })
+  it('says how many visits there are in a flow from their start, and how many end at each step', () => {
+    const answer = create(UserFlowResultSchema, { nodes: [step(0, 'home', 9n, { ended: 4n })], total: 9n })
+    const { nodes, path } = buildSankeyData(answer, asked({}))
+
+    expect(nodes[0]).toMatchObject({ name: 'home', people: 9, ended: 4 })
+    expect(path).toEqual({
+      form: 'start',
+      didNotArrive: false,
+      total: 9,
+      drawn: 9,
+      pending: 0,
+      finalTime: null,
+    })
+  })
+
+  // A server from before it counted them says neither.
+  it('leaves such a flow without those numbers as it is', () => {
+    const { nodes, path } = buildSankeyData(WHOLE)
+    expect(nodes[0]).toEqual({ id: 'home0', name: 'home', stepDepth: 0, isOthers: false })
+    expect(path).toBeUndefined()
   })
 })
 
@@ -474,7 +494,7 @@ describe('a flow after, before or between events', () => {
   const full = flow('between', { within: week, leaveOut: ['app_open', 'scroll'], didNotArrive: true, steps: 8 })
   const forms: PathForm[] = ['start', 'after', 'before', 'between']
 
-  it.each([...forms.map(form => flow(form)), full])(
+  it.each([...forms.map(form => flow(form)), flow('start', { leaveOut: ['app_open'] }), full])(
     'comes back whole from a query and from an address: $form',
     config => {
       expect(parseUserFlowConfig(buildUserFlowQuery(config))).toEqual(config)
@@ -495,8 +515,10 @@ describe('a flow after, before or between events', () => {
   })
 
   it('asks for nothing of another form', () => {
+    const { leaveOut } = full
     const from = buildUserFlowQuery({ ...full, form: 'start' })
-    expect(from).toEqual(buildUserFlowQuery({ ...DEFAULT_USER_FLOW_CONFIG, steps: 8 }))
+    expect(from).toEqual(buildUserFlowQuery({ ...DEFAULT_USER_FLOW_CONFIG, steps: 8, leaveOut }))
+    expect(from.leaveOut).toEqual(['app_open', 'scroll'])
 
     const after = buildUserFlowQuery({ ...full, form: 'after' })
     expect(after.before).toBeUndefined()

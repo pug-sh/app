@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { formatCount, formatWholeSpan, sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { showsEnds } from './charts/path-marks'
 import { SankeyChart } from './charts/sankey-chart'
 import { StillCountingLine } from './charts/still-counting-line'
 import { type PathFigures, partOf, type SankeyGraph, sankeyIncompleteReason } from './user-flow'
@@ -69,6 +70,7 @@ const SideLine = ({ path: { didNotArrive, drawn, total } }: { path: PathFigures 
 }
 
 const greyMeans = ({ form, within }: PathFigures) => {
+  if (form === 'start') return t`Grey: the visit ended there.`
   if (within === undefined) {
     return form === 'before' ? t`Grey: nothing before it in that visit.` : t`Grey: nothing after it in that visit.`
   }
@@ -76,11 +78,25 @@ const greyMeans = ({ form, within }: PathFigures) => {
   return form === 'before' ? t`Grey: nothing before it within ${span}.` : t`Grey: nothing after it within ${span}.`
 }
 
+const WhoCounts = ({ path: { form, didNotArrive, total, ...path } }: { path: PathFigures }) => {
+  if (form === 'start') {
+    return plural(total, { one: 'The first steps of # visit.', other: 'The first steps of # visits.' })
+  }
+  const from = <span translate="no">{path.from ?? path.to}</span>
+  if (form !== 'between' || didNotArrive) {
+    return <Trans>Each person counts once, with the first {from} in these dates.</Trans>
+  }
+  const to = <span translate="no">{path.to}</span>
+  return (
+    <Trans>
+      Each person counts once, with the first {from} in these dates that led to {to}.
+    </Trans>
+  )
+}
+
 // Who counts, what grey means, and who can still change it.
 const Caption = ({ path, hasEnds, hasSkippers }: { path: PathFigures; hasEnds: boolean; hasSkippers: boolean }) => {
   const { form, didNotArrive, pending } = path
-  const from = <span translate="no">{path.from ?? path.to}</span>
-  const to = <span translate="no">{path.to}</span>
   const areThere = form === 'between' && !didNotArrive
   const grey = hasEnds && greyMeans(path)
   const stillOpen =
@@ -89,14 +105,8 @@ const Caption = ({ path, hasEnds, hasSkippers }: { path: PathFigures; hasEnds: b
     plural(pending, { one: '# of them still has time.', other: '# of them still have time.' })
   return (
     // Keyed by what can change in it, as the numbers above.
-    <p key={[areThere, hasSkippers, grey, stillOpen].join()} className="mt-2 text-xs text-muted-foreground">
-      {areThere ? (
-        <Trans>
-          Each person counts once, with the first {from} in these dates that led to {to}.
-        </Trans>
-      ) : (
-        <Trans>Each person counts once, with the first {from} in these dates.</Trans>
-      )}
+    <p key={[path.total, areThere, hasSkippers, grey, stillOpen].join()} className="mt-2 text-xs text-muted-foreground">
+      <WhoCounts path={path} />
       {hasSkippers ? (
         <>
           {sentenceGap()}
@@ -119,7 +129,10 @@ const Caption = ({ path, hasEnds, hasSkippers }: { path: PathFigures; hasEnds: b
   )
 }
 
-/** What people did after an event, before one or between two: the chart, whose paths it shows and what it counts. */
+/**
+ * What people did after an event, before one, between two or from the start of a visit: the chart, whose paths it shows
+ * and what it counts.
+ */
 export const PathContent = ({
   flow,
   path,
@@ -167,9 +180,7 @@ export const PathContent = ({
           onLeaveOut={edits?.onLeaveOut}
         />
         {degraded ? <p className="mt-2 text-xs text-muted-foreground">{degraded}</p> : null}
-        {compact ? null : (
-          <Caption path={path} hasEnds={flow.nodes.some(({ ended = 0 }) => ended > 0)} hasSkippers={hasSkippers} />
-        )}
+        {compact ? null : <Caption path={path} hasEnds={showsEnds(flow.nodes, path)} hasSkippers={hasSkippers} />}
       </>
     )
   }
