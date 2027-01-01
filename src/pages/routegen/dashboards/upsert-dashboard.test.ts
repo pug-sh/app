@@ -321,6 +321,14 @@ describe('the query limit check', () => {
     expect(tileOverQueryLimit(board({ insightType: InsightType.TRENDS, events: events(50) }))).toBeUndefined()
   })
 
+  // The server refuses one, and the whole board with it.
+  it('names a funnel split by its last step', () => {
+    const funnel = { insightType: InsightType.FUNNEL, events: events(3), breakdowns: [{ property: 'plan' }] }
+    expect(tileOverQueryLimit(board({ ...funnel, breakdownStep: 2 }))).toBeUndefined()
+    const found = tileOverQueryLimit(board({ ...funnel, breakdownStep: 3 }))
+    expect(found?.reason).toBe('Nothing comes after the last step to compare')
+  })
+
   it("words a tile's one group of filters as the chart's, and a group among several as a group", () => {
     const grouped = (...sizes: number[]) =>
       tileOverQueryLimit(

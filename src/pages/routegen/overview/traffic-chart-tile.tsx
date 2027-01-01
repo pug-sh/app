@@ -207,6 +207,7 @@ export const TrafficChartTile = ({
           compareTo={lineTo}
           onComparisonCaption={reportCaption}
           usual={usual?.band}
+          usualComing={leavesRoom}
           onBandDrawn={setBandDrawn}
           onUsualMatch={setMatched}
           onEndCaption={setEndCaption}

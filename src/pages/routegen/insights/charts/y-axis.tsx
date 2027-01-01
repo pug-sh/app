@@ -6,6 +6,8 @@ import { Y_LABEL_GAP, Y_TICK_COUNT } from './common'
 // In px, from one 12 px label to the next.
 const MIN_LABEL_STEP = 14
 
+const ZERO = [0]
+
 // The most labels with room between them, and in `whole` numbers for what has no halves, such as people. Measured on
 // the scale the axis picks them from, since d3 draws up to half as many again as it is asked for.
 const useTickCount = (whole = false) => {
@@ -18,8 +20,15 @@ const useTickCount = (whole = false) => {
   return 1
 }
 
-// A row for each of the axis's labels.
-export const Grid = ({ whole }: { whole?: boolean }) => <VendoredGrid horizontal numTicksRows={useTickCount(whole)} />
+// A row for each of the axis's labels. The one at 0 is `strongZero` where a chart goes down from it as well as up.
+export const Grid = ({ whole, strongZero = false }: { whole?: boolean; strongZero?: boolean }) => (
+  <VendoredGrid
+    horizontal
+    numTicksRows={useTickCount(whole)}
+    highlightRowValues={strongZero ? ZERO : undefined}
+    highlightRowStroke="color-mix(in oklab, var(--foreground) 45%, transparent)"
+  />
+)
 
 export const YAxis = ({ whole, ...props }: YAxisProps & { whole?: boolean }) => (
   <VendoredYAxis labelGap={Y_LABEL_GAP} numTicks={useTickCount(whole)} {...props} />

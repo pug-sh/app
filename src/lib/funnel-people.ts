@@ -11,9 +11,12 @@ import type {
 import { isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { toProtoTimeRange } from './timestamp'
 
-const SIDES = ['completed', 'before'] as const
+const SIDES = ['completed', 'before', 'never'] as const
 
-/** Whom of a funnel a list has, as one of its steps tells them apart: who completed it or who dropped off before it. */
+/**
+ * Whom of a funnel a list has, as one of its steps tells them apart: who completed it, who dropped off before it, or who
+ * never got to it, which is about the step that a split goes by.
+ */
 export type FunnelSide = (typeof SIDES)[number]
 
 /** The people that a funnel counts on one side of a step, so its query is the chart's own, whole. */
@@ -26,21 +29,35 @@ export interface FunnelPeople {
   part?: Record<string, string>
 }
 
-/** What a list says of its funnel. It is kept with the rows it came with, since only their first page has the counts. */
+/** How many people a chart counts, and how many of them no list has. */
+export type PeopleCounts = Omit<ProfileListFunnelCounts, 'count' | '$typeName' | '$unknown'>
+
+/** What a list says of its chart. It is kept with the rows it came with, since only their first page has the counts. */
 export interface CountedPeople {
-  people: FunnelPeople
-  counts: ProfileListFunnelCounts
+  // The funnel, and how many people or tries it counts. None for a user flow.
+  funnel?: FunnelPeople & { count: number }
+  counts: PeopleCounts
   // How many there are to list, unless filters narrow the list further: the counts leave those out.
   listable?: number
 }
 
-/** The steps that a list can be about, counted from 1. Nobody drops off before the first. */
-export const stepsOf = ({ spec, side }: Omit<FunnelPeople, 'step'>) =>
-  spec.events.map((_, index) => index + 1).filter(step => step > 1 || side === 'completed')
+/** The step whose events a split's values come from, counted from 1. */
+export const splitStepOf = ({ breakdowns, breakdownStep }: InsightQuerySpec) =>
+  breakdowns.length > 0 ? breakdownStep || 1 : 1
+
+/** The steps that a list can be about, counted from 1. Whoever is in a part of a split got to the step it goes by. */
+export const stepsOf = ({ spec, side, part }: Omit<FunnelPeople, 'step'>) => {
+  const splitStep = splitStepOf(spec)
+  if (side === 'never') return splitStep > 1 && splitStep < spec.events.length && !part ? [splitStep] : []
+  const first = (part ? splitStep : 1) + (side === 'before' ? 1 : 0)
+  return spec.events.map((_, index) => index + 1).filter(step => step >= first)
+}
 
 // By the furthest step that somebody got to.
-const boundsOf = ({ side, step }: FunnelPeople) =>
-  side === 'completed' ? { minStep: step } : { minStep: step - 1, maxStep: step - 1 }
+const boundsOf = ({ side, step }: FunnelPeople) => {
+  if (side === 'completed') return { minStep: step }
+  return side === 'before' ? { minStep: step - 1, maxStep: step - 1 } : { maxStep: step - 1 }
+}
 
 export const funnelCondition = (
   people: FunnelPeople,
@@ -52,8 +69,8 @@ export const funnelCondition = (
   breakdown: people.part,
 })
 
-/** The same people of a funnel that counts bots too, or doesn't. */
-export const withBots = (people: FunnelPeople, includeBots: boolean): FunnelPeople => {
+/** The same people of a chart that counts bots too, or doesn't. */
+export const withBots = <T extends Pick<FunnelPeople, 'spec'>>(people: T, includeBots: boolean): T => {
   const spec = clone(InsightQuerySpecSchema, people.spec)
   spec.includeBots = includeBots
   return { ...people, spec }

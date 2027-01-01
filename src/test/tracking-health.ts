@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import type {
   NonstandardEventNameSchema,
   NonstandardPropertyNameSchema,
+  RepeatedPageViewSiteSchema,
 } from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type ClocksAheadDetailsSchema,
@@ -15,8 +16,15 @@ import {
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT, STOPPED_EVENTS, NONSTANDARD_NAMES } =
-  TrackingCheckKind
+const {
+  OLD_BROWSER_SDK,
+  EMAIL_ADDRESSES,
+  CLOCKS_AHEAD,
+  BEFORE_PROJECT,
+  STOPPED_EVENTS,
+  NONSTANDARD_NAMES,
+  REPEATED_PAGE_VIEWS,
+} = TrackingCheckKind
 const { OK, INFO, WARN, UNKNOWN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
@@ -38,6 +46,14 @@ const FINE: Check[] = [
   },
   { kind: STOPPED_EVENTS, state: OK, details: { case: 'stoppedEvents', value: { judgedEventKindCount: 12n } } },
   { kind: NONSTANDARD_NAMES, state: OK, details: { case: 'nonstandardNames', value: {} } },
+  {
+    kind: REPEATED_PAGE_VIEWS,
+    state: OK,
+    details: {
+      case: 'repeatedPageViews',
+      value: { judgedSiteCount: 2n, pageViewCount: 40_000n, firstFixedVersion: '0.1.16' },
+    },
+  },
 ]
 
 // What the server sends when all is fine, but for the checks passed in, each in the place of its kind.
@@ -206,3 +222,49 @@ export const otherNames = namesCheck(
     },
   ],
 )
+
+type RepeatingSite = MessageInitShape<typeof RepeatedPageViewSiteSchema>
+
+// The last 7 days in UTC, today included.
+const WEEK = at('2026-12-16T00:00:00Z')
+
+export const repeatsCheck = (state: TrackingCheckState, ...sites: RepeatingSite[]): Check => ({
+  kind: REPEATED_PAGE_VIEWS,
+  state,
+  eventCount: 1_000n,
+  oldestEventTime: at('2026-12-16T08:00:00Z'),
+  newestEventTime: at('2026-12-22T16:06:00Z'),
+  details: {
+    case: 'repeatedPageViews',
+    value: {
+      sites: sites.map(site => ({ pageViewCount: 1_000n, startTime: WEEK, ...site })),
+      judgedSiteCount: BigInt(sites.length + 1),
+      pageViewCount: 40_000n,
+      firstFixedVersion: '0.1.16',
+    },
+  },
+})
+
+// Its browser SDK repeats page views by itself.
+export const oldSite = {
+  hostname: 'help.example.com',
+  repeatCount: 710n,
+  browserSdkVersion: '0.1.11',
+  beforeFixedVersion: true,
+}
+// Its browser SDK doesn't.
+export const updatedSite = { hostname: 'shop.example.com', repeatCount: 180n, browserSdkVersion: '0.1.17' }
+// Something else sent the repeats.
+export const otherSite = { hostname: 'blog.example.com', repeatCount: 100n }
+
+export const repeats = repeatsCheck(WARN, oldSite)
+export const noPageViews: Check = {
+  kind: REPEATED_PAGE_VIEWS,
+  state: OK,
+  details: { case: 'repeatedPageViews', value: { firstFixedVersion: '0.1.16' } },
+}
+export const fewPageViews: Check = {
+  kind: REPEATED_PAGE_VIEWS,
+  state: OK,
+  details: { case: 'repeatedPageViews', value: { pageViewCount: 49n, firstFixedVersion: '0.1.16' } },
+}

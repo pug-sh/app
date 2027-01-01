@@ -28,11 +28,13 @@ import '@/lib/well-known-events'
 import { showEverything } from '@/test/on-screen'
 import { runClock } from '@/test/run-clock'
 import { sentence } from '@/test/sentence'
+import { trendSeries, usualOn } from '@/test/trend-answers'
 
-const { query, getFilterSchema, list } = vi.hoisted(() => ({
+const { query, getFilterSchema, list, chart } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   list: vi.fn(),
+  chart: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -59,6 +61,15 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 // Its picture is drawn on a canvas, which happy-dom has none of.
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
 
+vi.mock('../insights/content', async importOriginal => {
+  const actual = await importOriginal<typeof import('../insights/content')>()
+  const InsightsContent = (props: ComponentProps<typeof actual.InsightsContent>) => {
+    chart(props)
+    return <actual.InsightsContent {...props} />
+  }
+  return { ...actual, InsightsContent }
+})
+
 const { DashboardTileBody } = await import('./tiles')
 
 const HOUR = 3_600_000
@@ -68,11 +79,14 @@ const OPENED = at('12:00:30')
 // When each event first came in, and when it happened where that was earlier.
 let cameIn: Record<string, Date>
 let happened: Record<string, Date>
+// Those that were in before the tile's period.
+let earlier: string[]
 // Those that a phone with a wrong clock dated years ahead.
 let datedAhead: string[]
 // When the server made the answers that it keeps for a board.
 let storedAt: Date | undefined
 const isIn = (kind: string, by: Date) => !!cameIn[kind] && cameIn[kind] <= by
+const isBefore = ({ timeRange }: QueryRequest) => timestampDate(timeRange!.to!) < at('00:00:00')
 const dateOf = (kind: string) => happened[kind] ?? cameIn[kind]
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
@@ -80,6 +94,7 @@ const trend = (...kinds: string[]): Spec => ({
   insightType: InsightType.TRENDS,
   events: kinds.map(kind => ({ event: { kind } })),
 })
+const withUsualRange: Spec = { ...trend('wishlist_added'), includeUsualRange: true }
 const board = async ({
   spec = trend('wishlist_added'),
   viewMode = DashboardTileViewMode.LINE,
@@ -93,40 +108,65 @@ const board = async ({
   let refreshes = 0
   const content = { case: 'insight', value: { spec } } as const
   const tile = create(DashboardTileSchema, { id: 't1', viewMode, compare, content })
-  const drawn = (label: string) => {
+  const over = (label: string) => {
     const range = () => refreshTimeRange({ from: OPENED, to: OPENED, label })
-    return (
+    const own = {
+      tile,
+      globalTimeRange: range(),
+      globalGranularity: Granularity.DAY,
+      storedAnswers: {
+        refreshes,
+        report: () => {},
+        refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
+      },
+      ...props,
+    }
+    return () => (
       <Provider store={store}>
-        <DashboardTileBody
-          tile={tile}
-          globalTimeRange={range()}
-          globalGranularity={Granularity.DAY}
-          storedAnswers={{
-            refreshes,
-            report: () => {},
-            refreshed: () => ({ range: range(), granularity: Granularity.DAY }),
-          }}
-          {...props}
-        />
+        <DashboardTileBody {...own} />
       </Provider>
     )
   }
-  const { rerender } = render(drawn(period))
+  let drawn = over(period)
+  const { rerender } = render(drawn())
   await runClock(10)
+  const drawAgain = () => rerender(drawn())
   const pick = (label: string) => {
-    rerender(drawn(label))
+    drawn = over(label)
+    drawAgain()
     return runClock(10)
   }
   const refresh = () => {
     refreshes++
     return pick(period)
   }
-  return { pick, refresh }
+  return { pick, refresh, drawAgain }
 }
 
+// Keeps the answer for the period before back, until the function that this gives is called.
+const holdComparison = () => {
+  const answerNow = query.getMockImplementation()
+  let land = () => {}
+  query.mockImplementation(request => {
+    if (!isBefore(request)) return answerNow?.(request)
+    return new Promise(resolve => (land = () => resolve(answerNow?.(request))))
+  })
+  return () => {
+    query.mockImplementation(request => answerNow?.(request))
+    land()
+    return runClock(10)
+  }
+}
+
+const figures = () => [...document.querySelectorAll('p.tabular-nums')].map(({ textContent }) => textContent)
 const askedAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge) / HOUR)
 const lastEnd = () => timestampDate((query.mock.lastCall?.[0] as QueryRequest).timeRange!.to!)
 
+// The events of a chart that lacks one.
+const LACKING: [string, string[]][] = [
+  ['alone', ['wishlist_added']],
+  ['beside another', ['purchase', 'wishlist_added']],
+]
 const NONE_YET = sentence('No wishlist_added events yet')
 const FILLS = 'This chart fills by itself once they come in'
 const NOTHING = 'No events recorded in this period'
@@ -138,6 +178,7 @@ beforeEach(() => {
   clearSchemaCache()
   cameIn = { purchase: at('02:00:00') }
   happened = {}
+  earlier = []
   datedAhead = []
   storedAt = undefined
   list.mockReset().mockResolvedValue(create(ListResponseSchema))
@@ -155,12 +196,15 @@ beforeEach(() => {
       ],
     }),
   )
-  query.mockReset().mockImplementation(async ({ spec, timeRange, maxAge }: QueryRequest) => {
+  query.mockReset().mockImplementation(async (request: QueryRequest) => {
+    const { spec, timeRange, maxAge } = request
     const computedAt = storedAt && maxAge && durationMs(maxAge) > 0 ? storedAt : new Date()
     const [start, end] = [timestampDate(timeRange!.from!), timestampDate(timeRange!.to!)]
     const kinds = (spec?.events ?? []).map(({ event }) => event?.kind ?? '')
     const isWithin = (date: Date) => date >= start && date <= end
-    const has = (kind: string) => isIn(kind, computedAt) && isWithin(dateOf(kind)) && !spec?.filterGroups.length
+    const has = (kind: string) =>
+      (isBefore(request) && earlier.includes(kind)) ||
+      (isIn(kind, computedAt) && isWithin(dateOf(kind)) && !spec?.filterGroups.length)
     const answer = (result: MessageInitShape<typeof QueryResponseSchema>['result']) =>
       create(QueryResponseSchema, { result, computedAt: timestampFromDate(computedAt) })
     if (spec?.insightType === InsightType.FUNNEL) {
@@ -174,11 +218,10 @@ beforeEach(() => {
       const cohorts = [{ cohort: '2026-12-30T00:00:00Z', cohortSize: 5, values: spend ? [0, 0] : [], spend }]
       return answer({ case: 'retention', value: { series: [{ cohorts }] } })
     }
-    const series = kinds.filter(has).map(eventKind => {
-      const points = [{ time: timestampFromDate(at('00:00:00')), value: 3 }]
-      return { eventKind, points, total: 3 }
-    })
-    return answer({ case: 'trends', value: { series } })
+    const series = trendSeries(kinds, isBefore(request) ? start : at('00:00:00'), kind => (has(kind) ? 3 : undefined))
+    const wasIn = kinds.some(kind => earlier.includes(kind))
+    const usualRange = spec?.includeUsualRange ? { points: wasIn ? usualOn(start, end) : [] } : undefined
+    return answer({ case: 'trends', value: { series, usualRange } })
   })
 })
 afterEach(() => {
@@ -192,6 +235,26 @@ describe("a board's tile", () => {
     expect(screen.getByText(NONE_YET)).toBeTruthy()
     expect(screen.getByText(FILLS)).toBeTruthy()
   })
+
+  // Its line of zeros would only take room, which a small tile has none of.
+  it('names it below the chart of another event too, in place of its line', async () => {
+    await board({ spec: trend('purchase', 'wishlist_added') })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    expect(figures()).toEqual(['3'])
+  })
+
+  // The chart is drawn again for a prop that is another object than before, and a board has a dozen of them.
+  it.each(['purchase', 'wishlist_added'])(
+    'leaves its chart alone while only the board is drawn again: %s',
+    async kind => {
+      const { drawAgain } = await board({ spec: trend(kind) })
+      const before = chart.mock.lastCall?.[0]
+      drawAgain()
+      const after = chart.mock.lastCall?.[0]
+      expect(after).not.toBe(before)
+      expect(Object.keys(after).filter(name => !Object.is(after[name], before[name]))).toEqual([])
+    },
+  )
 
   it('promises nothing for dates that stay where they are', async () => {
     await board({ globalTimeRange: { from: at('00:00:00'), to: at('12:00:00') } })
@@ -222,6 +285,37 @@ describe("a board's tile", () => {
     expect(screen.queryAllByText('no prior data')).toHaveLength(isMissing ? 0 : 1)
   })
 
+  // As after a history was brought in, until the server lists its names.
+  it.each(LACKING)('compares its number where only the period before has the event: %s', async (_, kinds) => {
+    earlier = ['wishlist_added']
+    await board({ spec: trend(...kinds), viewMode: DashboardTileViewMode.KPI, compare: ComparePeriod.PRIOR })
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    expect(screen.getByText(/^vs prior/)).toBeTruthy()
+  })
+
+  it.each([
+    ['draws the line at 0 of one that has a usual range', ['wishlist_added'], 0],
+    ['draws no line at 0 for want of a usual range', [], 1],
+  ])('%s', async (_, before, said) => {
+    earlier = before
+    await board({ spec: withUsualRange })
+    expect(screen.queryAllByText(NONE_YET)).toHaveLength(said)
+    expect(document.querySelectorAll('g.chart-band')).toHaveLength(1 - said)
+  })
+
+  it('stops waiting for an event once the period before has it', async () => {
+    earlier = ['wishlist_added']
+    const landComparison = holdComparison()
+    await board({ compare: ComparePeriod.PRIOR })
+    expect(screen.getByText(NONE_YET)).toBeTruthy()
+    await landComparison()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+
+    cameIn.wishlist_added = new Date('2026-12-20T12:00:00Z')
+    await runClock(120)
+    expect(query).toHaveBeenCalledTimes(2)
+  })
+
   it('names one that comes in and is written almost the same', async () => {
     await board({ spec: trend('purchse') })
     expect(screen.getByText(sentence('Did you mean purchase?'))).toBeTruthy()
@@ -236,8 +330,8 @@ describe("a board's tile", () => {
 })
 
 describe('an event that comes in after the answer of a tile was made', () => {
-  it('runs the tile again, once its minute is over', async () => {
-    await board()
+  it.each(LACKING)('runs the tile again, once its minute is over: %s', async (_, kinds) => {
+    await board({ spec: trend(...kinds) })
     expect(query).toHaveBeenCalledTimes(1)
     cameIn.wishlist_added = at('12:02:10')
 
@@ -256,6 +350,24 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(2)
   })
 
+  it('runs it also where the period before has the event', async () => {
+    earlier = ['wishlist_added']
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    await board({ compare: ComparePeriod.PRIOR })
+    expect(askedAges()).toEqual([24, 24, 0, 0])
+    expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  // Its usual range says that it was in before, and nothing of the last hour.
+  it('runs it for one that had stopped', async () => {
+    earlier = ['wishlist_added']
+    storedAt = at('11:20:00')
+    cameIn.wishlist_added = at('11:40:00')
+    await board({ spec: withUsualRange })
+    expect(askedAges()).toEqual([24, 0])
+  })
+
   it('runs it for one that a phone sent late', async () => {
     await board()
     cameIn.wishlist_added = at('12:02:10')
@@ -264,6 +376,31 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(2)
     expect(screen.queryByText(NONE_YET)).toBeNull()
     expect(screen.queryByText(NOTHING)).toBeNull()
+  })
+
+  // That it was in before says nothing of what the tile's own answer lacks. The list of names is mostly there last.
+  it.each<[string, Parameters<typeof board>[0], boolean]>([
+    ['the period before', { compare: ComparePeriod.PRIOR }, false],
+    ['the period before, whose answer came last', { compare: ComparePeriod.PRIOR }, true],
+    ['its usual range', { spec: withUsualRange }, false],
+  ])('runs it for one that a phone sent late, also where it was in before, by %s', async (_, props, comesLast) => {
+    earlier = ['wishlist_added']
+    const landComparison = comesLast ? holdComparison() : undefined
+    await board(props)
+    await landComparison?.()
+    expect(screen.queryByText(NONE_YET)).toBeNull()
+    const asked = query.mock.calls.length
+    chart.mockClear()
+
+    cameIn.wishlist_added = at('12:02:10')
+    happened.wishlist_added = at('11:58:00')
+    await runClock(180)
+    expect(askedAges().slice(asked)).toEqual(Array(asked).fill(0))
+    expect(figures()[0]).toBe('3')
+    expect(chart.mock.calls.filter(([{ unseen }]) => unseen?.length)).toEqual([])
+
+    await runClock(600)
+    expect(query).toHaveBeenCalledTimes(2 * asked)
   })
 
   it('runs it for one that a phone sent late, also where the period is over', async () => {
@@ -294,10 +431,10 @@ describe('an event that comes in after the answer of a tile was made', () => {
     expect(query).toHaveBeenCalledTimes(3)
   })
 
-  it('runs it where the board kept an answer from before', async () => {
+  it.each(LACKING)('runs it where the board kept an answer from before: %s', async (_, kinds) => {
     storedAt = at('11:20:00')
     cameIn.wishlist_added = at('11:40:00')
-    await board()
+    await board({ spec: trend(...kinds) })
     expect(askedAges()).toEqual([24, 0])
     expect(screen.queryByText(NOTHING)).toBeNull()
     await runClock(600)
@@ -354,7 +491,7 @@ describe('an event that comes in after the answer of a tile was made', () => {
   })
 
   // Each would ask the server anew on every visit to the board.
-  it.each<[string, Parameters<typeof board>[0]]>([
+  it.each<[string, Parameters<typeof board>[0], string[]?]>([
     ['a period that is over', { spec: trend('purchase'), period: 'Yesterday' }],
     ['an event that last came in before the period', { spec: trend('signup'), period: 'Today' }],
     [
@@ -365,7 +502,26 @@ describe('an event that comes in after the answer of a tile was made', () => {
       'a filter that leaves nothing of an event that always came in',
       { spec: trend('purchase'), globalFilters: [inBerlin] },
     ],
-  ])('leaves the kept answer as it is for %s', async (_, props) => {
+    [
+      'a filter that leaves nothing of one with a usual range',
+      { spec: { ...trend('purchase'), includeUsualRange: true }, globalFilters: [inBerlin] },
+      ['purchase'],
+    ],
+    // Nothing in the answer tells them from an event that wasn't in.
+    [
+      'amounts of 0 beside another event',
+      {
+        spec: {
+          insightType: InsightType.TRENDS,
+          events: [
+            { event: { kind: 'page_view' } },
+            { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'discount' },
+          ],
+        },
+      },
+    ],
+  ])('leaves the kept answer as it is for %s', async (_, props, before = []) => {
+    earlier = before
     storedAt = at('11:20:00')
     cameIn = { page_view: at('02:00:00'), purchase: at('11:40:00'), signup: new Date('2026-12-28T12:00:00Z') }
     await board(props)

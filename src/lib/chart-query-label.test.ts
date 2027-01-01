@@ -34,6 +34,13 @@ describe('eventKinds', () => {
     expect(eventKinds(spec(fields))).toEqual(['page_view'])
   })
 
+  it('lists the events that paths start at and get to', () => {
+    const [signup, purchase] = [{ kind: 'signup' }, { kind: 'purchase' }]
+    expect(eventKinds(spec({ userFlow: { after: signup } }))).toEqual(['signup'])
+    expect(eventKinds(spec({ userFlow: { before: purchase } }))).toEqual(['purchase'])
+    expect(eventKinds(spec({ userFlow: { after: signup, before: purchase } }))).toEqual(['signup', 'purchase'])
+  })
+
   it('lists none for a chart of every event', () => {
     expect(eventKinds(sessions())).toEqual([])
     expect(eventKinds(sessions(''))).toEqual([])

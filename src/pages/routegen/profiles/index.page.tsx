@@ -47,7 +47,8 @@ import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { compactNumber } from '@/lib/format'
 import { funnelCondition, withBots } from '@/lib/funnel-people'
 import { formatCount } from '@/lib/intl'
-import { funnelChartHref, peopleChartHref } from '@/lib/open-in-insights'
+import { listedChartHref, peopleChartHref } from '@/lib/open-in-insights'
+import { pathCondition } from '@/lib/path-people'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -56,8 +57,9 @@ import { ProfileAvatar } from './_avatar'
 import { ProfilesEmptyState } from './_cookieless'
 import { addressRange, eventConditionRequest, eventNumbers } from './_event'
 import { EventLabel } from './_event-label'
-import { FunnelEntry, FunnelNotes, listableOf, Tries, triedBy } from './_funnel'
+import { FunnelEntry, listableOf, PeopleNotes, Tries, triedBy } from './_funnel'
 import { resolveIdentity } from './_identity'
+import { PathEntry } from './_path'
 import { PropertiesTooltip } from './_properties-tooltip'
 import {
   columnHeaderSort,
@@ -250,15 +252,18 @@ const Profiles = () => {
   const initialFilterState = useMemo(() => readFilterQueryParams(undefined, { anyEvent: true }), [])
   const [keptRange, keep] = useKeptPage<TimeRange>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
-  // The funnel the list is about, if any: one step of it, over the same dates as an event's.
+  // The chart the list is about, if any: one step of a funnel, or one place in a user flow, over the same dates as an
+  // event's.
   const [funnel, setFunnel] = useState(initialFilterState.funnelPeople)
+  const [path, setPath] = useState(funnel ? undefined : initialFilterState.pathPeople)
+  const chart = funnel ?? path
   const property = funnel && triedBy(funnel.spec)
   // The event the list is about, if any, and its dates: only who did it in them is listed. It has one or the other.
   const {
     entries,
     filtersAtom,
     reset: setEntries,
-  } = useEventFilters(funnel ? [] : initialFilterState.eventFilters.slice(0, 1))
+  } = useEventFilters(chart ? [] : initialFilterState.eventFilters.slice(0, 1))
   const entry = entries.at(0)
   const [range, setRange] = useState(
     () => refreshTimeRange(keptRange) ?? initialFilterState.timeRange ?? defaultRange(),
@@ -274,24 +279,27 @@ const Profiles = () => {
       filterGroups:
         propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : [],
       filterGroupsOperator: LogicalOperator.AND,
-      // A funnel counts bots or not by itself, and its list does as it does.
-      includeBots: funnel ? funnel.spec.includeBots : includeBots || botsForced,
+      // A chart counts bots or not by itself, and its list does as it does.
+      includeBots: chart ? chart.spec.includeBots : includeBots || botsForced,
       // One page a request: without a size the server starts on the next one, which nobody reads.
       pageSize: 100,
       ...profileSortRequest(sort),
     }),
-    [propFilters, funnel, includeBots, botsForced, sort],
+    [propFilters, chart, includeBots, botsForced, sort],
   )
   // Made of what is asked, since the entry's own id is new on every visit. A preset by its name, since its dates move
   // with the clock.
-  const condition = funnel ? funnelCondition(funnel, range) : entry && eventConditionRequest(entry, range)
+  const condition =
+    (funnel && funnelCondition(funnel, range)) ??
+    (path && pathCondition(path, range)) ??
+    (entry && eventConditionRequest(entry, range))
   const aboutKey = condition && stringifyQueryKey({ ...condition, timeRange: range.label ?? range })
   const query = stringifyQueryKey({ projectId: project?.id, request, aboutKey })
   const {
     rows: profiles,
     about,
     dates,
-    funnel: counted,
+    counted,
     nextToken,
     lastUpdated,
     setAnswer,
@@ -334,9 +342,14 @@ const Profiles = () => {
   }, []) // Fire on mount; explicit toast id dedupes the StrictMode double-call in dev.
 
   useEffect(() => {
-    const timeRange = funnel || entries.length > 0 ? addressRange(range) : undefined
-    writeFilterQueryParams(entries, propFilters, { funnelPeople: funnel, profileSort: sort, timeRange })
-  }, [entries, funnel, propFilters, sort, range])
+    const timeRange = chart || entries.length > 0 ? addressRange(range) : undefined
+    writeFilterQueryParams(entries, propFilters, {
+      funnelPeople: funnel,
+      pathPeople: path,
+      profileSort: sort,
+      timeRange,
+    })
+  }, [entries, chart, funnel, path, propFilters, sort, range])
   useEffect(() => keep(range))
 
   useEffect(() => {
@@ -394,11 +407,15 @@ const Profiles = () => {
       setError(null)
       if (!pageToken) askedRangeRef.current = refreshTimeRange(range, { exactEnd: true }) ?? range
       const eventCondition = entry && eventConditionRequest(entry, askedRangeRef.current)
-      const asked = { eventCondition, funnelCondition: funnel && funnelCondition(funnel, askedRangeRef.current) }
+      const asked = {
+        eventCondition,
+        funnelCondition: funnel && funnelCondition(funnel, askedRangeRef.current),
+        pathCondition: path && pathCondition(path, askedRangeRef.current),
+      }
 
       try {
         // A stream that ends without a message holds no profiles.
-        let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts'> = {
+        let response: Pick<ListResponse, 'profiles' | 'nextPageToken' | 'funnelCounts' | 'pathCounts'> = {
           profiles: [],
           nextPageToken: '',
         }
@@ -416,10 +433,14 @@ const Profiles = () => {
           setAnswer(null)
           return
         }
-        // One from before lists by funnel does the same. The first page of such a list always has its counts.
-        const { funnelCounts: counts } = response
-        if (funnel && !pageToken && !counts) {
-          setError({ message: t`This server can't list a funnel's people yet`, pageToken: '' })
+        // One from before lists by a chart does the same. The first page of such a list always has its counts.
+        const { funnelCounts, pathCounts } = response
+        const counts = funnel ? funnelCounts : pathCounts
+        if (chart && !pageToken && !counts) {
+          const message = funnel
+            ? t`This server can't list a funnel's people yet`
+            : t`This server can't list the people of a user flow yet`
+          setError({ message, pageToken: '' })
           setAnswer(null)
           return
         }
@@ -442,7 +463,11 @@ const Profiles = () => {
             query,
             about: aboutKey,
             dates: { from, to },
-            funnel: funnel && counts && { people: funnel, counts, listable },
+            counted: counts && {
+              funnel: funnel && funnelCounts && { ...funnel, count: Number(funnelCounts.count) },
+              counts,
+              listable,
+            },
             rows: response.profiles,
             nextToken,
             updated: new Date(),
@@ -480,7 +505,7 @@ const Profiles = () => {
         }
       }
     },
-    [headers, profilesRPC, request, entry, funnel, range, aboutKey, query, setAnswer],
+    [headers, profilesRPC, request, entry, chart, funnel, path, range, aboutKey, query, setAnswer],
   )
 
   useEffect(() => {
@@ -554,7 +579,7 @@ const Profiles = () => {
     if (!property) return undefined
     return about === aboutKey && funnelSummary ? funnelSummary : null
   }
-  // How many are listed, and of how many where a funnel's counts say so.
+  // How many are listed, and of how many where a chart's counts say so.
   const headCount = (rows: number) => {
     const count = formatCount(rows)
     if (!nextToken) return count
@@ -580,6 +605,13 @@ const Profiles = () => {
             dates={<DateRangePicker value={range} onChange={next => next && setRange(next)} />}
             onStep={step => setFunnel({ ...funnel, step })}
             onRemove={() => setFunnel(undefined)}
+          />
+        )}
+        {path && (
+          <PathEntry
+            people={path}
+            dates={<DateRangePicker value={range} onChange={next => next && setRange(next)} />}
+            onRemove={() => setPath(undefined)}
           />
         )}
         {entry && (
@@ -614,7 +646,7 @@ const Profiles = () => {
               onRemove={() => handleSort(defaultSort)}
             />
           )}
-          {!entry && !funnel && (
+          {!entry && !chart && (
             <EventChip
               value=""
               onChange={addEvent}
@@ -631,9 +663,13 @@ const Profiles = () => {
             disabled={limitReached(propFilters.length, QUERY_LIMITS.profileFilters, 'filters')}
           />
           <IncludeBotsToggle
-            includeBots={funnel ? funnel.spec.includeBots : includeBots}
+            includeBots={chart ? chart.spec.includeBots : includeBots}
             forced={botsForced}
-            onChange={bots => (funnel ? setFunnel(withBots(funnel, bots)) : setIncludeBots(bots))}
+            onChange={bots => {
+              if (funnel) setFunnel(withBots(funnel, bots))
+              else if (path) setPath(withBots(path, bots))
+              else setIncludeBots(bots)
+            }}
           />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as
@@ -664,8 +700,8 @@ const Profiles = () => {
           </div>
           <OnwardLink
             href={
-              funnel
-                ? funnelChartHref(funnel, { range: dates ?? range, propFilters })
+              chart
+                ? listedChartHref(chart, { range: dates ?? range, propFilters })
                 : peopleChartHref({
                     entry,
                     range: dates ?? range,
@@ -695,8 +731,8 @@ const Profiles = () => {
         </div>
       ) : profiles?.length === 0 ? (
         <ProfilesEmptyState
-          filtered={propFilters.length > 0 || !!entry || !!funnel}
-          note={counted && <FunnelNotes funnel={counted} className="max-w-sm text-center" />}
+          filtered={propFilters.length > 0 || !!entry || !!chart}
+          note={counted && <PeopleNotes counted={counted} className="max-w-sm text-center" />}
           schema={schema}
           schemaFailed={schemaError !== null}
         />
@@ -708,8 +744,8 @@ const Profiles = () => {
             </span>
             <span className="text-xs text-muted-foreground">{profiles && headCount(profiles.length)}</span>
           </div>
-          {counted && <FunnelNotes funnel={counted} className="mb-3" />}
-          {!counted && !funnel && <CookielessNote className="mb-3" />}
+          {counted && <PeopleNotes counted={counted} className="mb-3" />}
+          {!counted && !chart && <CookielessNote className="mb-3" />}
           {/* Only clip keeps overflow-y visible for the sticky header. Where the table doesn't fit, reach beats
               sticking. */}
           <div ref={boxRef} className={fits ? 'overflow-x-clip' : 'overflow-x-auto'} data-fits-paper>

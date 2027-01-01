@@ -9,9 +9,11 @@ import { formatChoice, nameComma } from '@/lib/intl'
 import { i18n } from './language'
 import { nameUnlisted } from './saved-events'
 
-// What a chart reads, by event and filters. The insights without events of their own have one scope for them instead.
+// What a chart reads, by event and filters. The insights without events of their own have one scope for them instead,
+// and a flow can have the events that its paths start at and get to.
 const scopesOf = ({ events, session, topK, map, userFlow }: InsightQuerySpec) => {
-  const scopes = [...events.map(({ event }) => event), session?.scope, topK?.scope, map?.scope, userFlow?.scope]
+  const ofFlow = [userFlow?.after, userFlow?.before, userFlow?.scope]
+  const scopes = [...events.map(({ event }) => event), session?.scope, topK?.scope, map?.scope, ...ofFlow]
   return scopes.filter(scope => scope !== undefined)
 }
 

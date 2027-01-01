@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   Granularity,
+  type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
@@ -15,6 +16,9 @@ import {
 import { ListResponseSchema } from '@/api/genproto/shared/savedevents/v1/savedevents_pb'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { insightsSearchFromSpec } from '@/lib/insights-link'
+import { isSavedKind } from '@/lib/saved-events'
+import { answerByDay } from '@/test/funnel-points'
+import { opened } from '@/test/insights-address'
 import { runClock } from '@/test/run-clock'
 import {
   OLD_TRIAL,
@@ -29,7 +33,16 @@ import {
 import { savedEventsRPC } from '@/test/saved-events-rpc'
 import { sentence } from '@/test/sentence'
 
-const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+const { query, getFilterSchema, downloadBlob } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  downloadBlob: vi.fn(),
+}))
+
+vi.mock('@/lib/capture-chart', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/capture-chart')>()),
+  downloadBlob,
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -59,6 +72,7 @@ vi.mock('@/components/share-chart-button', () => ({
 }))
 
 const Insights = (await import('./index.page')).default
+const { eventNames } = await import('../dashboards/names')
 
 const NOW = new Date('2026-12-31T12:00:00Z')
 const YESTERDAY = new Date('2026-12-30T00:00:00Z')
@@ -179,6 +193,58 @@ describe('the events to pick from', () => {
   })
 })
 
+describe('a funnel with a saved event', () => {
+  const funnelOf = (...kinds: string[]): Spec => ({ ...trendOf(...kinds), insightType: InsightType.FUNNEL })
+  const breakByPlan = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Breakdown' }))
+    await act(async () => fireEvent.click(screen.getByRole('option', { name: /^plan/ })))
+    await runClock(5)
+  }
+
+  beforeEach(() => {
+    downloadBlob.mockReset()
+    query.mockImplementation(async (request: QueryRequest) => answerByDay(request))
+    // Of the two that it counts, one is sent with a property that no other event here has.
+    getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
+      create(GetFilterSchemaResponseSchema, {
+        events: comeIn.map(name => ({ name, count: 5n })),
+        customPropertyKeys: eventKind === 'account_created' ? [{ name: 'plan', count: 5n }] : [],
+      }),
+    )
+  })
+
+  it('has its name over time too, and in the file', async () => {
+    await open({
+      ...funnelOf('page_view', SIGNED_UP_KIND, 'purchase'),
+      includePoints: true,
+      breakdowns: [{ property: '$country' }],
+      breakdownStep: 2,
+    })
+    expect(screen.getByText('Signed up → purchase within 1 day')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Download CSV' }))
+    const [blob] = downloadBlob.mock.calls[0] as [Blob]
+    expect(await blob.text()).toContain('Date,$country,Got to Signed up,Completed,Conversion (%),Final\r\n')
+    expect(document.body.textContent).not.toContain('@')
+  })
+
+  it('is split by it where one of its events has the property', async () => {
+    await open(funnelOf('page_view', SIGNED_UP_KIND, 'purchase'))
+    await breakByPlan()
+    expect(query.mock.lastCall?.[0].spec).toMatchObject({ breakdowns: [{ property: 'plan' }], breakdownStep: 2 })
+    const chip = screen.getByRole('button', { name: /^value from step/ })
+    expect(chip.textContent).toBe('value from step2. Signed up')
+  })
+
+  it('says its name where it is the last step that has the property, and leads to its trend', async () => {
+    await open(funnelOf('page_view', SIGNED_UP_KIND))
+    await breakByPlan()
+    expect(screen.getByText(sentence(/^Only Signed up has plan, and it is the last step/))).toBeTruthy()
+    const link = screen.getByText(sentence('See Signed up by plan in Trends')).closest('a')
+    const { spec } = opened(link?.getAttribute('href')?.split('?')[1] ?? '')
+    expect(spec).toMatchObject({ insightType: InsightType.TRENDS, events: [{ event: { kind: SIGNED_UP_KIND } }] })
+  })
+})
+
 describe('a kind of chart that takes no saved event', () => {
   const pickType = async (from: string, to: string) => {
     fireEvent.click(screen.getByRole('button', { name: `insight ${from}` }))
@@ -187,16 +253,33 @@ describe('a kind of chart that takes no saved event', () => {
   }
   const typesAsked = () => new Set(query.mock.calls.map(([{ spec }]) => spec.insightType))
 
-  it('says where one works and asks for nothing, and the way back loses nothing', async () => {
-    await open(trendOf(SIGNED_UP_KIND, 'purchase'))
-    await pickType('Trends', 'Retention')
+  it.each([
+    ['Retention', [SIGNED_UP_KIND, 'purchase']],
+    // It is about a single event.
+    ['New and lost', [SIGNED_UP_KIND]],
+  ])('says where one works and asks for nothing, and the way back loses nothing: %s', async (type, kinds) => {
+    await open(trendOf(...kinds))
+    await pickType('Trends', type)
     expect(screen.getByText('Saved events work in Trends and Funnel')).toBeTruthy()
     expect(screen.getByText('Pick another event for this chart')).toBeTruthy()
     expect(screen.getByText('Signed up')).toBeTruthy()
     expect(typesAsked()).toEqual(new Set([InsightType.TRENDS]))
 
-    await pickType('Retention', 'Trends')
+    await pickType(type, 'Trends')
     expect(screen.queryByText('Saved events work in Trends and Funnel')).toBeNull()
+    expect(query.mock.lastCall?.[0].spec.events).toMatchObject(kinds.map(kind => ({ event: { kind } })))
+  })
+
+  // A flow has events of its own.
+  it('is asked for without it where that is a user flow, and the way back has it again', async () => {
+    await open(trendOf(SIGNED_UP_KIND, 'purchase'))
+    await pickType('Trends', 'User flow')
+    const flow = query.mock.lastCall?.[0].spec as InsightQuerySpec
+    expect(flow.insightType).toBe(InsightType.USER_FLOW)
+    expect(eventNames(flow).filter(isSavedKind)).toEqual([])
+    expect(screen.queryByText('Saved events work in Trends and Funnel')).toBeNull()
+
+    await pickType('User flow', 'Trends')
     expect(query.mock.lastCall?.[0].spec.events).toMatchObject([
       { event: { kind: SIGNED_UP_KIND } },
       { event: { kind: 'purchase' } },
@@ -205,8 +288,20 @@ describe('a kind of chart that takes no saved event', () => {
 })
 
 describe('a saved event that was deleted', () => {
-  it('is named in place of the chart, which asks for nothing', async () => {
-    await open(trendOf('purchase', OLD_TRIAL_KIND))
+  // No other split would help the second.
+  it.each<[string, Spec]>([
+    ['a trend', trendOf('purchase', OLD_TRIAL_KIND)],
+    [
+      'a funnel that is split by its last step',
+      {
+        ...trendOf('page_view', OLD_TRIAL_KIND, 'purchase'),
+        insightType: InsightType.FUNNEL,
+        breakdowns: [{ property: 'coupon' }],
+        breakdownStep: 3,
+      },
+    ],
+  ])('is named in place of the chart, which asks for nothing: %s', async (_, spec) => {
+    await open(spec)
     expect(screen.getByText('“Trial started” was deleted')).toBeTruthy()
     expect(screen.getByText('Pick another event for this chart')).toBeTruthy()
     expect(query).not.toHaveBeenCalled()

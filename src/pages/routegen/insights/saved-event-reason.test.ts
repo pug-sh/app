@@ -6,7 +6,8 @@ import { savedEventReason } from './saved-event-reason'
 
 type Spec = MessageInitShape<typeof InsightQuerySpecSchema>
 
-const { TRENDS, WEEKDAY_HOUR, SEGMENTATION, FUNNEL, RETENTION, HOW_OFTEN, SESSION_STATS } = InsightType
+const { TRENDS, WEEKDAY_HOUR, SEGMENTATION, FUNNEL } = InsightType
+const { RETENTION, HOW_OFTEN, NEW_AND_LOST, SESSION_STATS, USER_FLOW } = InsightType
 const LISTED = [SIGNED_UP, OLD_TRIAL]
 
 const about = (insightType: InsightType, ...kinds: string[]): Spec => ({
@@ -24,6 +25,8 @@ describe('why a chart with a saved event is not asked for', () => {
   it.each<[string, Spec]>([
     ['a retention', about(RETENTION, 'purchase', SIGNED_UP_KIND)],
     ['how often', about(HOW_OFTEN, SIGNED_UP_KIND)],
+    ['new and lost', about(NEW_AND_LOST, SIGNED_UP_KIND)],
+    ['what people did after one', { insightType: USER_FLOW, userFlow: { after: { kind: SIGNED_UP_KIND } } }],
     ['sessions', { insightType: SESSION_STATS, session: { scope: { kind: SIGNED_UP_KIND } } }],
     ['a retention with a deleted one', about(RETENTION, OLD_TRIAL_KIND, 'purchase')],
   ])('is its kind where that takes none, whether or not the list is there: %s', (_, spec) => {

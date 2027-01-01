@@ -72,7 +72,8 @@ const placeLabels = (
   const placed: (Box & { value: number; text: string })[] = []
   const height = LABEL_HEIGHT * rootScale()
   for (const { label, value } of goals) {
-    const number = formatValue(value, valueFormat, 'full')
+    // As it was typed: 28%, where a measured rate reads 28.0%.
+    const number = formatValue(value, valueFormat && { ...valueFormat, isRate: false }, 'full')
     // Half of the plot at most, so two close goals fit side by side.
     const name = shorten(label, (width - LABEL_GAP) / 2 - labelWidth(` · ${number}`))
     const text = name ? `${name} · ${number}` : number

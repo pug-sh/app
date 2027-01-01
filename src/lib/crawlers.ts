@@ -78,6 +78,8 @@ export const specReadsBotOnlyData = (spec: MessageInitShape<typeof InsightQueryS
     spec.topK?.scope,
     spec.map?.scope,
     spec.userFlow?.scope,
+    spec.userFlow?.after,
+    spec.userFlow?.before,
     spec.session?.scope,
     spec.retentionSpend?.event,
   ]

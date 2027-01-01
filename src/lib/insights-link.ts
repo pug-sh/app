@@ -1,5 +1,5 @@
 import { clone, create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { DurationSchema, timestampDate } from '@bufbuild/protobuf/wkt'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   type EventFilter,
@@ -17,6 +17,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
   TopKQuery_Dimension,
+  UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { type ActiveFilter, createFilter, propertySource } from '@/components/event-filters/filter-model'
@@ -25,10 +26,12 @@ import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
+import { startOfDay } from '@/lib/date-presets'
 import type { FunnelPeople } from '@/lib/funnel-people'
 import { autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
+import { isListed, type PathPeople } from '@/lib/path-people'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
-import { countedBy, hasSavedEvent, type Saved } from '@/lib/saved-events'
+import { countedBy, hasSavedEvent, isSavedKind, type Saved } from '@/lib/saved-events'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
 import { SERVER_BREAKDOWN_LIMIT } from '@/pages/routegen/dashboards/constants'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
@@ -40,19 +43,20 @@ import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpe
 import { hasValues } from '@/pages/routegen/insights/retention-totals'
 import { isSessionMeasure } from '@/pages/routegen/insights/sessions'
 import { DEFAULT_TOP_K } from '@/pages/routegen/insights/top-k'
-import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
+import { DEFAULT_USER_FLOW_SCOPE, pickedEvent, userFlowSpecIncompleteReason } from '@/pages/routegen/insights/user-flow'
 import { boardRangeStart } from '@/pages/routegen/insights/weekday-hour-view'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
-const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR } = InsightType
+const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, HOW_OFTEN, WEEKDAY_HOUR, NEW_AND_LOST } = InsightType
 
 // What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
-// the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
+// the page has no row for an event without a name. So those filters join the chart's own, which asks for the same. Not
+// in a flow with an event of its own, which the chart's filters are about.
 const pageState = (spec: InsightQuerySpec) => {
   const state = parseSpec(spec)
   const scope = (spec.topK ?? spec.map ?? spec.userFlow)?.scope
-  if (!scope || scope.kind) return state
+  if (!scope || scope.kind || pickedEvent(spec.userFlow)) return state
   return {
     ...state,
     propFilters: [...state.propFilters, ...scope.filters.map(fromProtoFilter)],
@@ -176,6 +180,67 @@ export const chartHref = (
   return `/insights?${insightsSearchFromSpec(spec, range, granularity, start)}`
 }
 
+// How long people have from one step of a funnel to the next. None where a path can't take as long: whoever needed more
+// time got there in the funnel, and would be among those who didn't. Without a limit of its own a funnel ends with its
+// dates, and a path goes on after them. So only in dates that run to today are both about the same people, and whole
+// days are as good as the exact time.
+const timeLimit = ({ conversionWindow }: InsightQuerySpec, { from, to }: { from: Date; to: Date }) => {
+  const longest = (QUERY_LIMITS.flowReach ?? Infinity) * 1000
+  const within = (time: number) => create(DurationSchema, { seconds: BigInt(time / 1000) })
+  if (conversionWindow) {
+    const time = Number(conversionWindow.seconds) * 1000
+    return time > longest ? undefined : within(time)
+  }
+  if (to < startOfDay(new Date())) return undefined
+  // The last 30 days are the 30 before today, and its hours so far. Rounded, since the clocks can change in them.
+  const daysBefore = Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / DAY_MS)
+  if (daysBefore * DAY_MS > longest) return undefined
+  return within(Math.min(Math.ceil((to.getTime() - from.getTime()) / DAY_MS) * DAY_MS, longest))
+}
+
+export interface InsteadLink {
+  href: string
+  // Whether the page has people whom the funnel doesn't count, since they skipped its earlier steps. Paths know only
+  // the step before.
+  hasSkippers: boolean
+}
+
+/**
+ * The insights page with what people did who got to the step before one of a funnel, and not to that one. Steps count
+ * from 1. A funnel asks the chart's filters of every step, and paths only of the first event, so both events get them.
+ * None where a path can't ask for the same: a funnel that counts each try, a saved event, or filters of which one is
+ * enough.
+ */
+export const insteadLink = (
+  funnel: InsightQuerySpec,
+  step: number,
+  range: { from: Date; to: Date },
+): InsteadLink | undefined => {
+  const [from, to] = funnel.events.slice(step - 2, step).map(({ event }) => event)
+  const within = timeLimit(funnel, range)
+  if (step < 2 || !from || !to || !within || isSavedKind(from.kind) || isSavedKind(to.kind)) return undefined
+  if (funnel.sameProperties.length > 0 || takesEither(funnel)) return undefined
+  const filtered = ({ kind, filters }: EventFilter) => ({
+    kind,
+    filters: [...filters, ...funnel.filterGroups.flatMap(({ filters }) => filters)],
+  })
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: USER_FLOW,
+    userFlow: {
+      nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+      after: filtered(from),
+      before: filtered(to),
+      within,
+      didNotArrive: true,
+    },
+    includeBots: funnel.includeBots,
+    includeCookieless: funnel.includeCookieless,
+  })
+  if (userFlowSpecIncompleteReason(spec)) return undefined
+  const href = chartHref(spec, range, autoGranularity(range), { exactStart: true })
+  return href === undefined ? undefined : { href, hasSkippers: step > 2 }
+}
+
 // A page that lists events or people, and the bots switch as the tile has it: undefined where the page includes bots by
 // itself.
 export interface ListTarget {
@@ -198,6 +263,7 @@ export const listTarget = (
     eventFilters: EventFilterEntry[]
     propFilters: ActiveFilter[]
     funnelPeople?: FunnelPeople
+    pathPeople?: PathPeople
     timeRange: { from: Date; to: Date }
   },
   includeBots: boolean | undefined,
@@ -220,26 +286,41 @@ const drawnRows = ({ events, formulas }: InsightQuerySpec) => {
 
 const ANY_EVENT = create(EventFilterSchema)
 
+const scopesOf = (spec: InsightQuerySpec) => {
+  const { after, before } = spec.userFlow ?? {}
+  if (after || before) return [after, before].filter(event => event !== undefined)
+  const scoped = spec.session ?? spec.topK ?? spec.map ?? spec.userFlow
+  return scoped ? [scoped.scope] : drawnRows(spec).map(({ event }) => event)
+}
+
 // What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
 // without a kind is any event, by its filters. A saved event gives way to the ones that it counts, and with one of which
 // nobody knows them, there are none at all.
 const subjectsOf = (spec: InsightQuerySpec, saved?: Saved) => {
-  const scoped = spec.session ?? spec.topK ?? spec.map ?? spec.userFlow
-  const scopes = scoped ? [scoped.scope] : drawnRows(spec).map(({ event }) => event)
-  const counted = scopes.map(scope => countedBy(scope ?? ANY_EVENT, saved))
+  const counted = scopesOf(spec).map(scope => countedBy(scope ?? ANY_EVENT, saved))
   if (counted.some(events => events.length === 0)) return []
   const subjects = counted.flat().map(({ kind, filters }) => ({ kind, filters: filters.map(fromProtoFilter) }))
   return [...new Map(subjects.map(subject => [JSON.stringify(subject), subject])).values()]
 }
 
+// A flow between two events, with the chart's filters on the first one, which they are about.
+const filteredAtStart = (spec: InsightQuerySpec) => {
+  if (!spec.userFlow?.after) return spec
+  const own = clone(InsightQuerySpecSchema, spec)
+  own.userFlow?.after?.filters.push(...own.filterGroups.flatMap(({ filters }) => filters))
+  own.filterGroups = []
+  return own
+}
+
 // The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
-const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, saved?: Saved): TileLinks['events'] => {
+const eventsLink = (chart: InsightQuerySpec, range: { from: Date; to: Date }, saved?: Saved): TileLinks['events'] => {
   // Its second event counts up to now, so a list that ends with the chart's range could leave some out.
-  if (hasValues(spec)) return undefined
+  if (hasValues(chart) || takesEither(chart)) return undefined
+  const spec = filteredAtStart(chart)
   const subjects = subjectsOf(spec, saved)
   const any = subjects.find(({ kind }) => !kind)
   // It lists the events it names, or any event, never both.
-  if (subjects.length === 0 || (any && subjects.length > 1) || takesEither(spec)) return undefined
+  if (subjects.length === 0 || (any && subjects.length > 1)) return undefined
 
   const eventFilters = any ? [] : subjects.map(({ kind, filters }) => createEntry(kind, { filters }))
   const propFilters = [...parseSpecPropFilters(spec), ...(any?.filters ?? [])]
@@ -257,8 +338,10 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }, sav
   return listTarget('/events', { eventFilters, propFilters, timeRange: range }, includeBots)
 }
 
-// Whether a chart follows people from event to event, so that no list of events or people is what it counts.
-const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
+// Whether a chart follows people from event to event, or from week to week, so that no list of events or people is what
+// it counts.
+const followsPeople = ({ insightType }: InsightQuerySpec) =>
+  [FUNNEL, RETENTION, USER_FLOW, NEW_AND_LOST].includes(insightType)
 
 // The drawn row whose measure each person gets a number by. None where the rows measure the event in several ways: of an
 // amount over a count, neither is what the chart shows. A row of unique users counts the people themselves, so it leaves
@@ -321,6 +404,14 @@ const funnelPeopleLink = (
   return listTarget('/profiles', state, undefined)
 }
 
+// The Profiles page with whom a flow of people counts at a place: by its whole query, so that they are the same people.
+// It has bots in it where the flow does, whatever the page's switch says.
+const pathPeopleLink = (people: PathPeople, range: { from: Date; to: Date }): TileLinks['people'] => {
+  const { spec, node, next } = people
+  if (specReadsBotOnlyData(spec) || !isListed(node) || (next && !isListed(next))) return undefined
+  return listTarget('/profiles', { eventFilters: [], propFilters: [], pathPeople: people, timeRange: range }, undefined)
+}
+
 // Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
 // property, so it passes what the whole page asks as `pageSpec`, for the events and the people. `saved` is for a tile that
 // can have a saved event, whose events and people are missing without it.
@@ -345,9 +436,12 @@ export const tileLinks = (
 }
 
 // The pages that a part of a chart opens, each missing as a tile's is.
-export type PartLinks = Pick<TileLinks, 'events' | 'people'>
+export type PartLinks = Pick<TileLinks, 'events' | 'people'> & {
+  // Insights, with what those did who dropped off before a step of a funnel.
+  instead?: InsteadLink
+}
 
-// What one line, bar, row or country of a chart counts, or one step of a funnel.
+// What one line, bar, row or country of a chart counts, one step of a funnel, or one place in the paths of an event.
 export interface ChartPart {
   // The events of the chart's query that it counts, by their index there, or all of them.
   events?: number[]
@@ -357,6 +451,8 @@ export interface ChartPart {
   values?: Record<string, string>
   // The people on one side of a funnel's step. Nothing else of a funnel leads anywhere.
   funnel?: Pick<FunnelPeople, 'side' | 'step'>
+  // The people at a place in the paths of an event. Nothing else of those leads anywhere.
+  path?: Omit<PathPeople, 'spec'>
 }
 
 // A chart's query with only what a part of it counts. It keeps its splits, by which a chart can have bots in it.
@@ -392,11 +488,16 @@ export const partLinks = (
   part: ChartPart = {},
   saved?: Saved,
 ): PartLinks => {
-  const { values = {}, funnel } = part
+  const { values = {}, funnel, path } = part
   if (funnel) {
-    const people = { spec, ...funnel, ...(hasBreakdown(values) && { part: values }) }
-    return { people: funnelPeopleLink(people, range, saved) }
+    // Paths can't ask for the people in one part of a split.
+    if (hasBreakdown(values)) return { people: funnelPeopleLink({ spec, ...funnel, part: values }, range, saved) }
+    return {
+      people: funnelPeopleLink({ spec, ...funnel }, range, saved),
+      instead: funnel.side === 'before' ? insteadLink(spec, funnel.step, range) : undefined,
+    }
   }
+  if (path) return { people: pathPeopleLink({ spec, ...path }, range) }
   if (followsPeople(spec) || takesEither(spec)) return {}
   if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
   if (spec.session && hasBreakdown(values)) return {}

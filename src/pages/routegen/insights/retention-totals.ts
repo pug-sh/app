@@ -65,7 +65,10 @@ const ROW_HEADS: Partial<Record<Granularity, MessageDescriptor>> = {
   [Granularity.MONTH]: msg({ context: 'over dates', message: 'Month' }),
 }
 
-/** What stands over the dates that people started on, in every table of a retention and in its file. */
+/**
+ * What stands over the dates that people started on, in every table of a retention and in its file, and over the bars of
+ * New and lost in its own.
+ */
 export const rowHead = (granularity: Granularity) => i18n._(ROW_HEADS[granularity] ?? DAY_HEAD)
 
 // How many hours, days, weeks or months after the first each column stands for, the most telling first. The highest is

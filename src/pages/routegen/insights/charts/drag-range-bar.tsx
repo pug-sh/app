@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { BookOpen, ContactRound, Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
+import { BookOpen, ContactRound, Filter, Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
 import {
   memo,
   type ReactNode,
@@ -25,6 +25,7 @@ import type { ChartPart, ListTarget, PartLinks } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { ExplainPanel } from '../explain/explain-panel'
 import { explainBlocked } from '../explain/explain-request'
+import { bucketFunnelText } from '../over-time-words'
 import { type Bucket, cutToChart, isSameSpan } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { useBucketAt, useDraggedRange, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
@@ -43,8 +44,8 @@ interface DrawnSeries {
 }
 
 // Marks the buckets a person drags across on a time-series chart, or the one they click, which ChartTooltip names, and
-// offers to say why they moved, to zoom in to them, to see their events and people, or to write a note on them once
-// they let go. Neither leads to anything without an AnnotationsProvider.
+// offers to say why they moved, to zoom in to them, to see their events and people, or one bucket's funnel, or to write
+// a note on them once they let go. Neither leads to anything without an AnnotationsProvider.
 export const DragRangeBar = memo(function DragRangeBar(series: DrawnSeries) {
   const annotations = use(ChartAnnotationsContext)
   return annotations && <DraggedRange annotations={annotations} {...series} />
@@ -58,7 +59,7 @@ Object.assign(DragRangeBar, { __isPostOverlay: true })
 const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground/10'
 
 function DraggedRange({ annotations, names, colors, parts }: { annotations: ChartAnnotations } & DrawnSeries) {
-  const { chartQuery, figure, granularity, range, timeZone, canWrite, zoom } = annotations
+  const { chartQuery, figure, granularity, range, timeZone, canWrite, zoom, showFunnel } = annotations
   const { containerRef, margin, width, innerHeight, xScale, composedBarDataKeys } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { selection } = useChartHover()
@@ -172,6 +173,10 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
     zoom?.(timeOf(picked))
     setPicked(undefined)
   }
+  const showFunnelOf = (picked: Bucket) => {
+    showFunnel?.(timeOf(picked))
+    setPicked(undefined)
+  }
   // Which series the bar is about, where that is one of several. Without one, as after a drag, it is about them all.
   const index = picked?.series === undefined ? -1 : keys.indexOf(picked.series)
   const part = parts?.[names.length === 1 ? 0 : index]
@@ -277,6 +282,12 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
                   <span className="truncate">
                     <Trans>Zoom in</Trans>
                   </span>
+                </Button>
+              ) : null}
+              {showFunnel && isOne && granularity ? (
+                <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => showFunnelOf(picked)}>
+                  <Filter aria-hidden />
+                  <span className="truncate">{bucketFunnelText(granularity)}</span>
                 </Button>
               ) : null}
               <SeeLinks

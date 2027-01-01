@@ -56,15 +56,18 @@ const linesIn = (words: string, width: number) => {
   return halves.find(lines => lines.every(line => labelWidth(line) <= width)) ?? []
 }
 
-// What the words stand on: the axis, or the line under the lowest gap that is `room` high.
-const useFloor = ({ from }: OpenEnd, goals: readonly Goal[], room: number) => {
-  const { data, lines, innerHeight } = useChartStable()
+// What the words stand on: the axis, or the line under the lowest gap that is `room` high as far as `right`, where they
+// end.
+const useFloor = ({ dates, from }: OpenEnd, goals: readonly Goal[], room: number, right: number) => {
+  const { data, lines, innerHeight, xScale } = useChartStable()
   const yScale = useSettledYScale()
+  const beside = dates.slice(from).findIndex(date => (xScale(date) ?? 0) >= right)
+  const end = beside < 0 ? dates.length : from + beside + 1
   const inStrip = lines.map(({ dataKey }) => {
     const at = data.map(row => (Number.isFinite(row[dataKey]) ? yScale(Number(row[dataKey])) : Number.NaN))
     // Halfway to the first bucket there, where it comes in, SERIES_CURVE has gone a quarter of the way or more.
     const entry = from > 0 ? [at[from - 1] + (at[from] - at[from - 1]) / 4] : []
-    return [...entry, ...at.slice(from)].filter(Number.isFinite)
+    return [...entry, ...at.slice(from, end)].filter(Number.isFinite)
   })
   const fromBelow = [...inStrip, ...goals.map(({ value }) => [yScale(value)])].toSorted(
     (a, b) => Math.max(...b) - Math.max(...a),
@@ -96,7 +99,8 @@ export function OpenShade({
   const width = innerWidth - left
   const words = linesIn(isCounting ? t`Still counting` : t`Incomplete`, width - 2 * SIDE_GAP)
   const height = LINE_HEIGHT * rootScale()
-  const floor = useFloor(open, goals, BOTTOM_GAP + words.length * height)
+  const right = left + SIDE_GAP + Math.max(...words.map(labelWidth))
+  const floor = useFloor(open, goals, BOTTOM_GAP + words.length * height, right)
   const firstLine = floor - BOTTOM_GAP - (words.length - 1) * height
   const lines = firstLine >= TOP_GAP ? words : []
 

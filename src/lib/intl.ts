@@ -52,6 +52,16 @@ export const formatPercent = (share: number, digits = 0) => {
   return numberFormat({ style: 'percent', ...exactly(digits) }).format(rounded)
 }
 
+/** Writes a share as a rate: `27.4%`, and with two digits below 1%, or a few of many would read as nobody. */
+export const formatRate = (share: number) =>
+  numberFormat({
+    style: 'percent',
+    ...exactly(1),
+    minimumSignificantDigits: 2,
+    maximumSignificantDigits: 2,
+    roundingPriority: 'morePrecision',
+  }).format(share)
+
 /** Writes a range of shares of a hundred, with one sign for both ends: `40.4–59.6%`. */
 export const formatPercentRange = (from: number, to: number, digits = 0) =>
   `${numberFormat(exactly(digits)).format(Number(from.toFixed(digits)))}–${formatPercent(to, digits)}`
@@ -80,6 +90,18 @@ export const formatShare = (share: number) =>
 /** Writes a length of time in one unit: `8 hours`. */
 export const formatSpan = (count: number, unit: string) =>
   numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
+
+const SPANS = [
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+] as const
+
+/** Writes seconds in the largest unit that they fill: `2 hours`, or `90 minutes`. */
+export const formatWholeSpan = (seconds: number) => {
+  const [unit, size] = SPANS.find(([, size]) => seconds % size === 0) ?? (['second', 1] as const)
+  return formatSpan(seconds / size, unit)
+}
 
 const agoFormat = kept(
   (locale, options: Intl.RelativeTimeFormatOptions) => new Intl.RelativeTimeFormat(locale, options),

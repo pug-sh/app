@@ -4,7 +4,7 @@ import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { resolveKind } from './event-aliases'
 import { EVENT_NAME, limitViolation } from './query-limits'
-import { isSavedKind } from './saved-events'
+import { isSavedKind, kindsOf, type Saved } from './saved-events'
 
 /** Reads what somebody typed as an event's name, which has no spaces. */
 export const asName = (typed: string) => typed.trim().replace(/\s+/g, '_')
@@ -92,3 +92,9 @@ const MOST_NAMES = 1000
  */
 export const isUnseen = (events: readonly EventNameMeta[] | null | undefined, kind: string) =>
   kind !== '' && !!events && events.length < MOST_NAMES && !events.some(({ name }) => name === kind)
+
+/** The same of a chart's event. A saved one hasn't come in while none of the events that it counts has. */
+export const isKindUnseen = (events: readonly EventNameMeta[] | null | undefined, kind: string, saved: Saved) => {
+  const counted = kindsOf(kind, saved) ?? []
+  return counted.length > 0 && counted.every(each => isUnseen(events, each))
+}

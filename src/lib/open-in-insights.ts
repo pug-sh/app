@@ -229,10 +229,10 @@ export const peopleChartHref = ({
 }
 
 /**
- * The insights page with the funnel that a list's people are from, over the list's own dates, to the second. The filters
- * on top of the list join the funnel's own.
+ * The insights page with the chart that a list's people are from, over the list's own dates, to the second. The filters
+ * on top of the list join the chart's own.
  */
-export const funnelChartHref = (
+export const listedChartHref = (
   { spec }: Pick<FunnelPeople, 'spec'>,
   { range, propFilters }: { range: TimeRange; propFilters: readonly ActiveFilter[] },
 ) => {
