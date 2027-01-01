@@ -1,3 +1,4 @@
+import type { MotionValue } from 'motion/react'
 import { useLayoutEffect, useState } from 'react'
 
 // The box under the pointer is drawn over the page, since a dashboard's tile cuts all that is in it. Nothing imports
@@ -67,13 +68,21 @@ const viewIn = (element: HTMLElement | null) => {
   return view
 }
 
+// A box glides to its place. Where it is past an edge now, since it has grown there or its chart has moved, it goes back
+// at once: on a glide back it would be cut until it arrives.
+const keepOnItsWay = (now: MotionValue<number>, keep: (place: number) => number) => {
+  const place = now.get()
+  if (keep(place) !== place) now.jump(keep(place))
+}
+
 /**
  * Keeps a box in view, from where upstream puts it beside its bar or day, all in px from the chart's corner. It takes
  * the other side rather than lie on that day, and where neither side has room, its names are cut before the numbers to
- * the right of them.
+ * the right of them. `now` is where it is drawn until it has glided there.
  */
 export const placeBox = (
   box: { flipped: boolean; left: number; top: number; width: number; height: number; x: number; offset: number },
+  now: { left: MotionValue<number>; top: MotionValue<number> },
   chart: HTMLElement,
   layer: HTMLElement,
 ) => {
@@ -81,11 +90,15 @@ export const placeBox = (
   const view = viewIn(layer === chart ? chart : layer.parentElement)
   const first = view.left - at.left + CLEAR
   const last = view.right - at.left - CLEAR - box.width
+  const highest = view.top - at.top + CLEAR
+  const lowest = view.bottom - at.top - CLEAR - box.height
+  const keepLeft = (left: number) => Math.min(Math.max(left, first), last)
+  const keepTop = (top: number) => Math.max(Math.min(top, lowest), highest)
+
+  keepOnItsWay(now.left, keepLeft)
+  keepOnItsWay(now.top, keepTop)
+
   const beside = box.x + box.offset
   const swaps = box.flipped && box.left < first && beside <= last
-  return {
-    flipped: box.flipped && !swaps,
-    left: swaps ? beside : Math.min(Math.max(box.left, first), last),
-    top: Math.max(Math.min(box.top, view.bottom - at.top - CLEAR - box.height), view.top - at.top + CLEAR),
-  }
+  return { flipped: box.flipped && !swaps, left: swaps ? beside : keepLeft(box.left), top: keepTop(box.top) }
 }

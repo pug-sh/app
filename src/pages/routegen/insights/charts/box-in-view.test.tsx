@@ -1,8 +1,9 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
+import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
 import { BarChart } from './bar-chart'
 
 const size = vi.hoisted(() => ({ width: 358, height: 280 }))
@@ -28,9 +29,10 @@ const PHONE_TILE = { left: 16, top: 300, width: 358, height: 300 }
 const TILE = '[data-testid="tile"]'
 
 type Place = typeof DESKTOP
-const at = { page: DESKTOP, tile: LEFT_TILE, scrolledBy: 0 }
+const START = { page: DESKTOP, tile: LEFT_TILE, scrolledBy: 0, box: BOX }
+const at = { ...START }
 // As low in its tile as the numbers on top of it leave it.
-const chartRect = () => ({ ...at.tile, top: at.tile.top + 150 - at.scrolledBy, height: 120 })
+const chartRect = () => ({ ...at.tile, top: at.tile.top + 150 - at.scrolledBy, height: at.tile.height - 180 })
 
 // happy-dom has no layout. What is placed right on the page stands where its own style puts it.
 const rectOf = (element: Element): Place => {
@@ -42,12 +44,33 @@ const rectOf = (element: Element): Place => {
   return { left: at.page.left + px(left), top: at.page.top + px(top), width: px(width), height: px(height) }
 }
 
+const resized = new Set<() => void>()
+// Another day or part can have a line more, or a longer one.
+const growTo = (box: Partial<typeof BOX>) => {
+  at.box = { ...at.box, ...box }
+  act(() => resized.forEach(report => report()))
+}
+
 beforeEach(() => {
-  Object.assign(at, { page: DESKTOP, tile: LEFT_TILE, scrolledBy: 0 })
+  Object.assign(at, START)
+  resized.clear()
   vi.stubGlobal('innerWidth', WINDOW.width)
   vi.stubGlobal('innerHeight', WINDOW.height)
-  vi.spyOn(window.HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(BOX.width)
-  vi.spyOn(window.HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(BOX.height)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(readonly report: () => void) {}
+      observe() {
+        resized.add(this.report)
+      }
+      unobserve() {}
+      disconnect() {
+        resized.delete(this.report)
+      }
+    },
+  )
+  vi.spyOn(window.HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => at.box.width)
+  vi.spyOn(window.HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => at.box.height)
   vi.spyOn(window.Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const { left, top, width, height } = rectOf(this)
     return new DOMRect(left, top, width, height)
@@ -117,7 +140,22 @@ const placeOfBox = () => {
   const { left, top } = rectOf(box()?.parentElement as HTMLElement)
   const x = left + Number.parseFloat(box()?.style.left ?? '')
   const y = top + Number.parseFloat(box()?.style.top ?? '')
-  return { left: x, right: x + BOX.width, top: y, bottom: y + BOX.height }
+  return { left: x, right: x + at.box.width, top: y, bottom: y + at.box.height }
+}
+
+const nextFrame = () => new Promise(requestAnimationFrame)
+// Every place it is drawn at, until it has rested for six looks in a row: one place where it doesn't glide.
+const wayOf = async (side: keyof ReturnType<typeof placeOfBox>) => {
+  await nextFrame()
+  const way = [placeOfBox()[side]]
+  for (let rested = 0; rested < 6; ) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+    await nextFrame()
+    const place = placeOfBox()[side]
+    rested = place === way.at(-1) ? rested + 1 : 0
+    if (rested === 0) way.push(place)
+  }
+  return way
 }
 
 const boxOver = async (index: number, where: Partial<typeof at> = {}) => {
@@ -158,26 +196,13 @@ describe('the box on a page', () => {
     expect(bottom).toBe(616)
   })
 
-  // Another day can have a line more.
-  it('is where it fits at once when it grows there, and never glides past the edge', async () => {
-    const resized: (() => void)[] = []
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(callback: () => void) {
-          resized.push(callback)
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
+  it('is where it fits at once when it grows there, or has a line less again', async () => {
     vi.stubGlobal('innerHeight', 620)
     const { top } = await boxOver(6)
-    vi.spyOn(window.HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(BOX.height + 28)
-    act(() => resized.forEach(callback => callback()))
-    for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame)
-    expect(placeOfBox().top).toBe(top - 28)
+    growTo({ height: BOX.height + 28 })
+    expect(await wayOf('top')).toEqual([top - 28])
+    growTo({ height: BOX.height })
+    expect(await wayOf('top')).toEqual([top])
   })
 
   it('keeps its head in a window lower than itself', async () => {
@@ -223,6 +248,32 @@ describe('the box on a page', () => {
     expect(placeOfBox().top).toBe(top + 40)
   })
 
+  // Each from a place where that edge holds the box already, and on by 40 px.
+  it.each([
+    { edge: 'lower', from: { scrolledBy: -270 }, to: { scrolledBy: -310 }, side: 'bottom', stays: 896 },
+    { edge: 'upper', from: { scrolledBy: 500 }, to: { scrolledBy: 540 }, side: 'top', stays: 4 },
+    {
+      edge: 'left',
+      from: { page: PHONE, tile: PHONE_TILE },
+      to: { tile: { ...PHONE_TILE, left: -24 } },
+      side: 'left',
+      stays: 4,
+    },
+    {
+      edge: 'right',
+      from: { tile: { ...RIGHT_TILE, left: 1000 } },
+      to: { tile: { ...RIGHT_TILE, left: 1040 } },
+      side: 'right',
+      stays: 1276,
+    },
+  ] as const)('stays in view at the $edge edge, where a new answer moves its chart on', async edge => {
+    const { rerender, ...before } = await boxOver(edge.edge === 'right' ? 0 : 3, edge.from)
+    expect(before[edge.side]).toBe(edge.stays)
+    Object.assign(at, edge.to)
+    rerender(onPage(inTile(chartWith(60))))
+    expect(await wayOf(edge.side)).toEqual([edge.stays])
+  })
+
   it('can be as wide as a share of its chart, and lets the pointer through', async () => {
     await boxOver(6)
     const around = box()?.parentElement as HTMLElement
@@ -249,6 +300,106 @@ describe('the box on a page', () => {
     rerender(onPage(inTile(null)))
     expect(page().children).toHaveLength(1)
     expect(box()).toBeNull()
+  })
+})
+
+// As the user flow, the sunburst and the treemap have it.
+describe('the box beside the pointer, without a top of its own', () => {
+  const TALL_TILE = { ...RIGHT_TILE, top: 0, height: 880 }
+  const Follower = ({ x, y }: { x: number; y: number }) => {
+    const chart = useRef<HTMLDivElement>(null)
+    return (
+      <div ref={chart}>
+        <TooltipBox
+          containerRef={chart}
+          containerWidth={at.tile.width}
+          containerHeight={chartRect().height}
+          // Stiffer than ours, so that it rests sooner.
+          springConfig={{ stiffness: 900, damping: 60 }}
+          x={x}
+          y={y}
+          visible
+        >
+          {null}
+        </TooltipBox>
+      </div>
+    )
+  }
+  const follow = (x: number, y: number) => onPage(inTile(<Follower x={x} y={y} />))
+  const boxAt = async (x: number, y: number, where: Partial<typeof at> = {}) => {
+    Object.assign(at, { tile: TALL_TILE }, where)
+    const view = render(follow(x, y))
+    await nextFrame()
+    return { ...view, ...placeOfBox() }
+  }
+
+  it('glides after the pointer', async () => {
+    const { rerender, top } = await boxAt(300, 200)
+    rerender(follow(300, 300))
+    const way = await wayOf('top')
+    expect(way.length).toBeGreaterThan(3)
+    expect(way.at(-1)).toBe(top + 100)
+  })
+
+  it('glides after it down to the edge of the window too, and not past that', async () => {
+    vi.stubGlobal('innerHeight', 700)
+    const { rerender } = await boxAt(300, 200)
+    rerender(follow(300, 600))
+    const way = await wayOf('bottom')
+    expect(way.length).toBeGreaterThan(3)
+    expect(Math.max(...way)).toBe(696)
+    expect(way.at(-1)).toBe(696)
+  })
+
+  it('is where it fits at once when it grows at the edge of the window', async () => {
+    vi.stubGlobal('innerHeight', 700)
+    const { bottom } = await boxAt(300, 600)
+    expect(bottom).toBe(696)
+    growTo({ height: BOX.height + 28 })
+    expect(await wayOf('bottom')).toEqual([696])
+  })
+
+  it('stays in view where it grows while it follows the pointer, and glides on from there', async () => {
+    vi.stubGlobal('innerHeight', 700)
+    const { rerender, bottom } = await boxAt(300, 500)
+    expect(bottom).toBe(696)
+    rerender(follow(300, 300))
+    growTo({ height: BOX.height + 90 })
+    const way = await wayOf('bottom')
+    expect(way.length).toBeGreaterThan(3)
+    expect(Math.max(...way)).toBeLessThanOrEqual(696)
+    expect(way.at(-1)).toBe(chartRect().top + 300 + at.box.height / 2)
+  })
+
+  it('stays in view at the right edge of the page, where it grows and takes the other side', async () => {
+    const page = { ...DESKTOP, width: TALL_TILE.left + TALL_TILE.width + 8 - DESKTOP.left }
+    const { left, right } = await boxAt(90, 200, { page })
+    expect(left).toBe(TALL_TILE.left + 90 + 16)
+    expect(right).toBeLessThan(987)
+    growTo({ width: BOX.width + 70 })
+    const way = await wayOf('right')
+    expect(way.length).toBeGreaterThan(3)
+    expect(Math.max(...way)).toBeLessThanOrEqual(987)
+    expect(way.at(-1)).toBe(TALL_TILE.left + 90 - 16)
+  })
+
+  it('has its numbers in view at once where it grows on a page narrower than itself', async () => {
+    vi.stubGlobal('innerWidth', 200)
+    const { right } = await boxAt(100, 200, {
+      page: { ...PHONE, width: 200 },
+      tile: { ...PHONE_TILE, width: 171, height: 880 },
+    })
+    expect(right).toBe(196)
+    growTo({ width: BOX.width + 40 })
+    expect(await wayOf('right')).toEqual([196])
+  })
+
+  it('stays at the edge of the window at once where its chart moves on', async () => {
+    vi.stubGlobal('innerHeight', 700)
+    const { rerender } = await boxAt(300, 600)
+    at.scrolledBy = -40
+    rerender(follow(300, 600))
+    expect(await wayOf('bottom')).toEqual([696])
   })
 })
 

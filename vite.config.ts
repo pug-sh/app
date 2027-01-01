@@ -91,13 +91,15 @@ const CHART_PATCHES: Record<string, [from: string, to: string][]> = {
     ],
     [
       'const updateFlip = () =>',
-      'Object.assign(target, placeBox({ ...target, top: topOverride ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, chart, container)); const updateFlip = () =>',
+      'Object.assign(target, placeBox({ ...target, top: topOverride ?? target.top, width: tooltipWidthRef.current, height: tooltipHeightRef.current, x, offset }, { left: animatedLeft, top: animatedTop }, chart, container)); const updateFlip = () =>',
     ],
     [
       'if (topOverride === undefined) {\n        moveTo(animatedTop, ty, snap);',
       '{\n        moveTo(animatedTop, ty, snap || topOverride !== undefined);',
     ],
     ['(topOverride ?? animatedTop)', 'animatedTop'],
+    // With every render, since a new answer can move the chart without changing anything in this list.
+    ['place(false);\n  }, [', 'place(false);\n  }, void ['],
   ],
   // Only a chart of named bars takes its scale from here.
   'y-axis-scales.ts': [['.domain(domain)\n      .nice()', '.domain(domain)\n      .nice(6)']],
