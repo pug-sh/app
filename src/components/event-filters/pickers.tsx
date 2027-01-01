@@ -48,6 +48,10 @@ const PickerGroupItems = ({ group }: { group: PickerGroup }) => (
 
 const queryable = (keys: PropertyKeyMeta[] = []) => keys.filter(({ name }) => isQueryable(name))
 
+// There is no scrollbar, and nine rows end where the usual list does. A taller one shows that another group follows.
+const FULL_ROWS = 9
+const TALL_LIST = 'max-h-[min(21rem,calc(var(--available-height)-3rem))]'
+
 export const PropertyPickerList = ({
   schema,
   schemaError,
@@ -76,13 +80,14 @@ export const PropertyPickerList = ({
   const profileKeys = withProfile ? queryable(schema?.profilePropertyKeys) : []
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
   const hasOthers = leadingGroups.length > 0 || !!trailingGroup || autoKeys.length + profileKeys.length > 0
+  const isFilled = leadingGroups.some(({ items }) => items.length >= FULL_ROWS)
   // Nothing has been counted of an event that hasn't come in.
   const countOf = ({ count }: PropertyKeyMeta) => (schema?.unseen ? null : compactNumber(count))
 
   return (
     <Command>
       <CommandInput placeholder={placeholder} className="text-xs" />
-      <CommandList label={t`Suggestions`}>
+      <CommandList label={t`Suggestions`} className={isFilled ? TALL_LIST : undefined}>
         {/* cmdk draws its empty line only when no item matches, so the trailing group would hide the schema's state. */}
         {trailingGroup && !schema ? (
           <div className="py-4 text-center text-xs">{schemaMessage}</div>

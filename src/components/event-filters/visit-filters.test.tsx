@@ -107,6 +107,17 @@ describe('the group Visit in + Filter', () => {
     expect(await groups()).toEqual([group, ['System', '$country']].filter(Boolean))
   })
 
+  // There is no scrollbar, so the next group has to show that more follow.
+  it('makes the list taller where its rows would fill it', () => {
+    const list = () => document.querySelector('[data-slot="command-list"]')?.className
+    const both = project(['page_view', 'screen_view'], ['$pathname', 'screenName', ...SOURCES])
+    openBuilder({ visitsOf: both })
+    expect(list()).toContain('max-h-[min(21rem,')
+    cleanup()
+    openBuilder({ visitsOf: WEBSITE })
+    expect(list()).toContain('max-h-72')
+  })
+
   const headings = async () => (await groups()).map(([heading]) => heading)
 
   it('is only there where a whole chart is filtered', async () => {
