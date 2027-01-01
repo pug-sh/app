@@ -275,7 +275,6 @@ const serializePath = (config: UserFlowConfig) => {
     from: after,
     to: before,
     within: config.within && Number(config.within.seconds),
-    leaveOut: config.leaveOut.length > 0 ? config.leaveOut : undefined,
     didNotArrive: (config.form === 'between' && config.didNotArrive) || undefined,
   }
 }
@@ -286,6 +285,7 @@ export const serializeUserFlowConfig = (config: UserFlowConfig) => ({
   groupBy: config.groupBy,
   scope: config.scope,
   steps: hasUsualSteps(config) ? undefined : config.steps,
+  leaveOut: config.leaveOut.length > 0 ? config.leaveOut : undefined,
   ...(config.form !== 'start' && serializePath(config)),
 })
 
@@ -341,7 +341,6 @@ export const buildUserFlowQuery = (config: UserFlowConfig) => {
     after: after && toEvent(after),
     before: before && toEvent(before),
     within: config.within,
-    leaveOut: config.leaveOut,
     didNotArrive: (form === 'between' && config.didNotArrive) || undefined,
   }
   return create(UserFlowQuerySchema, {
@@ -353,6 +352,7 @@ export const buildUserFlowQuery = (config: UserFlowConfig) => {
     maxHops: hasUsualSteps(config) ? 0 : config.steps - 1,
     maxNodes: 0,
     maxLinks: 0,
+    leaveOut: config.leaveOut,
     ...ofPeople,
   })
 }
@@ -366,8 +366,8 @@ export type SankeyNodeDatum = {
   name: string
   stepDepth: number
   isOthers: boolean
-  // The rest is there in a flow of people alone. A node stands for a step, with the name of its events or the value of
-  // their property for a label, or for what its role says.
+  // The rest is there only if the server says who takes part. A node stands for a step, with the name of its events or
+  // the value of their property for a label, or for what its role says.
   label?: string
   role?: UserFlowNode_Role
   // How many go through it. Its links can have fewer.
@@ -391,16 +391,16 @@ export type SankeyLinkDatum = {
   targetName: string
 }
 
-/** Who takes part in a flow of people, and what they did. */
+/** Who takes part in a flow, and what they did: people or, from the start of a visit, visits. */
 export type PathFigures = {
-  form: Exclude<PathForm, 'start'>
+  form: PathForm
   didNotArrive: boolean
   // The names of the events that it starts at and gets to.
   from: string | undefined
   to: string | undefined
   // For how many seconds a path goes on, or none for as long as the same visit.
   within: number | undefined
-  // Everybody who did the event, or the first of the two. Of them `arrived` got to the second one.
+  // Everybody who did the event, or the first of the two, or all visits. Of them `arrived` got to the second one.
   total: number
   arrived: number | undefined
   // Whom the chart draws, which is the whole of every share in it.
@@ -413,7 +413,7 @@ export type PathFigures = {
 export type SankeyChartData = {
   nodes: SankeyNodeDatum[]
   links: SankeyLinkDatum[]
-  // For a flow of people. One of visits has none.
+  // An older server doesn't say it of a flow of visits.
   path?: PathFigures
 }
 
@@ -424,7 +424,7 @@ export type SankeyChartData = {
 export type SankeyGraph = SankeyChartData & {
   droppedLinks: number
   collapsedNodes: number
-  // It was asked about people, but the server is older than that and answered with how visits start.
+  // The server is too old for the question: it answered with how visits start, or with the steps that were left out.
   isOlderAnswer?: boolean
 }
 
@@ -475,9 +475,8 @@ export const nodeLabel = (
   return propertyValueLabel(nodeProperty, node.label) || (node.id ?? '')
 }
 
-const pathFigures = (result: UserFlowResult, query: UserFlowQuery): PathFigures | undefined => {
+const pathFigures = (result: UserFlowResult, query: UserFlowQuery): PathFigures => {
   const form = formOf(query)
-  if (form === 'start') return undefined
   const { didNotArrive, after, before } = query
   const total = Number(result.total)
   const arrived = form === 'between' ? Number(result.arrived) : undefined
@@ -511,10 +510,9 @@ const spansOneStep = (nodes: SankeyNodeDatum[], link: SankeyLinkDatum) =>
   nodes[link.target].stepDepth === nodes[link.source].stepDepth + 1
 
 export const buildSankeyData = (result: UserFlowResult, query = create(UserFlowQuerySchema)): SankeyGraph => {
-  const isOfPeople = pickedEvent(query) !== undefined
-  // The server says how many people there are, also where there are none. An older one doesn't.
-  const isOlderAnswer = isOfPeople && !isFieldSet(result, UserFlowResultSchema.field.total)
-  const path = isOlderAnswer ? undefined : pathFigures(result, query)
+  // The server says how many people or visits there are, also where there are none. An older one doesn't.
+  const path = isFieldSet(result, UserFlowResultSchema.field.total) ? pathFigures(result, query) : undefined
+  const isOlderAnswer = !path && (pickedEvent(query) !== undefined || query.leaveOut.length > 0)
 
   const nodeIndex = new Map<string, number>()
   let collapsedNodes = 0
