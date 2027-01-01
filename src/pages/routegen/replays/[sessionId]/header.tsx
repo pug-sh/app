@@ -21,7 +21,7 @@ import { IconButton } from './icon-button'
 import { SKIP_KEYS } from './player-keys'
 
 // A goal that the visit reached, and where in the replay.
-export type Moment = { id: string; name: string; page: number; at: number }
+export type Moment = { id: string; name: string; at: number }
 
 // Looks like the person's own page, which it leads to.
 export const ReplayHeader = ({

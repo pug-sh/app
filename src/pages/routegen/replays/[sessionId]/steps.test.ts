@@ -4,7 +4,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { GoalSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
-import { chaptersOf, goalsOf, happenedIn, marksOf } from './steps'
+import { chaptersOf, goalsOf, happenedIn, marksOf, pagesOf } from './steps'
 
 const start = Date.UTC(2026, 8, 1, 10)
 const event = (kind: string, at: number, customProperties = {}) =>
@@ -159,14 +159,83 @@ describe('a goal', () => {
   })
 })
 
+const site = 'https://shop.example'
+const view = (path: string, at: number) =>
+  create(ActivityEventSchema, { ...event('page_view', at), autoProperties: { $url: `${site}${path}` } })
+const load = (path: string, from: number, to: number, streamId = path) => ({
+  streamId,
+  url: `${site}${path}`,
+  from,
+  to,
+})
+
+describe('pagesOf', () => {
+  const pages = (
+    shown: ReturnType<typeof load>[],
+    views: ReturnType<typeof view>[] = [],
+    loads: ReturnType<typeof load>[] = shown,
+  ) => pagesOf(happenedIn(views, start, start + 60_000).steps, loads, shown).map(({ from, path }) => [from, path])
+
+  // A view is tracked before its recording begins.
+  it('has each page load from where it can be seen, and each page opened without one from its view', () => {
+    const views = [view('/', -900), view('/blue', 4000), view('/cart', 10_300), view('/cart?step=2', 15_000)]
+    expect(pages([load('/', 0, 10_000), load('/cart', 11_000, 20_000)], views)).toEqual([
+      [0, '/'],
+      [4000, '/blue'],
+      [11_000, '/cart'],
+      [15_000, '/cart?step=2'],
+    ])
+  })
+
+  it('needs no views', () => {
+    expect(pages([load('/', 0, 10_000), load('/cart', 11_000, 20_000)])).toEqual([
+      [0, '/'],
+      [11_000, '/cart'],
+    ])
+  })
+
+  it('has one page where it was only loaded again', () => {
+    const views = [view('/', 0), view('/', 10_300)]
+    expect(pages([load('/', 0, 10_000, 'a'), load('/', 11_000, 20_000, 'b')], views)).toEqual([[0, '/']])
+  })
+
+  it('leaves out a tab that opened behind, and the page that nothing was recorded of', () => {
+    const [home, behind, cart] = [load('/', 0, 10_000), load('/blue', 5000, 20_000), load('/cart', 11_000, 20_000)]
+    const views = [view('/', 0), view('/blue', 4200), view('/cart', 10_300), view('/left', 20_400)]
+    expect(pages([home, cart], views, [home, behind, cart])).toEqual([
+      [0, '/'],
+      [11_000, '/cart'],
+    ])
+  })
+
+  it('comes back to a tab on the page that it was left on', () => {
+    const [app, help] = [load('/', 0, 30_000), load('/help', 10_000, 20_000)]
+    const views = [view('/', 0), view('/reports', 6000), view('/help', 9500), view('/settings', 25_000)]
+    const back = { ...app, from: 20_000 }
+    expect(pages([{ ...app, to: 10_000 }, help, back], views, [app, help])).toEqual([
+      [0, '/'],
+      [6000, '/reports'],
+      [10_000, '/help'],
+      [20_000, '/reports'],
+      [25_000, '/settings'],
+    ])
+  })
+
+  it('goes by the tab that opened last until it is known which one was in sight', () => {
+    const loads = [load('/', 0, 30_000), load('/help', 10_000, 20_000)]
+    expect(pages(loads, [view('/late', 15_000)])).toEqual([
+      [0, '/'],
+      [10_000, '/help'],
+      [15_000, '/late'],
+    ])
+  })
+})
+
 describe('chaptersOf', () => {
-  const at = (path: string) => ({ $url: `https://shop.example${path}` })
-  const view = (path: string, when: number) =>
-    create(ActivityEventSchema, { ...event('page_view', when), autoProperties: at(path) })
-  const chapters = (total: number, ...events: ReturnType<typeof event>[]) =>
-    chaptersOf(happenedIn(events, start, start + total).steps, total, 'https://shop.example/').map(
-      ({ from, to, path }) => [from, to, path],
-    )
+  const chapters = (total: number, ...events: ReturnType<typeof event>[]) => {
+    const pages = pagesOf(happenedIn(events, start, start + total).steps, [], [load('/', 0, total)])
+    return chaptersOf(pages, total).map(({ from, to, path }) => [from, to, path])
+  }
 
   it('lasts from the view of a page to that of the next', () => {
     const events = [view('/', 0), event('click', 3000), view('/cart', 4000), view('/checkout', 9000)]
@@ -178,8 +247,13 @@ describe('chaptersOf', () => {
   })
 
   it('is one for the whole replay where no page is known', () => {
+    expect(chaptersOf([], 10_000)).toEqual([{ from: 0, to: 10_000, path: '' }])
     expect(chapters(10_000)).toEqual([[0, 10_000, '/']])
     expect(chapters(10_000, view('/', 0), view('/', 5000))).toEqual([[0, 10_000, '/']])
+  })
+
+  it('leaves no hole at the start, where nothing could be played', () => {
+    expect(chaptersOf([{ from: 4000, path: '/cart' }], 10_000)).toEqual([{ from: 0, to: 10_000, path: '/cart' }])
   })
 
   it('leaves out what is too short to see', () => {
