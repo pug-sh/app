@@ -252,17 +252,20 @@ const Ideas = ({
           })}
         </div>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 max-md:grid-cols-1">
-        <div className="min-w-0">{place}</div>
-        <PileLists
-          key={aim.key}
-          piles={piles}
-          aim={aim}
-          large={isWriting ? undefined : large}
-          onShow={show}
-          onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
-          writeButton={writeButton}
-        />
+      {/* By the page's own room and not the window's, of which the sidebar takes a third on a tablet. */}
+      <div className="@container">
+        <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 @max-[43rem]:grid-cols-1">
+          <div className="@container min-w-0">{place}</div>
+          <PileLists
+            key={aim.key}
+            piles={piles}
+            aim={aim}
+            large={isWriting ? undefined : large}
+            onShow={show}
+            onWrite={canWrite && !isWriting ? () => setStarted({}) : undefined}
+            writeButton={writeButton}
+          />
+        </div>
       </div>
     </>
   )

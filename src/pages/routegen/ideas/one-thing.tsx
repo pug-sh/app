@@ -8,12 +8,12 @@ import { useCan } from '@/auth/can'
 import { Button } from '@/components/ui/button'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount, sentenceGap } from '@/lib/intl'
-import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
 import { Crowd } from './crowd'
 import { Details } from './details'
 import { runOf, type TestRun, testIdeaAtom, testRunsAtom } from './ideas.atoms'
-import { LARGE, UNDER_LARGE, WhyNobody } from './no-answer'
+import { LARGE, TEXT_BUTTON, UNDER_LARGE } from './look'
+import { WhyNobody } from './no-answer'
 import type { Thing } from './piles'
 import { outOf, pairOf } from './shares'
 import { AimName, ThingName } from './thing-name'
@@ -188,9 +188,10 @@ const Group = ({
   const some = formatCount(count)
   const all = formatCount(of)
   return (
-    <div className="row-span-2 grid min-w-0 grid-rows-subgrid gap-y-3">
+    <div className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-y-3">
       <p className={className}>
-        <span className="block text-2xl">
+        {/* Smaller on a phone, where the longest ones, such as Chinese out of 1,000, would run into each other. */}
+        <span className="block text-[min(1.5rem,6cqi)] leading-8 break-keep">
           <Trans context="so many people of a round number of them">
             {some} of {all}
           </Trans>
@@ -211,7 +212,7 @@ const Crowds = ({ idea, goal }: { idea: Idea; goal?: ReactNode }) => {
   const { did, others, of } = pairOf(shares.did, shares.others, differs)
   const color = getSeriesColor(idea.event?.kind ?? '').dot
   return (
-    <div className="mt-7 grid grid-cols-[repeat(2,minmax(0,--spacing(41.5)))] grid-rows-[auto_auto] gap-x-14 max-sm:gap-x-5">
+    <div className="mt-7 grid grid-cols-[repeat(2,minmax(0,--spacing(41.5)))] grid-rows-[auto_auto] gap-x-14 @max-[24rem]:gap-x-5">
       <Group count={did} of={of} color={color}>
         {goal ? <Trans>who do it reach “{goal}” that day</Trans> : <Trans>who do it come back</Trans>}
       </Group>
@@ -301,14 +302,7 @@ export const OneThing = ({
             {testLabel}
           </Button>
         )}
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          onClick={onToggle}
-          className={cn(
-            'cursor-pointer rounded-sm text-sm text-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50',
-          )}
-        >
+        <button type="button" aria-expanded={isOpen} onClick={onToggle} className={TEXT_BUTTON}>
           {howLabel}
         </button>
       </div>

@@ -10,7 +10,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { sentenceGap } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { MAX_SUGGESTIONS, useSuggestions } from '../goals/use-suggestions'
-import { ConsentLink, LARGE, UNDER_LARGE } from './no-answer'
+import { LARGE, UNDER_LARGE } from './look'
+import { ConsentLink } from './no-answer'
 
 const PLACEHOLDERS = ['w-24', 'w-32', 'w-20', 'w-28']
 

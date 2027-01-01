@@ -482,6 +482,14 @@ msgstr "{count, plural, other {#个以上的回放}}"
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
 msgstr "{count, plural, other {最早的日期为{from}。}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
+msgstr "{count, plural, other {请保留：这对其他方面有帮助，只是不会带来“{goal}”。}}"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
+msgstr "{count, plural, other {请保留：这是你的转化目标所需要的，只是不会让人们回来。}}"
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "{count, plural, one {Only # of {of} does it now.} other {Only # of {of} do it now.}}"
 msgstr "{count, plural, other {目前每{of}人中只有#人这样做。}}"
@@ -1575,7 +1583,7 @@ msgstr "{skippedSpend, plural, other {#个作为除数的事件未计入：没�
 #: src/pages/routegen/ideas/one-thing.tsx
 msgctxt "so many people of a round number of them"
 msgid "{some} of {all}"
-msgstr "每{all}人中{some}人"
+msgstr "{all}人中{some}人"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
@@ -7865,14 +7873,6 @@ msgstr "请在你的 DNS 服务商处保留其 TXT 记录。"
 msgid "Keep the name"
 msgstr "保留原名称"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, they help with something else. They just don't lead to “{goal}”."
-msgstr "请保留：它们对其他方面有帮助，只是不会带来“{goal}”。"
-
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, your goals need them. They just don't bring people back."
-msgstr "请保留：你的转化目标需要它们，只是它们不会让人们回来。"
-
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "请保留：它对其他方面有帮助"
@@ -8735,16 +8735,16 @@ msgid "Most frequent events"
 msgstr "最常发生的事件"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most new visitors do these anyway."
-msgstr "大多数新访客本来就会这样做。"
+msgid "Most new visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "大多数新访客本来就会{count, plural, other {这样做}}。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
 msgstr "{otherSites} 上的大部分重复并非来自浏览器 SDK，因此请在你自己的代码中查找是什么在发送 <0>{PAGE_VIEW}</0>。"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most visitors do these anyway."
-msgstr "大多数访客本来就会这样做。"
+msgid "Most visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "大多数访客本来就会{count, plural, other {这样做}}。"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
@@ -10485,12 +10485,12 @@ msgid "People who did this used to come back more often than similar people. Tho
 msgstr "以前，这样做的人回来的比例高于类似的人。之后到来的人不再如此。"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these come back less often."
-msgstr "这样做的人回来的比例更低。"
+msgid "People who do {count, plural, one {this} other {these}} come back less often."
+msgstr "{count, plural, other {这样做}}的人回来的比例更低。"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these don't come back more often than similar people."
-msgstr "这样做的人回来的比例，并不高于类似的人。"
+msgid "People who do {count, plural, one {this} other {these}} don't come back more often than similar people."
+msgstr "{count, plural, other {这样做}}的人回来的比例，并不高于类似的人。"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "People who do this came back more often than similar people, but only part of the time."
@@ -11044,6 +11044,14 @@ msgstr "Pug 暂时无法判断。它需要同一个网站上来自10位访客的
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Pug 暂时无法判断。它需要某个事件连续四周都有足够多的人发送。"
 
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether people who do it on their first day {then} more often than similar people."
+msgstr "Pug 会验证：与类似的人相比，第一天这样做的人是否更可能 {then}。"
+
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether visitors who do it {then} later that day more often than similar visitors."
+msgstr "Pug 会验证：与类似访客相比，这样做的访客当天稍后是否更可能 {then}。"
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug compared them with similar people in two ways, and the two don't agree. More people won't settle it."
 msgstr "Pug 用两种方式将他们与类似的人作了比较，结果并不一致。即使人数更多，也无法得出结论。"
@@ -11104,14 +11112,6 @@ msgstr "Pug 正在倾听"
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
 msgstr "Pug 在这里启用不久，因此起初每个人看起来都像是新来的。人们是否会回来，从{answers}起可以用{start}之后到来的人来验证。同一天内的行为现在就可以验证。"
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether people who do it on their first day {then} more often than similar people."
-msgstr "Pug 会验证：与类似的人相比，第一天这样做的人是否更可能 {then}。"
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether visitors who do it {then} later that day more often than similar visitors."
-msgstr "Pug 会验证：与类似访客相比，这样做的访客当天稍后是否更可能 {then}。"
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."
@@ -12796,11 +12796,11 @@ msgstr "每周注册数"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "similar people who don't"
-msgstr "类似但没有这样做的人中，回来的"
+msgstr "没有这样做的类似的人回来的比例"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "similar visitors who don't"
-msgstr "类似但没有这样做的访客中，当天达成的"
+msgstr "没有这样做的类似访客当天达成的比例"
 
 #: src/pages/routegen/notes/period.ts
 msgid "Since {day}"
@@ -15751,12 +15751,12 @@ msgid "Visitors who did this used to reach “{goal}” more often than similar 
 msgstr "以前，这样做的访客达成“{goal}”的比例高于类似访客。之后到来的访客不再如此。"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these don't reach “{goal}” more often than similar visitors."
-msgstr "这样做的访客达成“{goal}”的比例，并不高于类似访客。"
+msgid "Visitors who do {count, plural, one {this} other {these}} don't reach “{goal}” more often than similar visitors."
+msgstr "{count, plural, other {这样做}}的访客达成“{goal}”的比例，并不高于类似访客。"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these reach “{goal}” less often."
-msgstr "这样做的访客达成“{goal}”的比例更低。"
+msgid "Visitors who do {count, plural, one {this} other {these}} reach “{goal}” less often."
+msgstr "{count, plural, other {这样做}}的访客达成“{goal}”的比例更低。"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Visitors who do this reach “{goal}” about as often as similar visitors who don't."
@@ -15984,7 +15984,7 @@ msgstr "你认为什么能带来“{name}”？"
 #: src/pages/routegen/ideas/ask-for-goal.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "What do you want more of?"
-msgstr "你想提升什么？"
+msgstr "你想增加什么？"
 
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "What everyone in this project sees, unless they pick their own"
@@ -16164,11 +16164,11 @@ msgstr "未到达"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "who do it come back"
-msgstr "这样做的人中，回来的"
+msgstr "这样做的人回来的比例"
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "who do it reach “{goal}” that day"
-msgstr "这样做的访客中，当天达成“{goal}”的"
+msgstr "这样做的访客当天达成“{goal}”的比例"
 
 #: src/pages/routegen/insights/user-flow-controls.tsx
 msgid "who got there"

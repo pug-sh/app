@@ -67,9 +67,9 @@ const openBeside = async (...events: string[]) => {
 }
 
 const COME_BACK =
-  'Pug looks whether people who do it on their first day come back in the second week more often than similar people.'
+  'Pug checks whether people who do it on their first day come back in the second week more often than similar people.'
 const reach = (what: string) =>
-  `Pug looks whether visitors who do it reach “${what}” later that day more often than similar visitors.`
+  `Pug checks whether visitors who do it reach “${what}” later that day more often than similar visitors.`
 
 beforeEach(() => {
   vi.resetAllMocks()

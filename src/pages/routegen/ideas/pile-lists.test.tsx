@@ -113,18 +113,18 @@ describe('what is not worth pushing', () => {
     )
     shown('help_read')
     await mount()
-    expect(namesIn('Not worth pushing')).toEqual(['Help read'])
+    expect(parts()).toEqual(['Help read', "People who do this don't come back more often than similar people."])
 
     await press('4 more')
     expect(parts()).toEqual([
       SAME,
       'Help read',
       'Open /faq',
-      'People who do these come back less often.',
+      'People who do this come back less often.',
       'List sorted',
-      'Most new visitors do these anyway.',
+      'Most new visitors do this anyway.',
       'Product seen',
-      "Keep these, your goals need them. They just don't bring people back.",
+      "Keep this, your goals need it. It just doesn't bring people back.",
       'Cart filled',
     ])
   })
@@ -140,17 +140,57 @@ describe('what is not worth pushing', () => {
     )
     shown('help_read')
     await mount()
-    expect(inList('Not worth pushing').getByText(/^Visitors who do these/).textContent).toBe(
-      "Visitors who do these don't reach “Call us” more often than similar visitors.",
-    )
+    const one = "Visitors who do this don't reach “Call us” more often than similar visitors."
+    expect(parts()).toEqual(['Help read', one])
     await press('3 more')
-    expect([...document.querySelectorAll('section p')].map(({ textContent }) => textContent)).toEqual(
-      expect.arrayContaining([
+    expect(parts()).toEqual([
+      one,
+      'Help read',
+      'Visitors who do this reach “Call us” less often.',
+      'List sorted',
+      'Most visitors do this anyway.',
+      'Product seen',
+      "Keep this, it helps with something else. It just doesn't lead to “Call us”.",
+      'Cart filled',
+    ])
+  })
+
+  it.each([
+    [
+      'People coming back',
+      undefined,
+      [
+        SAME,
+        'People who do these come back less often.',
+        'Most new visitors do these anyway.',
+        "Keep these, your goals need them. They just don't bring people back.",
+      ],
+    ],
+    [
+      'a goal',
+      TO_CALL,
+      [
+        "Visitors who do these don't reach “Call us” more often than similar visitors.",
         'Visitors who do these reach “Call us” less often.',
         'Most visitors do these anyway.',
         "Keep these, they help with something else. They just don't lead to “Call us”.",
-      ]),
+      ],
+    ],
+  ])('speaks of several things as such, for %s', async (_, outcome, reasons) => {
+    have(CALL)
+    const two = (each: (name: string) => Idea) => [each('one'), each('other')]
+    haveIdeas(
+      ...two(name => flat(`${name}_read`, 50n, Verdict.NO_DIFFERENCE, outcome)),
+      ...two(name => flat(`${name}_sorted`, 30n, Verdict.OTHER_WAY, outcome)),
+      ...two(name => flat(`${name}_seen`, 820n, Verdict.NO_DIFFERENCE, outcome)),
+      ...two(name => flat(`${name}_filled`, 20n, Verdict.NO_DIFFERENCE, outcome)),
+      ...two(name => idea({ ...worth(`${name}_filled`, 9), id: `for_${name}`, ...(!outcome && { outcome: TO_CALL }) })),
     )
+    shown('one_read')
+    await mount()
+    expect(parts()).toEqual(['One read', 'Other read', reasons[0]])
+    await press('6 more')
+    expect(parts().filter(each => /[.]$/.test(each ?? ''))).toEqual(reasons)
   })
 
   // A number alone below the title would say nothing.
@@ -158,9 +198,9 @@ describe('what is not worth pushing', () => {
     haveIdeas(worth('a_done', 9), flat('list_sorted', 30n, Verdict.OTHER_WAY), flat('product_seen', 820n))
     await mount()
     const all = [
-      'People who do these come back less often.',
+      'People who do this come back less often.',
       'List sorted',
-      'Most new visitors do these anyway.',
+      'Most new visitors do this anyway.',
       'Product seen',
     ]
     expect(parts()).toEqual(all)

@@ -482,6 +482,14 @@ msgstr "{count, plural, one {#+ gravação} many {#+ de gravações} other {#+ g
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
 msgstr "{count, plural, one {A data dele é {from}.} many {O mais antigo é de {from}.} other {O mais antigo é de {from}.}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
+msgstr "{count, plural, one {Mantenha isso: ajuda em outra coisa. Só não leva a “{goal}”.} many {Mantenha essas coisas: elas ajudam em outra coisa. Só não levam a “{goal}”.} other {Mantenha essas coisas: elas ajudam em outra coisa. Só não levam a “{goal}”.}}"
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
+msgstr "{count, plural, one {Mantenha isso: seus objetivos precisam disso. Só não traz as pessoas de volta.} many {Mantenha essas coisas: seus objetivos precisam delas. Só não trazem as pessoas de volta.} other {Mantenha essas coisas: seus objetivos precisam delas. Só não trazem as pessoas de volta.}}"
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "{count, plural, one {Only # of {of} does it now.} other {Only # of {of} do it now.}}"
 msgstr "{count, plural, one {Hoje só # em cada {of} faz isso.} many {Hoje só # em cada {of} fazem isso.} other {Hoje só # em cada {of} fazem isso.}}"
@@ -1575,7 +1583,7 @@ msgstr "{skippedSpend, plural, one {# evento divisor não é contado: não tem u
 #: src/pages/routegen/ideas/one-thing.tsx
 msgctxt "so many people of a round number of them"
 msgid "{some} of {all}"
-msgstr "{some} em cada {all}"
+msgstr "{some} em {all}"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{span} after"
@@ -7865,14 +7873,6 @@ msgstr "Mantenha o registro TXT dele no seu provedor de DNS."
 msgid "Keep the name"
 msgstr "Manter o nome"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, they help with something else. They just don't lead to “{goal}”."
-msgstr "Mantenha estas coisas: elas ajudam em outra coisa. Só não levam a “{goal}”."
-
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, your goals need them. They just don't bring people back."
-msgstr "Mantenha estas coisas: seus objetivos precisam delas. Só não trazem as pessoas de volta."
-
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "Mantenha isso: ajuda em outra coisa"
@@ -8735,16 +8735,16 @@ msgid "Most frequent events"
 msgstr "Eventos mais frequentes"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most new visitors do these anyway."
-msgstr "A maioria dos visitantes novos já faz estas coisas de qualquer forma."
+msgid "Most new visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "A maioria dos visitantes novos já faz {count, plural, one {isso} many {essas coisas} other {essas coisas}} de qualquer forma."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
 msgstr "A maioria das repetições em {otherSites} vem de algo que não é o SDK para navegador, então procure no seu próprio código o que envia <0>{PAGE_VIEW}</0>."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most visitors do these anyway."
-msgstr "A maioria dos visitantes já faz estas coisas de qualquer forma."
+msgid "Most visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "A maioria dos visitantes já faz {count, plural, one {isso} many {essas coisas} other {essas coisas}} de qualquer forma."
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
@@ -10485,12 +10485,12 @@ msgid "People who did this used to come back more often than similar people. Tho
 msgstr "Quem fazia isso voltava em mais casos que pessoas semelhantes. Com quem veio depois, já não é assim."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these come back less often."
-msgstr "Quem faz estas coisas volta em menos casos."
+msgid "People who do {count, plural, one {this} other {these}} come back less often."
+msgstr "Quem faz {count, plural, one {isso} many {essas coisas} other {essas coisas}} volta em menos casos."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these don't come back more often than similar people."
-msgstr "Quem faz estas coisas não volta em mais casos que pessoas semelhantes."
+msgid "People who do {count, plural, one {this} other {these}} don't come back more often than similar people."
+msgstr "Quem faz {count, plural, one {isso} many {essas coisas} other {essas coisas}} não volta em mais casos que pessoas semelhantes."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "People who do this came back more often than similar people, but only part of the time."
@@ -11044,6 +11044,14 @@ msgstr "O Pug ainda não consegue saber. Ele precisa de 50 visualizações de p�
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "O Pug ainda não consegue saber. Ele precisa de quatro semanas de um evento enviado por um número suficiente de pessoas."
 
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether people who do it on their first day {then} more often than similar people."
+msgstr "O Pug testa se quem faz isso no primeiro dia tem mais chance que pessoas semelhantes de {then}."
+
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether visitors who do it {then} later that day more often than similar visitors."
+msgstr "O Pug testa se os visitantes que fazem isso têm mais chance que visitantes semelhantes de {then} mais tarde no mesmo dia."
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug compared them with similar people in two ways, and the two don't agree. More people won't settle it."
 msgstr "O Pug comparou essas pessoas com outras semelhantes de duas maneiras, e os resultados não batem. Com mais pessoas, isso também não se esclareceria."
@@ -11104,14 +11112,6 @@ msgstr "O Pug está na escuta"
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
 msgstr "O Pug é novo aqui, então no início todo mundo parece estar chegando pela primeira vez. A partir de {answers}, é possível testar, com quem tiver chegado depois de {start}, se as pessoas voltam. O que fazem no mesmo dia já pode ser testado."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether people who do it on their first day {then} more often than similar people."
-msgstr "O Pug testa se quem faz isso no primeiro dia tem mais chance que pessoas semelhantes de {then}."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether visitors who do it {then} later that day more often than similar visitors."
-msgstr "O Pug testa se os visitantes que fazem isso têm mais chance que visitantes semelhantes de {then} mais tarde no mesmo dia."
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."
@@ -15751,12 +15751,12 @@ msgid "Visitors who did this used to reach “{goal}” more often than similar 
 msgstr "Os visitantes que faziam isso chegavam a “{goal}” em mais casos que visitantes semelhantes. Com os que vieram depois, já não é assim."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these don't reach “{goal}” more often than similar visitors."
-msgstr "Os visitantes que fazem estas coisas não chegam a “{goal}” em mais casos que visitantes semelhantes."
+msgid "Visitors who do {count, plural, one {this} other {these}} don't reach “{goal}” more often than similar visitors."
+msgstr "Os visitantes que fazem {count, plural, one {isso} many {essas coisas} other {essas coisas}} não chegam a “{goal}” em mais casos que visitantes semelhantes."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these reach “{goal}” less often."
-msgstr "Os visitantes que fazem estas coisas chegam a “{goal}” em menos casos."
+msgid "Visitors who do {count, plural, one {this} other {these}} reach “{goal}” less often."
+msgstr "Os visitantes que fazem {count, plural, one {isso} many {essas coisas} other {essas coisas}} chegam a “{goal}” em menos casos."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Visitors who do this reach “{goal}” about as often as similar visitors who don't."

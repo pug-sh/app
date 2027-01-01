@@ -482,6 +482,14 @@ msgstr "{count, plural, one {#+ записей} few {#+ записей} many {#+
 msgid "{count, plural, one {It's from {from}.} other {The earliest is from {from}.}}"
 msgstr "{count, plural, one {Самое раннее: {from}} few {Самое раннее: {from}} many {Самое раннее: {from}} other {Самое раннее: {from}}}"
 
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, it helps with something else. It just doesn't lead to “{goal}”.} other {Keep these, they help with something else. They just don't lead to “{goal}”.}}"
+msgstr "Оставьте как есть: {count, plural, one {это} few {это} many {это} other {это}} помогает в другом. Просто оно не приводит к результату «{goal}»."
+
+#: src/pages/routegen/ideas/pile-lists.tsx
+msgid "{count, plural, one {Keep this, your goals need it. It just doesn't bring people back.} other {Keep these, your goals need them. They just don't bring people back.}}"
+msgstr "Оставьте как есть: {count, plural, one {это} few {это} many {это} other {это}} нужно для ваших целей. Просто оно не возвращает людей."
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "{count, plural, one {Only # of {of} does it now.} other {Only # of {of} do it now.}}"
 msgstr "{count, plural, one {Сейчас это делает только # из {of}.} few {Сейчас это делают только # из {of}.} many {Сейчас это делают только # из {of}.} other {Сейчас это делают только # из {of}.}}"
@@ -7865,14 +7873,6 @@ msgstr "Не удаляйте его TXT-запись у своего DNS-про
 msgid "Keep the name"
 msgstr "Не менять"
 
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, they help with something else. They just don't lead to “{goal}”."
-msgstr "Оставьте как есть: это помогает в другом. Просто оно не приводит к результату «{goal}»."
-
-#: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Keep these, your goals need them. They just don't bring people back."
-msgstr "Оставьте как есть: это нужно для ваших целей. Просто оно не возвращает людей."
-
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Keep this, it helps with something else"
 msgstr "Оставьте как есть: это помогает в другом"
@@ -8735,16 +8735,16 @@ msgid "Most frequent events"
 msgstr "Самые частые события"
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most new visitors do these anyway."
-msgstr "Большинство новых посетителей делает это и так."
+msgid "Most new visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "Большинство новых посетителей делает {count, plural, one {это} few {это} many {это} other {это}} и так."
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Most of the repeats on {otherSites} come from something other than the browser SDK, so look in your own code for what sends <0>{PAGE_VIEW}</0>."
 msgstr "Большинство повторов на {otherSites} приходит не от браузерного SDK, поэтому найдите в своём коде, что отправляет <0>{PAGE_VIEW}</0>."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Most visitors do these anyway."
-msgstr "Большинство посетителей делает это и так."
+msgid "Most visitors do {count, plural, one {this} other {these}} anyway."
+msgstr "Большинство посетителей делает {count, plural, one {это} few {это} many {это} other {это}} и так."
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Move the tile"
@@ -9815,7 +9815,7 @@ msgstr "Из всех визитов до результата «{result}» до
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Of the {arrivals, plural, one {# visit} other {# visits}} since {day}, {reached} reached “{name}”."
-msgstr "Из {arrivals, plural, one {# визита} few {# визитов} many {# визитов} other {# визита}} с {day} до результата «{name}» дошло {reached}."
+msgstr "Визиты с {day}, которые привели к результату «{name}»: {reached} из {arrivals, plural, one {#} few {#} many {#} other {#}}."
 
 #: src/pages/routegen/insights/new-and-lost.ts
 msgid "of the day before"
@@ -10485,12 +10485,12 @@ msgid "People who did this used to come back more often than similar people. Tho
 msgstr "Раньше люди, которые это делали, возвращались чаще похожих на них. Среди пришедших позже это уже не так."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these come back less often."
-msgstr "Люди, которые это делают, возвращаются реже."
+msgid "People who do {count, plural, one {this} other {these}} come back less often."
+msgstr "Люди, которые {count, plural, one {это} few {это} many {это} other {это}} делают, возвращаются реже."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "People who do these don't come back more often than similar people."
-msgstr "Люди, которые это делают, возвращаются не чаще похожих на них."
+msgid "People who do {count, plural, one {this} other {these}} don't come back more often than similar people."
+msgstr "Люди, которые {count, plural, one {это} few {это} many {это} other {это}} делают, возвращаются не чаще похожих на них."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "People who do this came back more often than similar people, but only part of the time."
@@ -10498,11 +10498,11 @@ msgstr "Люди, которые это делают, возвращались �
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "People who do this come back about as often as similar people who don't."
-msgstr "Люди, которые это делают, возвращаются примерно так же часто, как похожие на них, которые этого не делают."
+msgstr "Люди, которые это делают, возвращаются примерно так же часто, как и похожие на них люди, которые этого не делают."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "People who do this come back less often than similar people who don't."
-msgstr "Люди, которые это делают, возвращаются реже похожих на них, которые этого не делают."
+msgstr "Люди, которые это делают, возвращаются реже похожих на них людей, которые этого не делают."
 
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "People who never did the second event count too."
@@ -11044,6 +11044,14 @@ msgstr "Пока неясно. Pug нужны 50 просмотров стран
 msgid "Pug can't tell yet. It needs four weeks of an event that enough people send."
 msgstr "Пока неясно. Pug нужны четыре недели данных о событии, которое отправляет достаточно людей."
 
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether people who do it on their first day {then} more often than similar people."
+msgstr "Pug проверит, правда ли, что люди, которые делают это в первый день, чаще {then}, чем похожие на них."
+
+#: src/pages/routegen/ideas/idea-form.tsx
+msgid "Pug checks whether visitors who do it {then} later that day more often than similar visitors."
+msgstr "Pug проверит, правда ли, что посетители, которые это делают, позже в тот же день чаще {then}, чем похожие на них."
+
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Pug compared them with similar people in two ways, and the two don't agree. More people won't settle it."
 msgstr "Pug сравнил их с похожими людьми двумя способами, и результаты не совпали. Если людей станет больше, это ничего не прояснит."
@@ -11104,14 +11112,6 @@ msgstr "Pug слушает"
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug is new here, so at first everybody looks like a new person. Whether people come back can be tested from {answers} on, with those who come after {start}. What they do on the same day can be tested already."
 msgstr "Pug здесь недавно, поэтому поначалу все кажутся новыми. Проверить, возвращаются ли люди, можно начиная с {answers} на тех, кто приходит после {start}, а то, что люди делают в тот же день, можно проверять уже сейчас."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether people who do it on their first day {then} more often than similar people."
-msgstr "Pug проверит, правда ли, что люди, которые делают это в первый день, чаще {then}, чем похожие на них."
-
-#: src/pages/routegen/ideas/idea-form.tsx
-msgid "Pug looks whether visitors who do it {then} later that day more often than similar visitors."
-msgstr "Pug проверит, правда ли, что посетители, которые это делают, позже в тот же день чаще {then}, чем похожие на них."
 
 #: src/pages/routegen/ideas/no-answer.tsx
 msgid "Pug tests your ideas again every night, and answers once there are enough."
@@ -15751,20 +15751,20 @@ msgid "Visitors who did this used to reach “{goal}” more often than similar 
 msgstr "Раньше посетители, которые это делали, доходили до результата «{goal}» чаще похожих на них. Среди пришедших позже это уже не так."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these don't reach “{goal}” more often than similar visitors."
-msgstr "Посетители, которые это делают, доходят до результата «{goal}» не чаще похожих на них."
+msgid "Visitors who do {count, plural, one {this} other {these}} don't reach “{goal}” more often than similar visitors."
+msgstr "Посетители, которые {count, plural, one {это} few {это} many {это} other {это}} делают, доходят до результата «{goal}» не чаще похожих на них."
 
 #: src/pages/routegen/ideas/pile-lists.tsx
-msgid "Visitors who do these reach “{goal}” less often."
-msgstr "Посетители, которые это делают, доходят до результата «{goal}» реже."
+msgid "Visitors who do {count, plural, one {this} other {these}} reach “{goal}” less often."
+msgstr "Посетители, которые {count, plural, one {это} few {это} many {это} other {это}} делают, доходят до результата «{goal}» реже."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Visitors who do this reach “{goal}” about as often as similar visitors who don't."
-msgstr "Посетители, которые это делают, доходят до результата «{goal}» примерно так же часто, как похожие на них, которые этого не делают."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» примерно так же часто, как и похожие на них посетители, которые этого не делают."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Visitors who do this reach “{goal}” less often than similar visitors who don't."
-msgstr "Посетители, которые это делают, доходят до результата «{goal}» реже похожих на них, которые этого не делают."
+msgstr "Посетители, которые это делают, доходят до результата «{goal}» реже похожих на них посетителей, которые этого не делают."
 
 #: src/pages/routegen/ideas/one-thing.tsx
 msgid "Visitors who do this reached “{goal}” more often than similar visitors, but only part of the time."
@@ -15984,7 +15984,7 @@ msgstr "Что, по-вашему, приводит к результату «{n
 #: src/pages/routegen/ideas/ask-for-goal.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "What do you want more of?"
-msgstr "Чего вы хотите больше?"
+msgstr "Чего должно стать больше?"
 
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "What everyone in this project sees, unless they pick their own"

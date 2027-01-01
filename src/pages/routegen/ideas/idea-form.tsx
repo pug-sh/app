@@ -26,7 +26,7 @@ import { choiceOf, eventOf, type GoalChoice, isComplete } from '../goals/goal-ev
 import { sameEvent } from '../goals/same-event'
 import type { Aim } from './aims'
 import { writeIdeaAtom } from './ideas.atoms'
-import { LARGE } from './no-answer'
+import { LARGE } from './look'
 import { AimName } from './thing-name'
 import { EventItem, ThingPicker } from './thing-picker'
 
@@ -264,11 +264,11 @@ export const IdeaForm = ({
           <p className="max-w-lg text-sm leading-9 text-muted-foreground">
             {aim.event ? (
               <Trans>
-                Pug looks whether visitors who do it {then} later that day more often than similar visitors.
+                Pug checks whether visitors who do it {then} later that day more often than similar visitors.
               </Trans>
             ) : (
               <Trans>
-                Pug looks whether people who do it on their first day {then} more often than similar people.
+                Pug checks whether people who do it on their first day {then} more often than similar people.
               </Trans>
             )}
           </p>

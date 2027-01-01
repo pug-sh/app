@@ -9,12 +9,9 @@ import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import type { Aim } from './aims'
+import { LARGE, UNDER_LARGE } from './look'
 import { AimName } from './thing-name'
 import { DAY_MS, isEarly, obstacleHere, type obstacleTo } from './verdicts'
-
-// What stands large on the page, and the lines under it.
-export const LARGE = cn('text-3xl leading-tight text-balance wrap-anywhere outline-none')
-export const UNDER_LARGE = cn('mt-2 max-w-lg text-sm text-muted-foreground text-pretty')
 
 // The job that tests ideas at night has a run that works at least once a day, so this leaves a day to spare.
 const NIGHTLY_MS = 2 * DAY_MS
