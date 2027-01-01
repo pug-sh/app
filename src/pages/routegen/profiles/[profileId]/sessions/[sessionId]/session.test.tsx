@@ -395,3 +395,28 @@ describe('a passive event in a session', () => {
     expect(screen.getByText('+1m0s')).toBeTruthy()
   })
 })
+
+describe("an assistant's session", () => {
+  const call = (s: number) => ev(s, 'mcp_tool_called', {}, { toolName: 'search', clientName: 'claude-ai' })
+
+  it('has the name of the assistant', async () => {
+    respond(feed(passive(0, 'mcp_tools_listed', {}, { clientName: 'claude-ai' }), call(4), call(9)))
+    await mount()
+    expect(screen.getByText('Claude')).toBeTruthy()
+  })
+
+  // It opens there from the list of sessions, and no page of it went unrecorded.
+  it('has the name in its journey too, where a visit has its pages', async () => {
+    respond(feed(call(4), call(9)))
+    await mount('/journey')
+    expect(screen.getAllByText('Claude')).toHaveLength(2)
+    expect(screen.queryByText('No page or screen recorded')).toBeNull()
+  })
+
+  it('is a visit when they did anything else in it', async () => {
+    respond(feed(ev(0, 'page_view', { $url: 'https://pug.sh/', $browser: 'Firefox' }), call(4)))
+    await mount()
+    expect(screen.queryByText('Claude')).toBeNull()
+    expect(screen.getByText('Firefox')).toBeTruthy()
+  })
+})

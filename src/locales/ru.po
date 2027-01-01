@@ -2996,6 +2996,10 @@ msgstr "ИИ-краулеры и поисковые краулеры"
 msgid "AI answers"
 msgstr "Ответы ИИ"
 
+#: src/pages/routegen/profiles/[profileId]/_assistant.tsx
+msgid "AI assistant"
+msgstr "ИИ-ассистент"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "AI connections"
 msgstr "Подключения ИИ"

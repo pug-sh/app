@@ -38,6 +38,7 @@ import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, formatDay, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../../events/filter-schema.atoms'
+import { AssistantName, assistantOf } from '../_assistant'
 
 // Session Lanes
 
@@ -52,6 +53,7 @@ type SessionLane = {
   platform?: string
   referrer?: string
   bot?: boolean
+  assistant?: { name: string }
   labelIdx: number
 }
 
@@ -62,12 +64,16 @@ const LANE_W = 80
  * event counts in no session, so it has no lane and makes none longer.
  */
 export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
-  const ranges = new Map<string, { first: number; last: number }>()
+  const ranges = new Map<string, { first: number; last: number; events: ActivityEvent[] }>()
   events.forEach((e, i) => {
     if (!e.sessionId || e.passive) return
     const r = ranges.get(e.sessionId)
-    if (r) r.last = i
-    else ranges.set(e.sessionId, { first: i, last: i })
+    if (r) {
+      r.last = i
+      r.events.push(e)
+    } else {
+      ranges.set(e.sessionId, { first: i, last: i, events: [e] })
+    }
   })
 
   const lanes: SessionLane[] = []
@@ -94,6 +100,7 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
       platform,
       referrer,
       bot: botOf(auto),
+      assistant: assistantOf(range.events),
       labelIdx: Math.floor((range.first + range.last) / 2),
     })
   }
@@ -219,7 +226,10 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }
                           >
                             {lane.sessionId.slice(0, 8)}
                           </ProjectLink>
-                          {(lane.browser || lane.os) && (
+                          {lane.assistant && (
+                            <AssistantName name={lane.assistant.name} size={12} className="text-xs text-faint" />
+                          )}
+                          {!lane.assistant && (lane.browser || lane.os) && (
                             <PlatformLabel
                               browser={lane.browser}
                               os={lane.os}

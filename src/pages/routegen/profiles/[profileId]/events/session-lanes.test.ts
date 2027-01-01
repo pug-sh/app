@@ -6,6 +6,8 @@ import { computeSessionLanes } from './index.page'
 const event = (sessionId: string, referrerDomain = '') =>
   create(ActivityEventSchema, { sessionId, autoProperties: { $referrerDomain: referrerDomain } })
 const passive = (sessionId: string) => create(ActivityEventSchema, { sessionId, passive: true })
+const byAssistant = (sessionId: string, name?: string, kind = 'mcp_tool_called') =>
+  create(ActivityEventSchema, { sessionId, kind, customProperties: name ? { clientName: name } : {} })
 
 describe('session lane referrer', () => {
   // Ordered newest-first, as the feed returns them.
@@ -54,5 +56,19 @@ describe('passive events', () => {
     ])
     expect(lanes.map(({ sessionId, firstIdx, lastIdx }) => [sessionId, firstIdx, lastIdx])).toEqual([['visit', 1, 3]])
     expect(lanes[0].referrer).toBe('google.com')
+  })
+})
+
+describe('what an assistant did', () => {
+  it('has the name of the assistant on its lane, and a visit has none', () => {
+    const lanes = computeSessionLanes([
+      byAssistant('chat', undefined, 'mcp_resource_read'),
+      event('visit'),
+      byAssistant('chat', 'claude-ai'),
+    ])
+    expect(lanes.map(({ sessionId, assistant }) => [sessionId, assistant?.name])).toEqual([
+      ['chat', 'claude-ai'],
+      ['visit', undefined],
+    ])
   })
 })

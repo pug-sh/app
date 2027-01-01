@@ -842,6 +842,8 @@ export type ProfileActivitySummary = Message<"shared.profiles.v1.ProfileActivity
   pageviews: bigint;
 
   /**
+   * Sessions with an active event.
+   *
    * @generated from field: int64 sessions = 5;
    */
   sessions: bigint;

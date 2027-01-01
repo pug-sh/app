@@ -39,6 +39,7 @@ import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { AssistantName, assistantOf } from '../../_assistant'
 import { CopyForAI } from './copy-for-ai'
 import { JourneySkeleton, JourneyView } from './journey'
 import { loadSession, SESSION_EVENT_CAP } from './load'
@@ -81,6 +82,7 @@ const SessionSummary = ({
   const duration = active.length > 0 && startTime && endTime ? endTime.getTime() - startTime.getTime() : 0
   const lasted = duration > 0 ? formatDuration(duration) : '–'
   const uniqueKinds = new Set(active.map(e => e.kind)).size
+  const assistant = assistantOf(events)
 
   const firstAuto = dated.at(-1)?.autoProperties
   const platform = platformOf(firstAuto)
@@ -163,7 +165,8 @@ const SessionSummary = ({
             {endTime && ` – ${formatClock(endTime)}`}
           </span>
         )}
-        {(browser || os || device) && (
+        {assistant && <AssistantName name={assistant.name} />}
+        {!assistant && (browser || os || device) && (
           <DetailTooltip
             detail={
               <PlatformTooltip
@@ -332,7 +335,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
   const rows = useMemo(() => storyOf(events), [events])
   const heldBack = events.length - timelineShown
   const cap = formatCount(SESSION_EVENT_CAP)
-  const journey = session ? <JourneyView rows={rows} /> : <JourneySkeleton />
+  const journey = session ? <JourneyView rows={rows} assistant={assistantOf(events)} /> : <JourneySkeleton />
 
   if (!project) return <NoProject title={t`Session`} icon={Timer} />
 

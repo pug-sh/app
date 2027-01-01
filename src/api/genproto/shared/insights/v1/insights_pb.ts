@@ -614,7 +614,9 @@ export type SessionQuery = Message<"shared.insights.v1.SessionQuery"> & {
   /**
    * Optional event scope used to decide which events participate in a session
    * metric. Empty scope means all events in the session; a kind/filters scope
-   * measures only matching events inside each session.
+   * measures only matching events inside each session. Passive events, which can
+   * come while the person isn't there ($passive), take part only under a scope
+   * that names their kind.
    *
    * @generated from field: common.v1.EventFilter scope = 2;
    */
@@ -644,6 +646,9 @@ export const SessionQuerySchema: GenMessage<SessionQuery> = /*@__PURE__*/
  *   - before: what people did up to that event
  *   - both: what people did between the two, for those who got from one to the other or, with
  *     did_not_arrive, for those who didn't
+ *
+ * Passive events, which can come while the person isn't there ($passive), are on no path and bridge no
+ * pause, unless after, before or scope names their kind.
  *
  * @generated from message shared.insights.v1.UserFlowQuery
  */
