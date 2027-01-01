@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@/lib/language'
 import { LANGUAGES, type Language } from '@/lib/languages'
+import { STANDARD_EVENTS } from '@/lib/standard-events'
 import { KINDS } from '@/test/event-kinds'
 import { speak } from '@/test/speak'
 import { IN_WORDS } from './in-words'
@@ -9,10 +10,12 @@ const kinds = KINDS.map(([name]) => name)
 const names = () => Object.values(IN_WORDS).map(name => i18n._(name))
 
 describe("the standard events' names in words", () => {
-  it.todo('are there for every kind in the protos')
+  it('are there for every kind in the protos, and for no other', () => {
+    expect(Object.keys(IN_WORDS).toSorted()).toEqual(kinds.toSorted())
+  })
 
-  it('are of kinds in the protos only', () => {
-    expect(Object.keys(IN_WORDS).filter(kind => !kinds.includes(kind))).toEqual([])
+  it('are in the order of what the events mean', () => {
+    expect(Object.keys(IN_WORDS)).toEqual(STANDARD_EVENTS.map(({ name }) => name))
   })
 
   it('are short labels', () => {

@@ -2729,6 +2729,10 @@ msgstr "Quase igual em tudo: nenhuma origem, página ou grupo de pessoas se dest
 msgid "Accent color"
 msgstr "Cor de destaque"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Accept an invitation"
+msgstr "Aceitar um convite"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Accepted"
 msgstr "Convite aceito"
@@ -2882,6 +2886,10 @@ msgstr "Adicione o Pug ao seu site, app ou servidor. Leva cerca de cinco minutos
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Add rule"
 msgstr "Adicionar regra"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Add someone to a conversation"
+msgstr "Adicionar alguém a uma conversa"
 
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Add target line"
@@ -3473,6 +3481,10 @@ msgstr "Vale no modo claro, em projetos sem tema padrão"
 msgid "Apply"
 msgstr "Aplicar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Archive a conversation"
+msgstr "Arquivar uma conversa"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/constants.ts
 msgid "Area"
@@ -3505,6 +3517,10 @@ msgstr "Ásia"
 #: src/pages/select-org.tsx
 msgid "Ask an admin to invite you."
 msgstr "Peça um convite a um administrador."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Ask for a new password"
+msgstr "Pedir uma nova senha"
 
 #: src/auth/sso-required-screen.tsx
 msgid "Ask your administrator how to sign in."
@@ -3541,6 +3557,10 @@ msgstr "No máximo {MAX_EVENTS} cores de eventos"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "at most {most} in half an hour"
 msgstr "no máximo {most} em meia hora"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Attach a file to a conversation"
+msgstr "Anexar um arquivo a uma conversa"
 
 #: src/lib/note-categories.ts
 msgid "Audience"
@@ -3824,6 +3844,10 @@ msgstr "O período de cobrança termina em {date}"
 msgid "Billing portal"
 msgstr "Portal de cobrança"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Block someone"
+msgstr "Bloquear alguém"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Blocked a user"
 msgstr "Bloqueou um usuário"
@@ -4075,6 +4099,10 @@ msgstr "Ainda não dá para saber"
 msgid "Cancel"
 msgstr "Cancelar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Cancel a subscription"
+msgstr "Cancelar uma assinatura"
+
 #: src/components/event-cards/heroes.ts
 msgid "Canceled"
 msgstr "Assinatura cancelada"
@@ -4111,6 +4139,10 @@ msgctxt "by how much a number changed"
 msgid "Change"
 msgstr "Variação"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change a workspace's settings"
+msgstr "Configurar um espaço de trabalho"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "Mude ou cancele seu plano, atualize seu cartão e baixe faturas no portal de cobrança."
@@ -4126,6 +4158,14 @@ msgstr "Alterar senha"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Change plan in the billing portal"
 msgstr "Mudar de plano no portal de cobrança"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a conversation"
+msgstr "Mudar uma função em uma conversa"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a workspace"
+msgstr "Mudar uma função no espaço de trabalho"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
@@ -4305,6 +4345,14 @@ msgstr "Clique em um crawler ou em uma página para filtrar esta seção."
 msgid "click a crawler to filter"
 msgstr "clique em um crawler para filtrar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a recommendation"
+msgstr "Clicar em uma recomendação"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a search result"
+msgstr "Clicar em um resultado de busca"
+
 #: src/pages/routegen/overview/overview-section-header.tsx
 msgid "Click any value to filter the whole view."
 msgstr "Clique em qualquer valor para filtrar a página toda."
@@ -4312,6 +4360,18 @@ msgstr "Clique em qualquer valor para filtrar a página toda."
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
 msgid "Click Edit to start adding tiles."
 msgstr "Clique em Editar para começar a adicionar blocos."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something"
+msgstr "Clicar em algo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something that does nothing"
+msgstr "Clicar em algo que não reage"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click the same spot again and again"
+msgstr "Clicar várias vezes no mesmo ponto"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Click to zoom in"
@@ -4344,6 +4404,10 @@ msgstr "Fechar"
 #: src/pages/routegen/insights/formula.ts
 msgid "Close every \"(\" with a \")\"."
 msgstr "Feche cada “(” com um “)”."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Close the app"
+msgstr "Fechar o app"
 
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Close tile settings"
@@ -4492,6 +4556,10 @@ msgstr "Configure o mapa para começar"
 msgid "Configure the ranking to start"
 msgstr "Configure o ranking para começar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Confirm an email address"
+msgstr "Confirmar um endereço de e-mail"
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Confirm discard"
 msgstr "Confirmar descarte"
@@ -4503,6 +4571,10 @@ msgstr "Confirme a senha"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Confirm remove"
 msgstr "Confirmar remoção"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Connect another service"
+msgstr "Conectar outro serviço"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
@@ -5130,8 +5202,16 @@ msgid "Create a private key"
 msgstr "Crie uma chave privada"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Create a workspace"
+msgstr "Criar um espaço de trabalho"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Create an account"
 msgstr "Criar uma conta"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an API key"
+msgstr "Criar uma chave de API"
 
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
@@ -5429,6 +5509,18 @@ msgstr "Delete"
 msgid "Delete {name}?"
 msgstr "Excluir “{name}”?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a conversation"
+msgstr "Excluir uma conversa"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a message"
+msgstr "Excluir uma mensagem"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a workspace"
+msgstr "Excluir um espaço de trabalho"
+
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Delete dashboard"
 msgstr "Excluir painel"
@@ -5564,6 +5656,10 @@ msgstr "Descartar"
 msgid "Disconnect {host}"
 msgstr "Desconectar {host}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Disconnect another service"
+msgstr "Desconectar outro serviço"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Disconnect?"
 msgstr "Desconectar?"
@@ -5577,6 +5673,10 @@ msgstr "Desconectada"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Dismiss"
 msgstr "Dispensar"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Dismiss a notification"
+msgstr "Dispensar uma notificação"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Dismiss?"
@@ -5674,6 +5774,10 @@ msgstr "caiu de"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "de rolagem da página"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Download a file"
+msgstr "Baixar um arquivo"
 
 #: src/pages/routegen/insights/index.page.tsx
 msgid "Download CSV"
@@ -5815,6 +5919,10 @@ msgstr "Editar {displayName}"
 #: src/pages/routegen/settings/organization/connection-row.tsx
 msgid "Edit {label}"
 msgstr "Editar {label}"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Edit a message"
+msgstr "Editar uma mensagem"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Edit note"
@@ -6624,6 +6732,10 @@ msgstr "Arquivo"
 msgid "Filter"
 msgstr "Filtro"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Filter a list"
+msgstr "Filtrar uma lista"
+
 #: src/components/event-filters/filter-builder.tsx
 msgid "Filter by property..."
 msgstr "Filtrar por propriedade…"
@@ -6655,6 +6767,18 @@ msgstr "Definitivo"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "Tudo certo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a checkout step"
+msgstr "Concluir uma etapa do checkout"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a data export"
+msgstr "Concluir uma exportação de dados"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a survey"
+msgstr "Concluir uma pesquisa"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Finished"
@@ -6944,6 +7068,22 @@ msgstr "Funil"
 msgid "General"
 msgstr "Geral"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a message"
+msgstr "Receber uma mensagem"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a notification"
+msgstr "Receber uma notificação"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a question from a tool"
+msgstr "Receber uma pergunta de uma ferramenta"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get an order refunded"
+msgstr "Receber o reembolso de um pedido"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Get past invoices and update your card in the billing portal."
 msgstr "Baixe faturas anteriores e atualize seu cartão no portal de cobrança."
@@ -6963,6 +7103,14 @@ msgstr "Dar {limit} a cada pessoa"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "Dê um nome à ideia"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused audio track"
+msgstr "Retomar um áudio pausado"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused video"
+msgstr "Retomar um vídeo pausado"
 
 #: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Go to {clock}"
@@ -7083,8 +7231,44 @@ msgid "Has no <0>{names}</0>"
 msgstr "Não tem <0>{names}</0>"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Have a free trial that ends soon"
+msgstr "Ter um período de teste perto do fim"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a message fail to send"
+msgstr "Não conseguir enviar uma mensagem"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Have a payment declined"
 msgstr "Ter um pagamento recusado"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a refund fail"
+msgstr "Ter um reembolso que falhou"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a support ticket resolved"
+msgstr "Ter um chamado de suporte resolvido"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant look at the tools"
+msgstr "Ver as ferramentas com um assistente"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant read something"
+msgstr "Ler algo com um assistente"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant use a tool"
+msgstr "Usar uma ferramenta com um assistente"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an invoice payment fail"
+msgstr "Ter uma falha no pagamento de uma fatura"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have the app crash"
+msgstr "Ter o app fechado por uma falha"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -7445,6 +7629,10 @@ msgstr "Instalar de um arquivo…"
 msgid "Install in Xcode: File > Add Package Dependencies"
 msgstr "Instale o SDK no Xcode: File > Add Package Dependencies"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Install the app"
+msgstr "Instalar o app"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install, then rebuild the app"
 msgstr "Instale o SDK e depois recompile o app"
@@ -7500,6 +7688,10 @@ msgstr "Convites"
 #: src/pages/routegen/members/index.page.tsx
 msgid "Invite member"
 msgstr "Convidar membro"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Invite someone"
+msgstr "Convidar alguém"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Invited"
@@ -7605,6 +7797,18 @@ msgstr "Entre na organização {org} no Pug"
 msgid "Join {org}?"
 msgstr "Entrar na organização {org}?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a call"
+msgstr "Entrar em uma chamada"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a conversation"
+msgstr "Entrar em uma conversa"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a workspace"
+msgstr "Entrar em um espaço de trabalho"
+
 #: src/auth/link-question-screen.tsx
 msgid "Join as {address}"
 msgstr "Entrar como {address}"
@@ -7629,6 +7833,14 @@ msgstr "Jornada"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "Com base em quanto as semanas de cada período já variam naturalmente"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in a video"
+msgstr "Pular para outro ponto de um vídeo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in an audio track"
+msgstr "Pular para outro ponto de um áudio"
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"
@@ -7849,6 +8061,14 @@ msgstr "Mais recente"
 msgid "Leave"
 msgstr "Sair"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a call"
+msgstr "Sair de uma chamada"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a conversation"
+msgstr "Sair de uma conversa"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "Deixe em branco para manter o segredo atual, a menos que o emissor ou o ID do cliente mude."
@@ -7991,6 +8211,14 @@ msgstr "Os links devem começar com https://"
 #: src/components/event-filters/pickers.tsx
 msgid "Listed once the event comes in"
 msgstr "Aparecerão quando o evento chegar"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track"
+msgstr "Ouvir um áudio"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track to the end"
+msgstr "Ouvir um áudio até o fim"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Listened to the end"
@@ -8144,9 +8372,25 @@ msgstr "Local"
 msgid "Locations"
 msgstr "Locais"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a product"
+msgstr "Ver um produto"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a screen of the app"
+msgstr "Ver uma tela do app"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at the cart"
+msgstr "Ver o carrinho"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "Confira primeiro, já que o nome usado pelo Pug também chega. Se o seu site e o seu servidor enviam a mesma ação, por exemplo um pedido, pare de enviá-la em um dos dois, porque com um único nome ela seria contada duas vezes. Se só versões antigas do seu app ainda enviam o outro nome, não há mais nada a fazer."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look through a product list"
+msgstr "Ver uma lista de produtos"
 
 #: src/pages/routegen/insights/new-and-lost.ts
 msgctxt "people"
@@ -8170,6 +8414,10 @@ msgstr "mínimo"
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
 msgstr "Menores primeiro, trocar para maiores primeiro"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Make a payment"
+msgstr "Fazer um pagamento"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my dark theme"
@@ -8482,6 +8730,10 @@ msgstr "Mudou o ponto da reprodução"
 #: src/pages/routegen/insights/analysis.ts
 msgid "ms"
 msgstr "ms"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Mute someone in a conversation"
+msgstr "Silenciar alguém em uma conversa"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Muted for {until}"
@@ -9719,6 +9971,22 @@ msgstr "op."
 msgid "Open"
 msgstr "Abrir"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a file from a conversation"
+msgstr "Abrir um arquivo de uma conversa"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a notification"
+msgstr "Abrir uma notificação"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a page"
+msgstr "Abrir uma página"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a support ticket"
+msgstr "Abrir um chamado de suporte"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open chart"
 msgstr "Abrir gráfico"
@@ -9736,6 +10004,10 @@ msgstr "Abrir em Análises"
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Open it there, and add this route under Settings, Domains & Routes:"
 msgstr "Abra-o lá e adicione esta rota em Settings, Domains & Routes:"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open the app"
+msgstr "Abrir o app"
 
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
@@ -10053,6 +10325,18 @@ msgstr "Caminho"
 msgid "Pause"
 msgstr "Pausar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a subscription"
+msgstr "Pausar uma assinatura"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a video"
+msgstr "Pausar um vídeo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause an audio track"
+msgstr "Pausar um áudio"
+
 #: src/components/event-cards/hero-views.tsx
 #: src/components/event-cards/heroes.ts
 msgid "Paused"
@@ -10065,6 +10349,10 @@ msgstr "Pausou em {at}"
 #: src/lib/standard-events.ts
 msgid "Paused audio went on."
 msgstr "Um áudio pausado foi retomado."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pay an invoice"
+msgstr "Pagar uma fatura"
 
 #: src/components/event-cards/heroes.ts
 #: src/lib/billing.ts
@@ -10261,6 +10549,10 @@ msgstr "Escolha uma página"
 msgid "Pick a path your site doesn't use yet."
 msgstr "Escolha um caminho que o seu site ainda não usa."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pick a ready-made prompt"
+msgstr "Escolher um prompt pronto"
+
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick a span of at least a minute"
 msgstr "Escolha um período de pelo menos um minuto"
@@ -10379,6 +10671,10 @@ msgstr "Gráfico de pizza"
 msgid "Pie charts require non-negative values"
 msgstr "Gráficos de pizza exigem valores não negativos"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pin a message"
+msgstr "Fixar uma mensagem"
+
 #: src/components/changelog/whats-new.tsx
 msgid "Pinned"
 msgstr "Fixado"
@@ -10390,6 +10686,10 @@ msgstr "Fixado no modo escuro, mas o arquivo não tem versão escura, então seg
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "Pinned to light, but the file has no light variant, so it follows each member’s mode."
 msgstr "Fixado no modo claro, mas o arquivo não tem versão clara, então segue o modo de cada membro."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Place an order"
+msgstr "Fazer um pedido"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Plain"
@@ -10784,6 +11084,10 @@ msgstr "Coloque uma linha ou um número dentro dos parênteses."
 msgid "Put an operator between {before} and {after}."
 msgstr "Coloque um operador entre {before} e {after}."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Put something in the cart"
+msgstr "Adicionar algo ao carrinho"
+
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
 msgstr "Instale o proxy na sua conta da Cloudflare. Em {setting}, digite o endereço do seu Pug:"
@@ -10852,6 +11156,10 @@ msgstr "alcançar o objetivo “{name}”"
 msgid "Reach a goal"
 msgstr "Alcançar um objetivo"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "React to a message"
+msgstr "Reagir a uma mensagem"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Reacted to a message"
 msgstr "Reagiu a uma mensagem"
@@ -10859,6 +11167,14 @@ msgstr "Reagiu a uma mensagem"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read"
 msgstr "Lido"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a help article"
+msgstr "Ler um artigo de ajuda"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a message"
+msgstr "Ler uma mensagem"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
@@ -10888,6 +11204,10 @@ msgstr "Recentes"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "Recent activity"
 msgstr "Atividade recente"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Record a call"
+msgstr "Gravar uma chamada"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Recording"
@@ -10992,6 +11312,14 @@ msgstr "Remover {address}?"
 msgid "Remove {name}"
 msgstr "Remover {name}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a coupon"
+msgstr "Remover um cupom"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a payment method"
+msgstr "Remover uma forma de pagamento"
+
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Remove a theme to install another."
 msgstr "Remova um tema para instalar outro."
@@ -11020,6 +11348,10 @@ msgstr "Remover funil"
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "Remover senha"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove someone from a conversation"
+msgstr "Remover alguém de uma conversa"
 
 #: src/components/sort-controls.tsx
 msgid "Remove sort"
@@ -11083,6 +11415,10 @@ msgstr "Bloco renomeado para “{newName}”"
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Renamed the dashboard"
 msgstr "Painel renomeado"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Renew a subscription"
+msgstr "Renovar uma assinatura"
 
 #: src/components/event-cards/heroes.ts
 msgid "Renewed"
@@ -11214,6 +11550,10 @@ msgstr "Bloco “{name}” redimensionado"
 msgid "Resolved"
 msgstr "Resolvido"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Restore an archived conversation"
+msgstr "Restaurar uma conversa arquivada"
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "Results"
 msgstr "Resultados"
@@ -11221,6 +11561,10 @@ msgstr "Resultados"
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume"
 msgstr "Retomar"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Resume a subscription"
+msgstr "Retomar uma assinatura"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume anyway"
@@ -11311,6 +11655,10 @@ msgstr "Receita"
 msgid "Revoke {name} key"
 msgstr "Revogar a chave {name}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Revoke an API key"
+msgstr "Revogar uma chave de API"
+
 #: src/pages/routegen/members/index.page.tsx
 msgid "Revoke invitation"
 msgstr "Revogar convite"
@@ -11360,6 +11708,10 @@ msgstr "Média móvel ou total acumulado"
 msgid "Route"
 msgstr "Rota"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Run into an error"
+msgstr "Deparar-se com um erro"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Run your app"
 msgstr "Execute seu app"
@@ -11399,6 +11751,10 @@ msgstr "Sábados"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "Salvar"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save a payment method"
+msgstr "Salvar uma forma de pagamento"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "Save and copy link"
@@ -11449,6 +11805,10 @@ msgstr "Exportado do Pug em {date}, {clock} {zone}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Saved to the wishlist"
 msgstr "Salvou na lista de desejos"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Say whether they'd recommend you"
+msgstr "Dizer se recomendaria o produto"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Say who your users are, and track what they do."
@@ -11516,6 +11876,10 @@ msgstr "Telas/sessão"
 msgid "Script"
 msgstr "Script"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Scroll further down"
+msgstr "Rolar mais para baixo"
+
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
 msgstr "Versão do SDK"
@@ -11523,6 +11887,11 @@ msgstr "Versão do SDK"
 #: src/lib/property-values.ts
 msgid "Search"
 msgstr "Busca"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Search"
+msgstr "Buscar"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search countries..."
@@ -11592,6 +11961,10 @@ msgstr "Chave de segurança"
 msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
 msgstr "Ver <0>{event}</0> por <1>{splitBy}</1> em Tendências"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See a recommendation"
+msgstr "Ver uma recomendação"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "Ver todas"
@@ -11607,6 +11980,10 @@ msgstr "Ver todos os eventos →"
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "See all notes"
 msgstr "Ver todas as notas"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See an ad"
+msgstr "Ver um anúncio"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/goals/goal-links.tsx
@@ -11761,9 +12138,21 @@ msgstr "Selecionar projeto"
 msgid "Select property"
 msgstr "Selecione uma propriedade"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a form"
+msgstr "Enviar um formulário"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a message"
+msgstr "Enviar uma mensagem"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "Envie um ID em vez de um endereço em uma propriedade."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send feedback"
+msgstr "Enviar um feedback"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
@@ -11842,6 +12231,10 @@ msgstr "Sessões"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "sessions by the source they began with"
 msgstr "sessões pela origem com que começaram"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Set a new password"
+msgstr "Criar uma nova senha"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12000,6 +12393,14 @@ msgstr "Porcentagem acumulada de pessoas"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people: {amount}"
 msgstr "Porcentagem de pessoas: {amount}"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share something"
+msgstr "Compartilhar algo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share the screen on a call"
+msgstr "Compartilhar a tela em uma chamada"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared"
@@ -12190,6 +12591,11 @@ msgstr "Lista mostrada ao assistente"
 msgid "Sign in"
 msgstr "Entrar"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Sign in"
+msgstr "Entrar na conta"
+
 #: src/auth/link-question-screen.tsx
 msgid "Sign in as {address}"
 msgstr "Entrar como {address}"
@@ -12230,6 +12636,11 @@ msgstr "Entrar com senha"
 #: src/pages/select-org.tsx
 msgid "Sign out"
 msgstr "Sair"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Sign out"
+msgstr "Sair da conta"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Sign people in through your company's identity provider, such as Okta, Microsoft Entra ID or Keycloak, over OIDC. Google Workspace needs no connection."
@@ -12496,6 +12907,10 @@ msgstr "Algo deu errado. Tente novamente."
 msgid "sort"
 msgstr "ordenação"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Sort a list"
+msgstr "Ordenar uma lista"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Sort A to Z"
 msgstr "Ordenar de A a Z"
@@ -12571,6 +12986,10 @@ msgstr "América do Sul"
 msgid "speed"
 msgstr "velocidade"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Spend money on ads"
+msgstr "Gastar com anúncios"
+
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
 msgstr "Detalhado por <0>{property}</0>, que o painel já filtra."
@@ -12643,6 +13062,34 @@ msgstr "Início"
 msgid "Start (%)"
 msgstr "Início (%)"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a call"
+msgstr "Iniciar uma chamada"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a chat with support"
+msgstr "Começar um chat com o suporte"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a conversation"
+msgstr "Iniciar uma conversa"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a data export"
+msgstr "Começar uma exportação de dados"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a free trial"
+msgstr "Começar um período de teste gratuito"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a subscription"
+msgstr "Começar uma assinatura"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start answering a survey"
+msgstr "Começar a responder a uma pesquisa"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
 msgstr "Data de início"
@@ -12651,13 +13098,25 @@ msgstr "Data de início"
 msgid "Start date: {shownDay}"
 msgstr "Data de início: {shownDay}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start filling in a form"
+msgstr "Começar a preencher um formulário"
+
 #: src/pages/routegen/dashboards/template-picker.tsx
 msgid "Start from a template"
 msgstr "Comece com um modelo"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start the checkout"
+msgstr "Iniciar o checkout"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start time"
 msgstr "Horário de início"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start typing a message"
+msgstr "Começar a digitar uma mensagem"
 
 #: src/pages/routegen/insights/formula.ts
 msgid "Start with a row or a number, not {first}."
@@ -12798,6 +13257,10 @@ msgstr "Em curso"
 msgid "Still running?"
 msgstr "Ainda em curso?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Stop typing a message"
+msgstr "Parar de digitar uma mensagem"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Stopped holding up"
 msgstr "Deixou de se confirmar"
@@ -12813,6 +13276,10 @@ msgstr "Enviou"
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe"
 msgstr "Assinar"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Subscribe after a free trial"
+msgstr "Assinar depois do período de teste"
 
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe to {name}"
@@ -12939,6 +13406,18 @@ msgstr "Chamado de suporte"
 msgid "Switch account"
 msgstr "Trocar de conta"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch away from the app"
+msgstr "Deixar o app em segundo plano"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch back to the app"
+msgstr "Voltar ao app"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch to another plan"
+msgstr "Mudar de plano"
+
 #: src/components/layout/theme-mode-switch.tsx
 msgid "Switch to dark mode"
 msgstr "Mudar para o modo escuro"
@@ -12966,6 +13445,18 @@ msgstr "Atributos do sistema"
 #: src/pages/routegen/insights/constants.ts
 msgid "Table"
 msgstr "Tabela"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take back a reaction"
+msgstr "Remover uma reação"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something off the wishlist"
+msgstr "Remover algo da lista de desejos"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something out of the cart"
+msgstr "Remover algo do carrinho"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Taken off the wishlist"
@@ -14475,6 +14966,14 @@ msgstr "Terças"
 msgid "tuned"
 msgstr "ajustada"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn off two-step sign-in"
+msgstr "Desativar a verificação em duas etapas"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn on two-step sign-in"
+msgstr "Ativar a verificação em duas etapas"
+
 #: src/components/live-map/live-visitors.ts
 msgid "TV"
 msgstr "TV"
@@ -14644,6 +15143,10 @@ msgstr "Token desconhecido: \"{key}\" (você quis dizer \"{meant}\"?)"
 msgid "Unlimited event history"
 msgstr "Histórico de eventos ilimitado"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Unpin a message"
+msgstr "Desafixar uma mensagem"
+
 #: src/theme/library.ts
 msgid "Unreadable theme"
 msgstr "Tema ilegível"
@@ -14712,6 +15215,10 @@ msgstr "Até 5 detalhamentos"
 msgid "Update payment method"
 msgstr "Atualizar forma de pagamento"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Update the app"
+msgstr "Atualizar o app"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Update the SDK on your site to {fixedIn} or later. Read the <0>upgrade notes</0> first: newer versions change what's stored about visitors."
 msgstr "Atualize o SDK no seu site para a versão {fixedIn} ou posterior. Antes, leia as <0>notas de atualização</0>: versões mais novas mudam o que é guardado sobre os visitantes."
@@ -14750,6 +15257,10 @@ msgstr "Atualizações"
 msgid "Updating…"
 msgstr "Atualizando…"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Upload a file"
+msgstr "Fazer upload de um arquivo"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Uploaded"
 msgstr "Fez upload"
@@ -14770,6 +15281,10 @@ msgstr "Não foi possível ler o uso deste período"
 msgid "Usage has never been metered for this organization, so there is no count to show, not a zero."
 msgstr "O uso desta organização nunca foi medido, então não há uma contagem para mostrar, o que não significa zero."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a coupon"
+msgstr "Usar um cupom"
+
 #: src/auth/sso-required-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Use a different email"
@@ -14778,6 +15293,10 @@ msgstr "Usar outro e-mail"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "Use a different theme for dark"
 msgstr "Usar outro tema no modo escuro"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a feature"
+msgstr "Usar um recurso"
 
 #: src/pages/sign-in.tsx
 msgid "Use a saved account"
@@ -15206,6 +15725,14 @@ msgstr "Quer uma visão sob medida para a sua equipe?"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Warn"
 msgstr "Atenção"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video"
+msgstr "Ver um vídeo"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video to the end"
+msgstr "Ver um vídeo até o fim"
 
 #: src/components/layout/sections.ts
 msgid "Watch recorded visits to your site"

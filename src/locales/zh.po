@@ -2729,6 +2729,10 @@ msgstr "各处变化都差不多：没有哪个来源、页面或人群特别突
 msgid "Accent color"
 msgstr "强调色"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Accept an invitation"
+msgstr "接受邀请"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Accepted"
 msgstr "已接受"
@@ -2882,6 +2886,10 @@ msgstr "将 Pug 添加到你的网站、应用或服务器。大约需要5分钟
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Add rule"
 msgstr "添加规则"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Add someone to a conversation"
+msgstr "将他人添加到对话中"
 
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Add target line"
@@ -3473,6 +3481,10 @@ msgstr "适用于没有默认主题的项目，在浅色模式下生效"
 msgid "Apply"
 msgstr "应用"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Archive a conversation"
+msgstr "归档对话"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/constants.ts
 msgid "Area"
@@ -3505,6 +3517,10 @@ msgstr "亚洲"
 #: src/pages/select-org.tsx
 msgid "Ask an admin to invite you."
 msgstr "请让管理员邀请你。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Ask for a new password"
+msgstr "申请重置密码"
 
 #: src/auth/sso-required-screen.tsx
 msgid "Ask your administrator how to sign in."
@@ -3541,6 +3557,10 @@ msgstr "最多{MAX_EVENTS}种事件颜色"
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "at most {most} in half an hour"
 msgstr "半小时内最多{most}位"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Attach a file to a conversation"
+msgstr "在对话中添加附件"
 
 #: src/lib/note-categories.ts
 msgid "Audience"
@@ -3824,6 +3844,10 @@ msgstr "计费周期将于{date}结束"
 msgid "Billing portal"
 msgstr "账单门户"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Block someone"
+msgstr "拉黑他人"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Blocked a user"
 msgstr "拉黑了一位用户"
@@ -4075,6 +4099,10 @@ msgstr "暂时无法判断"
 msgid "Cancel"
 msgstr "取消"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Cancel a subscription"
+msgstr "取消订阅"
+
 #: src/components/event-cards/heroes.ts
 msgid "Canceled"
 msgstr "已取消"
@@ -4111,6 +4139,10 @@ msgctxt "by how much a number changed"
 msgid "Change"
 msgstr "变化"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change a workspace's settings"
+msgstr "更改工作区设置"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "在账单门户中更改或取消套餐、更新银行卡以及获取账单。"
@@ -4126,6 +4158,14 @@ msgstr "更改密码"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Change plan in the billing portal"
 msgstr "在账单门户中更改套餐"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a conversation"
+msgstr "更改他人在对话中的角色"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a workspace"
+msgstr "更改他人在工作区中的角色"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
@@ -4305,6 +4345,14 @@ msgstr "点击爬虫或页面可筛选此部分。"
 msgid "click a crawler to filter"
 msgstr "点击爬虫可筛选"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a recommendation"
+msgstr "点击推荐内容"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a search result"
+msgstr "点击搜索结果"
+
 #: src/pages/routegen/overview/overview-section-header.tsx
 msgid "Click any value to filter the whole view."
 msgstr "点击任意值可筛选整个视图。"
@@ -4312,6 +4360,18 @@ msgstr "点击任意值可筛选整个视图。"
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
 msgid "Click Edit to start adding tiles."
 msgstr "点击“编辑”开始添加卡片。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something"
+msgstr "点击页面内容"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something that does nothing"
+msgstr "点击无响应的内容"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click the same spot again and again"
+msgstr "在同一位置反复点击"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Click to zoom in"
@@ -4344,6 +4404,10 @@ msgstr "关闭"
 #: src/pages/routegen/insights/formula.ts
 msgid "Close every \"(\" with a \")\"."
 msgstr "每个“(”都需要用“)”闭合。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Close the app"
+msgstr "关闭应用"
 
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Close tile settings"
@@ -4492,6 +4556,10 @@ msgstr "请先配置地图"
 msgid "Configure the ranking to start"
 msgstr "请先配置排行"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Confirm an email address"
+msgstr "验证邮箱地址"
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Confirm discard"
 msgstr "确认放弃"
@@ -4503,6 +4571,10 @@ msgstr "确认密码"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Confirm remove"
 msgstr "确认移除"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Connect another service"
+msgstr "连接其他服务"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
@@ -5130,8 +5202,16 @@ msgid "Create a private key"
 msgstr "创建私有密钥"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Create a workspace"
+msgstr "创建工作区"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Create an account"
 msgstr "注册账号"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an API key"
+msgstr "创建 API 密钥"
 
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
@@ -5429,6 +5509,18 @@ msgstr "Delete"
 msgid "Delete {name}?"
 msgstr "删除“{name}”？"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a conversation"
+msgstr "删除对话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a message"
+msgstr "删除消息"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a workspace"
+msgstr "删除工作区"
+
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Delete dashboard"
 msgstr "删除看板"
@@ -5564,6 +5656,10 @@ msgstr "放弃"
 msgid "Disconnect {host}"
 msgstr "断开与 {host} 的连接"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Disconnect another service"
+msgstr "断开其他服务"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Disconnect?"
 msgstr "断开连接？"
@@ -5577,6 +5673,10 @@ msgstr "已断开连接"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Dismiss"
 msgstr "忽略"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Dismiss a notification"
+msgstr "忽略通知"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Dismiss?"
@@ -5674,6 +5774,10 @@ msgstr "低于此前的"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "滚动深度"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Download a file"
+msgstr "下载文件"
 
 #: src/pages/routegen/insights/index.page.tsx
 msgid "Download CSV"
@@ -5815,6 +5919,10 @@ msgstr "编辑“{displayName}”"
 #: src/pages/routegen/settings/organization/connection-row.tsx
 msgid "Edit {label}"
 msgstr "编辑“{label}”"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Edit a message"
+msgstr "编辑消息"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Edit note"
@@ -6624,6 +6732,10 @@ msgstr "文件"
 msgid "Filter"
 msgstr "筛选"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Filter a list"
+msgstr "筛选列表"
+
 #: src/components/event-filters/filter-builder.tsx
 msgid "Filter by property..."
 msgstr "按属性筛选…"
@@ -6655,6 +6767,18 @@ msgstr "已最终确定"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "正常"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a checkout step"
+msgstr "完成结账的一个步骤"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a data export"
+msgstr "完成数据导出"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a survey"
+msgstr "完成问卷"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Finished"
@@ -6944,6 +7068,22 @@ msgstr "漏斗"
 msgid "General"
 msgstr "常规"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a message"
+msgstr "收到消息"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a notification"
+msgstr "收到通知"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a question from a tool"
+msgstr "收到工具的提问"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get an order refunded"
+msgstr "获得订单退款"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Get past invoices and update your card in the billing portal."
 msgstr "在账单门户中获取历史账单并更新银行卡。"
@@ -6963,6 +7103,14 @@ msgstr "给每人{limit}"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "起个名字"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused audio track"
+msgstr "继续播放暂停的音频"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused video"
+msgstr "继续播放暂停的视频"
 
 #: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Go to {clock}"
@@ -7083,8 +7231,44 @@ msgid "Has no <0>{names}</0>"
 msgstr "没有 <0>{names}</0>"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Have a free trial that ends soon"
+msgstr "试用即将结束"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a message fail to send"
+msgstr "消息发送失败"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Have a payment declined"
 msgstr "付款被拒绝"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a refund fail"
+msgstr "退款失败"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a support ticket resolved"
+msgstr "客服工单得到解决"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant look at the tools"
+msgstr "让助手查看工具列表"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant read something"
+msgstr "让助手读取内容"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant use a tool"
+msgstr "让助手使用工具"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an invoice payment fail"
+msgstr "账单支付失败"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have the app crash"
+msgstr "遇到应用崩溃"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -7445,6 +7629,10 @@ msgstr "从文件安装…"
 msgid "Install in Xcode: File > Add Package Dependencies"
 msgstr "在 Xcode 中安装：File > Add Package Dependencies"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Install the app"
+msgstr "安装应用"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install, then rebuild the app"
 msgstr "安装，然后重新构建应用"
@@ -7500,6 +7688,10 @@ msgstr "邀请"
 #: src/pages/routegen/members/index.page.tsx
 msgid "Invite member"
 msgstr "邀请成员"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Invite someone"
+msgstr "邀请他人"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Invited"
@@ -7605,6 +7797,18 @@ msgstr "在 Pug 上加入“{org}”"
 msgid "Join {org}?"
 msgstr "加入“{org}”？"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a call"
+msgstr "加入通话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a conversation"
+msgstr "加入对话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a workspace"
+msgstr "加入工作区"
+
 #: src/auth/link-question-screen.tsx
 msgid "Join as {address}"
 msgstr "使用 {address} 加入"
@@ -7629,6 +7833,14 @@ msgstr "旅程"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "根据各周期内每周本来就有的波动判断"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in a video"
+msgstr "跳转到视频的其他位置"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in an audio track"
+msgstr "跳转到音频的其他位置"
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"
@@ -7849,6 +8061,14 @@ msgstr "最新"
 msgid "Leave"
 msgstr "退出"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a call"
+msgstr "离开通话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a conversation"
+msgstr "离开对话"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "留空可保留当前密钥，除非颁发者或客户端 ID 有变化。"
@@ -7991,6 +8211,14 @@ msgstr "链接必须以 https:// 开头"
 #: src/components/event-filters/pickers.tsx
 msgid "Listed once the event comes in"
 msgstr "收到此事件后会在此列出"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track"
+msgstr "收听音频"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track to the end"
+msgstr "听完音频"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Listened to the end"
@@ -8144,9 +8372,25 @@ msgstr "位置"
 msgid "Locations"
 msgstr "地理位置"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a product"
+msgstr "查看商品"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a screen of the app"
+msgstr "查看应用的某个屏幕"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at the cart"
+msgstr "查看购物车"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "请先核实情况，因为你也在发送 Pug 使用的名称。如果网站和服务器都为同一行为（例如下单）发送事件，请停止其中一方的发送，否则统一名称后，它会被统计两次。如果只有旧版应用仍在发送另一个名称，则无需再做任何处理。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look through a product list"
+msgstr "浏览商品列表"
 
 #: src/pages/routegen/insights/new-and-lost.ts
 msgctxt "people"
@@ -8170,6 +8414,10 @@ msgstr "最低"
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
 msgstr "当前从低到高排序，点击改为从高到低"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Make a payment"
+msgstr "成功付款"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my dark theme"
@@ -8482,6 +8730,10 @@ msgstr "调整了播放进度"
 #: src/pages/routegen/insights/analysis.ts
 msgid "ms"
 msgstr "毫秒"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Mute someone in a conversation"
+msgstr "在对话中禁言他人"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Muted for {until}"
@@ -9719,6 +9971,22 @@ msgstr "条件"
 msgid "Open"
 msgstr "打开"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a file from a conversation"
+msgstr "打开对话中的附件"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a notification"
+msgstr "打开通知"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a page"
+msgstr "打开页面"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a support ticket"
+msgstr "创建客服工单"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open chart"
 msgstr "打开图表"
@@ -9736,6 +10004,10 @@ msgstr "在“分析”中打开"
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Open it there, and add this route under Settings, Domains & Routes:"
 msgstr "在 Cloudflare 中打开它，并在 Settings、Domains & Routes 下添加这条路由："
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open the app"
+msgstr "打开应用"
 
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
@@ -10053,6 +10325,18 @@ msgstr "页面路径"
 msgid "Pause"
 msgstr "暂停"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a subscription"
+msgstr "暂停订阅"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a video"
+msgstr "暂停视频"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause an audio track"
+msgstr "暂停音频"
+
 #: src/components/event-cards/hero-views.tsx
 #: src/components/event-cards/heroes.ts
 msgid "Paused"
@@ -10065,6 +10349,10 @@ msgstr "暂停于{at}"
 #: src/lib/standard-events.ts
 msgid "Paused audio went on."
 msgstr "暂停的音频继续播放。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pay an invoice"
+msgstr "支付账单"
 
 #: src/components/event-cards/heroes.ts
 #: src/lib/billing.ts
@@ -10261,6 +10549,10 @@ msgstr "选择页面"
 msgid "Pick a path your site doesn't use yet."
 msgstr "请选择一个网站尚未使用的路径。"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pick a ready-made prompt"
+msgstr "选用现成提示词"
+
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick a span of at least a minute"
 msgstr "请选择至少1分钟的时段"
@@ -10379,6 +10671,10 @@ msgstr "饼图"
 msgid "Pie charts require non-negative values"
 msgstr "饼图要求数值不为负"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pin a message"
+msgstr "置顶消息"
+
 #: src/components/changelog/whats-new.tsx
 msgid "Pinned"
 msgstr "已置顶"
@@ -10390,6 +10686,10 @@ msgstr "已固定为深色模式，但文件中没有深色版本，因此跟随
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "Pinned to light, but the file has no light variant, so it follows each member’s mode."
 msgstr "已固定为浅色模式，但文件中没有浅色版本，因此跟随各成员的模式。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Place an order"
+msgstr "下单"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Plain"
@@ -10784,6 +11084,10 @@ msgstr "请在括号内填入行或数字。"
 msgid "Put an operator between {before} and {after}."
 msgstr "请在 {before} 和 {after} 之间添加运算符。"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Put something in the cart"
+msgstr "将商品加入购物车"
+
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
 msgstr "将代理部署到你的 Cloudflare 账号。在 {setting} 中填写你的 Pug 地址："
@@ -10852,6 +11156,10 @@ msgstr "达成“{name}”"
 msgid "Reach a goal"
 msgstr "达成转化目标"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "React to a message"
+msgstr "用表情回应消息"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Reacted to a message"
 msgstr "用表情回应了消息"
@@ -10859,6 +11167,14 @@ msgstr "用表情回应了消息"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read"
 msgstr "已读取"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a help article"
+msgstr "阅读帮助文章"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a message"
+msgstr "阅读消息"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
@@ -10888,6 +11204,10 @@ msgstr "最近使用"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "Recent activity"
 msgstr "最近活动"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Record a call"
+msgstr "录制通话"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Recording"
@@ -10992,6 +11312,14 @@ msgstr "移除 {address}？"
 msgid "Remove {name}"
 msgstr "移除“{name}”"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a coupon"
+msgstr "移除优惠券"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a payment method"
+msgstr "移除付款方式"
+
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Remove a theme to install another."
 msgstr "请先移除一个主题，再安装其他主题。"
@@ -11020,6 +11348,10 @@ msgstr "移除漏斗"
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "移除密码"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove someone from a conversation"
+msgstr "将他人移出对话"
 
 #: src/components/sort-controls.tsx
 msgid "Remove sort"
@@ -11083,6 +11415,10 @@ msgstr "重命名为“{newName}”"
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Renamed the dashboard"
 msgstr "重命名了看板"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Renew a subscription"
+msgstr "续订"
 
 #: src/components/event-cards/heroes.ts
 msgid "Renewed"
@@ -11214,6 +11550,10 @@ msgstr "调整了“{name}”的大小"
 msgid "Resolved"
 msgstr "已解决"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Restore an archived conversation"
+msgstr "恢复已归档的对话"
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "Results"
 msgstr "结果"
@@ -11221,6 +11561,10 @@ msgstr "结果"
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume"
 msgstr "继续编辑"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Resume a subscription"
+msgstr "恢复订阅"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume anyway"
@@ -11311,6 +11655,10 @@ msgstr "收入"
 msgid "Revoke {name} key"
 msgstr "撤销密钥“{name}”"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Revoke an API key"
+msgstr "撤销 API 密钥"
+
 #: src/pages/routegen/members/index.page.tsx
 msgid "Revoke invitation"
 msgstr "撤销邀请"
@@ -11360,6 +11708,10 @@ msgstr "移动平均或累计"
 msgid "Route"
 msgstr "路由"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Run into an error"
+msgstr "遇到错误"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Run your app"
 msgstr "运行你的应用"
@@ -11399,6 +11751,10 @@ msgstr "周六"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "保存"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save a payment method"
+msgstr "保存付款方式"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "Save and copy link"
@@ -11449,6 +11805,10 @@ msgstr "于{date} {clock}（{zone}）从 Pug 保存"
 #: src/components/event-cards/hero-views.tsx
 msgid "Saved to the wishlist"
 msgstr "已加入心愿单"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Say whether they'd recommend you"
+msgstr "回答是否愿意推荐产品"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Say who your users are, and track what they do."
@@ -11516,11 +11876,20 @@ msgstr "每次会话屏幕数"
 msgid "Script"
 msgstr "Script"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Scroll further down"
+msgstr "继续向下滚动"
+
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
 msgstr "SDK 版本"
 
 #: src/lib/property-values.ts
+msgid "Search"
+msgstr "搜索"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
 msgid "Search"
 msgstr "搜索"
 
@@ -11592,6 +11961,10 @@ msgstr "安全密钥"
 msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
 msgstr "在“趋势”中按 <1>{splitBy}</1> 查看 <0>{event}</0>"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See a recommendation"
+msgstr "看到推荐内容"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "查看全部"
@@ -11607,6 +11980,10 @@ msgstr "查看所有事件 →"
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "See all notes"
 msgstr "查看所有备注"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See an ad"
+msgstr "看到广告"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/goals/goal-links.tsx
@@ -11761,9 +12138,21 @@ msgstr "选择项目"
 msgid "Select property"
 msgstr "选择属性"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a form"
+msgstr "提交表单"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a message"
+msgstr "发送消息"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "请在属性中发送 ID，而不是邮箱地址。"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send feedback"
+msgstr "提交反馈"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
@@ -11842,6 +12231,10 @@ msgstr "会话"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "sessions by the source they began with"
 msgstr "按开始时的来源统计的会话数"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Set a new password"
+msgstr "设置新密码"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12000,6 +12393,14 @@ msgstr "累计人数占比"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people: {amount}"
 msgstr "人数占比：{amount}"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share something"
+msgstr "分享内容"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share the screen on a call"
+msgstr "在通话中共享屏幕"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared"
@@ -12190,6 +12591,11 @@ msgstr "已展示给助手"
 msgid "Sign in"
 msgstr "登录"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Sign in"
+msgstr "登录"
+
 #: src/auth/link-question-screen.tsx
 msgid "Sign in as {address}"
 msgstr "使用 {address} 登录"
@@ -12228,6 +12634,11 @@ msgstr "使用密码登录"
 
 #: src/components/layout/account-menu.tsx
 #: src/pages/select-org.tsx
+msgid "Sign out"
+msgstr "退出登录"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
 msgid "Sign out"
 msgstr "退出登录"
 
@@ -12496,6 +12907,10 @@ msgstr "出了点问题。请重试。"
 msgid "sort"
 msgstr "排序"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Sort a list"
+msgstr "对列表排序"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Sort A to Z"
 msgstr "按 A 到 Z 排序"
@@ -12571,6 +12986,10 @@ msgstr "南美洲"
 msgid "speed"
 msgstr "速度"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Spend money on ads"
+msgstr "投入广告费用"
+
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
 msgstr "按 <0>{property}</0> 细分，而看板已按它筛选。"
@@ -12643,6 +13062,34 @@ msgstr "开始"
 msgid "Start (%)"
 msgstr "起始（%）"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a call"
+msgstr "发起通话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a chat with support"
+msgstr "开始与客服聊天"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a conversation"
+msgstr "发起对话"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a data export"
+msgstr "开始导出数据"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a free trial"
+msgstr "开始免费试用"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a subscription"
+msgstr "开始订阅"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start answering a survey"
+msgstr "开始填写问卷"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
 msgstr "开始日期"
@@ -12651,13 +13098,25 @@ msgstr "开始日期"
 msgid "Start date: {shownDay}"
 msgstr "开始日期：{shownDay}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start filling in a form"
+msgstr "开始填写表单"
+
 #: src/pages/routegen/dashboards/template-picker.tsx
 msgid "Start from a template"
 msgstr "从模板开始"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start the checkout"
+msgstr "开始结账"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start time"
 msgstr "开始时间"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start typing a message"
+msgstr "开始输入消息"
 
 #: src/pages/routegen/insights/formula.ts
 msgid "Start with a row or a number, not {first}."
@@ -12798,6 +13257,10 @@ msgstr "仍在持续"
 msgid "Still running?"
 msgstr "仍在持续？"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Stop typing a message"
+msgstr "停止输入消息"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Stopped holding up"
 msgstr "不再成立"
@@ -12813,6 +13276,10 @@ msgstr "已提交"
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe"
 msgstr "订阅"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Subscribe after a free trial"
+msgstr "试用后付费订阅"
 
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe to {name}"
@@ -12939,6 +13406,18 @@ msgstr "客服工单"
 msgid "Switch account"
 msgstr "切换账号"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch away from the app"
+msgstr "将应用切换到后台"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch back to the app"
+msgstr "切换回应用"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch to another plan"
+msgstr "更换套餐"
+
 #: src/components/layout/theme-mode-switch.tsx
 msgid "Switch to dark mode"
 msgstr "切换到深色模式"
@@ -12966,6 +13445,18 @@ msgstr "系统属性"
 #: src/pages/routegen/insights/constants.ts
 msgid "Table"
 msgstr "表格"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take back a reaction"
+msgstr "取消表情回应"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something off the wishlist"
+msgstr "将商品移出心愿单"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something out of the cart"
+msgstr "将商品移出购物车"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Taken off the wishlist"
@@ -14475,6 +14966,14 @@ msgstr "周二"
 msgid "tuned"
 msgstr "作者调校"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn off two-step sign-in"
+msgstr "关闭两步验证"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn on two-step sign-in"
+msgstr "开启两步验证"
+
 #: src/components/live-map/live-visitors.ts
 msgid "TV"
 msgstr "电视"
@@ -14644,6 +15143,10 @@ msgstr "未知的设计令牌 \"{key}\"（你是指 \"{meant}\" 吗？）"
 msgid "Unlimited event history"
 msgstr "事件历史记录不限时长"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Unpin a message"
+msgstr "取消置顶消息"
+
 #: src/theme/library.ts
 msgid "Unreadable theme"
 msgstr "无法读取的主题"
@@ -14712,6 +15215,10 @@ msgstr "最多5个细分"
 msgid "Update payment method"
 msgstr "更新付款方式"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Update the app"
+msgstr "更新应用"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Update the SDK on your site to {fixedIn} or later. Read the <0>upgrade notes</0> first: newer versions change what's stored about visitors."
 msgstr "请将网站上的 SDK 更新到 {fixedIn} 或更高版本。请先阅读<0>升级说明</0>：新版本存储的访客信息有所不同。"
@@ -14750,6 +15257,10 @@ msgstr "更新"
 msgid "Updating…"
 msgstr "正在更新…"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Upload a file"
+msgstr "上传文件"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Uploaded"
 msgstr "已上传"
@@ -14770,6 +15281,10 @@ msgstr "无法读取此时间范围的用量"
 msgid "Usage has never been metered for this organization, so there is no count to show, not a zero."
 msgstr "此组织的用量从未计量过，因此没有可显示的数字，这不代表用量为零。"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a coupon"
+msgstr "使用优惠券"
+
 #: src/auth/sso-required-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Use a different email"
@@ -14778,6 +15293,10 @@ msgstr "使用其他邮箱"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "Use a different theme for dark"
 msgstr "深色模式使用其他主题"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a feature"
+msgstr "使用某项功能"
 
 #: src/pages/sign-in.tsx
 msgid "Use a saved account"
@@ -15206,6 +15725,14 @@ msgstr "想要适合你团队的视图？"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Warn"
 msgstr "警告"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video"
+msgstr "观看视频"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video to the end"
+msgstr "看完视频"
 
 #: src/components/layout/sections.ts
 msgid "Watch recorded visits to your site"

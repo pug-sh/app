@@ -2729,6 +2729,10 @@ msgstr "Везде примерно одинаково: не выделяетс�
 msgid "Accent color"
 msgstr "Цвет акцента"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Accept an invitation"
+msgstr "Принять приглашение"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Accepted"
 msgstr "Приглашение принято"
@@ -2882,6 +2886,10 @@ msgstr "Добавьте Pug на сайт, в приложение или на 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Add rule"
 msgstr "Добавить правило"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Add someone to a conversation"
+msgstr "Добавить кого-нибудь в беседу"
 
 #: src/pages/routegen/insights/analysis-controls.tsx
 msgid "Add target line"
@@ -3473,6 +3481,10 @@ msgstr "Действует в светлом режиме в проектах б
 msgid "Apply"
 msgstr "Применить"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Archive a conversation"
+msgstr "Убрать беседу в архив"
+
 #: src/pages/routegen/dashboards/tile-settings.ts
 #: src/pages/routegen/insights/constants.ts
 msgid "Area"
@@ -3505,6 +3517,10 @@ msgstr "Азия"
 #: src/pages/select-org.tsx
 msgid "Ask an admin to invite you."
 msgstr "Попросите администратора пригласить вас."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Ask for a new password"
+msgstr "Запросить сброс пароля"
 
 #: src/auth/sso-required-screen.tsx
 msgid "Ask your administrator how to sign in."
@@ -3541,6 +3557,10 @@ msgstr "Цветов событий может быть не больше {MAX_E
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "at most {most} in half an hour"
 msgstr "не больше {most} за полчаса"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Attach a file to a conversation"
+msgstr "Прикрепить файл к беседе"
 
 #: src/lib/note-categories.ts
 msgid "Audience"
@@ -3824,6 +3844,10 @@ msgstr "Расчётный период заканчивается {date}"
 msgid "Billing portal"
 msgstr "Платёжный портал"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Block someone"
+msgstr "Заблокировать кого-нибудь"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Blocked a user"
 msgstr "Заблокирован другой пользователь"
@@ -4075,6 +4099,10 @@ msgstr "Пока неясно"
 msgid "Cancel"
 msgstr "Отмена"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Cancel a subscription"
+msgstr "Отменить подписку"
+
 #: src/components/event-cards/heroes.ts
 msgid "Canceled"
 msgstr "Подписка отменена"
@@ -4111,6 +4139,10 @@ msgctxt "by how much a number changed"
 msgid "Change"
 msgstr "Изменение"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change a workspace's settings"
+msgstr "Настроить рабочее пространство"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Change or cancel your plan, update your card and get invoices in the billing portal."
 msgstr "На платёжном портале можно сменить тариф, отменить подписку, обновить карту и получить счета."
@@ -4126,6 +4158,14 @@ msgstr "Изменить пароль"
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Change plan in the billing portal"
 msgstr "Сменить тариф на платёжном портале"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a conversation"
+msgstr "Изменить роль участника беседы"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Change someone's role in a workspace"
+msgstr "Изменить роль в рабочем пространстве"
 
 #: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
@@ -4305,6 +4345,14 @@ msgstr "Нажмите на краулера или страницу, чтобы
 msgid "click a crawler to filter"
 msgstr "нажмите на краулера, чтобы отфильтровать"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a recommendation"
+msgstr "Кликнуть по рекомендации"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click a search result"
+msgstr "Кликнуть по результату поиска"
+
 #: src/pages/routegen/overview/overview-section-header.tsx
 msgid "Click any value to filter the whole view."
 msgstr "Нажмите на любое значение, чтобы отфильтровать весь обзор."
@@ -4312,6 +4360,18 @@ msgstr "Нажмите на любое значение, чтобы отфиль
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-canvas.tsx
 msgid "Click Edit to start adding tiles."
 msgstr "Нажмите «Изменить», чтобы начать добавлять виджеты."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something"
+msgstr "Кликнуть по чему-нибудь"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click something that does nothing"
+msgstr "Кликнуть впустую"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Click the same spot again and again"
+msgstr "Много раз кликнуть в одном месте"
 
 #: src/components/live-map/map-popover.tsx
 msgid "Click to zoom in"
@@ -4344,6 +4404,10 @@ msgstr "Закрыть"
 #: src/pages/routegen/insights/formula.ts
 msgid "Close every \"(\" with a \")\"."
 msgstr "Закройте каждую «(» скобкой «)»."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Close the app"
+msgstr "Закрыть приложение"
 
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Close tile settings"
@@ -4492,6 +4556,10 @@ msgstr "Настройте карту, чтобы начать"
 msgid "Configure the ranking to start"
 msgstr "Настройте рейтинг, чтобы начать"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Confirm an email address"
+msgstr "Подтвердить адрес почты"
+
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Confirm discard"
 msgstr "Подтвердить сброс"
@@ -4503,6 +4571,10 @@ msgstr "Повторите пароль"
 #: src/pages/routegen/settings/theme-panel.tsx
 msgid "Confirm remove"
 msgstr "Подтвердить удаление"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Connect another service"
+msgstr "Подключить другой сервис"
 
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks."
@@ -5130,8 +5202,16 @@ msgid "Create a private key"
 msgstr "Создайте приватный ключ"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Create a workspace"
+msgstr "Создать рабочее пространство"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Create an account"
 msgstr "Создать аккаунт"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Create an API key"
+msgstr "Создать API-ключ"
 
 #: src/pages/routegen/dashboards/index.page.tsx
 msgid "Create dashboard"
@@ -5429,6 +5509,18 @@ msgstr "Delete"
 msgid "Delete {name}?"
 msgstr "Удалить «{name}»?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a conversation"
+msgstr "Удалить беседу"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a message"
+msgstr "Удалить сообщение"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Delete a workspace"
+msgstr "Удалить рабочее пространство"
+
 #: src/pages/routegen/dashboards/dashboard-menu.tsx
 msgid "Delete dashboard"
 msgstr "Удалить дашборд"
@@ -5564,6 +5656,10 @@ msgstr "Сбросить"
 msgid "Disconnect {host}"
 msgstr "Отключить {host}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Disconnect another service"
+msgstr "Отключить другой сервис"
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Disconnect?"
 msgstr "Отключить?"
@@ -5577,6 +5673,10 @@ msgstr "Отключено"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Dismiss"
 msgstr "Скрыть"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Dismiss a notification"
+msgstr "Скрыть уведомление"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Dismiss?"
@@ -5674,6 +5774,10 @@ msgstr "снижение с"
 #: src/components/event-cards/hero-views.tsx
 msgid "down the page"
 msgstr "глубина прокрутки"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Download a file"
+msgstr "Скачать файл"
 
 #: src/pages/routegen/insights/index.page.tsx
 msgid "Download CSV"
@@ -5815,6 +5919,10 @@ msgstr "Изменить «{displayName}»"
 #: src/pages/routegen/settings/organization/connection-row.tsx
 msgid "Edit {label}"
 msgstr "Изменить подключение «{label}»"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Edit a message"
+msgstr "Изменить сообщение"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Edit note"
@@ -6624,6 +6732,10 @@ msgstr "Файл"
 msgid "Filter"
 msgstr "Фильтр"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Filter a list"
+msgstr "Отфильтровать список"
+
 #: src/components/event-filters/filter-builder.tsx
 msgid "Filter by property..."
 msgstr "Фильтр по свойству…"
@@ -6655,6 +6767,18 @@ msgstr "Окончательно"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Fine"
 msgstr "В порядке"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a checkout step"
+msgstr "Пройти шаг оформления заказа"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a data export"
+msgstr "Завершить экспорт данных"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Finish a survey"
+msgstr "Пройти опрос до конца"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Finished"
@@ -6944,6 +7068,22 @@ msgstr "Воронка"
 msgid "General"
 msgstr "Основное"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a message"
+msgstr "Получить сообщение"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a notification"
+msgstr "Получить уведомление"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get a question from a tool"
+msgstr "Получить вопрос от инструмента"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Get an order refunded"
+msgstr "Вернуть деньги за заказ"
+
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "Get past invoices and update your card in the billing portal."
 msgstr "На платёжном портале можно получить прошлые счета и обновить карту."
@@ -6963,6 +7103,14 @@ msgstr "Дать всем {limit}"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Give it a name"
 msgstr "Дайте ей название"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused audio track"
+msgstr "Продолжить аудио после паузы"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Go on with a paused video"
+msgstr "Продолжить видео после паузы"
 
 #: src/pages/routegen/replays/[sessionId]/events.tsx
 msgid "Go to {clock}"
@@ -7083,8 +7231,44 @@ msgid "Has no <0>{names}</0>"
 msgstr "Здесь нет: <0>{names}</0>"
 
 #: src/pages/routegen/ideas/in-words.ts
+msgid "Have a free trial that ends soon"
+msgstr "Подойти к концу пробного периода"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a message fail to send"
+msgstr "Не суметь отправить сообщение"
+
+#: src/pages/routegen/ideas/in-words.ts
 msgid "Have a payment declined"
 msgstr "Получить отказ в оплате"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a refund fail"
+msgstr "Не получить возврат денег"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have a support ticket resolved"
+msgstr "Получить решение от поддержки"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant look at the tools"
+msgstr "Узнать об инструментах через ассистента"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant read something"
+msgstr "Прочитать что-нибудь через ассистента"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an assistant use a tool"
+msgstr "Использовать инструмент через ассистента"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have an invoice payment fail"
+msgstr "Получить отказ при оплате счёта"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Have the app crash"
+msgstr "Столкнуться со сбоем приложения"
 
 #: src/pages/routegen/dashboards/mcp-guide-link.tsx
 msgid "Hide AI setup"
@@ -7445,6 +7629,10 @@ msgstr "Установить из файла…"
 msgid "Install in Xcode: File > Add Package Dependencies"
 msgstr "Установите SDK в Xcode: File > Add Package Dependencies"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Install the app"
+msgstr "Установить приложение"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install, then rebuild the app"
 msgstr "Установите SDK и пересоберите приложение"
@@ -7500,6 +7688,10 @@ msgstr "Приглашения"
 #: src/pages/routegen/members/index.page.tsx
 msgid "Invite member"
 msgstr "Пригласить участника"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Invite someone"
+msgstr "Пригласить кого-нибудь"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Invited"
@@ -7605,6 +7797,18 @@ msgstr "Присоединяйтесь к организации «{org}» в Pu
 msgid "Join {org}?"
 msgstr "Присоединиться к организации «{org}»?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a call"
+msgstr "Подключиться к звонку"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a conversation"
+msgstr "Присоединиться к беседе"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Join a workspace"
+msgstr "Присоединиться к рабочему пространству"
+
 #: src/auth/link-question-screen.tsx
 msgid "Join as {address}"
 msgstr "Присоединиться как {address}"
@@ -7629,6 +7833,14 @@ msgstr "Путь"
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "Judged by how much the weeks in each period differ anyway"
 msgstr "С учётом того, насколько недели каждого периода и так различаются"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in a video"
+msgstr "Перемотать видео"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Jump to another place in an audio track"
+msgstr "Перемотать аудио"
 
 #: src/hooks/use-relative-time.ts
 msgid "just now"
@@ -7849,6 +8061,14 @@ msgstr "Последняя версия"
 msgid "Leave"
 msgstr "Покинуть"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a call"
+msgstr "Выйти из звонка"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Leave a conversation"
+msgstr "Выйти из беседы"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Leave it blank to keep the current secret, unless the issuer or client ID changes."
 msgstr "Оставьте поле пустым, чтобы сохранить текущий секрет, если издатель и ID клиента не меняются."
@@ -7991,6 +8211,14 @@ msgstr "Ссылка должна начинаться с https://"
 #: src/components/event-filters/pickers.tsx
 msgid "Listed once the event comes in"
 msgstr "Появятся, когда придёт событие"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track"
+msgstr "Послушать аудио"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Listen to an audio track to the end"
+msgstr "Дослушать аудио до конца"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Listened to the end"
@@ -8144,9 +8372,25 @@ msgstr "Место"
 msgid "Locations"
 msgstr "География"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a product"
+msgstr "Посмотреть товар"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at a screen of the app"
+msgstr "Посмотреть экран приложения"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look at the cart"
+msgstr "Посмотреть корзину"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
 msgstr "Под названием, принятым в Pug, событие тоже приходит, поэтому сначала проверьте, в чём дело. Если одно и то же действие, например заказ, отправляют и сайт, и сервер, оставьте отправку только в одном месте: под одним названием оно считалось бы дважды. Если под вашим названием его отправляют только старые версии приложения, больше ничего делать не нужно."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Look through a product list"
+msgstr "Посмотреть список товаров"
 
 #: src/pages/routegen/insights/new-and-lost.ts
 msgctxt "people"
@@ -8170,6 +8414,10 @@ msgstr "минимум"
 #: src/components/event-filters/sort-options.ts
 msgid "Lowest first, sort Highest first instead"
 msgstr "Сначала наименьшие, изменить на «сначала наибольшие»"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Make a payment"
+msgstr "Совершить платёж"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "Make it my dark theme"
@@ -8482,6 +8730,10 @@ msgstr "Перемотка"
 #: src/pages/routegen/insights/analysis.ts
 msgid "ms"
 msgstr "мс"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Mute someone in a conversation"
+msgstr "Отключить звук участнику беседы"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Muted for {until}"
@@ -9719,6 +9971,22 @@ msgstr "условие"
 msgid "Open"
 msgstr "Открыть"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a file from a conversation"
+msgstr "Открыть файл из беседы"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a notification"
+msgstr "Открыть уведомление"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a page"
+msgstr "Открыть страницу"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open a support ticket"
+msgstr "Обратиться в поддержку"
+
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open chart"
 msgstr "Открыть график"
@@ -9736,6 +10004,10 @@ msgstr "Открыть в Аналитике"
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Open it there, and add this route under Settings, Domains & Routes:"
 msgstr "Откройте его там и добавьте этот маршрут в разделе Settings, Domains & Routes:"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Open the app"
+msgstr "Открыть приложение"
 
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
@@ -10053,6 +10325,18 @@ msgstr "Путь"
 msgid "Pause"
 msgstr "Поставить на паузу"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a subscription"
+msgstr "Приостановить подписку"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause a video"
+msgstr "Поставить видео на паузу"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pause an audio track"
+msgstr "Поставить аудио на паузу"
+
 #: src/components/event-cards/hero-views.tsx
 #: src/components/event-cards/heroes.ts
 msgid "Paused"
@@ -10065,6 +10349,10 @@ msgstr "Пауза на отметке {at}"
 #: src/lib/standard-events.ts
 msgid "Paused audio went on."
 msgstr "Аудио продолжено после паузы."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pay an invoice"
+msgstr "Оплатить счёт"
 
 #: src/components/event-cards/heroes.ts
 #: src/lib/billing.ts
@@ -10261,6 +10549,10 @@ msgstr "Выберите страницу"
 msgid "Pick a path your site doesn't use yet."
 msgstr "Выберите путь, который на сайте ещё не занят."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pick a ready-made prompt"
+msgstr "Выбрать готовый промпт"
+
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Pick a span of at least a minute"
 msgstr "Выберите период не короче минуты"
@@ -10379,6 +10671,10 @@ msgstr "Круговая диаграмма"
 msgid "Pie charts require non-negative values"
 msgstr "Для круговой диаграммы нужны неотрицательные значения"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Pin a message"
+msgstr "Закрепить сообщение"
+
 #: src/components/changelog/whats-new.tsx
 msgid "Pinned"
 msgstr "Закреплено"
@@ -10390,6 +10686,10 @@ msgstr "Закреплён тёмный режим, но тёмного вари
 #: src/pages/routegen/settings/appearance/project-default.tsx
 msgid "Pinned to light, but the file has no light variant, so it follows each member’s mode."
 msgstr "Закреплён светлый режим, но светлого варианта в файле нет, поэтому каждый участник видит тему в своём режиме."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Place an order"
+msgstr "Оформить заказ"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Plain"
@@ -10784,6 +11084,10 @@ msgstr "Впишите в скобки строку или число."
 msgid "Put an operator between {before} and {after}."
 msgstr "Поставьте знак действия между {before} и {after}."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Put something in the cart"
+msgstr "Положить что-нибудь в корзину"
+
 #: src/pages/routegen/settings/project/proxy-steps.tsx
 msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
 msgstr "Установите прокси в своём аккаунте Cloudflare. В поле {setting} введите адрес своего Pug:"
@@ -10852,6 +11156,10 @@ msgstr "достигают цели «{name}»"
 msgid "Reach a goal"
 msgstr "Достигают цели"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "React to a message"
+msgstr "Поставить реакцию на сообщение"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Reacted to a message"
 msgstr "Реакция на сообщение"
@@ -10859,6 +11167,14 @@ msgstr "Реакция на сообщение"
 #: src/components/event-cards/hero-views.tsx
 msgid "Read"
 msgstr "Прочитано"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a help article"
+msgstr "Прочитать статью справки"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Read a message"
+msgstr "Прочитать сообщение"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Read in {took}"
@@ -10888,6 +11204,10 @@ msgstr "Недавние"
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
 msgid "Recent activity"
 msgstr "Недавняя активность"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Record a call"
+msgstr "Записать звонок"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Recording"
@@ -10992,6 +11312,14 @@ msgstr "Удалить {address}?"
 msgid "Remove {name}"
 msgstr "Удалить «{name}»"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a coupon"
+msgstr "Убрать промокод"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove a payment method"
+msgstr "Удалить способ оплаты"
+
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Remove a theme to install another."
 msgstr "Чтобы установить другую тему, удалите одну из установленных."
@@ -11020,6 +11348,10 @@ msgstr "Убрать воронку"
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Remove password"
 msgstr "Удалить пароль"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Remove someone from a conversation"
+msgstr "Удалить кого-нибудь из беседы"
 
 #: src/components/sort-controls.tsx
 msgid "Remove sort"
@@ -11083,6 +11415,10 @@ msgstr "Переименован виджет «{newName}»"
 #: src/pages/routegen/dashboards/[dashboardId]/use-dashboard-editor.ts
 msgid "Renamed the dashboard"
 msgstr "Дашборд переименован"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Renew a subscription"
+msgstr "Продлить подписку"
 
 #: src/components/event-cards/heroes.ts
 msgid "Renewed"
@@ -11214,6 +11550,10 @@ msgstr "Изменён размер виджета «{name}»"
 msgid "Resolved"
 msgstr "Решено"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Restore an archived conversation"
+msgstr "Вернуть беседу из архива"
+
 #: src/components/emoji-picker/emoji-picker.tsx
 msgid "Results"
 msgstr "Результаты"
@@ -11221,6 +11561,10 @@ msgstr "Результаты"
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume"
 msgstr "Продолжить"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Resume a subscription"
+msgstr "Возобновить подписку"
 
 #: src/pages/routegen/dashboards/[dashboardId]/resume-banner.tsx
 msgid "Resume anyway"
@@ -11311,6 +11655,10 @@ msgstr "Выручка"
 msgid "Revoke {name} key"
 msgstr "Отозвать ключ {name}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Revoke an API key"
+msgstr "Отозвать API-ключ"
+
 #: src/pages/routegen/members/index.page.tsx
 msgid "Revoke invitation"
 msgstr "Отозвать приглашение"
@@ -11360,6 +11708,10 @@ msgstr "Скользящее среднее или нарастающий ито
 msgid "Route"
 msgstr "Маршрут"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Run into an error"
+msgstr "Столкнуться с ошибкой"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Run your app"
 msgstr "Запустите приложение"
@@ -11399,6 +11751,10 @@ msgstr "Субботы"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Save"
 msgstr "Сохранить"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Save a payment method"
+msgstr "Сохранить способ оплаты"
 
 #: src/pages/routegen/insights/share-link.tsx
 msgid "Save and copy link"
@@ -11449,6 +11805,10 @@ msgstr "Сохранено из Pug {date}, {clock} {zone}"
 #: src/components/event-cards/hero-views.tsx
 msgid "Saved to the wishlist"
 msgstr "Добавлено в избранное"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Say whether they'd recommend you"
+msgstr "Оценить, стоит ли советовать продукт"
 
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Say who your users are, and track what they do."
@@ -11516,6 +11876,10 @@ msgstr "Экр. за сессию"
 msgid "Script"
 msgstr "Скрипт"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Scroll further down"
+msgstr "Прокрутить дальше"
+
 #: src/components/event-cards/sections.ts
 msgid "SDK version"
 msgstr "Версия SDK"
@@ -11523,6 +11887,11 @@ msgstr "Версия SDK"
 #: src/lib/property-values.ts
 msgid "Search"
 msgstr "Поиск"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Search"
+msgstr "Воспользоваться поиском"
 
 #: src/pages/routegen/live/live-filter-bar.tsx
 msgid "Search countries..."
@@ -11592,6 +11961,10 @@ msgstr "Ключ безопасности"
 msgid "See <0>{event}</0> by <1>{splitBy}</1> in Trends"
 msgstr "Показать <0>{event}</0> в трендах, разбивка: <1>{splitBy}</1>"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See a recommendation"
+msgstr "Увидеть рекомендацию"
+
 #: src/pages/routegen/replays/[sessionId]/more-replays.tsx
 msgid "See all"
 msgstr "Показать все"
@@ -11607,6 +11980,10 @@ msgstr "Все события →"
 #: src/pages/routegen/insights/charts/notes-control.tsx
 msgid "See all notes"
 msgstr "Посмотреть все заметки"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "See an ad"
+msgstr "Увидеть рекламу"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/goals/goal-links.tsx
@@ -11761,9 +12138,21 @@ msgstr "Выбрать проект"
 msgid "Select property"
 msgstr "Выберите свойство"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a form"
+msgstr "Отправить форму"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send a message"
+msgstr "Отправить сообщение"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "Передавайте в свойстве ID вместо адреса."
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Send feedback"
+msgstr "Отправить отзыв"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send Pug's name instead."
@@ -11842,6 +12231,10 @@ msgstr "Сессии"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "sessions by the source they began with"
 msgstr "сессии по источнику, с которого они начались"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Set a new password"
+msgstr "Задать новый пароль"
 
 #: src/pages/routegen/dashboards/shared-charts.tsx
 msgid "Set a password"
@@ -12000,6 +12393,14 @@ msgstr "Накопленная доля людей"
 #: src/pages/routegen/insights/charts/retention-totals.tsx
 msgid "Share of people: {amount}"
 msgstr "Доля людей: {amount}"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share something"
+msgstr "Поделиться чем-нибудь"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Share the screen on a call"
+msgstr "Показать экран во время звонка"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Shared"
@@ -12190,6 +12591,11 @@ msgstr "Список показан ассистенту"
 msgid "Sign in"
 msgstr "Войти"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Sign in"
+msgstr "Войти в аккаунт"
+
 #: src/auth/link-question-screen.tsx
 msgid "Sign in as {address}"
 msgstr "Войти как {address}"
@@ -12230,6 +12636,11 @@ msgstr "Войти с паролем"
 #: src/pages/select-org.tsx
 msgid "Sign out"
 msgstr "Выйти"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgctxt "what people do"
+msgid "Sign out"
+msgstr "Выйти из аккаунта"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Sign people in through your company's identity provider, such as Okta, Microsoft Entra ID or Keycloak, over OIDC. Google Workspace needs no connection."
@@ -12496,6 +12907,10 @@ msgstr "Что-то пошло не так. Попробуйте ещё раз."
 msgid "sort"
 msgstr "сортировка"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Sort a list"
+msgstr "Отсортировать список"
+
 #: src/components/event-filters/sort-options.ts
 msgid "Sort A to Z"
 msgstr "Сортировать от А до Я"
@@ -12571,6 +12986,10 @@ msgstr "Южная Америка"
 msgid "speed"
 msgstr "скорость"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Spend money on ads"
+msgstr "Потратить деньги на рекламу"
+
 #: src/pages/routegen/dashboards/filter-overlap-flag.tsx
 msgid "Split by <0>{property}</0>, which the dashboard filters."
 msgstr "Разбивка по <0>{property}</0>, а дашборд фильтрует по этому же свойству."
@@ -12643,6 +13062,34 @@ msgstr "Начало"
 msgid "Start (%)"
 msgstr "Начало (%)"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a call"
+msgstr "Начать звонок"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a chat with support"
+msgstr "Начать чат с поддержкой"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a conversation"
+msgstr "Создать беседу"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a data export"
+msgstr "Начать экспорт данных"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a free trial"
+msgstr "Начать бесплатный пробный период"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start a subscription"
+msgstr "Оформить подписку"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start answering a survey"
+msgstr "Начать проходить опрос"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start date"
 msgstr "Дата начала"
@@ -12651,13 +13098,25 @@ msgstr "Дата начала"
 msgid "Start date: {shownDay}"
 msgstr "Дата начала: {shownDay}"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start filling in a form"
+msgstr "Начать заполнять форму"
+
 #: src/pages/routegen/dashboards/template-picker.tsx
 msgid "Start from a template"
 msgstr "Начать с шаблона"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start the checkout"
+msgstr "Начать оформление заказа"
+
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Start time"
 msgstr "Время начала"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Start typing a message"
+msgstr "Начать набирать сообщение"
 
 #: src/pages/routegen/insights/formula.ts
 msgid "Start with a row or a number, not {first}."
@@ -12798,6 +13257,10 @@ msgstr "Ещё идёт"
 msgid "Still running?"
 msgstr "Ещё идёт?"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Stop typing a message"
+msgstr "Перестать набирать сообщение"
+
 #: src/pages/routegen/ideas/verdicts.ts
 msgid "Stopped holding up"
 msgstr "Больше не подтверждается"
@@ -12813,6 +13276,10 @@ msgstr "Отправлено"
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe"
 msgstr "Оформить"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Subscribe after a free trial"
+msgstr "Подписаться после пробного периода"
 
 #: src/pages/routegen/settings/billing/plan-list.tsx
 msgid "Subscribe to {name}"
@@ -12939,6 +13406,18 @@ msgstr "Обращение в поддержку"
 msgid "Switch account"
 msgstr "Сменить аккаунт"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch away from the app"
+msgstr "Свернуть приложение"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch back to the app"
+msgstr "Вернуться в приложение"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Switch to another plan"
+msgstr "Перейти на другой тариф"
+
 #: src/components/layout/theme-mode-switch.tsx
 msgid "Switch to dark mode"
 msgstr "Включить тёмный режим"
@@ -12966,6 +13445,18 @@ msgstr "Системные свойства"
 #: src/pages/routegen/insights/constants.ts
 msgid "Table"
 msgstr "Таблица"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take back a reaction"
+msgstr "Убрать реакцию"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something off the wishlist"
+msgstr "Убрать что-нибудь из избранного"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Take something out of the cart"
+msgstr "Убрать что-нибудь из корзины"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Taken off the wishlist"
@@ -14475,6 +14966,14 @@ msgstr "Вторники"
 msgid "tuned"
 msgstr "от автора"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn off two-step sign-in"
+msgstr "Выключить двухэтапный вход"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Turn on two-step sign-in"
+msgstr "Включить двухэтапный вход"
+
 #: src/components/live-map/live-visitors.ts
 msgid "TV"
 msgstr "Телевизор"
@@ -14644,6 +15143,10 @@ msgstr "Неизвестный токен \"{key}\" (возможно, вы им
 msgid "Unlimited event history"
 msgstr "История событий без ограничений"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Unpin a message"
+msgstr "Открепить сообщение"
+
 #: src/theme/library.ts
 msgid "Unreadable theme"
 msgstr "Нечитаемая тема"
@@ -14712,6 +15215,10 @@ msgstr "Не больше 5 разбивок"
 msgid "Update payment method"
 msgstr "Обновить способ оплаты"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Update the app"
+msgstr "Обновить приложение"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Update the SDK on your site to {fixedIn} or later. Read the <0>upgrade notes</0> first: newer versions change what's stored about visitors."
 msgstr "Обновите SDK на своём сайте до версии {fixedIn} или новее. Сначала прочитайте <0>инструкцию по обновлению</0>: новые версии меняют то, что хранится о посетителях."
@@ -14750,6 +15257,10 @@ msgstr "Обновления"
 msgid "Updating…"
 msgstr "Обновляем…"
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Upload a file"
+msgstr "Загрузить файл"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Uploaded"
 msgstr "Загружено"
@@ -14770,6 +15281,10 @@ msgstr "Не удалось прочитать данные об использ�
 msgid "Usage has never been metered for this organization, so there is no count to show, not a zero."
 msgstr "Использование в этой организации ещё ни разу не измерялось, поэтому показать нечего: это не ноль."
 
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a coupon"
+msgstr "Применить промокод"
+
 #: src/auth/sso-required-screen.tsx
 #: src/pages/sign-in.tsx
 msgid "Use a different email"
@@ -14778,6 +15293,10 @@ msgstr "Указать другой адрес"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "Use a different theme for dark"
 msgstr "Выбрать другую тему для тёмного режима"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Use a feature"
+msgstr "Воспользоваться функцией"
 
 #: src/pages/sign-in.tsx
 msgid "Use a saved account"
@@ -15206,6 +15725,14 @@ msgstr "Нужен обзор под задачи вашей команды?"
 #: src/pages/routegen/dashboards/threshold-rule-editor.tsx
 msgid "Warn"
 msgstr "Внимание"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video"
+msgstr "Посмотреть видео"
+
+#: src/pages/routegen/ideas/in-words.ts
+msgid "Watch a video to the end"
+msgstr "Досмотреть видео до конца"
 
 #: src/components/layout/sections.ts
 msgid "Watch recorded visits to your site"
