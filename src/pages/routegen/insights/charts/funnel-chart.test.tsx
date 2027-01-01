@@ -126,10 +126,11 @@ describe('the name of a step', () => {
   // The vendored chart has no prop for the look of its names, so ours finds them by classes that an update can change.
   const named = (
     rule: string,
-    { compact, parts = ['All'], steps = CHECKOUT }: { compact?: boolean; parts?: string[]; steps?: string[] } = {},
+    { compact, parts = ['All'], labels = [] }: { compact?: boolean; parts?: string[]; labels?: string[] } = {},
+    steps = CHECKOUT,
   ) => {
     giveSize()
-    const counted = steps.map((name, step) => ({ name, count: step === 0 ? 9 : 4 }))
+    const counted = steps.map((name, step) => ({ name, label: labels[step], count: step === 0 ? 9 : 4 }))
     const series = parts.map(label => ({ label, color: '#888888', steps: counted }))
     const { container } = render(<FunnelChart series={series} compact={compact} />)
     const chart = container.querySelector('.isolate')
@@ -150,7 +151,12 @@ describe('the name of a step', () => {
   // The chart tells its steps apart by name.
   it('is no other step’s, even where a saved event is called like the second of one that comes twice', () => {
     const steps = ['Signed up', 'Signed up', 'Signed up (2)']
-    expect(named('truncate', { compact: true, steps })).toEqual(['Signed up', 'Signed up (3)', 'Signed up (2)'])
+    expect(named('truncate', { compact: true }, steps)).toEqual(['Signed up', 'Signed up (3)', 'Signed up (2)'])
+  })
+
+  it('is the one that the whole funnel has for it, in a part that begins later', () => {
+    const labels = ['checkout_started (2)']
+    expect(named('truncate', { compact: true, labels })).toEqual(['checkout_started (2)', 'checkout_completed'])
   })
 
   // The vendored chart gives it 16% of the funnel's height, and so little is less than a line in a small tile.
