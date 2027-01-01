@@ -9991,6 +9991,11 @@ msgstr "Se ignoraron partes de este archivo. Están en la lista de abajo."
 msgid "Passive"
 msgstr "Pasivo"
 
+#: src/components/event-cards/sections.ts
+msgctxt "an event that came in while the person wasn't there"
+msgid "Passive"
+msgstr "Pasivo"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx

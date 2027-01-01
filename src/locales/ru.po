@@ -9991,6 +9991,11 @@ msgstr "Часть этого файла пропущена. Пропущенн�
 msgid "Passive"
 msgstr "Нейтрал"
 
+#: src/components/event-cards/sections.ts
+msgctxt "an event that came in while the person wasn't there"
+msgid "Passive"
+msgstr "Пассивное"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx

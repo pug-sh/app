@@ -9991,6 +9991,11 @@ msgstr "此文件的部分内容已被忽略。详见下方列表。"
 msgid "Passive"
 msgstr "被动者"
 
+#: src/components/event-cards/sections.ts
+msgctxt "an event that came in while the person wasn't there"
+msgid "Passive"
+msgstr "被动"
+
 #: src/pages/routegen/dashboards/[dashboardId]/share-password.tsx
 #: src/pages/routegen/dashboards/share-mark.ts
 #: src/pages/routegen/settings/account/password.tsx

@@ -204,7 +204,7 @@ it('marks the labels of where an event came from', () => {
     $url: 'Home',
   }
   expect(unmarkedIn(originCard('signin', context), true)).toEqual([])
-  const device = { $lib: '1', $networkType: '4', $screenScale: '3', $status_code: '200' }
+  const device = { $lib: '1', $networkType: '4', $screenScale: '3', $status_code: '200', $passive: 'true' }
   expect(unmarkedIn(originCard('signin', device), true)).toEqual([])
   expect(unmarkedIn(originCard('signin', { ...APP, $deviceManufacturer: 'NVIDIA' }), true)).toEqual(['112 · NVIDIA'])
 })
