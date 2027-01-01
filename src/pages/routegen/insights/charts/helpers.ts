@@ -46,6 +46,10 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
   }
 }
 
+/** A week by its first and its last day. */
+export const formatWeek = (start: Date, timeZone?: string) =>
+  `${fmtDay(start, timeZone)} – ${fmtDayAfter(start, 6, timeZone)}`
+
 // True when the buckets don't all fall on one day in the reporting zone.
 export const spansMultipleDays = (dates: readonly Date[], timeZone?: string): boolean => {
   const first = dates[0]
@@ -242,7 +246,7 @@ const asTickerLabel = (label: string) => {
 }
 
 // A range already names its own months, so letting the ticker hoist the first one into the month
-// column leaves "Jun  21 - Jun 27" split across two columns. One token keeps it in a single column.
+// column leaves "Jun  21 – Jun 27" split across two columns. One token keeps it in a single column.
 const asWholeTickerLabel = (label: string) => label.replaceAll(' ', '\u00a0')
 
 export const dayAndTime = (day: string, time: string) => t`${day}, ${time}`
@@ -253,11 +257,7 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
     return asTickerLabel(dayAndTime(fmtDay(d, timeZone), clock))
   }
 
-  if (granularity === Granularity.WEEK) {
-    const first = fmtDay(d, timeZone)
-    const last = fmtDayAfter(d, 6, timeZone)
-    return asWholeTickerLabel(t`${first} - ${last}`)
-  }
+  if (granularity === Granularity.WEEK) return asWholeTickerLabel(formatWeek(d, timeZone))
 
   if (granularity === Granularity.MONTH) {
     const sameYear = yearIn(d, timeZone) === yearIn(new Date(), timeZone)
@@ -277,10 +277,11 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
   return spansDays ? dayAndTime(fmtDay(d, timeZone), clock) : clock
 }
 
-export const formatTooltipTitle = (d: Date, granularity: Granularity, timeZone?: string) =>
-  granularity === Granularity.MONTH
-    ? formatTooltipDate(d, granularity, timeZone)
-    : capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+export const formatTooltipTitle = (d: Date, granularity: Granularity, timeZone?: string) => {
+  if (granularity === Granularity.WEEK) return formatWeek(d, timeZone)
+  if (granularity === Granularity.MONTH) return formatTooltipDate(d, granularity, timeZone)
+  return capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))
+}
 
 // The same for a row, which can be of another year and then says which.
 export const formatRowDay = (d: Date, timeZone?: string) => {

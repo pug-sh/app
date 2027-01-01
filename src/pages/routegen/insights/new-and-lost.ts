@@ -9,8 +9,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { last3MonthsRange } from '@/lib/date-presets'
 import { formatCount, numberFormat } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { nextZoneBucket } from '@/lib/timezone'
-import { fmtDay, formatRowDay, formatTooltipDate } from './charts/helpers'
+import { formatRowDay, formatTooltipTitle } from './charts/helpers'
 import { DAY_MS } from './charts/note-ranges'
 import { formatTimes, shareInCell } from './value-format'
 
@@ -133,12 +132,8 @@ export const rowsOf = (bar: NewAndLostBar, granularity: Granularity): PeopleRow[
 }
 
 /** What a bar is called over its numbers. */
-export const barTitle = (start: Date, granularity: Granularity, timeZone: string) => {
-  if (granularity === Granularity.DAY) return formatRowDay(start, timeZone)
-  const next = nextZoneBucket(start, granularity, timeZone)
-  if (granularity !== Granularity.WEEK || !next) return formatTooltipDate(start, granularity, timeZone)
-  return `${fmtDay(start, timeZone)} – ${fmtDay(new Date(next.getTime() - 1), timeZone)}`
-}
+export const barTitle = (start: Date, granularity: Granularity, timeZone: string) =>
+  granularity === Granularity.DAY ? formatRowDay(start, timeZone) : formatTooltipTitle(start, granularity, timeZone)
 
 const FOUR_WEEKS_MS = 28 * DAY_MS
 

@@ -514,7 +514,7 @@ describe('pointing at a value', () => {
   it('says until when a week goes, whose row has its first day alone', async () => {
     draw(answer(total(5, [1]), [cohort('2026-12-13T00:00:00', 5, [2])]), { granularity: Granularity.WEEK })
     pointAt('$2.00')
-    expect(await screen.findByText('Dec 13 - Dec 19 · Start')).toBeTruthy()
+    expect(await screen.findByText('Dec 13 – Dec 19 · Start')).toBeTruthy()
   })
 
   it('names the value a day belongs to', async () => {
