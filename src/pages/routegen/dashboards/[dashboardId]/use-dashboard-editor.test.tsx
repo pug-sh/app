@@ -466,7 +466,7 @@ describe('saving a dashboard', () => {
 
   // With its settings closed, nothing else adds them again to the tile that a step brings back.
   it('keeps those bots in the tile as it was before its icon, and before its query changed', async () => {
-    const { pass, undo, redo } = slowClock()
+    const { pass, undo } = slowClock()
     const { land, counts, icon } = openAssistants()
     fireEvent.click(screen.getByText('Cookieless excluded'))
     pass()
@@ -479,6 +479,18 @@ describe('saving a dashboard', () => {
     expect(icon()).toBeFalsy()
     expect(counts()).toEqual([true, true, AggregationType.UNIQUE_USERS])
     await undo()
+    expect(counts()).toEqual([true, false, AggregationType.UNIQUE_USERS])
+  })
+
+  it('keeps those bots in the tile that Redo brings back, where they came after the Undo', async () => {
+    const { pass, undo, redo } = slowClock()
+    const { land, counts } = openAssistants()
+    pass()
+    fireEvent.click(screen.getByText('Cookieless excluded'))
+    await undo()
+    await land()
+    fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+
     expect(counts()).toEqual([true, false, AggregationType.UNIQUE_USERS])
     await redo()
     expect(counts()).toEqual([true, true, AggregationType.UNIQUE_USERS])
