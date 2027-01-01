@@ -116,22 +116,28 @@ const UsageBanner = () => {
       // Autocapture would otherwise file every click under this org's own usage numbers.
       data-pug-no-capture
     >
-      <span className={BANNER_TEXT[alert.kind]}>{alert.message}</span>
-      <ProjectLink
-        href="/settings/billing"
-        onClick={() => countClick(alert.kind)}
-        className="font-medium text-link underline-offset-4 hover:underline"
-      >
-        {alert.kind === 'past_due' ? t`Manage billing →` : t`View plans →`}
-      </ProjectLink>
-      <button
-        type="button"
-        onClick={() => dismiss({ orgId: org.id, key: usageBannerKey(status, alert.kind) })}
-        aria-label={t`Dismiss`}
-        className="ml-1 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <X className="size-3.5" />
-      </button>
+      {/* A new one for each, or a page that a browser has translated keeps the words of the one before. */}
+      <span key={alert.kind} className={BANNER_TEXT[alert.kind]}>
+        {alert.message}
+      </span>
+      {/* Kept together, or the button drops to a line of its own where the link just fits. */}
+      <span className="flex items-center gap-x-2">
+        <ProjectLink
+          href="/settings/billing"
+          onClick={() => countClick(alert.kind)}
+          className="font-medium text-link underline-offset-4 hover:underline"
+        >
+          {alert.kind === 'past_due' ? t`Manage billing →` : t`View plans →`}
+        </ProjectLink>
+        <button
+          type="button"
+          onClick={() => dismiss({ orgId: org.id, key: usageBannerKey(status, alert.kind) })}
+          aria-label={t`Dismiss`}
+          className="ml-1 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
+      </span>
     </div>
   )
 }

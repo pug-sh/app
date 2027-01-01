@@ -11,6 +11,7 @@ import {
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { formatDateTime } from '@/lib/timestamp'
+import { translatePage } from '@/test/page-translator'
 
 const { getBillingStatus, getUsage } = vi.hoisted(() => ({ getBillingStatus: vi.fn(), getUsage: vi.fn() }))
 
@@ -289,6 +290,19 @@ describe('the banner about names without a plan', () => {
     expect(banner()).toBeNull()
   })
 
+  // A translator takes React's text nodes out of the page, and React would go on writing into them. The bar itself has to
+  // stay, since a screen reader only hears what changes inside it.
+  it('says the next one on a page that a browser has translated', async () => {
+    getUsage.mockResolvedValue(used(600_000))
+    renderBanner()
+    await screen.findByText(PAST)
+    const bar = screen.getByRole('status')
+    translatePage(bar)
+    dismiss()
+    expect(bar.textContent).toMatch(NAMES)
+    expect(banner()).toBe(bar)
+  })
+
   it('comes back with the next period', async () => {
     renderBanner()
     await screen.findByText(NAMES)
@@ -314,12 +328,17 @@ describe('the banner about names without a plan', () => {
     expect(banner()).toBeNull()
   })
 
-  it('counts a click as its own, not as one about the events', async () => {
+  it('counts a click by what it says', async () => {
+    getUsage.mockResolvedValue(used(600_000))
     renderBanner()
-    fireEvent.click(await screen.findByRole('link', { name: PLANS }))
-    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
-      featureId: 'billing.own_domain_banner',
-      featureName: 'Own domain banner',
-    })
+    await screen.findByText(PAST)
+    const press = () => fireEvent.click(screen.getByRole('link', { name: PLANS }))
+    press()
+    dismiss()
+    press()
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([
+      [{ featureId: 'billing.banner', featureName: 'Usage banner' }],
+      [{ featureId: 'billing.own_domain_banner', featureName: 'Own domain banner' }],
+    ])
   })
 })
