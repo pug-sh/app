@@ -5,6 +5,7 @@ import { structGet } from '@/lib/struct'
 import { foldSteps, type Step } from '../../profiles/[profileId]/sessions/[sessionId]/fold'
 import { msOf } from '../../profiles/[profileId]/sessions/[sessionId]/time'
 import { pathOf } from '../path-of'
+import type { PageLoad } from './turns'
 
 // A place on the seek bar, in ms from the replay's start, and what happened there, the most telling first.
 export type Mark = { at: number; steps: Step[] }
@@ -28,7 +29,7 @@ const EVERYDAY = ['page_view', 'click']
 
 export const isPageView = (event: ActivityEvent) => resolveKind(event.kind) === 'page_view'
 
-// One page load's events. The page views around its recording tell them from those of the pages before and after.
+// The events of what was recorded. The page views around it tell them from those of the pages before and after.
 const during = (events: ActivityEvent[], start: number, end: number) => {
   const opening = events.findLast(e => isPageView(e) && msOf(e) <= start && msOf(e) >= start - LEAD_MS)
   const leaving = events.find(e => isPageView(e) && msOf(e) > end)
@@ -48,8 +49,8 @@ const byKind = ({ events }: Step) => {
   return [...kinds.values()]
 }
 
-// What happened during one page load, from the events of the whole session, oldest first: as steps for the seek bar, and
-// as rows for the list. The scrolling is left out, since the replay shows it, except where it reached a goal.
+// What happened during a visit, from the events of its session, oldest first: as steps for the seek bar, and as rows for
+// the list. The scrolling is left out, since the replay shows it, except where it reached a goal.
 export const happenedIn = (events: ActivityEvent[], start: number, end: number, reached: Reached[] = []) => {
   const clockAt = (event: ActivityEvent) => Math.max(0, Math.min(end - start, msOf(event) - start))
   // A goal starts a step of its own, or it would be put where the clicks or the scrolling before it began.
@@ -87,19 +88,43 @@ export const marksOf = (steps: Step[], total: number, reached: Reached[]) => {
   return marks
 }
 
+// A page that a visit showed, in ms from the replay's start.
+export type Page = { from: number; path: string }
+
+// The pages of a replay, one after another. `shown` is the page load in sight at each moment, as far as that is known.
+export const pagesOf = (steps: Step[], loads: PageLoad[], shown: PageLoad[]) => {
+  const views = steps
+    .filter(({ event }) => isPageView(event))
+    .map(({ event, at }) => ({ at, path: pathOf(structGet(event.autoProperties, '$url') ?? '') }))
+  // A page load says itself which page it begins with, and in a tab behind nobody sees that one yet.
+  const opening = loads.map(({ from, url }) =>
+    views.findLast(({ at, path }) => at <= from && at >= from - LEAD_MS && path === pathOf(url)),
+  )
+  const pages: Page[] = []
+  // The page that each tab was on when another came before it.
+  const left = new Map<string, string>()
+  for (const [i, { streamId, url, from, to }] of shown.entries()) {
+    const until = Math.min(to, shown[i + 1]?.from ?? to)
+    const followed = views.filter(view => view.at > from && view.at <= until && !opening.includes(view))
+    for (const { at, path } of [{ at: from, path: left.get(streamId) ?? pathOf(url) }, ...followed]) {
+      left.set(streamId, path)
+      if (path !== pages.at(-1)?.path) pages.push({ from: at, path })
+    }
+  }
+  return pages
+}
+
 // Shorter than this part of the bar, a page couldn't be seen on it.
 const LEAST_CHAPTER = 1 / 80
 
-// The pages of a replay, each from its view to the next one's.
-export const chaptersOf = (steps: Step[], total: number, firstUrl: string): Chapter[] => {
-  const opened = [{ from: 0, path: pathOf(firstUrl) }]
-  for (const { event, at } of steps) {
-    if (!isPageView(event)) continue
+// The stretches of a seek bar, each from one page to the next.
+export const chaptersOf = (pages: Page[], total: number): Chapter[] => {
+  const opened = [{ from: 0, path: pages[0]?.path ?? '' }]
+  for (const { from, path } of pages.slice(1)) {
     const last = opened[opened.length - 1]
-    const path = pathOf(structGet(event.autoProperties, '$url') ?? '')
-    if (path === last.path || at > total * (1 - LEAST_CHAPTER)) continue
-    if (at - last.from < total * LEAST_CHAPTER) last.path = path
-    else opened.push({ from: at, path })
+    if (from > total * (1 - LEAST_CHAPTER)) break
+    if (from - last.from < total * LEAST_CHAPTER) last.path = path
+    else opened.push({ from, path })
   }
   return opened.map((chapter, i) => ({ ...chapter, to: opened[i + 1]?.from ?? total }))
 }

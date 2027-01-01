@@ -101,7 +101,6 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | step | paso | of a funnel or a flow. A next step is “siguiente paso” |
 | session | sesión | a visit |
 | replay | grabación | a recorded visit that can be played, which is “reproducir” |
-| page load | carga de página | in a replay. The pages that somebody viewed are “páginas vistas” |
 | rage click, dead click | clic de rabia, clic sin efecto | many fast clicks in one spot, and one that changed nothing |
 | visitor | visitante | |
 | user | usuario | |
@@ -301,7 +300,6 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | step | etapa | of a funnel or a flow. A next step is “próximo passo” |
 | session | sessão | a visit |
 | replay | gravação | a recorded visit that can be played, which is “reproduzir” |
-| page load | carregamento de página | in a replay. The pages that somebody viewed are “visualizações de página” |
 | rage click, dead click | clique de raiva, clique sem efeito | many fast clicks in one spot, and one that changed nothing |
 | visitor | visitante | |
 | user | usuário | |
@@ -484,7 +482,6 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | final | с окончательными данными | a day whose number can't rise any more |
 | session | сессия | a visit. A signed-in session is «сеанс» |
 | replay | запись сессии | a recorded visit that can be played. «Записи сессий» is the page, and «запись» is enough inside it. What is on or off is «запись сессий», in the singular |
-| page load | загрузка страницы | in a replay. The pages that somebody viewed are «просмотры» |
 | rage click, dead click | яростный клик, клик впустую | many fast clicks in one spot, and one that changed nothing |
 | visitor | посетитель | |
 | user | пользователь | |
@@ -635,7 +632,7 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | completed, drop-off | 完成, 流失 | in a funnel |
 | session | 会话 | a visit. A signed-in session is 登录 |
 | replay | 回放 | a recorded visit that can be played. 会话回放 is the page and the feature |
-| page load | 页面加载 | in a replay. The pages that somebody viewed are 浏览量 |
+| previous page, next page | 上一个页面, 下一个页面 | of the site somebody visited, in a replay. 上一页 and 下一页 turn the pages of a list |
 | rage click, dead click | 愤怒点击, 无响应点击 | many fast clicks in one spot, and one that changed nothing. 无效点击 is an ad's invalid click |
 | visitor | 访客 | |
 | user | 用户 | |

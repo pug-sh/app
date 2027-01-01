@@ -5,7 +5,6 @@ import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   GetRecordingResponseSchema,
-  ListRecordingChunksResponseSchema,
   type ListRecordingsRequest,
   ListRecordingsResponseSchema,
   type RecordingSummary,
@@ -22,6 +21,7 @@ import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
+import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -51,11 +51,12 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   return { ...actual, activeProjectAtom: atom({ id: 'p1' }), projectHeaderAtom: atom({ 'x-project-id': 'p1' }) }
 })
 vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ ...route }) }))
-vi.mock('./load', () => ({ loadEvents }))
+vi.mock('./load', async importOriginal => ({ ...(await importOriginal<typeof import('./load')>()), loadEvents }))
 
 // Rebuilds nothing.
 class FakeReplayer {
-  static breaks = false
+  // When the page load began that it can't play.
+  static breaksOn: number | undefined
   clock = -1_000_000
   handlers: Record<string, (event?: unknown) => void> = {}
   iframe = Object.assign(document.createElement('iframe'), { width: '1000', height: '500' })
@@ -65,13 +66,13 @@ class FakeReplayer {
   setConfig = vi.fn()
   addEvent = vi.fn()
   play = vi.fn((at: number) => {
-    if (FakeReplayer.breaks) throw new Error('down')
+    if (this.getMetaData().startTime === FakeReplayer.breaksOn) throw new Error('down')
     this.clock = at
   })
   pause = vi.fn((at = this.clock) => void (this.clock = at))
   destroy = vi.fn(() => this.wrapper.remove())
   constructor(
-    public events: unknown[],
+    public events: { timestamp: number }[],
     public config: Record<string, unknown> & { root: Element },
   ) {
     config.root.append(this.wrapper)
@@ -84,7 +85,7 @@ class FakeReplayer {
     return this.clock
   }
   getMetaData() {
-    return { startTime: start, endTime: start + 10_000, totalTime: 10_000 }
+    return { startTime: this.events[0].timestamp }
   }
 }
 vi.mock('@rrweb/replay', () => ({ Replayer: FakeReplayer }))
@@ -94,14 +95,25 @@ const { listAtom } = await import('../visit.atoms')
 const { watchedAtom } = await import('../watched.atoms')
 
 const sessionId = 'aaaaaaaa-0000-4000-8000-000000000001'
-const events = [{ type: 4 }, { type: 2 }]
 const start = Date.UTC(2026, 8, 1, 10)
-const stream = (streamId: string, from: number, to: number) => ({
-  streamId,
-  pageUrl: `https://shop.example/${streamId}`,
-  startTime: timestampFromMs(start + from * 1000),
-  endTime: timestampFromMs(start + to * 1000),
-})
+// Each starts to play just after its first picture.
+const FIRST = 1
+// What was recorded of each page load, by its stream.
+let recorded: Record<string, unknown> = {}
+// From one second of the visit to another, and when the visitor did something in it.
+const stream = (streamId: string, from: number, to: number, ...active: number[]) => {
+  const at = (second: number) => start + second * 1000
+  const moves = active.map(second => ({ type: 3, timestamp: at(second), data: { source: 1 } }))
+  recorded[streamId] ??= [{ type: 4, timestamp: at(from) }, { type: 2, timestamp: at(from) }, ...moves]
+  return {
+    streamId,
+    pageUrl: `https://shop.example/${streamId}`,
+    startTime: timestampFromMs(at(from)),
+    endTime: timestampFromMs(at(to)),
+  }
+}
+// The page loads that were asked for, in their order.
+const asked = () => rpc.listRecordingChunks.mock.calls.map(([{ streamId }]) => streamId)
 
 let store: ReturnType<typeof createStore>
 const page = () => (
@@ -120,6 +132,7 @@ const played = async (count = 1) => {
   return players[count - 1]
 }
 const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Position in the replay' })
+const aWhile = () => act(() => new Promise(resolve => setTimeout(resolve, 50)))
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 // What the person did, by when, in ms from the start.
 const did = (...happened: [kind: string, at: number, autoProperties?: Record<string, string>][]) => {
@@ -152,10 +165,11 @@ beforeEach(() => {
   route.sessionId = sessionId
   window.history.replaceState(null, '', `/p/p1/replays/${sessionId}`)
   store = createStore()
-  FakeReplayer.breaks = false
+  FakeReplayer.breaksOn = undefined
   players.length = 0
   rpc.getRecording.mockReset()
-  rpc.listRecordingChunks.mockReset().mockResolvedValue(create(ListRecordingChunksResponseSchema, {}))
+  recorded = {}
+  rpc.listRecordingChunks.mockReset().mockImplementation(async ({ streamId }) => recorded[streamId])
   rpc.getEventExplorer.mockReset()
   did()
   rpc.get.mockReset().mockResolvedValue(create(GetResponseSchema, {}))
@@ -164,26 +178,31 @@ beforeEach(() => {
   hasGoals()
   rpc.listRecordings.mockReset()
   has(other, { sessionId, distinctId: 'ana@example.com' })
-  loadEvents.mockReset().mockImplementation(async fetchPage => {
-    await fetchPage('next')
-    return events
-  })
+  loadEvents.mockReset().mockImplementation(fetchPage => fetchPage('next'))
 })
 
 describe('a replay', () => {
   it('plays as soon as it is loaded, from the start', async () => {
     await open(stream('a', 0, 10))
-    expect((await played()).play).toHaveBeenLastCalledWith(0)
+    expect((await played()).play.mock.calls).toEqual([[FIRST]])
     expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
     expect(rpc.listRecordingChunks.mock.lastCall![0]).toEqual({ sessionId, streamId: 'a', pageToken: 'next' })
   })
 
-  it("moves its slider as it plays, along its own length and not the server's", async () => {
-    await open(stream('a', 0, 12))
-    const player = await played()
-    player.clock = 3000
+  it('moves its slider as it plays, along the whole visit', async () => {
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    const first = await played()
+    first.clock = 3000
     await waitFor(() => expect(slider().value).toBe('3000'))
-    expect(slider().max).toBe('10000')
+    expect(slider().max).toBe('30000')
+    // rrweb's clock runs on for a moment before it says that it has finished.
+    first.clock = 10_040
+    await aWhile()
+    expect(slider().value).toBe('3000')
+    await act(async () => first.handlers.finish())
+    const second = await played(2)
+    second.clock = 5000
+    await waitFor(() => expect(slider().value).toBe('25000'))
   })
 
   it('waits while its tab is hidden, and goes on from there', async () => {
@@ -198,11 +217,11 @@ describe('a replay', () => {
     const [player] = players
     expect(player.play).not.toHaveBeenCalled()
     await turn(false)
-    expect(player.play).toHaveBeenLastCalledWith(0)
+    expect(player.play).toHaveBeenLastCalledWith(FIRST)
 
     player.clock = 3000
     await turn(true)
-    expect(player.pause).toHaveBeenCalledOnce()
+    expect(player.pause).toHaveBeenLastCalledWith()
     await turn(false)
     expect(player.play).toHaveBeenLastCalledWith(3000)
   })
@@ -266,50 +285,127 @@ describe('a replay', () => {
   it('lasts until the last tab closed, whichever opened last', async () => {
     await open(stream('a', 0, 95), stream('b', 6, 8))
     await played()
-    expect(screen.getAllByText('1m 35s')).toHaveLength(2)
+    expect(screen.getByText('1m 35s')).toBeTruthy()
+    expect(slider().max).toBe('95000')
   })
 
-  it('goes on to the next page load at the end, and stops after the last', async () => {
+  it('goes on from each page load to the next, and from the end back to the start', async () => {
     await open(stream('a', 0, 10), stream('b', 20, 30))
     const first = await played()
     await act(async () => first.handlers.finish())
     const second = await played(2)
     expect(first.destroy).toHaveBeenCalled()
-    expect(rpc.listRecordingChunks.mock.lastCall![0].streamId).toBe('b')
-    expect(screen.getByRole('button', { current: true }).textContent).toContain('/b')
+    expect(second.play.mock.calls).toEqual([[FIRST]])
+    expect(slider().value).toBe(String(20_000 + FIRST))
 
-    second.clock = 10_000
     await act(async () => second.handlers.finish())
-    expect(slider().value).toBe('10000')
-    second.play.mockClear()
+    expect(slider().value).toBe('30000')
     press('Play')
-    expect(second.play).toHaveBeenLastCalledWith(0)
+    expect((await played(3)).play).toHaveBeenLastCalledWith(FIRST)
+    expect(slider().value).toBe(String(FIRST))
   })
 
-  it('keeps the focus on its controls while the next page load opens', async () => {
-    await open(stream('a', 0, 10), stream('b', 20, 30))
-    const first = await played()
+  it('follows the visitor from one tab to another and back', async () => {
+    await open(stream('a', 0, 30, 5, 22), stream('b', 10, 20))
+    await act(async () => (await played()).handlers.finish())
+    await act(async () => (await played(2)).handlers.finish())
+    // On from where they did something in it again, and not from its start.
+    expect((await played(3)).play.mock.calls).toEqual([[22_000]])
+    expect(slider().value).toBe('22000')
+    expect(asked()).toEqual(['a', 'b'])
+  })
+
+  it('keeps the last picture and the focus while the next page load opens', async () => {
     let land = (_: unknown) => {}
-    loadEvents.mockReturnValueOnce(new Promise(resolve => (land = resolve)))
+    const [a, b] = [stream('a', 0, 10), stream('b', 20, 30)]
+    const late = recorded.b
+    recorded.b = new Promise(resolve => (land = resolve))
+    await open(a, b)
+    const first = await played()
     const pause = screen.getByRole<HTMLButtonElement>('button', { name: 'Pause' })
     pause.focus()
     await act(async () => first.handlers.finish())
-    expect(players).toHaveLength(1)
+    expect(screen.getByRole('status', { name: 'Loading replay' })).toBeTruthy()
+    expect(first.wrapper.isConnected).toBe(true)
     expect(pause.disabled || slider().disabled).toBe(false)
-    await act(async () => land(events))
+    expect(slider().value).toBe('20000')
+    await act(async () => land(late))
     await played(2)
+    expect(first.wrapper.isConnected).toBe(false)
     expect(document.activeElement).toBe(pause)
   })
 
-  it('plays the page load that is picked, from its start', async () => {
-    await open(stream('a', 0, 10), stream('b', 20, 30))
+  it('loads the next page load ahead, and keeps the one before', async () => {
+    await open(...['a', 'b', 'c', 'd'].map((id, i) => stream(id, i * 20, i * 20 + 10)))
+    await act(async () => (await played()).handlers.finish())
+    await played(2)
+    await waitFor(() => expect(asked()).toEqual(['a', 'b', 'c']))
+    press('Previous page')
+    await played(3)
+    expect(asked()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('asks for no page load that the slider only passes over, and stops what it no longer needs', async () => {
+    recorded.b = new Promise(() => {})
+    const { unmount } = await open(...['a', 'b', 'c', 'd', 'e'].map((id, i) => stream(id, i * 20, i * 20 + 10)))
+    await played()
+    await waitFor(() => expect(asked()).toEqual(['a', 'b']))
+    recorded.e = new Promise(() => {})
+    fireEvent.change(slider(), { target: { value: 45_000 } })
+    await aWhile()
+    fireEvent.change(slider(), { target: { value: 65_000 } })
+    await played(2)
+    await waitFor(() => expect(asked()).toEqual(['a', 'b', 'd', 'e']))
+    const stopped = () => rpc.listRecordingChunks.mock.calls.map(([, { signal }]) => signal.aborted)
+    expect(stopped()).toEqual([true, true, false, false])
+    unmount()
+    expect(stopped()).toEqual([true, true, true, true])
+  })
+
+  it('keeps a page load that was asked for again before its stopped request had failed', async () => {
+    let fail = (_: unknown) => {}
+    recorded.b = new Promise((_, reject) => (fail = reject))
+    await open(...['a', 'b', 'c', 'd', 'e'].map((id, i) => stream(id, i * 20, i * 20 + 10)))
+    await played()
+    await waitFor(() => expect(asked()).toEqual(['a', 'b']))
+    fireEvent.change(slider(), { target: { value: 85_000 } })
+    await played(2)
+    delete recorded.b
+    stream('b', 20, 30)
+    fireEvent.change(slider(), { target: { value: 25_000 } })
+    await played(3)
+    await act(async () => fail(new Error('stopped')))
+    press('Next page')
+    await played(4)
+    press('Previous page')
+    await played(5)
+    expect(asked().filter(id => id === 'b')).toHaveLength(2)
+  })
+
+  it.each([
+    ['it', () => void (recorded.b = [])],
+    ['the player', () => void (FakeReplayer.breaksOn = start + 20_000)],
+  ])("passes over a page load that %s can't read", async (_, spoil) => {
+    spoil()
+    await open(stream('a', 0, 10), stream('b', 20, 30), stream('c', 40, 50))
     const first = await played()
-    first.clock = 8000
-    await waitFor(() => expect(slider().value).toBe('8000'))
-    press('Pause')
-    press(/^\/b/)
-    expect(slider().value).toBe('0')
-    expect((await played(2)).play).toHaveBeenLastCalledWith(0)
+    await act(async () => first.handlers.finish())
+    await waitFor(() => expect(slider().value).toBe(String(40_000 + FIRST)))
+    expect(asked()).toEqual(['a', 'b', 'c'])
+    expect(screen.queryByText("This replay can't be played.")).toBeNull()
+    // The bar still has the whole visit.
+    expect(slider().max).toBe('50000')
+  })
+
+  it('ends where the last page load breaks', async () => {
+    FakeReplayer.breaksOn = start + 20_000
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    await act(async () => (await played()).handlers.finish())
+    const again = await played(3)
+    expect(again.play.mock.calls).toEqual([[10_000]])
+    await act(async () => again.handlers.finish())
+    expect(slider().value).toBe('30000')
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
   })
 
   it.each(['pointerUp', 'pointerCancel'] as const)('waits while the slider is held, until %s', async letGo => {
@@ -353,8 +449,8 @@ describe('a replay', () => {
       fireEvent.keyDown(slider(), { key })
       return play.mock.lastCall![0]
     }
-    for (const to of [5000, 10_000, 10_000]) expect(after(on)).toBe(to)
-    for (const to of [5000, 0, 0]) expect(after(back)).toBe(to)
+    for (const to of [5000 + FIRST, 10_000, 10_000]) expect(after(on)).toBe(to)
+    for (const to of [5000, FIRST, FIRST]) expect(after(back)).toBe(to)
   })
 
   it('gives back the focus that a recorded dialog takes', async () => {
@@ -370,14 +466,14 @@ describe('a replay', () => {
   })
 
   it("says so when it can't be played", async () => {
-    loadEvents.mockResolvedValue([])
+    recorded.a = []
     await open(stream('a', 0, 10))
     expect(await screen.findByText("This replay can't be played.")).toBeTruthy()
     expect(players).toHaveLength(0)
   })
 
   it('says so when the player breaks on it', async () => {
-    FakeReplayer.breaks = true
+    FakeReplayer.breaksOn = start
     await open(stream('a', 0, 10))
     expect(await screen.findByText("This replay can't be played.")).toBeTruthy()
   })
@@ -422,10 +518,10 @@ describe('a replay', () => {
     await open(stream('a', 0, 10), stream('b', 20, 30))
     await played()
     await screen.findAllByRole('button', { name: 'Order, 0:03' })
-    const mark = await screen.findByRole('button', { name: `167 ${wide('events')}, 0:06` })
+    const mark = await screen.findByRole('button', { name: `200 ${wide('events')}, 0:06` })
     fireEvent.mouseEnter(mark)
     fireEvent.mouseMove(mark)
-    expect(await screen.findByText(`+162 ${wide('more')}`)).toBeTruthy()
+    expect(await screen.findByText(`+195 ${wide('more')}`)).toBeTruthy()
     fireEvent.click(screen.getAllByText('page_view')[0])
     expect(unmarkedTexts()).toEqual([])
   })
@@ -440,20 +536,20 @@ describe('the moment it opens at', () => {
   it.each([
     ['a second before the one asked for', '?t=6', 'a', 5000],
     ['in the page load that was open then', '?t=25', 'b', 4000],
-    ['at the start of the next where none was', '?t=15', 'b', 0],
-    ['at the start of the visit when it is past its end', '?t=99', 'a', 0],
-    ['at the start of the visit when it is none', '?t=soon', 'a', 0],
+    ['at the start of the next where none was', '?t=15', 'b', FIRST],
+    ['at the start of the visit when it is past its end', '?t=99', 'a', FIRST],
+    ['at the start of the visit when it is none', '?t=soon', 'a', FIRST],
   ])('is %s', async (_, search, streamId, at) => {
     await openAt(search)
     expect((await played()).play).toHaveBeenLastCalledWith(at)
-    expect(rpc.listRecordingChunks.mock.lastCall![0].streamId).toBe(streamId)
+    expect(asked()[0]).toBe(streamId)
   })
 
   it('is asked for once, and not of the page loads after', async () => {
     await openAt('?t=6')
     const first = await played()
     await act(async () => first.handlers.finish())
-    expect((await played(2)).play).toHaveBeenLastCalledWith(0)
+    expect((await played(2)).play).toHaveBeenLastCalledWith(FIRST)
   })
 
   it('is what a copied link leads to, from the start of the visit', async () => {
@@ -461,10 +557,10 @@ describe('the moment it opens at', () => {
     vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
     await openAt('?t=3')
     await played()
-    press(/^\/b/)
+    press('Next page')
     const player = await played(2)
     player.clock = 5400
-    await waitFor(() => expect(slider().value).toBe('5400'))
+    await waitFor(() => expect(slider().value).toBe('25400'))
     await act(async () => press('Copy link to this moment'))
     expect(writeText).toHaveBeenCalledWith(`${location.origin}/p/p1/replays/${sessionId}?t=25`)
   })
@@ -511,7 +607,7 @@ describe('the list it was opened from', () => {
     list(sessionId)
     await open(stream('a', 0, 10))
     await played()
-    expect([skip('Previous')!.disabled, skip('Next')!.disabled]).toEqual([true, true])
+    expect(['Previous', 'Next'].map(name => skip(name)!.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
     fireEvent.keyDown(document.body, { key: 'N', shiftKey: true })
     expect(window.location.pathname).toBe(`/p/p1/replays/${sessionId}`)
   })
@@ -539,9 +635,60 @@ describe('what is kept of watching it', () => {
     const second = await played(2)
     second.clock = 5000
     await waitFor(() => expect(store.get(watchedAtom)).toEqual({ [sessionId]: 25 }))
-    press(/^\/a/)
+    press('Previous page')
     await played(3)
     expect(store.get(watchedAtom)).toEqual({ [sessionId]: 25 })
+  })
+})
+
+describe('its buttons for the next page and the one before', () => {
+  const button = (name: string) => screen.getByRole('button', { name: `${name} page` })
+  const ends = () => ['Previous', 'Next'].map(name => button(name).getAttribute('aria-disabled') === 'true')
+
+  it('go from one page load to the next and back, each from its start', async () => {
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    const first = await played()
+    first.clock = 8000
+    await waitFor(() => expect(slider().value).toBe('8000'))
+    expect(ends()).toEqual([true, false])
+    button('Next').focus()
+    press('Next page')
+    expect((await played(2)).play.mock.calls).toEqual([[FIRST]])
+    expect(slider().value).toBe(String(20_000 + FIRST))
+    expect(ends()).toEqual([false, true])
+    // Pressed once more, it would have nowhere to go.
+    expect(document.activeElement).toBe(button('Next'))
+    press('Next page')
+    expect(players).toHaveLength(2)
+
+    press('Previous page')
+    expect((await played(3)).play.mock.calls).toEqual([[FIRST]])
+  })
+
+  it('go to the pages that were opened without a page load too', async () => {
+    const view = (path: string) => ({ $url: `https://shop.example/${path}` })
+    did(['page_view', 0, view('a')], ['page_view', 4000, view('cart')], ['page_view', 7000, view('pay')])
+    await open(stream('a', 0, 10))
+    const { play } = await played()
+    await screen.findByRole('button', { name: 'page_view, 0:07' })
+    for (const at of [4000, 7000]) {
+      press('Next page')
+      expect(play).toHaveBeenLastCalledWith(at)
+    }
+    press('Previous page')
+    expect(play).toHaveBeenLastCalledWith(4000)
+    expect(players).toHaveLength(1)
+  })
+
+  it('leave a paused replay paused', async () => {
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    await played()
+    press('Pause')
+    press('Next page')
+    await waitFor(() => expect(players[1]?.pause).toHaveBeenLastCalledWith(FIRST))
+    expect(players[1].play).not.toHaveBeenCalled()
+    press('Play')
+    expect(players[1].play).toHaveBeenLastCalledWith(FIRST)
   })
 })
 
@@ -604,10 +751,10 @@ describe('its keys and clicks', () => {
 
   it.each([
     ['ArrowRight', 9000],
-    ['ArrowLeft', 0],
+    ['ArrowLeft', FIRST],
     ['l', 10_000],
-    ['j', 0],
-    ['0', 0],
+    ['j', FIRST],
+    ['0', FIRST],
     ['7', 7000],
   ])('goes elsewhere with %s', async (sign, to) => {
     await open(stream('a', 0, 10))
@@ -675,14 +822,13 @@ describe('its keys and clicks', () => {
 })
 
 describe('the events beside it', () => {
-  it('are those of the page load that plays, without the scrolling', async () => {
+  it('are those of the whole visit, without the scrolling', async () => {
     did(['page_view', -20], ['scroll', 2000], ['purchase', 6000], ['page_view', 19_990], ['signup', 25_000])
     await open(stream('a', 0, 10), stream('b', 20, 30))
     await played()
-    await waitFor(() => expect(rows()).toEqual(['0:00page_view', '0:06purchase']))
-    press(/^\/b/)
-    await played(2)
-    expect(rows()).toEqual(['0:00page_view', '0:05signup'])
+    await waitFor(() => expect(rows()).toEqual(['0:00page_view', '0:06purchase', '0:19page_view', '0:25signup']))
+    fireEvent.click(screen.getByRole('button', { name: 'Go to 0:25' }))
+    expect((await played(2)).play).toHaveBeenLastCalledWith(4000)
   })
 
   it('take the replay to just before them, and follow it', async () => {
@@ -699,6 +845,18 @@ describe('the events beside it', () => {
     expect(player.play).toHaveBeenLastCalledWith(5000)
   })
 
+  // As what led to the next page is.
+  it('can be from just after the last picture of a page load', async () => {
+    did(['page_view', 0], ['signup', 10_060], ['page_view', 20_000])
+    await open(stream('a', 0, 10), stream('b', 20, 30))
+    const { pause } = await played()
+    press('Pause')
+    fireEvent.click(await screen.findByRole('button', { name: 'Go to 0:10' }))
+    expect(pause).toHaveBeenLastCalledWith(10_000)
+    expect(screen.getByRole('listitem', { current: true }).textContent).toBe('0:10signup')
+    expect(players).toHaveLength(1)
+  })
+
   it('open to what else can be asked about one', async () => {
     did(['purchase', 6000, { $browser: 'Chrome' }])
     await open(stream('a', 0, 10))
@@ -706,27 +864,40 @@ describe('the events beside it', () => {
     expect(screen.getByRole('link', { name: 'Who did this' })).toBeTruthy()
   })
 
-  it('come 200 at a time', async () => {
-    did(...Array.from({ length: 250 }, (_, i) => ['beat', i * 10] as [string, number]))
+  // A spacer holds the room of each 50.
+  it('are drawn once the list gets near them', async () => {
+    watchScreen()
+    did(...Array.from({ length: 120 }, (_, i) => ['beat', i * 10] as [string, number]))
     await open(stream('a', 0, 10))
-    fireEvent.click(await screen.findByRole('button', { name: 'Show more events' }))
-    expect(rows()).toHaveLength(250)
-    expect(screen.queryByRole('button', { name: 'Show more events' })).toBeNull()
+    await played()
+    await waitFor(() => expect(rows()).toHaveLength(50))
+    const spacers = () =>
+      [...document.querySelectorAll<HTMLElement>('li[aria-hidden] > div')].map(el => el.style.height)
+    expect(spacers()).toEqual(['2100px', '840px'])
+    // Or the first press of Tab would draw thousands.
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    expect(rows()).toHaveLength(50)
+    const [second] = ScreenObserver.watching
+    second.report(true)
+    expect(rows()).toHaveLength(100)
+    expect(spacers()).toEqual(['840px'])
   })
 
-  it('come by themselves once the replay gets to them, unless it leaps far ahead', async () => {
+  it('are drawn where the replay is, however far it leaps', async () => {
     did(...Array.from({ length: 450 }, (_, i) => ['beat', i * 10] as [string, number]))
     await open(stream('a', 0, 10))
     const player = await played()
-    const list = await screen.findByRole('list')
+    await waitFor(() => expect(rows()).toHaveLength(50))
     player.clock = 4300
-    await waitFor(() => expect(slider().value).toBe('4300'))
-    expect(list.children).toHaveLength(200)
-    player.clock = 2500
-    await waitFor(() => expect(list.children).toHaveLength(400))
+    await waitFor(() => expect(screen.getByRole('listitem', { current: true }).textContent).toBe('0:04beat'))
+    expect(rows()).toHaveLength(100)
+    // Those that it has been at stay.
+    player.clock = 2600
+    await waitFor(() => expect(rows()).toHaveLength(150))
   })
 
   it('scroll along with the replay, until someone scrolls elsewhere', async () => {
+    showEverything()
     did(...Array.from({ length: 100 }, (_, i) => ['beat', i * 100] as [string, number]))
     await open(stream('a', 0, 10))
     const player = await played()
@@ -765,16 +936,16 @@ describe('the events beside it', () => {
 })
 
 describe('the goals it reached', () => {
-  it('stand above it, on the seek bar and in the list, and lead to their page load', async () => {
+  it('stand above it, on the seek bar and in the list, and lead to just before them', async () => {
     hasGoals(['Order', 'purchase'], ['Sign up', 'signup'])
     did(['page_view', 0], ['page_view', 19_990], ['purchase', 25_000])
     await open(stream('a', 0, 10), stream('b', 20, 30))
     await played()
-    // Above it only, since it is the other page load that plays.
-    fireEvent.click(await screen.findByRole('button', { name: 'Order, 0:05' }))
+    const [above, mark] = await screen.findAllByRole('button', { name: 'Order, 0:25' })
+    expect(slider().parentElement!.contains(mark)).toBe(true)
+    fireEvent.click(above)
     expect((await played(2)).play).toHaveBeenLastCalledWith(4000)
-    expect(screen.getAllByRole('button', { name: 'Order, 0:05' })).toHaveLength(2)
-    expect(rows().at(-1)).toBe('0:05purchaseOrder')
+    expect(rows().at(-1)).toBe('0:25purchaseOrder')
     expect(screen.queryByText('Sign up')).toBeNull()
   })
 
@@ -831,6 +1002,13 @@ describe('its seek bar', () => {
     fireEvent.pointerMove(slider(), { clientX: 86 })
     expect(tip.textContent).toBe('0:08/cart')
   })
+
+  it('has a stretch for each page load, whether or not its view was tracked', async () => {
+    const { container } = await open(stream('a', 0, 10), stream('b', 20, 40))
+    await played()
+    const stretches = [...container.querySelectorAll<HTMLElement>('[style*="calc("]')].map(({ style }) => style.left)
+    expect(stretches).toEqual(['0%', `${(20_000 + FIRST) / 400}%`])
+  })
 })
 
 describe('the marks on its seek bar', () => {
@@ -846,7 +1024,7 @@ describe('the marks on its seek bar', () => {
     expect(play).toHaveBeenLastCalledWith(5000)
     expect(document.activeElement).toBe(slider())
     press('page_view, 0:00')
-    expect(play).toHaveBeenLastCalledWith(0)
+    expect(play).toHaveBeenLastCalledWith(FIRST)
 
     press('Pause')
     press('purchase, 0:06')
