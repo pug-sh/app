@@ -122,18 +122,16 @@ it('keeps the box of a step inside the chart, even one as wide as the chart', ()
 })
 
 describe('the name of a step', () => {
-  const part = (label: string) => ({
-    label,
-    color: '#888888',
-    steps: [
-      { name: 'checkout_started', count: 9 },
-      { name: 'checkout_completed', count: 4 },
-    ],
-  })
+  const CHECKOUT = ['checkout_started', 'checkout_completed']
   // The vendored chart has no prop for the look of its names, so ours finds them by classes that an update can change.
-  const named = (rule: string, { compact, parts = ['All'] }: { compact?: boolean; parts?: string[] } = {}) => {
+  const named = (
+    rule: string,
+    { compact, parts = ['All'], steps = CHECKOUT }: { compact?: boolean; parts?: string[]; steps?: string[] } = {},
+  ) => {
     giveSize()
-    const { container } = render(<FunnelChart series={parts.map(part)} compact={compact} />)
+    const counted = steps.map((name, step) => ({ name, count: step === 0 ? 9 : 4 }))
+    const series = parts.map(label => ({ label, color: '#888888', steps: counted }))
+    const { container } = render(<FunnelChart series={series} compact={compact} />)
     const chart = container.querySelector('.isolate')
     const [, target = 'none'] = chart?.className.match(new RegExp(`\\[&_(\\S+)]:${rule}(?!\\S)`)) ?? []
     return [...(chart?.querySelectorAll(target) ?? [])].map(name => name.textContent)
@@ -144,18 +142,22 @@ describe('the name of a step', () => {
   })
 
   it('is cut to one line in a tile and beside other funnels', () => {
-    const names = ['checkout_started', 'checkout_completed']
-    expect(named('truncate', { compact: true })).toEqual(names)
+    expect(named('truncate', { compact: true })).toEqual(CHECKOUT)
     cleanup()
-    expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+    expect(named('truncate', { parts: ['Chrome', 'Firefox'] })).toEqual(CHECKOUT)
+  })
+
+  // The chart tells its steps apart by name.
+  it('is no other step’s, even where a saved event is called like the second of one that comes twice', () => {
+    const steps = ['Signed up', 'Signed up', 'Signed up (2)']
+    expect(named('truncate', { compact: true, steps })).toEqual(['Signed up', 'Signed up (3)', 'Signed up (2)'])
   })
 
   // The vendored chart gives it 16% of the funnel's height, and so little is less than a line in a small tile.
   it('keeps the height of its line however low the funnel is, and so does its count', () => {
-    const names = ['checkout_started', 'checkout_completed']
-    expect(named('min-h-5', { compact: true })).toEqual(names)
+    expect(named('min-h-5', { compact: true })).toEqual(CHECKOUT)
     cleanup()
-    expect(named('min-h-5', { parts: ['Chrome', 'Firefox'] })).toEqual(names)
+    expect(named('min-h-5', { parts: ['Chrome', 'Firefox'] })).toEqual(CHECKOUT)
     cleanup()
     expect(named('min-h-6', { parts: ['Chrome', 'Firefox'] })).toEqual(['9', '4'])
   })

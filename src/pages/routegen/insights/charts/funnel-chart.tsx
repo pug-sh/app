@@ -12,7 +12,7 @@ import { compactNumber } from '@/lib/format'
 import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { durationSeconds } from '../funnel-options'
-import { isOthersBreakdown, stepRates } from '../helpers'
+import { disambiguateLabels, isOthersBreakdown, stepRates } from '../helpers'
 import { likelyText } from '../likely-range'
 import { type OncePer, percentWithout } from '../once-per'
 import { groupsDiffer, type RealOrChance } from '../real-or-chance'
@@ -47,15 +47,8 @@ export interface FunnelSeriesData {
 
 // Step names repeat whenever a funnel revisits an event, as in page_view, signup and page_view again. The vendored
 // charts key what they draw by label, so make them unique.
-export const uniqueStepLabels = (steps: readonly { readonly name: string; readonly label?: string }[]) => {
-  const seen = new Map<string, number>()
-  return steps.map(({ name, label = name }) => {
-    const count = seen.get(label) ?? 0
-    seen.set(label, count + 1)
-    if (count === 0) return label
-    return `${label} (${count + 1})`
-  })
-}
+const uniqueStepLabels = (steps: FunnelSeriesData['steps']) =>
+  disambiguateLabels(steps.map(({ name, label = name }) => label))
 
 const DetailLine = ({ label, likely, children }: { label: ReactNode; likely?: string; children: ReactNode }) => (
   <>

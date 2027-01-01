@@ -445,7 +445,7 @@ export const canShareInsight = ({
 }
 
 // Numbers the lines that share a name, "click" and "click (2)", past any number that another line is really called by.
-export const disambiguateLabels = (labels: string[]) => {
+export const disambiguateLabels = (labels: readonly string[]) => {
   const names = new Set(labels)
   const seen = new Map<string, number>()
   return labels.map(label => {
