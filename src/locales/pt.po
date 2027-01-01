@@ -2490,6 +2490,10 @@ msgid "A project can have at most 100 links to charts. Delete one to add another
 msgstr "Um projeto pode ter no máximo 100 links para gráficos. Exclua um para adicionar outro."
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 20 addresses. Remove one to add another."
+msgstr "Um projeto pode ter no máximo 20 endereços. Remova um para adicionar outro."
+
+#: src/lib/error-reasons.ts
 msgid "A project can have at most 3 goals."
 msgstr "Um projeto pode ter no máximo 3 objetivos."
 
@@ -2798,6 +2802,10 @@ msgstr "Adicionar horário"
 msgid "Add an end"
 msgstr "Adicionar término"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Add another"
+msgstr "Adicionar outro"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add connection"
 msgstr "Adicionar conexão"
@@ -2873,6 +2881,10 @@ msgstr "Novo membro no chat"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "Adding to the dashboard"
 msgstr "Adicionando ao painel…"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Address of your proxy"
+msgstr "Endereço do seu proxy"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Addresses"
@@ -3992,6 +4004,7 @@ msgstr "Ainda não dá para saber"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 #: src/pages/routegen/settings/organization/membership.tsx
 #: src/pages/routegen/settings/organization/sso.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/delete-project.tsx
 #: src/pages/select-org.tsx
@@ -4126,6 +4139,7 @@ msgid "Check again"
 msgstr "Verificar de novo"
 
 #: src/pages/routegen/overview/setup-mode.tsx
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Check now"
 msgstr "Verificar agora"
 
@@ -4552,6 +4566,7 @@ msgstr "Copiado: {name}"
 msgid "Copied to {project}"
 msgstr "Copiado para o projeto “{project}”"
 
+#: src/components/code-block.tsx
 #: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
@@ -5351,6 +5366,10 @@ msgstr "Excluiu o espaço de trabalho"
 msgid "Demo unavailable"
 msgstr "Demonstração indisponível"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Deploy to Cloudflare"
+msgstr "Implantar na Cloudflare"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Descending"
 msgstr "Decrescente"
@@ -5834,6 +5853,11 @@ msgstr "Digite um e-mail válido"
 msgid "Enter a valid number"
 msgstr "Digite um número válido"
 
+#: src/lib/error-reasons.ts
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Enter an address with a path, such as www.example.com/data"
+msgstr "Digite um endereço com um caminho, como www.example.com/data"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Enter an HTTPS URL such as https://acme.okta.com"
 msgstr "Digite uma URL HTTPS, como https://acme.okta.com"
@@ -6042,6 +6066,14 @@ msgstr "Eventos além da sua cota gratuita neste período de cobrança, conforme
 msgid "Events per session"
 msgstr "Eventos por sessão"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Events reach this project through a proxy that isn't entered here. Until it is, all of those visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Ask an admin to enter its address."
+msgstr "Este projeto recebe eventos por um proxy que não está cadastrado aqui. Até que esteja, todos esses visitantes parecem estar onde o proxy está, e o Pug pode contar muitos deles como uma só pessoa ou como bots. Peça a um administrador que cadastre o endereço do proxy."
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Events reach this project through a proxy that isn't entered here. Until it is, all of those visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Enter its address below."
+msgstr "Este projeto recebe eventos por um proxy que não está cadastrado aqui. Até que esteja, todos esses visitantes parecem estar onde o proxy está, e o Pug pode contar muitos deles como uma só pessoa ou como bots. Digite o endereço do proxy abaixo."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Events that stopped"
 msgstr "Eventos que pararam"
@@ -6136,9 +6168,17 @@ msgstr "IP não confere"
 msgid "Failed to add domain"
 msgstr "Não foi possível adicionar o domínio"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Failed to add the address"
+msgstr "Não foi possível adicionar o endereço"
+
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "Failed to add to the dashboard"
 msgstr "Não foi possível adicionar ao painel"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to check the address"
+msgstr "Não foi possível verificar o endereço"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Failed to copy link"
@@ -6298,6 +6338,10 @@ msgstr "Não foi possível carregar as sessões"
 msgid "Failed to load SSO connections"
 msgstr "Não foi possível carregar as conexões SSO"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to load the addresses"
+msgstr "Não foi possível carregar os endereços"
+
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Failed to load the latest version of this dashboard"
 msgstr "Não foi possível carregar a versão mais recente deste painel"
@@ -6337,6 +6381,10 @@ msgstr "Não foi possível remover o domínio"
 #: src/pages/routegen/members/index.page.tsx
 msgid "Failed to remove member"
 msgstr "Não foi possível remover o membro"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to remove the address"
+msgstr "Não foi possível remover o endereço"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Failed to remove the SSO connection"
@@ -7032,6 +7080,10 @@ msgstr "Como os usuários avançam até o resultado que mais importa."
 msgid "How you see it"
 msgstr "Como você vê o Pug"
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "How your site loads Pug"
+msgstr "Como o Pug é carregado no seu site"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Icon"
 msgstr "Ícone"
@@ -7064,6 +7116,14 @@ msgstr "identity-ink no matiz {h} tem contraste de {has}; precisa de {needs}"
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "Se um servidor os envia, o relógio dele precisa estar certo, e os horários precisam estar em UTC ou com a diferença do fuso."
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If people still visit your site, check that it still has the two marked lines:"
+msgstr "Se as pessoas ainda visitam o seu site, verifique se ele ainda tem as duas linhas destacadas:"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If people still visit your site, check that it still has this script:"
+msgstr "Se as pessoas ainda visitam o seu site, verifique se ele ainda tem este script:"
+
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
 msgstr "Se outra pessoa enviou este link, você vai entrar na conta dela, não na sua."
@@ -7075,6 +7135,14 @@ msgstr "Se souber o motivo, escreva na primeira linha. Ela vira o título."
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If you removed one on purpose, it leaves this list 90 days after it was last seen."
 msgstr "Se você removeu um evento de propósito, ele sai desta lista 90 dias depois do último registro."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead."
+msgstr "Se o seu proxy parar de responder, os navegadores enviam os eventos para {usualHost}."
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "Se o seu proxy parar de responder, os navegadores enviam os eventos para {usualHost}. Isso exige a versão {FALLBACK_SINCE} ou posterior do SDK para navegador."
 
 #: src/components/event-cards/heroes.ts
 msgid "Image"
@@ -7379,6 +7447,10 @@ msgstr "Manter “{name}”"
 
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Keep going"
+msgstr "Manter"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Keep it"
 msgstr "Manter"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
@@ -7752,6 +7824,10 @@ msgstr "Carregar mais gravações"
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 msgid "Load more sessions"
 msgstr "Carregar mais sessões"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Load Pug and send events through your own domain instead of {usualHost}. Ad blockers are less likely to stop them."
+msgstr "Carregue o Pug e envie os eventos pelo seu próprio domínio em vez de {usualHost}. Assim, é menos provável que bloqueadores de anúncios os barrem."
 
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
@@ -8688,6 +8764,10 @@ msgstr "Nenhum evento registrado neste período com os filtros deste bloco e os 
 msgid "No events recorded in this period under the dashboard filters"
 msgstr "Nenhum evento registrado neste período com os filtros do painel"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "No events since {day}"
+msgstr "Sem eventos desde {day}"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "No events were dated 5 minutes or more after they arrived."
 msgstr "Nenhum evento chegou com horário adiantado em 5 minutos ou mais."
@@ -9054,6 +9134,10 @@ msgstr "JSON inválido"
 msgid "Not with an average or a running total"
 msgstr "Incompatível com uma média móvel ou um total acumulado"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Not working since {time}"
+msgstr "Não funciona desde: {time}"
+
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/insights/charts/notes-timeline.tsx
@@ -9303,6 +9387,10 @@ msgstr "Quando forem cerca de {needed}, os números aqui serão só delas."
 msgid "Once there are enough of them, the numbers here will be theirs."
 msgstr "Quando forem suficientes, os números aqui serão só delas."
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Once your proxy runs, press Check now. Nothing changes on your site until you change its code."
+msgstr "Quando seu proxy estiver no ar, clique em Verificar agora. Nada muda no seu site até você alterar o código dele."
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "One browser on one network, for one UTC day. May be more than one person."
 msgstr "Um navegador em uma rede, durante um dia em UTC. Pode ser mais de uma pessoa."
@@ -9408,6 +9496,10 @@ msgstr "Abrir gráfico"
 msgid "Open in Insights"
 msgstr "Abrir em Análises"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Open it there, and add this route under Settings, Domains & Routes:"
+msgstr "Abra-o lá e adicione esta rota em Settings, Domains & Routes:"
+
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "Abra esta página em uma aba própria"
@@ -9466,7 +9558,16 @@ msgstr "ou continue com seu e-mail"
 msgid "or no profile"
 msgstr "ou sem perfil"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Or see whether your visitors get through. Add the two marked lines to your site:"
+msgstr "Ou veja se os seus visitantes conseguem passar. Adicione ao seu site as duas linhas destacadas:"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Or see whether your visitors get through. Put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "Ou veja se os seus visitantes conseguem passar. Coloque isto no lugar do script do Pug no seu site e mantenha as suas próprias opções:"
+
 #: src/pages/routegen/overview/setup-platforms.ts
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "Ou, com uma CSP rígida (sem script inline)"
 
@@ -10406,6 +10507,14 @@ msgstr "Coloque uma linha ou um número dentro dos parênteses."
 msgid "Put an operator between {before} and {after}."
 msgstr "Coloque um operador entre {before} e {after}."
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
+msgstr "Instale o proxy na sua conta da Cloudflare. Em {setting}, digite o endereço do seu Pug:"
+
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Put the proxy in your Cloudflare account. There is nothing to fill in."
+msgstr "Instale o proxy na sua conta da Cloudflare. Não é preciso preencher nada."
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Quarter width"
 msgstr "Um quarto da largura"
@@ -10481,6 +10590,10 @@ msgstr "Lido em {took}"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Read the <0>upgrade notes</0> first."
 msgstr "Antes, leia as <0>notas de atualização</0>."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Ready, no events yet"
+msgstr "Pronto, ainda sem eventos"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10588,6 +10701,10 @@ msgstr "Recarregar"
 msgid "Remove"
 msgstr "Remover"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Remove {address}?"
+msgstr "Remover {address}?"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "Remover {name}"
@@ -10595,6 +10712,10 @@ msgstr "Remover {name}"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Remove a theme to install another."
 msgstr "Remova um tema para instalar outro."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Remove anyway"
+msgstr "Remover mesmo assim"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Remove end"
@@ -10952,6 +11073,10 @@ msgstr "Função das novas pessoas"
 msgid "Rolling average or running total"
 msgstr "Média móvel ou total acumulado"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Route"
+msgstr "Rota"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 #: src/pages/routegen/insights/analysis.ts
 msgid "Running total"
@@ -11082,6 +11207,7 @@ msgid "Screens / session"
 msgstr "Telas/sessão"
 
 #: src/pages/routegen/overview/setup-platforms.ts
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "Script"
 msgstr "Script"
 
@@ -11466,6 +11592,10 @@ msgstr "Para definir um, use os botões de um tema abaixo."
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Set password"
 msgstr "Definir senha"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Set up"
+msgstr "Configurar"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Set up with AI"
@@ -13077,6 +13207,10 @@ msgstr "Já existe um convite para este endereço."
 msgid "This address already has an invitation. Resend it from the list below."
 msgstr "Já existe um convite para este endereço. Reenvie-o na lista abaixo."
 
+#: src/lib/error-reasons.ts
+msgid "This address was already removed."
+msgstr "Este endereço já foi removido."
+
 #: src/pages/routegen/insights/path-content.tsx
 msgid "This also counts people who skipped the funnel's earlier steps."
 msgstr "Também conta quem pulou as etapas anteriores do funil."
@@ -13301,6 +13435,10 @@ msgstr "Esta nota foi excluída ou movida."
 msgid "This note was deleted."
 msgstr "Esta nota foi excluída."
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "This one loads only through your proxy. While that is down, new visitors aren't counted."
+msgstr "Este só é carregado pelo seu proxy. Enquanto ele estiver fora do ar, os novos visitantes não são contados."
+
 #: src/lib/error-reasons.ts
 msgid "This organization has no billing account yet."
 msgstr "Esta organização ainda não tem uma conta de cobrança."
@@ -13333,6 +13471,10 @@ msgstr "Este plano não existe mais."
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "This project"
 msgstr "Este projeto"
+
+#: src/lib/error-reasons.ts
+msgid "This project already has this address."
+msgstr "Este projeto já tem este endereço."
 
 #: src/pages/routegen/overview/traffic-analytics-mode.tsx
 msgid "This project has no {webEvent} or {appEvent} events yet. Send them with the web SDK or a mobile SDK, or switch to Product analytics for an event-based overview."
@@ -14690,6 +14832,10 @@ msgstr "vs. ano anterior"
 msgid "Waiting for your first events. This page switches to your dashboard automatically."
 msgstr "Aguardando seus primeiros eventos. Esta página muda para o seu painel automaticamente."
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Waiting for your proxy"
+msgstr "Aguardando seu proxy"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Want a view tailored to your team?"
 msgstr "Quer uma visão sob medida para a sua equipe?"
@@ -14705,6 +14851,14 @@ msgstr "Veja as visitas gravadas do seu site"
 #: src/components/event-cards/hero-views.tsx
 msgid "Watched to the end"
 msgstr "Assistiu até o fim"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We can't reach {address} yet."
+msgstr "Ainda não conseguimos acessar {address}."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We can't reach {address}."
+msgstr "Não conseguimos acessar {address}."
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method by {deadline} to avoid an interruption."
@@ -14737,6 +14891,10 @@ msgstr "Não foi possível acessar o DNS para verificar o registro. Tente novame
 #: src/lib/error-reasons.ts
 msgid "We couldn't read the issuer's OpenID configuration. Check the issuer URL, and that it isn't on a private network."
 msgstr "Não foi possível ler a configuração OpenID do emissor. Confira a URL do emissor e se ela não está em uma rede privada."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We keep checking and email you when it works, so you can close this page. Nothing changes on your site until you change its code."
+msgstr "Continuamos verificando e enviaremos um e-mail quando funcionar, então você pode fechar esta página. Nada muda no seu site até você alterar o código dele."
 
 #: src/pages/sign-in.tsx
 msgid "We sent a sign-in link to {sentTo}. Click it to continue. It expires in 15 minutes."
@@ -15068,6 +15226,10 @@ msgstr "Sem <0>{property}</0>"
 msgid "Without them"
 msgstr "Sem eles"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Working, last event {ago}"
+msgstr "Funcionando, último evento: {ago}"
+
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Works on event counts and unique users"
 msgstr "Funciona com total de eventos e usuários únicos"
@@ -15280,6 +15442,10 @@ msgstr "Suas organizações"
 msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
 msgstr "Talvez o seu próprio código também envie <0>{PAGE_VIEW}</0>, como em muitos apps Next.js: remova essa parte. Ou o código de coleta está duas vezes na página: nesse caso, cada clique também chega duas vezes."
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Your own domain"
+msgstr "Seu próprio domínio"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."
 msgstr "Seu pagamento não foi concluído. Seu plano continua o mesmo."
@@ -15308,6 +15474,26 @@ msgstr "Seu pagamento foi concluído, mas não aceitamos a moeda dele. Fale com 
 msgid "Your previous organization is no longer available"
 msgstr "Sua organização anterior não está mais disponível"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, and Pug can tell your visitors apart. Now add the two marked lines to your site:"
+msgstr "Seu proxy responde e o Pug distingue os seus visitantes. Agora adicione ao seu site as duas linhas destacadas:"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, and Pug can tell your visitors apart. Now put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "Seu proxy responde e o Pug distingue os seus visitantes. Agora coloque isto no lugar do script do Pug no seu site e mantenha as suas próprias opções:"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, but it doesn't tell Pug who the visitor is. All visitors would seem to be where the proxy is, and Pug might count many of them as one person or as bots."
+msgstr "Seu proxy responde, mas não informa ao Pug quem é o visitante. Todos os visitantes pareceriam estar onde o proxy está, e o Pug poderia contar muitos deles como uma só pessoa ou como bots."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, but it no longer tells Pug who the visitor is. So all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Put our proxy back:"
+msgstr "Seu proxy responde, mas não informa mais ao Pug quem é o visitante. Por isso, todos os visitantes parecem estar onde o proxy está, e o Pug pode contar muitos deles como uma só pessoa ou como bots. Coloque o nosso proxy de volta:"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy sends to another Pug. Set its {setting} to {server}."
+msgstr "Seu proxy envia os eventos para outro Pug. Mude o {setting} dele para {server}."
+
 #: src/pages/routegen/dashboards/new/index.page.tsx
 msgid "Your role can't create dashboards"
 msgstr "Sua função não permite criar painéis"
@@ -15315,6 +15501,22 @@ msgstr "Sua função não permite criar painéis"
 #: src/lib/error-reasons.ts
 msgid "Your role doesn't allow this."
 msgstr "Sua função não permite isso."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site answers at {address}, but not the proxy. The route is missing, or it leads somewhere else."
+msgstr "Em {address}, quem responde é o seu site, não o proxy. Falta a rota, ou ela leva a outro lugar."
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Your site has to run through Cloudflare. Pick a path it doesn't use yet."
+msgstr "Seu site precisa passar pela Cloudflare. Escolha um caminho que ele ainda não usa."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site refuses Pug's check. If that is its bot protection, let {paths} through."
+msgstr "Seu site recusa a verificação do Pug. Se for por causa da proteção contra bots, libere {paths}."
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."
+msgstr "Seu site ainda envia eventos por este endereço, então primeiro volte o código dele ao que era. Caso contrário, todos os visitantes vão parecer estar onde o proxy está, e o Pug pode contar muitos deles como uma só pessoa ou como bots."
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/in-use.tsx

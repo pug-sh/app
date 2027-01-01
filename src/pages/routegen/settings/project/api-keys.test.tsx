@@ -26,7 +26,10 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
-const ApiKeys = (await import('./api-keys')).default
+const { useApiKeys } = await import('@/hooks/use-api-keys')
+const Section = (await import('./api-keys')).default
+
+const ApiKeys = () => <Section {...useApiKeys()} />
 const NONE = 'This project has no API keys.'
 
 const mountAsAdmin = () => {

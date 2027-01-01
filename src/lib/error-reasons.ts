@@ -45,11 +45,10 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   PROJECT_NAME_TAKEN: msg`A project with this name already exists.`,
   API_KEY_NOT_FOUND: msg`This API key was already revoked.`,
 
-  // The app has no page for these yet.
-  ENDPOINT_NOT_FOUND: null,
-  ENDPOINT_LIMIT_REACHED: null,
-  ENDPOINT_TAKEN: null,
-  ENDPOINT_ADDRESS_INVALID: null,
+  ENDPOINT_NOT_FOUND: msg`This address was already removed.`,
+  ENDPOINT_LIMIT_REACHED: msg`A project can have at most 20 addresses. Remove one to add another.`,
+  ENDPOINT_TAKEN: msg`This project already has this address.`,
+  ENDPOINT_ADDRESS_INVALID: msg`Enter an address with a path, such as www.example.com/data`,
 
   MCP_OAUTH_DISABLED: msg`This Pug server doesn't let apps connect.`,
 

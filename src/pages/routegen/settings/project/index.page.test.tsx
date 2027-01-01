@@ -7,23 +7,28 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { EndpointSchema, EndpointState } from '@/api/genproto/dashboard/endpoints/v1/endpoints_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ApiKeyKind, ApiKeySchema, type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { batchGet, createApiKey, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
+const { batchGet, createApiKey, deleteProject, listApiKeys, listEndpoints, updateMeta } = vi.hoisted(() => ({
   batchGet: vi.fn(),
   createApiKey: vi.fn(),
   deleteProject: vi.fn(),
   listApiKeys: vi.fn(),
+  listEndpoints: vi.fn(),
   updateMeta: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }) }
+  return {
+    projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }),
+    endpointsRPCAtom: atom({ list: listEndpoints }),
+  }
 })
 
 vi.mock('@/analytics/pug', () => ({
@@ -110,6 +115,7 @@ const confirmDelete = async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   listApiKeys.mockResolvedValue({ apiKeys: [] })
+  listEndpoints.mockResolvedValue({ endpoints: [], unlistedProxy: false })
 })
 
 describe('deleting a project', () => {
@@ -360,6 +366,20 @@ describe('the reporting timezone', () => {
     expect(store.get(activeProjectAtom)).toMatchObject(both)
     expect(store.get(projectsAtom)[0]).toMatchObject(both)
   })
+})
+
+it("puts a public key into the site's code as soon as it is made", async () => {
+  const made = create(ApiKeySchema, { id: 'k1', kind: ApiKeyKind.PUBLIC, key: 'pub_1' })
+  const ready = create(EndpointSchema, { id: 'e1', address: 'www.example.com/data', state: EndpointState.READY })
+  listEndpoints.mockResolvedValue({ endpoints: [ready], unlistedProxy: false })
+  createApiKey.mockResolvedValue({ apiKey: made, key: 'pub_1' })
+  mountPage(OrgRole.ADMIN)
+  await waitFor(() => expect(document.querySelector('pre')?.textContent).toContain("apiKey: 'YOUR_PUBLIC_KEY'"))
+
+  listApiKeys.mockResolvedValue({ apiKeys: [made] })
+  fireEvent.click(screen.getByRole('button', { name: 'New key' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Create key' }))
+  await waitFor(() => expect(document.querySelector('pre')?.textContent).toContain("apiKey: 'pub_1'"))
 })
 
 describe('in another language', () => {
