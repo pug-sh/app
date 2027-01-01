@@ -161,6 +161,8 @@ One Spanish for Spain and Latin America, so take the word that both understand. 
 | SSO connection | conexión SSO | |
 | issuer, client secret | emisor, secreto de cliente | |
 | domain | dominio | |
+| proxy | proxy, los proxies | the program on a customer's own site that passes events on to Pug |
+| path, route | ruta | of an address, and what leads to the proxy in Cloudflare. Where both could be meant, it says which |
 | auto-join, Require SSO | unión automática, exigir SSO | |
 | plan | plan | the Usage & billing tab is “Uso y facturación” |
 | free allowance | límite gratuito | never “cuota”, which is also a fee |
@@ -358,6 +360,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | SSO connection, sign in through SSO | conexão SSO, entrar com SSO | |
 | issuer, client secret | emissor, segredo do cliente | |
 | domain | domínio | |
+| proxy | proxy | the program on a customer's own site that passes events on to Pug |
+| path, route | caminho, rota | of an address, and what leads to the proxy in Cloudflare |
 | auto-join, Require SSO | entrada automática, exigir SSO | |
 | plan | plano | the Usage & billing tab is “Uso e cobrança” |
 | free allowance | cota gratuita | “Cota” in the sidebar |
@@ -536,6 +540,8 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | colourblind-safe | для дальтоников | |
 | tracking | сбор данных | collecting events, and the Tracking health tab. Consent to it is «отслеживание» |
 | email | эл. почта | the label. An address is «адрес почты», a message is «письмо» |
+| proxy | прокси | the program on a customer's own site that passes events on to Pug. It keeps its form in every case |
+| path, route | путь, маршрут | of an address, and what leads to the proxy in Cloudflare |
 | link by email | ссылка из письма | |
 | edits | правки | |
 | Discard | Сбросить | |
@@ -688,6 +694,8 @@ Simplified. A browser set to Traditional Chinese doesn't open the app in it by i
 | identity provider | 身份提供商 | |
 | issuer, client secret | 颁发者, 客户端密钥 | |
 | domain | 域名 | |
+| proxy | 代理 | the program on a customer's own site that passes events on to Pug |
+| path, route | 路径, 路由 | of an address, and what leads to the proxy in Cloudflare |
 | auto-join, Require SSO | 自动加入, 强制使用 SSO | |
 | plan | 套餐 | |
 | free allowance | 免费额度 | |

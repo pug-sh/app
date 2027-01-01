@@ -1,10 +1,13 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { UserFlowQuerySchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
+import { UserFlowQuerySchema, UserFlowResultSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { getSeriesColor } from '@/lib/event-colors'
-import { inBox } from '@/test/lay-out'
+import { LANGUAGES, type Language } from '@/lib/languages'
+import { drawnWidth, giveCanvas } from '@/test/give-canvas'
+import { fadedSides, inBox, inScroller } from '@/test/lay-out'
 import { AFTER, BEFORE, DID_NOT, GOT_THERE, labelOf, VISITS } from '@/test/path-answers'
+import { speak } from '@/test/speak'
 import { buildSankeyData } from '../user-flow'
 import { SankeyChart } from './sankey-chart'
 
@@ -26,8 +29,24 @@ const chartOf = ({ query, result }: Answer) => {
 
 const at = (element: Element | null | undefined, side: string) => Number(element?.getAttribute(side))
 
+// The hollow bar of a pause is drawn half a pixel further in.
+const columnsOf = (bars: Element[]) =>
+  bars
+    .map(bar => at(bar, 'x'))
+    .sort((a, b) => a - b)
+    .filter((x, i, all) => i === 0 || x - all[i - 1] > 1)
+
+// As the browser's font size setting does it.
+const setType = (size: string) => {
+  onTestFinished(() => void document.documentElement.style.removeProperty('font-size'))
+  document.documentElement.style.fontSize = size
+}
+
 // With room for every name.
-beforeEach(() => inBox(1000))
+beforeEach(() => {
+  giveCanvas()
+  inBox(1000)
+})
 
 describe('the chart of a flow of people', () => {
   it.each([
@@ -155,13 +174,7 @@ describe('the chart of a flow of people', () => {
 
   // Its end is what it is about, and has to be in sight.
   it('opens at the event that the paths lead to, and stays where somebody has scrolled it to', () => {
-    let width = 300
-    const { resize } = inBox(width)
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
-    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
-      return at(this.querySelector('svg[role="img"]'), 'width')
-    })
-    onTestFinished(() => void vi.restoreAllMocks())
+    const { resize } = inScroller(300)
     const { nodes, links } = BEFORE.result
     const [first] = nodes
     const longer = {
@@ -181,17 +194,19 @@ describe('the chart of a flow of people', () => {
     }
     expect(box.scrollLeft).toBeGreaterThan(100)
     expect(fromEnd()).toBe(0)
+    // What else led there is on the other side.
+    expect(fadedSides(box)).toEqual(['left'])
 
     scrollTo(box.scrollLeft - 70)
     rerender(chartTo('purchase'))
-    expect(fromEnd()).toBe(70)
+    expect(fromEnd()).toBeCloseTo(70)
+    expect(fadedSides(box)).toEqual(['left', 'right'])
     const { scrollWidth } = box
     rerender(chartTo('purchase', longer))
     expect(box.scrollWidth).toBeGreaterThan(scrollWidth)
-    expect(fromEnd()).toBe(70)
-    width = 320
-    resize(width)
-    expect(fromEnd()).toBe(70)
+    expect(fromEnd()).toBeCloseTo(70)
+    resize(320)
+    expect(fromEnd()).toBeCloseTo(70)
 
     rerender(chartTo('signup'))
     expect(fromEnd()).toBe(0)
@@ -231,13 +246,107 @@ describe('the chart of a flow of people', () => {
         bar: at(picked.querySelector('[data-bar]'), 'y'),
       }
     }
-    const [phone, tile, page] = [placeOf(360), placeOf(600), placeOf(1000)]
+    const [phone, tile, page] = [placeOf(360), placeOf(520), placeOf(1000)]
 
     expect(phone.name).toBeLessThan(phone.bar)
     expect(tile.name).toBeLessThan(tile.bar)
     // With the name beside its event, this one would have to be scrolled.
-    expect(tile.drawn).toBe(600)
+    expect(tile.drawn).toBe(520)
     expect(page.name).toBeGreaterThan(page.bar)
+  })
+
+  it('leaves the names of the last step whole where that was all it took', () => {
+    const [event] = AFTER.result.nodes
+    const steps = [1, 2, 3, 4, 5].map(depth => ({
+      id: `${depth}`,
+      depth,
+      label: 'recommendation_viewed',
+      value: 1000n,
+    }))
+    const links = steps.map(({ id, depth }) => ({
+      source: depth > 1 ? `${depth - 1}` : event.id,
+      target: id,
+      value: 1000n,
+    }))
+    const result = create(UserFlowResultSchema, { nodes: [event, ...steps], links, total: 1000n })
+    const names = chartOf({ ...AFTER, result }).labels()
+    expect(names).toHaveLength(6)
+    expect(names.filter(name => name === 'recommendation_viewed100%')).toHaveLength(1)
+  })
+
+  // A long name is wider than the room beside the next heading.
+  it.each([
+    ['after an event', AFTER],
+    ['before one', BEFORE],
+    ['between two', GOT_THERE],
+  ])('has the name of an event, its people and the headings each in a row of their own there: %s', (_, answer) => {
+    inBox(360)
+    const { all } = chartOf(answer)
+    const events = all('[data-node]').filter(node => labelOf(node).endsWith('people'))
+    const [names, people] = [0, 1].map(row =>
+      events.map(event => at(event.querySelectorAll('text:not([data-end-name])')[row], 'y')),
+    )
+    const headings = all('[data-heading]').map(heading => at(heading, 'y'))
+    const bars = all('[data-bar]').map(bar => at(bar, 'y'))
+
+    const rows = [names, people, headings, [Math.min(...bars)]]
+    for (const [row, next] of [rows.slice(0, 2), rows.slice(1, 3), rows.slice(2, 4)]) {
+      expect(Math.min(...next) - Math.max(...row)).toBeGreaterThanOrEqual(14)
+    }
+  })
+
+  it.each(['16px', '20px'])('has room for the whole name of an event there, in type of %s', size => {
+    setType(size)
+    inBox(360)
+    const [first, ...later] = AFTER.result.nodes
+    const result = { ...AFTER.result, nodes: [{ ...first, label: 'recommendation_viewed' }, ...later] }
+    expect(chartOf({ ...AFTER, result }).labels()).toContain('recommendation_viewed1,000 people')
+  })
+
+  it.each(Object.keys(LANGUAGES) as Language[])('keeps the words of an end clear of the next step in %s', language => {
+    speak(language)
+    inBox(360)
+    const placeOf = (answer: Answer) => {
+      const { all } = chartOf(answer)
+      const [words] = all('[data-end-name]')
+      const width = drawnWidth(words.textContent ?? '')
+      const left = at(words, 'x') - (words.getAttribute('text-anchor') === 'end' ? width : 0)
+      return { left, right: left + width, columns: columnsOf(all('[data-bar]')) }
+    }
+
+    const after = placeOf(AFTER)
+    expect(after.right).toBeLessThan(after.columns[1])
+    const before = placeOf(BEFORE)
+    expect(before.left).toBeGreaterThan(before.columns[1] + 12)
+  })
+
+  it('has the words of an end beside it where there is more room', () => {
+    const awayFromEnd = (answer: Answer) => {
+      const { all } = chartOf(answer)
+      const columns = columnsOf(all('[data-bar]'))
+      const [words] = all('[data-end-name]')
+      return Math.min(...[columns[0] + 12, columns[columns.length - 1]].map(end => Math.abs(at(words, 'x') - end)))
+    }
+    expect(awayFromEnd(AFTER)).toBeLessThan(50)
+    expect(awayFromEnd(BEFORE)).toBeLessThan(50)
+  })
+
+  // A canvas can't measure digits of one width, and in that width "11%" takes up to 7px more.
+  it.each([
+    ['after an event', AFTER],
+    ['before one', BEFORE],
+    ['between two', GOT_THERE],
+    ['from the start', VISITS],
+  ])('draws each digit as wide as it was measured: %s', (_, answer) => {
+    expect(chartOf(answer).words('text.tabular-nums, .tabular-nums text, text .tabular-nums')).toEqual([])
+  })
+
+  it('has room between two steps for a name such as product_viewed and its share, however narrow its box', () => {
+    inBox(324)
+    const { labels, all } = chartOf(DID_NOT)
+    expect(labels()).toContain('product_viewed23%')
+    const [, second, third] = columnsOf(all('[data-bar]'))
+    expect(third - second).toBeLessThan(150)
   })
 })
 
@@ -258,6 +367,31 @@ describe('the chart of how visits start', () => {
     expect(labels()).toEqual(
       expect.arrayContaining(['page_view80%', 'app_open20%', 'price_list_opened50%', '(others)10%', 'page_view9%']),
     )
+  })
+
+  it.each(['16px', '20px'])('has what every visit starts with in full on a phone, in type of %s', size => {
+    setType(size)
+    inBox(324)
+    const { nodes, links } = VISITS.result
+    const [first, other, ...later] = nodes
+    const result = {
+      ...VISITS.result,
+      nodes: [{ ...first, value: 1000n }, ...later],
+      links: links.filter(({ source }) => source !== other.id),
+    }
+    expect(chartOf({ ...VISITS, result }).labels()).toContain('page_view100%')
+  })
+
+  it('starts as high in a narrow box as in a wide one, since no event has its name above it', () => {
+    const topIn = (width: number) => {
+      inBox(width)
+      return Math.min(
+        ...chartOf(VISITS)
+          .all('[data-bar]')
+          .map(bar => at(bar, 'y')),
+      )
+    }
+    expect(topIn(360)).toBe(topIn(1000))
   })
 
   it('fades out where visits end, but beside the names of the last column', () => {

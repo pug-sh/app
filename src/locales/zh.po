@@ -2480,6 +2480,10 @@ msgid "A project can have at most 100 links to charts. Delete one to add another
 msgstr "一个项目最多可以有100个图表链接。删除一个后才能再添加。"
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 20 addresses. Remove one to add another."
+msgstr "一个项目最多可有20个地址。要添加新的，请先移除一个。"
+
+#: src/lib/error-reasons.ts
 msgid "A project can have at most 3 goals."
 msgstr "一个项目最多可有3个转化目标。"
 
@@ -2788,6 +2792,10 @@ msgstr "添加时间"
 msgid "Add an end"
 msgstr "添加结束时间"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Add another"
+msgstr "再添加一个"
+
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Add connection"
 msgstr "添加连接"
@@ -2863,6 +2871,10 @@ msgstr "被加入聊天"
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "Adding to the dashboard"
 msgstr "正在添加到看板"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Address of your proxy"
+msgstr "代理的地址"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Addresses"
@@ -3981,6 +3993,7 @@ msgstr "暂时无法判断"
 #: src/pages/routegen/settings/organization/connection-form.tsx
 #: src/pages/routegen/settings/organization/membership.tsx
 #: src/pages/routegen/settings/organization/sso.tsx
+#: src/pages/routegen/settings/project/address-form.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/delete-project.tsx
 #: src/pages/select-org.tsx
@@ -4114,6 +4127,7 @@ msgid "Check again"
 msgstr "重新检查"
 
 #: src/pages/routegen/overview/setup-mode.tsx
+#: src/pages/routegen/settings/project/endpoint-row.tsx
 msgid "Check now"
 msgstr "立即检查"
 
@@ -4540,6 +4554,7 @@ msgstr "已复制“{name}”"
 msgid "Copied to {project}"
 msgstr "已复制到项目“{project}”"
 
+#: src/components/code-block.tsx
 #: src/pages/routegen/profiles/_header.tsx
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
@@ -5340,6 +5355,10 @@ msgstr "删除了工作区"
 msgid "Demo unavailable"
 msgstr "演示不可用"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Deploy to Cloudflare"
+msgstr "部署到 Cloudflare"
+
 #: src/components/event-cards/hero-views.tsx
 msgid "Descending"
 msgstr "降序"
@@ -5823,6 +5842,11 @@ msgstr "请输入有效的邮箱地址"
 msgid "Enter a valid number"
 msgstr "请输入有效的数字"
 
+#: src/lib/error-reasons.ts
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Enter an address with a path, such as www.example.com/data"
+msgstr "请输入带路径的地址，例如 www.example.com/data"
+
 #: src/pages/routegen/settings/organization/connection-form.tsx
 msgid "Enter an HTTPS URL such as https://acme.okta.com"
 msgstr "请输入 HTTPS URL，例如 https://acme.okta.com"
@@ -6023,6 +6047,14 @@ msgstr "本计费周期内超出免费额度的事件数，以最近一次上报
 msgid "Events per session"
 msgstr "每次会话事件数"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Events reach this project through a proxy that isn't entered here. Until it is, all of those visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Ask an admin to enter its address."
+msgstr "有事件经由一个未在此处填写的代理到达此项目。在填写之前，这些访客看起来都位于代理所在的地方，Pug 还可能把其中很多人算作同一个人或机器人。请让管理员填写代理的地址。"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Events reach this project through a proxy that isn't entered here. Until it is, all of those visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Enter its address below."
+msgstr "有事件经由一个未在此处填写的代理到达此项目。在填写之前，这些访客看起来都位于代理所在的地方，Pug 还可能把其中很多人算作同一个人或机器人。请在下方输入代理的地址。"
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Events that stopped"
 msgstr "已停止的事件"
@@ -6109,9 +6141,17 @@ msgstr "未通过 IP 验证"
 msgid "Failed to add domain"
 msgstr "无法添加域名"
 
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Failed to add the address"
+msgstr "无法添加地址"
+
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 msgid "Failed to add to the dashboard"
 msgstr "无法添加到看板"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to check the address"
+msgstr "无法检查地址"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Failed to copy link"
@@ -6271,6 +6311,10 @@ msgstr "无法加载会话"
 msgid "Failed to load SSO connections"
 msgstr "无法加载 SSO 连接"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to load the addresses"
+msgstr "无法加载地址"
+
 #: src/pages/routegen/dashboards/[dashboardId]/index.page.tsx
 msgid "Failed to load the latest version of this dashboard"
 msgstr "无法加载此看板的最新版本"
@@ -6310,6 +6354,10 @@ msgstr "无法移除域名"
 #: src/pages/routegen/members/index.page.tsx
 msgid "Failed to remove member"
 msgstr "无法移除成员"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Failed to remove the address"
+msgstr "无法移除地址"
 
 #: src/pages/routegen/settings/organization/sso.tsx
 msgid "Failed to remove the SSO connection"
@@ -7005,6 +7053,10 @@ msgstr "用户如何一步步达成你的关键结果。"
 msgid "How you see it"
 msgstr "个人显示设置"
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "How your site loads Pug"
+msgstr "你的网站如何加载 Pug"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Icon"
 msgstr "图标"
@@ -7037,6 +7089,14 @@ msgstr "identity-ink 在色相{h}处的对比度为{has}；需要{needs}"
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用 UTC 或带有时区偏移。"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If people still visit your site, check that it still has the two marked lines:"
+msgstr "如果仍有人访问你的网站，请检查它是否还有标出的两行："
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "If people still visit your site, check that it still has this script:"
+msgstr "如果仍有人访问你的网站，请检查它是否还有这段脚本："
+
 #: src/auth/link-question-screen.tsx
 msgid "If someone else sent you this link, you'd be working in their account."
 msgstr "如果这个链接是别人发给你的，你登录的将是对方的账号，而不是你自己的。"
@@ -7048,6 +7108,14 @@ msgstr "如果知道原因，请写在第一行。它会成为标题。"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If you removed one on purpose, it leaves this list 90 days after it was last seen."
 msgstr "如果是你有意移除的，它会在最后一次出现的90天后从此列表中消失。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead."
+msgstr "如果代理停止响应，浏览器会改为发送到 {usualHost}。"
+
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "If your proxy ever stops answering, browsers send to {usualHost} instead. That needs browser SDK {FALLBACK_SINCE} or later."
+msgstr "如果代理停止响应，浏览器会改为发送到 {usualHost}。这需要浏览器 SDK {FALLBACK_SINCE} 或更高版本。"
 
 #: src/components/event-cards/heroes.ts
 msgid "Image"
@@ -7353,6 +7421,10 @@ msgstr "保留“{name}”"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Keep going"
 msgstr "不结束"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Keep it"
+msgstr "保留"
 
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Keep its TXT record at your DNS provider."
@@ -7725,6 +7797,10 @@ msgstr "加载更多回放"
 #: src/pages/routegen/profiles/[profileId]/sessions/index.page.tsx
 msgid "Load more sessions"
 msgstr "加载更多会话"
+
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Load Pug and send events through your own domain instead of {usualHost}. Ad blockers are less likely to stop them."
+msgstr "通过你自己的域名加载 Pug 并发送事件，而不是通过 {usualHost}。这样不容易被广告拦截器拦截。"
 
 #: src/components/activity-map-view.tsx
 #: src/components/pending-figure.tsx
@@ -8660,6 +8736,10 @@ msgstr "在此卡片和看板的筛选条件下，此时间范围内没有记录
 msgid "No events recorded in this period under the dashboard filters"
 msgstr "在看板的筛选条件下，此时间范围内没有记录到事件"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "No events since {day}"
+msgstr "{day}后没有事件"
+
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "No events were dated 5 minutes or more after they arrived."
 msgstr "没有发现时间比到达时间晚5分钟以上的事件。"
@@ -9026,6 +9106,10 @@ msgstr "JSON 无效"
 msgid "Not with an average or a running total"
 msgstr "不能与移动平均或累计同时使用"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Not working since {time}"
+msgstr "自{time}起不可用"
+
 #: src/pages/routegen/dashboards/templates.ts
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/insights/charts/notes-timeline.tsx
@@ -9275,6 +9359,10 @@ msgstr "数量达到约{needed}后，这里将只统计这部分。"
 msgid "Once there are enough of them, the numbers here will be theirs."
 msgstr "数量足够后，这里将只统计这部分。"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Once your proxy runs, press Check now. Nothing changes on your site until you change its code."
+msgstr "代理运行后，点击“立即检查”。在你修改网站代码之前，网站不会有任何变化。"
+
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
 msgid "One browser on one network, for one UTC day. May be more than one person."
 msgstr "一个 UTC 日内同一网络中的一个浏览器。可能不止一个人。"
@@ -9380,6 +9468,10 @@ msgstr "打开图表"
 msgid "Open in Insights"
 msgstr "在“分析”中打开"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Open it there, and add this route under Settings, Domains & Routes:"
+msgstr "在 Cloudflare 中打开它，并在 Settings、Domains & Routes 下添加这条路由："
+
 #: src/auth/framed.ts
 msgid "Open this in its own tab"
 msgstr "请在单独的标签页中打开"
@@ -9438,7 +9530,16 @@ msgstr "或使用邮箱继续"
 msgid "or no profile"
 msgstr "或没有用户档案"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Or see whether your visitors get through. Add the two marked lines to your site:"
+msgstr "或者看看你的访客能否通过。将标出的两行添加到你的网站："
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Or see whether your visitors get through. Put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "或者看看你的访客能否通过。用这段代码替换你网站上的 Pug 脚本，并保留你自己的选项："
+
 #: src/pages/routegen/overview/setup-platforms.ts
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "或者，在严格的 CSP 下（不允许内联脚本）"
 
@@ -10378,6 +10479,14 @@ msgstr "请在括号内填入行或数字。"
 msgid "Put an operator between {before} and {after}."
 msgstr "请在 {before} 和 {after} 之间添加运算符。"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Put the proxy in your Cloudflare account. As {setting}, enter the address of your Pug:"
+msgstr "将代理部署到你的 Cloudflare 账号。在 {setting} 中填写你的 Pug 地址："
+
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Put the proxy in your Cloudflare account. There is nothing to fill in."
+msgstr "将代理部署到你的 Cloudflare 账号。无需填写任何内容。"
+
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Quarter width"
 msgstr "四分之一宽"
@@ -10453,6 +10562,10 @@ msgstr "已读取，用时{took}"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Read the <0>upgrade notes</0> first."
 msgstr "请先阅读<0>升级说明</0>。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Ready, no events yet"
+msgstr "已就绪，暂无事件"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "Received"
@@ -10559,6 +10672,10 @@ msgstr "重新加载"
 msgid "Remove"
 msgstr "移除"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Remove {address}?"
+msgstr "移除 {address}？"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "Remove {name}"
 msgstr "移除“{name}”"
@@ -10566,6 +10683,10 @@ msgstr "移除“{name}”"
 #: src/pages/routegen/settings/add-theme.tsx
 msgid "Remove a theme to install another."
 msgstr "请先移除一个主题，再安装其他主题。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Remove anyway"
+msgstr "仍然移除"
 
 #: src/pages/routegen/insights/charts/note-time-fields.tsx
 msgid "Remove end"
@@ -10923,6 +11044,10 @@ msgstr "新成员的角色"
 msgid "Rolling average or running total"
 msgstr "移动平均或累计"
 
+#: src/pages/routegen/settings/project/proxy-steps.tsx
+msgid "Route"
+msgstr "路由"
+
 #: src/pages/routegen/insights/analysis-controls.tsx
 #: src/pages/routegen/insights/analysis.ts
 msgid "Running total"
@@ -11053,6 +11178,7 @@ msgid "Screens / session"
 msgstr "每次会话屏幕数"
 
 #: src/pages/routegen/overview/setup-platforms.ts
+#: src/pages/routegen/settings/project/endpoint-code.tsx
 msgid "Script"
 msgstr "Script"
 
@@ -11437,6 +11563,10 @@ msgstr "可以用下方主题的按钮来设置。"
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Set password"
 msgstr "设置密码"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Set up"
+msgstr "开始设置"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
 msgid "Set up with AI"
@@ -13048,6 +13178,10 @@ msgstr "此邮箱已有邀请。"
 msgid "This address already has an invitation. Resend it from the list below."
 msgstr "此邮箱已有邀请。请从下方列表重新发送。"
 
+#: src/lib/error-reasons.ts
+msgid "This address was already removed."
+msgstr "此地址已被移除。"
+
 #: src/pages/routegen/insights/path-content.tsx
 msgid "This also counts people who skipped the funnel's earlier steps."
 msgstr "跳过漏斗前面步骤的人也计算在内。"
@@ -13272,6 +13406,10 @@ msgstr "此备注已被删除或移动。"
 msgid "This note was deleted."
 msgstr "此备注已被删除。"
 
+#: src/pages/routegen/settings/project/endpoint-code.tsx
+msgid "This one loads only through your proxy. While that is down, new visitors aren't counted."
+msgstr "这一种只能通过你的代理加载。代理停止工作期间，新访客不会被统计。"
+
 #: src/lib/error-reasons.ts
 msgid "This organization has no billing account yet."
 msgstr "此组织还没有账单账号。"
@@ -13304,6 +13442,10 @@ msgstr "此套餐已不存在。"
 #: src/pages/routegen/settings/appearance/in-use.tsx
 msgid "This project"
 msgstr "此项目"
+
+#: src/lib/error-reasons.ts
+msgid "This project already has this address."
+msgstr "此项目已有此地址。"
 
 #: src/pages/routegen/overview/traffic-analytics-mode.tsx
 msgid "This project has no {webEvent} or {appEvent} events yet. Send them with the web SDK or a mobile SDK, or switch to Product analytics for an event-based overview."
@@ -14652,6 +14794,10 @@ msgstr "较前一年"
 msgid "Waiting for your first events. This page switches to your dashboard automatically."
 msgstr "正在等待第一批事件。收到后，此页面会自动显示你的数据。"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Waiting for your proxy"
+msgstr "正在等待你的代理"
+
 #: src/pages/routegen/overview/analytics-mode.tsx
 msgid "Want a view tailored to your team?"
 msgstr "想要适合你团队的视图？"
@@ -14667,6 +14813,14 @@ msgstr "观看访客访问网站的回放"
 #: src/components/event-cards/hero-views.tsx
 msgid "Watched to the end"
 msgstr "已看完"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We can't reach {address} yet."
+msgstr "暂时无法访问 {address}。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We can't reach {address}."
+msgstr "无法访问 {address}。"
 
 #: src/pages/routegen/settings/billing/current-plan.tsx
 msgid "We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method by {deadline} to avoid an interruption."
@@ -14699,6 +14853,10 @@ msgstr "无法连接 DNS，因此无法检查记录。请一分钟后重试。"
 #: src/lib/error-reasons.ts
 msgid "We couldn't read the issuer's OpenID configuration. Check the issuer URL, and that it isn't on a private network."
 msgstr "无法读取颁发者的 OpenID 配置。请检查颁发者 URL，并确认它不在私有网络中。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "We keep checking and email you when it works, so you can close this page. Nothing changes on your site until you change its code."
+msgstr "我们会持续检查，并在它正常工作后发邮件通知你，所以你可以关闭此页面。在你修改网站代码之前，网站不会有任何变化。"
 
 #: src/pages/sign-in.tsx
 msgid "We sent a sign-in link to {sentTo}. Click it to continue. It expires in 15 minutes."
@@ -15030,6 +15188,10 @@ msgstr "缺少 <0>{property}</0>"
 msgid "Without them"
 msgstr "不含他们"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Working, last event {ago}"
+msgstr "正常运行，最近一次事件：{ago}"
+
 #: src/pages/routegen/insights/explain/explain-request.ts
 msgid "Works on event counts and unique users"
 msgstr "仅适用于事件总数和独立用户"
@@ -15242,6 +15404,10 @@ msgstr "你的组织"
 msgid "Your own code may send <0>{PAGE_VIEW}</0> too, as in many Next.js apps: take that out. Or the tracking code is on the page twice: then every click comes twice as well."
 msgstr "你自己的代码可能也在发送 <0>{PAGE_VIEW}</0>，许多 Next.js 应用就是这样：请去掉这部分代码。或者页面上有两份数据采集代码：这时每次点击也会收到两次。"
 
+#: src/pages/routegen/settings/project/own-domain.tsx
+msgid "Your own domain"
+msgstr "自有域名"
+
 #: src/pages/routegen/settings/billing/index.page.tsx
 msgid "Your payment did not go through. Your plan is unchanged."
 msgstr "付款未成功。你的套餐没有变化。"
@@ -15270,6 +15436,26 @@ msgstr "付款已成功，但我们不支持所用币种。请联系客服。"
 msgid "Your previous organization is no longer available"
 msgstr "你之前所在的组织已不可用"
 
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, and Pug can tell your visitors apart. Now add the two marked lines to your site:"
+msgstr "你的代理有响应，Pug 也能区分不同的访客。现在将标出的两行添加到你的网站："
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, and Pug can tell your visitors apart. Now put this in place of the Pug script on your site, and keep any options of your own:"
+msgstr "你的代理有响应，Pug 也能区分不同的访客。现在用这段代码替换你网站上的 Pug 脚本，并保留你自己的选项："
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, but it doesn't tell Pug who the visitor is. All visitors would seem to be where the proxy is, and Pug might count many of them as one person or as bots."
+msgstr "你的代理有响应，但没有告诉 Pug 访客是谁。这样一来，所有访客看起来都会位于代理所在的地方，Pug 还可能把其中很多人算作同一个人或机器人。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy answers, but it no longer tells Pug who the visitor is. So all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots. Put our proxy back:"
+msgstr "你的代理有响应，但不再告诉 Pug 访客是谁。因此所有访客看起来都位于代理所在的地方，Pug 还可能把其中很多人算作同一个人或机器人。请换回我们的代理："
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your proxy sends to another Pug. Set its {setting} to {server}."
+msgstr "你的代理发送到了另一个 Pug。请将它的 {setting} 设为 {server}。"
+
 #: src/pages/routegen/dashboards/new/index.page.tsx
 msgid "Your role can't create dashboards"
 msgstr "你的角色无权创建看板"
@@ -15277,6 +15463,22 @@ msgstr "你的角色无权创建看板"
 #: src/lib/error-reasons.ts
 msgid "Your role doesn't allow this."
 msgstr "你的角色无权执行此操作。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site answers at {address}, but not the proxy. The route is missing, or it leads somewhere else."
+msgstr "{address} 返回的是你的网站，而不是代理。路由尚未添加，或指向了别处。"
+
+#: src/pages/routegen/settings/project/address-form.tsx
+msgid "Your site has to run through Cloudflare. Pick a path it doesn't use yet."
+msgstr "你的网站需要通过 Cloudflare 访问。请选择一个网站尚未使用的路径。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site refuses Pug's check. If that is its bot protection, let {paths} through."
+msgstr "你的网站拒绝了 Pug 的检查。如果是网站的机器人防护所致，请放行 {paths}。"
+
+#: src/pages/routegen/settings/project/endpoint-row.tsx
+msgid "Your site still sends events through it, so change its code back first. Otherwise all visitors seem to be where the proxy is, and Pug may count many of them as one person or as bots."
+msgstr "你的网站仍在通过它发送事件，所以请先将网站代码改回来。否则，所有访客看起来都会位于代理所在的地方，Pug 还可能把其中很多人算作同一个人或机器人。"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/in-use.tsx

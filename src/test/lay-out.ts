@@ -54,3 +54,48 @@ export const inBox = (width: number, height = 420) => {
   onTestFinished(() => void vi.unstubAllGlobals())
   return { resize: (width: number) => act(() => reports.forEach(report => report(width))) }
 }
+
+/**
+ * As `inBox`, for a chart that scrolls in its box: what this holds is as large as its drawing. Without a height it's as
+ * tall. `scrollbar` is how much room its scrollbars take beside it, as on Windows.
+ */
+export const inScroller = (width: number, height?: number, scrollbar = 0) => {
+  let box = width
+  const drawn = (element: Element, side: string) =>
+    Number(element.querySelector('svg[role="img"]')?.getAttribute(side) ?? 0)
+  const heightOf = (element: Element) => height ?? drawn(element, 'height')
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => box)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => box + scrollbar)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return heightOf(this)
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return heightOf(this) + scrollbar
+  })
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+    return drawn(this, 'width')
+  })
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    return drawn(this, 'height')
+  })
+  const { resize } = inBox(width, height)
+  return {
+    resize: (width: number) => {
+      box = width
+      resize(width)
+    },
+  }
+}
+
+/** The sides at which an element fades out. */
+export const fadedSides = ({ style }: HTMLElement) =>
+  (style.maskImage ?? '')
+    .split('linear-gradient(to ')
+    .slice(1)
+    .flatMap(gradient => {
+      const [start, end] = gradient.startsWith('right') ? ['left', 'right'] : ['top', 'bottom']
+      return [
+        ...(gradient.includes('transparent 0') ? [start] : []),
+        ...(/transparent (100%|calc)/.test(gradient) ? [end] : []),
+      ]
+    })
