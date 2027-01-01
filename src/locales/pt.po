@@ -2041,6 +2041,10 @@ msgstr "<0>{times, plural, one {# vez} many {# de vezes} other {# vezes}}</0> no
 msgid "<0>from</0>{source}"
 msgstr "<0>origem:</0>{source}"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "<0>Set a goal</0>, and Pug can test what leads to it."
+msgstr "<0>Defina um objetivo</0>, e o Pug poderá testar o que leva a ele."
+
 #: src/pages/routegen/ideas/goal-idea.tsx
 msgid "<0>Your idea</0> about this can't be tested any more: almost everybody does it now, so too few others are left to compare with."
 msgstr "<0>Sua ideia</0> sobre isso já não pode ser testada: agora quase todo mundo faz isso, e as outras pessoas são poucas demais para uma comparação."
@@ -4848,7 +4852,7 @@ msgstr "Não foi possível entrar. Tente novamente na página de login."
 msgid "Could not start the demo. Please try again."
 msgstr "Não foi possível iniciar a demonstração. Tente novamente."
 
-#: src/pages/routegen/goals/suggestions.tsx
+#: src/pages/routegen/goals/use-suggestions.ts
 msgid "Couldn't add the goal"
 msgstr "Não foi possível adicionar o objetivo"
 
@@ -8798,6 +8802,10 @@ msgstr "Nome, domínios e SSO desta organização"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "Nome, fuso horário e chaves de API deste projeto"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "Nearly all visitors come without cookies, so Pug can't tell who comes back."
+msgstr "Quase todos os visitantes chegam sem cookies, então o Pug não consegue saber quem volta."
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15973,6 +15981,7 @@ msgstr "O que você acha que traz as pessoas de volta?"
 msgid "What do you think leads to “{name}”?"
 msgstr "O que você acha que leva a “{name}”?"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "What do you want more of?"
 msgstr "Do que você quer mais?"
@@ -16084,6 +16093,10 @@ msgstr "O que funcionou"
 #: src/pages/routegen/overview/setup-steps.tsx
 msgid "What you build with"
 msgstr "Com o que você desenvolve"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "What you pick becomes a goal. If you want something else, <0>set a goal</0> for it."
+msgstr "O que você escolher vira um objetivo. Se quiser outra coisa, <0>defina um objetivo</0> para ela."
 
 #: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."

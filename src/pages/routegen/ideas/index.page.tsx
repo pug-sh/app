@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { Lightbulb } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -19,11 +19,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { dropGivenEvent, readGivenEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
+import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, projectEventsAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { startType } from '../goals/choice-pickers'
 import { goalsAtom, loadGoalNamesAtom } from '../goals/goals.atoms'
+import { sameEvent } from '../goals/same-event'
 import { readShown, showInAddress } from './address'
-import { aimOf, aimsOf, startAim } from './aims'
+import { type Aim, aimOf, aimsOf, choicesOf, startAim } from './aims'
+import { AskForGoal } from './ask-for-goal'
 import { IdeaForm } from './idea-form'
 import { ideasAtom, loadIdeasAtom } from './ideas.atoms'
 import { isRecent, NoAnswer } from './no-answer'
@@ -31,7 +34,9 @@ import { OneThing } from './one-thing'
 import { ideasPrefsAtom } from './picked.atoms'
 import { PileLists } from './pile-lists'
 import { pilesOf } from './piles'
+import { useRecognized } from './recognized'
 import { EventName } from './thing-name'
+import { isReturn } from './verdicts'
 
 const BLOCK = 'max-w-full bg-muted-foreground/15'
 
@@ -59,27 +64,31 @@ const NoIdeas = () => (
 
 // What somebody wants more of, and what the ideas about it come to: one of them in large, and the others as names.
 const Ideas = ({
-  ideas,
+  known,
+  opening,
+  recognizes,
   goals: read,
   given,
-  isApp,
   canWrite,
   nightly,
   now,
 }: {
-  ideas: Idea[]
+  // What somebody can want more of, and which of it the page opens with.
+  known: Aim<Goal>[]
+  opening?: Aim<Goal>
+  // Whether pug can tell who comes back, or null before that is known.
+  recognizes: boolean | null
   // Left out where they couldn't be read.
   goals?: Goal[]
   // The event that a chart or a listed event led here with.
   given?: EventFilter
-  isApp: boolean
   canWrite: boolean
   nightly: boolean
   now: Date
 }) => {
   const goals = read ?? []
   const questionId = useId()
-  const [prefs, setPrefs] = useAtom(ideasPrefsAtom)
+  const setPrefs = useSetAtom(ideasPrefsAtom)
   const { ids, isOpen } = readShown(useSearch())
   // A new idea that somebody asked for, or that a link filled in.
   const [started, setStarted] = useState<{ event?: EventFilter } | null>(given ? { event: given } : null)
@@ -87,18 +96,39 @@ const Ideas = ({
   const heading = useRef<HTMLHeadingElement>(null)
   const writeButton = useRef<HTMLButtonElement>(null)
 
-  const known = aimsOf(ideas, goals)
   // By what there is as the page opens, or what comes in later would change it under someone's hands.
-  const [start] = useState(() => startAim(known, { last: prefs.aim, isApp, except: given })?.key)
-  // An event that is no goal and has no idea is a choice as long as the form asks for it.
+  const [start] = useState(opening?.key)
+
+  // Names can stand below what is large, and a button that was pressed can be gone with it.
+  const goToLarge = (change: () => void) => {
+    flushSync(change)
+    heading.current?.focus()
+  }
+
+  // What an idea is about can't be its own result.
+  const isItself = ({ event, ideas }: Aim<Goal>) => !!event && sameEvent(event, given) && ideas.length === 0
+  if (canWrite && !picked && known.every(isItself)) {
+    return (
+      <AskForGoal
+        goals={goals}
+        heading={heading}
+        onAdded={event => {
+          setPrefs({ aim: aimOf(event, goals).key })
+          goToLarge(() => setPicked({ event }))
+        }}
+      />
+    )
+  }
+
+  // What is none of them is a choice as long as the form asks for it: an event that is no goal and has no idea.
   const extra = picked && aimOf(picked.event, goals)
   const aims = extra && !known.some(({ key }) => key === extra.key) ? [...known, extra] : known
   // An address can name ideas that are gone.
   const linked = ids
     .flatMap(id => aims.filter(each => each.ideas.some(idea => idea.id === id)).map(aim => ({ id, aim })))
     .at(0)
-  const startedWith = known.find(({ key }) => key === start) ?? known[0]
-  const aim = linked?.aim ?? aims.find(({ key }) => key === extra?.key) ?? startedWith
+  const choices = choicesOf(aims, canWrite)
+  const aim = linked?.aim ?? aims.find(({ key }) => key === (extra?.key ?? start)) ?? choices[0]
 
   const piles = pilesOf(aim, aims)
   const things = [...piles.worth, ...piles.notWorth, ...piles.open]
@@ -106,13 +136,7 @@ const Ideas = ({
   const isShownOpen = isOpen && !!linked
   const isWriting = canWrite && (!!started || things.length === 0)
   // What closing the form leads to. Where that has no ideas it would only open again.
-  const behind = known.includes(aim) ? aim : startedWith
-
-  // Names can stand below what is large, and a button that was pressed can be gone with it.
-  const goToLarge = (change: () => void) => {
-    flushSync(change)
-    heading.current?.focus()
-  }
+  const behind = known.includes(aim) ? aim : (known.find(({ key }) => key === start) ?? known.at(0))
 
   const choose = (event?: EventFilter) => {
     trackFeature({ featureId: 'ideas.choose', featureName: 'Choose what to get more of' })
@@ -148,7 +172,7 @@ const Ideas = ({
     })
   }
 
-  let place: ReactNode = <NoIdeas />
+  let place: ReactNode
   if (isWriting) {
     place = (
       <IdeaForm
@@ -156,13 +180,14 @@ const Ideas = ({
         autoFocus={!!started}
         aim={aim}
         goals={goals}
+        canComeBack={aims.some(({ event }) => !event)}
         heading={heading}
         onChoose={event => {
           // Or the form would go for another one that has ideas.
           setStarted(was => was ?? {})
           choose(event)
         }}
-        onClose={started && behind.ideas.length > 0 ? closeForm : undefined}
+        onClose={started && behind?.ideas.length ? closeForm : undefined}
         onWritten={goToWritten}
       />
     )
@@ -202,18 +227,29 @@ const Ideas = ({
           <Trans>What do you want more of?</Trans>
         </span>
         <div role="group" aria-labelledby={questionId} className="flex flex-wrap gap-1.5">
-          {aims.map(each => (
-            <Choice
-              key={each.key}
-              label={
-                <span className="block max-w-60 truncate">
-                  {each.event ? <EventName event={each.event} goal={each.goal} /> : <Trans>People coming back</Trans>}
-                </span>
-              }
-              selected={each === aim}
-              onSelect={() => choose(each.event)}
-            />
-          ))}
+          {choices.map(each => {
+            const name = each.event ? (
+              <EventName event={each.event} goal={each.goal} />
+            ) : (
+              <Trans>People coming back</Trans>
+            )
+            // Its room is held until it is known whether that is a choice, or the others would move for it.
+            if (recognizes === null && !each.event && each !== aim) {
+              return (
+                <Skeleton key={each.key} className={cn('h-7 border border-transparent px-2 text-xs', BLOCK)}>
+                  <span className="invisible">{name}</span>
+                </Skeleton>
+              )
+            }
+            return (
+              <Choice
+                key={each.key}
+                label={<span className="block max-w-60 truncate">{name}</span>}
+                selected={each === aim}
+                onSelect={() => choose(each.event)}
+              />
+            )
+          })}
         </div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_15rem] gap-x-16 gap-y-12 max-md:grid-cols-1">
@@ -239,14 +275,27 @@ const ProjectIdeas = () => {
   const loadGoals = useSetAtom(loadGoalNamesAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const events = useAtomValue(projectEventsAtom)
+  const { aim: last } = useAtomValue(ideasPrefsAtom)
   const canWrite = useCan()('create', 'idea')
   const [givenEvent] = useState(readGivenEvent)
   const given = canWrite ? givenEvent : undefined
   // Whether both have answered or failed. The goals name what the ideas are about, so the ideas wait for them.
   const [settled, setSettled] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  // Stays true while a picker asks for them again after a failure, or the form would close under someone's hands.
-  const [knewEvents, setKnewEvents] = useState(false)
+  // Once the page is up it stays, or it would be gone under someone's hands while something is asked for again.
+  const [wasReady, setWasReady] = useState(false)
+
+  const ideas = goals || settled ? found?.ideas : null
+  const recognizes = useRecognized(events, canWrite && !!ideas && !ideas.some(isReturn))
+  const aims = ideas && aimsOf(ideas, goals ?? [], recognizes !== false)
+  const isApp = startType(events ?? undefined) === 'event'
+  const opening = aims ? startAim(choicesOf(aims, canWrite), { last, isApp, except: given }) : undefined
+  // A form that opens by itself goes by what the project sends, and one about coming back by whether pug can tell. The
+  // ideas need none of it.
+  const opensForm = canWrite && (!!given || !opening?.ideas.length)
+  const canOpen = !opensForm || (!!events && (recognizes !== null || !!opening?.event))
+  const shown = wasReady || canOpen ? aims : null
+  const isReady = !!shown
 
   useEffect(() => {
     void Promise.all([load(), loadGoals()]).then(() => setSettled(true))
@@ -257,8 +306,8 @@ const ProjectIdeas = () => {
     if (canWrite) void readEvents()
   }, [canWrite, readEvents])
   useEffect(() => {
-    if (events) setKnewEvents(true)
-  }, [events])
+    if (isReady) setWasReady(true)
+  }, [isReady])
 
   const retry = async () => {
     setRetrying(true)
@@ -270,10 +319,7 @@ const ProjectIdeas = () => {
 
   const now = new Date()
   const isMissing = !!found && !found.available
-  // Only for a form that opens by itself. The ideas need none of it.
-  const waitsForEvents = canWrite && !events && !knewEvents && (!!given || found?.ideas?.length === 0)
-  const ideas = (goals || settled) && !waitsForEvents ? found?.ideas : null
-  const isEmpty = ideas?.length === 0 && !canWrite
+  const isEmpty = isReady && !opening && !canWrite
   const centerEmpty = isEmpty && !found?.failed && !isMissing
 
   return (
@@ -291,14 +337,15 @@ const ProjectIdeas = () => {
         {found?.failed && (
           <LoadError message={t`Couldn't load the ideas`} retry={retry} disabled={retrying} className="mb-6" />
         )}
-        {!isMissing && !ideas && !found?.failed && <Loading />}
+        {!isMissing && !isReady && !found?.failed && <Loading />}
         {isEmpty && <NoIdeas />}
-        {ideas && !isEmpty && (
+        {shown && !isEmpty && (
           <Ideas
-            ideas={ideas}
+            known={shown}
+            opening={opening}
+            recognizes={recognizes}
             goals={goals ?? undefined}
             given={given}
-            isApp={startType(events ?? undefined) === 'event'}
             canWrite={canWrite}
             nightly={isRecent(found?.nightlyTest, now)}
             now={now}

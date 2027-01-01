@@ -13,6 +13,7 @@ import {
   OutcomeSchema,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
+import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import IdeasPage from '@/pages/routegen/ideas/index.page'
 import { inAcme } from './goals'
@@ -93,6 +94,21 @@ export const eventsAnswer = (...names: string[]) =>
 export const haveEvents = (...names: string[]) =>
   insightsRPC.getFilterSchema.mockImplementation(async () => eventsAnswer(...names))
 
+const counted = (total: number) => create(QueryResponseSchema, { result: { case: 'segmentation', value: { total } } })
+
+// How many of the last 30 days' visitors pug would know again, and how many there were. Nobody asks where the project's
+// events say that it is an app. A test can hold the answer back.
+export const haveVisitors = (recognized: number, all = recognized, until?: Promise<unknown>) =>
+  insightsRPC.query.mockImplementation(async ({ spec }: QueryRequest) => {
+    await until
+    return counted(spec?.includeCookieless ? all : recognized)
+  })
+
+/** Lets requests go out that wait for a timer, each after the answer to the one before. */
+export const settle = async () => {
+  for (let round = 0; round < 4; round++) await act(() => new Promise<void>(done => setTimeout(done)))
+}
+
 export const mount = async (store = inAcme()) => {
   await act(async () =>
     render(
@@ -103,6 +119,7 @@ export const mount = async (store = inAcme()) => {
       </Provider>,
     ),
   )
+  await settle()
   return store
 }
 

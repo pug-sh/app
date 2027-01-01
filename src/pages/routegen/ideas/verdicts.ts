@@ -122,12 +122,35 @@ export const obstacleTo = (idea: Idea) => {
   return isTooNew ? { is: 'new' as const, start, answers } : undefined
 }
 
-// The same for the whole project, by the latest test of any idea about coming back. An older one can be from before the
-// first people counted, or from before anybody accepted cookies.
-export const obstacleHere = (ideas: Idea[]) => {
+// The idea about coming back that was tested last. An older test can be from before the first people counted, or from
+// before anybody accepted cookies.
+const latestAboutReturn = (ideas: Idea[]) => {
   const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
-  const [latest] = ideas.filter(idea => isReturn(idea) && idea.test).sort((a, b) => testMs(b) - testMs(a))
+  return ideas
+    .filter(idea => isReturn(idea) && idea.test)
+    .sort((a, b) => testMs(b) - testMs(a))
+    .at(0)
+}
+
+// The same for the whole project, by the latest test of any idea about coming back.
+export const obstacleHere = (ideas: Idea[]) => {
+  const latest = latestAboutReturn(ideas)
   return latest && obstacleTo(latest)
+}
+
+/** So many that pug would know again are enough to ask about, however few they are of all. */
+export const ENOUGH_KNOWN = 300
+
+/** Whether nearly all visitors come without cookies, so that pug would know hardly any of them again. */
+export const isMostlyCookieless = (known: number, all: number) => known < ENOUGH_KNOWN && known * 10 < all
+
+/** The same by what a project's ideas about coming back were tested with. */
+export const areMostlyCookieless = (ideas: Idea[]) => {
+  const latest = latestAboutReturn(ideas)
+  // While pug is new in a project it counts nobody yet, with cookies or without.
+  if (!latest?.test || obstacleTo(latest)?.is === 'new') return false
+  const known = Number(latest.test.arrivalCount)
+  return isMostlyCookieless(known, known + Number(latest.test.cookielessCount))
 }
 
 // Which of them it is. Once a new test could find somebody, the last one only came too early.

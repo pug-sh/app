@@ -34,8 +34,8 @@ export const MissedNights = () => (
   </Trans>
 )
 
-// It ends in no full stop, so a space follows it in Chinese too.
-const ConsentLink = () => (
+/** Ends in no full stop, so a space follows it in Chinese too. */
+export const ConsentLink = () => (
   <>
     <a
       href={CONSENT_DOCS_URL}

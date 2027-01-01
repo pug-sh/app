@@ -2041,6 +2041,10 @@ msgstr "За последние 30 дней <0>{times, plural, one {# раз} fe
 msgid "<0>from</0>{source}"
 msgstr "<0>источник:</0>{source}"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "<0>Set a goal</0>, and Pug can test what leads to it."
+msgstr "<0>Создайте цель</0>, и Pug сможет проверить, что к ней приводит."
+
 #: src/pages/routegen/ideas/goal-idea.tsx
 msgid "<0>Your idea</0> about this can't be tested any more: almost everybody does it now, so too few others are left to compare with."
 msgstr "<0>Вашу идею</0> о тех, кто это делает, больше нельзя проверить: теперь это делают почти все, и остальных слишком мало, чтобы с ними сравнивать."
@@ -4848,7 +4852,7 @@ msgstr "Не удалось войти. Попробуйте ещё раз со 
 msgid "Could not start the demo. Please try again."
 msgstr "Не удалось запустить демо. Попробуйте ещё раз."
 
-#: src/pages/routegen/goals/suggestions.tsx
+#: src/pages/routegen/goals/use-suggestions.ts
 msgid "Couldn't add the goal"
 msgstr "Не удалось добавить цель"
 
@@ -8798,6 +8802,10 @@ msgstr "Название, домены и SSO этой организации"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "Название, часовой пояс и API-ключи этого проекта"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "Nearly all visitors come without cookies, so Pug can't tell who comes back."
+msgstr "Почти все посетители приходят без cookie, поэтому Pug не может узнать, кто из них возвращается."
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15973,6 +15981,7 @@ msgstr "Что, по-вашему, возвращает людей?"
 msgid "What do you think leads to “{name}”?"
 msgstr "Что, по-вашему, приводит к результату «{name}»?"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "What do you want more of?"
 msgstr "Чего вы хотите больше?"
@@ -16084,6 +16093,10 @@ msgstr "Что сработало"
 #: src/pages/routegen/overview/setup-steps.tsx
 msgid "What you build with"
 msgstr "На чём вы разрабатываете"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "What you pick becomes a goal. If you want something else, <0>set a goal</0> for it."
+msgstr "То, что вы выберете, станет целью. Если нужно что-то другое, <0>создайте для этого цель</0>."
 
 #: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."

@@ -2,6 +2,7 @@ import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Idea } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
 import { eventKey, sameEvent } from '../goals/same-event'
 import { pileOf } from './piles'
+import { areMostlyCookieless } from './verdicts'
 
 interface GoalLike {
   event?: EventFilter
@@ -45,8 +46,13 @@ export const aimsOf = <Goal extends GoalLike>(ideas: Idea[], goals: Goal[], canC
   return [...aims.values()]
 }
 
-// The one the page opens with: what it was left with, or else what it has the most to say about. What a new idea is about
-// can't be its result as well, so that goes only where there is nothing else.
+/** What of it stands as a choice. Who may only look has no use for one without ideas, which leads to writing the first. */
+export const choicesOf = <Goal>(aims: Aim<Goal>[], canWrite: boolean) =>
+  canWrite ? aims : aims.filter(({ ideas }) => ideas.length > 0)
+
+// The one the page opens with: what it was left with, or else what it has the most to say about. That isn't coming back
+// where pug would know hardly anybody again. What a new idea is about can't be its result as well, so that goes only where
+// there is nothing else.
 export const startAim = <Goal>(
   aims: Aim<Goal>[],
   { last, isApp, except }: { last?: string; isApp: boolean; except?: EventFilter },
@@ -57,7 +63,7 @@ export const startAim = <Goal>(
   return (
     from.find(({ key }) => key === last) ??
     from.find(({ ideas }) => ideas.some(idea => pileOf(idea) === 'worth')) ??
-    from.find(({ ideas }) => ideas.length > 0) ??
+    from.find(({ ideas }) => ideas.length > 0 && !areMostlyCookieless(ideas)) ??
     byUse ??
     from.at(0)
   )

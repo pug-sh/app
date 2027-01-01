@@ -11,7 +11,7 @@ import { ideaHref } from '@/lib/goal-link'
 import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
 import { CALL, counts, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
-import { EXPORTED, eventsAnswer, haveEvents, haveIdeas, INVITED, large, mount } from '@/test/ideas'
+import { EXPORTED, eventsAnswer, haveEvents, haveIdeas, haveVisitors, INVITED, large, mount } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 
 vi.mock('@/api/rpc', async () => {
@@ -47,6 +47,7 @@ beforeEach(() => {
   goalsRPC.preview.mockResolvedValue(create(PreviewResponseSchema, { counts: counts(3912n, 40n) }))
   ideasRPC.create.mockResolvedValue(create(CreateResponseSchema, { idea: EXPORTED }))
   haveEvents('page_view', 'click')
+  haveVisitors(1000)
 })
 
 // A chart and an opened event lead here so.

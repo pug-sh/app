@@ -2041,6 +2041,10 @@ msgstr "最近30天<0>{times, plural, other {#次}}</0>。"
 msgid "<0>from</0>{source}"
 msgstr "<0>来自</0>{source}"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "<0>Set a goal</0>, and Pug can test what leads to it."
+msgstr "<0>设置转化目标</0>后，Pug 就可以验证什么能带来它。"
+
 #: src/pages/routegen/ideas/goal-idea.tsx
 msgid "<0>Your idea</0> about this can't be tested any more: almost everybody does it now, so too few others are left to compare with."
 msgstr "<0>你对此的想法</0>已无法验证：现在几乎人人都这样做，剩下可以比较的人太少。"
@@ -4848,7 +4852,7 @@ msgstr "无法登录。请从登录页面重试。"
 msgid "Could not start the demo. Please try again."
 msgstr "无法启动演示。请重试。"
 
-#: src/pages/routegen/goals/suggestions.tsx
+#: src/pages/routegen/goals/use-suggestions.ts
 msgid "Couldn't add the goal"
 msgstr "无法添加转化目标"
 
@@ -8798,6 +8802,10 @@ msgstr "此组织的名称、域名和 SSO"
 #: src/pages/routegen/settings/settings-layout.tsx
 msgid "Name, timezone and API keys for this project"
 msgstr "此项目的名称、时区和 API 密钥"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "Nearly all visitors come without cookies, so Pug can't tell who comes back."
+msgstr "几乎所有访客都没有 Cookie，因此 Pug 无法判断谁回来过。"
 
 #: src/pages/routegen/insights/trend.ts
 msgid "Needs 14 whole days"
@@ -15973,6 +15981,7 @@ msgstr "你认为什么能让人们回来？"
 msgid "What do you think leads to “{name}”?"
 msgstr "你认为什么能带来“{name}”？"
 
+#: src/pages/routegen/ideas/ask-for-goal.tsx
 #: src/pages/routegen/ideas/index.page.tsx
 msgid "What do you want more of?"
 msgstr "你想提升什么？"
@@ -16084,6 +16093,10 @@ msgstr "哪些奏效了"
 #: src/pages/routegen/overview/setup-steps.tsx
 msgid "What you build with"
 msgstr "你使用的开发平台"
+
+#: src/pages/routegen/ideas/ask-for-goal.tsx
+msgid "What you pick becomes a goal. If you want something else, <0>set a goal</0> for it."
+msgstr "你选的内容会成为转化目标。如果想要的不在其中，可以为它<0>设置转化目标</0>。"
 
 #: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."

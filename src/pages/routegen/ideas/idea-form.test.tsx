@@ -11,7 +11,7 @@ import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import { CALL, counts, goal, HEADERS, have, held, PRICING } from '@/test/goals'
 import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
-import { chosen, EXPORTED, haveEvents, haveIdeas, INVITED, large, mount, UNTESTED } from '@/test/ideas'
+import { chosen, EXPORTED, haveEvents, haveIdeas, haveVisitors, INVITED, large, mount, UNTESTED } from '@/test/ideas'
 import { ideasRPC } from '@/test/ideas-rpc'
 import { translatePage } from '@/test/page-translator'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -77,6 +77,7 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/p/p1/ideas')
   have()
   haveIdeas()
+  haveVisitors(1000)
   seen()
   goalsRPC.preview.mockResolvedValue(create(PreviewResponseSchema, { counts: counts(3912n, 40n) }))
   ideasRPC.create.mockResolvedValue(create(CreateResponseSchema, { idea: INVITED }))

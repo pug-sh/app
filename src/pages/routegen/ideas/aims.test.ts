@@ -105,3 +105,19 @@ it('never opens a new idea with what that is about', () => {
   // Then the form says so.
   expect(opensWith(aimsOf([], [goals[0]], false))).toBe('g1')
 })
+
+// Somebody wrote an idea about it down all the same.
+it('opens with something else where hardly anybody could be known again, unless it was left with that', () => {
+  const few = (verdict: Verdict) =>
+    idea({
+      ...about('a'),
+      test: test(verdict, { comparison: SHARES, arrivalCount: 40n, reachedCount: 3n, cookielessCount: 9000n }),
+    })
+  const waits = few(Verdict.NEEDS_MORE_PEOPLE)
+  expect(startsWith(aimsOf([waits], goals))).toBe('g1')
+  expect(startsWith(aimsOf([waits, about('b', reaching(CALL))], goals))).toBe('g2')
+  expect(startsWith(aimsOf([waits], goals), 'return')).toBe('back')
+  expect(startsWith(aimsOf([waits], []))).toBe('back')
+  // There is something to try after all.
+  expect(startsWith(aimsOf([few(Verdict.HOLDS_UP)], goals))).toBe('back')
+})

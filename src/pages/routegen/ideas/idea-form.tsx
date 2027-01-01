@@ -34,11 +34,13 @@ import { EventItem, ThingPicker } from './thing-picker'
 const AimPicker = ({
   aim: { event: picked, goal: pickedGoal },
   goals,
+  canComeBack,
   except,
   onPick,
 }: {
   aim: Aim<Goal>
   goals: Goal[]
+  canComeBack: boolean
   // What the idea is about, which can't be its own result. None before it is picked.
   except?: EventFilter
   // With nothing where people come back.
@@ -70,17 +72,19 @@ const AimPicker = ({
           <CommandInput placeholder={t`Search...`} className="text-xs" />
           <CommandList label={t`What they do more often`}>
             <CommandEmpty className="py-4 text-xs">{t`No events found`}</CommandEmpty>
-            <CommandGroup>
-              <CommandItem
-                value="result:return"
-                keywords={[t`come back in the second week`]}
-                onSelect={() => pick()}
-                data-checked={!picked}
-                className="py-1.5 text-xs"
-              >
-                <Trans>come back in the second week</Trans>
-              </CommandItem>
-            </CommandGroup>
+            {canComeBack && (
+              <CommandGroup>
+                <CommandItem
+                  value="result:return"
+                  keywords={[t`come back in the second week`]}
+                  onSelect={() => pick()}
+                  data-checked={!picked}
+                  className="py-1.5 text-xs"
+                >
+                  <Trans>come back in the second week</Trans>
+                </CommandItem>
+              </CommandGroup>
+            )}
             {otherGoals.length > 0 && (
               <CommandGroup heading={t`Reach a goal`}>
                 {otherGoals.map(({ id, displayName, event }) => (
@@ -141,6 +145,7 @@ export const IdeaForm = ({
   autoFocus,
   aim,
   goals,
+  canComeBack,
   heading,
   onChoose,
   onClose,
@@ -152,6 +157,8 @@ export const IdeaForm = ({
   autoFocus: boolean
   aim: Aim<Goal>
   goals: Goal[]
+  // Whether coming back is one of the choices.
+  canComeBack: boolean
   heading: Ref<HTMLHeadingElement>
   onChoose: (event?: EventFilter) => void
   // Left out where there is nothing behind it to go back to.
@@ -205,7 +212,15 @@ export const IdeaForm = ({
   }
 
   const name = aim.event && <AimName event={aim.event} goal={aim.goal} />
-  const then = <AimPicker aim={aim} goals={goals} except={picked ? event : undefined} onPick={onChoose} />
+  const then = (
+    <AimPicker
+      aim={aim}
+      goals={goals}
+      canComeBack={canComeBack}
+      except={picked ? event : undefined}
+      onPick={onChoose}
+    />
+  )
 
   return (
     <>
