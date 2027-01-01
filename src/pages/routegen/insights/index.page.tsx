@@ -169,6 +169,7 @@ import {
 import { hasValues, isOlderAnswer, onlyCurrency, optionsHint, totalsMissing, totalsRowNames } from './retention-totals'
 import { FiltersLookAtA, RetentionTotalsHint, RowsHint } from './retention-totals-hint'
 import { formType, sessionFormat, sessionQuery } from './sessions'
+import { SessionsHint } from './sessions-hint'
 import { ShareLink } from './share-link'
 import { SpendRow } from './spend-row'
 import { buildTopKQuery, DEFAULT_TOP_K, topKIncompleteReason } from './top-k'
@@ -1456,6 +1457,7 @@ const Insights = () => {
                   ofSpend={ofSpend}
                 />
               )}
+              {isSessions && <SessionsHint />}
               {(isTopK || isMap) && (
                 <RowsHint
                   more={

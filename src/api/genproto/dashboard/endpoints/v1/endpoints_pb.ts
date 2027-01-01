@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/endpoints/v1/endpoints.proto.
  */
 export const file_dashboard_endpoints_v1_endpoints: GenFile = /*@__PURE__*/
-  fileDesc("CiZkYXNoYm9hcmQvZW5kcG9pbnRzL3YxL2VuZHBvaW50cy5wcm90bxIWZGFzaGJvYXJkLmVuZHBvaW50cy52MSIPCgtMaXN0UmVxdWVzdFgCIl0KDExpc3RSZXNwb25zZRIzCgllbmRwb2ludHMYASADKAsyIC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50EhYKDnVubGlzdGVkX3Byb3h5GAIgASgIWAIiLwoNQ3JlYXRlUmVxdWVzdBIcCgdhZGRyZXNzGAEgASgJQgu6SAjIAQFyAxj0A1gCIkYKDkNyZWF0ZVJlc3BvbnNlEjIKCGVuZHBvaW50GAEgASgLMiAuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFgCIjcKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIiuwIKCEVuZHBvaW50EgoKAmlkGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSNAoFc3RhdGUYAyABKA4yJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50U3RhdGUSOAoHcHJvYmxlbRgEIAEoDjInLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRW5kcG9pbnRQcm9ibGVtEjAKDHByb2JsZW1fdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXZlbnRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFcHJveHkYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIquAEKDUVuZHBvaW50U3RhdGUSHgoaRU5EUE9JTlRfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZFTkRQT0lOVF9TVEFURV9XQUlUSU5HEAESGAoURU5EUE9JTlRfU1RBVEVfUkVBRFkQAhIaChZFTkRQT0lOVF9TVEFURV9XT1JLSU5HEAMSGAoURU5EUE9JTlRfU1RBVEVfUVVJRVQQBBIZChVFTkRQT0lOVF9TVEFURV9CUk9LRU4QBTACKtkBCg9FbmRwb2ludFByb2JsZW0SIAocRU5EUE9JTlRfUFJPQkxFTV9VTlNQRUNJRklFRBAAEiAKHEVORFBPSU5UX1BST0JMRU1fVU5SRUFDSEFCTEUQARIcChhFTkRQT0lOVF9QUk9CTEVNX1JFRlVTRUQQAhIhCh1FTkRQT0lOVF9QUk9CTEVNX09USEVSX0FOU1dFUhADEh4KGkVORFBPSU5UX1BST0JMRU1fT1RIRVJfUFVHEAQSHwobRU5EUE9JTlRfUFJPQkxFTV9OT19WSVNJVE9SEAUwAjKXAgoQRW5kcG9pbnRzU2VydmljZRJRCgRMaXN0EiMuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5MaXN0UmVxdWVzdBokLmRhc2hib2FyZC5lbmRwb2ludHMudjEuTGlzdFJlc3BvbnNlElcKBkNyZWF0ZRIlLmRhc2hib2FyZC5lbmRwb2ludHMudjEuQ3JlYXRlUmVxdWVzdBomLmRhc2hib2FyZC5lbmRwb2ludHMudjEuQ3JlYXRlUmVzcG9uc2USVwoGRGVsZXRlEiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXF1ZXN0GiYuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXNwb25zZUJbWktnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9lbmRwb2ludHMvdjE7ZW5kcG9pbnRzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("CiZkYXNoYm9hcmQvZW5kcG9pbnRzL3YxL2VuZHBvaW50cy5wcm90bxIWZGFzaGJvYXJkLmVuZHBvaW50cy52MSIPCgtMaXN0UmVxdWVzdFgCInUKDExpc3RSZXNwb25zZRIzCgllbmRwb2ludHMYASADKAsyIC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50EhYKDnVubGlzdGVkX3Byb3h5GAIgASgIEhYKDnJlZ3VsYXJfY2hlY2tzGAMgASgIWAIiLwoNQ3JlYXRlUmVxdWVzdBIcCgdhZGRyZXNzGAEgASgJQgu6SAjIAQFyAxj0A1gCIkYKDkNyZWF0ZVJlc3BvbnNlEjIKCGVuZHBvaW50GAEgASgLMiAuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFgCIjYKDENoZWNrUmVxdWVzdBIkCgJpZBgBIAEoCUIYukgVyAEBchAyDl5bMC05YS12XXsyMH0kWAIiRQoNQ2hlY2tSZXNwb25zZRIyCghlbmRwb2ludBgBIAEoCzIgLmRhc2hib2FyZC5lbmRwb2ludHMudjEuRW5kcG9pbnRYAiI3Cg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCIrsCCghFbmRwb2ludBIKCgJpZBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEjQKBXN0YXRlGAMgASgOMiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5FbmRwb2ludFN0YXRlEjgKB3Byb2JsZW0YBCABKA4yJy5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkVuZHBvaW50UHJvYmxlbRIwCgxwcm9ibGVtX3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV2ZW50X3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXByb3h5GAcgASgJEi8KC2NyZWF0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCKrgBCg1FbmRwb2ludFN0YXRlEh4KGkVORFBPSU5UX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWRU5EUE9JTlRfU1RBVEVfV0FJVElORxABEhgKFEVORFBPSU5UX1NUQVRFX1JFQURZEAISGgoWRU5EUE9JTlRfU1RBVEVfV09SS0lORxADEhgKFEVORFBPSU5UX1NUQVRFX1FVSUVUEAQSGQoVRU5EUE9JTlRfU1RBVEVfQlJPS0VOEAUwAirZAQoPRW5kcG9pbnRQcm9ibGVtEiAKHEVORFBPSU5UX1BST0JMRU1fVU5TUEVDSUZJRUQQABIgChxFTkRQT0lOVF9QUk9CTEVNX1VOUkVBQ0hBQkxFEAESHAoYRU5EUE9JTlRfUFJPQkxFTV9SRUZVU0VEEAISIQodRU5EUE9JTlRfUFJPQkxFTV9PVEhFUl9BTlNXRVIQAxIeChpFTkRQT0lOVF9QUk9CTEVNX09USEVSX1BVRxAEEh8KG0VORFBPSU5UX1BST0JMRU1fTk9fVklTSVRPUhAFMAIy7QIKEEVuZHBvaW50c1NlcnZpY2USUQoETGlzdBIjLmRhc2hib2FyZC5lbmRwb2ludHMudjEuTGlzdFJlcXVlc3QaJC5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkxpc3RSZXNwb25zZRJXCgZDcmVhdGUSJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNyZWF0ZVJlcXVlc3QaJi5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNyZWF0ZVJlc3BvbnNlElQKBUNoZWNrEiQuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5DaGVja1JlcXVlc3QaJS5kYXNoYm9hcmQuZW5kcG9pbnRzLnYxLkNoZWNrUmVzcG9uc2USVwoGRGVsZXRlEiUuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXF1ZXN0GiYuZGFzaGJvYXJkLmVuZHBvaW50cy52MS5EZWxldGVSZXNwb25zZUJbWktnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9lbmRwb2ludHMvdjE7ZW5kcG9pbnRzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dashboard.endpoints.v1.ListRequest
@@ -46,6 +46,14 @@ export type ListResponse = Message<"dashboard.endpoints.v1.ListResponse"> & {
    * @generated from field: bool unlisted_proxy = 2;
    */
   unlistedProxy: boolean;
+
+  /**
+   * Whether Pug calls the endpoints by itself every few minutes, and emails people about them. It is false when the job that
+   * does this hasn't run in the last hour, as on a server where nobody has set it up.
+   *
+   * @generated from field: bool regular_checks = 3;
+   */
+  regularChecks: boolean;
 };
 
 /**
@@ -93,6 +101,40 @@ export const CreateResponseSchema: GenMessage<CreateResponse> = /*@__PURE__*/
   messageDesc(file_dashboard_endpoints_v1_endpoints, 3);
 
 /**
+ * @generated from message dashboard.endpoints.v1.CheckRequest
+ */
+export type CheckRequest = Message<"dashboard.endpoints.v1.CheckRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message dashboard.endpoints.v1.CheckRequest.
+ * Use `create(CheckRequestSchema)` to create a new message.
+ */
+export const CheckRequestSchema: GenMessage<CheckRequest> = /*@__PURE__*/
+  messageDesc(file_dashboard_endpoints_v1_endpoints, 4);
+
+/**
+ * @generated from message dashboard.endpoints.v1.CheckResponse
+ */
+export type CheckResponse = Message<"dashboard.endpoints.v1.CheckResponse"> & {
+  /**
+   * @generated from field: dashboard.endpoints.v1.Endpoint endpoint = 1;
+   */
+  endpoint?: Endpoint | undefined;
+};
+
+/**
+ * Describes the message dashboard.endpoints.v1.CheckResponse.
+ * Use `create(CheckResponseSchema)` to create a new message.
+ */
+export const CheckResponseSchema: GenMessage<CheckResponse> = /*@__PURE__*/
+  messageDesc(file_dashboard_endpoints_v1_endpoints, 5);
+
+/**
  * @generated from message dashboard.endpoints.v1.DeleteRequest
  */
 export type DeleteRequest = Message<"dashboard.endpoints.v1.DeleteRequest"> & {
@@ -107,7 +149,7 @@ export type DeleteRequest = Message<"dashboard.endpoints.v1.DeleteRequest"> & {
  * Use `create(DeleteRequestSchema)` to create a new message.
  */
 export const DeleteRequestSchema: GenMessage<DeleteRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_endpoints_v1_endpoints, 4);
+  messageDesc(file_dashboard_endpoints_v1_endpoints, 6);
 
 /**
  * @generated from message dashboard.endpoints.v1.DeleteResponse
@@ -120,7 +162,7 @@ export type DeleteResponse = Message<"dashboard.endpoints.v1.DeleteResponse"> & 
  * Use `create(DeleteResponseSchema)` to create a new message.
  */
 export const DeleteResponseSchema: GenMessage<DeleteResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_endpoints_v1_endpoints, 5);
+  messageDesc(file_dashboard_endpoints_v1_endpoints, 7);
 
 /**
  * A proxy on the customer's own site.
@@ -184,7 +226,7 @@ export type Endpoint = Message<"dashboard.endpoints.v1.Endpoint"> & {
  * Use `create(EndpointSchema)` to create a new message.
  */
 export const EndpointSchema: GenMessage<Endpoint> = /*@__PURE__*/
-  messageDesc(file_dashboard_endpoints_v1_endpoints, 6);
+  messageDesc(file_dashboard_endpoints_v1_endpoints, 8);
 
 /**
  * How an endpoint is doing. An event counts for more than a call of Pug's, since a site's bot protection can refuse the call
@@ -321,6 +363,17 @@ export const EndpointsService: GenService<{
     methodKind: "unary";
     input: typeof CreateRequestSchema;
     output: typeof CreateResponseSchema;
+  },
+  /**
+   * Check has Pug call an endpoint, and returns how it is doing since. It takes up to 10 seconds. Within 5 seconds of the last
+   * call Pug makes no other, and this returns what that one found.
+   *
+   * @generated from rpc dashboard.endpoints.v1.EndpointsService.Check
+   */
+  check: {
+    methodKind: "unary";
+    input: typeof CheckRequestSchema;
+    output: typeof CheckResponseSchema;
   },
   /**
    * Delete removes an endpoint. After the last one, Pug takes the proxy for the visitor: everybody who still comes through

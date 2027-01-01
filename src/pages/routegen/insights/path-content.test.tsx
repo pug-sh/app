@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserFlowQuerySchema, UserFlowResultSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inBox } from '@/test/lay-out'
 import { translatePage } from '@/test/page-translator'
-import { AFTER, BEFORE, DID_NOT, GOT_THERE } from '@/test/path-answers'
+import { AFTER, BEFORE, DID_NOT, GOT_THERE, VISITS } from '@/test/path-answers'
 import { sentence } from '@/test/sentence'
 import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import { PathContent, type PathEdits } from './path-content'
@@ -50,7 +50,7 @@ describe('the switch between those who got there and the others', () => {
     expect(container.querySelector('[aria-busy="true"] svg')).toBeTruthy()
   })
 
-  it.each([AFTER, BEFORE])('is there between two events alone', answer => {
+  it.each([AFTER, BEFORE, VISITS])('is there between two events alone', answer => {
     draw(answer, { edits: shown(false) })
     expect(screen.queryAllByRole('button')).toEqual([])
   })
@@ -67,11 +67,13 @@ describe('a tile', () => {
     expect(screen.queryByText(/counts once/)).toBeNull()
   })
 
-  it.each([AFTER, BEFORE])('says nothing where everybody is in it', answer => {
+  it.each([AFTER, BEFORE, VISITS])('says nothing where everybody is in it', answer => {
     const { container } = draw(answer, { compact: true })
-    expect(container.textContent).not.toMatch(/got there|get there/)
+    expect(container.textContent).not.toMatch(/got there|get there|The first steps of/)
   })
 })
+
+const ONE_STEP = { ...VISITS, result: { ...VISITS.result, nodes: VISITS.result.nodes.slice(0, 2), links: [] } }
 
 describe('the line under the chart', () => {
   const caption = (answer: Answer) => {
@@ -118,9 +120,34 @@ describe('the line under the chart', () => {
     )
   })
 
+  it('says how many visits there are, since no step has them all', () => {
+    draw(VISITS)
+    expect(screen.getByText(/^The first steps of/).textContent).toBe(
+      'The first steps of 1,000 visits. Grey: the visit ended there.',
+    )
+  })
+
   it('explains no grey where there is none', () => {
     const nodes = AFTER.result.nodes.map(node => ({ ...node, ended: 0n }))
     expect(caption({ ...AFTER, result: { ...AFTER.result, nodes } })).not.toContain('Grey')
+  })
+
+  // Nothing is drawn beside the outer column, unless it's the only one.
+  it.each([
+    ['from the start of a visit', VISITS, [true, true, false]],
+    ['in visits with a single step', ONE_STEP, [true]],
+    ['after an event', AFTER, [true, true, false]],
+    ['before one', BEFORE, [false, true, true]],
+    ['instead', DID_NOT, [true, true, false]],
+  ])('explains grey where some is drawn, and only there: %s', (_, answer, columns) => {
+    inBox(1000)
+    for (const [column, isDrawn] of columns.entries()) {
+      const nodes = answer.result.nodes.map(node => ({ ...node, ended: node.depth === column ? node.ended : 0n }))
+      const { container, unmount } = draw({ ...answer, result: { ...answer.result, nodes } })
+      const isExplained = container.textContent?.includes('Grey')
+      expect([column, container.querySelector('[data-end]') !== null, isExplained]).toEqual([column, isDrawn, isDrawn])
+      unmount()
+    }
   })
 })
 
@@ -203,6 +230,15 @@ it.each<[string, Props, string[]]>([
   translatePage(container)
   rerender(content({ ...DID_NOT, result: next }, props))
   for (const text of says) expect(container.textContent).toContain(text)
+})
+
+it('has the visits of the next answer on a page that a browser has translated', () => {
+  const next = clone(UserFlowResultSchema, VISITS.result)
+  next.total = 300n
+  const { container, rerender } = render(content(VISITS))
+  translatePage(container)
+  rerender(content({ ...VISITS, result: next }))
+  expect(container.textContent).toContain('The first steps of 300 visits.')
 })
 
 it('has no text that nobody marked', () => {

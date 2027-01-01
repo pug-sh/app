@@ -443,6 +443,10 @@ msgstr "{count, plural, one {# grabación} many {# de grabaciones} other {# grab
 msgid "{count, plural, one {# tile} other {# tiles}}"
 msgstr "{count, plural, one {# bloque} many {# de bloques} other {# bloques}}"
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{count, plural, one {# visit} other {# visits}}"
+msgstr "{count, plural, one {# visita} many {# de visitas} other {# visitas}}"
+
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{count, plural, one {# visitor from {domain}} other {# visitors from {domain}}}"
 msgstr "{count, plural, one {# visitante desde {domain}} many {# de visitantes desde {domain}} other {# visitantes desde {domain}}}"
@@ -470,6 +474,14 @@ msgstr "{count, plural, one {Pug usa otro nombre para # de los eventos y propied
 #: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, one {Parece del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.} many {Parecen del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.} other {Parecen del propio sitio, como en un enlace de contacto. Probablemente no hay nada que corregir.}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # page} other {Views of # pages}}"
+msgstr "{count, plural, one {Vistas de # página} many {Vistas de # de páginas} other {Vistas de # páginas}}"
+
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "{count, plural, one {Views of # screen} other {Views of # screens}}"
+msgstr "{count, plural, one {Vistas de # pantalla} many {Vistas de # de pantallas} other {Vistas de # pantallas}}"
 
 #: src/components/live-map/marker-views.tsx
 msgid "{count, plural, one {Zoom to # visitor near {place}} other {Zoom to # visitors near {place}}}"
@@ -1260,7 +1272,6 @@ msgid "{people, plural, one {# person opened this screen, but landed on it. Only
 msgstr "{people, plural, one {# persona abrió esta pantalla, pero entró a la app por ella. Solo cuentan quienes llegan desde otra pantalla.} many {# de personas abrieron esta pantalla, pero todas entraron a la app por ella. Solo cuentan quienes llegan desde otra pantalla.} other {# personas abrieron esta pantalla, pero todas entraron a la app por ella. Solo cuentan quienes llegan desde otra pantalla.}}"
 
 #: src/pages/routegen/insights/charts/path-marks.tsx
-#: src/pages/routegen/insights/charts/path-menu.tsx
 msgid "{people, plural, one {# person} other {# people}}"
 msgstr "{people, plural, one {# persona} many {# de personas} other {# personas}}"
 
@@ -1307,6 +1318,10 @@ msgstr "{people, plural, one {# no hizo nada después} many {# no hicieron nada 
 #: src/pages/routegen/insights/charts/path-marks.tsx
 msgid "{people, plural, other {# did nothing before it}}"
 msgstr "{people, plural, one {# no hizo nada antes} many {# no hicieron nada antes} other {# no hicieron nada antes}}"
+
+#: src/pages/routegen/insights/charts/path-marks.tsx
+msgid "{people, plural, other {# ended here}}"
+msgstr "{people, plural, one {# terminó aquí} many {# terminaron aquí} other {# terminaron aquí}}"
 
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "{percentile, selectordinal, one {#st percentile of {property}: {label}} two {#nd percentile of {property}: {label}} few {#rd percentile of {property}: {label}} other {#th percentile of {property}: {label}}}"
@@ -1625,6 +1640,10 @@ msgstr "{total, plural, one {# visita en los últimos 30 días, de un visitante 
 msgid "{total, plural, one {Search # theme} other {Search # themes}}"
 msgstr "{total, plural, one {Buscar en # tema} many {Buscar en # de temas} other {Buscar en # temas}}"
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "{total, plural, one {The first steps of # visit.} other {The first steps of # visits.}}"
+msgstr "{total, plural, one {Los primeros pasos de # visita.} many {Los primeros pasos de # de visitas.} other {Los primeros pasos de # visitas.}}"
+
 #: src/pages/routegen/overview/traffic-queries.ts
 msgctxt "where there is little room"
 msgid "{total}s"
@@ -1729,6 +1748,10 @@ msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo hab
 #: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}: the same days {ago} {last, plural, other {weeks}} earlier had {low} to {high}."
 msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}: los mismos días de {ago} {last, plural, other {semanas}} antes tuvieron entre {low} y {high}."
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{verdict, select, usual {Nothing unusual} more {More than usual} other {Fewer than usual}}."
+msgstr "{verdict, select, usual {Nada fuera de lo habitual} more {Más de lo habitual} other {Menos de lo habitual}}."
 
 #: src/pages/routegen/insights/charts/pug-note.ts
 msgid "{visitorCount} on {date}"
@@ -1960,13 +1983,13 @@ msgstr "<1>Propiedad</1> <0>{name}</0>"
 msgid "<0>{name}</0> so far"
 msgstr "<0>{name}</0> hasta ahora"
 
+#: src/pages/routegen/insights/charts/path-menu.tsx
+msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {count}"
+msgstr "De <0>{sourceName}</0> a <1>{targetName}</1>: {count}"
+
 #: src/pages/routegen/insights/charts/sankey-chart.tsx
 msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {sessions, plural, other {{count} sessions}}"
 msgstr "De <0>{sourceName}</0> a <1>{targetName}</1>: {sessions, plural, one {{count} sesión} many {{count} de sesiones} other {{count} sesiones}}"
-
-#: src/pages/routegen/insights/charts/path-menu.tsx
-msgid "<0>{sourceName}</0> to <1>{targetName}</1>: {value, plural, one {# person} other {# people}}"
-msgstr "De <0>{sourceName}</0> a <1>{targetName}</1>: {value, plural, one {# persona} many {# de personas} other {# personas}}"
 
 #: src/components/live-map/map-popover.tsx
 msgid "<0>from</0>{source}"
@@ -6775,6 +6798,10 @@ msgstr "Gris: nada antes en esa visita."
 msgid "Grey: nothing before it within {span}."
 msgstr "Gris: nada antes en {span}."
 
+#: src/pages/routegen/insights/path-content.tsx
+msgid "Grey: the visit ended there."
+msgstr "Gris: la visita terminó ahí."
+
 #: src/pages/routegen/insights/charts/funnel-timing-table.tsx
 msgid "Group"
 msgstr "Grupo"
@@ -9666,7 +9693,6 @@ msgstr "Personas"
 #: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 #: src/pages/routegen/insights/charts/retention-totals.tsx
-#: src/pages/routegen/insights/charts/sankey-chart.tsx
 #: src/pages/routegen/insights/csv-export.ts
 msgctxt "how many"
 msgid "People"
@@ -12612,6 +12638,10 @@ msgstr "Los filtros y el desglose de abajo se aplican al primer evento. Para aco
 msgid "The filters are too long. Use fewer or shorter values."
 msgstr "Los filtros son demasiado largos. Usa menos valores o valores más cortos."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "The filters below pick whole visits."
+msgstr "Los filtros de abajo eligen visitas completas."
+
 #: src/pages/routegen/insights/over-time-words.ts
 msgid "The first one is final at {clock}. Until then the whole line can still rise."
 msgstr "Primeros datos definitivos: {clock}. Hasta entonces, toda la línea aún puede subir."
@@ -13511,6 +13541,10 @@ msgstr "Destino"
 msgid "To add up what people spend or do instead, change the measure of B."
 msgstr "Si prefieres sumar lo que gastan o hacen las personas, cambia la métrica de B."
 
+#: src/pages/routegen/insights/sessions-hint.tsx
+msgid "To count only some of a visit's pages, filter the event's own row."
+msgstr "Para contar solo algunas páginas de una visita, agrega un filtro en la fila del evento."
+
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "To fix"
 msgstr "Por corregir"
@@ -14283,6 +14317,7 @@ msgstr "Lo habitual se calcula con las mismas horas de días parecidos de las ú
 msgid "Usual range"
 msgstr "Rango habitual"
 
+#: src/pages/routegen/insights/charts/note-comparison.ts
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "Usually {low} to {high}."
 msgstr "Normalmente, entre {low} y {high}."
@@ -14446,6 +14481,10 @@ msgstr "Lector"
 msgid "Views"
 msgstr "Vistas"
 
+#: src/pages/routegen/overview/traffic-stat-tile.tsx
+msgid "Views of {page}"
+msgstr "Vistas de {page}"
+
 #: src/pages/routegen/insights/charts/funnel-timing-chart.tsx
 msgid "Violin plot"
 msgstr "Gráfico de violín"
@@ -14484,6 +14523,7 @@ msgstr "Quien rechazó las cookies recibe un ID nuevo cada día, así que siempr
 msgid "Visitors who haven't accepted tracking don't get a profile."
 msgstr "Los visitantes que no aceptaron el seguimiento no tienen perfil."
 
+#: src/pages/routegen/insights/charts/path-marks.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
 msgid "Visits"
 msgstr "Visitas"

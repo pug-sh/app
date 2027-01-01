@@ -19,10 +19,12 @@ import {
 import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { translatePage } from '@/test/page-translator'
 import { errorFromBody, refusedOn } from '@/test/rpc-errors'
 import type { CompareTo } from '../dashboards/compare-query'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
-import { buildTrafficStatQuery, type TrafficStatId } from './traffic-queries'
+import { SCREEN_NAME_PROPERTY, toggleFilter } from './traffic-filters'
+import { buildTrafficStatQuery, type NavKind, type TrafficStatId } from './traffic-queries'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -107,12 +109,13 @@ const mount = ({
   onSelectStat = (_: TrafficStatId) => {},
   store = createStore(),
   compareTo = 'prior' as CompareTo,
+  nav = 'page_view' as NavKind,
   probe = (_: CompareTo): ReactNode => null,
 } = {}) => {
   const strip = ({ shown = range, compared = compareTo, narrowed = filters } = {}) => (
     <Provider store={store}>
       <TrafficStatStrip
-        nav={{ kind: 'page_view', name: 'page_view' }}
+        nav={{ kind: nav, name: nav }}
         selectedStat="users"
         onSelectStat={onSelectStat}
         range={shown}
@@ -153,6 +156,102 @@ it("goes six across by the strip's own width, not the window's", async () => {
   const grid = tile('Visitors').parentElement
   expect(grid?.className.match(/\S*grid-cols-6/g)).toEqual([expect.stringMatching(/^@min-\[\d+rem\]:/)])
   expect(grid?.parentElement?.classList).toContain('@container')
+})
+
+// The visits beside it are measured whole, so without its page the number would read as all the pages they saw.
+describe('the name of Pageviews', () => {
+  const PAGE = '$pathname'
+  const SOURCE = '$referrerDomain'
+
+  it.each<[string, NavKind, [property: string, value: string][], string]>([
+    ['without a filter', 'page_view', [], 'Pageviews'],
+    ['of a page', 'page_view', [[PAGE, '/search']], 'Views of /search'],
+    ['of a page without a name', 'page_view', [[PAGE, '']], 'Views of (not set)'],
+    [
+      'of a page and a source',
+      'page_view',
+      [
+        [SOURCE, 'google.com'],
+        [PAGE, '/search'],
+      ],
+      'Views of /search',
+    ],
+    [
+      'of two pages',
+      'page_view',
+      [
+        [PAGE, '/search'],
+        [PAGE, '/cart'],
+      ],
+      'Views of 2 pages',
+    ],
+    ['of a source', 'page_view', [[SOURCE, 'google.com']], 'Pageviews'],
+    ['of a screen', 'screen_view', [[SCREEN_NAME_PROPERTY, 'Search']], 'Views of Search'],
+    ['of a screen without a name', 'screen_view', [[SCREEN_NAME_PROPERTY, '']], 'Views of (not set)'],
+    [
+      'of two screens',
+      'screen_view',
+      [
+        [SCREEN_NAME_PROPERTY, 'Search'],
+        [SCREEN_NAME_PROPERTY, 'Cart'],
+      ],
+      'Views of 2 screens',
+    ],
+  ])('%s, for a %s', async (_, nav, picked, name) => {
+    serve({ stats: () => sessionStats() })
+    mount({
+      nav,
+      filters: picked.reduce<ActiveFilter[]>(
+        (filters, [property, value]) => toggleFilter(filters, property, value),
+        [],
+      ),
+    })
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+
+    const names = screen.getAllByRole('button').map(button => button.firstElementChild?.textContent)
+    expect(names).toEqual([
+      nav === 'page_view' ? 'Visitors' : 'Users',
+      'Sessions',
+      name,
+      nav === 'page_view' ? 'Pages / session' : 'Screens / session',
+      'Bounce rate',
+      'Visit duration',
+    ])
+  })
+
+  it('leaves the page to nobody who translates, and says it whole where there is no room', async () => {
+    serve({ stats: () => sessionStats() })
+    mount({ filters: toggleFilter([], PAGE, '/self-hosting/upgrades') })
+    const page = await screen.findByText('/self-hosting/upgrades')
+    expect(page.getAttribute('translate')).toBe('no')
+    expect(page.title).toBe('/self-hosting/upgrades')
+  })
+
+  it('goes with the filters on a page that a browser has translated', async () => {
+    serve({ stats: () => sessionStats() })
+    const { container, showFilters } = mount()
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    const names = [
+      ['/search'],
+      ['/search', '/cart'],
+      ['/search', '/cart', '/pricing'],
+      ['/cart'],
+      ['/pricing'],
+      [],
+    ].map(pages => {
+      translatePage(container)
+      showFilters(pages.reduce<ActiveFilter[]>((filters, page) => toggleFilter(filters, PAGE, page), []))
+      return screen.getAllByRole('button')[2].firstElementChild?.textContent
+    })
+    expect(names).toEqual([
+      'Views of /search',
+      'Views of 2 pages',
+      'Views of 3 pages',
+      'Views of /cart',
+      'Views of /pricing',
+      'Pageviews',
+    ])
+  })
 })
 
 describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
